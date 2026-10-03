@@ -63,3 +63,11 @@
 ## S2: `-0` scores are stored as `0`
 **Why:** Negating a Black-to-move `cp 0` gives `-0`, which `toStrictEqual({ cp: 0 })` rejects; `|| 0` normalizes it.
 **Date:** 2026-10-03
+
+## S3: `notes-todo` treats a missing `italian.notes.json` as `{ notes: {} }`
+**Why:** The content subagent's first run happens before the file exists; every move is then missing (`# 260/260 notes missing`). A missing evals entry still throws, since `italian.evals.test.ts` guarantees coverage.
+**Date:** 2026-10-03
+
+## S3: `italian.notes.d.json.ts` lands with the CLI, before the notes JSON exists
+**Why:** The test-writer's `italian.notes.test.ts` (red until content lands) imports the JSON, and `tsc -b` includes it; the declaration keeps `npm run build` green meanwhile. `NOTES` in `tree.ts` waits for the content, since Vite would fail to resolve the missing file.
+**Date:** 2026-10-03

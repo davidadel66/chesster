@@ -12,6 +12,7 @@ npm test             # vitest run (pure logic only)
 npm run e2e          # Playwright, Chromium, dev server on :5199
 npm run build-tree   # regenerate src/data/italian.tree.json from the Lichess explorer (needs LICHESS_API_KEY)
 npm run build-evals  # Stockfish 19 evals (depth 20, 4 workers) → src/data/italian.evals.json; only evaluates missing positions
+npm run notes-todo   # JSONL of showable moves missing a note in src/data/italian.notes.json (`-- --all`: Markdown review table)
 ```
 
 ## Conventions
