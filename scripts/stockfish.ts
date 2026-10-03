@@ -8,6 +8,7 @@ export interface EngineOptions {
   depth: number
   hashMb?: number // default 64
   enginePath?: string // default: the resolved stockfish/bin/stockfish-19-single.js
+  timeoutMs?: number // default 120_000, per wait (uciok / readyok / bestmove); on timeout the process is killed
 }
 export interface Engine {
   readonly pid: number
@@ -41,7 +42,7 @@ function parseScore(lines: string[], fen: string): Evaluation {
 }
 
 export async function startEngine(opts: EngineOptions): Promise<Engine> {
-  const { depth, hashMb = 64, enginePath = defaultEnginePath() } = opts
+  const { depth, hashMb = 64, enginePath = defaultEnginePath(), timeoutMs = 120_000 } = opts
   const proc = spawn(process.execPath, [enginePath], { stdio: ['pipe', 'pipe', 'inherit'] })
 
   /** Set once the process is gone (or closing); every later command rejects with it. */
@@ -76,19 +77,40 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
     }
   })
 
-  /** Writes `cmds` and resolves with every output line up to and including the one matching `stop`. */
-  function send(cmds: string[], stop: (line: string) => boolean): Promise<string[]> {
+  /**
+   * Writes `cmds` and resolves with every output line up to and including the one matching `stop`.
+   * If none arrives within `timeoutMs`, kills the process and rejects (once it has exited) with a "timed out" error.
+   */
+  function send(cmds: string[], stop: (line: string) => boolean, what: string): Promise<string[]> {
     if (gone) return Promise.reject(gone)
     const reply = new Promise<string[]>((resolve, reject) => {
-      waiter = { lines: [], stop, resolve, reject }
+      const timer = setTimeout(() => {
+        const err = new Error(`Stockfish (pid ${proc.pid}) timed out after ${timeoutMs}ms waiting for ${what}`)
+        gone ??= err
+        waiter = null
+        proc.kill('SIGKILL')
+        void exit.then(() => reject(err))
+      }, timeoutMs)
+      waiter = {
+        lines: [],
+        stop,
+        resolve: (lines) => {
+          clearTimeout(timer)
+          resolve(lines)
+        },
+        reject: (err) => {
+          clearTimeout(timer)
+          reject(err)
+        },
+      }
     })
     proc.stdin.write(cmds.map((c) => c + '\n').join(''))
     return reply
   }
   const isReady = (l: string) => l === 'readyok'
 
-  await send(['uci'], (l) => l === 'uciok')
-  await send(['setoption name Threads value 1', `setoption name Hash value ${hashMb}`, 'isready'], isReady)
+  await send(['uci'], (l) => l === 'uciok', 'uciok')
+  await send(['setoption name Threads value 1', `setoption name Hash value ${hashMb}`, 'isready'], isReady, 'readyok')
 
   let queue: Promise<unknown> = Promise.resolve()
   let closing: Promise<void> | null = null
@@ -98,8 +120,8 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
 
     evaluate(fen) {
       const run = queue.then(async () => {
-        await send(['ucinewgame', `position fen ${fen}`, 'isready'], isReady)
-        return parseScore(await send([`go depth ${depth}`], (l) => l.startsWith('bestmove')), fen)
+        await send(['ucinewgame', `position fen ${fen}`, 'isready'], isReady, 'readyok')
+        return parseScore(await send([`go depth ${depth}`], (l) => l.startsWith('bestmove'), 'bestmove'), fen)
       })
       queue = run.catch(() => {})
       return run

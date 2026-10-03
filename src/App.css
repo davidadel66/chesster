@@ -309,8 +309,10 @@ button {
   font-weight: 600;
 }
 
+/* Status on its own full-width row, buttons below: status text changes never re-wrap the header. */
 .drill-status {
-  margin: 0 auto 0 0;
+  flex: 1 0 100%;
+  margin: 0;
   font-size: 1.1rem;
   font-weight: 600;
 }

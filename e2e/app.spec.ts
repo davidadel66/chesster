@@ -553,3 +553,39 @@ test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1
   await expect(status).toHaveText('Your move');
   await expectEvalBar(page, startEv);
 });
+
+test('practice info column does not jump: move-note stays put while the status text changes', async ({ page }) => {
+  await page.goto('/?seed=42');
+  await page.getByTestId('mode-practice').click();
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+
+  const status = page.getByTestId('drill-status');
+  const noteTop = async (): Promise<number> => {
+    const box = await page.getByTestId('move-note').boundingBox();
+    expect(box, 'move-note has a bounding box').not.toBeNull();
+    return box!.y;
+  };
+
+  await expect(status).toHaveText('Your move');
+  const top0 = await noteTop();
+
+  // 1.e4: while the opponent "thinks" (400ms), then after its reply.
+  await clickMove(page, 'e2e4');
+  await expect(status).toHaveText('Opponent is thinking…');
+  const thinkingTop = await noteTop();
+  await expect(status).toHaveText('Your move', OPPONENT_WAIT);
+  const afterReplyTop = await noteTop();
+
+  // A wrong (legal) move: 2.d4 instead of the line.
+  await clickMove(page, 'd2d4');
+  await expect(status).toHaveText('Not the line — try again');
+  const wrongTop = await noteTop();
+
+  for (const [label, top] of [
+    ['opponent thinking', thinkingTop],
+    ['after the reply', afterReplyTop],
+    ['after a wrong move', wrongTop],
+  ] as const) {
+    expect(Math.abs(top - top0), `move-note top ${label}: ${top} vs ${top0}`).toBeLessThanOrEqual(1);
+  }
+});

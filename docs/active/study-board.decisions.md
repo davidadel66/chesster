@@ -75,3 +75,11 @@
 ## S4: `.app-body` also sets `grid-template-rows: minmax(0, 1fr)`; `section.study` gets a white background
 **Why:** §4.6 only names the columns; without a bounded row the React Flow canvas can't size to the panel height. The white study area lets the `#f8fafc` note card read as a card.
 **Date:** 2026-10-03
+
+## Review fix: `drill-status` takes its own full-width row in `.drill-header`
+**Why:** With status and buttons sharing one wrapping row, longer statuses ("Opponent is thinking…", "Not the line — try again") wrapped the buttons onto a second line and the info column jumped ~40px, then snapped back. A fixed two-row header (status, then Restart / Next line) keeps the height constant; a new e2e test measures the `move-note` top across those statuses (it failed at 157 vs 117 px before the fix).
+**Date:** 2026-10-03
+
+## Review fix: engine waits time out (`EngineOptions.timeoutMs`, default 120 s)
+**Why:** A wedged engine would hang `build-evals` forever. Each wait (uciok / readyok / bestmove) now has a timer; on timeout the process is SIGKILLed, and the pending call rejects with a "timed out" error once the process has exited (so no child is left behind), and later calls reject too. 120 s is far above the measured 9 s worst case at depth 20. Tested with a silent fixture engine (`scripts/__fixtures__/silent-engine.mjs`).
+**Date:** 2026-10-03

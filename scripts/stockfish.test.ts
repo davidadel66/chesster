@@ -343,3 +343,18 @@ describe('evaluateAll (real Stockfish 19)', SLOW, () => {
     expect(newChildren(before)).toEqual([]);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Timeouts (review fix): a wedged engine must not hang build-evals
+// ---------------------------------------------------------------------------
+
+describe('startEngine timeout (silent fixture engine)', SLOW, () => {
+  it("an engine that never answers: startEngine rejects with 'timed out' and no child process remains", async () => {
+    const before = new Set(childPids());
+    const enginePath = decodeURIComponent(new URL('./__fixtures__/silent-engine.mjs', import.meta.url).pathname);
+    await expect(within(10_000, startEngine({ depth: DEPTH, enginePath, timeoutMs: 500 }), 'startEngine')).rejects.toThrow(
+      /timed out/,
+    );
+    expect(newChildren(before)).toEqual([]);
+  });
+});
