@@ -71,3 +71,7 @@
 ## S3: `italian.notes.d.json.ts` lands with the CLI, before the notes JSON exists
 **Why:** The test-writer's `italian.notes.test.ts` (red until content lands) imports the JSON, and `tsc -b` includes it; the declaration keeps `npm run build` green meanwhile. `NOTES` in `tree.ts` waits for the content, since Vite would fail to resolve the missing file.
 **Date:** 2026-10-03
+
+## S4: `.app-body` also sets `grid-template-rows: minmax(0, 1fr)`; `section.study` gets a white background
+**Why:** §4.6 only names the columns; without a bounded row the React Flow canvas can't size to the panel height. The white study area lets the `#f8fafc` note card read as a card.
+**Date:** 2026-10-03

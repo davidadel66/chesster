@@ -6,6 +6,8 @@ import type { BandId } from '../src/openings';
 import type { BandTree, OpeningTree } from '../src/tree/types';
 import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } from '../src/drill';
 import { formatLine, lineMoves, moveLabel, sanLine } from '../src/tree/format';
+import { DEFAULT_POSITION } from 'chess.js';
+import type { EvalTable, Evaluation, NoteTable } from '../src/tree/types';
 
 // Spec §4.0: e2e must not import src/data/tree.ts — read the JSON directly.
 const TREE = JSON.parse(
@@ -347,4 +349,207 @@ test('practice: dragging a piece and dropping it back on its own square is not a
   await expect(status).toHaveText('Your move');
   await expect(page.getByTestId('drill-line')).toHaveText('');
   await expect(page.locator('[data-square="e2"] [data-piece="wP"]')).toHaveCount(1);
+});
+
+// ---------------------------------------------------------------------------------------------
+// study-board (docs/active/study-board.spec.md §4.6, §5.2 tests 9–11)
+// ---------------------------------------------------------------------------------------------
+
+// The evals/notes JSON (§4.5) and src/tree/annotations (§4.1) are read lazily, on first use, so the
+// tests above keep running while those files don't exist yet. Same readFileSync rule as TREE.
+function readDataJson<T>(file: string): T {
+  return JSON.parse(readFileSync(new URL(`../src/data/${file}`, import.meta.url), 'utf8')) as T;
+}
+let evalsCache: EvalTable | undefined;
+let notesCache: NoteTable | undefined;
+const evalTable = (): EvalTable => (evalsCache ??= readDataJson<EvalTable>('italian.evals.json'));
+const noteTable = (): NoteTable => (notesCache ??= readDataJson<NoteTable>('italian.notes.json'));
+
+type Annotations = typeof import('../src/tree/annotations');
+let annotationsCache: Promise<Annotations> | undefined;
+const annotations = (): Promise<Annotations> => (annotationsCache ??= import('../src/tree/annotations'));
+
+/** The committed eval for `fen` (§4.5 guarantees one for every showable position). */
+async function evalOf(fen: string): Promise<Evaluation> {
+  const { positionKey } = await annotations();
+  const ev = evalTable().evals[positionKey(fen)];
+  if (ev === undefined) throw new Error(`italian.evals.json has no eval for ${positionKey(fen)}`);
+  return ev;
+}
+
+/** The committed note for the move `uci` played from `fenBefore` (§4.5 guarantees coverage). */
+async function noteOf(fenBefore: string, uci: string): Promise<string> {
+  const { moveKey } = await annotations();
+  const note = noteTable().notes[moveKey(fenBefore, uci)];
+  if (note === undefined) throw new Error(`italian.notes.json has no note for ${moveKey(fenBefore, uci)}`);
+  return note;
+}
+
+type Box = { x: number; y: number; width: number; height: number };
+
+async function boxOf(page: Page, selector: string): Promise<Box> {
+  const loc = page.locator(selector);
+  await expect(loc).toHaveCount(1);
+  await expect(loc).toBeVisible();
+  const box = await loc.boundingBox();
+  expect(box, `${selector} has a bounding box`).not.toBeNull();
+  return box!;
+}
+
+const evalBar = (page: Page) => page.getByTestId('eval-bar');
+const noteTitle = (page: Page) => page.getByTestId('move-note-title');
+const noteText = (page: Page) => page.getByTestId('move-note-text');
+
+/** Asserts the eval bar shows `ev`: data-eval text and the rounded White share as aria-valuenow (§4.6). */
+async function expectEvalBar(page: Page, ev: Evaluation): Promise<void> {
+  const { formatEval, whiteShare } = await annotations();
+  await expect(evalBar(page)).toHaveAttribute('data-eval', formatEval(ev));
+  await expect(evalBar(page)).toHaveAttribute('aria-valuenow', String(Math.round(whiteShare(ev) * 100)));
+}
+
+test('board-first layout: big board right of the tree sidebar, eval bar flush left of it', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+
+  const board = await boxOf(page, '.board-wrapper'); // StudyBoard is the only board on the page
+  const tree = await boxOf(page, '.tree-panel');
+  const bar = await boxOf(page, '[data-testid="eval-bar"]');
+  const info = await boxOf(page, '.info-column');
+
+  // Big board: --board-size = min(100vh−140, 100vw−880, 720) = 560 at 1440×900.
+  expect(board.width, 'board width').toBeGreaterThanOrEqual(550);
+
+  // Tree sidebar on the left, board to its right.
+  expect(board.x, 'board left edge vs tree-panel right edge').toBeGreaterThanOrEqual(tree.x + tree.width - 0.5);
+
+  // Eval bar immediately left of the board (gap 0–12px), beside it (not above/below), same height.
+  const gap = board.x - (bar.x + bar.width);
+  expect(gap, 'gap between eval-bar right edge and board left edge').toBeGreaterThanOrEqual(0);
+  expect(gap, 'gap between eval-bar right edge and board left edge').toBeLessThanOrEqual(12);
+  const barMidY = bar.y + bar.height / 2;
+  expect(barMidY, 'eval bar sits beside the board').toBeGreaterThan(board.y);
+  expect(barMidY, 'eval bar sits beside the board').toBeLessThan(board.y + board.height);
+  expect(Math.abs(bar.height - board.height), `eval-bar height ${bar.height} vs board height ${board.height}`).toBeLessThanOrEqual(2);
+
+  // Info column on the right of the board (§2, §4.6).
+  expect(info.x, 'info-column left edge vs board right edge').toBeGreaterThanOrEqual(board.x + board.width - 0.5);
+});
+
+test('explore eval and note: bar and why-note follow the cursor; step-start/step-end and Home/End jump', async ({ page }) => {
+  const { whiteShare } = await annotations();
+  const band = bandOf(DEFAULT_BAND);
+  const id = band.nodes.root.children[0];
+  const moves = lineMoves(TREE, band, id);
+  const last = moves.length - 1;
+  expect(last, 'line has at least one move').toBeGreaterThanOrEqual(0);
+  const lastFen = moves[last].fen;
+  const fenBeforeLast = last > 0 ? moves[last - 1].fen : DEFAULT_POSITION;
+  const lastEv = await evalOf(lastFen);
+  const lastTitle = `Why ${moveLabel(last, moves[last].san)}`;
+  const lastNote = await noteOf(fenBeforeLast, moves[last].uci);
+  const startEv = await evalOf(DEFAULT_POSITION);
+
+  await page.goto('/');
+  await treeNode(page, id).click();
+
+  // Cursor at the end of the clicked node's line.
+  const items = page.getByTestId('line-move');
+  await expect(items).toHaveCount(moves.length);
+  await expect(items.last()).toHaveAttribute('aria-current', 'step');
+
+  await expectEvalBar(page, lastEv);
+  await expect(noteTitle(page)).toHaveText(lastTitle);
+  await expect(noteText(page)).toHaveText(lastNote);
+
+  // The white fill: after the 200ms height transition, it fills share × bar height from the bottom.
+  await page.waitForTimeout(300);
+  const bar = await boxOf(page, '[data-testid="eval-bar"]');
+  const white = await evalBar(page).locator('.eval-bar-white').boundingBox();
+  expect(white, '.eval-bar-white has a bounding box').not.toBeNull();
+  const expectedHeight = whiteShare(lastEv) * bar.height;
+  expect(Math.abs(white!.height - expectedHeight), `white fill ${white!.height}px vs expected ${expectedHeight}px`).toBeLessThanOrEqual(3);
+  expect(Math.abs(white!.y + white!.height - (bar.y + bar.height)), 'white fill is anchored at the bar bottom').toBeLessThanOrEqual(2);
+
+  // ⏮ → the initial position.
+  await page.getByTestId('step-start').click();
+  await expect(noteTitle(page)).toHaveText('Starting position');
+  await expect(noteText(page)).toHaveText('Step forward to see why each move is played.');
+  await expectEvalBar(page, startEv);
+  await expect(page.getByTestId('step-start')).toBeDisabled();
+  await expect(page.getByTestId('step-prev')).toBeDisabled();
+  await expect(page.getByTestId('step-next')).toBeEnabled();
+  await expect(page.getByTestId('step-end')).toBeEnabled();
+
+  // ⏭ → back at the last move.
+  await page.getByTestId('step-end').click();
+  await expect(noteTitle(page)).toHaveText(lastTitle);
+  await expect(noteText(page)).toHaveText(lastNote);
+  await expectEvalBar(page, lastEv);
+  await expect(items.last()).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByTestId('step-end')).toBeDisabled();
+  await expect(page.getByTestId('step-next')).toBeDisabled();
+  await expect(page.getByTestId('step-start')).toBeEnabled();
+
+  // Keyboard: Home → start, End → end (handled on window, like ←/→).
+  await page.keyboard.press('Home');
+  await expect(noteTitle(page)).toHaveText('Starting position');
+  await expectEvalBar(page, startEv);
+  await expect(page.getByTestId('step-start')).toBeDisabled();
+  await page.keyboard.press('End');
+  await expect(noteTitle(page)).toHaveText(lastTitle);
+  await expectEvalBar(page, lastEv);
+  await expect(items.last()).toHaveAttribute('aria-current', 'step');
+});
+
+test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1…e5; Restart tops the info column', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  // Expected positions from the real drill logic: the learner's first move is e4, Black's trunk reply e5.
+  const s0 = startDrill(TREE, band);
+  expect(expectedMove(s0)).toBe('e2e4');
+  const s1 = submitMove(s0, 'e2e4');
+  const s2 = playOpponentMove(s1, mulberry32(42));
+  expect(s2.moves).toEqual(['e2e4', 'e7e5']);
+  expect(s2.status).toBe('your-move');
+  const e5Note = await noteOf(s1.fen, 'e7e5');
+  const afterE5Ev = await evalOf(s2.fen);
+  const startEv = await evalOf(DEFAULT_POSITION);
+
+  await page.goto('/?seed=42');
+  await page.getByTestId('mode-practice').click();
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+
+  const status = page.getByTestId('drill-status');
+  const line = page.getByTestId('drill-line');
+  await expect(status).toHaveText('Your move');
+  await expect(noteTitle(page)).toHaveText('Starting position'); // no move played yet
+  await expectEvalBar(page, startEv);
+
+  await clickMove(page, 'e2e4');
+  await expect(line).toHaveText(formatLine(sanLine(s2.moves)), OPPONENT_WAIT);
+  await expect(status).toHaveText('Your move', OPPONENT_WAIT);
+
+  // The note is for the last move played (Black's reply), the bar for the current position.
+  await expect(noteTitle(page)).toHaveText('Why 1…e5');
+  await expect(noteText(page)).toHaveText(e5Note);
+  await expectEvalBar(page, afterE5Ev);
+
+  // Restart: primary button at the top of the info column, above the board's vertical midpoint.
+  const restart = page.getByTestId('drill-restart');
+  await expect(restart).toHaveClass(/(^|\s)btn-primary(\s|$)/);
+  const board = await boxOf(page, '.board-wrapper');
+  const info = await boxOf(page, '.info-column');
+  const r = await restart.boundingBox();
+  expect(r, 'drill-restart has a bounding box').not.toBeNull();
+  expect(r!.y, 'drill-restart top vs board vertical midpoint').toBeLessThan(board.y + board.height / 2);
+  const eps = 1;
+  expect(r!.x, 'drill-restart inside .info-column (left)').toBeGreaterThanOrEqual(info.x - eps);
+  expect(r!.y, 'drill-restart inside .info-column (top)').toBeGreaterThanOrEqual(info.y - eps);
+  expect(r!.x + r!.width, 'drill-restart inside .info-column (right)').toBeLessThanOrEqual(info.x + info.width + eps);
+  expect(r!.y + r!.height, 'drill-restart inside .info-column (bottom)').toBeLessThanOrEqual(info.y + info.height + eps);
+
+  await restart.click();
+  await expect(line).toHaveText('');
+  await expect(noteTitle(page)).toHaveText('Starting position');
+  await expect(status).toHaveText('Your move');
+  await expectEvalBar(page, startEv);
 });

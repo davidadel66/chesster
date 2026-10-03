@@ -130,24 +130,26 @@ export default function App() {
         <ModeToggle mode={mode} onChange={changeMode} />
       </header>
       <main className="app-body">
-        <TreeCanvas
-          key={bandId}
-          band={band}
-          activeNodeId={activeNodeId}
-          expanded={visibleExpanded}
-          focus={focus}
-          onSelect={mode === 'explore' ? select : undefined}
-          onToggle={toggle}
-          onExpandAll={expandAllNodes}
-          onCollapseAll={collapseAll}
-        />
-        <aside className="side-panel">
+        <aside className="tree-panel">
+          <TreeCanvas
+            key={bandId}
+            band={band}
+            activeNodeId={activeNodeId}
+            expanded={visibleExpanded}
+            focus={focus}
+            onSelect={mode === 'explore' ? select : undefined}
+            onToggle={toggle}
+            onExpandAll={expandAllNodes}
+            onCollapseAll={collapseAll}
+          />
+        </aside>
+        <section className="study">
           {mode === 'explore' ? (
             <ExplorePanel key={`${bandId}:${selectedNodeId}`} tree={TREE} band={band} nodeId={selectedNodeId} />
           ) : (
             <PracticePanel key={bandId} drill={drill} setDrill={updateDrill} rng={rng} />
           )}
-        </aside>
+        </section>
       </main>
     </div>
   )
