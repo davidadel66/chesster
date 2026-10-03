@@ -1,0 +1,40 @@
+import { Handle, Position } from '@xyflow/react'
+import type { NodeProps } from '@xyflow/react'
+import { TREE } from '../data/tree'
+import { NODE_HEIGHT, NODE_WIDTH } from '../layout'
+import type { PositionFlowNode } from '../layout'
+import { formatPercent, moveLabel } from '../tree/format'
+import { MiniBoard } from './MiniBoard'
+
+export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
+  const { treeNode: n } = data
+  const { opponentMove, learnerMove } = n
+
+  let top: string
+  let bottom: string
+  if (!opponentMove) {
+    top = `Start · ${moveLabel(TREE.trunk.length - 1, TREE.trunkSan[TREE.trunkSan.length - 1])}`
+    bottom = 'Black to move'
+  } else {
+    // Half-moves played before the opponent's move (see decisions: §4.9's formula is off by one).
+    const plyBefore = n.ply - (learnerMove ? 2 : 1)
+    top = `${moveLabel(plyBefore, opponentMove.san)} · ${formatPercent(opponentMove.share)}`
+    bottom = learnerMove ? `→ ${moveLabel(n.ply - 1, learnerMove.san)}` : 'line ends'
+  }
+
+  return (
+    <div
+      className="position-node"
+      data-testid="tree-node"
+      data-node-id={id}
+      title={n.opening?.name ?? ''}
+      style={{ width: NODE_WIDTH, height: NODE_HEIGHT }}
+    >
+      {opponentMove && <Handle type="target" position={Position.Left} />}
+      <div className="position-node-line">{top}</div>
+      <MiniBoard fen={n.fen} size={136} />
+      <div className="position-node-line position-node-reply">{bottom}</div>
+      <Handle type="source" position={Position.Right} />
+    </div>
+  )
+}

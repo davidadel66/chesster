@@ -95,3 +95,19 @@
 ## S3: `TREE_PARAMS` unchanged
 **Why:** The first real run produced 51 / 66 / 55 nodes (Under 1400 / 1400–1800 / 1800+), all within 15–150.
 **Date:** 2026-10-03
+
+## S4: `PositionNode` top line uses `plyBefore = ply - (learnerMove ? 2 : 1)` (not §4.9's `… - 1`)
+**Why:** §4.9's formula is off by one: for 3…Bc5 4.c3 (`ply` 7) it gives `moveLabel(4, 'Bc5')` = `3.Bc5`. The opponent's move is played after `ply - 2` half-moves (or `ply - 1` without a learner reply), giving `3…Bc5`. No test pins the node text.
+**Date:** 2026-10-03
+
+## S4: `ModeToggle` lands in S4, not S5
+**Why:** e2e test 1 ("loads"), which belongs to S4, asserts `mode-explore` / `mode-practice` `aria-pressed`, so S4 can't go green without it. S5 keeps `ExplorePanel` and the Practice placeholder.
+**Date:** 2026-10-03
+
+## S4: Playwright project uses `{ browserName: 'chromium' }` instead of `devices['Desktop Chrome']`
+**Why:** The S1 config spread `devices['Desktop Chrome']` into the project `use`, whose 1280×720 viewport silently overrode the spec's top-level 1440×900.
+**Date:** 2026-10-03
+
+## S4: initial `fitView` (root + root.children, padding 0.2) is NOT readable on the real data — flagged, not changed
+**Why:** With the tidy-tree layout the root's children span the full tree height (≈5.7k–8.6k px), so the fit zoom is ≈0.07–0.10 and nodes render ≈15–23 px tall (screenshots confirm). §4.9 pins the exact `fitViewOptions`, and e2e test 2 relies on `root.children[0]` being in view, so this needs a product call (e.g. fit root + first child, or a zoom floor) rather than an executor change.
+**Date:** 2026-10-03
