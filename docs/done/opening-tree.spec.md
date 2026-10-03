@@ -722,7 +722,7 @@ Also in test 4: after `Line complete!`, the final drill node (the one the simula
   - A test-writer extends `layout.test.ts` and updates e2e tests 1, 3 and 4 and adds tests 6 and 7 (§5.1, §5.2). The executor doesn't edit tests.
   - The executor then implements `layoutBand(band, expanded)`, `expandPath`, `expandAll`, `treeActions.ts`, the `App` expansion state and handlers, the `TreeCanvas` focus effect and toolbar, and the `PositionNode` toggle (§4.7, §4.9).
   - Gate: all of vitest and all 7 e2e tests are green. Read `test-results/initial.png` to confirm the first view is readable.
-- [ ] **S7 Verify**
+- [x] **S7 Verify**
   - Run §7 and paste the outputs.
   - Spawn the `code-reviewer` agent on the full diff plus this spec, then address its findings.
   - Close out: move the spec and decisions files to `docs/done/`, and update `docs/BACKLOG.md` and `docs/decisions.md` per the `wrap` skill.

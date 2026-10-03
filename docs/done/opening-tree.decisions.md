@@ -163,3 +163,10 @@
 ## S7 review fix: one UCI→move helper and one start FEN
 **Why:** `drill.ts` duplicated `format.ts`'s UCI→move code. `format.ts` now exports `playUci`, which `drill.ts` reuses, and `drill.ts` and `ExplorePanel` both use chess.js's `DEFAULT_POSITION` instead of a hardcoded FEN.
 **Date:** 2026-10-03
+
+## Known gaps at close-out
+- Vite warns the bundle is >500 kB (React Flow + react-chessboard + chess.js + the tree JSON); no code-splitting yet.
+- At the initial ~0.6 zoom the node text is small; mini boards are recognizable but labels need a zoom-in to read comfortably.
+- The tree is a snapshot of Lichess data from 2026-10-03; refreshing needs `LICHESS_API_KEY` and rewrites `generatedAt` (that diff is expected).
+- §7's manual browser walkthrough was covered by Playwright plus screenshots, not by a human; a full drag-to-move is only exercised by a throwaway check and the drop-back regression test.
+**Date:** 2026-10-03
