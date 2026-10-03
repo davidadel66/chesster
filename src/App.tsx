@@ -55,6 +55,7 @@ export default function App() {
   const visibleExpanded = useMemo(() => expandPath(band, expanded, activeNodeId), [band, expanded, activeNodeId])
 
   const changeBand = (next: BandId) => {
+    if (next === bandId) return
     const nextBand = bandOf(next)
     setBandId(next)
     setSelectedNodeId('root')
@@ -64,6 +65,7 @@ export default function App() {
   }
 
   const changeMode = (next: Mode) => {
+    if (next === mode) return
     setMode(next)
     setDrill(startDrill(TREE, band))
     focusOn(rootAndChildren(band))

@@ -326,3 +326,25 @@ test('toggle in Practice: the node toggle is clickable and reveals the children'
   await expect(toggleOf(page, C)).toHaveText('\u2212');
   await expect(page.getByTestId('drill-status')).toHaveText('Your move');
 });
+
+test('practice: dragging a piece and dropping it back on its own square is not a move', async ({ page }) => {
+  await page.goto('/');
+  await page.getByTestId('mode-practice').click();
+  const status = page.getByTestId('drill-status');
+  await expect(status).toHaveText('Your move');
+
+  // A jittery click / drag-back: react-chessboard starts a drag after 1px, then drops on the source square.
+  const box = await page.locator('[data-square="e2"]').boundingBox();
+  expect(box, 'e2 square has a bounding box').not.toBeNull();
+  const cx = box!.x + box!.width / 2;
+  const cy = box!.y + box!.height / 2;
+  await page.mouse.move(cx, cy);
+  await page.mouse.down();
+  await page.mouse.move(cx + 6, cy - 6, { steps: 4 });
+  await page.mouse.move(cx, cy, { steps: 4 });
+  await page.mouse.up();
+
+  await expect(status).toHaveText('Your move');
+  await expect(page.getByTestId('drill-line')).toHaveText('');
+  await expect(page.locator('[data-square="e2"] [data-piece="wP"]')).toHaveCount(1);
+});

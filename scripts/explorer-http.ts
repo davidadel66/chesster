@@ -31,10 +31,18 @@ export function explorerUrl(play: string[], ratings: number[], speeds: string[])
   return `${EXPLORER}?${params}`
 }
 
-/** Returns the cached body, or undefined on a miss (missing or unparseable file). */
+/** Minimal shape check: numeric white/draws/black and a `moves` array (what buildBandTree relies on). */
+function isExplorerPosition(body: unknown): body is ExplorerPosition {
+  if (typeof body !== 'object' || body === null) return false
+  const b = body as Record<string, unknown>
+  return Array.isArray(b.moves) && ['white', 'draws', 'black'].every((k) => typeof b[k] === 'number')
+}
+
+/** Returns the cached body, or undefined on a miss (missing, unparseable or malformed file). */
 async function readCache(file: string): Promise<ExplorerPosition | undefined> {
   try {
-    return JSON.parse(await readFile(file, 'utf8')) as ExplorerPosition
+    const body: unknown = JSON.parse(await readFile(file, 'utf8'))
+    return isExplorerPosition(body) ? body : undefined
   } catch {
     return undefined
   }
@@ -77,7 +85,10 @@ export function createHttpExplorer(opts: HttpExplorerOptions): ExplorerClient {
         const res = await fetch(url, { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } })
 
         if (res.status === 200) {
-          const body = (await res.json()) as ExplorerPosition
+          const body: unknown = await res.json()
+          if (!isExplorerPosition(body)) {
+            throw new Error('Explorer returned a malformed 200 response (expected numeric white/draws/black and a moves array)')
+          }
           if (file !== null) {
             await mkdir(dirname(file), { recursive: true })
             await writeFile(`${file}.tmp`, JSON.stringify(body))

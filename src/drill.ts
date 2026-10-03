@@ -1,4 +1,5 @@
-import { Chess } from 'chess.js'
+import { Chess, DEFAULT_POSITION } from 'chess.js'
+import { playUci } from './tree/format'
 import type { BandTree, OpeningTree } from './tree/types'
 
 export type Rng = () => number // [0,1)
@@ -29,7 +30,7 @@ export interface DrillState {
 /** FEN after playing a standard-UCI move on `fen`; chess.js throws if it's illegal. */
 function fenAfter(fen: string, uci: string): string {
   const chess = new Chess(fen)
-  chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+  playUci(chess, uci)
   return chess.fen()
 }
 
@@ -39,7 +40,7 @@ export function startDrill(tree: OpeningTree, band: BandTree): DrillState {
   return {
     trunk: tree.trunk,
     band,
-    fen: new Chess().fen(),
+    fen: DEFAULT_POSITION,
     moves: [],
     nodeId: null,
     status: 'your-move',

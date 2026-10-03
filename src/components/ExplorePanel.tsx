@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { DEFAULT_POSITION } from 'chess.js'
 import { Chessboard } from 'react-chessboard'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
 import type { BandTree, OpeningTree } from '../tree/types'
 
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
 const HIGHLIGHT: CSSProperties = { background: 'rgba(255,255,0,0.4)' }
 
 interface ExplorePanelProps {
@@ -47,7 +47,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
 
       <div className="board-wrapper">
         <Chessboard
-          options={{ id: 'explore', position: current ? current.fen : START_FEN, allowDragging: false, squareStyles }}
+          options={{ id: 'explore', position: current ? current.fen : DEFAULT_POSITION, allowDragging: false, squareStyles }}
         />
       </div>
 

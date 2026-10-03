@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import type { BandTree, OpeningTree, TreeNode } from './types'
 
 /** Plays a standard-UCI move on `chess`; chess.js throws if it's illegal. */
-function playUci(chess: Chess, uci: string) {
+export function playUci(chess: Chess, uci: string) {
   return chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
 }
 

@@ -147,3 +147,19 @@
 ## S6b: the focus effect's deps are `[focus.ids, focus.seq, fitView]` (§4.9 says `[focus.seq, fitView]`)
 **Why:** The repo's oxlint enables `react-hooks/exhaustive-deps`, which flags the missing `focus.ids`. Every `focusOn` creates a new `ids` array and a new `seq` together, so adding `ids` doesn't change when the effect fires (once per focus request; re-focusing the same ids still glides) and avoids a lint-disable directive.
 **Date:** 2026-10-03
+
+## S7 review fix: a drop back on the source square is not a move
+**Why:** react-chessboard starts a drag after 1px, so a jittery click or drag-back called `onPieceDrop` with `targetSquare === sourceSquare`; that submitted e.g. `e2e2` and showed "Illegal move". `onPieceDrop` now returns false without submitting. A new e2e regression test failed before the fix and passes after.
+**Date:** 2026-10-03
+
+## S7 review fix: re-clicking the active band or mode is a no-op
+**Why:** `changeBand` / `changeMode` reset the drill, expansion and viewport even when nothing changed. They now return early when `next` equals the current value.
+**Date:** 2026-10-03
+
+## S7 review fix: explorer 200 bodies are validated before caching or returning
+**Why:** A 200 without a `moves` array (or with non-numeric counts) was cached and would poison later `build-tree` runs. Such bodies now throw an `Error` containing `malformed` and aren't cached, and an already-cached malformed file counts as a miss (consistent with §4.4's "fails to parse → miss"). New unit tests cover both.
+**Date:** 2026-10-03
+
+## S7 review fix: one UCI→move helper and one start FEN
+**Why:** `drill.ts` duplicated `format.ts`'s UCI→move code. `format.ts` now exports `playUci`, which `drill.ts` reuses, and `drill.ts` and `ExplorePanel` both use chess.js's `DEFAULT_POSITION` instead of a hardcoded FEN.
+**Date:** 2026-10-03

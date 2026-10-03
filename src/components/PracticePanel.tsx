@@ -48,7 +48,8 @@ export function PracticePanel({ drill, setDrill, rng }: PracticePanelProps) {
   }
 
   const onPieceDrop = ({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean => {
-    if (!targetSquare || drill.status !== 'your-move') return false
+    // A drop back on the source square (jittery click / drag-back) is not a move.
+    if (!targetSquare || targetSquare === sourceSquare || drill.status !== 'your-move') return false
     return submit(sourceSquare, targetSquare) === expectedMove(drill)
   }
 

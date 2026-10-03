@@ -442,3 +442,42 @@ describe('createHttpExplorer: other failures', () => {
     expect(fs.existsSync(cacheFile(dir, PLAY, RATINGS))).toBe(false);
   });
 });
+
+// ---------------------------------------------------------------------------
+// Malformed 200 bodies (code review S7)
+// ---------------------------------------------------------------------------
+
+describe('createHttpExplorer: malformed 200', () => {
+  it.each([
+    ['no moves array', { white: 1, draws: 2, black: 3 }],
+    ['moves not an array', { ...BODY, moves: {} }],
+    ['non-numeric counts', { ...BODY, white: '400' }],
+    ['null body', null],
+  ])('%s: rejects with "malformed", is not cached and is not reported to onRequest', async (_name, body) => {
+    const dir = tempCacheDir();
+    const h = harness([{ status: 200, body: JSON.stringify(body) }], { cacheDir: dir });
+
+    const err = await rejection(h.client.position(PLAY, RATINGS));
+
+    expect(err).toBeInstanceOf(Error);
+    expect(err.message).toContain('malformed');
+    expect(err.message).not.toContain(TOKEN);
+    expect(h.fetches).toHaveLength(1);
+    expect(h.requests).toEqual([]);
+    expect(fs.readdirSync(dir)).toEqual([]);
+  });
+
+  it('a cached file with a malformed body counts as a miss and is overwritten', async () => {
+    const dir = tempCacheDir();
+    const file = cacheFile(dir, PLAY, RATINGS);
+    fs.writeFileSync(file, JSON.stringify({ white: 1, draws: 2, black: 3 }));
+    const h = harness([ok()], { cacheDir: dir });
+
+    const pos = await h.client.position(PLAY, RATINGS);
+
+    expect(pos).toEqual(BODY);
+    expect(h.fetches).toHaveLength(1);
+    expect(h.requests).toEqual([{ play: PLAY, cached: false }]);
+    expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(BODY);
+  });
+});
