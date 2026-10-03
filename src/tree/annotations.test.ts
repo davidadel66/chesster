@@ -667,3 +667,39 @@ describe('learnerRepliesTo', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// Game-over results ({ result }) — spec §4.1
+// ---------------------------------------------------------------------------
+
+describe('game-over results', () => {
+  const WIN: Evaluation = { result: '1-0' };
+  const LOSS: Evaluation = { result: '0-1' };
+  const DRAW: Evaluation = { result: '1/2-1/2' };
+
+  it("winningChances: '1-0' → exactly 1, '0-1' → exactly -1, '1/2-1/2' → 0", () => {
+    expect(winningChances(WIN)).toBe(1);
+    expect(winningChances(LOSS)).toBe(-1);
+    expect(Math.abs(winningChances(DRAW))).toBe(0);
+  });
+
+  it("whiteShare: '1-0' → 1, '0-1' → 0, '1/2-1/2' → 0.5 exactly", () => {
+    expect(whiteShare(WIN)).toBe(1);
+    expect(Math.abs(whiteShare(LOSS))).toBe(0);
+    expect(whiteShare(DRAW)).toBe(0.5);
+  });
+
+  it("formatEval: '1-0', '0-1', and '½-½' (U+00BD) for the draw", () => {
+    expect(formatEval(WIN)).toBe('1-0');
+    expect(formatEval(LOSS)).toBe('0-1');
+    expect(formatEval(DRAW)).toBe('½-½');
+    expect(formatEval(DRAW)).toHaveLength(3);
+  });
+
+  it("'1-0' is ≥ every mate's winningChances; '0-1' is ≤ every negative mate's", () => {
+    for (const m of [1, 2, 3, 5, 10, 11, 50]) {
+      expect(winningChances(WIN)).toBeGreaterThanOrEqual(winningChances({ mate: m }));
+      expect(winningChances(LOSS)).toBeLessThanOrEqual(winningChances({ mate: -m }));
+    }
+  });
+});

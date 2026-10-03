@@ -11,6 +11,7 @@ npm run lint         # oxlint
 npm test             # vitest run (pure logic only)
 npm run e2e          # Playwright, Chromium, dev server on :5199
 npm run build-tree   # regenerate src/data/italian.tree.json from the Lichess explorer (needs LICHESS_API_KEY)
+npm run build-evals  # Stockfish 19 evals (depth 20, 4 workers) → src/data/italian.evals.json; only evaluates missing positions
 ```
 
 ## Conventions
@@ -28,4 +29,6 @@ npm run build-tree   # regenerate src/data/italian.tree.json from the Lichess ex
 - **Castling UCI:** Lichess `moves[].uci` encodes castling as king-takes-rook (`e1h1`, `e8h8`). Never store it — derive standard UCI by replaying `san` with chess.js.
 - **`LICHESS_API_KEY` must never get a `VITE_` prefix** — Vite would inline it into the client bundle. Never print or commit `.env.local`.
 - **tsconfigs:** `tsconfig.node.json` uses `nodenext` (only `vite.config.ts`) and rejects extensionless imports. `scripts/`, `e2e/` and `playwright.config.ts` are typechecked by `tsconfig.tools.json` (bundler resolution) instead.
+- **UCI scores are from the side to move.** `scripts/stockfish.ts` flips them to White's view (`fen` side `b` → negate) for cp and mate alike; everything stored or displayed is White's view.
+- **Never bundle Stockfish.** `stockfish@19.0.0` is a ~195 MB devDependency (GPL engine) used only by `build-evals`; only the numbers are committed. Never import `scripts/stockfish.ts` (or `stockfish`) from `src/`. Game-over positions return `bestmove (none)` (the client throws), so `build-evals` scores them with chess.js as `{ result }` instead.
 - **e2e must not import `src/data/tree.ts`** (JSON imports in Playwright ESM aren't guaranteed). Read the data with `JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8'))`.

@@ -91,7 +91,10 @@ Read `CLAUDE.md`, `docs/done/opening-tree.spec.md` (§4.6, §4.9 and §5.2 espec
 
 **Timing:** depth 20 averages 2.1 s per position (max 9 s), using about 215 MB RSS per process. A pool of 4 processes handles about 260 positions in about 4–5 min.
 
-**Game-over positions:** these return `bestmove (none)`. They don't occur in this tree, so the client **throws** on `bestmove (none)`.
+**Game-over positions:** these return `bestmove (none)`, and the engine client **throws** on them.
+- **Correction found in S2:** the Under 1400 tree *does* contain one, a Fried Liver line ending `…8.Bxd5 Nd4 9.Qf7#`.
+- Three other positions in that line score as forced mates (`#1`, `#2`, `#3`).
+- `build-evals` therefore classifies game-over positions with chess.js and never sends them to the engine (§4.3).
 
 **Eval bar math** (lichess `ui/lib/src/ceval/winningChances.ts`):
 
@@ -127,6 +130,7 @@ White's share of the bar is `(wc + 1) / 2`.
   - No engine in the browser.
   - No eval for positions off the tree. Practice snaps back wrong moves, so every displayed position is a tree position.
 - **Engine extras:** multi-PV, best-move arrows, and showing the engine's preferred move.
+- **Tree data:** pruning lines that end in mate. They're real amateur lines, and punishing a blunder is worth teaching.
 - **Notes:**
   - Editing them in the UI, translations, and notes longer than one sentence.
   - Eval numbers inside note text.
@@ -166,7 +170,7 @@ e2e/app.spec.ts              CHANGED/EXTENDED by the test-writer (5.2)
 
 ```ts
 // src/tree/types.ts additions
-export type Evaluation = { cp: number } | { mate: number };          // White's point of view; mate ≠ 0
+export type Evaluation = { cp: number } | { mate: number } | { result: '1-0' | '0-1' | '1/2-1/2' }; // White's point of view; mate ≠ 0; result = game over (checkmate/stalemate/draw)
 export interface EvalTable { engine: string; depth: number; evals: Record<string, Evaluation> } // key = positionKey
 export interface NoteTable { notes: Record<string, string> }          // key = moveKey
 export interface ShowableMove { key: string; fenBefore: string; fenAfter: string; uci: string; san: string; mover: 'white' | 'black'; plyBefore: number; lineSan: string[] /* SANs from move 1 through this move */ }
@@ -195,12 +199,15 @@ export function learnerRepliesTo(tree: OpeningTree, key: string): string[]
 - `{cp: 1000}` and `{cp: 5000}` give the same value.
 - `{mate: 1}` > `{cp: 1000}`.
 
-**`whiteShare(ev)`:** `(winningChances(ev) + 1) / 2`, a value in (0, 1).
+**`whiteShare(ev)`:** `(winningChances(ev) + 1) / 2`.
+- For `{cp}` and `{mate}` it's a value in (0, 1).
+- For `{result}`, `winningChances` returns exactly 1 for `'1-0'`, −1 for `'0-1'` and 0 for `'1/2-1/2'`, so `whiteShare` gives 1, 0 and 0.5.
 
 **`formatEval(ev)`:**
 - For `{cp}`: take `v = Math.round(clamp(cp, −9900, 9900) / 10) / 10`, then format as `+${v.toFixed(1)}` if v > 0, `${v.toFixed(1)}` if v < 0 (giving `-x.y`), or `'0.0'` if v is 0 or −0.
   - `{cp: 30}` → `'+0.3'`, `{cp: -71}` → `'-0.7'`, `{cp: 4}` → `'0.0'`, `{cp: -4}` → `'0.0'`, `{cp: 25}` → `'+0.3'`, `{cp: -25}` → `'-0.2'` (`Math.round` rounds halves toward +∞), `{cp: 12345}` → `'+99.0'`.
 - For `{mate}`: `#${mate}`, so `{mate: 3}` → `'#3'` and `{mate: -2}` → `'#-2'`.
+- For `{result}`: `'1-0'` → `'1-0'`, `'0-1'` → `'0-1'`, and `'1/2-1/2'` → `'½-½'`.
 
 **`showablePositions(tree)`:** every FEN the app can display, deduped by `positionKey` with the first occurrence kept.
 1. `DEFAULT_POSITION` (from chess.js) comes first.
@@ -255,11 +262,14 @@ Constants: `DEPTH = 20`, `WORKERS = 4`, `OUT = 'src/data/italian.evals.json'`, a
 2. **Load the existing `OUT`**, if present:
    - With the same `depth`: keep its evals for keys still in the showable set and drop stale keys.
    - With a different depth: discard it.
-3. Evaluate only the positions that are missing, using `evaluateAll(..., { depth: DEPTH, workers: WORKERS, onResult })`. Print `[done/total] <formatEval> <positionKey>` for each.
-4. Write `{ engine: ENGINE_LABEL, depth: DEPTH, evals }`.
+3. **Game-over positions:**
+   - Any missing position where chess.js `new Chess(fen).isGameOver()` is true gets `{result}` with no engine call.
+   - If it's checkmate, the side **not** to move wins (`'1-0'` if Black is to move, otherwise `'0-1'`). Any other game over (stalemate or draw) is `'1/2-1/2'`.
+4. Evaluate only the remaining missing positions, using `evaluateAll(..., { depth: DEPTH, workers: WORKERS, onResult })`. Print `[done/total] <formatEval> <positionKey>` for each.
+5. Write `{ engine: ENGINE_LABEL, depth: DEPTH, evals }`.
    - `evals` keys are sorted by **showable order**, i.e. the order of `showablePositions`, so diffs stay stable.
    - Format with `JSON.stringify(…, null, 2) + '\n'`.
-5. Print `evaluated N new, kept M, total T`.
+6. Print `evaluated N new, kept M, total T`, where N counts both engine evals and game-over results.
 
 ### 4.4 `scripts/notes-todo.ts` (`npm run notes-todo [-- --all]`)
 
@@ -301,10 +311,13 @@ The last line it prints is `# <missing>/<total> notes missing`.
 **Evals** (`src/data/italian.evals.test.ts`):
 - Every key in `showablePositions(TREE)` has an eval, and there are no extra keys.
 - `depth === 20`.
-- Every value is exactly one of `{cp: integer}` or `{mate: non-zero integer}`.
+- Every value is exactly one of `{cp: integer}`, `{mate: non-zero integer}` or `{result: '1-0'|'0-1'|'1/2-1/2'}`.
 - The start position's cp is in [0, 80].
 - The root (after 3.Bc4) has a cp in [−80, 120].
-- No showable position has a mate. These are opening positions, so this is a sanity check.
+- **Game-over consistency:**
+  - A position has a `{result}` entry **iff** chess.js says it's game over.
+  - Checkmate results name the side not to move as the winner.
+- **Mates are allowed** (real tree lines contain them), but every `{mate}` value must have `|mate| ≤ 10`.
 
 **Notes** (`src/data/italian.notes.test.ts`):
 - Every key in `showableMoves(TREE)` has a note, and there are no extra keys.
@@ -450,7 +463,7 @@ Add these tests:
 - [x] **S1 Annotation helpers (TDD):**
   - Add types, `src/tree/annotations.ts` and `replayUcis` in `format.ts`; a test-writer writes `annotations.test.ts` (and the `replayUcis` cases, appended to `format.test.ts`) first.
   - Create `docs/active/study-board.decisions.md`, seeded from §2.
-- [ ] **S2 Stockfish evals (TDD for the client):**
+- [x] **S2 Stockfish evals (TDD for the client):**
   - `npm i -D stockfish@19.0.0`.
   - A test-writer writes `scripts/stockfish.test.ts`. Then implement `scripts/stockfish.ts` and `scripts/build-evals.ts`.
   - **Run `npm run build-evals`** (about 5 min), which produces `italian.evals.json`. Add the declarations and `EVALS`.

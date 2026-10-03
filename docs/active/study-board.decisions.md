@@ -47,3 +47,19 @@
 ## S1: `lineMoves` now returns `replayUcis(ucis)`
 **Why:** Its final replay was the exact body of the new `replayUcis` (§4.1); one replay path keeps `san`/`fen` consistent between Explore, Practice and the annotation helpers.
 **Date:** 2026-10-03
+
+## S2: the tree contains a checkmate, so evals gain `{ result }` and mates are allowed (approved 2026-10-03)
+**Why:** §1.3 assumed no game-over positions, but the Under 1400 Fried Liver line ends `…8.Bxd5 Nd4 9.Qf7#`, and three positions in it score as forced mates (#1 after 8…Nd4, #3 after 7…Kg8, #2 after 8.Bxd5+). The engine can't evaluate a mated position (`bestmove (none)`), so `build-evals` classifies game-over positions with chess.js; pruning the line was rejected because punishing a blunder is worth teaching.
+**Date:** 2026-10-03
+
+## S2: the first `italian.evals.json` was seeded from a depth-20 probe run
+**Why:** The fail-fast run stopped on the checkmate; a probe with the same client, depth, Hash, Threads and pool size had already evaluated the other 256 positions (deterministic per §1.3). Seeding the file and running `build-evals` added only the game-over entry (`evaluated 1 new, kept 256, total 257`).
+**Date:** 2026-10-03
+
+## S2: `Engine.close()` SIGKILLs the process if it hasn't exited 5 s after `quit`
+**Why:** §4.2 says close awaits exit; a wedged engine would otherwise hang `build-evals` forever. Stockfish normally exits in ~13 ms, so the fallback never fires in practice.
+**Date:** 2026-10-03
+
+## S2: `-0` scores are stored as `0`
+**Why:** Negating a Black-to-move `cp 0` gives `-0`, which `toStrictEqual({ cp: 0 })` rejects; `|| 0` normalizes it.
+**Date:** 2026-10-03

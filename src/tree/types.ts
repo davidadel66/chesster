@@ -67,7 +67,9 @@ export interface OpeningTree {
   bands: BandTree[] // in BANDS order
 }
 
-export type Evaluation = { cp: number } | { mate: number } // White's point of view; mate ≠ 0
+export type GameResult = '1-0' | '0-1' | '1/2-1/2'
+/** White's point of view; mate ≠ 0; `result` = game over (checkmate, stalemate or draw). */
+export type Evaluation = { cp: number } | { mate: number } | { result: GameResult }
 export interface EvalTable {
   engine: string
   depth: number

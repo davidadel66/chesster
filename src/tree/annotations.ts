@@ -17,19 +17,27 @@ const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x
 /** lichess `ui/lib/src/ceval/winningChances.ts`. */
 const rawWinningChances = (cp: number) => 2 / (1 + Math.exp(-0.00368208 * cp)) - 1
 
-/** White's winning chances in (−1, 1): cp clamped to ±1000; mate scored as a cp beyond that, shorter = bigger. */
+const RESULT_CHANCES = { '1-0': 1, '0-1': -1, '1/2-1/2': 0 } as const
+const RESULT_LABELS = { '1-0': '1-0', '0-1': '0-1', '1/2-1/2': '½-½' } as const
+
+/**
+ * White's winning chances: cp clamped to ±1000; mate scored as a cp beyond that, shorter = bigger
+ * (both strictly inside (−1, 1)); a game result is exactly 1, −1 or 0.
+ */
 export function winningChances(ev: Evaluation): number {
+  if ('result' in ev) return RESULT_CHANCES[ev.result]
   if ('mate' in ev) return rawWinningChances(Math.sign(ev.mate) * (21 - Math.min(10, Math.abs(ev.mate))) * 100)
   return rawWinningChances(clamp(ev.cp, -1000, 1000))
 }
 
-/** White's share of the eval bar, in (0, 1). */
+/** White's share of the eval bar: in (0, 1), or exactly 1 / 0 / 0.5 for a game result. */
 export function whiteShare(ev: Evaluation): number {
   return (winningChances(ev) + 1) / 2
 }
 
-/** `+0.3`, `-0.7`, `0.0` (pawns, one decimal, clamped to ±99) or `#3` / `#-2`. */
+/** `+0.3`, `-0.7`, `0.0` (pawns, one decimal, clamped to ±99), `#3` / `#-2`, or `1-0` / `0-1` / `½-½`. */
 export function formatEval(ev: Evaluation): string {
+  if ('result' in ev) return RESULT_LABELS[ev.result]
   if ('mate' in ev) return `#${ev.mate}`
   const v = Math.round(clamp(ev.cp, -9900, 9900) / 10) / 10
   if (v > 0) return `+${v.toFixed(1)}`

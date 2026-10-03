@@ -1,0 +1,171 @@
+import { spawn } from 'node:child_process'
+import { createRequire } from 'node:module'
+import { createInterface } from 'node:readline'
+import { positionKey } from '../src/tree/annotations'
+import type { Evaluation } from '../src/tree/types'
+
+export interface EngineOptions {
+  depth: number
+  hashMb?: number // default 64
+  enginePath?: string // default: the resolved stockfish/bin/stockfish-19-single.js
+}
+export interface Engine {
+  readonly pid: number
+  /** White's point of view. Calls are serialized; rejects on a game-over position or once the process is gone. */
+  evaluate(fen: string): Promise<Evaluation>
+  /** Sends `quit`, ends stdin and waits for the process to exit. Idempotent; resolves even if the process already died. */
+  close(): Promise<void>
+}
+
+const CLOSE_KILL_MS = 5000
+
+/** Full NNUE build, single-threaded (no SharedArrayBuffer). The package has no `exports`, so the subpath resolves. */
+function defaultEnginePath(): string {
+  return createRequire(import.meta.url).resolve('stockfish/bin/stockfish-19-single.js')
+}
+
+/** Last non-bound `info … score` line → White's view (UCI scores are from the side to move). */
+function parseScore(lines: string[], fen: string): Evaluation {
+  const bestmove = lines.at(-1) ?? ''
+  if (bestmove.startsWith('bestmove (none)')) throw new Error(`No legal moves (game over): ${fen}`)
+
+  const scoreLine = lines.findLast(
+    (l) => l.startsWith('info') && l.includes(' score ') && !l.includes('lowerbound') && !l.includes('upperbound'),
+  )
+  const m = scoreLine?.match(/ score (cp|mate) (-?\d+)/)
+  if (!m) throw new Error(`No score line before "${bestmove}": ${fen}`)
+
+  const sign = fen.split(' ')[1] === 'b' ? -1 : 1
+  const value = sign * Number(m[2]) || 0 // `|| 0` turns -0 into 0
+  return m[1] === 'cp' ? { cp: value } : { mate: value }
+}
+
+export async function startEngine(opts: EngineOptions): Promise<Engine> {
+  const { depth, hashMb = 64, enginePath = defaultEnginePath() } = opts
+  const proc = spawn(process.execPath, [enginePath], { stdio: ['pipe', 'pipe', 'inherit'] })
+
+  /** Set once the process is gone (or closing); every later command rejects with it. */
+  let gone: Error | null = null
+  let exited = false
+  /** The command currently waiting for output: collects lines until `stop` matches. */
+  let waiter: { lines: string[]; stop: (line: string) => boolean; resolve: (lines: string[]) => void; reject: (err: Error) => void } | null = null
+
+  const exit = new Promise<void>((resolve) => {
+    const finish = (err: Error) => {
+      exited = true
+      gone ??= err
+      waiter?.reject(gone)
+      waiter = null
+      resolve()
+    }
+    proc.once('exit', (code, signal) =>
+      finish(new Error(`Stockfish (pid ${proc.pid}) exited unexpectedly (code ${code}, signal ${signal})`)),
+    )
+    proc.once('error', (err) => finish(new Error(`Stockfish process error: ${err.message}`)))
+  })
+  // A write racing the process's death fails with EPIPE / write-after-end; the exit handler reports it.
+  proc.stdin.on('error', () => {})
+
+  createInterface({ input: proc.stdout }).on('line', (line) => {
+    if (!waiter) return
+    waiter.lines.push(line)
+    if (waiter.stop(line)) {
+      const { lines, resolve } = waiter
+      waiter = null
+      resolve(lines)
+    }
+  })
+
+  /** Writes `cmds` and resolves with every output line up to and including the one matching `stop`. */
+  function send(cmds: string[], stop: (line: string) => boolean): Promise<string[]> {
+    if (gone) return Promise.reject(gone)
+    const reply = new Promise<string[]>((resolve, reject) => {
+      waiter = { lines: [], stop, resolve, reject }
+    })
+    proc.stdin.write(cmds.map((c) => c + '\n').join(''))
+    return reply
+  }
+  const isReady = (l: string) => l === 'readyok'
+
+  await send(['uci'], (l) => l === 'uciok')
+  await send(['setoption name Threads value 1', `setoption name Hash value ${hashMb}`, 'isready'], isReady)
+
+  let queue: Promise<unknown> = Promise.resolve()
+  let closing: Promise<void> | null = null
+
+  return {
+    pid: proc.pid as number,
+
+    evaluate(fen) {
+      const run = queue.then(async () => {
+        await send(['ucinewgame', `position fen ${fen}`, 'isready'], isReady)
+        return parseScore(await send([`go depth ${depth}`], (l) => l.startsWith('bestmove')), fen)
+      })
+      queue = run.catch(() => {})
+      return run
+    },
+
+    close() {
+      closing ??= (async () => {
+        if (exited) return
+        gone ??= new Error('Engine is closed')
+        proc.stdin.end('quit\n')
+        const kill = setTimeout(() => proc.kill('SIGKILL'), CLOSE_KILL_MS)
+        await exit
+        clearTimeout(kill)
+      })()
+      return closing
+    },
+  }
+}
+
+/**
+ * Evaluates `fens` on a pool of `min(workers, fens.length)` engines; each engine pulls the next FEN when free.
+ * Fail-fast: the first rejection stops handing out FENs, lets in-flight calls settle (ignored), then rejects with it.
+ * Engines are always closed. Results are keyed by positionKey.
+ */
+export async function evaluateAll(
+  fens: string[],
+  opts: EngineOptions & {
+    workers: number
+    onResult?: (fen: string, ev: Evaluation, done: number, total: number) => void
+  },
+): Promise<Map<string, Evaluation>> {
+  const { workers, onResult, ...engineOpts } = opts
+  const results = new Map<string, Evaluation>()
+  const engines: Engine[] = []
+  const errors: unknown[] = [] // errors[0] is the one rethrown
+  let next = 0
+  let done = 0
+
+  try {
+    const started = await Promise.allSettled(
+      Array.from({ length: Math.min(workers, fens.length) }, () => startEngine(engineOpts)),
+    )
+    for (const s of started) {
+      if (s.status === 'fulfilled') engines.push(s.value)
+      else errors.push(s.reason)
+    }
+    if (errors.length) throw errors[0]
+
+    await Promise.all(
+      engines.map(async (engine) => {
+        while (errors.length === 0 && next < fens.length) {
+          const fen = fens[next++]
+          try {
+            const ev = await engine.evaluate(fen)
+            if (errors.length) return
+            results.set(positionKey(fen), ev)
+            onResult?.(fen, ev, ++done, fens.length)
+          } catch (error) {
+            errors.push(error)
+          }
+        }
+      }),
+    )
+    if (errors.length) throw errors[0]
+    return results
+  } finally {
+    await Promise.all(engines.map((e) => e.close()))
+  }
+}
