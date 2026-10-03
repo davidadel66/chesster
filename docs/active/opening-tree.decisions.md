@@ -111,3 +111,23 @@
 ## S4: initial `fitView` (root + root.children, padding 0.2) is NOT readable on the real data — flagged, not changed
 **Why:** With the tidy-tree layout the root's children span the full tree height (≈5.7k–8.6k px), so the fit zoom is ≈0.07–0.10 and nodes render ≈15–23 px tall (screenshots confirm). §4.9 pins the exact `fitViewOptions`, and e2e test 2 relies on `root.children[0]` being in view, so this needs a product call (e.g. fit root + first child, or a zoom floor) rather than an executor change.
 **Date:** 2026-10-03
+
+## S6: Practice click-to-move is wired to `onSquareClick` only (not also `onPieceClick`)
+**Why:** In react-chessboard 5.12.1 the piece `<div>` (with `onClick → onPieceClick`) is rendered inside the square `<div>` (with `onClick → onSquareClick`), so one click on a piece fires both. Routing both to one handler, as §4.9 says, runs it twice per physical click. `onSquareClick` alone already covers piece squares via bubbling, so one click is one handler call.
+**Date:** 2026-10-03
+
+## S6: `MiniBoard` cells carry no `data-square` attribute
+**Why:** e2e finds practice-board squares page-wide by `[data-square=…]`. Mini boards with the same attribute would trigger strict-mode multiple-match errors.
+**Date:** 2026-10-03
+
+## S6: the practice RNG lives in `useState(createRng)` instead of a `useRef` (`rngRef`)
+**Why:** Passing `rngRef.current` as a prop is a ref read during render, which oxlint flags (`react(refs)`). A lazy `useState` initializer has the same §4.9 semantics: created once on mount, `?seed=<int>` → `mulberry32`, otherwise `Math.random`, and kept across band/mode changes.
+**Date:** 2026-10-03
+
+## S6: `PracticePanel` is keyed by `bandId`
+**Why:** It resets the panel's local selected square when the band changes, the same way `ExplorePanel` resets its cursor (§1.2: use keys, not syncing effects).
+**Date:** 2026-10-03
+
+## S6: drag-and-drop verified with a throwaway multi-step Playwright drag (not committed)
+**Why:** §7 leaves dragging to a manual check. A realistic drag (12 mouse-move steps) of d2→d4 gives "Not the line" and the pawn snaps back; e2→e4 is accepted and the opponent replies. Playwright's single-step `dragTo` reports the drop on the source square, so it isn't a valid way to test this.
+**Date:** 2026-10-03
