@@ -627,7 +627,7 @@ The tests load `TREE` via `readFileSync` (see 4.0) and import `drill.ts`/`format
   - Hand-write `src/data/tree.ts`, then write and pass `italian.tree.test.ts`.
   - Adjust `TREE_PARAMS` only if a band falls outside 15–150 nodes, and log any change in the decisions file.
 - [x] **S4 Format, layout and canvas (TDD for the pure parts):** `format.ts` and `layout.ts` with their tests; `TreeCanvas`, `PositionNode`, `MiniBoard`, `BandSwitcher` and the header; e2e tests 1 and 3.
-- [ ] **S5 Explore panel:** `ModeToggle` (with Practice showing a placeholder panel) and `ExplorePanel`; e2e test 2.
+- [x] **S5 Explore panel:** `ModeToggle` (with Practice showing a placeholder panel) and `ExplorePanel`; e2e test 2.
 - [ ] **S6 Practice (TDD):** `drill.ts` with `drill.test.ts`, then `PracticePanel`; e2e tests 4 and 5.
 - [ ] **S7 Verify**
   - Run §7 and paste the outputs.

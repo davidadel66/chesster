@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import './App.css'
 import { BandSwitcher } from './components/BandSwitcher'
+import { ExplorePanel } from './components/ExplorePanel'
 import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
 import { TreeCanvas } from './components/TreeCanvas'
@@ -44,7 +45,13 @@ export default function App() {
           activeNodeId={selectedNodeId}
           onSelect={mode === 'explore' ? setSelectedNodeId : undefined}
         />
-        <aside className="side-panel" />
+        <aside className="side-panel">
+          {mode === 'explore' ? (
+            <ExplorePanel key={`${bandId}:${selectedNodeId}`} tree={TREE} band={band} nodeId={selectedNodeId} />
+          ) : (
+            <p className="practice-placeholder">Practice mode is coming soon.</p>
+          )}
+        </aside>
       </main>
     </div>
   )

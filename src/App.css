@@ -140,3 +140,58 @@ button {
 .react-flow__edge.is-on-path path {
   stroke: #2563eb;
 }
+
+/* ---- Side panels ---- */
+
+.panel-opening {
+  margin: 0 0 4px;
+  font-size: 1.1rem;
+}
+
+.panel-stats {
+  margin: 0 0 12px;
+  color: #64748b;
+  font-size: 0.9rem;
+}
+
+.board-wrapper {
+  width: 360px;
+}
+
+.step-buttons {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0;
+}
+
+.step-buttons button,
+.drill-buttons button {
+  padding: 6px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #fff;
+}
+
+.line-moves {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line-moves li {
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.line-moves li:hover {
+  background: #f1f5f9;
+}
+
+.line-moves li[aria-current='step'] {
+  background: #2563eb;
+  color: #fff;
+}
