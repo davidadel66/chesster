@@ -468,7 +468,7 @@ Add these tests:
   - A test-writer writes `scripts/stockfish.test.ts`. Then implement `scripts/stockfish.ts` and `scripts/build-evals.ts`.
   - **Run `npm run build-evals`** (about 5 min), which produces `italian.evals.json`. Add the declarations and `EVALS`.
   - A test-writer writes `italian.evals.test.ts`, and it must pass.
-- [ ] **S3 Notes content:**
+- [x] **S3 Notes content:**
   - Implement `scripts/notes-todo.ts`.
   - A **separate content subagent** authors `src/data/italian.notes.json` from the `notes-todo` JSONL, following the rules in §2/§4.5 and grounded in the eval numbers. Run it in batches by line if needed.
   - Re-run `notes-todo` until 0 are missing. Add `NOTES`.
