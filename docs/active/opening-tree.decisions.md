@@ -87,3 +87,11 @@
 ## S6: `playOpponentMove` keeps the last-child fallback when no cumulative share exceeds `r`
 **Why:** §4.8 requires it for float rounding; tests exercise it with an rng returning exactly 1.
 **Date:** 2026-10-03
+
+## S3: `src/data/italian.tree.d.json.ts` types the generated JSON as `OpeningTree`
+**Why:** §4's `treeJson as OpeningTree` (used by both `tree.ts` and `italian.tree.test.ts`) fails `tsc -b`: TS infers each band's `nodes` as a distinct literal with optional `undefined` keys, not comparable to `Record<string, TreeNode>`. A `.d.json.ts` declaration (`allowArbitraryExtensions` is already on) keeps the spec's single cast and skips inferring a 145 KB literal type; `italian.tree.test.ts` checks the real shape at runtime.
+**Date:** 2026-10-03
+
+## S3: `TREE_PARAMS` unchanged
+**Why:** The first real run produced 51 / 66 / 55 nodes (Under 1400 / 1400–1800 / 1800+), all within 15–150.
+**Date:** 2026-10-03

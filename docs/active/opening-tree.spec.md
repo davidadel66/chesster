@@ -622,7 +622,7 @@ The tests load `TREE` via `readFileSync` (see 4.0) and import `drill.ts`/`format
   7. Green: `npm run build`, `npm run lint`, `npm test`.
   8. First commit.
 - [x] **S2 Data layer (TDD):** `openings.ts`, `tree/types.ts`, `tree/build.ts`, `scripts/explorer-http.ts`, `scripts/build-tree.ts`, plus `build.test.ts` and `explorer-http.test.ts`.
-- [ ] **S3 Generate real data**
+- [x] **S3 Generate real data**
   - `npm run build-tree` writes the JSON (about 30 min the first time, because of the rate limit).
   - Hand-write `src/data/tree.ts`, then write and pass `italian.tree.test.ts`.
   - Adjust `TREE_PARAMS` only if a band falls outside 15–150 nodes, and log any change in the decisions file.
