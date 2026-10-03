@@ -1,24 +1,48 @@
-import { useMemo } from 'react'
-import { Background, Controls, ReactFlow } from '@xyflow/react'
+import { useEffect, useMemo } from 'react'
+import { Background, Controls, Panel, ReactFlow, ReactFlowProvider, useReactFlow } from '@xyflow/react'
 import { layoutBand } from '../layout'
 import type { BandTree } from '../tree/types'
 import { PositionNode } from './PositionNode'
+import { TreeActionsContext } from './treeActions'
 
 const nodeTypes = { position: PositionNode }
+
+export interface CanvasFocus {
+  ids: string[]
+  seq: number
+}
 
 interface TreeCanvasProps {
   band: BandTree
   activeNodeId: string
+  expanded: ReadonlySet<string>
+  focus: CanvasFocus
   onSelect?: (nodeId: string) => void // passed only in Explore mode
+  onToggle: (nodeId: string) => void
+  onExpandAll: () => void
+  onCollapseAll: () => void
 }
 
-export function TreeCanvas({ band, activeNodeId, onSelect }: TreeCanvasProps) {
-  const layout = useMemo(() => layoutBand(band), [band])
-
-  const fitViewOptions = useMemo(
-    () => ({ nodes: [{ id: 'root' }, ...band.nodes.root.children.map((id) => ({ id }))], padding: 0.2 }),
-    [band],
+export function TreeCanvas(props: TreeCanvasProps) {
+  return (
+    <ReactFlowProvider>
+      <TreeCanvasInner {...props} />
+    </ReactFlowProvider>
   )
+}
+
+function TreeCanvasInner({
+  band,
+  activeNodeId,
+  expanded,
+  focus,
+  onSelect,
+  onToggle,
+  onExpandAll,
+  onCollapseAll,
+}: TreeCanvasProps) {
+  const { fitView } = useReactFlow()
+  const layout = useMemo(() => layoutBand(band, expanded), [band, expanded])
 
   const { nodes, edges } = useMemo(() => {
     const ancestors = new Set<string>()
@@ -36,24 +60,41 @@ export function TreeCanvas({ band, activeNodeId, onSelect }: TreeCanvasProps) {
     }
   }, [layout, band, activeNodeId])
 
+  // Every viewport move goes through `focus`; React Flow queues fitView until the nodes are measured.
+  useEffect(() => {
+    void fitView({ nodes: focus.ids.map((id) => ({ id })), padding: 0.2, maxZoom: 1, duration: 300 })
+  }, [focus.ids, focus.seq, fitView])
+
+  const actions = useMemo(() => ({ onToggle }), [onToggle])
+
   return (
     <div className="tree-canvas">
-      <ReactFlow
-        nodes={nodes}
-        edges={edges}
-        nodeTypes={nodeTypes}
-        fitView
-        fitViewOptions={fitViewOptions}
-        minZoom={0.02}
-        maxZoom={2}
-        nodesDraggable={false}
-        nodesConnectable={false}
-        elementsSelectable={false}
-        onNodeClick={onSelect ? (_, node) => onSelect(node.id) : undefined}
-      >
-        <Background />
-        <Controls />
-      </ReactFlow>
+      <TreeActionsContext.Provider value={actions}>
+        <ReactFlow
+          nodes={nodes}
+          edges={edges}
+          nodeTypes={nodeTypes}
+          minZoom={0.02}
+          maxZoom={2}
+          nodesDraggable={false}
+          nodesConnectable={false}
+          elementsSelectable={false}
+          onNodeClick={onSelect ? (_, node) => onSelect(node.id) : undefined}
+        >
+          <Panel position="top-left">
+            <div className="canvas-toolbar">
+              <button type="button" data-testid="expand-all" onClick={onExpandAll}>
+                Expand all
+              </button>
+              <button type="button" data-testid="collapse-all" onClick={onCollapseAll}>
+                Collapse
+              </button>
+            </div>
+          </Panel>
+          <Background />
+          <Controls />
+        </ReactFlow>
+      </TreeActionsContext.Provider>
     </div>
   )
 }

@@ -131,3 +131,19 @@
 ## S6: drag-and-drop verified with a throwaway multi-step Playwright drag (not committed)
 **Why:** §7 leaves dragging to a manual check. A realistic drag (12 mouse-move steps) of d2→d4 gives "Not the line" and the pawn snaps back; e2→e4 is accepted and the opponent replies. Playwright's single-step `dragTo` reports the drop on the source square, so it isn't a valid way to test this.
 **Date:** 2026-10-03
+
+## S6b: progressive disclosure replaces the fit-all initial view (David, 2026-10-03)
+**Why:** The S4 flag confirmed fit-all is unreadable on real data (≈0.07 zoom). The canvas now opens on root + its children (≈0.6 zoom, ≈130 px nodes, verified in `test-results/initial.png`); clicks and `+N` toggles reveal replies, and "Expand all" shows the full board. See spec §2 and §4.9.
+**Date:** 2026-10-03
+
+## S6b: `expandPath` uses `Object.hasOwn` for the unknown-id check
+**Why:** `band.nodes['constructor']` resolves to `Object.prototype.constructor`, so an `in` or truthiness check wouldn't throw; the tests require ids like `constructor` to be rejected.
+**Date:** 2026-10-03
+
+## S6b: `updateDrill` is a `useCallback` keyed on `[drill.nodeId, expanded, band]`
+**Why:** `PracticePanel`'s opponent-reply effect depends on its `setDrill` prop. A fresh function on every `App` render would restart the 400 ms timer on unrelated re-renders, such as a toggle click while the opponent is "thinking". The rng is still consumed only when the timer fires, so seeded runs stay deterministic.
+**Date:** 2026-10-03
+
+## S6b: the focus effect's deps are `[focus.ids, focus.seq, fitView]` (§4.9 says `[focus.seq, fitView]`)
+**Why:** The repo's oxlint enables `react-hooks/exhaustive-deps`, which flags the missing `focus.ids`. Every `focusOn` creates a new `ids` array and a new `seq` together, so adding `ids` doesn't change when the effect fires (once per focus request; re-focusing the same ids still glides) and avoids a lint-disable directive.
+**Date:** 2026-10-03

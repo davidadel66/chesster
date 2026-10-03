@@ -1,3 +1,4 @@
+import { useContext } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import type { NodeProps } from '@xyflow/react'
 import { TREE } from '../data/tree'
@@ -5,9 +6,11 @@ import { NODE_HEIGHT, NODE_WIDTH } from '../layout'
 import type { PositionFlowNode } from '../layout'
 import { formatPercent, moveLabel } from '../tree/format'
 import { MiniBoard } from './MiniBoard'
+import { TreeActionsContext } from './treeActions'
 
 export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
-  const { treeNode: n } = data
+  const { treeNode: n, expanded } = data
+  const { onToggle } = useContext(TreeActionsContext)
   const { opponentMove, learnerMove } = n
 
   let top: string
@@ -35,6 +38,20 @@ export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
       <MiniBoard fen={n.fen} size={136} />
       <div className="position-node-line position-node-reply">{bottom}</div>
       <Handle type="source" position={Position.Right} />
+      {n.children.length > 0 && (
+        <button
+          type="button"
+          data-testid="node-toggle"
+          className="node-toggle nodrag nopan"
+          aria-label={expanded ? 'Hide replies' : `Show ${n.children.length} replies`}
+          onClick={(e) => {
+            e.stopPropagation() // don't also select the node
+            onToggle(id)
+          }}
+        >
+          {expanded ? '\u2212' : `+${n.children.length}`}
+        </button>
+      )}
     </div>
   )
 }

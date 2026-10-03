@@ -27,6 +27,56 @@ async function renderedNodeIds(page: Page): Promise<string[]> {
   return ids.sort();
 }
 
+const sorted = (ids: string[]): string[] => [...ids].sort();
+
+/** `root` plus its children: what the canvas shows on load and after a band switch / collapse-all (§4.9). */
+function rootAndChildren(band: BandTree): string[] {
+  return ['root', ...band.nodes.root.children];
+}
+
+/** The first child of `root` that has children (spec §5.2 tests 6 and 7). */
+function firstRootChildWithChildren(band: BandTree): string {
+  const id = band.nodes.root.children.find((c) => band.nodes[c].children.length > 0);
+  if (!id) throw new Error(`band ${band.bandId}: no child of root has children`);
+  return id;
+}
+
+/** Strict ancestors of `id`, from its parent up to `root`. */
+function ancestorsOf(band: BandTree, id: string): string[] {
+  const out: string[] = [];
+  for (let p = band.nodes[id].parentId; p !== null; p = band.nodes[p].parentId) out.push(p);
+  return out;
+}
+
+/** Asserts (web-first, polled) that the rendered `tree-node` ids are exactly `ids`. */
+async function expectRendered(page: Page, ids: string[]): Promise<void> {
+  await expect.poll(() => renderedNodeIds(page)).toEqual(sorted(ids));
+}
+
+const treeNode = (page: Page, id: string) => page.locator(`[data-testid="tree-node"][data-node-id="${id}"]`);
+const toggleOf = (page: Page, id: string) => treeNode(page, id).getByTestId('node-toggle');
+/** React Flow's node wrapper — the element that carries `is-selected` / `is-on-path` (§4.9, §5.2). */
+const rfNode = (page: Page, id: string) => page.getByTestId(`rf__node-${id}`);
+
+/** Ids among `ids` whose `tree-node` box is missing or not fully inside the `.react-flow` box. */
+async function idsOutsideCanvas(page: Page, ids: string[]): Promise<string[]> {
+  const canvas = await page.locator('.react-flow').boundingBox();
+  if (!canvas) return ['<.react-flow has no box>'];
+  const eps = 1;
+  const out: string[] = [];
+  for (const id of ids) {
+    const b = await treeNode(page, id).boundingBox();
+    const inside =
+      b !== null &&
+      b.x >= canvas.x - eps &&
+      b.y >= canvas.y - eps &&
+      b.x + b.width <= canvas.x + canvas.width + eps &&
+      b.y + b.height <= canvas.y + canvas.height + eps;
+    if (!inside) out.push(id);
+  }
+  return out;
+}
+
 async function clickMove(page: Page, uci: string): Promise<void> {
   await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
   await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
@@ -41,7 +91,10 @@ interface PracticeStep {
  * Replays the practice drill exactly as the app will with `?seed=<seed>`: the app consumes no rng
  * before practice starts and calls rng exactly once per tree opponent move (spec §4.8, §5.2 test 4).
  */
-function simulatePractice(band: BandTree, seed: number): { steps: PracticeStep[]; finalMoves: string[] } {
+function simulatePractice(
+  band: BandTree,
+  seed: number,
+): { steps: PracticeStep[]; finalMoves: string[]; finalNodeId: string } {
   const rng = mulberry32(seed);
   let s = startDrill(TREE, band);
   const steps: PracticeStep[] = [];
@@ -57,24 +110,41 @@ function simulatePractice(band: BandTree, seed: number): { steps: PracticeStep[]
       s = playOpponentMove(s, rng);
     }
   }
-  return { steps, finalMoves: s.moves };
+  if (s.nodeId === null) throw new Error('simulated drill completed inside the trunk');
+  return { steps, finalMoves: s.moves, finalNodeId: s.nodeId };
 }
 
-test('loads: header, default band node count, default band pressed', async ({ page }) => {
+test('loads: header, only root + its children rendered, readable first view, default band pressed', async ({ page }) => {
   const band = bandOf(DEFAULT_BAND);
+  const initial = rootAndChildren(band);
   await page.goto('/');
 
   await expect(page.locator('h1')).toHaveText('Italian Game');
   await expect(page.getByText(formatLine(TREE.trunkSan)).first()).toBeVisible();
-
-  await expect(page.getByTestId('tree-node')).toHaveCount(Object.keys(band.nodes).length);
-  await expect.poll(() => renderedNodeIds(page)).toEqual(Object.keys(band.nodes).sort());
 
   await expect(page.getByTestId('band-1400-1800')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('band-u1400')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('band-1800plus')).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'false');
+
+  // Progressive disclosure (§4.9): the canvas opens with exactly the root and its children.
+  await expect(page.getByTestId('tree-node')).toHaveCount(1 + band.nodes.root.children.length);
+  await expectRendered(page, initial);
+
+  // Readability: wait until the focus glide has settled with every initial node inside the canvas…
+  await expect
+    .poll(() => idsOutsideCanvas(page, initial), {
+      message: 'root + root.children should all lie inside the .react-flow box',
+      timeout: 10_000,
+    })
+    .toEqual([]);
+  // …then the start node is drawn at a readable size.
+  const rootBox = await treeNode(page, 'root').boundingBox();
+  expect(rootBox, 'root tree-node has a bounding box').not.toBeNull();
+  expect(rootBox!.height).toBeGreaterThanOrEqual(100);
+
+  await page.screenshot({ path: 'test-results/initial.png' });
 });
 
 test("explore: clicking a node shows its line, step-prev moves the cursor, opening is shown", async ({ page }) => {
@@ -104,21 +174,33 @@ test("explore: clicking a node shows its line, step-prev moves the cursor, openi
   await page.screenshot({ path: 'test-results/explore.png' });
 });
 
-test('band switch: 1800+ renders that band’s nodes', async ({ page }) => {
+test('band switch: 1800+ shows its root + children, then expand-all shows every node', async ({ page }) => {
+  const defaultBand = bandOf(DEFAULT_BAND);
   const band = bandOf('1800plus');
   await page.goto('/');
-  await expect(page.getByTestId('tree-node')).toHaveCount(Object.keys(bandOf(DEFAULT_BAND).nodes).length);
+
+  // Before the switch: the default band's root + children.
+  await expectRendered(page, rootAndChildren(defaultBand));
+
+  // Expand the default band fully so the switch has expansion state to reset (§4.9 band change).
+  await page.getByTestId('expand-all').click();
+  await expectRendered(page, Object.keys(defaultBand.nodes));
 
   await page.getByTestId('band-1800plus').click();
 
   await expect(page.getByTestId('band-1800plus')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('band-1400-1800')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.getByTestId('tree-node')).toHaveCount(1 + band.nodes.root.children.length);
+  await expectRendered(page, rootAndChildren(band));
+
+  await page.getByTestId('expand-all').click();
   await expect(page.getByTestId('tree-node')).toHaveCount(Object.keys(band.nodes).length);
-  await expect.poll(() => renderedNodeIds(page)).toEqual(Object.keys(band.nodes).sort());
+  await expectRendered(page, Object.keys(band.nodes));
 });
 
 test('practice happy path: seed 42 line played by clicks ends in Line complete!', async ({ page }) => {
-  const { steps, finalMoves } = simulatePractice(bandOf(DEFAULT_BAND), 42);
+  const band = bandOf(DEFAULT_BAND);
+  const { steps, finalMoves, finalNodeId } = simulatePractice(band, 42);
   expect(steps.length).toBeGreaterThanOrEqual(3); // at least the learner's trunk moves
 
   await page.goto('/?seed=42');
@@ -140,6 +222,14 @@ test('practice happy path: seed 42 line played by clicks ends in Line complete!'
   await expect(line).toHaveText(formatLine(sanLine(finalMoves)));
   await expect(page.getByTestId('drill-next')).toBeEnabled();
 
+  // The final drill node is rendered and selected, its ancestors auto-revealed (§4.9 visible set =
+  // expandPath(band, {'root'}, drill.nodeId)): root, plus the children of every strict ancestor.
+  const ancestors = ancestorsOf(band, finalNodeId);
+  await expect(treeNode(page, finalNodeId)).toHaveCount(1);
+  await expect(rfNode(page, finalNodeId)).toHaveClass(/is-selected/);
+  for (const a of ancestors) await expect(treeNode(page, a)).toHaveCount(1);
+  await expectRendered(page, ['root', ...ancestors.flatMap((a) => band.nodes[a].children)]);
+
   await page.screenshot({ path: 'test-results/practice.png' });
 });
 
@@ -158,4 +248,81 @@ test('practice wrong move: d2→d4 twice says not the line and hints e4', async 
   await expect(status).toHaveText('Not the line — try again');
   await expect(page.getByTestId('drill-hint')).toHaveText('Hint: e4');
   await expect(page.getByTestId('drill-line')).toHaveText('');
+});
+
+test('expand and collapse in Explore: node click, toggle, expand-all, collapse-all', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const initial = rootAndChildren(band);
+  const C = firstRootChildWithChildren(band);
+  const cChildren = band.nodes[C].children;
+  const withChildren = Object.values(band.nodes).filter((n) => n.children.length > 0);
+  await page.goto('/');
+
+  await expectRendered(page, initial);
+  await expect(toggleOf(page, 'root')).toHaveText('\u2212');
+  await expect(toggleOf(page, C)).toHaveText(`+${cChildren.length}`);
+
+  // Clicking C selects it and reveals its replies.
+  await treeNode(page, C).click();
+  await expectRendered(page, [...initial, ...cChildren]);
+  await expect(rfNode(page, C)).toHaveClass(/is-selected/);
+  await expect(treeNode(page, C)).not.toHaveClass(/is-selected/); // the class lives on React Flow's wrapper
+  await expect(toggleOf(page, C)).toHaveText('\u2212');
+
+  // Its toggle collapses it again; C stays selected.
+  await toggleOf(page, C).click();
+  await expect(toggleOf(page, C)).toHaveText(`+${cChildren.length}`);
+  await expectRendered(page, initial);
+  await expect(rfNode(page, C)).toHaveClass(/is-selected/);
+
+  // Expand all → every node; a toggle on exactly the nodes with children.
+  await page.getByTestId('expand-all').click();
+  await expect(page.getByTestId('tree-node')).toHaveCount(Object.keys(band.nodes).length);
+  await expectRendered(page, Object.keys(band.nodes));
+  await expect(page.getByTestId('node-toggle')).toHaveCount(withChildren.length);
+
+  // Collapse → root + children, root selected.
+  await page.getByTestId('collapse-all').click();
+  await expectRendered(page, initial);
+  await expect(rfNode(page, 'root')).toHaveClass(/is-selected/);
+  await expect(rfNode(page, C)).not.toHaveClass(/is-selected/);
+
+  // §4.9 toggle details. A pair (P, L): P a child of root, L a leaf child of P (a leaf click doesn't
+  // move the viewport, so P's toggle stays on screen).
+  const P = band.nodes.root.children.find((c) => band.nodes[c].children.some((g) => band.nodes[g].children.length === 0));
+  expect(P, 'data: some child of root has a leaf child').toBeDefined();
+  const L = band.nodes[P!].children.find((g) => band.nodes[g].children.length === 0)!;
+  const pChildren = band.nodes[P!].children;
+
+  // Toggling a collapsed node expands it without selecting it (stopPropagation).
+  await toggleOf(page, P!).click();
+  await expect(toggleOf(page, P!)).toHaveText('\u2212');
+  await expectRendered(page, [...initial, ...pChildren]);
+  await expect(rfNode(page, 'root')).toHaveClass(/is-selected/);
+  await expect(rfNode(page, P!)).not.toHaveClass(/is-selected/);
+
+  // Collapsing an ancestor of the selected node moves the selection up to it, so it stays collapsed.
+  await treeNode(page, L).click();
+  await expect(rfNode(page, L)).toHaveClass(/is-selected/);
+  await toggleOf(page, P!).click();
+  await expect(toggleOf(page, P!)).toHaveText(`+${pChildren.length}`);
+  await expectRendered(page, initial);
+  await expect(rfNode(page, P!)).toHaveClass(/is-selected/);
+});
+
+test('toggle in Practice: the node toggle is clickable and reveals the children', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const initial = rootAndChildren(band);
+  const C = firstRootChildWithChildren(band);
+  await page.goto('/?seed=42');
+  await page.getByTestId('mode-practice').click();
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+  await expectRendered(page, initial);
+
+  await expect(toggleOf(page, C)).toHaveText(`+${band.nodes[C].children.length}`);
+  await toggleOf(page, C).click();
+
+  await expectRendered(page, [...initial, ...band.nodes[C].children]);
+  await expect(toggleOf(page, C)).toHaveText('\u2212');
+  await expect(page.getByTestId('drill-status')).toHaveText('Your move');
 });

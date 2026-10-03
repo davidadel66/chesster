@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { Position } from '@xyflow/react';
-import { NODE_HEIGHT, NODE_WIDTH, RANK_GAP, SLOT_GAP, layoutBand } from './layout';
+import { NODE_HEIGHT, NODE_WIDTH, RANK_GAP, SLOT_GAP, expandAll, expandPath, layoutBand } from './layout';
 import type { BandTree, TreeNode } from './tree/types';
 
 // ---------------------------------------------------------------------------
@@ -299,5 +299,420 @@ describe('layoutBand: degenerate bands', () => {
       ['g8f6.d2d3.f8e7.e1g1', 496, 0],
     ]);
     expect(edges).toHaveLength(2);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Progressive disclosure (spec §4.7 visibility rules, expandPath, expandAll; §5.1)
+//
+// Everything is computed inside `it` blocks so a missing export fails only these tests and the
+// original S4 tests above keep running.
+// ---------------------------------------------------------------------------
+
+type FlowNode = ReturnType<typeof layoutBand>['nodes'][number];
+
+/** BAND's ids with ≥ 1 child. */
+const WITH_CHILDREN = ['root', A, A1, A2, B];
+
+/**
+ * Independent oracle for the §4.7 visibility rule, in DFS (`children`) order: the root is always
+ * visible; any other node is visible iff its parent is visible and the parent's id is in `expanded`.
+ */
+function visibleDfs(band: BandTree, expanded: ReadonlySet<string>): string[] {
+  const out: string[] = [];
+  const walk = (id: string): void => {
+    out.push(id);
+    if (expanded.has(id)) for (const c of band.nodes[id].children) walk(c);
+  };
+  walk('root');
+  return out;
+}
+
+const positions = (nodes: FlowNode[]): Record<string, { x: number; y: number }> =>
+  Object.fromEntries(nodes.map((n) => [n.id, { x: n.position.x, y: n.position.y }]));
+
+const expandedFlags = (nodes: FlowNode[]): Record<string, boolean> =>
+  Object.fromEntries(nodes.map((n) => [n.id, n.data.expanded]));
+
+describe('layoutBand(band, expanded): progressive disclosure', () => {
+  it('default (expanded omitted) equals layoutBand(band, expandAll(band)) in node ids, positions and edges', () => {
+    const def = layoutBand(BAND);
+    const all = layoutBand(BAND, expandAll(BAND));
+    expect(all.nodes.map((n) => n.id)).toEqual(def.nodes.map((n) => n.id));
+    expect(all.nodes.map((n) => n.id)).toEqual(DFS_ORDER);
+    expect(positions(all.nodes)).toEqual(positions(def.nodes));
+    expect(positions(all.nodes)).toEqual(EXPECTED_POS);
+    expect(all.edges).toEqual(def.edges);
+  });
+
+  it('default: data.expanded is true exactly for the nodes with children (with or without expandAll)', () => {
+    const want = Object.fromEntries(DFS_ORDER.map((id) => [id, WITH_CHILDREN.includes(id)]));
+    expect(expandedFlags(layoutBand(BAND).nodes)).toEqual(want);
+    expect(expandedFlags(layoutBand(BAND, expandAll(BAND)).nodes)).toEqual(want);
+  });
+
+  it("root only: Set(['root']) → root + its children, children in slots 0…n−1, root at their midpoint", () => {
+    const { nodes, edges } = layoutBand(BAND, new Set(['root']));
+    expect(nodes.map((n) => n.id)).toEqual(['root', A, B, C]);
+    // slot pitch 240; children at k = 0,1,2; root = (0 + 480) / 2.
+    expect(positions(nodes)).toEqual({
+      root: { x: 0, y: 240 },
+      [A]: { x: 248, y: 0 },
+      [B]: { x: 248, y: 240 },
+      [C]: { x: 248, y: 480 },
+    });
+    expect(edges).toHaveLength(BAND.nodes.root.children.length);
+    expect(edges.map((e) => e.id)).toEqual([`root->${A}`, `root->${B}`, `root->${C}`]);
+    expect(expandedFlags(nodes)).toEqual({ root: true, [A]: false, [B]: false, [C]: false });
+  });
+
+  it('empty set → only the root at (0,0), data.expanded false, no edges', () => {
+    const { nodes, edges } = layoutBand(BAND, new Set());
+    expect(nodes).toHaveLength(1);
+    expect(nodes[0].id).toBe('root');
+    expect(nodes[0].position).toEqual({ x: 0, y: 0 });
+    expect(nodes[0].data.expanded).toBe(false);
+    expect(edges).toEqual([]);
+  });
+
+  it("childless root: Set(['root']) on a root-only band → root.data.expanded is false (no children to show)", () => {
+    const band = buildBand([], []);
+    const { nodes, edges } = layoutBand(band, new Set(['root']));
+    expect(nodes.map((n) => n.id)).toEqual(['root']);
+    expect(nodes[0].position).toEqual({ x: 0, y: 0 });
+    expect(nodes[0].data.expanded).toBe(false);
+    expect(edges).toEqual([]);
+  });
+
+  it('hidden ancestor: expanded ids under a collapsed ancestor have no effect and their children are not rendered', () => {
+    const rootOnly = layoutBand(BAND, new Set(['root']));
+    const withHidden = layoutBand(BAND, new Set(['root', A1, A2]));
+    expect(withHidden).toEqual(rootOnly);
+    const ids = withHidden.nodes.map((n) => n.id);
+    for (const hidden of [A1, A2, A1a, A1b, A2a]) expect(ids).not.toContain(hidden);
+
+    // Root collapsed: nothing below it shows, whatever else is in the set.
+    const rootCollapsed = layoutBand(BAND, new Set([A, A1, B]));
+    expect(rootCollapsed.nodes.map((n) => n.id)).toEqual(['root']);
+    expect(rootCollapsed.nodes[0].position).toEqual({ x: 0, y: 0 });
+    expect(rootCollapsed.nodes[0].data.expanded).toBe(false);
+    expect(rootCollapsed.edges).toEqual([]);
+  });
+
+  it('ids of childless nodes in expanded have no effect', () => {
+    expect(layoutBand(BAND, new Set(['root', C]))).toEqual(layoutBand(BAND, new Set(['root'])));
+    expect(layoutBand(BAND, new Set(['root', B, B1, B3]))).toEqual(layoutBand(BAND, new Set(['root', B])));
+    const flags = expandedFlags(layoutBand(BAND, new Set(['root', B, B1, B3])).nodes);
+    expect(flags[B1]).toBe(false);
+    expect(flags[B3]).toBe(false);
+    expect(flags[C]).toBe(false);
+  });
+
+  it('collapsed internal node takes exactly one slot, like a leaf: {root, B} (A collapsed)', () => {
+    const { nodes, edges } = layoutBand(BAND, new Set(['root', B]));
+    expect(nodes.map((n) => n.id)).toEqual(['root', A, B, B1, B2, B3, C]);
+    // Slots: A k0, B1 k1, B2 k2, B3 k3, C k4. B = (240+720)/2 = 480; root = (0+960)/2 = 480.
+    expect(positions(nodes)).toEqual({
+      root: { x: 0, y: 480 },
+      [A]: { x: 248, y: 0 },
+      [B]: { x: 248, y: 480 },
+      [B1]: { x: 496, y: 240 },
+      [B2]: { x: 496, y: 480 },
+      [B3]: { x: 496, y: 720 },
+      [C]: { x: 248, y: 960 },
+    });
+    expect(edges.map((e) => e.id).sort()).toEqual(
+      [`root->${A}`, `root->${B}`, `root->${C}`, `${B}->${B1}`, `${B}->${B2}`, `${B}->${B3}`].sort(),
+    );
+    expect(expandedFlags(nodes)).toEqual({
+      root: true,
+      [A]: false,
+      [B]: true,
+      [B1]: false,
+      [B2]: false,
+      [B3]: false,
+      [C]: false,
+    });
+  });
+
+  it('collapsed internal nodes one level down each take one slot: {root, A} (A1, A2 collapsed)', () => {
+    const { nodes } = layoutBand(BAND, new Set(['root', A]));
+    expect(nodes.map((n) => n.id)).toEqual(['root', A, A1, A2, B, C]);
+    // Slots: A1 k0, A2 k1, B k2, C k3. A = (0+240)/2 = 120; root = (120+720)/2 = 420.
+    expect(positions(nodes)).toEqual({
+      root: { x: 0, y: 420 },
+      [A]: { x: 248, y: 120 },
+      [A1]: { x: 496, y: 0 },
+      [A2]: { x: 496, y: 240 },
+      [B]: { x: 248, y: 480 },
+      [C]: { x: 248, y: 720 },
+    });
+    expect(expandedFlags(nodes)).toEqual({ root: true, [A]: true, [A1]: false, [A2]: false, [B]: false, [C]: false });
+  });
+
+  it('partial expansion {root, A, A1}: exact positions', () => {
+    const { nodes } = layoutBand(BAND, new Set(['root', A, A1]));
+    expect(nodes.map((n) => n.id)).toEqual(['root', A, A1, A1a, A1b, A2, B, C]);
+    // Slots: A1a k0, A1b k1, A2 k2 (collapsed), B k3 (collapsed), C k4.
+    // A1 = 120; A = (120+480)/2 = 300; root = (300+960)/2 = 630.
+    expect(positions(nodes)).toEqual({
+      root: { x: 0, y: 630 },
+      [A]: { x: 248, y: 300 },
+      [A1]: { x: 496, y: 120 },
+      [A1a]: { x: 744, y: 0 },
+      [A1b]: { x: 744, y: 240 },
+      [A2]: { x: 496, y: 480 },
+      [B]: { x: 248, y: 720 },
+      [C]: { x: 248, y: 960 },
+    });
+  });
+
+  it('data.treeNode is the unmodified tree node even when its children are hidden', () => {
+    const { nodes } = layoutBand(BAND, new Set(['root']));
+    const m = byId(nodes);
+    expect(m.get(A)!.data.treeNode).toStrictEqual(BAND.nodes[A]);
+    expect(m.get(A)!.data.treeNode.children).toEqual([A1, A2]);
+    expect(m.get(B)!.data.treeNode.children).toEqual([B1, B2, B3]);
+  });
+
+  it('size fields: every flow node has width === NODE_WIDTH and height === NODE_HEIGHT', () => {
+    const cases: (ReadonlySet<string> | undefined)[] = [
+      undefined,
+      expandAll(BAND),
+      new Set(),
+      new Set(['root']),
+      new Set(['root', B]),
+      new Set(['root', A, A1]),
+    ];
+    for (const expanded of cases) {
+      const { nodes } = layoutBand(BAND, expanded);
+      for (const n of nodes) {
+        expect(n.width, n.id).toBe(NODE_WIDTH);
+        expect(n.height, n.id).toBe(NODE_HEIGHT);
+      }
+    }
+    for (const n of layoutBand(buildBand([], [])).nodes) {
+      expect(n.width).toBe(NODE_WIDTH);
+      expect(n.height).toBe(NODE_HEIGHT);
+    }
+  });
+
+  it('does not mutate the expanded set it is given', () => {
+    const expanded = new Set(['root', A, A1b]);
+    layoutBand(BAND, expanded);
+    expect([...expanded]).toEqual(['root', A, A1b]);
+  });
+});
+
+const PARTIALS: [string, string[]][] = [
+  ['{}', []],
+  ["{'root'}", ['root']],
+  ['{root, A}', ['root', A]],
+  ['{root, B}', ['root', B]],
+  ['{root, A, A1}', ['root', A, A1]],
+  ['{root, A, A2, B}', ['root', A, A2, B]],
+  ['{root, A1, B} (A1 hidden under collapsed A)', ['root', A1, B]],
+  ['{root, C, B3} (childless ids only)', ['root', C, B3]],
+  ['all ids with children', WITH_CHILDREN],
+];
+
+describe.each(PARTIALS)('layoutBand guarantees on partial expansion %s', (_name, ids) => {
+  const expanded: ReadonlySet<string> = new Set(ids);
+  const vis = (): string[] => visibleDfs(BAND, expanded);
+  const lay = () => layoutBand(BAND, expanded);
+
+  it('one flow node per visible tree node, returned in DFS order (root first)', () => {
+    const { nodes } = lay();
+    expect(nodes.map((n) => n.id)).toEqual(vis());
+    expect(nodes[0].id).toBe('root');
+  });
+
+  it('edges.length === nodes.length - 1, one per visible parent→child, connecting only visible nodes', () => {
+    const { nodes, edges } = lay();
+    const visible = new Set(vis());
+    expect(edges).toHaveLength(nodes.length - 1);
+    for (const e of edges) {
+      expect(visible.has(e.source), e.id).toBe(true);
+      expect(visible.has(e.target), e.id).toBe(true);
+    }
+    const want = vis()
+      .filter((id) => id !== 'root')
+      .map((id) => `${BAND.nodes[id].parentId}->${id}`);
+    expect(edges.map((e) => e.id).sort()).toEqual(want.sort());
+  });
+
+  it("edge fields: source/target, 'smoothstep', data { share } and strokeWidth from the child's share", () => {
+    for (const e of lay().edges) {
+      const child = BAND.nodes[e.target];
+      expect(e.id).toBe(`${e.source}->${e.target}`);
+      expect(e.source).toBe(child.parentId);
+      expect(e.type).toBe('smoothstep');
+      expect(e.data).toEqual({ share: child.opponentMove!.share });
+      expect(e.style?.strokeWidth).toBe(1 + 5 * child.opponentMove!.share);
+    }
+  });
+
+  it('x = depth * (NODE_WIDTH + RANK_GAP); every visible child x > its parent x', () => {
+    const { nodes } = lay();
+    const m = byId(nodes);
+    for (const n of nodes) {
+      expect(n.position.x, n.id).toBe(BAND.nodes[n.id].depth * (NODE_WIDTH + RANK_GAP));
+      for (const c of BAND.nodes[n.id].children) {
+        if (m.has(c)) expect(m.get(c)!.position.x).toBeGreaterThan(n.position.x);
+      }
+    }
+  });
+
+  it('visible siblings have strictly increasing y in `children` order', () => {
+    const m = byId(lay().nodes);
+    for (const id of vis()) {
+      const ys = BAND.nodes[id].children.filter((c) => m.has(c)).map((c) => m.get(c)!.position.y);
+      for (let i = 1; i < ys.length; i++) expect(ys[i]).toBeGreaterThan(ys[i - 1]);
+    }
+  });
+
+  it('visible leaves (incl. collapsed internal nodes) take consecutive slots; parents sit at the midpoint', () => {
+    const { nodes } = lay();
+    const m = byId(nodes);
+    const shown = (id: string) => BAND.nodes[id].children.filter((c) => m.has(c));
+    const slotted = nodes.filter((n) => shown(n.id).length === 0).map((n) => n.id);
+    slotted.forEach((id, k) => expect(m.get(id)!.position.y, id).toBe(k * (NODE_HEIGHT + SLOT_GAP)));
+    for (const n of nodes) {
+      const kids = shown(n.id);
+      if (kids.length === 0) continue;
+      const first = m.get(kids[0])!.position.y;
+      const last = m.get(kids[kids.length - 1])!.position.y;
+      expect(n.position.y, n.id).toBe((first + last) / 2);
+    }
+  });
+
+  it('no two NODE_WIDTH × NODE_HEIGHT rectangles overlap', () => {
+    const { nodes } = lay();
+    for (let i = 0; i < nodes.length; i++) {
+      for (let j = i + 1; j < nodes.length; j++) {
+        const a = nodes[i].position;
+        const b = nodes[j].position;
+        const overlap =
+          a.x < b.x + NODE_WIDTH && b.x < a.x + NODE_WIDTH && a.y < b.y + NODE_HEIGHT && b.y < a.y + NODE_HEIGHT;
+        expect(overlap, `${nodes[i].id} overlaps ${nodes[j].id}`).toBe(false);
+      }
+    }
+  });
+
+  it('data is { treeNode, expanded }, expanded true iff the node has children and they are visible', () => {
+    for (const n of lay().nodes) {
+      const tn = BAND.nodes[n.id];
+      expect(n.type).toBe('position');
+      expect(n.sourcePosition).toBe(Position.Right);
+      expect(n.targetPosition).toBe(Position.Left);
+      expect(n.data).toEqual({ treeNode: tn, expanded: tn.children.length > 0 && expanded.has(n.id) });
+      expect(n.data.treeNode).toStrictEqual(tn);
+    }
+  });
+
+  it('width/height are NODE_WIDTH/NODE_HEIGHT on every node', () => {
+    for (const n of lay().nodes) {
+      expect(n.width).toBe(NODE_WIDTH);
+      expect(n.height).toBe(NODE_HEIGHT);
+    }
+  });
+});
+
+describe('expandPath', () => {
+  it('adds exactly the ancestor chain of nodeId, from its parent up to root — never nodeId itself', () => {
+    expect(expandPath(BAND, new Set(), A1a)).toEqual(new Set([A1, A, 'root']));
+    expect(expandPath(BAND, new Set(), A2a)).toEqual(new Set([A2, A, 'root']));
+    expect(expandPath(BAND, new Set(), B3)).toEqual(new Set([B, 'root']));
+    expect(expandPath(BAND, new Set(), C)).toEqual(new Set(['root']));
+    expect(expandPath(BAND, new Set(), A)).toEqual(new Set(['root']));
+    // An internal node is not added either.
+    expect(expandPath(BAND, new Set(), A1)).toEqual(new Set([A, 'root']));
+  });
+
+  it('keeps every id already in expanded (union), including unrelated and childless ids', () => {
+    expect(expandPath(BAND, new Set([B, C]), A1b)).toEqual(new Set([B, C, A1, A, 'root']));
+    expect(expandPath(BAND, new Set([A, 'root']), A1a)).toEqual(new Set([A1, A, 'root']));
+  });
+
+  it('returns a new Set and never mutates its input', () => {
+    const input = new Set([B]);
+    const out = expandPath(BAND, input, A1a);
+    expect(out).toBeInstanceOf(Set);
+    expect(out).not.toBe(input);
+    expect([...input]).toEqual([B]);
+    out.add(C);
+    expect(input.has(C)).toBe(false);
+
+    // Even when nothing new is added, the result is a fresh Set.
+    const already = new Set([A1, A, 'root']);
+    const same = expandPath(BAND, already, A1a);
+    expect(same).toEqual(already);
+    expect(same).not.toBe(already);
+    expect([...already]).toEqual([A1, A, 'root']);
+  });
+
+  it("'root' returns an equal-but-new Set (a copy of expanded)", () => {
+    const input = new Set([A, B]);
+    const out = expandPath(BAND, input, 'root');
+    expect(out).toBeInstanceOf(Set);
+    expect(out).toEqual(input);
+    expect(out).not.toBe(input);
+    out.add(C);
+    expect(input.has(C)).toBe(false);
+    expect([...input]).toEqual([A, B]);
+
+    const empty = new Set<string>();
+    const emptyOut = expandPath(BAND, empty, 'root');
+    expect(emptyOut).toEqual(new Set());
+    expect(emptyOut).not.toBe(empty);
+  });
+
+  it('throws an Error on an unknown nodeId', () => {
+    // Guard: a missing export would also "throw" (TypeError: not a function) and pass vacuously.
+    expect(typeof expandPath).toBe('function');
+    expect(() => expandPath(BAND, new Set(), A1a)).not.toThrow();
+    expect(() => expandPath(BAND, new Set(), 'nope')).toThrow(Error);
+    expect(() => expandPath(BAND, new Set(['root']), `${A}.a7a6`)).toThrow(Error);
+    expect(() => expandPath(BAND, new Set(), '')).toThrow(Error);
+    expect(() => expandPath(BAND, new Set(), 'constructor')).toThrow(Error);
+  });
+
+  it('the target becomes visible (but not expanded): layoutBand(band, expandPath(band, ∅, id)) renders id', () => {
+    for (const id of DFS_ORDER) {
+      const { nodes } = layoutBand(BAND, expandPath(BAND, new Set(), id));
+      const n = nodes.find((x) => x.id === id);
+      expect(n, id).toBeDefined();
+      expect(n!.data.expanded, id).toBe(false);
+    }
+  });
+});
+
+describe('expandAll', () => {
+  it('returns exactly the ids with ≥ 1 child', () => {
+    const all = expandAll(BAND);
+    expect(all).toBeInstanceOf(Set);
+    expect(all).toEqual(new Set(WITH_CHILDREN));
+    expect(all).toEqual(new Set(Object.values(BAND.nodes).filter((n) => n.children.length > 0).map((n) => n.id)));
+  });
+
+  it('root-only band → empty Set; single-child chain → every non-leaf', () => {
+    expect(expandAll(buildBand([], []))).toEqual(new Set());
+    const chain = buildBand(
+      ['g8f6.d2d3'],
+      [
+        { id: 'g8f6.d2d3', share: 0.3, games: 3000, children: ['g8f6.d2d3.f8e7.e1g1'] },
+        { id: 'g8f6.d2d3.f8e7.e1g1', share: 0.2, games: 600, children: [] },
+      ],
+    );
+    expect(expandAll(chain)).toEqual(new Set(['root', 'g8f6.d2d3']));
+  });
+
+  it('returns a new Set on every call', () => {
+    const a = expandAll(BAND);
+    const b = expandAll(BAND);
+    expect(a).not.toBe(b);
+    a.delete('root');
+    expect(b.has('root')).toBe(true);
+    expect(expandAll(BAND).has('root')).toBe(true);
   });
 });
