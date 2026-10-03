@@ -1,0 +1,31 @@
+# chess — opening-tree
+
+Single-page Vite + React + TS app that teaches the Italian Game as a branching tree on a pan/zoom canvas. Spec: `docs/active/opening-tree.spec.md`; decisions: `docs/active/opening-tree.decisions.md`.
+
+## Commands
+
+```sh
+npm run dev          # Vite dev server
+npm run build        # tsc -b (app + node + tools configs) && vite build
+npm run lint         # oxlint
+npm test             # vitest run (pure logic only)
+npm run e2e          # Playwright, Chromium, dev server on :5199
+npm run build-tree   # regenerate src/data/italian.tree.json from the Lichess explorer (needs LICHESS_API_KEY)
+```
+
+## Conventions
+
+- Libraries: `@xyflow/react` ^12 (CSS imported once in `main.tsx`), `chess.js` ^1.4, `react-chessboard` ^5 (single `options` prop; no `boardWidth` — size it with a wrapper div). Dev: `vitest`, `@playwright/test`, `tsx`.
+- Not allowed: dagre, CSS frameworks, state libraries, dotenv, React Testing Library, jsdom.
+- Tests: Vitest covers pure logic only (`node` env, `*.test.ts` colocated with the module). UI behavior is Playwright in `e2e/*.spec.ts`, Chromium only.
+- React: function components, named exports (except default-exported `App`). App state lives in `App` (`useState`/`useMemo`/`useRef`) and flows down as props. Reset local state with component `key`s, never by syncing in `useEffect`. React Flow `nodeTypes` must be a module-scope constant.
+- CSS: plain CSS in `src/App.css`.
+- Imports: extensionless relative imports everywhere (`src/`, `scripts/`, `e2e/`).
+- Env: scripts load `.env.local` via `process.loadEnvFile('.env.local')` guarded by `existsSync`, then read `LICHESS_API_KEY`.
+
+## Gotchas
+
+- **Castling UCI:** Lichess `moves[].uci` encodes castling as king-takes-rook (`e1h1`, `e8h8`). Never store it — derive standard UCI by replaying `san` with chess.js.
+- **`LICHESS_API_KEY` must never get a `VITE_` prefix** — Vite would inline it into the client bundle. Never print or commit `.env.local`.
+- **tsconfigs:** `tsconfig.node.json` uses `nodenext` (only `vite.config.ts`) and rejects extensionless imports. `scripts/`, `e2e/` and `playwright.config.ts` are typechecked by `tsconfig.tools.json` (bundler resolution) instead.
+- **e2e must not import `src/data/tree.ts`** (JSON imports in Playwright ESM aren't guaranteed). Read the data with `JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8'))`.
