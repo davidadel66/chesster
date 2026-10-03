@@ -55,3 +55,23 @@
 ## S1: `tsc -b` with `tsconfig.tools.json` before `scripts/` and `e2e/` exist
 **Why:** No workaround needed — `playwright.config.ts` exists, so the config always has at least one input and never hits "No inputs were found".
 **Date:** 2026-10-03
+
+## S2: `build-tree` creates `src/data/` before writing the JSON
+**Why:** §4.5 only says "write `src/data/italian.tree.json`", but the directory doesn't exist until the first run; `mkdirSync(..., { recursive: true })` is the minimal fix.
+**Date:** 2026-10-03
+
+## S2: band summary counts leaves as nodes with `children.length === 0`, with literal plurals (`1 nodes, 1 leaves`)
+**Why:** §4.3 doesn't define "leaves" or pluralization; the S2 tests pin this exact wording.
+**Date:** 2026-10-03
+
+## S2: per-move `ExplorerMove.opening` is ignored; names come only from position-level `opening`
+**Why:** §4.3's inheritance rule (`nextPos ?? replyPos ?? parent`) never reads it, and the tests assert decoy per-move names never reach the tree.
+**Date:** 2026-10-03
+
+## S2: `band.nodes` is filled in DFS pre-order (root first, each child inserted before its subtree)
+**Why:** Keeps the committed JSON readable top-down in the same order the canvas lays it out; key order isn't otherwise specified.
+**Date:** 2026-10-03
+
+## S2: explorer cache stores the full parsed 200 body (incl. `recentGames`/`topGames`), cast to `ExplorerPosition`
+**Why:** §4.4 says write the parsed body; `buildBandTree` copies only the fields it needs, so the extras never reach the tree JSON.
+**Date:** 2026-10-03

@@ -1,0 +1,1026 @@
+import { describe, it, expect } from 'vitest';
+import { Chess } from 'chess.js';
+import { buildBandTree, buildOpeningTree } from './build';
+import { ITALIAN, BANDS, SPEEDS, DEFAULT_BAND, TREE_PARAMS } from '../openings';
+import type { BandConfig, OpeningConfig, TreeParams } from '../openings';
+import type { BandTree, ExplorerClient, ExplorerMove, ExplorerPosition, Opening, TreeNode } from './types';
+
+// ---------------------------------------------------------------------------
+// Fixtures
+// ---------------------------------------------------------------------------
+
+/** The spec's tuned params (§4.1), spelled out so the tests don't depend on TREE_PARAMS being right. */
+const BASE: TreeParams = {
+  minShare: 0.05,
+  maxChildren: 5,
+  minPathShare: 0.05,
+  minGames: 300,
+  maxDepth: 6,
+  minLearnerScore: 0.45,
+};
+const params = (over: Partial<TreeParams> = {}): TreeParams => ({ ...BASE, ...over });
+
+const TRUNK = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'];
+const BAND: BandConfig = { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500] };
+
+/** 1.e4 e5 2.Nf3 Nc6 3.Bc4, Black to move. */
+const ROOT_FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
+
+/** Trunk reaching a position where Black can castle short (…Bc5 4.c3 Nf6 5.d3). */
+const CASTLE: OpeningConfig = {
+  id: 'castle-test',
+  name: 'Castle Test',
+  learner: 'white',
+  trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'c2c3', 'g8f6', 'd2d3'],
+};
+
+/** Trunk reaching a position where Black's b2 pawn can capture-promote on a1 or c1. */
+const PROMO: OpeningConfig = {
+  id: 'promo-test',
+  name: 'Promo Test',
+  learner: 'white',
+  trunk: ['g1f3', 'a7a5', 'f3g1', 'a5a4', 'g1f3', 'a4a3', 'f3g1', 'a3b2', 'g1f3'],
+};
+
+const O_ROOT: Opening = { eco: 'C50', name: 'Italian Game' };
+
+/** Explorer position whose total (white + draws + black) is exactly `total`, split over all three fields. */
+function P(total: number, moves: ExplorerMove[], opening: Opening | null = null): ExplorerPosition {
+  const white = Math.floor(total * 0.4);
+  const draws = Math.floor(total * 0.25);
+  return { white, draws, black: total - white - draws, moves, opening };
+}
+
+/** Explorer move with `games` games and learnerScore ≈ `score` (no draws). */
+function M(uci: string, san: string, games: number, score = 0.5, opening: Opening | null = null): ExplorerMove {
+  const white = Math.round(games * score);
+  return { uci, san, white, draws: 0, black: games - white, opening };
+}
+
+/** Explorer move with explicit W/D/L counts. */
+function W(uci: string, san: string, white: number, draws: number, black: number): ExplorerMove {
+  return { uci, san, white, draws, black, opening: null };
+}
+
+function playUci(chess: Chess, uci: string) {
+  return chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+}
+
+function replay(play: string[]): Chess {
+  const chess = new Chess();
+  for (const uci of play) playUci(chess, uci);
+  return chess;
+}
+
+/**
+ * Builds the fake's Map keyed by play.join(','). Every key path and every move's SAN is checked
+ * against chess.js so a fixture can't silently contain an illegal line (pass check=false to
+ * deliberately plant an illegal SAN).
+ */
+function fixtures(trunk: string[]) {
+  const map = new Map<string, ExplorerPosition>();
+  function add(post: string[], pos: ExplorerPosition, check = true) {
+    const play = [...trunk, ...post];
+    const chess = replay(play);
+    if (check) {
+      for (const m of pos.moves) {
+        const probe = new Chess(chess.fen());
+        const r = probe.move(m.san);
+        const std = r.from + r.to + (r.promotion ?? '');
+        if (std !== m.uci && !r.san.startsWith('O-O')) {
+          throw new Error(`fixture bug: ${m.san} is ${std}, not ${m.uci}`);
+        }
+      }
+    }
+    map.set(play.join(','), pos);
+  }
+  return { map, add };
+}
+
+interface Call {
+  play: string[];
+  ratings: number[];
+}
+
+/** Fake ExplorerClient: Map keyed by play.join(','), records every call, unknown key throws. */
+function fakeClient(map: Map<string, ExplorerPosition>, events?: string[]) {
+  const calls: Call[] = [];
+  let inFlight = 0;
+  let maxInFlight = 0;
+  const client: ExplorerClient = {
+    async position(play, ratings) {
+      calls.push({ play: [...play], ratings: [...ratings] });
+      events?.push(`call:${ratings.join(',')}`);
+      inFlight++;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      try {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        const pos = map.get(play.join(','));
+        if (!pos) throw new Error(`fake explorer: unexpected position ${play.join(',')}`);
+        return structuredClone(pos);
+      } finally {
+        inFlight--;
+      }
+    },
+  };
+  return {
+    client,
+    calls,
+    keys: () => calls.map((c) => c.play.join(',')),
+    maxInFlight: () => maxInFlight,
+  };
+}
+
+const keyOf = (trunk: string[]) => (...post: string[]) => [...trunk, ...post].join(',');
+const k = keyOf(TRUNK);
+
+function node(band: BandTree, id: string): TreeNode {
+  const n = band.nodes[id];
+  if (!n) throw new Error(`no node ${id}; have ${Object.keys(band.nodes).join(' | ')}`);
+  return n;
+}
+
+const ids = (band: BandTree) => Object.keys(band.nodes).sort();
+
+// ---------------------------------------------------------------------------
+// Constants
+// ---------------------------------------------------------------------------
+
+describe('openings constants', () => {
+  it('ITALIAN, BANDS, DEFAULT_BAND, SPEEDS and TREE_PARAMS match the spec', () => {
+    expect(ITALIAN).toEqual({ id: 'italian', name: 'Italian Game', learner: 'white', trunk: TRUNK });
+    expect(BANDS).toEqual([
+      { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200] },
+      { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600] },
+      { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500] },
+    ]);
+    expect(DEFAULT_BAND).toBe('1400-1800');
+    expect(SPEEDS).toEqual(['blitz', 'rapid', 'classical']);
+    expect(TREE_PARAMS).toEqual(BASE);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Root
+// ---------------------------------------------------------------------------
+
+describe('buildBandTree: root', () => {
+  it('first call is the trunk with the band ratings; root fields come from the trunk position', async () => {
+    const fx = fixtures(TRUNK);
+    // 299 < minGames, so the root is a leaf and nothing else is fetched.
+    fx.add([], P(299, [M('f8c5', 'Bc5', 200)], O_ROOT));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params());
+
+    expect(fake.calls).toEqual([{ play: TRUNK, ratings: [1800, 2000, 2200, 2500] }]);
+    expect(band.bandId).toBe('1800plus');
+    expect(band.label).toBe('1800+');
+    expect(band.ratings).toEqual([1800, 2000, 2200, 2500]);
+    expect(band.rootId).toBe('root');
+    expect(ids(band)).toEqual(['root']);
+    expect(band.nodes.root).toEqual({
+      id: 'root',
+      parentId: null,
+      depth: 0,
+      ply: 5,
+      fen: ROOT_FEN,
+      opponentMove: null,
+      learnerMove: null,
+      pathShare: 1,
+      games: 299, // total(rootPos) = white + draws + black
+      opening: O_ROOT,
+      children: [],
+    });
+  });
+
+  it('a root position with exactly minGames games is expanded', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(300, [M('f8c5', 'Bc5', 300)]));
+    fx.add(['f8c5'], P(0, []));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params());
+
+    expect(node(band, 'root').children).toEqual(['f8c5']);
+    expect(fake.keys()).toEqual([k(), k('f8c5')]);
+  });
+
+  it('maxDepth 0 makes the root a leaf without any further call', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('f8c5', 'Bc5', 600), M('g8f6', 'Nf6', 400)]));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ maxDepth: 0 }));
+
+    expect(ids(band)).toEqual(['root']);
+    expect(node(band, 'root').children).toEqual([]);
+    expect(fake.keys()).toEqual([k()]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Candidate filtering / ordering
+// ---------------------------------------------------------------------------
+
+/** Root total 1000; the listed moves only sum to 900 (shares must use total(pos), not the listed sum). */
+function filteringFixture() {
+  const fx = fixtures(TRUNK);
+  fx.add(
+    [],
+    P(1000, [
+      M('h7h6', 'h6', 150),
+      M('f8c5', 'Bc5', 300),
+      M('g8f6', 'Nf6', 150), // ties with h6; h6 is first in explorer order
+      M('d7d6', 'd6', 100),
+      M('c6d4', 'Nd4', 60),
+      M('f8e7', 'Be7', 50), // share exactly 0.05 -> kept
+      M('a7a6', 'a6', 49), // share 0.049 -> dropped
+      M('g7g6', 'g6', 41), // dropped
+    ]),
+  );
+  for (const opp of ['h7h6', 'f8c5', 'g8f6', 'd7d6', 'c6d4', 'f8e7']) {
+    fx.add([opp], P(500, [M('d2d3', 'd3', 500)]));
+  }
+  return fx;
+}
+
+describe('buildBandTree: candidate filtering and ordering', () => {
+  it('keeps moves with share >= minShare (0.05 kept, 0.049 dropped), shares computed against total(pos)', async () => {
+    const fake = fakeClient(filteringFixture().map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ maxChildren: 10, maxDepth: 1 }));
+
+    const root = node(band, 'root');
+    expect(root.children).toEqual([
+      'f8c5.d2d3',
+      'h7h6.d2d3',
+      'g8f6.d2d3',
+      'd7d6.d2d3',
+      'c6d4.d2d3',
+      'f8e7.d2d3',
+    ]);
+    const shares = root.children.map((id) => node(band, id).opponentMove!.share);
+    const expected = [0.3, 0.15, 0.15, 0.1, 0.06, 0.05];
+    shares.forEach((s, i) => expect(s).toBeCloseTo(expected[i], 12));
+    // a6 / g6 are never fetched (the fake would throw on them anyway).
+    expect(fake.keys()).toEqual([k(), k('f8c5'), k('h7h6'), k('g8f6'), k('d7d6'), k('c6d4'), k('f8e7')]);
+  });
+
+  it('orders children by games descending, ties keep the explorer order (h6 before Nf6)', async () => {
+    const fake = fakeClient(filteringFixture().map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ maxChildren: 10, maxDepth: 1 }));
+
+    const sans = node(band, 'root').children.map((id) => node(band, id).opponentMove!.san);
+    expect(sans).toEqual(['Bc5', 'h6', 'Nf6', 'd6', 'Nd4', 'Be7']);
+    const games = node(band, 'root').children.map((id) => node(band, id).games);
+    expect(games).toEqual([300, 150, 150, 100, 60, 50]);
+  });
+
+  it('caps children at maxChildren after sorting and never fetches the cut moves', async () => {
+    const fake = fakeClient(filteringFixture().map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ maxChildren: 3, maxDepth: 1 }));
+
+    expect(node(band, 'root').children).toEqual(['f8c5.d2d3', 'h7h6.d2d3', 'g8f6.d2d3']);
+    expect(ids(band)).toEqual(['f8c5.d2d3', 'g8f6.d2d3', 'h7h6.d2d3', 'root']);
+    expect(fake.keys()).toEqual([k(), k('f8c5'), k('h7h6'), k('g8f6')]);
+  });
+
+  it('with the default maxChildren of 5, the sixth qualifying move (Be7 at exactly 5%) is cut', async () => {
+    const fake = fakeClient(filteringFixture().map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ maxDepth: 1 }));
+
+    expect(node(band, 'root').children).toEqual([
+      'f8c5.d2d3',
+      'h7h6.d2d3',
+      'g8f6.d2d3',
+      'd7d6.d2d3',
+      'c6d4.d2d3',
+    ]);
+    expect(fake.calls).toHaveLength(6);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// share / pathShare / games
+// ---------------------------------------------------------------------------
+
+describe('buildBandTree: share, pathShare and games', () => {
+  it('share = games(m)/total(pos) counting draws; pathShare multiplies down; games = games(m)', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], {
+      white: 400,
+      draws: 100,
+      black: 500, // total 1000
+      moves: [W('f8c5', 'Bc5', 150, 50, 200) /* 400 */, W('g8f6', 'Nf6', 100, 60, 90) /* 250 */],
+      opening: null,
+    });
+    fx.add(['f8c5'], P(395, [M('c2c3', 'c3', 300)])); // reply total differs from games(m)=400 on purpose
+    fx.add(['f8c5', 'c2c3'], {
+      white: 300,
+      draws: 200,
+      black: 300, // total 800
+      moves: [W('g8f6', 'Nf6', 250, 100, 250) /* 600 */, W('d7d6', 'd6', 80, 40, 80) /* 200 */],
+      opening: null,
+    });
+    fx.add(['f8c5', 'c2c3', 'g8f6'], P(600, [M('d2d4', 'd4', 600)]));
+    fx.add(['f8c5', 'c2c3', 'd7d6'], P(200, [M('d2d4', 'd4', 200)])); // < minGames -> learnerMove null
+    fx.add(['g8f6'], P(250, [M('d2d3', 'd3', 250)])); // < minGames -> learnerMove null
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ maxDepth: 2 }));
+
+    expect(ids(band)).toEqual(['f8c5.c2c3', 'f8c5.c2c3.d7d6', 'f8c5.c2c3.g8f6.d2d4', 'g8f6', 'root']);
+
+    const root = node(band, 'root');
+    expect(root.games).toBe(1000);
+    expect(root.pathShare).toBe(1);
+    expect(root.children).toEqual(['f8c5.c2c3', 'g8f6']);
+
+    const a = node(band, 'f8c5.c2c3');
+    expect(a.opponentMove).toEqual({ san: 'Bc5', uci: 'f8c5', share: expect.closeTo(0.4, 12), games: 400 });
+    expect(a.learnerMove).toEqual({ san: 'c3', uci: 'c2c3', games: 300 });
+    expect(a.games).toBe(400);
+    expect(a.pathShare).toBeCloseTo(0.4, 12);
+    expect(a.children).toEqual(['f8c5.c2c3.g8f6.d2d4', 'f8c5.c2c3.d7d6']);
+
+    const a1 = node(band, 'f8c5.c2c3.g8f6.d2d4');
+    expect(a1.opponentMove).toEqual({ san: 'Nf6', uci: 'g8f6', share: expect.closeTo(0.75, 12), games: 600 });
+    expect(a1.learnerMove).toEqual({ san: 'd4', uci: 'd2d4', games: 600 });
+    expect(a1.games).toBe(600);
+    expect(a1.pathShare).toBeCloseTo(0.3, 12);
+
+    const a2 = node(band, 'f8c5.c2c3.d7d6');
+    expect(a2.opponentMove).toEqual({ san: 'd6', uci: 'd7d6', share: expect.closeTo(0.25, 12), games: 200 });
+    expect(a2.learnerMove).toBeNull();
+    expect(a2.games).toBe(200);
+    expect(a2.pathShare).toBeCloseTo(0.1, 12);
+
+    const b = node(band, 'g8f6');
+    expect(b.opponentMove).toEqual({ san: 'Nf6', uci: 'g8f6', share: expect.closeTo(0.25, 12), games: 250 });
+    expect(b.learnerMove).toBeNull();
+    expect(b.games).toBe(250);
+    expect(b.pathShare).toBeCloseTo(0.25, 12);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Leaves
+// ---------------------------------------------------------------------------
+
+describe('buildBandTree: leaves', () => {
+  it('a child whose next position has < minGames games keeps its learnerMove but gets no children', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('f8c5', 'Bc5', 700)]));
+    fx.add(['f8c5'], P(700, [M('c2c3', 'c3', 500)]));
+    fx.add(['f8c5', 'c2c3'], P(299, [M('g8f6', 'Nf6', 200)])); // 299 < 300: stop here
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params());
+
+    expect(ids(band)).toEqual(['f8c5.c2c3', 'root']);
+    const child = node(band, 'f8c5.c2c3');
+    expect(child.learnerMove).toEqual({ san: 'c3', uci: 'c2c3', games: 500 });
+    expect(child.children).toEqual([]);
+    expect(fake.keys()).toEqual([k(), k('f8c5'), k('f8c5', 'c2c3')]);
+  });
+
+  it('a reply position with < minGames games or no moves gives learnerMove null and a leaf, with no further call', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('f8c5', 'Bc5', 400), M('g8f6', 'Nf6', 300), M('h7h6', 'h6', 200)]));
+    fx.add(['f8c5'], P(299, [M('c2c3', 'c3', 299)])); // one game short
+    fx.add(['g8f6'], P(5000, [])); // plenty of games but no moves
+    fx.add(['h7h6'], P(300, [M('d2d3', 'd3', 300)])); // exactly minGames -> learner reply set
+    fx.add(['h7h6', 'd2d3'], P(0, []));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params());
+
+    expect(node(band, 'root').children).toEqual(['f8c5', 'g8f6', 'h7h6.d2d3']);
+
+    const bc5 = node(band, 'f8c5');
+    expect(bc5.learnerMove).toBeNull();
+    expect(bc5.children).toEqual([]);
+    expect(bc5.parentId).toBe('root');
+    expect(bc5.depth).toBe(1);
+    expect(bc5.ply).toBe(6);
+    expect(bc5.fen).toBe('r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4');
+
+    const nf6 = node(band, 'g8f6');
+    expect(nf6.learnerMove).toBeNull();
+    expect(nf6.children).toEqual([]);
+    expect(nf6.ply).toBe(6);
+    expect(nf6.fen).toBe('r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4');
+
+    const h6 = node(band, 'h7h6.d2d3');
+    expect(h6.learnerMove).toEqual({ san: 'd3', uci: 'd2d3', games: 300 });
+    expect(h6.ply).toBe(7);
+
+    expect(fake.keys()).toEqual([k(), k('f8c5'), k('g8f6'), k('h7h6'), k('h7h6', 'd2d3')]);
+  });
+
+  it('minPathShare stops expansion (product of shares, >= keeps going) but learnerMove is still set and no extra call is made', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('f8c5', 'Bc5', 600), M('g8f6', 'Nf6', 250), M('h7h6', 'h6', 150)]));
+    // Bc5: pathShare 0.6 -> expanded
+    fx.add(['f8c5'], P(600, [M('c2c3', 'c3', 600)]));
+    fx.add(['f8c5', 'c2c3'], P(1000, [M('g8f6', 'Nf6', 300)])); // share 0.3 but pathShare 0.18 < 0.25
+    fx.add(['f8c5', 'c2c3', 'g8f6'], P(300, [M('d2d4', 'd4', 300)]));
+    // Nf6: pathShare exactly 0.25 -> expanded
+    fx.add(['g8f6'], P(500, [M('d2d3', 'd3', 500)]));
+    fx.add(['g8f6', 'd2d3'], P(0, []));
+    // h6: pathShare 0.15 < 0.25 -> not expanded
+    fx.add(['h7h6'], P(400, [M('d2d3', 'd3', 400)]));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ minPathShare: 0.25 }));
+
+    const h6 = node(band, 'h7h6.d2d3');
+    expect(h6.learnerMove).toEqual({ san: 'd3', uci: 'd2d3', games: 400 });
+    expect(h6.children).toEqual([]);
+    expect(h6.pathShare).toBeCloseTo(0.15, 12);
+
+    const deep = node(band, 'f8c5.c2c3.g8f6.d2d4');
+    expect(deep.learnerMove).toEqual({ san: 'd4', uci: 'd2d4', games: 300 });
+    expect(deep.children).toEqual([]);
+    expect(deep.pathShare).toBeCloseTo(0.18, 12);
+
+    expect(node(band, 'g8f6.d2d3').children).toEqual([]);
+
+    expect(fake.keys()).toEqual([
+      k(),
+      k('f8c5'),
+      k('f8c5', 'c2c3'),
+      k('f8c5', 'c2c3', 'g8f6'),
+      k('g8f6'),
+      k('g8f6', 'd2d3'),
+      k('h7h6'),
+    ]);
+  });
+
+  it('maxDepth: children at maxDepth get a learnerMove but are never expanded', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('g8f6', 'Nf6', 1000)]));
+    fx.add(['g8f6'], P(1000, [M('d2d3', 'd3', 1000)]));
+    fx.add(['g8f6', 'd2d3'], P(1000, [M('f8e7', 'Be7', 1000)]));
+    fx.add(['g8f6', 'd2d3', 'f8e7'], P(1000, [M('c2c3', 'c3', 1000)]));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ maxDepth: 2 }));
+
+    expect(ids(band)).toEqual(['g8f6.d2d3', 'g8f6.d2d3.f8e7.c2c3', 'root']);
+    const leaf = node(band, 'g8f6.d2d3.f8e7.c2c3');
+    expect(leaf.depth).toBe(2);
+    expect(leaf.learnerMove).toEqual({ san: 'c3', uci: 'c2c3', games: 1000 });
+    expect(leaf.children).toEqual([]);
+    expect(Math.max(...Object.values(band.nodes).map((n) => n.depth))).toBe(2);
+    expect(fake.keys()).toEqual([k(), k('g8f6'), k('g8f6', 'd2d3'), k('g8f6', 'd2d3', 'f8e7')]);
+  });
+
+  it('maxDepth 1: the root children are leaves with a learnerMove and no next-position call', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('g8f6', 'Nf6', 1000)]));
+    fx.add(['g8f6'], P(1000, [M('d2d3', 'd3', 1000)]));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ maxDepth: 1 }));
+
+    const child = node(band, 'g8f6.d2d3');
+    expect(child.depth).toBe(1);
+    expect(child.learnerMove).toEqual({ san: 'd3', uci: 'd2d3', games: 1000 });
+    expect(child.children).toEqual([]);
+    expect(fake.keys()).toEqual([k(), k('g8f6')]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Learner reply
+// ---------------------------------------------------------------------------
+
+/** Root has a single move 3…Nd4; the reply position is supplied by the test. maxDepth 1 keeps it to 2 calls. */
+async function learnerAfterNd4(replies: ExplorerMove[]) {
+  const fx = fixtures(TRUNK);
+  fx.add([], P(1000, [M('c6d4', 'Nd4', 1000)]));
+  fx.add(['c6d4'], P(5000, replies));
+  const fake = fakeClient(fx.map);
+  const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ maxDepth: 1 }));
+  const [childId] = node(band, 'root').children;
+  return { band, child: node(band, childId) };
+}
+
+describe('buildBandTree: learner reply', () => {
+  it('skips the most-played trap scoring 0.23 for the second-most-played reply scoring 0.55', async () => {
+    const { child } = await learnerAfterNd4([
+      W('f3e5', 'Nxe5', 230, 0, 770), // 1000 games, scores 0.23
+      W('f3d4', 'Nxd4', 400, 80, 320), // 800 games, scores (400 + 40) / 800 = 0.55
+      W('c2c3', 'c3', 90, 0, 10), // qualifies but fewer games
+    ]);
+
+    expect(child.learnerMove).toEqual({ san: 'Nxd4', uci: 'f3d4', games: 800 });
+    expect(child.id).toBe('c6d4.f3d4');
+    expect(child.fen).toBe('r1bqkbnr/pppp1ppp/8/4p3/2BNP3/8/PPPP1PPP/RNBQK2R b KQkq - 0 4');
+  });
+
+  it('falls back to the most-played reply when every reply scores below minLearnerScore', async () => {
+    const { child } = await learnerAfterNd4([
+      W('f3e5', 'Nxe5', 230, 0, 770), // 0.23
+      W('f3d4', 'Nxd4', 320, 0, 480), // 0.40
+      W('c2c3', 'c3', 44, 0, 56), // 0.44
+    ]);
+
+    expect(child.learnerMove).toEqual({ san: 'Nxe5', uci: 'f3e5', games: 1000 });
+    expect(child.id).toBe('c6d4.f3e5');
+    expect(child.fen).toBe('r1bqkbnr/pppp1ppp/8/4N3/2BnP3/8/PPPP1PPP/RNBQK2R b KQkq - 0 4');
+  });
+
+  it('a score of exactly minLearnerScore qualifies, with draws counting half', async () => {
+    const { child } = await learnerAfterNd4([
+      W('f3e5', 'Nxe5', 230, 0, 770), // 0.23
+      W('f3d4', 'Nxd4', 320, 80, 400), // (320 + 80/2) / 800 = 0.45 exactly
+      W('c2c3', 'c3', 90, 0, 10), // 0.9 but only 100 games
+    ]);
+
+    expect(child.learnerMove).toEqual({ san: 'Nxd4', uci: 'f3d4', games: 800 });
+  });
+
+  it('draws count half, not fully: 0.4375 does not qualify even though (white + draws) / games = 0.5', async () => {
+    const { child } = await learnerAfterNd4([
+      W('f3e5', 'Nxe5', 230, 0, 770), // 0.23
+      W('f3d4', 'Nxd4', 300, 100, 400), // (300 + 50) / 800 = 0.4375
+      W('c2c3', 'c3', 90, 0, 10), // 0.9
+    ]);
+
+    expect(child.learnerMove).toEqual({ san: 'c3', uci: 'c2c3', games: 100 });
+  });
+
+  it('ties on games among qualified replies go to the first in explorer order', async () => {
+    const run = async (replies: ExplorerMove[]) => {
+      const fx = fixtures(TRUNK);
+      fx.add([], P(1000, [M('f8c5', 'Bc5', 1000)]));
+      fx.add(['f8c5'], P(5000, replies));
+      const fake = fakeClient(fx.map);
+      const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ maxDepth: 1 }));
+      return node(band, node(band, 'root').children[0]).learnerMove;
+    };
+
+    expect(await run([M('d2d3', 'd3', 500, 0.5), M('c2c3', 'c3', 500, 0.6), M('b2b4', 'b4', 100, 0.9)])).toEqual({
+      san: 'd3',
+      uci: 'd2d3',
+      games: 500,
+    });
+    expect(await run([M('c2c3', 'c3', 500, 0.6), M('d2d3', 'd3', 500, 0.5), M('b2b4', 'b4', 100, 0.9)])).toEqual({
+      san: 'c3',
+      uci: 'c2c3',
+      games: 500,
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Standard UCI derivation
+// ---------------------------------------------------------------------------
+
+describe('buildBandTree: standard UCI from SAN', () => {
+  it("castling: Lichess king-takes-rook uci (e8h8 / e1h1) is stored as e8g8 / e1g1 and used in the next play paths", async () => {
+    const fx = fixtures(CASTLE.trunk);
+    fx.add([], P(1000, [W('e8h8', 'O-O', 250, 100, 250) /* 600 */]));
+    fx.add(['e8g8'], P(600, [W('e1h1', 'O-O', 300, 0, 200) /* 500 */]));
+    fx.add(['e8g8', 'e1g1'], P(0, []));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(CASTLE, BAND, fake.client, params());
+
+    const root = node(band, 'root');
+    expect(root.ply).toBe(9);
+    expect(root.fen).toBe('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQK2R b KQkq - 0 5');
+    expect(root.children).toEqual(['e8g8.e1g1']);
+
+    const child = node(band, 'e8g8.e1g1');
+    expect(child.opponentMove).toEqual({ san: 'O-O', uci: 'e8g8', share: expect.closeTo(0.6, 12), games: 600 });
+    expect(child.learnerMove).toEqual({ san: 'O-O', uci: 'e1g1', games: 500 });
+    expect(child.ply).toBe(11);
+    expect(child.fen).toBe('r1bq1rk1/pppp1ppp/2n2n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQ1RK1 b - - 2 6');
+
+    expect(fake.calls.map((c) => c.play)).toEqual([
+      CASTLE.trunk,
+      [...CASTLE.trunk, 'e8g8'],
+      [...CASTLE.trunk, 'e8g8', 'e1g1'],
+    ]);
+    const stored = JSON.stringify(band);
+    expect(stored).not.toContain('e8h8');
+    expect(stored).not.toContain('e1h1');
+  });
+
+  it('promotion: the promotion piece is appended to the stored uci (b2c1q, b2a1n)', async () => {
+    const fx = fixtures(PROMO.trunk);
+    fx.add([], P(1000, [M('b2c1q', 'bxc1=Q', 600), M('b2a1n', 'bxa1=N', 400)]));
+    fx.add(['b2c1q'], P(600, [M('d1c1', 'Qxc1', 600)]));
+    fx.add(['b2a1n'], P(0, []));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(PROMO, BAND, fake.client, params({ maxDepth: 1 }));
+
+    expect(node(band, 'root').children).toEqual(['b2c1q.d1c1', 'b2a1n']);
+    const q = node(band, 'b2c1q.d1c1');
+    expect(q.opponentMove).toEqual({ san: 'bxc1=Q', uci: 'b2c1q', share: expect.closeTo(0.6, 12), games: 600 });
+    expect(q.learnerMove).toEqual({ san: 'Qxc1', uci: 'd1c1', games: 600 });
+    expect(q.fen).toBe('rnbqkbnr/1ppppppp/8/8/8/5N2/P1PPPPPP/RNQ1KB1R b KQkq - 0 6');
+    const n = node(band, 'b2a1n');
+    expect(n.opponentMove).toEqual({ san: 'bxa1=N', uci: 'b2a1n', share: expect.closeTo(0.4, 12), games: 400 });
+    expect(n.learnerMove).toBeNull();
+    expect(n.fen).toBe('rnbqkbnr/1ppppppp/8/8/8/5N2/P1PPPPPP/nNBQKB1R w Kkq - 0 6');
+    expect(fake.keys()).toEqual([keyOf(PROMO.trunk)(), keyOf(PROMO.trunk)('b2c1q'), keyOf(PROMO.trunk)('b2a1n')]);
+  });
+
+  it('an opponent SAN that chess.js rejects makes buildBandTree reject', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('d8h4', 'Qxh7', 600)]), false);
+    const fake = fakeClient(fx.map);
+
+    await expect(buildBandTree(ITALIAN, BAND, fake.client, params())).rejects.toThrow();
+  });
+
+  it('a learner SAN that chess.js rejects makes buildBandTree reject', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('f8c5', 'Bc5', 600)]));
+    fx.add(['f8c5'], P(600, [M('d1f7', 'Qxf7', 600)]), false);
+    const fake = fakeClient(fx.map);
+
+    await expect(buildBandTree(ITALIAN, BAND, fake.client, params())).rejects.toThrow();
+  });
+
+  it('an explorer client error propagates', async () => {
+    const fake = fakeClient(new Map()); // even the trunk position is unknown -> throws
+
+    await expect(buildBandTree(ITALIAN, BAND, fake.client, params())).rejects.toThrow(/unexpected position/);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Identity fields + call order (shared 3-level fixture)
+// ---------------------------------------------------------------------------
+
+function identityFixture() {
+  const fx = fixtures(TRUNK);
+  fx.add([], P(1000, [M('f8c5', 'Bc5', 500), M('g8f6', 'Nf6', 400)], O_ROOT));
+  fx.add(['f8c5'], P(500, [M('c2c3', 'c3', 500)]));
+  fx.add(['f8c5', 'c2c3'], P(800, [M('g8f6', 'Nf6', 600), M('d7d6', 'd6', 200)]));
+  fx.add(['f8c5', 'c2c3', 'g8f6'], P(600, [M('d2d4', 'd4', 600)]));
+  fx.add(['f8c5', 'c2c3', 'g8f6', 'd2d4'], P(0, []));
+  fx.add(['f8c5', 'c2c3', 'd7d6'], P(200, [M('d2d4', 'd4', 200)])); // < minGames -> no learner
+  fx.add(['g8f6'], P(400, [M('d2d3', 'd3', 400)]));
+  fx.add(['g8f6', 'd2d3'], P(1000, [M('f8e7', 'Be7', 700), M('f8c5', 'Bc5', 300)]));
+  fx.add(['g8f6', 'd2d3', 'f8e7'], P(700, [M('c2c3', 'c3', 700)]));
+  fx.add(['g8f6', 'd2d3', 'f8e7', 'c2c3'], P(0, []));
+  fx.add(['g8f6', 'd2d3', 'f8c5'], P(300, [M('c2c3', 'c3', 300)]));
+  fx.add(['g8f6', 'd2d3', 'f8c5', 'c2c3'], P(50, []));
+  return fx;
+}
+
+describe('buildBandTree: identity fields', () => {
+  it('ids are the post-trunk UCI path joined by ".", and parentId / depth / ply / fen match a chess.js replay', async () => {
+    const fake = fakeClient(identityFixture().map);
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params({ maxDepth: 3 }));
+
+    const expected: Record<string, { parentId: string | null; depth: number; ply: number; fen: string }> = {
+      root: { parentId: null, depth: 0, ply: 5, fen: ROOT_FEN },
+      'f8c5.c2c3': {
+        parentId: 'root',
+        depth: 1,
+        ply: 7,
+        fen: 'r1bqk1nr/pppp1ppp/2n5/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R b KQkq - 0 4',
+      },
+      'f8c5.c2c3.g8f6.d2d4': {
+        parentId: 'f8c5.c2c3',
+        depth: 2,
+        ply: 9,
+        fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2BPP3/2P2N2/PP3PPP/RNBQK2R b KQkq - 0 5',
+      },
+      'f8c5.c2c3.d7d6': {
+        parentId: 'f8c5.c2c3',
+        depth: 2,
+        ply: 8,
+        fen: 'r1bqk1nr/ppp2ppp/2np4/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R w KQkq - 0 5',
+      },
+      'g8f6.d2d3': {
+        parentId: 'root',
+        depth: 1,
+        ply: 7,
+        fen: 'r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/3P1N2/PPP2PPP/RNBQK2R b KQkq - 0 4',
+      },
+      'g8f6.d2d3.f8e7.c2c3': {
+        parentId: 'g8f6.d2d3',
+        depth: 2,
+        ply: 9,
+        fen: 'r1bqk2r/ppppbppp/2n2n2/4p3/2B1P3/2PP1N2/PP3PPP/RNBQK2R b KQkq - 0 5',
+      },
+      'g8f6.d2d3.f8c5.c2c3': {
+        parentId: 'g8f6.d2d3',
+        depth: 2,
+        ply: 9,
+        fen: 'r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2PP1N2/PP3PPP/RNBQK2R b KQkq - 0 5',
+      },
+    };
+
+    expect(ids(band)).toEqual(Object.keys(expected).sort());
+    for (const [id, want] of Object.entries(expected)) {
+      const n = node(band, id);
+      expect(n.id, id).toBe(id);
+      expect({ parentId: n.parentId, depth: n.depth, ply: n.ply, fen: n.fen }, id).toEqual(want);
+    }
+
+    expect(node(band, 'root').children).toEqual(['f8c5.c2c3', 'g8f6.d2d3']);
+    expect(node(band, 'f8c5.c2c3').children).toEqual(['f8c5.c2c3.g8f6.d2d4', 'f8c5.c2c3.d7d6']);
+    expect(node(band, 'g8f6.d2d3').children).toEqual(['g8f6.d2d3.f8e7.c2c3', 'g8f6.d2d3.f8c5.c2c3']);
+
+    // Generic cross-check: every node's id / ply / fen is reproducible by replaying its line with chess.js,
+    // and every child is listed by its parent.
+    for (const n of Object.values(band.nodes)) {
+      const post: string[] = [];
+      let cur: TreeNode = n;
+      while (cur.parentId !== null) {
+        const opp = cur.opponentMove!.uci;
+        post.unshift(...(cur.learnerMove ? [opp, cur.learnerMove.uci] : [opp]));
+        cur = node(band, cur.parentId);
+      }
+      const chess = replay([...TRUNK, ...post]);
+      expect(n.fen, n.id).toBe(chess.fen());
+      expect(n.ply, n.id).toBe(TRUNK.length + post.length);
+      expect(n.id).toBe(post.length ? post.join('.') : 'root');
+      if (n.parentId !== null) {
+        expect(node(band, n.parentId).children).toContain(n.id);
+        expect(n.depth).toBe(node(band, n.parentId).depth + 1);
+      }
+    }
+  });
+});
+
+describe('buildBandTree: call order', () => {
+  it("calls are strictly sequential and depth-first: a child's subtree is fetched before its next sibling", async () => {
+    const fake = fakeClient(identityFixture().map);
+
+    await buildBandTree(ITALIAN, BAND, fake.client, params({ maxDepth: 3 }));
+
+    expect(fake.keys()).toEqual([
+      k(),
+      k('f8c5'),
+      k('f8c5', 'c2c3'),
+      k('f8c5', 'c2c3', 'g8f6'),
+      k('f8c5', 'c2c3', 'g8f6', 'd2d4'),
+      k('f8c5', 'c2c3', 'd7d6'),
+      k('g8f6'),
+      k('g8f6', 'd2d3'),
+      k('g8f6', 'd2d3', 'f8e7'),
+      k('g8f6', 'd2d3', 'f8e7', 'c2c3'),
+      k('g8f6', 'd2d3', 'f8c5'),
+      k('g8f6', 'd2d3', 'f8c5', 'c2c3'),
+    ]);
+    expect(fake.maxInFlight()).toBe(1);
+    for (const c of fake.calls) expect(c.ratings).toEqual([1800, 2000, 2200, 2500]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Opening inheritance
+// ---------------------------------------------------------------------------
+
+describe('buildBandTree: opening inheritance', () => {
+  it('opening = nextPos.opening ?? replyPos.opening ?? parent.opening; per-move opening fields are ignored', async () => {
+    const DECOY: Opening = { eco: 'A00', name: 'Decoy (per-move opening)' };
+    const O_A_REPLY: Opening = { eco: 'C50', name: 'Italian Game: Giuoco Piano' };
+    const O_A_NEXT: Opening = { eco: 'C53', name: 'Italian Game: Classical Variation' };
+    const O_B_REPLY: Opening = { eco: 'C55', name: 'Italian Game: Two Knights Defense' };
+    const O_D_REPLY: Opening = { eco: 'C50', name: 'Italian Game: Paris Defense' };
+    const O_F_REPLY: Opening = { eco: 'C50', name: 'Italian Game: Hungarian Defense' };
+    const d = (m: ExplorerMove): ExplorerMove => ({ ...m, opening: DECOY });
+
+    const fx = fixtures(TRUNK);
+    fx.add(
+      [],
+      P(
+        1000,
+        [
+          d(M('f8c5', 'Bc5', 300)), // A: expanded
+          d(M('g8f6', 'Nf6', 250)), // B: expanded
+          d(M('h7h6', 'h6', 200)), // C: expanded
+          d(M('d7d6', 'd6', 90)), // D: pathShare 0.09 < 0.15, not expanded
+          d(M('c6d4', 'Nd4', 60)), // E: pathShare 0.06 < 0.15, not expanded
+          d(M('f8e7', 'Be7', 50)), // F: reply position too small -> no learner
+          d(M('a7a6', 'a6', 50)), // G: reply position too small -> no learner
+        ],
+        O_ROOT,
+      ),
+    );
+    // A: nextPos named -> nextPos wins over replyPos
+    fx.add(['f8c5'], P(300, [d(M('c2c3', 'c3', 300))], O_A_REPLY));
+    fx.add(['f8c5', 'c2c3'], P(100, [], O_A_NEXT));
+    // B: nextPos unnamed -> replyPos; B's child inherits B's resolved opening
+    fx.add(['g8f6'], P(400, [d(M('d2d3', 'd3', 400))], O_B_REPLY));
+    fx.add(['g8f6', 'd2d3'], P(1000, [d(M('f8c5', 'Bc5', 600))], null));
+    fx.add(['g8f6', 'd2d3', 'f8c5'], P(600, [d(M('c2c3', 'c3', 600))], null));
+    // C: both unnamed -> parent (root)
+    fx.add(['h7h6'], P(400, [d(M('d2d3', 'd3', 400))], null));
+    fx.add(['h7h6', 'd2d3'], P(50, [], null));
+    // D: not expanded, replyPos named
+    fx.add(['d7d6'], P(400, [d(M('c2c3', 'c3', 400))], O_D_REPLY));
+    // E: not expanded, replyPos unnamed -> parent
+    fx.add(['c6d4'], P(400, [d(M('f3d4', 'Nxd4', 400, 0.55))], null));
+    // F: learner-less leaf, replyPos named
+    fx.add(['f8e7'], P(100, [d(M('d2d3', 'd3', 100))], O_F_REPLY));
+    // G: learner-less leaf, replyPos unnamed -> parent
+    fx.add(['a7a6'], P(100, [d(M('d2d3', 'd3', 100))], null));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(
+      ITALIAN,
+      BAND,
+      fake.client,
+      params({ maxChildren: 7, minPathShare: 0.15, maxDepth: 2 }),
+    );
+
+    expect(node(band, 'root').opening).toEqual(O_ROOT);
+    expect(node(band, 'f8c5.c2c3').opening).toEqual(O_A_NEXT);
+    expect(node(band, 'g8f6.d2d3').opening).toEqual(O_B_REPLY);
+    expect(node(band, 'g8f6.d2d3.f8c5.c2c3').opening).toEqual(O_B_REPLY);
+    expect(node(band, 'h7h6.d2d3').opening).toEqual(O_ROOT);
+    expect(node(band, 'd7d6.c2c3').opening).toEqual(O_D_REPLY);
+    expect(node(band, 'c6d4.f3d4').opening).toEqual(O_ROOT);
+    expect(node(band, 'f8e7').opening).toEqual(O_F_REPLY);
+    expect(node(band, 'a7a6').opening).toEqual(O_ROOT);
+    expect(JSON.stringify(band)).not.toContain('Decoy');
+
+    expect(fake.keys()).toEqual([
+      k(),
+      k('f8c5'),
+      k('f8c5', 'c2c3'),
+      k('g8f6'),
+      k('g8f6', 'd2d3'),
+      k('g8f6', 'd2d3', 'f8c5'),
+      k('h7h6'),
+      k('h7h6', 'd2d3'),
+      k('d7d6'),
+      k('c6d4'),
+      k('f8e7'),
+      k('a7a6'),
+    ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// buildOpeningTree
+// ---------------------------------------------------------------------------
+
+/** One fixture Map per band (keyed by ratings), each keyed by play.join(','). */
+function bandAwareClient(byRatings: Record<string, Map<string, ExplorerPosition>>, events: string[]) {
+  const calls: Call[] = [];
+  const client: ExplorerClient = {
+    async position(play, ratings) {
+      calls.push({ play: [...play], ratings: [...ratings] });
+      events.push(`call:${ratings.join(',')}`);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      const pos = byRatings[ratings.join(',')]?.get(play.join(','));
+      if (!pos) throw new Error(`fake explorer: unexpected position ${ratings.join(',')} ${play.join(',')}`);
+      return structuredClone(pos);
+    },
+  };
+  return { client, calls };
+}
+
+function threeBandFixtures() {
+  // Under 1400: root too small -> 1 node, 1 leaf, max depth 0
+  const u1400 = fixtures(TRUNK);
+  u1400.add([], P(200, [M('f8c5', 'Bc5', 150)]));
+
+  // 1400–1800: root + 'f8c5.c2c3' (learner, leaf) + 'g8f6' (no learner) -> 3 nodes, 2 leaves, max depth 1
+  const mid = fixtures(TRUNK);
+  mid.add([], P(1000, [M('f8c5', 'Bc5', 600), M('g8f6', 'Nf6', 400)], O_ROOT));
+  mid.add(['f8c5'], P(500, [M('c2c3', 'c3', 500)]));
+  mid.add(['f8c5', 'c2c3'], P(100, []));
+  mid.add(['g8f6'], P(100, [M('d2d3', 'd3', 100)]));
+
+  // 1800+: a single chain to depth 2 -> 3 nodes, 1 leaf, max depth 2
+  const high = fixtures(TRUNK);
+  high.add([], P(2000, [M('g8f6', 'Nf6', 2000)]));
+  high.add(['g8f6'], P(1500, [M('d2d3', 'd3', 1500)]));
+  high.add(['g8f6', 'd2d3'], P(1000, [M('f8e7', 'Be7', 1000)]));
+  high.add(['g8f6', 'd2d3', 'f8e7'], P(1000, [M('c2c3', 'c3', 1000)]));
+  high.add(['g8f6', 'd2d3', 'f8e7', 'c2c3'], P(0, []));
+
+  return {
+    '0,1000,1200': u1400.map,
+    '1400,1600': mid.map,
+    '1800,2000,2200,2500': high.map,
+  };
+}
+
+describe('buildOpeningTree', () => {
+  it('builds the bands in order with their own ratings and returns the opening metadata', async () => {
+    const events: string[] = [];
+    const fake = bandAwareClient(threeBandFixtures(), events);
+    const speeds = ['blitz', 'rapid', 'classical'];
+
+    const before = Date.now();
+    const tree = await buildOpeningTree(ITALIAN, BANDS, fake.client, params(), speeds);
+    const after = Date.now();
+
+    expect(Object.keys(tree).sort()).toEqual(
+      ['bands', 'generatedAt', 'learner', 'name', 'openingId', 'params', 'speeds', 'trunk', 'trunkSan'].sort(),
+    );
+    expect(tree.openingId).toBe('italian');
+    expect(tree.name).toBe('Italian Game');
+    expect(tree.learner).toBe('white');
+    expect(tree.trunk).toEqual(TRUNK);
+    expect(tree.trunkSan).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']);
+    expect(tree.speeds).toEqual(speeds);
+    expect(tree.params).toEqual(BASE);
+    expect(new Date(tree.generatedAt).toISOString()).toBe(tree.generatedAt);
+    expect(Date.parse(tree.generatedAt)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(tree.generatedAt)).toBeLessThanOrEqual(after);
+
+    expect(tree.bands.map((b) => b.bandId)).toEqual(['u1400', '1400-1800', '1800plus']);
+    expect(tree.bands.map((b) => b.label)).toEqual(['Under 1400', '1400–1800', '1800+']);
+    expect(tree.bands.map((b) => b.ratings)).toEqual([[0, 1000, 1200], [1400, 1600], [1800, 2000, 2200, 2500]]);
+    expect(tree.bands.map((b) => b.rootId)).toEqual(['root', 'root', 'root']);
+    expect(tree.bands.map((b) => b.nodes.root.games)).toEqual([200, 1000, 2000]);
+    expect(tree.bands.map((b) => ids(b))).toEqual([
+      ['root'],
+      ['f8c5.c2c3', 'g8f6', 'root'],
+      ['g8f6.d2d3', 'g8f6.d2d3.f8e7.c2c3', 'root'],
+    ]);
+
+    // Bands are built one after another: every call of band i precedes every call of band i+1.
+    expect(fake.calls.map((c) => c.ratings.join(','))).toEqual([
+      '0,1000,1200',
+      '1400,1600',
+      '1400,1600',
+      '1400,1600',
+      '1400,1600',
+      '1800,2000,2200,2500',
+      '1800,2000,2200,2500',
+      '1800,2000,2200,2500',
+      '1800,2000,2200,2500',
+      '1800,2000,2200,2500',
+    ]);
+  });
+
+  it('logs exactly two lines per band: before it, then a nodes / leaves / max depth summary', async () => {
+    const events: string[] = [];
+    const fake = bandAwareClient(threeBandFixtures(), events);
+    const log = (msg: string) => {
+      events.push(`log:${msg}`);
+    };
+
+    await buildOpeningTree(ITALIAN, BANDS, fake.client, params(), ['blitz', 'rapid', 'classical'], log);
+
+    const logs = events.filter((e) => e.startsWith('log:'));
+    expect(logs).toEqual([
+      'log:Building band Under 1400…',
+      'log:Under 1400: 1 nodes, 1 leaves, max depth 0',
+      'log:Building band 1400–1800…',
+      'log:1400–1800: 3 nodes, 2 leaves, max depth 1',
+      'log:Building band 1800+…',
+      'log:1800+: 3 nodes, 1 leaves, max depth 2',
+    ]);
+    // "Before each band" / "after it": the log lines bracket that band's client calls.
+    expect(events).toEqual([
+      'log:Building band Under 1400…',
+      'call:0,1000,1200',
+      'log:Under 1400: 1 nodes, 1 leaves, max depth 0',
+      'log:Building band 1400–1800…',
+      'call:1400,1600',
+      'call:1400,1600',
+      'call:1400,1600',
+      'call:1400,1600',
+      'log:1400–1800: 3 nodes, 2 leaves, max depth 1',
+      'log:Building band 1800+…',
+      'call:1800,2000,2200,2500',
+      'call:1800,2000,2200,2500',
+      'call:1800,2000,2200,2500',
+      'call:1800,2000,2200,2500',
+      'call:1800,2000,2200,2500',
+      'log:1800+: 3 nodes, 1 leaves, max depth 2',
+    ]);
+  });
+
+  it('log is optional, and trunkSan is derived from whatever trunk the opening has', async () => {
+    const fx = fixtures(CASTLE.trunk);
+    fx.add([], P(10, []));
+    const events: string[] = [];
+    const fake = bandAwareClient({ '1400,1600': fx.map }, events);
+    const band: BandConfig = { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600] };
+
+    const tree = await buildOpeningTree(CASTLE, [band], fake.client, params(), ['rapid']);
+
+    expect(tree.openingId).toBe('castle-test');
+    expect(tree.name).toBe('Castle Test');
+    expect(tree.trunk).toEqual(CASTLE.trunk);
+    expect(tree.trunkSan).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5', 'c3', 'Nf6', 'd3']);
+    expect(tree.speeds).toEqual(['rapid']);
+    expect(tree.bands).toHaveLength(1);
+    expect(tree.bands[0].nodes.root.ply).toBe(9);
+  });
+});

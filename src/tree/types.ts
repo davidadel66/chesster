@@ -1,0 +1,68 @@
+import type { BandId, TreeParams } from '../openings'
+
+export interface Opening {
+  eco: string
+  name: string
+}
+export interface ExplorerMove {
+  uci: string
+  san: string
+  white: number
+  draws: number
+  black: number
+  opening?: Opening | null
+}
+export interface ExplorerPosition {
+  white: number
+  draws: number
+  black: number
+  moves: ExplorerMove[]
+  opening: Opening | null
+}
+export interface ExplorerClient {
+  /** `play` = standard-UCI path from the initial position. */
+  position(play: string[], ratings: number[]): Promise<ExplorerPosition>
+}
+
+export interface OpponentMove {
+  san: string
+  uci: string
+  share: number
+  games: number
+}
+export interface LearnerMove {
+  san: string
+  uci: string
+  games: number
+}
+export interface TreeNode {
+  id: string // 'root', or the post-trunk standard-UCI path joined by '.', e.g. 'g8f6.d2d3.f8c5.c2c3'
+  parentId: string | null // null only for root
+  depth: number // root 0, its children 1, ...
+  ply: number // half-moves from the initial position to `fen`
+  fen: string // after learnerMove if present, else after opponentMove
+  opponentMove: OpponentMove | null // null only for root
+  learnerMove: LearnerMove | null // null for root, and when the reply position had < minGames games or no moves
+  pathShare: number // root 1; child = parent.pathShare * opponentMove.share
+  games: number // root: total games in the root position; others: opponentMove.games
+  opening: Opening | null // most specific name known
+  children: string[] // child ids, ordered by opponentMove.games descending
+}
+export interface BandTree {
+  bandId: BandId
+  label: string
+  ratings: number[]
+  rootId: 'root'
+  nodes: Record<string, TreeNode>
+}
+export interface OpeningTree {
+  openingId: string
+  name: string
+  learner: 'white'
+  trunk: string[]
+  trunkSan: string[] // ['e4','e5','Nf3','Nc6','Bc4']
+  speeds: string[]
+  params: TreeParams
+  generatedAt: string // ISO timestamp (changes on every build-tree run)
+  bands: BandTree[] // in BANDS order
+}
