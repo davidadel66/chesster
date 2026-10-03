@@ -1,0 +1,60 @@
+import { Chess } from 'chess.js'
+import type { BandTree, OpeningTree, TreeNode } from './types'
+
+/** Plays a standard-UCI move on `chess`; chess.js throws if it's illegal. */
+function playUci(chess: Chess, uci: string) {
+  return chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+}
+
+/** `plyBefore` = half-moves already played: even → `3.Bc4`, odd → `3…Nf6` (U+2026). */
+export function moveLabel(plyBefore: number, san: string): string {
+  return plyBefore % 2 === 0 ? `${plyBefore / 2 + 1}.${san}` : `${(plyBefore + 1) / 2}…${san}`
+}
+
+/** Numbers White moves, plus the first move if it's Black's. */
+export function formatLine(sans: string[], startPly = 0): string {
+  return sans
+    .map((san, i) => {
+      const ply = startPly + i
+      return ply % 2 === 0 || i === 0 ? moveLabel(ply, san) : san
+    })
+    .join(' ')
+}
+
+export function formatPercent(share: number): string {
+  const pct = Math.round(share * 100)
+  return pct === 0 ? '<1%' : `${pct}%`
+}
+
+/** SAN of a UCI move on `fen`; throws on an illegal move. */
+export function uciToSan(fen: string, uci: string): string {
+  return playUci(new Chess(fen), uci).san
+}
+
+/** SANs of standard-UCI moves replayed from the initial position. */
+export function sanLine(uciMoves: string[]): string[] {
+  const chess = new Chess()
+  return uciMoves.map((uci) => playUci(chess, uci).san)
+}
+
+/** Full line from the initial position to `nodeId`: the trunk, then each node's opponent (+ learner) move. */
+export function lineMoves(
+  tree: OpeningTree,
+  band: BandTree,
+  nodeId: string,
+): { san: string; uci: string; fen: string }[] {
+  if (!Object.hasOwn(band.nodes, nodeId)) throw new Error(`Unknown node id: ${nodeId}`)
+
+  const path: TreeNode[] = []
+  for (let n: TreeNode | undefined = band.nodes[nodeId]; n && n.parentId !== null; n = band.nodes[n.parentId]) {
+    path.unshift(n)
+  }
+  const ucis = [...tree.trunk]
+  for (const n of path) {
+    if (n.opponentMove) ucis.push(n.opponentMove.uci)
+    if (n.learnerMove) ucis.push(n.learnerMove.uci)
+  }
+
+  const chess = new Chess()
+  return ucis.map((uci) => ({ san: playUci(chess, uci).san, uci, fen: chess.fen() }))
+}

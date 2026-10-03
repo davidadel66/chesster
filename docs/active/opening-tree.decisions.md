@@ -75,3 +75,15 @@
 ## S2: explorer cache stores the full parsed 200 body (incl. `recentGames`/`topGames`), cast to `ExplorerPosition`
 **Why:** §4.4 says write the parsed body; `buildBandTree` copies only the fields it needs, so the extras never reach the tree JSON.
 **Date:** 2026-10-03
+
+## S4/S6: `lineMoves` replays the stored UCIs with chess.js for `san`/`fen`, and looks ids up with `Object.hasOwn`
+**Why:** One code path yields all three fields consistently, and `hasOwn` makes ids like `constructor` throw "unknown node" instead of resolving to a prototype member.
+**Date:** 2026-10-03
+
+## S6: drill treats "inside the trunk" as `moves.length < trunk.length` and assumes the trunk ends on a learner move
+**Why:** §4.8 defines trunk handling that way; it holds for the White trunk `1.e4 e5 2.Nf3 Nc6 3.Bc4`. A trunk ending on an opponent move would need extra handling (out of scope: `learner` is fixed to White).
+**Date:** 2026-10-03
+
+## S6: `playOpponentMove` keeps the last-child fallback when no cumulative share exceeds `r`
+**Why:** §4.8 requires it for float rounding; tests exercise it with an rng returning exactly 1.
+**Date:** 2026-10-03
