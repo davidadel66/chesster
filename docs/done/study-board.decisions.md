@@ -83,3 +83,14 @@
 ## Review fix: engine waits time out (`EngineOptions.timeoutMs`, default 120 s)
 **Why:** A wedged engine would hang `build-evals` forever. Each wait (uciok / readyok / bestmove) now has a timer; on timeout the process is SIGKILLed, and the pending call rejects with a "timed out" error once the process has exited (so no child is left behind), and later calls reject too. 120 s is far above the measured 9 s worst case at depth 20. Tested with a silent fixture engine (`scripts/__fixtures__/silent-engine.mjs`).
 **Date:** 2026-10-03
+
+## Known gaps at close-out
+- **The tree teaches 7 White moves that Stockfish rates ≥ 1.0 worse.** The learner-move rule (most played with ≥ 45% score) doesn't consult the engine. Three of them flip the evaluation:
+  - 4…Nxe4 5.Nxf7: +3.1 → −0.5
+  - 4…Nxe4 5.Nxe4: +3.1 → −1.5
+  - 6…d6 7.Nc3: −0.2 → −1.8
+  - Their notes say "mistake" and name the stronger move, but Practice still only accepts the taught move. Fixing this means adding an engine veto to `build-tree`'s learner choice; see `docs/BACKLOG.md`.
+- About 12 learner-move notes name a better alternative (all checked with Stockfish), which edges into the §3 "engine's preferred move" fence. They stay for honesty until the engine veto lands.
+- Tree-node legibility in the 380px sidebar is unchanged (fenced out in §3).
+- Vite still warns that a chunk is > 500 kB (`dist/` is 692 KB in total, the eval/note JSON included).
+**Date:** 2026-10-03

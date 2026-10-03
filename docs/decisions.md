@@ -2,6 +2,14 @@
 
 Cross-feature decisions, newest first: date, what, why — a few lines each. Feature-scoped decisions belong in that feature's `docs/*/<feature>.decisions.md`.
 
+## 2026-10-03 — Move notes are static, keyed by position + move, and never leak the answer
+What: `src/data/italian.notes.json` maps `positionKey(fenBefore)|uci` to one sentence, shared across bands. Black-move notes describe only Black's idea: they never name White's reply, never point at its refutation, and never name an opening. They're written by Claude, grounded in the engine evals, and gated by `italian.notes.test.ts`.
+Why: Practice shows the Black note before the learner answers, so a hint in it gives the answer away. Keying by position lets a new opening or tree refresh reuse existing notes, and `npm run notes-todo` lists any gaps.
+
+## 2026-10-03 — Engine evaluations are precomputed at build time, never in the browser
+What: `npm run build-evals` runs Stockfish 19 (npm devDependency, depth 20, Threads 1) over every position the app can show, and commits the scores in White's view as `src/data/italian.evals.json`. Game-over positions are scored by chess.js.
+Why: every displayed position is a tree position, so a live engine adds nothing. Precomputing keeps the app static and fast, and keeps the GPL engine out of the bundle. A live engine only becomes necessary once learners can leave the tree (the LLM-tutor idea).
+
 ## 2026-10-03 — Learner's move = most-played reply that scores ≥ 45%
 What: on the learner's turn the tree shows exactly one move: the most-played reply among those scoring at least 45% for the learner, falling back to the most-played reply if none qualify. Only opponent moves branch.
 Why: "most likely" is the product's premise, but amateur-popular traps (e.g. 3…Nd4 4.Nxe5?, played 22% of the time and scoring 23%) must never be taught. Applies to every opening added later.

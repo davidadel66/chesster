@@ -1,6 +1,6 @@
 # chess — opening-tree
 
-Single-page Vite + React + TS app that teaches the Italian Game as a branching tree on a pan/zoom canvas. Spec: `docs/done/opening-tree.spec.md`; decisions: `docs/done/opening-tree.decisions.md`. Status board: `docs/BACKLOG.md`; cross-feature decisions: `docs/decisions.md`.
+Single-page Vite + React + TS app that teaches the Italian Game: a large study board with a precomputed Stockfish eval bar and one-sentence "why" notes, plus a branching tree canvas in a sidebar. Specs/decisions: `docs/done/opening-tree.*` (v1 tree, Explore/Practice) and `docs/done/study-board.*` (v2 layout, evals, notes). Status board: `docs/BACKLOG.md`; cross-feature decisions: `docs/decisions.md`.
 
 ## Commands
 
