@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
-import { formatLine, formatPercent, lineMoves, moveLabel, sanLine, uciToSan } from './format';
+import { formatLine, formatPercent, lineMoves, moveLabel, replayUcis, sanLine, uciToSan } from './format';
 import { SPEEDS, TREE_PARAMS } from '../openings';
 import type { BandTree, OpeningTree, TreeNode } from './types';
 
@@ -325,5 +325,65 @@ describe('lineMoves', () => {
 
   it('throws on the empty id', () => {
     expect(() => lineMoves(TREE, BAND, '')).toThrow(Error);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// replayUcis
+// ---------------------------------------------------------------------------
+
+describe('replayUcis', () => {
+  it("spec example: ['e2e4','e7e5'] → sans ['e4','e5'] with the correct fens", () => {
+    expect(replayUcis(['e2e4', 'e7e5'])).toEqual([
+      { san: 'e4', uci: 'e2e4', fen: 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1' },
+      { san: 'e5', uci: 'e7e5', fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq - 0 2' },
+    ]);
+  });
+
+  it('empty → empty', () => {
+    expect(replayUcis([])).toEqual([]);
+  });
+
+  it('replays the trunk from the initial position', () => {
+    const line = replayUcis(TRUNK);
+    expect(line).toEqual(expectedLine(TRUNK, TRUNK_SAN));
+    expect(line[4].fen).toBe(ROOT_FEN);
+  });
+
+  it('castling given as standard UCI (e1g1) comes back as O-O, uci unchanged', () => {
+    const ucis = [...TRUNK, 'g8f6', 'd2d3', 'f8e7', 'e1g1'];
+    const line = replayUcis(ucis);
+    expect(line).toEqual(expectedLine(ucis, [...TRUNK_SAN, 'Nf6', 'd3', 'Be7', 'O-O']));
+    expect(line.at(-1)).toEqual({
+      san: 'O-O',
+      uci: 'e1g1',
+      fen: 'r1bqk2r/ppppbppp/2n2n2/4p3/2B1P3/3P1N2/PPP2PPP/RNBQ1RK1 b kq - 2 5',
+    });
+  });
+
+  it('agrees with lineMoves for a tree node (trunk + node id moves)', () => {
+    expect(replayUcis([...TRUNK, ...A1.split('.')])).toEqual(lineMoves(TREE, BAND, A1));
+  });
+
+  it('each call starts from the initial position (no shared state between calls)', () => {
+    const first = replayUcis(['e2e4']);
+    expect(replayUcis(['e2e4'])).toEqual(first);
+    expect(replayUcis(['d2d4'])[0].fen).toBe('rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq - 0 1');
+  });
+
+  it('throws on an illegal move', () => {
+    expect(replayUcis(['e2e4'])).toHaveLength(1); // the function exists and replays legal input
+    expect(() => replayUcis(['e2e5'])).toThrow();
+  });
+
+  it('throws on an illegal move later in the line', () => {
+    expect(replayUcis(['e2e4', 'e7e5'])).toHaveLength(2);
+    expect(() => replayUcis(['e2e4', 'e7e5', 'e4e5'])).toThrow();
+  });
+
+  it('throws on a move for the side not to move, and on a move from an empty square', () => {
+    expect(replayUcis(['e2e4', 'e7e5'])[1].san).toBe('e5');
+    expect(() => replayUcis(['e7e5'])).toThrow();
+    expect(() => replayUcis(['e2e4', 'e6e5'])).toThrow(); // e6 is empty
   });
 });

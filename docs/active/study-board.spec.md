@@ -447,7 +447,7 @@ Add these tests:
 
 ## 6. Stages (Phase 2)
 
-- [ ] **S1 Annotation helpers (TDD):**
+- [x] **S1 Annotation helpers (TDD):**
   - Add types, `src/tree/annotations.ts` and `replayUcis` in `format.ts`; a test-writer writes `annotations.test.ts` (and the `replayUcis` cases, appended to `format.test.ts`) first.
   - Create `docs/active/study-board.decisions.md`, seeded from §2.
 - [ ] **S2 Stockfish evals (TDD for the client):**

@@ -1,0 +1,49 @@
+# Decisions: study-board
+
+## Layout: tree sidebar 380px on the left, then the eval bar and a big board in the center, then a 300–380px info column on the right (David picked this)
+**Why:** The board is the thing you study; the tree is navigation.
+**Date:** 2026-10-03
+
+## Board size `min(100vh − 140px, 100vw − 380px − 380px − 120px, 720px)`, so about 560px at 1440×900
+**Why:** Largest board that leaves room for the sidebar and info column.
+**Date:** 2026-10-03
+
+## Notes: one sentence, 15–25 words, about 200 characters at most, plain English, one note per unique (position, move), shared across bands (David picked this)
+**Why:** Readable at the board; sharing cuts the count to about 260.
+**Date:** 2026-10-03
+
+## An opponent-move note explains Black's idea without naming White's reply
+**Why:** Practice shows it before you answer; naming the reply would give it away.
+**Date:** 2026-10-03
+
+## Notes are written by a Claude subagent grounded in that move's eval (before and after), its Lichess share and the opening name
+**Why:** LLM chess prose drifts; anchoring it to engine numbers keeps it honest. David skims a review file.
+**Date:** 2026-10-03
+
+## Evals: Stockfish 19, depth 20, Threads 1, Hash 64, a pool of 4 processes; stored in White's view, keyed by position key (the first 4 FEN fields)
+**Why:** Deterministic; about 5 min once, then incremental.
+**Date:** 2026-10-03
+
+## `npm run build-evals` is separate from `build-tree`, needs no Lichess key, and only evaluates keys missing from the existing evals file
+**Why:** Re-running is free; a tree refresh only evaluates the new positions.
+**Date:** 2026-10-03
+
+## Eval bar: vertical, White's share filling from the bottom (the board is White-oriented), with text `+0.3` / `#3`
+**Why:** Matches the lichess convention David knows.
+**Date:** 2026-10-03
+
+## Explore: ⏮/⏭ buttons (and the Home/End keys) jump to the line's start or end; the tree is untouched (David picked this)
+**Why:** "Back to start" without losing your place in the tree.
+**Date:** 2026-10-03
+
+## Practice: Restart moves to the top of the info column, styled as the primary button
+**Why:** It was easy to miss below the board.
+**Date:** 2026-10-03
+
+## S1: `learnerRepliesTo` first-seen order is the trunk, then bands in order, then `Object.keys(nodes)` order
+**Why:** §4.1 says "first-seen order" without naming the traversal; this is the same walk as `showableMoves` (the trunk lines come first there too), and the S1 tests pin band order.
+**Date:** 2026-10-03
+
+## S1: `lineMoves` now returns `replayUcis(ucis)`
+**Why:** Its final replay was the exact body of the new `replayUcis` (§4.1); one replay path keeps `san`/`fen` consistent between Explore, Practice and the annotation helpers.
+**Date:** 2026-10-03

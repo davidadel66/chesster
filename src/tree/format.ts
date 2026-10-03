@@ -55,6 +55,11 @@ export function lineMoves(
     if (n.learnerMove) ucis.push(n.learnerMove.uci)
   }
 
+  return replayUcis(ucis)
+}
+
+/** `{ san, uci, fen }` after each standard-UCI move, replayed from the initial position; throws on an illegal move. */
+export function replayUcis(uciMoves: string[]): { san: string; uci: string; fen: string }[] {
   const chess = new Chess()
-  return ucis.map((uci) => ({ san: playUci(chess, uci).san, uci, fen: chess.fen() }))
+  return uciMoves.map((uci) => ({ san: playUci(chess, uci).san, uci, fen: chess.fen() }))
 }

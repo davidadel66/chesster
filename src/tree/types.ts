@@ -66,3 +66,23 @@ export interface OpeningTree {
   generatedAt: string // ISO timestamp (changes on every build-tree run)
   bands: BandTree[] // in BANDS order
 }
+
+export type Evaluation = { cp: number } | { mate: number } // White's point of view; mate ≠ 0
+export interface EvalTable {
+  engine: string
+  depth: number
+  evals: Record<string, Evaluation> // key = positionKey
+}
+export interface NoteTable {
+  notes: Record<string, string> // key = moveKey
+}
+export interface ShowableMove {
+  key: string // moveKey(fenBefore, uci)
+  fenBefore: string
+  fenAfter: string
+  uci: string
+  san: string
+  mover: 'white' | 'black'
+  plyBefore: number
+  lineSan: string[] // SANs from move 1 through this move
+}
