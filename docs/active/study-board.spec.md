@@ -475,7 +475,7 @@ Add these tests:
   - A test-writer writes `italian.notes.test.ts` (before the content is authored, so it starts red), and it must pass.
   - Write `npm run notes-todo -- --all > docs/active/study-board.notes-review.md` for David to skim. It's a scratch file, deleted at close-out.
 - [x] **S4 Board-first layout + Explore:** CSS tokens, the grid layout, `StudyBoard`, `EvalBar` and `MoveNote`, and the `ExplorePanel` rework. A test-writer adds e2e tests 9 and 10 first. The existing 8 tests stay green.
-- [ ] **S5 Practice:** the `PracticePanel` rework. A test-writer adds e2e test 11 first.
+- [x] **S5 Practice:** the `PracticePanel` rework. A test-writer adds e2e test 11 first.
 - [ ] **S6 Verify:** run §7, code-reviewer, and close-out (wrap).
 
 ## 7. End-to-end verification

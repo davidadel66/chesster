@@ -1,13 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Chess } from 'chess.js'
+import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Square } from 'chess.js'
-import { Chessboard } from 'react-chessboard'
 import type { Arrow, PieceDropHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
-import { TREE } from '../data/tree'
+import { EVALS, NOTES, TREE } from '../data/tree'
 import { expectedMove, playOpponentMove, startDrill, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
-import { formatLine, sanLine, uciToSan } from '../tree/format'
+import { moveKey, positionKey } from '../tree/annotations'
+import { formatLine, moveLabel, replayUcis, uciToSan } from '../tree/format'
+import { MoveNote } from './MoveNote'
+import { StudyBoard } from './StudyBoard'
 
 const SELECTED: CSSProperties = { background: 'rgba(20,85,30,0.5)' }
 const HINT_COLOR = 'rgba(37,99,235,0.8)'
@@ -82,44 +84,47 @@ export function PracticePanel({ drill, setDrill, rng }: PracticePanelProps) {
       : []
   const squareStyles: Record<string, CSSProperties> = selected ? { [selected]: SELECTED } : {}
 
+  // The note explains the last move played (either side's).
+  const line = useMemo(() => replayUcis(drill.moves), [drill.moves])
+  const lastMove = line.at(-1)
+  const fenBefore = line.at(-2)?.fen ?? DEFAULT_POSITION
+
   return (
-    <div className="practice-panel">
-      <p data-testid="drill-status" className={`drill-status drill-status-${drill.status}`}>
-        {statusText(drill)}
-      </p>
+    <>
+      <StudyBoard
+        fen={drill.fen}
+        evaluation={EVALS.evals[positionKey(drill.fen)]}
+        options={{ id: 'practice', allowDragging: true, onPieceDrop, onSquareClick, squareStyles, arrows }}
+      />
 
-      <div className="board-wrapper">
-        <Chessboard
-          options={{
-            id: 'practice',
-            position: drill.fen,
-            allowDragging: true,
-            onPieceDrop,
-            onSquareClick,
-            squareStyles,
-            arrows,
-          }}
+      <div className="info-column">
+        <div className="drill-header">
+          <p data-testid="drill-status" className={`drill-status drill-status-${drill.status}`}>
+            {statusText(drill)}
+          </p>
+          <button type="button" data-testid="drill-restart" className="btn-primary" onClick={restart}>
+            ↺ Restart
+          </button>
+          <button type="button" data-testid="drill-next" disabled={drill.status !== 'complete'} onClick={restart}>
+            Next line
+          </button>
+        </div>
+
+        {showHint && expected && (
+          <p data-testid="drill-hint" className="drill-hint">
+            Hint: {uciToSan(drill.fen, expected)}
+          </p>
+        )}
+
+        <MoveNote
+          label={lastMove ? moveLabel(line.length - 1, lastMove.san) : null}
+          note={lastMove ? NOTES.notes[moveKey(fenBefore, lastMove.uci)] : undefined}
         />
-      </div>
 
-      {showHint && expected && (
-        <p data-testid="drill-hint" className="drill-hint">
-          Hint: {uciToSan(drill.fen, expected)}
+        <p data-testid="drill-line" className="drill-line">
+          {formatLine(line.map((m) => m.san))}
         </p>
-      )}
-
-      <div className="drill-buttons">
-        <button type="button" data-testid="drill-next" disabled={drill.status !== 'complete'} onClick={restart}>
-          Next line
-        </button>
-        <button type="button" data-testid="drill-restart" onClick={restart}>
-          Restart
-        </button>
       </div>
-
-      <p data-testid="drill-line" className="drill-line">
-        {formatLine(sanLine(drill.moves))}
-      </p>
-    </div>
+    </>
   )
 }

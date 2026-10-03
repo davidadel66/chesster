@@ -261,7 +261,7 @@ button {
 }
 
 .step-buttons button,
-.drill-buttons button {
+.drill-header button {
   padding: 6px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
@@ -294,8 +294,23 @@ button {
 
 /* ---- Practice ---- */
 
+.drill-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.drill-header .btn-primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
 .drill-status {
-  margin: 0 0 12px;
+  margin: 0 auto 0 0;
   font-size: 1.1rem;
   font-weight: 600;
 }
@@ -310,14 +325,8 @@ button {
   font-weight: 600;
 }
 
-.drill-buttons {
-  display: flex;
-  gap: 8px;
-  margin: 12px 0;
-}
-
 .step-buttons button:disabled,
-.drill-buttons button:disabled {
+.drill-header button:disabled {
   cursor: default;
   opacity: 0.5;
 }
