@@ -46,6 +46,11 @@
   --shadow-node: 0 4px 12px rgba(28, 25, 23, 0.07); /* tree nodes */
   --shadow-segment: 0 1px 3px rgba(28, 25, 23, 0.12); /* active segment */
   --shadow-cta: 0 1px 2px rgba(29, 78, 216, 0.3); /* hero primary button */
+  --shadow-chip-sm: 0 8px 24px rgba(28, 25, 23, 0.08); /* hero move chip */
+  --shadow-branch: 0 8px 24px rgba(28, 25, 23, 0.06); /* landing branch cards */
+  --shadow-root: 0 8px 24px rgba(28, 25, 23, 0.1); /* landing root card, landing success chip */
+  --shadow-hot: 0 8px 24px rgba(29, 78, 216, 0.16); /* the hot branch card */
+  --hero-shadow: rgba(28, 25, 23, 0.22); /* the hero board's shadow blob */
   --shadow-chip: 0 8px 24px rgba(28, 25, 23, 0.14); /* practice success chip */
   --board-shadow: rgba(28, 25, 23, 0.22); /* ink of the gallery's CSS-3D board shadow (until V4) */
 
@@ -62,7 +67,6 @@
   --board-gap: 12px;
   --note-w: 648px;
   --note-min-h: 104px;
-  --demo-board-size: 400px;
   /* 620px at 1440×900; smaller windows shrink it so the note still fits under it. */
   --board-size: min(
     620px,
@@ -122,7 +126,10 @@ button:disabled {
 .brand,
 .app-header h1,
 .panel-opening,
-.landing-pitch h1,
+.hero-title,
+.story-h2,
+.opening-card-name,
+.footer-brand,
 .g-stats h1,
 .g-value {
   font-family: var(--font-serif);
@@ -1343,104 +1350,668 @@ button:disabled {
   color: var(--muted);
 }
 
-.landing {
+.simple-page-top {
   display: flex;
-  flex-direction: column;
-  gap: 40px;
-  min-height: 100%;
-  padding: 16px 32px 24px;
-  box-sizing: border-box;
+  align-items: center;
 }
 
-.landing-top {
+/* ---- Landing (design-v2 §4.5, inventory §2) ---- */
+
+.landing {
+  min-height: 100%;
+  background: var(--bg);
+}
+
+/* Sticky, translucent, border always on (inventory §1.9). */
+.landing-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  height: var(--header-h);
+  box-sizing: border-box;
+  padding: 0 120px;
+  border-bottom: 1px solid var(--nav-border);
+  background: var(--nav-bg);
+  backdrop-filter: blur(14px);
 }
 
-.landing-hero {
-  display: grid;
-  grid-template-columns: 1.1fr 1fr;
+.landing-nav .brand {
+  letter-spacing: -0.01em;
+}
+
+.landing-nav-links {
+  display: flex;
   align-items: center;
-  gap: 48px;
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
+  gap: 28px;
 }
 
-.landing-pitch h1 {
-  margin: 0 0 16px;
-  font-size: 56px;
+.landing-nav-link,
+.landing-nav-link:hover {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.story-section {
+  box-sizing: border-box;
+  padding: 96px 120px;
+  border-top: 1px solid var(--border);
+}
+
+.story-section.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 40px;
+  min-height: 700px;
+  padding: 72px 120px 96px;
+  border-top: none;
+}
+
+/* Reveal: text then visual rise 16px and fade in once the section is active. */
+.reveal {
+  opacity: 0;
+}
+
+.story-section[data-active] .reveal {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .story-section[data-active] .reveal {
+    animation: reveal 600ms var(--ease-out) both;
+  }
+
+  .story-section[data-active] .reveal-visual {
+    animation-delay: 120ms;
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
+
+.hero-text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 28px;
+}
+
+.eyebrow-pill {
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hero-title {
+  margin: 0;
+  font-size: 68px;
   line-height: 1.02;
   letter-spacing: -0.02em;
   text-wrap: balance;
 }
 
-.landing-pitch p {
-  margin: 0 0 28px;
+.hero-sub {
+  max-width: 480px;
+  margin: 0;
   color: var(--muted);
   font-size: 18px;
   line-height: 1.55;
+  text-wrap: pretty;
 }
 
-/* Left-aligned in the hero's right cell: Black's material row, the board area, White's row, then the note. */
-.landing-demo {
+.hero-ctas {
+  display: flex;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.btn-primary.btn-hero {
+  box-shadow: var(--shadow-cta);
+}
+
+/* The tilted CSS-3D board (inventory §2.1). */
+.hero-visual {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 540px;
+  perspective: 1800px;
+}
+
+.hero-shadow {
+  position: absolute;
+  top: 62%;
+  left: 50%;
+  width: 560px;
+  height: 160px;
+  transform: translate(-50%, -10%);
+  background: radial-gradient(closest-side, var(--hero-shadow), transparent);
+  filter: blur(10px);
+}
+
+.hero-board {
+  border-radius: 3px;
+  transform: rotateX(52deg) rotateZ(-30deg);
+  transform-style: preserve-3d;
+  box-shadow:
+    0 0 0 10px var(--frame-wood),
+    0 0 0 11px var(--frame-wood-edge);
+}
+
+.animated-board--upright,
+.animated-board--upright .ab-piece {
+  transform-style: preserve-3d;
+}
+
+.animated-board--upright .ab-squares {
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+/* Each piece counter-rotates the board's tilt, so it stands facing the viewer. */
+.ab-upright {
+  width: 100%;
+  height: 100%;
+  transform: rotateZ(30deg) rotateX(-52deg) scale(1.12);
+  transform-origin: 50% 88%;
+}
+
+.ab-upright svg {
+  display: block;
+}
+
+.hero-chip {
+  position: absolute;
+  right: 8px;
+  bottom: 36px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px 7px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-chip-sm);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.hero-chip-move {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 12px;
+}
+
+/* Section copy. */
+.eyebrow {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.story-text {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  justify-self: start;
-  width: calc(var(--demo-board-size) + 36px);
+  gap: 16px;
 }
 
-/* In line with the board, past the eval bar (28px) and its gap (8px). */
-.landing-demo .material-row {
-  padding-left: 36px;
+.story-h2 {
+  margin: 0;
+  font-size: 52px;
+  line-height: 1.05;
+  letter-spacing: -0.015em;
 }
 
-.board-area--demo {
-  --board-size: var(--demo-board-size);
+.story-body {
+  max-width: 440px;
+  margin: 0;
+  color: var(--muted);
+  font-size: 17px;
+  line-height: 1.6;
 }
 
-.landing-demo .move-note {
-  min-height: 96px;
-  margin-top: 6px;
+.story-branches {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+}
+
+.story-head {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: end;
+  gap: 40px;
+}
+
+.story-head .story-body {
+  max-width: 460px;
+}
+
+.tree-showcase {
+  display: flex;
+  justify-content: center;
+  min-height: 672px; /* the 560 canvas + 56px padding, reserved before the tree mounts */
+  box-sizing: border-box;
+  padding: 56px 0;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+/* §01: the branch tree (laid out by src/landing/treeLayout.ts). */
+.landing-tree {
+  position: relative;
+}
+
+.lt-trunk {
+  position: absolute;
+  top: 132px;
+  left: 0;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.lt-trunk b {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.lt-edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: visible;
+}
+
+/* pathLength=1, so a dash of 1 is the whole curve. */
+.lt-edge {
+  fill: none;
+  stroke: var(--edge);
+  stroke-dasharray: 1;
+}
+
+.lt-edge--hot {
+  stroke: var(--accent);
+}
+
+.lt-root,
+.lt-card,
+.lt-pill {
+  position: absolute;
   box-sizing: border-box;
 }
 
-.features {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 24px;
-  width: 100%;
-  max-width: 1200px;
-  margin: 0 auto;
+.lt-root {
+  padding: 6px;
+  border-radius: 8px;
+  background: var(--surface);
+  box-shadow: var(--shadow-root);
 }
 
-.features article {
-  padding: 20px;
+.lt-root .mini-board,
+.lt-card .mini-board {
+  flex-shrink: 0;
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+.lt-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-branch);
+}
+
+.lt-card--hot {
+  border: 1.5px solid var(--accent);
+  box-shadow: var(--shadow-hot);
+}
+
+.lt-card-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+}
+
+.lt-card-label {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lt-card-label span {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.lt-card-reply {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.lt-card--hot .lt-card-reply {
+  color: var(--accent);
+}
+
+.lt-bar {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+
+.lt-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--edge);
+}
+
+.lt-card--hot .lt-bar span {
+  background: var(--accent);
+}
+
+.lt-pill {
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.lt-pill--hot {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .lt-edge {
+    animation: lt-draw 700ms var(--ease-out) both;
+  }
+
+  .lt-card,
+  .lt-pill {
+    animation: lt-pop 360ms var(--ease-out) both;
+  }
+
+  .lt-pill {
+    animation-name: lt-pop-late;
+  }
+}
+
+@keyframes lt-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes lt-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes lt-pop-late {
+  0%,
+  40% {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+/* §02 / §03: text and visual side by side. */
+.story-split {
+  display: grid;
+  align-items: center;
+  gap: 96px;
+}
+
+.story-engine {
+  grid-template-columns: 1fr 560px;
+}
+
+.story-practice {
+  grid-template-columns: 520px 1fr;
+}
+
+.board-card {
+  box-sizing: border-box;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.engine-visual {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.engine-board-row {
+  display: flex;
+  gap: 10px;
+}
+
+.engine-board-row .eval-bar {
+  width: 12px;
+  height: auto;
+}
+
+.engine-board-row .eval-text {
+  display: none;
+}
+
+.engine-board {
+  flex: 1;
+  color: var(--accent); /* the arrow (currentColor) */
+}
+
+.engine-board .board-wrapper {
+  width: 100%;
+  box-shadow: none;
+}
+
+.engine-board path[marker-end] {
+  opacity: 0.75;
+}
+
+.engine-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: -6px 0 0 22px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.eval-chip {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.move-note.engine-note {
+  margin-left: 22px;
+  padding: 18px 20px;
+}
+
+.practice-demo {
+  position: relative;
+  width: 520px;
+}
+
+.practice-demo .animated-board {
+  overflow: hidden;
+  border-radius: 4px;
+}
+
+.practice-demo-chip {
+  position: absolute;
+  top: -18px;
+  left: 50%;
+  z-index: 3;
+  transform: translateX(-50%);
+  box-shadow: var(--shadow-root);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .practice-demo-chip {
+    animation: chip-in 220ms var(--ease-out);
+  }
+}
+
+/* The openings strip. */
+.story-openings {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 48px;
+  padding-bottom: 112px;
+}
+
+.story-centre {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.story-centre .story-body {
+  max-width: none;
+}
+
+.story-openings-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 48px;
+  width: 100%;
+}
+
+.opening-cards {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 20px;
+  width: 100%;
+}
+
+.opening-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 12px 12px 18px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
 
-.features h3 {
-  margin: 0 0 8px;
-  font-size: 17px;
-  font-weight: 600;
+.opening-card,
+.opening-card:hover {
+  color: var(--text);
 }
 
-.features p {
-  margin: 0;
+.opening-card .mini-board {
+  overflow: hidden;
+  border-radius: 6px;
+}
+
+.opening-card-text {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 4px;
+}
+
+.opening-card-name {
+  font-size: 26px;
+  line-height: 1.1;
+}
+
+.opening-card-moves,
+.opening-card-reach {
+  font-size: 12.5px;
+}
+
+.opening-card-moves {
+  font-weight: 500;
+}
+
+.opening-card-reach {
   color: var(--muted);
-  line-height: 1.5;
+}
+
+.btn-primary.cta-openings {
+  padding: 13px 22px;
 }
 
 .landing-footer {
-  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32px 120px;
+  border-top: 1px solid var(--border);
   color: var(--muted);
   font-size: 13px;
-  text-align: center;
+}
+
+.footer-brand {
+  color: var(--text);
+  font-size: 18px;
+}
+
+.footer-links {
+  display: flex;
+  gap: 24px;
+}
+
+.footer-links a,
+.footer-links a:hover {
+  color: var(--muted);
+}
+
+/* Holds the page height while the story chunk loads. */
+.story-loading {
+  min-height: 100vh;
 }
 
 /* ---- Openings gallery (design-v2 §4.4, inventory §3) ---- */

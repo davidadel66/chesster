@@ -1,0 +1,120 @@
+import { Suspense } from 'react'
+import type { ReactNode } from 'react'
+import { ErrorBoundary } from '../components/ErrorBoundary'
+import stats from '../data/openings.stats.json'
+import { DEFAULT_BAND, OPENINGS } from '../openings'
+import type { OpeningConfig } from '../openings'
+import { BranchTree } from './BranchTree'
+import { EngineShowcase } from './EngineShowcase'
+import { OpeningsStrip } from './OpeningsStrip'
+import { PracticeDemo } from './PracticeDemo'
+import { SectionText, StorySection } from './StorySection'
+
+const ITALIAN = OPENINGS.find((o) => o.id === 'italian') as OpeningConfig
+
+/** Renders `children` only once the opening's data has loaded; a failed load leaves the slot empty. */
+function WithData({ children }: { children: ReactNode }) {
+  return (
+    <ErrorBoundary fallback={null}>
+      <Suspense fallback={null}>{children}</Suspense>
+    </ErrorBoundary>
+  )
+}
+
+/** Everything below the hero (§01–§03, the openings strip, the footer): one lazy chunk (design-v2 §4.5). */
+export default function StoryBelowFold() {
+  const branches = stats.openings.italian?.[DEFAULT_BAND]?.branches ?? []
+  return (
+    <>
+      <StorySection name="branches" className="story-branches">
+        {(active) => (
+          <>
+            <div className="story-head">
+              <div className="story-text reveal">
+                <SectionText eyebrow="01 · Real games" title="Every branch you’ll" italic="actually face">
+                  {null}
+                </SectionText>
+              </div>
+              <p className="story-body reveal">
+                Built from millions of games at your rating, so you learn the replies that show up on your board, ranked
+                by how often they’re played.
+              </p>
+            </div>
+            <div className="tree-showcase reveal reveal-visual">{active && <BranchTree config={ITALIAN} branches={branches} />}</div>
+          </>
+        )}
+      </StorySection>
+
+      <StorySection name="engine" className="story-split story-engine">
+        {(active) => (
+          <>
+            <div className="story-text reveal">
+              <SectionText eyebrow="02 · Engine-checked" title="Stockfish checks" italic="every move">
+                <p className="story-body">
+                  Popular isn’t always good. Every line is verified by the engine, and each move comes with a short note on
+                  the idea behind it, so you remember the why, not just the what.
+                </p>
+              </SectionText>
+            </div>
+            <div className="reveal reveal-visual">
+              <WithData>
+                <EngineShowcase config={ITALIAN} active={active} />
+              </WithData>
+            </div>
+          </>
+        )}
+      </StorySection>
+
+      <StorySection name="practice" className="story-split story-practice">
+        {(active) => (
+          <>
+            <div className="reveal reveal-visual">
+              <WithData>
+                <PracticeDemo config={ITALIAN} active={active} />
+              </WithData>
+            </div>
+            <div className="story-text reveal">
+              <SectionText eyebrow="03 · Practice" title="Drill it until" italic="it sticks">
+                <p className="story-body">
+                  Play your side from memory against the replies people really make. Miss a move and you’ll see the right
+                  one, then the line comes back until you get it.
+                </p>
+              </SectionText>
+            </div>
+          </>
+        )}
+      </StorySection>
+
+      <StorySection name="openings" className="story-openings">
+        {() => (
+          <>
+            <div className="story-centre reveal">
+              <SectionText title="Five openings," italic="every level">
+                <p className="story-body">Pick your level, from under 1400 to 1800+. The tree adapts to what’s played there.</p>
+              </SectionText>
+            </div>
+            <div className="reveal reveal-visual story-openings-body">
+              <OpeningsStrip />
+              <a href="#/openings" className="btn-primary btn-large cta-openings" data-testid="cta-openings">
+                Explore all openings →
+              </a>
+            </div>
+          </>
+        )}
+      </StorySection>
+
+      <footer className="landing-footer">
+        <span>
+          <span className="footer-brand">
+            Chess <em>Tree</em>
+          </span>{' '}
+          · Game data from Lichess. Analysis by Stockfish.
+        </span>
+        <span className="footer-links">
+          <a href="#/openings">Openings</a>
+          <span>© 2026</span>
+        </span>
+      </footer>
+    </>
+  )
+}

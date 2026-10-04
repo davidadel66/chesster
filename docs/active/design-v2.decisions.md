@@ -159,3 +159,31 @@
 ## V4: the gallery chunk is 605 kB (155 kB gzip) with three; the main chunk is unchanged at 545 kB
 **Why:** three is imported only under `src/gallery/stage/`, which is reached only through the lazy `Gallery` import. The e2e test G11 checks that the study and landing never request it.
 **Date:** 2026-10-04
+
+## V5: the hero loops with a keyed `HeroLoop`: a ply every 950ms, a 2.5s hold, then a remount
+**Why:** §4.5 says the hero remounts via `key`. Each pass then starts from a fresh `AnimatedBoard`, with no state to rewind and no capture fade carried over. Reduced motion mounts it at the final ply and schedules nothing. The chip shows the trunk's last move ("3.Bc4 · Italian Game") the whole time.
+**Date:** 2026-10-04
+
+## V5: `AnimatedBoard` gains `upright` and tints the last played move
+**Why:** Standing pieces need the counter-rotation (`rotateZ(30deg) rotateX(-52deg) scale(1.12)`, origin 50% 88%) on an inner element, inside a `preserve-3d` chain. The outer element keeps its glide transform. Every mini board now shows `--last-move` (§1), and that includes the hero and the §03 demo.
+**Date:** 2026-10-04
+
+## V5: §03's demo board is 508px in the design's 520px card (spec §4.5 said 400px)
+**Why:** The design's practice column is 520 wide, and a 400 board left the card a third empty beside the 1fr text. It plays the trunk plus the default band's first reply and answer (§8.19), a ply every 950ms once revealed.
+**Date:** 2026-10-04
+
+## V5: §01's pills are positioned by the layout but sized by their text
+**Why:** `layoutLandingTree` stays pure (no text measuring), and it gives pills a nominal 120px box that the tests check against the 880 canvas. The rendered pill is content-width (padding 0 10px), as in the design. Card→pill and root→card edges draw with the `pathLength=1` dash trick, and cards and pills pop in, staggered by branch.
+**Date:** 2026-10-04
+
+## V5: the §02 arrow is coloured by CSS, not by react-chessboard's `color`
+**Why:** react-chessboard writes the arrow colour into SVG presentation attributes, where `var()` doesn't resolve. The arrow uses `currentColor`, and `.engine-board` sets `color: var(--accent)`, so the token stays the single source. The board, eval chip, caption and note come from the real Italian data ("Stockfish 19 · depth 20" is derived from `evals.engine`/`depth`).
+**Date:** 2026-10-04
+
+## V5: data-dependent visuals each sit in `ErrorBoundary fallback={null}` + `Suspense`; the tree and cards use only bundled data
+**Why:** §4.5. `EngineShowcase` and `PracticeDemo` need `loadOpening('italian')`, and if it fails their slots stay empty. The hero (`OPENINGS` trunk), §01 (`openings.stats.json`) and the opening cards don't need it, so they still render, which the failed-load test checks. Vite now puts `openings.stats.json` in a small shared chunk for the gallery and the story.
+**Date:** 2026-10-04
+
+## V5: new landing tokens and the removed CSS
+**Why:** These shadows get named tokens: `--shadow-chip-sm` (.08), `--shadow-branch` (.06), `--shadow-root` (.1), `--shadow-hot` (accent .16), plus `--hero-shadow`. The old landing CSS (`.landing-top`, `.landing-hero`, `.landing-demo`, `.features`, `--demo-board-size`) and `LandingDemo.tsx` are deleted. NotFound's bar is now `.simple-page-top`.
+**Date:** 2026-10-04

@@ -2,11 +2,19 @@
 
 Cross-feature decisions, newest first: date, what, why — a few lines each. Feature-scoped decisions belong in that feature's `docs/*/<feature>.decisions.md`.
 
+## 2026-10-04 — Practice is a session of whole lines, with rounds and a retry queue
+What: `src/practice/session.ts` picks a whole line (a leaf, weighted by `pathShare`) up front and drills it with `startDrill(tree, band, leafId)`; the opponent then plays toward that leaf without `rng`. A round covers the root replies: leaves under replies already done this round are skipped until all are done. A line finished with any slip is queued and comes back after 2 other lines. Slips are a wrong attempt once per move, a hint once per move, and every Show move. The session lives in `App` and resets on a band, opening or mode change. `rng` is only called in event handlers and timers, never during render (StrictMode).
+Why: David wanted a focused, tree-less Practice that keeps practising lines. Sampling replies per node can't give rounds or retries, and "it will come back sooner" is now true.
+
+## 2026-10-04 — Light theme everywhere; the gallery is a three.js stage (supersedes "always dark" and the CSS-3D gallery)
+What: the app is light (design-v2 tokens on `:root`), with Inter and Instrument Serif self-hosted via @fontsource and route view transitions. The colour-grep rule stands, with one documented exception: the stage's `src/gallery/stage/colors.ts`. The openings gallery uses plain three.js (0.186.1, lazy chunk only): procedural pieces, card textures from the cburnett SVGs, absolute-time tweens, and a full dispose plus `forceContextLoss` on every remount. A 2D fallback covers browsers without WebGL. The piece set stays react-chessboard's cburnett.
+Why: David approved the Claude Design "Chess Tree v2" export. The design's own piece set looks like Lichess "maestro" (likely non-commercial), so cburnett stays.
+
 ## 2026-10-04 — Openings are a registry with lazy, per-opening data
 What: `src/openings.ts` holds `OPENINGS` and an `AVAILABLE` list, made available by hand once an opening's tree, evals and notes all exist. Each opening's three JSON files load lazily (`src/data/registry.ts`) and reach the UI through `OpeningDataContext`. Scripts take an opening id. Trunks must have odd length (White learner) and must branch at the root.
 Why: five openings in the main bundle would be about 1 MB. Incremental `AVAILABLE` let data and notes land one opening at a time without breaking the build.
 
-## 2026-10-03 — Hash routing and an always-dark token theme
+## 2026-10-03 — Hash routing and an always-dark token theme (theme superseded 2026-10-04: light)
 What: routes are hash-based (`#/` landing, `#/italian` study; `?seed=` stays in `location.search`), via a tiny `useSyncExternalStore` hook with no router dependency. All colours are tokens on `:root` (dark only), and `App.css` holds no colour literals outside `:root`; there's a grep check in `docs/done/app-shell.spec.md` §4.2.
 Why: hash routes work on any static host. A single token set keeps a future light theme or second opening cheap, and stops colour drift.
 

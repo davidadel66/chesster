@@ -443,7 +443,7 @@ A test-writer writes or updates these before each stage. Existing tests are rewr
 - [x] **V2 Study Explore:** §4.2 (3-column grid, TB tree, zoom, band dropdown, note title + badge, moves panel, material rows, mini-board last move). Tests: TB layout unit tests; study e2e updates; zoom; band menu.
 - [x] **V3 Practice:** §4.3. Pure `session.ts` and the drill target come first (TDD), then the UI. Tests: practice e2e rewrite.
 - [x] **V4 Gallery stage:** §4.4. `stageTimeline` first (TDD), then the port, wrapper, fallback and stats panel. Tests: the gallery e2e rewrite. Read `gallery.png`.
-- [ ] **V5 Landing:** §4.5. Tests: the landing e2e rewrite. Read `landing.png` and `landing-story.png`.
+- [x] **V5 Landing:** §4.5. Tests: the landing e2e rewrite. Read `landing.png` and `landing-story.png`.
 - [ ] **V6 Verify:**
   - Run the full gates.
   - Compare screenshots side by side with the inventory's design renders (study, practice, gallery, landing) and list the visible differences.

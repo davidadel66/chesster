@@ -1,63 +1,70 @@
-import { Suspense } from 'react'
+import { Suspense, lazy } from 'react'
 import { loadOpening } from '../data/registry'
+import { HeroBoard } from '../landing/HeroBoard'
+import { StorySection } from '../landing/StorySection'
+import { OPENINGS } from '../openings'
+import type { OpeningConfig } from '../openings'
 import { ErrorBoundary } from './ErrorBoundary'
-import { LandingDemo } from './LandingDemo'
 
-const FEATURES = [
-  {
-    title: 'Real games',
-    text: "Up to 5 replies you'll actually face at every move, from Lichess games at your rating level.",
-  },
-  { title: 'Engine-checked', text: "Stockfish 19 vets every move you learn, and the eval bar shows who's better." },
-  {
-    title: 'Practice',
-    text: 'Play White while the app answers like real opponents do — by how often each move is played.',
-  },
-]
+// §01 → footer: one lazy chunk, so the hero paints first (design-v2 §4.5).
+const StoryBelowFold = lazy(() => import('../landing/StoryBelowFold'))
 
-/** Landing page (`#/`): pitch, a live demo board, features, and the way into the study app. */
+const ITALIAN = OPENINGS.find((o) => o.id === 'italian') as OpeningConfig
+
+/** Landing page (`#/`): the sticky nav, the hero with its looping board, then the story sections. */
 export function Landing() {
-  void loadOpening('italian') // start the demo's data load now (cached, so re-renders reuse it)
+  void loadOpening('italian') // start the §02/§03 data load now (cached, so re-renders reuse it)
   return (
     <div className="landing" data-testid="landing">
-      <header className="landing-top">
-        <span className="brand" data-testid="brand">
+      <header className="landing-nav" data-testid="landing-nav">
+        <a href="#/" className="brand" data-testid="brand">
           Chess <em>Tree</em>
-        </span>
-        <a href="#/italian" className="btn-primary" data-testid="nav-start">
-          Start learning
         </a>
+        <nav className="landing-nav-links">
+          <a href="#/openings" className="landing-nav-link" data-testid="nav-openings">
+            Openings
+          </a>
+          <a href="#/openings" className="btn-primary" data-testid="nav-start">
+            Start learning
+          </a>
+        </nav>
       </header>
 
-      <main className="landing-hero">
-        <div className="landing-pitch">
-          <h1 data-testid="landing-title">Learn chess openings the way they're really played</h1>
-          <p>
-            Chess Tree maps the most likely replies at every move from millions of real Lichess games, checks every
-            move you learn with Stockfish, and lets you practice each branch until it sticks.
-          </p>
-          <a href="#/italian" className="btn-primary btn-large" data-testid="cta-start">
-            Start with the Italian Game →
-          </a>
-        </div>
-        {/* A failed demo load renders nothing rather than taking the landing down. */}
+      <main>
+        <StorySection name="hero" className="hero">
+          {() => (
+            <>
+              <div className="hero-text reveal">
+                <span className="eyebrow-pill">Five openings · real games · engine-checked</span>
+                <h1 data-testid="landing-title" className="hero-title">
+                  Learn chess openings the way they’re <em>actually played</em>.
+                </h1>
+                <p className="hero-sub">
+                  See every reply your opponents really make at your level, understand why each move works, then drill it
+                  until it’s automatic.
+                </p>
+                <div className="hero-ctas">
+                  <a href="#/openings" className="btn-primary btn-large btn-hero" data-testid="cta-start">
+                    Explore openings →
+                  </a>
+                  <a href="#/learn/italian" className="btn-secondary btn-large" data-testid="cta-italian">
+                    Start with the Italian
+                  </a>
+                </div>
+              </div>
+              <div className="reveal reveal-visual">
+                <HeroBoard config={ITALIAN} />
+              </div>
+            </>
+          )}
+        </StorySection>
+
         <ErrorBoundary fallback={null}>
-          <Suspense fallback={null}>
-            <LandingDemo />
+          <Suspense fallback={<div className="story-loading" data-testid="story-loading" />}>
+            <StoryBelowFold />
           </Suspense>
         </ErrorBoundary>
       </main>
-
-      <section className="features">
-        {FEATURES.map((f) => (
-          <article key={f.title} data-testid="feature">
-            <h3>{f.title}</h3>
-            <p>{f.text}</p>
-          </article>
-        ))}
-      </section>
-
-      <footer className="landing-footer">Move data: Lichess opening explorer · Engine: Stockfish 19</footer>
     </div>
   )
 }

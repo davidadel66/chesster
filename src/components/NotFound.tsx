@@ -2,7 +2,7 @@
 export function NotFound() {
   return (
     <div className="simple-page" data-testid="not-found">
-      <header className="landing-top">
+      <header className="simple-page-top">
         <a href="#/" className="brand" data-testid="brand-link">
           Chess <em>Tree</em>
         </a>

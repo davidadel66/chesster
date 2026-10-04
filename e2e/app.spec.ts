@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { BANDS, DEFAULT_BAND, OPENINGS } from '../src/openings';
-import type { BandId } from '../src/openings';
+import type { BandId, OpeningConfig, OpeningId } from '../src/openings';
+import type { OpeningBandStats, OpeningsStatsFile } from '../src/tree/stats';
 import type { BandTree, OpeningTree, TreeNode } from '../src/tree/types';
 import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } from '../src/drill';
 import { formatLine, formatPercent, lineMoves, moveLabel, sanLine } from '../src/tree/format';
@@ -909,33 +910,43 @@ test('branch replay: reduced motion — cursor at the end at once, no autoplay, 
 
 const hashOf = (page: Page): string => new URL(page.url()).hash;
 
-test('navigation: cta-start opens #/italian, back returns to the landing, brand-link goes home', async ({ page }) => {
+// design-v2 §4.5 / §1 "Landing nav": cta-start and nav-start go to the gallery (#/openings); cta-italian is
+// the direct study path (#/learn/italian).
+test('navigation: cta-start and nav-start open the gallery, back returns to the landing, cta-italian opens the Italian study, brand-link goes home', async ({ page }) => {
   const band = bandOf(DEFAULT_BAND);
   await page.goto('/');
   await expect(page.getByTestId('landing')).toBeVisible();
 
-  // Landing → study via the hero CTA.
+  // Landing → gallery via the hero CTA; browser back → landing.
   await page.getByTestId('cta-start').click();
-  await expect.poll(() => hashOf(page)).toBe('#/italian');
-  await expect(page.locator('h1')).toHaveText('Italian Game');
-  await expect(page.getByTestId('tree-node').first()).toBeVisible();
-  await expectRendered(page, rootAndChildren(band));
-
-  // Browser back → landing.
+  await expect.poll(() => hashOf(page)).toBe('#/openings');
+  await expect(page.getByTestId('gallery')).toBeVisible();
+  await expect(page.getByTestId('landing')).toHaveCount(0);
   await page.goBack();
   await expect(page.getByTestId('landing')).toBeVisible();
 
-  // CTA again, then the study header's brand link → landing.
-  await page.getByTestId('cta-start').click();
-  await expect(page.locator('h1')).toHaveText('Italian Game');
+  // The nav's "Start learning" → gallery too; back again.
+  await page.getByTestId('nav-start').click();
+  await expect.poll(() => hashOf(page)).toBe('#/openings');
+  await expect(page.getByTestId('gallery')).toBeVisible();
+  await page.goBack();
+  await expect(page.getByTestId('landing')).toBeVisible();
+
+  // "Start with the Italian" → the Italian study, then the study header's brand link → landing.
+  await page.getByTestId('cta-italian').click();
+  await expect.poll(() => hashOf(page)).toBe('#/learn/italian');
+  await expect(studyH1(page)).toHaveText('Italian Game');
+  await expect(page.getByTestId('tree-node').first()).toBeVisible();
+  await expectRendered(page, rootAndChildren(band));
   await page.getByTestId('brand-link').click();
   await expect(page.getByTestId('landing')).toBeVisible();
+  await expect(page.getByTestId('landing-title')).toBeVisible();
 });
 
 
 // ---------------------------------------------------------------------------------------------
 // design-v2 light theme (docs/active/design-v2.spec.md §4.1, §6 test 18 → light theme, §8.16 thresholds)
-// Split in two: the study half gates V1; the landing half is rebuilt in V5 and stays fixme until then.
+// Split in two: the study half gates V1; the landing half gates V5 (the rebuilt landing).
 // ---------------------------------------------------------------------------------------------
 
 type Rgba = { r: number; g: number; b: number; a: number };
@@ -1008,8 +1019,8 @@ const HEADER_H = 64;
 
 const studyH1 = (page: Page) => page.locator('.app-header h1');
 
-// enabled in V5 (the landing is rebuilt in stage V5; the old feature cards are gone).
-test.fixme('light theme: landing — light opaque page and opening cards, dark text', async ({ page }) => {
+// design-v2 V5: the landing is rebuilt (§4.5), so this half is enabled.
+test('light theme: landing — light opaque page and opening cards, dark text', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('landing')).toBeVisible();
   const card = page.getByTestId('opening-card').first();
@@ -2243,92 +2254,15 @@ test('mode toggle: Practice hides the tree; back in Explore the tree returns (ro
 });
 
 // ---------------------------------------------------------------------------------------------
-// app-shell landing (docs/active/app-shell.spec.md §4.4, §5.2 tests 16 and 21)
+// design-v2 landing (design-v2.spec.md §4.5, §6 "landing tests … rewritten for §4.5", §8.7, §8.15, §8.16;
+// inventory §2). Replaces the app-shell landing tests (hero + LandingDemo + three feature cards).
+// Test ids beyond the spec's (chosen here, the spec names none for them): `landing-nav` (the sticky nav),
+// `landing-tree` / `landing-tree-card` / `landing-tree-pill` (the §01 BranchTree, its level-1 cards and
+// level-2 pills). `animated-board` / `data-played` are AnimatedBoard's (openings-gallery §4.5), which the
+// hero and PracticeDemo are built on (§4.5).
 // ---------------------------------------------------------------------------------------------
 
-/** §4.4 mainLineLeaf, recomputed here (e2e doesn't import it): from 'root', take children[0] until a leaf. */
-function firstChildLeaf(band: BandTree): string {
-  let id = 'root';
-  for (let guard = 0; band.nodes[id].children.length > 0; guard++) {
-    if (guard > 1000) throw new Error('children[0] chain does not end');
-    id = band.nodes[id].children[0];
-  }
-  return id;
-}
-
 type LineMove = { san: string; uci: string; fen: string };
-
-/** §4.4 LandingDemo data: the default band's main line, lineMoves(TREE, band, mainLineLeaf(band)). */
-function demoMoves(): LineMove[] {
-  const band = bandOf(DEFAULT_BAND);
-  return lineMoves(TREE, band, firstChildLeaf(band));
-}
-
-/** MoveNote title at cursor `k` (−1 = no move yet, the null label), as ExplorePanel shows it. */
-const demoTitleAt = (moves: LineMove[], k: number): string => (k < 0 ? 'Starting position' : `Why ${moveLabel(k, moves[k].san)}`);
-const demoFenAt = (moves: LineMove[], k: number): string => (k < 0 ? DEFAULT_POSITION : moves[k].fen);
-
-/** Matches `text` exactly, allowing a typographic ’ wherever the spec writes a straight apostrophe. */
-function specText(text: string): RegExp {
-  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’]");
-  return new RegExp(`^\\s*${escaped}\\s*$`);
-}
-
-interface NoteSnap {
-  t: number; // performance.now() in the page
-  title: string;
-  evalText: string | null;
-}
-interface NoteTraceGlobals {
-  document: { querySelector(selector: string): TraceElement | null };
-  MutationObserver: new (callback: () => void) => TraceObserver;
-  performance: { now(): number };
-  __noteTrace?: NoteSnap[];
-  __noteTraceObserver?: TraceObserver;
-}
-
-/**
- * Page-side recorder (run via addInitScript, so it sees the very first render): on every DOM mutation it
- * snapshots the move-note title and the eval bar's data-eval, keeping each distinct snapshot with its time.
- */
-function recordNoteTrace(): void {
-  const g = globalThis as unknown as NoteTraceGlobals;
-  g.__noteTraceObserver?.disconnect();
-  const trace: NoteSnap[] = [];
-  g.__noteTrace = trace;
-  let prev = '';
-  const snap = (): void => {
-    const titleEl = g.document.querySelector('[data-testid="move-note-title"]');
-    if (!titleEl) return; // not rendered yet
-    const s = {
-      title: (titleEl.textContent ?? '').replace(/\s+/g, ' ').trim(),
-      evalText: g.document.querySelector('[data-testid="eval-bar"]')?.getAttribute('data-eval') ?? null,
-    };
-    const key = JSON.stringify(s);
-    if (key === prev) return;
-    prev = key;
-    trace.push({ t: g.performance.now(), ...s });
-  };
-  snap();
-  const observer = new g.MutationObserver(snap);
-  observer.observe(g.document, { subtree: true, childList: true, characterData: true, attributes: true });
-  g.__noteTraceObserver = observer;
-}
-
-async function readNoteTrace(page: Page): Promise<NoteSnap[]> {
-  return page.evaluate(() => (globalThis as unknown as NoteTraceGlobals).__noteTrace ?? []);
-}
-
-/** Consecutive runs of one note title: [title, its last (settled) snapshot]. */
-function titleRuns(trace: NoteSnap[]): { title: string; last: NoteSnap }[] {
-  const runs: { title: string; last: NoteSnap }[] = [];
-  for (const s of trace) {
-    const prev = runs.at(-1);
-    if (prev && prev.title === s.title) prev.last = s;
-    else runs.push({ title: s.title, last: s });
-  }
-  return runs;
-}
 
 // e2e is typechecked without the DOM lib: the page-side board probe sees the DOM through these shapes.
 interface PieceProbeEl {
@@ -2361,127 +2295,382 @@ function expectedPieces(fen: string): Record<string, string | null> {
   return out;
 }
 
-test('landing: brand, hero, three feature cards and footer; the demo board auto-plays the main line with note and eval', async ({ page }) => {
-  const { formatEval } = await annotations();
-  const moves = demoMoves();
-  expect(moves.length, 'data: the main line has moves').toBeGreaterThan(5);
-  const titles = moves.map((_, k) => demoTitleAt(moves, k));
+const LANDING_STATS = JSON.parse(
+  readFileSync(new URL('../src/data/openings.stats.json', import.meta.url), 'utf8'),
+) as OpeningsStatsFile;
 
-  await page.addInitScript(recordNoteTrace);
+function landingConfig(id: OpeningId): OpeningConfig {
+  const o = OPENINGS.find((x) => x.id === id);
+  if (!o) throw new Error(`OPENINGS has no ${id}`);
+  return o;
+}
+
+function landingStats(id: OpeningId): OpeningBandStats {
+  const s = LANDING_STATS.openings[id]?.[DEFAULT_BAND];
+  if (!s) throw new Error(`${id}/${DEFAULT_BAND} missing from openings.stats.json`);
+  return s;
+}
+
+/** FEN after the given UCI moves from the start. */
+function fenAfter(ucis: string[]): string {
+  const chess = new Chess();
+  for (const u of ucis) chess.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] });
+  return chess.fen();
+}
+
+/** §4.5 section order: `<section data-testid="landing-section" data-section>`. */
+const SECTION_ORDER = ['hero', 'branches', 'engine', 'practice', 'openings'];
+const landingSections = (page: Page) => page.getByTestId('landing-section');
+const landingSection = (page: Page, name: string) => page.locator(`[data-testid="landing-section"][data-section="${name}"]`);
+const sectionNames = (page: Page): Promise<string[]> =>
+  landingSections(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-section') ?? ''));
+const heroBoard = (page: Page) => landingSection(page, 'hero').getByTestId('animated-board');
+const practiceChip = (page: Page) => page.getByTestId('practice-chip');
+/** react-chessboard's arrow for c4→f7: its `<marker id="{boardId}-arrowhead-{i}-c4-f7">` (react-chessboard 5 Arrows). */
+const engineArrow = (page: Page) => landingSection(page, 'engine').locator('marker[id$="-c4-f7"]');
+/** One react-chessboard renders `<div id="{boardId}-square-a1" data-square="a1">`; MiniBoard/AnimatedBoard don't. */
+const chessboardA1 = (scope: Page | Locator) => scope.locator('[data-square="a1"][id$="-square-a1"]');
+
+/** Trimmed text of the first match, or null when there is none. */
+async function textOrNull(loc: Locator): Promise<string | null> {
+  if ((await loc.count()) === 0) return null;
+  return ((await loc.first().textContent()) ?? '').replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Paused clock (§6 recipe, as in gotoClocked): runs it `step` ms at a time — with a short real wait after
+ * each so React can commit — until `check()` holds. Returns the fake ms run; throws past `maxMs`.
+ */
+async function runClockUntil(
+  page: Page,
+  check: () => Promise<boolean>,
+  message: string,
+  { maxMs = 10_000, step = 100 }: { maxMs?: number; step?: number } = {},
+): Promise<number> {
+  for (let ran = 0; ; ran += step) {
+    if (await check()) return ran;
+    if (ran >= maxMs) throw new Error(`${message}: still false after ${ran}ms of fake time`);
+    await page.clock.runFor(step);
+    await page.waitForTimeout(20);
+  }
+}
+
+const heroPlayed = async (page: Page): Promise<number> => Number((await heroBoard(page).getAttribute('data-played')) ?? NaN);
+
+/** §4.5 Openings: the cards, in OPENINGS order among AVAILABLE ids. */
+async function landingCards(): Promise<OpeningConfig[]> {
+  const { AVAILABLE } = await openings();
+  return OPENINGS.filter((o) => AVAILABLE.includes(o.id));
+}
+
+test('landing story: nav, hero (looping board), the 5 sections in order each activated on scroll, §01 tree, §02 engine board + arrow + note, §03 practice demo to "Line complete!", the opening cards, footer; cards and CTAs navigate', async ({ page }) => {
+  test.setTimeout(120_000);
+  const italian = landingConfig('italian');
+  const trunkSan = sanLine(italian.trunk);
+  const n = italian.trunk.length;
+  const trunkFen = fenAfter(italian.trunk);
+  const st = landingStats('italian');
+  const { formatEval } = await annotations();
+  const evalText = formatEval(await evalOf(trunkFen));
+  const note = await noteOf(fenAfter(italian.trunk.slice(0, -1)), italian.trunk[n - 1]);
+  const cards = await landingCards();
+  expect(cards.length, 'data: five available openings').toBe(5);
+
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(0);
   await page.goto('/');
   const landing = page.getByTestId('landing');
-  await expect(landing).toBeVisible();
+  await runClockUntil(page, () => heroBoard(page).isVisible(), 'the hero board renders (eager)', { maxMs: 30_000 });
 
-  // The demo plays: the move-note title changes at least twice within 5s.
-  await expect
-    .poll(async () => titleRuns(await readNoteTrace(page)).length - 1, {
-      message: 'move-note-title changes at least twice within 5s',
-      timeout: 5_000,
-    })
-    .toBeGreaterThanOrEqual(2);
+  // Sticky 64px nav: brand, Openings, Start learning (→ the gallery, §1 decisions).
+  const nav = page.getByTestId('landing-nav');
+  await expect(nav).toBeVisible();
+  await expect(nav).toHaveCSS('position', 'sticky');
+  const navBox = await nav.boundingBox();
+  expect(navBox, 'landing-nav has a box').not.toBeNull();
+  softly(navBox!.height, `landing-nav height ${navBox!.height}, want ${HEADER_H} ±1`).toBeGreaterThanOrEqual(HEADER_H - 1);
+  softly(navBox!.height, `landing-nav height ${navBox!.height}, want ${HEADER_H} ±1`).toBeLessThanOrEqual(HEADER_H + 1);
+  await expect(nav.getByTestId('brand')).toHaveText('Chess Tree');
+  await expect(nav.getByTestId('nav-openings')).toHaveText('Openings');
+  await expect(nav.getByTestId('nav-openings')).toHaveAttribute('href', '#/openings');
+  await expect(nav.getByTestId('nav-start')).toHaveText('Start learning');
+  await expect(nav.getByTestId('nav-start')).toHaveAttribute('href', '#/openings');
 
-  // …stepping through the main line in order (wrapping to the start after the last move), each step's
-  // eval matching its position — the same note/eval lookups as ExplorePanel.
-  const runs = titleRuns(await readNoteTrace(page));
-  const UNKNOWN = -2;
-  const idx = runs.map((r) => (r.title === 'Starting position' ? -1 : titles.includes(r.title) ? titles.indexOf(r.title) : UNKNOWN));
-  expect(
-    runs.filter((_, k) => idx[k] === UNKNOWN).map((r) => r.title),
-    `titles that are neither 'Starting position' nor a main-line move (${titles.join(' | ')})`,
-  ).toEqual([]);
-  for (let k = 1; k < idx.length; k++) {
-    const want = idx[k - 1] === moves.length - 1 ? -1 : idx[k - 1] + 1;
-    expect(idx[k], `demo step after "${runs[k - 1].title}"`).toBe(want);
-  }
-  for (const [k, r] of runs.entries()) {
-    expect(r.last.evalText, `eval while showing "${r.title}"`).toBe(formatEval(await evalOf(demoFenAt(moves, idx[k]))));
-  }
-
-  // Top bar.
-  await expect(page.getByTestId('brand')).toHaveText('Chess Tree');
-  const nav = page.getByTestId('nav-start');
-  await expect(nav).toHaveText('Start learning');
-  await expect(nav).toHaveAttribute('href', '#/italian');
-  await expect(nav).toHaveClass(/(^|\s)btn-primary(\s|$)/);
-
-  // Hero.
-  await expect(page.getByTestId('landing-title')).toHaveText(specText("Learn chess openings the way they're really played"));
+  // Hero copy (inventory §2.1, typographic apostrophes per §1) and CTAs.
+  const hero = landingSection(page, 'hero');
+  await expect(hero.getByText('Five openings · real games · engine-checked', { exact: true })).toBeVisible();
+  const title = page.getByTestId('landing-title');
   await expect(page.locator('h1[data-testid="landing-title"]')).toHaveCount(1);
+  await expect(title).toHaveText('Learn chess openings the way they’re actually played.');
+  await expect(title.locator('em')).toHaveText('actually played');
   await expect(
-    landing.getByText(
-      'Chess Tree maps the most likely replies at every move from millions of real Lichess games, checks every move you learn with Stockfish, and lets you practice each branch until it sticks.',
+    hero.getByText('See every reply your opponents really make at your level, understand why each move works, then drill it until it’s automatic.', {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(page.getByTestId('cta-start')).toHaveText('Explore openings →');
+  await expect(page.getByTestId('cta-start')).toHaveAttribute('href', '#/openings');
+  await expect(page.getByTestId('cta-italian')).toHaveText('Start with the Italian');
+  await expect(page.getByTestId('cta-italian')).toHaveAttribute('href', '#/learn/italian');
+  // The chip "{moveLabel(last)} · Italian Game" (inventory §1.6: a "3.Bc4" badge, then the name).
+  const lastLabel = moveLabel(n - 1, trunkSan[n - 1]);
+  await expect(hero).toContainText(new RegExp(`${escapeRe(lastLabel)}\\s*(?:·\\s*)?Italian Game`));
+
+  // HeroBoard loops the Italian trunk: data-played climbs to the trunk length, holds ~2.5s, then restarts.
+  const seen: number[] = [await heroPlayed(page)];
+  expect(seen[0], 'the hero starts from the opening position, not the end').toBeLessThan(n);
+  await runClockUntil(
+    page,
+    async () => {
+      const v = await heroPlayed(page);
+      if (v !== seen[seen.length - 1]) seen.push(v);
+      return v === n;
+    },
+    `hero data-played reaches ${n}`,
+    { maxMs: n * 950 + 3_000 },
+  );
+  expect(seen, 'hero data-played only climbs').toEqual([...seen].sort((a, b) => a - b));
+  await page.clock.runFor(2_000);
+  await page.waitForTimeout(COMMIT_MS);
+  expect(await heroPlayed(page), 'the hero holds the final position for 2s').toBe(n);
+  await runClockUntil(page, async () => (await heroPlayed(page)) < n, 'the hero loop restarts after its hold', { maxMs: 4_000 });
+
+  // The story chunk: exactly 5 sections, in order.
+  await runClockUntil(page, async () => (await landingSections(page).count()) === 5, 'the story sections render (lazy chunk)', { maxMs: 30_000 });
+  expect(await sectionNames(page)).toEqual(SECTION_ORDER);
+
+  // At the top: the hero is active; the far sections aren't, and PracticeDemo hasn't run (it starts when active).
+  await expect(hero).toHaveAttribute('data-active', 'true');
+  await page.clock.runFor(20_000);
+  await page.waitForTimeout(COMMIT_MS);
+  for (const name of ['engine', 'practice', 'openings']) {
+    await expect(landingSection(page, name), `${name} before scrolling`).not.toHaveAttribute('data-active', 'true');
+  }
+  expect(await textOrNull(practiceChip(page)), 'practice-chip after 20s, section never shown').not.toBe('Line complete!');
+
+  // §02 engine: activated by scrolling; the c4→f7 arrow appears 400ms after the reveal, not before.
+  const engine = landingSection(page, 'engine');
+  await engine.scrollIntoViewIfNeeded();
+  await expect(engine).toHaveAttribute('data-active', 'true');
+  await expect(engineArrow(page), 'no arrow at the reveal').toHaveCount(0);
+  await page.clock.runFor(300);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(engineArrow(page), 'no arrow 300ms after the reveal').toHaveCount(0);
+  await runClockUntil(page, async () => (await engineArrow(page).count()) === 1, 'the c4→f7 arrow appears', { maxMs: 2_000 });
+  const arrowStroke = await engine
+    .locator('path[marker-end*="-c4-f7"]')
+    .evaluate((el) => (globalThis as unknown as ComputedStyleGlobals).getComputedStyle(el).getPropertyValue('stroke'));
+  expect(arrowStroke, 'arrow stroke is --accent #1d4ed8').toMatch(/^rgba?\(29, 78, 216\b/);
+  await expect(engine.locator('h2')).toHaveText('Stockfish checks every move.');
+  await expect(engine.locator('h2 em')).toHaveText('every move');
+  await expect(engine.getByText('02 · Engine-checked', { exact: true })).toBeVisible();
+  await expect(
+    engine.getByText(
+      'Popular isn’t always good. Every line is verified by the engine, and each move comes with a short note on the idea behind it, so you remember the why, not just the what.',
       { exact: true },
     ),
   ).toBeVisible();
-  const cta = page.getByTestId('cta-start');
-  await expect(cta).toHaveText('Start with the Italian Game →');
-  await expect(cta).toHaveAttribute('href', '#/italian');
-  await expect(cta).toHaveClass(/(^|\s)btn-primary(\s|$)/);
-  await expect(cta).toHaveClass(/(^|\s)btn-large(\s|$)/);
+  // The only react-chessboard on the landing, at the position after 3.Bc4, beside the real eval.
+  await expect(chessboardA1(page), 'exactly one react-chessboard on the landing').toHaveCount(1);
+  await expect(chessboardA1(engine), 'it is the §02 board').toHaveCount(1);
+  expect(await boardPieces(engine), '§02 board = the position after 3.Bc4').toEqual(expectedPieces(trunkFen));
+  await expect(engine.getByTestId('eval-bar')).toBeVisible();
+  await expect(engine, `the real eval after 3.Bc4 (${evalText})`).toContainText(evalText);
+  await expect(engine).toContainText('Stockfish 19 · depth 20');
+  await expect(engine.getByText(`Why ${lastLabel}`, { exact: true })).toBeVisible();
+  await expect(engine.getByText(note, { exact: true })).toBeVisible();
 
-  // Exactly three feature cards: <article> in section.features, an <h3> and one <p> each.
-  const features = page.getByTestId('feature');
-  await expect(features).toHaveCount(3);
-  await expect(page.locator('section.features > article[data-testid="feature"]')).toHaveCount(3);
-  await expect(features.locator('h3')).toHaveText(['Real games', 'Engine-checked', 'Practice']);
-  await expect(features.locator('p')).toHaveText([
-    specText("Up to 5 replies you'll actually face at every move, from Lichess games at your rating level."),
-    specText("Stockfish 19 vets every move you learn, and the eval bar shows who's better."),
-    specText('Play White while the app answers like real opponents do — by how often each move is played.'),
-  ]);
+  // §01 branches: the BranchTree for the Italian at DEFAULT_BAND (cards and pills from openings.stats.json).
+  const branches = landingSection(page, 'branches');
+  await branches.scrollIntoViewIfNeeded();
+  await expect(branches).toHaveAttribute('data-active', 'true');
+  await expect(branches.getByText('01 · Real games', { exact: true })).toBeVisible();
+  await expect(branches.locator('h2')).toHaveText('Every branch you’ll actually face.');
+  await expect(branches.locator('h2 em')).toHaveText('actually face');
+  await expect(
+    branches.getByText(
+      'Built from millions of games at your rating, so you learn the replies that show up on your board, ranked by how often they’re played.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  const tree = page.getByTestId('landing-tree');
+  await runClockUntil(page, () => tree.isVisible(), 'landing-tree renders once §01 is active');
+  await expect(branches.getByTestId('landing-tree')).toHaveCount(1);
+  await expect(tree).toContainText(formatLine(trunkSan));
+  const treeCards = tree.getByTestId('landing-tree-card');
+  await expect(treeCards).toHaveCount(st.branches.length);
+  await expect(treeCards).toHaveText(
+    st.branches.map((b) => {
+      const head = `${escapeRe(moveLabel(n, b.san))}\\s*·\\s*${escapeRe(formatPercent(b.share))}`;
+      return new RegExp(`^\\s*${head}${b.reply === null ? '' : `\\s*→\\s*${escapeRe(moveLabel(n + 1, b.reply))}`}\\s*$`);
+    }),
+  );
+  const pills = st.branches.flatMap((b) => b.children.map((c) => `${moveLabel(n + 2, c.san)} · ${formatPercent(c.share)}`));
+  await expect(tree.getByTestId('landing-tree-pill')).toHaveText(pills);
+  // A root mini board plus one per card; none in pills.
+  await expect(tree.locator('.mini-board')).toHaveCount(1 + st.branches.length);
+  await expect(tree.getByTestId('landing-tree-pill').locator('.mini-board')).toHaveCount(0);
+  // Inventory §2.2 geometry: 236×92 cards, stacked top to bottom in branches order (polled: they pop in).
+  await expect
+    .poll(
+      async () => {
+        const boxes = await treeCards.evaluateAll((els) =>
+          els.map((el) => {
+            const r = (el as unknown as { getBoundingClientRect(): Box }).getBoundingClientRect();
+            return { x: r.x, y: r.y, width: r.width, height: r.height };
+          }),
+        );
+        const bad: string[] = [];
+        boxes.forEach((b, i) => {
+          if (Math.abs(b.width - 236) > 2 || Math.abs(b.height - 92) > 2) bad.push(`card ${i} is ${b.width}×${b.height}, want 236×92`);
+          if (i > 0 && !(b.y > boxes[i - 1].y)) bad.push(`card ${i} (y ${b.y}) is not below card ${i - 1} (y ${boxes[i - 1].y})`);
+        });
+        return bad;
+      },
+      { message: 'landing-tree-card boxes (inventory §2.2)' },
+    )
+    .toEqual([]);
 
-  // Footer.
-  await expect(landing.getByText('Move data: Lichess opening explorer · Engine: Stockfish 19', { exact: true })).toBeVisible();
+  // §03 practice: PracticeDemo starts when the section is revealed and ends on "Line complete!".
+  const practice = landingSection(page, 'practice');
+  await practice.scrollIntoViewIfNeeded();
+  await expect(practice).toHaveAttribute('data-active', 'true');
+  await expect(practice.locator('h2')).toHaveText('Drill it until it sticks.');
+  await expect(practice.locator('h2 em')).toHaveText('it sticks');
+  await expect(practice.getByText('03 · Practice', { exact: true })).toBeVisible();
+  await expect(
+    practice.getByText(
+      'Play your side from memory against the replies people really make. Miss a move and you’ll see the right one, then the line comes back until you get it.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  expect(await textOrNull(practiceChip(page)), 'practice-chip right at the reveal').not.toBe('Line complete!');
+  await expect(practice.getByTestId('animated-board'), 'PracticeDemo is an AnimatedBoard').toHaveCount(1);
+  await runClockUntil(page, async () => (await textOrNull(practiceChip(page))) === 'Line complete!', 'practice-chip reaches "Line complete!"', {
+    maxMs: 40_000,
+    step: 250,
+  });
+  await expect(practice.getByTestId('practice-chip')).toHaveText('Line complete!');
 
-  // The demo: a StudyBoard (eval bar + 64 squares), the only chessboard on the page, at the demo size.
-  const demo = page.getByTestId('landing-demo');
-  await expect(demo).toBeVisible();
-  await expect(demo.getByTestId('eval-bar')).toHaveCount(1);
-  await expect(demo.locator('[data-square]')).toHaveCount(64);
-  await expect(page.locator('[data-square]')).toHaveCount(64);
-  const board = await demo.locator('.board-wrapper').boundingBox();
-  const bar = await demo.getByTestId('eval-bar').boundingBox();
-  expect(board, 'landing-demo .board-wrapper has a box').not.toBeNull();
-  expect(bar, 'landing-demo eval-bar has a box').not.toBeNull();
-  softly(Math.abs(board!.width - 400), `demo board width ${board!.width} vs --demo-board-size 400px`).toBeLessThanOrEqual(4);
-  softly(Math.abs(bar!.height - board!.height), `demo eval-bar height ${bar!.height} vs board ${board!.height}`).toBeLessThanOrEqual(2);
+  // Openings: h2, sub, five cards to #/learn/<id> (mini board, serif name, trunk, reach) and the CTA.
+  const openingsSection = landingSection(page, 'openings');
+  await openingsSection.scrollIntoViewIfNeeded();
+  await expect(openingsSection).toHaveAttribute('data-active', 'true');
+  await expect(openingsSection.locator('h2')).toHaveText('Five openings, every level.');
+  await expect(openingsSection.locator('h2 em')).toHaveText('every level');
+  await expect(
+    openingsSection.getByText('Pick your level, from under 1400 to 1800+. The tree adapts to what’s played there.', { exact: true }),
+  ).toBeVisible();
+  const openingCards = page.getByTestId('opening-card');
+  await expect(openingCards).toHaveCount(cards.length);
+  for (const [i, o] of cards.entries()) {
+    const card = openingCards.nth(i);
+    await expect(card, o.id).toHaveAttribute('href', `#/learn/${o.id}`);
+    await expect(card, o.id).toContainText(o.name);
+    await expect(card, o.id).toContainText(formatLine(sanLine(o.trunk)));
+    await expect(card, o.id).toContainText(`${formatPercent(landingStats(o.id).reach)} of games`);
+    await expect(card.locator('.mini-board'), `${o.id}: one mini board`).toHaveCount(1);
+  }
+  const ctaOpenings = page.getByTestId('cta-openings');
+  await expect(ctaOpenings).toHaveText('Explore all openings →');
+  await expect(ctaOpenings).toHaveAttribute('href', '#/openings');
+  // The nav stays pinned at the top while scrolled (sticky).
+  const navScrolled = await nav.boundingBox();
+  expect(navScrolled, 'landing-nav has a box when scrolled').not.toBeNull();
+  softly(Math.abs(navScrolled!.y), `landing-nav y ${navScrolled!.y} when scrolled`).toBeLessThanOrEqual(1);
 
+  // Footer: "Chess Tree · Game data from Lichess. Analysis by Stockfish." and "Openings · © 2026" (no About).
+  await expect(landing.getByText(/Game data from Lichess\. Analysis by Stockfish\./).first()).toBeVisible();
+  await expect(landing.getByText(/© 2026/).first()).toBeVisible();
+  await expect(landing.getByText('About', { exact: true })).toHaveCount(0);
+
+  await page.clock.runFor(1_000);
+  await page.waitForTimeout(1_000); // CSS reveal animations run on real time
+  await page.screenshot({ path: 'test-results/landing-story.png', fullPage: true });
+  await page.evaluate(() => (globalThis as unknown as { scrollTo(x: number, y: number): void }).scrollTo(0, 0));
+  await page.waitForTimeout(300);
   await page.screenshot({ path: 'test-results/landing.png' });
+
+  // Navigation (real time from here): cta-openings → the gallery; back; the Ruy Lopez card → its study.
+  await page.clock.resume();
+  await ctaOpenings.scrollIntoViewIfNeeded();
+  await ctaOpenings.click();
+  await expect.poll(() => hashOf(page)).toBe('#/openings');
+  await expect(page.getByTestId('gallery')).toBeVisible();
+  await page.goBack();
+  await expect(landing).toBeVisible();
+  const ruy = page.getByTestId('opening-card').nth(cards.findIndex((o) => o.id === 'ruy-lopez'));
+  await ruy.scrollIntoViewIfNeeded();
+  await ruy.click();
+  await expect.poll(() => hashOf(page)).toBe('#/learn/ruy-lopez');
+  await expect(studyH1(page)).toHaveText('Ruy Lopez');
 });
 
-test('landing reduced motion: the demo shows the final position at once and stays there', async ({ page }) => {
-  const { formatEval } = await annotations();
-  const moves = demoMoves();
-  const last = moves.length - 1;
-  expect(last, 'data: the main line has moves').toBeGreaterThanOrEqual(0);
-  const lastTitle = demoTitleAt(moves, last);
-  const lastNote = await noteOf(demoFenAt(moves, last - 1), moves[last].uci);
-  const lastEval = formatEval(await evalOf(moves[last].fen));
+// e2e is typechecked without the DOM lib: the page-side recorder sees the DOM through these shapes.
+interface LandingTraceEl {
+  textContent: string | null;
+  getAttribute(name: string): string | null;
+}
+interface LandingTraceGlobals {
+  document: { querySelector(selector: string): LandingTraceEl | null };
+  MutationObserver: new (callback: () => void) => { observe(target: unknown, options: Record<string, boolean>): void };
+  __landingTrace?: { chip: string[]; played: string[] };
+}
+
+/** Page-side (addInitScript): every distinct practice-chip text and hero data-played value, in order. */
+function recordLandingTrace(): void {
+  const g = globalThis as unknown as LandingTraceGlobals;
+  const trace = { chip: [] as string[], played: [] as string[] };
+  g.__landingTrace = trace;
+  const push = (list: string[], v: string | null | undefined): void => {
+    if (v === null || v === undefined) return;
+    if (list[list.length - 1] !== v) list.push(v);
+  };
+  const snap = (): void => {
+    push(trace.chip, g.document.querySelector('[data-testid="practice-chip"]')?.textContent?.replace(/\s+/g, ' ').trim());
+    push(
+      trace.played,
+      g.document
+        .querySelector('[data-testid="landing-section"][data-section="hero"] [data-testid="animated-board"]')
+        ?.getAttribute('data-played'),
+    );
+  };
+  new g.MutationObserver(snap).observe(g.document, { subtree: true, childList: true, characterData: true, attributes: true });
+}
+
+const readLandingTrace = (page: Page): Promise<{ chip: string[]; played: string[] }> =>
+  page.evaluate(() => (globalThis as unknown as LandingTraceGlobals).__landingTrace ?? { chip: [], played: [] });
+
+test('landing reduced motion: every section is active once all 5 render (no scrolling), practice-chip reads "Line complete!" at once, the hero shows the final trunk position and stays there', async ({ page }) => {
+  const italian = landingConfig('italian');
+  const n = italian.trunk.length;
+  const st = landingStats('italian');
 
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.addInitScript(recordNoteTrace);
+  await page.addInitScript(recordLandingTrace);
   await page.goto('/');
   await expect(page.getByTestId('landing')).toBeVisible();
+  await expect(landingSections(page)).toHaveCount(5, { timeout: 15_000 }); // the lazy story chunk
+  expect(await sectionNames(page)).toEqual(SECTION_ORDER);
+  for (const name of SECTION_ORDER) {
+    await expect(landingSection(page, name), `${name} is active without scrolling`).toHaveAttribute('data-active', 'true');
+  }
 
-  // The opening data loads lazily before the demo's first render (multi-opening §5): wait for the note
-  // title to appear, then — immediately — Why <last move>, its note and eval, and the final position.
-  await expect(noteTitle(page)).toBeVisible();
-  await expect(noteTitle(page)).toHaveText(lastTitle, IMMEDIATE);
-  await expect(noteText(page)).toHaveText(lastNote);
-  await expect(evalBar(page)).toHaveAttribute('data-eval', lastEval);
-  await expect
-    .poll(() => boardPieces(page.getByTestId('landing-demo')), { message: 'demo board shows the final position' })
-    .toEqual(expectedPieces(moves[last].fen));
+  // End states: the chip, the hero's final position, the full §01 tree, the §02 arrow.
+  await expect(practiceChip(page)).toHaveText('Line complete!');
+  await expect(heroBoard(page)).toHaveAttribute('data-played', String(n));
+  await expect(page.getByTestId('landing-tree-card')).toHaveCount(st.branches.length);
+  await expect(page.getByTestId('landing-tree-pill')).toHaveCount(st.branches.reduce((s, b) => s + b.children.length, 0));
 
-  // Unchanged after 3s, and no other title was ever shown (the cursor never left the last move).
-  await page.waitForTimeout(3_000);
-  await expect(noteTitle(page)).toHaveText(lastTitle, IMMEDIATE);
-  await expect(evalBar(page)).toHaveAttribute('data-eval', lastEval, IMMEDIATE);
-  expect(await boardPieces(page.getByTestId('landing-demo')), 'demo board after 3s').toEqual(expectedPieces(moves[last].fen));
-  expect(
-    titleRuns(await readNoteTrace(page)).map((r) => r.title),
-    'every move-note title shown since the page started',
-  ).toEqual([lastTitle]);
+  // …and they stay: no loop, no replay (3.5s > the hero's 2.5s hold).
+  await page.waitForTimeout(3_500);
+  await expect(heroBoard(page)).toHaveAttribute('data-played', String(n), IMMEDIATE);
+  await expect(practiceChip(page)).toHaveText('Line complete!', IMMEDIATE);
+  const trace = await readLandingTrace(page);
+  expect(trace.chip, 'every practice-chip text shown since the page started').toEqual(['Line complete!']);
+  const firstFinal = trace.played.indexOf(String(n));
+  expect(firstFinal, `hero data-played reached ${n}`).toBeGreaterThanOrEqual(0);
+  expect(trace.played.slice(firstFinal), 'hero data-played after reaching the final position').toEqual([String(n)]);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -2636,28 +2825,6 @@ test('material: the rows in the moves panel show captures and the +N lead; level
   expect(expectedChips, 'data: at least one default-band node is not level').toBeGreaterThanOrEqual(1);
   await expect(page.getByTestId('node-material')).toHaveCount(expectedChips);
   expect(violations, 'node-material chips vs materialDiff(node.fen)').toEqual([]);
-});
-
-// design-v2 §8.16: this test's Practice part moved to 'practice hides the tree, eval bar, material and note'
-// (Practice has no material rows any more); the landing part stays here until V5 rewrites it.
-test('material: the landing demo gets the rows above/below its board', async ({ page }) => {
-  // Landing demo under reduced motion: fixed at the main line's last move.
-  const moves = demoMoves();
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
-  const demo = page.getByTestId('landing-demo');
-  await expect(demo).toBeVisible();
-  await expect(noteTitle(page)).toHaveText(demoTitleAt(moves, moves.length - 1));
-  await expectMaterial(demo, materialOf(moves[moves.length - 1].fen), 'landing demo final position');
-  // material-black above the demo board, material-white below it.
-  const board = await demo.locator('.board-wrapper').boundingBox();
-  const black = await demo.getByTestId('material-black').boundingBox();
-  const white = await demo.getByTestId('material-white').boundingBox();
-  expect(board, 'landing demo .board-wrapper has a box').not.toBeNull();
-  expect(black, 'landing demo material-black has a box').not.toBeNull();
-  expect(white, 'landing demo material-white has a box').not.toBeNull();
-  softly(black!.y + black!.height, `landing demo: material-black bottom vs board top ${board!.y}`).toBeLessThanOrEqual(board!.y + 0.5);
-  softly(white!.y, `landing demo: material-white top vs board bottom ${board!.y + board!.height}`).toBeGreaterThanOrEqual(board!.y + board!.height - 0.5);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -2884,11 +3051,41 @@ test('failed opening load: load-error with Retry, which reloads the opening once
   await expect(page.getByTestId('load-error')).toHaveCount(0);
 });
 
-test('failed demo load: the landing still renders, just without the demo board', async ({ page }) => {
-  await page.route(/italian\.tree/, (route) => route.abort());
+// design-v2 §4.5 "Italian data": §02 and PracticeDemo each sit in their own ErrorBoundary fallback={null};
+// the hero (ITALIAN.trunk), §01 (openings.stats.json) and the opening cards don't need the Italian files.
+test('failed demo load: with italian.tree aborted the landing still renders its 5 sections, the hero board, the §01 tree and the opening cards; the §02 and §03 visuals are empty', async ({ page }) => {
+  let aborted = 0;
+  await page.route(/italian\.tree/, (route) => {
+    aborted++;
+    return route.abort();
+  });
+  // Reduced motion: every section is active at once (§4.5 useInView), so every visual tries to mount.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.getByTestId('landing')).toBeVisible();
+  await expect(landingSections(page)).toHaveCount(5, { timeout: 15_000 }); // the lazy story chunk
+  expect(await sectionNames(page)).toEqual(SECTION_ORDER);
+  for (const name of SECTION_ORDER) await expect(landingSection(page, name), name).toHaveAttribute('data-active', 'true');
+  await expect.poll(() => aborted, { message: 'the Italian tree was requested (and aborted)' }).toBeGreaterThan(0);
+  await page.waitForTimeout(1_000); // let the rejected load reach the ErrorBoundaries
+
+  // Still there: hero (title, CTAs, board), §01 tree, opening cards, the §02/§03 copy.
+  await expect(page.getByTestId('landing-title')).toBeVisible();
   await expect(page.getByTestId('cta-start')).toBeVisible();
-  await expect(page.getByTestId('landing-demo')).toHaveCount(0);
+  await expect(heroBoard(page)).toBeVisible();
+  await expect(page.getByTestId('landing-tree-card')).toHaveCount(landingStats('italian').branches.length);
+  await expect(page.getByTestId('opening-card')).toHaveCount((await landingCards()).length);
+  const engine = landingSection(page, 'engine');
+  const practice = landingSection(page, 'practice');
+  await expect(engine.locator('h2')).toHaveText('Stockfish checks every move.');
+  await expect(practice.locator('h2')).toHaveText('Drill it until it sticks.');
+
+  // Empty: §02's board, eval bar, arrow and note; §03's demo board and chip. No error UI.
+  await expect(chessboardA1(page)).toHaveCount(0);
+  await expect(engine.getByTestId('eval-bar')).toHaveCount(0);
+  await expect(engineArrow(page)).toHaveCount(0);
+  await expect(engine.getByText('Why 3.Bc4', { exact: true })).toHaveCount(0);
+  await expect(practice.getByTestId('animated-board')).toHaveCount(0);
+  await expect(practiceChip(page)).toHaveCount(0);
   await expect(page.getByTestId('load-error')).toHaveCount(0);
 });
