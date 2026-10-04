@@ -1,4 +1,9 @@
+import { Suspense } from 'react'
+import { loadOpening } from '../data/registry'
 import { LandingDemo } from './LandingDemo'
+
+// Start loading the demo's data as soon as this module evaluates, not when the demo first renders.
+void loadOpening('italian')
 
 const FEATURES = [
   {
@@ -36,7 +41,9 @@ export function Landing() {
             Start with the Italian Game →
           </a>
         </div>
-        <LandingDemo />
+        <Suspense fallback={null}>
+          <LandingDemo />
+        </Suspense>
       </main>
 
       <section className="features">

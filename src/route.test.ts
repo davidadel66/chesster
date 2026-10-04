@@ -1,19 +1,112 @@
 import { describe, it, expect } from 'vitest';
 import { parseRoute } from './route';
+import type { Route } from './route';
 
-// Spec app-shell §4.1: strip one leading '#', then one leading '/', lowercase the rest;
-// 'italian' iff the remainder is exactly 'italian', otherwise 'landing'.
+// multi-opening spec §4.3: strip one leading '#', then one leading '/', then lowercase. Rules in order,
+// exact segments only (so a trailing slash → landing):
+//   ''                → landing
+//   'openings'        → openings
+//   'italian'         → learn italian (alias)
+//   'learn/<[a-z-]+>' → learn <id>
+//   anything else     → landing
+
+const LANDING: Route = { name: 'landing' };
+const OPENINGS: Route = { name: 'openings' };
+const learn = (openingId: string): Route => ({ name: 'learn', openingId });
+
 describe('parseRoute', () => {
-  it.each([
-    ['#/italian', 'italian'],
-    ['#/Italian', 'italian'],
-    ['#italian', 'italian'],
-    ['', 'landing'],
-    ['#', 'landing'],
-    ['#/', 'landing'],
-    ['#/nope', 'landing'],
-    ['#/italian/', 'landing'],
-  ] as const)('parseRoute(%j) === %j', (hash, expected) => {
-    expect(parseRoute(hash)).toBe(expected);
+  describe('landing (empty remainder)', () => {
+    it.each(['', '#', '#/', '/'])('parseRoute(%j) → landing', (hash) => {
+      expect(parseRoute(hash)).toStrictEqual(LANDING);
+    });
+  });
+
+  describe("'openings'", () => {
+    it.each(['#/openings', '#openings', '#/Openings', '#/OPENINGS', '/openings', 'openings'])(
+      'parseRoute(%j) → openings',
+      (hash) => {
+        expect(parseRoute(hash)).toStrictEqual(OPENINGS);
+      },
+    );
+  });
+
+  describe("'italian' alias → learn italian", () => {
+    it.each(['#/italian', '#italian', '#/Italian', '#/ITALIAN', '/italian', 'italian'])(
+      'parseRoute(%j) → learn italian',
+      (hash) => {
+        expect(parseRoute(hash)).toStrictEqual(learn('italian'));
+      },
+    );
+
+    it('the alias and #/learn/italian parse to equal routes', () => {
+      expect(parseRoute('#/italian')).toStrictEqual(parseRoute('#/learn/italian'));
+    });
+  });
+
+  describe("'learn/<id>' with <id> matching [a-z-]+", () => {
+    it.each([
+      ['#/learn/italian', 'italian'],
+      ['#/learn/ruy-lopez', 'ruy-lopez'],
+      ['#/learn/scotch', 'scotch'],
+      ['#/learn/london', 'london'],
+      ['#/learn/queens-gambit', 'queens-gambit'],
+      ['#learn/london', 'london'],
+      ['/learn/scotch', 'scotch'],
+      ['learn/scotch', 'scotch'],
+      // Lowercased before matching, and the id comes out lowercased.
+      ['#/LEARN/Ruy-Lopez', 'ruy-lopez'],
+      ['#/Learn/QUEENS-GAMBIT', 'queens-gambit'],
+      // parseRoute does not validate against OPENINGS/AVAILABLE — Root renders <NotFound/> for these.
+      ['#/learn/nope', 'nope'],
+      ['#/learn/x', 'x'],
+    ] as const)('parseRoute(%j) → learn %j', (hash, id) => {
+      expect(parseRoute(hash)).toStrictEqual(learn(id));
+    });
+  });
+
+  describe('anything else → landing', () => {
+    it.each([
+      // trailing slash: exact segments only
+      '#/italian/',
+      '#/openings/',
+      '#/learn/italian/',
+      '#/learn/ruy-lopez/',
+      // missing or empty id
+      '#/learn',
+      '#/learn/',
+      // id outside [a-z-]+
+      '#/learn/ruy_lopez',
+      '#/learn/ruy lopez',
+      '#/learn/london2',
+      '#/learn/italian.json',
+      "#/learn/queen's-gambit",
+      // extra segments
+      '#/learn/italian/extra',
+      '#/learn/a/b',
+      '#/openings/italian',
+      // only ONE leading '#' and ONE leading '/' are stripped
+      '##/italian',
+      '#//italian',
+      '#//openings',
+      '#//learn/italian',
+      // unknown or partial words
+      '#/nope',
+      '#/italia',
+      '#/italians',
+      '#/opening',
+      '#/learning/italian',
+      '#/ruy-lopez',
+      // surrounding whitespace is not trimmed
+      '#/italian ',
+      '#/ italian',
+    ])('parseRoute(%j) → landing', (hash) => {
+      expect(parseRoute(hash)).toStrictEqual(LANDING);
+    });
+  });
+
+  it('returns only the route fields (no extra keys)', () => {
+    expect(Object.keys(parseRoute('#/learn/london')).sort()).toEqual(['name', 'openingId']);
+    expect(Object.keys(parseRoute('#/openings'))).toEqual(['name']);
+    expect(Object.keys(parseRoute(''))).toEqual(['name']);
   });
 });

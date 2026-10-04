@@ -1,7 +1,7 @@
 import { useContext, useMemo } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import type { NodeProps } from '@xyflow/react'
-import { TREE } from '../data/tree'
+import { useOpeningData } from '../data/registry'
 import { NODE_HEIGHT, NODE_WIDTH } from '../layout'
 import type { PositionFlowNode } from '../layout'
 import { formatPercent, moveLabel } from '../tree/format'
@@ -12,13 +12,14 @@ import { TreeActionsContext } from './treeActions'
 export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
   const { treeNode: n, expanded } = data
   const { onToggle } = useContext(TreeActionsContext)
+  const { tree } = useOpeningData()
   const { opponentMove, learnerMove } = n
   const score = useMemo(() => materialDiff(n.fen).score, [n.fen])
 
   let top: string
   let bottom: string
   if (!opponentMove) {
-    top = `Start · ${moveLabel(TREE.trunk.length - 1, TREE.trunkSan[TREE.trunkSan.length - 1])}`
+    top = `Start · ${moveLabel(tree.trunk.length - 1, tree.trunkSan[tree.trunkSan.length - 1])}`
     bottom = 'Black to move'
   } else {
     // Half-moves played before the opponent's move (see decisions: §4.9's formula is off by one).

@@ -568,6 +568,69 @@ a.btn-primary {
   text-decoration: none;
 }
 
+/* Header link to the openings list, beside the brand. */
+.nav-link {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.nav-link:hover {
+  color: var(--text);
+}
+
+/* Not-found and the #/openings placeholder: brand bar, then a short centered column. */
+.simple-page {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
+  min-height: 100%;
+  padding: 16px 32px 24px;
+  box-sizing: border-box;
+}
+
+.simple-page .brand {
+  font-size: 20px;
+}
+
+.simple-page-body {
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.simple-page-body h1 {
+  margin: 0 0 16px;
+}
+
+.simple-page-body p {
+  margin: 0 0 24px;
+  color: var(--muted);
+}
+
+.opening-links {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.opening-links a {
+  display: block;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.opening-links a:hover {
+  background: var(--hover);
+}
+
 .landing {
   display: flex;
   flex-direction: column;

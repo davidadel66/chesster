@@ -1,9 +1,8 @@
 import type { CSSProperties } from 'react'
 import { DEFAULT_POSITION } from 'chess.js'
-import { EVALS, NOTES } from '../data/tree'
 import { moveKey, positionKey } from '../tree/annotations'
 import { moveLabel } from '../tree/format'
-import type { Evaluation } from '../tree/types'
+import type { EvalTable, Evaluation, NoteTable } from '../tree/types'
 
 const HIGHLIGHT: CSSProperties = { background: 'rgba(255,255,0,0.4)' }
 
@@ -16,15 +15,20 @@ export interface LineView {
 }
 
 /** What the board, eval bar and why-note show for a line at `cursor` (−1 = the initial position). */
-export function lineView(moves: { san: string; uci: string; fen: string }[], cursor: number): LineView {
+export function lineView(
+  moves: { san: string; uci: string; fen: string }[],
+  cursor: number,
+  evals: EvalTable,
+  notes: NoteTable,
+): LineView {
   const current = cursor === -1 ? null : moves[cursor]
   const fen = current ? current.fen : DEFAULT_POSITION
   const fenBefore = cursor > 0 ? moves[cursor - 1].fen : DEFAULT_POSITION
   return {
     fen,
-    evaluation: EVALS.evals[positionKey(fen)],
+    evaluation: evals.evals[positionKey(fen)],
     squareStyles: current ? { [current.uci.slice(0, 2)]: HIGHLIGHT, [current.uci.slice(2, 4)]: HIGHLIGHT } : {},
     label: current ? moveLabel(cursor, current.san) : null,
-    note: current ? NOTES.notes[moveKey(fenBefore, current.uci)] : undefined,
+    note: current ? notes.notes[moveKey(fenBefore, current.uci)] : undefined,
   }
 }

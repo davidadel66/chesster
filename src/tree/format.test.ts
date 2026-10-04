@@ -1,8 +1,9 @@
+/// <reference types="node" />
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import { formatLine, formatPercent, lineMoves, mainLineLeaf, moveLabel, replayUcis, sanLine, uciToSan } from './format';
-import { DEFAULT_BAND, SPEEDS, TREE_PARAMS } from '../openings';
-import treeJson from '../data/italian.tree.json';
+import { AVAILABLE, DEFAULT_BAND, SPEEDS, TREE_PARAMS } from '../openings';
 import type { BandTree, OpeningTree, TreeNode } from './types';
 
 // ---------------------------------------------------------------------------
@@ -442,25 +443,31 @@ describe('mainLineLeaf', () => {
     expect(mainLineLeaf(band)).toBe('root');
   });
 
-  it('real default band: the result is a leaf, and every step on its path is its parent’s children[0]', () => {
-    const band = (treeJson as OpeningTree).bands.find((b) => b.bandId === DEFAULT_BAND);
-    expect(band, `band ${DEFAULT_BAND} in italian.tree.json`).toBeDefined();
-    const nodes = band!.nodes;
-    expect(nodes.root.children.length, 'data: the real root has children').toBeGreaterThan(0);
+  it('real default band of every AVAILABLE opening: the result is a leaf, and every step on its path is its parent’s children[0]', () => {
+    // `?? []` keeps the rest of this file runnable if AVAILABLE is missing; this test then fails.
+    const ids: readonly string[] = AVAILABLE ?? [];
+    expect(ids, 'data: AVAILABLE includes italian').toContain('italian');
+    for (const id of ids) {
+      const tree = JSON.parse(readFileSync(new URL(`../data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree;
+      const band = tree.bands.find((b) => b.bandId === DEFAULT_BAND);
+      expect(band, `band ${DEFAULT_BAND} in ${id}.tree.json`).toBeDefined();
+      const nodes = band!.nodes;
+      expect(nodes.root.children.length, `data: the real ${id} root has children`).toBeGreaterThan(0);
 
-    const leaf = mainLineLeaf(band!);
-    expect(nodes[leaf], `mainLineLeaf returned ${leaf}, which is not a node`).toBeDefined();
-    expect(leaf).not.toBe('root');
-    expect(nodes[leaf].children).toEqual([]);
+      const leaf = mainLineLeaf(band!);
+      expect(nodes[leaf], `${id}: mainLineLeaf returned ${leaf}, which is not a node`).toBeDefined();
+      expect(leaf, id).not.toBe('root');
+      expect(nodes[leaf].children, id).toEqual([]);
 
-    let steps = 0;
-    for (let id = leaf; id !== 'root'; steps++) {
-      const parentId = nodes[id].parentId;
-      expect(parentId, `${id} has a parent`).not.toBeNull();
-      expect(nodes[parentId!].children[0], `${id} is children[0] of ${parentId}`).toBe(id);
-      id = parentId!;
-      expect(steps).toBeLessThan(1000); // cycle guard
+      let steps = 0;
+      for (let nodeId = leaf; nodeId !== 'root'; steps++) {
+        const parentId = nodes[nodeId].parentId;
+        expect(parentId, `${id}: ${nodeId} has a parent`).not.toBeNull();
+        expect(nodes[parentId!].children[0], `${id}: ${nodeId} is children[0] of ${parentId}`).toBe(nodeId);
+        nodeId = parentId!;
+        expect(steps).toBeLessThan(1000); // cycle guard
+      }
+      expect(steps, id).toBe(nodes[leaf].depth);
     }
-    expect(steps).toBe(nodes[leaf].depth);
   });
 });

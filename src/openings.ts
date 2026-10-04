@@ -1,15 +1,58 @@
+export type OpeningId = 'italian' | 'ruy-lopez' | 'scotch' | 'london' | 'queens-gambit'
 export interface OpeningConfig {
-  id: string
+  id: OpeningId
   name: string
   learner: 'white'
-  trunk: string[] // standard UCI from the initial position
+  trunk: string[] // standard UCI from the initial position; odd length, so it ends on White's move
+  blurb: string // one plain sentence (≤ 120 chars) for the gallery
 }
 export const ITALIAN: OpeningConfig = {
   id: 'italian',
   name: 'Italian Game',
   learner: 'white',
   trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'],
+  blurb: "Develop fast and aim the bishop at f7, Black's weakest square.",
 }
+export const RUY_LOPEZ: OpeningConfig = {
+  id: 'ruy-lopez',
+  name: 'Ruy Lopez',
+  learner: 'white',
+  trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5'],
+  blurb: 'Pressure the knight that guards e5 and squeeze Black with a slow, lasting initiative.',
+}
+export const SCOTCH: OpeningConfig = {
+  id: 'scotch',
+  name: 'Scotch Game',
+  learner: 'white',
+  trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d4'],
+  blurb: 'Strike the center at once with d4 and open lines for quick, active piece play.',
+}
+export const LONDON: OpeningConfig = {
+  id: 'london',
+  name: 'London System',
+  learner: 'white',
+  trunk: ['d2d4', 'd7d5', 'c1f4'],
+  blurb: 'Get the bishop out to f4, build a solid pawn triangle and play the same setup against almost anything.',
+}
+export const QUEENS_GAMBIT: OpeningConfig = {
+  id: 'queens-gambit',
+  name: "Queen's Gambit",
+  learner: 'white',
+  trunk: ['d2d4', 'd7d5', 'c2c4'],
+  blurb: "Offer the c-pawn to pull Black's d-pawn away and claim the center.",
+}
+export const OPENINGS: OpeningConfig[] = [ITALIAN, RUY_LOPEZ, SCOTCH, LONDON, QUEENS_GAMBIT]
+
+/** The config with this id, or undefined (own-property lookup only, so `constructor` etc. are unknown). */
+export function openingById(id: string): OpeningConfig | undefined {
+  return OPENINGS.find((o) => o.id === id)
+}
+
+/**
+ * Openings whose tree, evals AND notes files all exist in `src/data/`; edited by hand as data lands.
+ * Lives here (not in `src/data/registry.ts`) so scripts and e2e can import it without the JSON loaders.
+ */
+export const AVAILABLE: OpeningId[] = ['italian']
 
 export type BandId = 'u1400' | '1400-1800' | '1800plus'
 export interface BandConfig {

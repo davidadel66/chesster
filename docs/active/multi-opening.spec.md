@@ -239,7 +239,7 @@ O1 gates expect 24b and 25 to be red, and the executor reports that.
 
 ## 6. Stages
 
-- [ ] **O1 Refactor (TDD):**
+- [x] **O1 Refactor (TDD):**
   - Write `OPENINGS` (+ blurbs), `registry.ts` + context (only `italian` in `AVAILABLE`), the route changes, the `#/openings` placeholder, the header link, and consumers switched to context.
   - Scripts get the opening argument and derived paths.
   - The data tests are generalized and renamed.

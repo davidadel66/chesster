@@ -1,17 +1,18 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { BANDS, ITALIAN, SPEEDS, TREE_PARAMS } from '../src/openings'
+import { BANDS, OPENINGS, SPEEDS, TREE_PARAMS } from '../src/openings'
 import { positionKey } from '../src/tree/annotations'
 import { buildOpeningTree } from '../src/tree/build'
 import type { Evaluation, PositionEvaluator } from '../src/tree/types'
 import { createHttpExplorer } from './explorer-http'
+import { dataPath, selectOpenings } from './openings-cli'
 import { evaluateAll, gameOverResult } from './stockfish'
 
 const OUT_DIR = 'src/data'
-const OUT_FILE = `${OUT_DIR}/italian.tree.json`
 const CACHE_DIR = 'scripts/.cache'
 const DEPTH = 20 // engine-veto search depth; also names the cache, so a depth change starts a fresh one
 const EVAL_CACHE = `${CACHE_DIR}/evals-d${DEPTH}.json` // positionKey → Evaluation (Stockfish 19)
-const COMMITTED_EVALS = 'src/data/italian.evals.json' // same engine; seeds the cache when its depth matches
+
+const openings = selectOpenings() // before the key check, so an unknown id fails fast
 
 if (existsSync('.env.local')) process.loadEnvFile('.env.local')
 const token = process.env.LICHESS_API_KEY
@@ -56,12 +57,18 @@ function readJson(file: string): unknown {
   }
 }
 
-/** Engine veto evaluator: Stockfish 19 at DEPTH, cached by positionKey; only misses hit the engine. */
-const committed = readJson(COMMITTED_EVALS) as { depth?: unknown; evals?: unknown } | undefined
-const evalCache: Record<string, Evaluation> = {
-  ...(committed?.depth === DEPTH ? validEvals(committed.evals) : {}),
-  ...validEvals(readJson(EVAL_CACHE)),
+/** Every opening's committed evals (same engine) at DEPTH; they seed the cache. Evals are keyed by position, so they're shared. */
+function committedEvals(): Record<string, Evaluation> {
+  const seeded: Record<string, Evaluation> = {}
+  for (const o of OPENINGS) {
+    const committed = readJson(dataPath(o.id, 'evals')) as { depth?: unknown; evals?: unknown } | undefined
+    if (committed?.depth === DEPTH) Object.assign(seeded, validEvals(committed.evals))
+  }
+  return seeded
 }
+
+/** Engine veto evaluator: Stockfish 19 at DEPTH, cached by positionKey; only misses hit the engine. */
+const evalCache: Record<string, Evaluation> = { ...committedEvals(), ...validEvals(readJson(EVAL_CACHE)) }
 const evaluator: PositionEvaluator = {
   async evaluateMany(fens) {
     const misses = new Map<string, string>() // positionKey → fen
@@ -81,6 +88,9 @@ const evaluator: PositionEvaluator = {
   },
 }
 
-const tree = await buildOpeningTree(ITALIAN, BANDS, client, TREE_PARAMS, SPEEDS, console.log, evaluator)
-mkdirSync(OUT_DIR, { recursive: true })
-writeFileSync(OUT_FILE, JSON.stringify(tree, null, 2) + '\n')
+for (const opening of openings) {
+  console.log(`=== ${opening.name} ===`)
+  const tree = await buildOpeningTree(opening, BANDS, client, TREE_PARAMS, SPEEDS, console.log, evaluator)
+  mkdirSync(OUT_DIR, { recursive: true })
+  writeFileSync(dataPath(opening.id, 'tree'), JSON.stringify(tree, null, 2) + '\n')
+}

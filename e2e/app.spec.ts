@@ -100,11 +100,12 @@ interface PracticeStep {
  * before practice starts and calls rng exactly once per tree opponent move (spec §4.8, §5.2 test 4).
  */
 function simulatePractice(
+  tree: OpeningTree,
   band: BandTree,
   seed: number,
 ): { steps: PracticeStep[]; finalMoves: string[]; finalNodeId: string } {
   const rng = mulberry32(seed);
-  let s = startDrill(TREE, band);
+  let s = startDrill(tree, band);
   const steps: PracticeStep[] = [];
   for (let guard = 0; s.status !== 'complete'; guard++) {
     if (guard > 200) throw new Error('simulated drill never completed');
@@ -210,7 +211,7 @@ test('band switch: 1800+ shows its root + children, then expand-all shows every 
 
 test('practice happy path: seed 42 line played by clicks ends in Line complete!', async ({ page }) => {
   const band = bandOf(DEFAULT_BAND);
-  const { steps, finalMoves, finalNodeId } = simulatePractice(band, 42);
+  const { steps, finalMoves, finalNodeId } = simulatePractice(TREE, band, 42);
   expect(steps.length).toBeGreaterThanOrEqual(3); // at least the learner's trunk moves
 
   await page.goto('/?seed=42#/italian');
@@ -1314,7 +1315,7 @@ test('fits one screen, Explore: no page scroll, moves panel and note never scrol
 test('fits one screen, Practice: at the start, after two wrong moves (hint), and at Line complete!', async ({ page }) => {
   test.setTimeout(60_000);
   const band = bandOf(DEFAULT_BAND);
-  const { steps } = simulatePractice(band, 42);
+  const { steps } = simulatePractice(TREE, band, 42);
   const status = page.getByTestId('drill-status');
   const line = page.getByTestId('drill-line');
   const bottoms = ['drill-restart', 'drill-next', 'move-note'];
@@ -1570,7 +1571,9 @@ test('landing reduced motion: the demo shows the final position at once and stay
   await page.goto('/');
   await expect(page.getByTestId('landing')).toBeVisible();
 
-  // Immediately: Why <last move>, its note and eval, and the final position on the board.
+  // The opening data loads lazily before the demo's first render (multi-opening §5): wait for the note
+  // title to appear, then — immediately — Why <last move>, its note and eval, and the final position.
+  await expect(noteTitle(page)).toBeVisible();
   await expect(noteTitle(page)).toHaveText(lastTitle, IMMEDIATE);
   await expect(noteText(page)).toHaveText(lastNote);
   await expect(evalBar(page)).toHaveAttribute('data-eval', lastEval);
@@ -1834,4 +1837,124 @@ test('opening name: panel-opening shows the full name, wrapped (no ellipsis), in
     }
     softly(box.y + box.height, `${id}: panel-opening bottom vs the step row top`).toBeLessThanOrEqual(Math.min(...stepTops) + 0.5);
   }
+});
+
+// ---------------------------------------------------------------------------------------------
+// multi-opening (docs/active/multi-opening.spec.md §4.2, §4.3, §5 tests 24a, 24b, 25)
+// AVAILABLE/OPENINGS come from src/openings.ts (never src/data/registry.ts), imported lazily like
+// annotations() so the tests above keep running while those exports don't exist yet. Non-Italian tree
+// JSON is read lazily, inside the test that needs it.
+// ---------------------------------------------------------------------------------------------
+
+type Openings = typeof import('../src/openings');
+const openings = (): Promise<Openings> => import('../src/openings');
+
+function readTreeJson(id: string): OpeningTree {
+  return JSON.parse(readFileSync(new URL(`../src/data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree;
+}
+
+function defaultBandOf(tree: OpeningTree): BandTree {
+  const band = tree.bands.find((b) => b.bandId === DEFAULT_BAND);
+  if (!band) throw new Error(`band ${DEFAULT_BAND} missing from ${tree.openingId}.tree.json`);
+  return band;
+}
+
+test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings lists exactly the AVAILABLE openings', async ({ page }) => {
+  const { AVAILABLE, OPENINGS } = await openings();
+  // Unknown id → NotFound, with a brand-link and an Openings link, and no study app.
+  await page.goto('/#/learn/nope');
+  const notFound = page.getByTestId('not-found');
+  await expect(notFound).toBeVisible();
+  await expect(page.getByTestId('brand-link')).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Openings', exact: true }).first()).toBeVisible();
+  await expect(page.getByTestId('tree-node')).toHaveCount(0);
+  await expect(page.getByTestId('loading')).toHaveCount(0);
+
+  // Every OPENINGS id not (yet) in AVAILABLE also shows not-found (before O3: ruy-lopez, scotch, london, queens-gambit).
+  const unavailable = OPENINGS.map((o) => o.id).filter((id) => !AVAILABLE.includes(id));
+  for (const id of unavailable) {
+    await page.goto(`/#/learn/${id}`);
+    await expect(page.getByTestId('not-found'), `#/learn/${id}`).toBeVisible();
+    await expect(page.getByTestId('tree-node'), `#/learn/${id}`).toHaveCount(0);
+  }
+
+  // NotFound's Openings link goes to the placeholder.
+  await page.goto('/#/learn/nope');
+  await page.getByTestId('not-found').getByRole('link', { name: 'Openings', exact: true }).click();
+  await expect.poll(() => hashOf(page)).toBe('#/openings');
+  await expect(page.getByTestId('openings-placeholder')).toBeVisible();
+
+  // #/learn/italian is the study app; its header carries nav-openings.
+  await page.goto('/#/learn/italian');
+  await expect(page.locator('h1')).toHaveText('Italian Game');
+  await expect(page.getByTestId('tree-node').first()).toBeVisible();
+  const nav = page.getByTestId('nav-openings');
+  await expect(nav).toHaveText('Openings');
+  await expect(nav).toHaveAttribute('href', '#/openings');
+
+  // nav-openings → the placeholder, with exactly one link per AVAILABLE id, in AVAILABLE order.
+  await nav.click();
+  await expect.poll(() => hashOf(page)).toBe('#/openings');
+  const placeholder = page.getByTestId('openings-placeholder');
+  await expect(placeholder).toBeVisible();
+  const links = page.locator('[data-testid^="opening-link-"]');
+  await expect(links).toHaveCount(AVAILABLE.length);
+  expect(AVAILABLE.length, 'AVAILABLE is non-empty').toBeGreaterThan(0);
+  for (const id of AVAILABLE) {
+    const link = page.getByTestId(`opening-link-${id}`);
+    await expect(link, id).toHaveCount(1);
+    await expect(link, id).toHaveAttribute('href', `#/learn/${id}`);
+    await expect(link, id).toHaveText(OPENINGS.find((o) => o.id === id)!.name);
+  }
+  await expect(page.getByTestId('brand-link')).toBeVisible();
+
+  // A placeholder link opens that opening.
+  await page.getByTestId('opening-link-italian').click();
+  await expect.poll(() => hashOf(page)).toBe('#/learn/italian');
+  await expect(page.locator('h1')).toHaveText('Italian Game');
+});
+
+test('24b another opening: #/learn/ruy-lopez renders Ruy Lopez with its trunk and tree; opening-link-queens-gambit opens Queen\'s Gambit', async ({ page }) => {
+  await page.goto('/#/learn/ruy-lopez');
+  await expect(page.getByTestId('not-found')).toHaveCount(0);
+  await expect(page.locator('h1')).toHaveText('Ruy Lopez');
+  await expect(page.getByText('1.e4 e5 2.Nf3 Nc6 3.Bb5').first()).toBeVisible();
+  await expect(page.getByTestId('tree-node').first()).toBeVisible();
+
+  // The canvas shows the Ruy Lopez tree: the default band's root + its children.
+  const ruy = readTreeJson('ruy-lopez');
+  expect(ruy.openingId).toBe('ruy-lopez');
+  await expectRendered(page, rootAndChildren(defaultBandOf(ruy)));
+
+  // Via the placeholder: opening-link-queens-gambit → Queen's Gambit.
+  await page.goto('/#/openings');
+  await page.getByTestId('opening-link-queens-gambit').click();
+  await expect.poll(() => hashOf(page)).toBe('#/learn/queens-gambit');
+  await expect(page.locator('h1')).toHaveText("Queen's Gambit");
+  await expect(page.getByText('1.d4 d5 2.c4').first()).toBeVisible();
+  await expect(page.getByTestId('tree-node').first()).toBeVisible();
+});
+
+test('25 practice another opening: seed 42 London line played by clicks ends in Line complete!', async ({ page }) => {
+  const london = readTreeJson('london');
+  const band = defaultBandOf(london);
+  const { steps, finalMoves } = simulatePractice(london, band, 42);
+  expect(steps.length).toBeGreaterThanOrEqual(2); // at least the learner's trunk moves d4, Bf4
+  expect(steps[0].uci, 'London starts 1.d4').toBe('d2d4');
+
+  await page.goto('/?seed=42#/learn/london');
+  await expect(page.locator('h1')).toHaveText('London System');
+  await page.getByTestId('mode-practice').click();
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+
+  const status = page.getByTestId('drill-status');
+  const line = page.getByTestId('drill-line');
+  for (const step of steps) {
+    await expect(line).toHaveAttribute('data-line', formatLine(sanLine(step.before)), OPPONENT_WAIT);
+    await expect(status).toHaveText('Your move', OPPONENT_WAIT);
+    await clickMove(page, step.uci);
+  }
+
+  await expect(status).toHaveText('Line complete!', OPPONENT_WAIT);
+  await expect(line).toHaveAttribute('data-line', formatLine(sanLine(finalMoves)));
 });

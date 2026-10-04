@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react'
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { Arrow, PieceDropHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
-import { EVALS, NOTES, TREE } from '../data/tree'
+import { useOpeningData } from '../data/registry'
 import { expectedMove, playOpponentMove, startDrill, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
 import { moveKey, positionKey } from '../tree/annotations'
@@ -35,6 +35,7 @@ function statusText(drill: DrillState): string {
 }
 
 export function PracticePanel({ drill, setDrill, rng }: PracticePanelProps) {
+  const { tree, evals, notes } = useOpeningData()
   const [selected, setSelected] = useState<string | null>(null)
 
   // The opponent replies 400ms after the learner's move; a newer drill state cancels the pending reply.
@@ -78,7 +79,7 @@ export function PracticePanel({ drill, setDrill, rng }: PracticePanelProps) {
   }
 
   const restart = () => {
-    setDrill(startDrill(TREE, drill.band))
+    setDrill(startDrill(tree, drill.band))
     setSelected(null)
   }
 
@@ -100,7 +101,7 @@ export function PracticePanel({ drill, setDrill, rng }: PracticePanelProps) {
     <>
       <StudyBoard
         fen={drill.fen}
-        evaluation={EVALS.evals[positionKey(drill.fen)]}
+        evaluation={evals.evals[positionKey(drill.fen)]}
         options={{ id: 'practice', allowDragging: true, onPieceDrop, onSquareClick, squareStyles, arrows }}
       />
 
@@ -141,7 +142,7 @@ export function PracticePanel({ drill, setDrill, rng }: PracticePanelProps) {
       <MoveNote
         className="note-below"
         label={lastMove ? moveLabel(line.length - 1, lastMove.san) : null}
-        note={lastMove ? NOTES.notes[moveKey(fenBefore, lastMove.uci)] : undefined}
+        note={lastMove ? notes.notes[moveKey(fenBefore, lastMove.uci)] : undefined}
       />
     </>
   )

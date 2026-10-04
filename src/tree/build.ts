@@ -33,6 +33,9 @@ function playSan(fen: string, san: string): { san: string; uci: string; fen: str
   return { san: m.san, uci: m.from + m.to + (m.promotion ?? ''), fen: chess.fen() }
 }
 
+/** What the builder needs from an opening (tests build castle-test fixtures that aren't real OPENINGS). */
+export type BuildOpening = Pick<OpeningConfig, 'name' | 'learner' | 'trunk'> & { id: string }
+
 /** Most-played reply among those scoring >= minScore for White; falls back to the most-played overall. Ties go to the first. */
 function pickLearnerMove(moves: ExplorerMove[], minScore: number): ExplorerMove {
   const qualified = moves.filter((m) => learnerScore(m) >= minScore)
@@ -41,7 +44,7 @@ function pickLearnerMove(moves: ExplorerMove[], minScore: number): ExplorerMove 
 }
 
 export async function buildBandTree(
-  opening: OpeningConfig,
+  opening: BuildOpening,
   band: BandConfig,
   client: ExplorerClient,
   params: TreeParams,
@@ -164,7 +167,7 @@ export async function buildBandTree(
 }
 
 export async function buildOpeningTree(
-  opening: OpeningConfig,
+  opening: BuildOpening,
   bands: BandConfig[],
   client: ExplorerClient,
   params: TreeParams,

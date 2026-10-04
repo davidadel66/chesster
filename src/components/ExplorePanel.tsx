@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { useOpeningData } from '../data/registry'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
 import { lineView } from './lineView'
@@ -30,6 +31,7 @@ interface ExplorePanelProps {
  * replays on mount: the parent's position, then Black's move, then White's reply (unless reduced motion).
  */
 export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
+  const { evals, notes } = useOpeningData()
   const node = band.nodes[nodeId]
   const moves = useMemo(() => lineMoves(tree, band, nodeId), [tree, band, nodeId])
   const last = moves.length - 1
@@ -88,7 +90,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
   }
 
   const openingName = node.opening ? `${node.opening.eco} ${node.opening.name}` : 'Unnamed line'
-  const view = lineView(moves, cursor)
+  const view = lineView(moves, cursor, evals, notes)
 
   return (
     <>

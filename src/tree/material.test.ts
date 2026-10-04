@@ -1,13 +1,19 @@
+/// <reference types="node" />
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
-import treeJson from '../data/italian.tree.json';
+import { AVAILABLE } from '../openings';
 import { PIECE_VALUES, materialDiff } from './material';
 import type { MaterialDiff, PieceType } from './material';
 import type { OpeningTree } from './types';
 
 // app-shell spec §4.5 (materialDiff) and §5.1 (`src/tree/material.test.ts`).
 
-const TREE = treeJson as OpeningTree;
+/** Every AVAILABLE opening's committed tree (multi-opening spec §5). `?? []` keeps the pure tests
+ * above runnable if AVAILABLE is missing; the data check below then fails. */
+const TREES: OpeningTree[] = (AVAILABLE ?? []).map(
+  (id) => JSON.parse(readFileSync(new URL(`../data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree,
+);
 
 // ---------------------------------------------------------------------------
 // Helpers (independent of the module under test)
@@ -204,10 +210,17 @@ describe('materialDiff: sides, order, kings, promotion', () => {
 // Every node of the real tree
 // ---------------------------------------------------------------------------
 
-describe('materialDiff over every node fen in italian.tree.json', () => {
-  const nodes = TREE.bands.flatMap((band) => Object.values(band.nodes).map((node) => ({ band: band.bandId, node })));
+describe('materialDiff over every node fen of every AVAILABLE opening tree', () => {
+  const nodes = TREES.flatMap((tree) =>
+    tree.bands.flatMap((b) => Object.values(b.nodes).map((node) => ({ band: `${tree.openingId}/${b.bandId}`, node }))),
+  );
 
-  it('data: there are nodes, and some of them are not level (so the check below bites)', () => {
+  it('data: every AVAILABLE tree is loaded, including italian', () => {
+    expect(TREES.map((t) => t.openingId)).toEqual([...AVAILABLE]);
+    expect(TREES.map((t) => t.openingId)).toContain('italian');
+  });
+
+  it('data: there are nodes, and some of them (across all openings combined) are not level (so the check below bites)', () => {
     expect(nodes.length).toBeGreaterThan(0);
     expect(nodes.filter(({ node }) => independentDiff(node.fen).score !== 0).length).toBeGreaterThan(0);
   });

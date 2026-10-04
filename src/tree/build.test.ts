@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { buildBandTree, buildOpeningTree } from './build';
 import { ITALIAN, BANDS, SPEEDS, DEFAULT_BAND, TREE_PARAMS } from '../openings';
-import type { BandConfig, OpeningConfig, TreeParams } from '../openings';
+import type { BandConfig, TreeParams } from '../openings';
 import type { BandTree, Evaluation, ExplorerClient, ExplorerMove, ExplorerPosition, Opening, PositionEvaluator, TreeNode } from './types';
 
 // ---------------------------------------------------------------------------
@@ -29,7 +29,7 @@ const BAND: BandConfig = { id: '1800plus', label: '1800+', ratings: [1800, 2000,
 const ROOT_FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
 
 /** Trunk reaching a position where Black can castle short (…Bc5 4.c3 Nf6 5.d3). */
-const CASTLE: OpeningConfig = {
+const CASTLE: Parameters<typeof buildBandTree>[0] = {
   id: 'castle-test',
   name: 'Castle Test',
   learner: 'white',
@@ -37,7 +37,7 @@ const CASTLE: OpeningConfig = {
 };
 
 /** Trunk reaching a position where Black's b2 pawn can capture-promote on a1 or c1. */
-const PROMO: OpeningConfig = {
+const PROMO: Parameters<typeof buildBandTree>[0] = {
   id: 'promo-test',
   name: 'Promo Test',
   learner: 'white',
@@ -150,7 +150,7 @@ const ids = (band: BandTree) => Object.keys(band.nodes).sort();
 
 describe('openings constants', () => {
   it('ITALIAN, BANDS, DEFAULT_BAND, SPEEDS and TREE_PARAMS match the spec', () => {
-    expect(ITALIAN).toEqual({ id: 'italian', name: 'Italian Game', learner: 'white', trunk: TRUNK });
+    expect(ITALIAN).toEqual({ id: 'italian', name: 'Italian Game', learner: 'white', trunk: TRUNK, blurb: expect.any(String) });
     expect(BANDS).toEqual([
       { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200] },
       { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600] },

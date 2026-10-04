@@ -7,17 +7,17 @@ import type { Mode } from './components/ModeToggle'
 import { PracticePanel } from './components/PracticePanel'
 import { TreeCanvas } from './components/TreeCanvas'
 import type { CanvasFocus } from './components/TreeCanvas'
-import { TREE } from './data/tree'
+import { useOpeningData } from './data/registry'
 import { mulberry32, startDrill } from './drill'
 import type { DrillState, Rng } from './drill'
 import { expandAll, expandPath } from './layout'
 import { DEFAULT_BAND } from './openings'
 import type { BandId } from './openings'
 import { formatLine } from './tree/format'
-import type { BandTree } from './tree/types'
+import type { BandTree, OpeningTree } from './tree/types'
 
-function bandOf(bandId: BandId): BandTree {
-  const band = TREE.bands.find((b) => b.bandId === bandId)
+function bandOf(tree: OpeningTree, bandId: BandId): BandTree {
+  const band = tree.bands.find((b) => b.bandId === bandId)
   if (!band) throw new Error(`Unknown band ${bandId}`)
   return band
 }
@@ -39,14 +39,15 @@ function isStrictDescendant(band: BandTree, nodeId: string, ancestorId: string):
 }
 
 export default function App() {
+  const { config, tree } = useOpeningData()
   const [bandId, setBandId] = useState<BandId>(DEFAULT_BAND)
   const [mode, setMode] = useState<Mode>('explore')
   const [selectedNodeId, setSelectedNodeId] = useState('root')
-  const [drill, setDrill] = useState<DrillState>(() => startDrill(TREE, bandOf(DEFAULT_BAND)))
+  const [drill, setDrill] = useState<DrillState>(() => startDrill(tree, bandOf(tree, DEFAULT_BAND)))
   const [rng] = useState<Rng>(createRng) // created once per mount; band/mode changes keep it
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['root']))
-  const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(bandOf(DEFAULT_BAND)), seq: 0 }))
-  const band = useMemo(() => bandOf(bandId), [bandId])
+  const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(bandOf(tree, DEFAULT_BAND)), seq: 0 }))
+  const band = useMemo(() => bandOf(tree, bandId), [tree, bandId])
 
   const focusOn = (ids: string[]) => setFocus((f) => ({ ids, seq: f.seq + 1 }))
 
@@ -56,10 +57,10 @@ export default function App() {
 
   const changeBand = (next: BandId) => {
     if (next === bandId) return
-    const nextBand = bandOf(next)
+    const nextBand = bandOf(tree, next)
     setBandId(next)
     setSelectedNodeId('root')
-    setDrill(startDrill(TREE, nextBand))
+    setDrill(startDrill(tree, nextBand))
     setExpanded(new Set(['root']))
     focusOn(rootAndChildren(nextBand))
   }
@@ -67,7 +68,7 @@ export default function App() {
   const changeMode = (next: Mode) => {
     if (next === mode) return
     setMode(next)
-    setDrill(startDrill(TREE, band))
+    setDrill(startDrill(tree, band))
     focusOn(rootAndChildren(band))
   }
 
@@ -126,10 +127,13 @@ export default function App() {
           <a href="#/" className="brand" data-testid="brand-link">
             Chess Tree
           </a>
-          <h1>Italian Game</h1>
-          <span className="app-trunk">{formatLine(TREE.trunkSan)}</span>
+          <a href="#/openings" className="nav-link" data-testid="nav-openings">
+            Openings
+          </a>
+          <h1>{config.name}</h1>
+          <span className="app-trunk">{formatLine(tree.trunkSan)}</span>
         </div>
-        <BandSwitcher bands={TREE.bands} active={bandId} onChange={changeBand} />
+        <BandSwitcher bands={tree.bands} active={bandId} onChange={changeBand} />
         <ModeToggle mode={mode} onChange={changeMode} />
       </header>
       <main className="app-body">
@@ -148,7 +152,7 @@ export default function App() {
         </aside>
         <section className="study">
           {mode === 'explore' ? (
-            <ExplorePanel key={`${bandId}:${selectedNodeId}`} tree={TREE} band={band} nodeId={selectedNodeId} />
+            <ExplorePanel key={`${bandId}:${selectedNodeId}`} tree={tree} band={band} nodeId={selectedNodeId} />
           ) : (
             <PracticePanel key={bandId} drill={drill} setDrill={updateDrill} rng={rng} />
           )}
