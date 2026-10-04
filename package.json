@@ -12,7 +12,8 @@
     "e2e": "playwright test",
     "build-tree": "tsx scripts/build-tree.ts",
     "build-evals": "tsx scripts/build-evals.ts",
-    "notes-todo": "tsx scripts/notes-todo.ts"
+    "notes-todo": "tsx scripts/notes-todo.ts",
+    "build-stats": "tsx scripts/build-stats.ts"
   },
   "dependencies": {
     "@xyflow/react": "^12.12.0",

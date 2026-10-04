@@ -35,3 +35,15 @@
 ## O1: `build.test.ts`'s CASTLE/PROMO fixtures are typed `Parameters<typeof buildBandTree>[0]` (test-writer edit, coordinator-approved)
 **Why:** They were annotated `OpeningConfig`, so §4.1's `id: OpeningId` and required `blurb` broke `tsc -b`; the spec's "builder widening keeps the fixtures valid" only holds once they use the builder's own parameter type.
 **Date:** 2026-10-03
+
+## O4: `build-stats -- <id>` merges into the existing stats file; entries for openings no longer AVAILABLE drop out
+**Why:** Rebuilding one opening shouldn't wipe the others; `openings` always ends up a subset of AVAILABLE. Naming an opening that isn't AVAILABLE (or has no tree) exits 1.
+**Date:** 2026-10-03
+
+## O4: `branches` and `topReplies` cap at 5 via `children.slice(0, 5)`; `branches[].children` is the root child's own children
+**Why:** §4.5's "≤5" at both levels; `TREE_PARAMS.maxChildren` is already 5, so the cap only guards hand-built bands. The stats file also exports `OpeningsStatsFile` (the §4.5 file type) for the gallery to import.
+**Date:** 2026-10-03
+
+## O4: first stats run (italian) — reach 6.0% / 5.6% / 3.3%, punishable 11/50, 17/65, 5/54
+**Why:** Record of the first numbers: the 3 start-position fetches were network calls, the roots were cache hits.
+**Date:** 2026-10-03
