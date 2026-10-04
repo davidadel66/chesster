@@ -1257,11 +1257,20 @@ test('fits one screen, Explore: no page scroll, info cells never scroll sideways
   await softly.poll(() => noteScrollViolations(page), { ...LAYOUT_POLL, message: `longest note (${target.note.length} chars) needs no scroll` }).toEqual([]);
   await softly.poll(() => oneScreenViolations(page, []), { ...LAYOUT_POLL, message: 'Explore fits one screen with the longest note' }).toEqual([]);
 
-  // A line of ≥ 13 moves: the current move is scrolled into view at the end, and again back at the start.
-  const deep = Object.keys(band.nodes).find((id) => lineMoves(TREE, band, id).length >= 13);
-  expect(deep, 'data: a default-band node with ≥ 13 line moves').toBeDefined();
+  // The default band's longest line (first on ties): line-moves must really overflow, so the checks
+  // below need the auto-scroll — the current move in view at the end, and again back at the start.
+  const deep = Object.keys(band.nodes).reduce((best, id) =>
+    lineMoves(TREE, band, id).length > lineMoves(TREE, band, best).length ? id : best,
+  );
+  expect(lineMoves(TREE, band, deep).length, 'data: the longest default-band line has ≥ 13 moves').toBeGreaterThanOrEqual(13);
   if (target.band.bandId !== DEFAULT_BAND) await switchBand(page, DEFAULT_BAND);
-  const n = await selectAfterExpandAll(page, band, deep!);
+  const n = await selectAfterExpandAll(page, band, deep);
+  const listOverflow = (): Promise<number> =>
+    page.getByTestId('line-moves').evaluate((el) => {
+      const e = el as unknown as LayoutEl;
+      return e.scrollHeight - e.clientHeight;
+    });
+  await expect.poll(listOverflow, { ...LAYOUT_POLL, message: `line-moves overflows with ${n} moves (scrollHeight > clientHeight + 1)` }).toBeGreaterThan(1);
   await softly.poll(() => currentMoveViolations(page), { ...LAYOUT_POLL, message: `last of ${n} line moves in view` }).toEqual([]);
   await page.getByTestId('step-start').click();
   await page.getByTestId('step-next').click();
