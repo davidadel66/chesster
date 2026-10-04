@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { RefObject } from 'react'
-
-export const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
+import { prefersReducedMotion } from '../motion'
 
 /**
  * True once the element has been at least 20% on screen (and stays true). Immediately true under reduced

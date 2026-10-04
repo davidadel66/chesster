@@ -187,3 +187,15 @@
 ## V5: new landing tokens and the removed CSS
 **Why:** These shadows get named tokens: `--shadow-chip-sm` (.08), `--shadow-branch` (.06), `--shadow-root` (.1), `--shadow-hot` (accent .16), plus `--hero-shadow`. The old landing CSS (`.landing-top`, `.landing-hero`, `.landing-demo`, `.features`, `--demo-board-size`) and `LandingDemo.tsx` are deleted. NotFound's bar is now `.simple-page-top`.
 **Date:** 2026-10-04
+
+## Review fix: a renderer that can't get a context falls back to 2D for that mount
+**Why:** The WebGL2 probe can pass while the renderer's own request fails, for example after a GPU loss or at the context limit. `new Stage(el)` now runs in a ref callback with cleanup (React 19). A `WebGLUnavailableError` switches that mount to the 2D fallback instead of reaching the ErrorBoundary, and a regression e2e test in `gallery.spec.ts` covers it.
+**Date:** 2026-10-04
+
+## Review fix: one source for square colours, reduced motion and move replay
+**Why:** `MiniBoard`'s `LIGHT`/`DARK` are now `var(--square-light)`/`var(--square-dark)`, and `AnimatedBoard` uses them too. The 3D stage keeps its documented copies in `colors.ts`. `src/motion.ts` `prefersReducedMotion()` replaces four copies (route, ExplorePanel, the gallery stage, the landing). The gallery stage, its wrapper and the landing tree replay moves with `replayUcis`/`playUci`. Dead code is gone: `StudyBoard`'s `size="demo"`, the `.gallery-nav` selectors and `--board-shadow`.
+**Date:** 2026-10-04
+
+## Review: the §03 PracticeDemo board stays 508px (coordinator-approved)
+**Why:** It fills the design's 520px board card (6px padding), where the spec's 400px left the card a third empty.
+**Date:** 2026-10-04

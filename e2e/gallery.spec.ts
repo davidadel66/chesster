@@ -712,3 +712,41 @@ test('review: in a short window the stats column scrolls from its top instead of
   expect(stats && eco, 'stats column and eco line have boxes').toBeTruthy();
   expect(eco!.y, 'the first line starts inside the column').toBeGreaterThanOrEqual(stats!.y);
 });
+
+// Review fix: WebGL2 is there (the probe gets a context), but the renderer's own context request fails —
+// e.g. a lost GPU or a context limit. That mount must fall back to 2D instead of reaching the ErrorBoundary.
+const RENDERER_CONTEXT_FAILS = `(() => {
+  const orig = HTMLCanvasElement.prototype.getContext;
+  let webglCalls = 0;
+  HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+    if (type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl') {
+      webglCalls += 1;
+      if (webglCalls > 1) return null; // only the first request (the app's WebGL2 probe) succeeds
+    }
+    return orig.call(this, type, ...rest);
+  };
+})();`;
+
+test('review: when the WebGL2 probe succeeds but the renderer gets no context, the stage falls back to 2D (no load-error)', async ({ page }) => {
+  await page.addInitScript({ content: RENDERER_CONTEXT_FAILS });
+  await page.goto('/#/openings');
+  const stage = stageEl(page);
+  const o = LIST[0];
+
+  await expect(stage).toBeVisible();
+  await expect(stage).toHaveAttribute('data-fallback', 'true');
+  await expect(stage).toHaveAttribute('data-opening-id', o.id);
+  await expect(stage).toHaveAttribute('data-phase', 'done');
+  await expect(stage.locator('.mini-board'), 'a MiniBoard of the trunk end').toHaveCount(1);
+  await expect(page.locator('canvas'), 'no WebGL canvas left behind').toHaveCount(0);
+  await expect(page.getByTestId('load-error')).toHaveCount(0);
+  await expectReplies(page, o, DEFAULT_BAND);
+  await expect(page.getByTestId('gallery-replies')).toBeVisible();
+
+  // The next opening falls back the same way; the gallery stays usable.
+  await page.keyboard.press('ArrowRight');
+  await expect(stage).toHaveAttribute('data-opening-id', LIST[1].id);
+  await expect(stage).toHaveAttribute('data-fallback', 'true');
+  await expect(page.getByTestId('load-error')).toHaveCount(0);
+  await expect(page.getByTestId('gallery-title')).toHaveText(LIST[1].name);
+});

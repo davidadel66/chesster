@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOpeningData } from '../data/registry'
+import { prefersReducedMotion } from '../motion'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
 import { isMainLine, lineView, nodeAtPly, openingNameAt } from './lineView'
@@ -19,7 +20,6 @@ function replayStart(node: TreeNode, lineLength: number): number | null {
   return lineLength - 1 - (node.learnerMove ? 2 : 1)
 }
 
-const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 interface ExplorePanelProps {
   tree: OpeningTree

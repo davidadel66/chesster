@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
+import { prefersReducedMotion } from './motion'
 
 export type Route = { name: 'landing' } | { name: 'openings' } | { name: 'learn'; openingId: string }
 
@@ -58,7 +59,7 @@ function onHashChange(): void {
     window.scrollTo(0, 0) // a new page starts at the top
   }
   // Read per event: the preference can change while the page is open.
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const reduced = prefersReducedMotion()
   if (typeof document.startViewTransition === 'function' && !reduced) {
     // flushSync: the new DOM must be committed before the callback returns, or the transition snapshots the old page.
     document.startViewTransition(() => {

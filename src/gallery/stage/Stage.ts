@@ -21,7 +21,7 @@ import {
 } from 'three'
 import type { BufferGeometry, Material, Object3D, Texture } from 'three'
 import { Chess } from 'chess.js'
-import { formatPercent, moveLabel } from '../../tree/format'
+import { formatPercent, moveLabel, playUci } from '../../tree/format'
 import { cardTexture, CARD_FONT, loadPieceImages } from './cards'
 import type { CardSpec } from './cards'
 import * as C from './colors'
@@ -289,7 +289,7 @@ export class Stage {
 
     // The trunk: each ply slides (knights hop higher); a capture shrinks away; castling moves the rook too.
     input.trunk.forEach((uci, i) => {
-      const move = chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+      const move = playUci(chess, uci)
       const start = tl.moveStarts[i]
       const slide = (from: string, to: string, hop: number) => {
         const g = onSquare.get(from)

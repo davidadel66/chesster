@@ -1,9 +1,9 @@
 import { memo } from 'react'
 import { defaultPieces } from 'react-chessboard'
 
-/** The app's wood square colours (also the gallery's AnimatedBoard). */
-export const LIGHT = '#f0d9b5'
-export const DARK = '#b58863'
+/** The wood square colours: the `--square-light` / `--square-dark` tokens (also used by AnimatedBoard). */
+export const LIGHT = 'var(--square-light)'
+export const DARK = 'var(--square-dark)'
 
 const FILES = 'abcdefgh'
 

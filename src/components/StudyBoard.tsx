@@ -10,7 +10,6 @@ interface StudyBoardProps {
   fen: string
   evaluation: Evaluation | undefined
   options: BoardOptions
-  size?: 'study' | 'demo' // 'demo' sizes the board from --demo-board-size (landing page)
 }
 
 // Coordinates per design-v2 inventory §1.8: 600 11px, 3–4px insets (react-chessboard merges these over its defaults).
@@ -30,9 +29,9 @@ export function Board({ fen, options, children }: { fen: string; options: BoardO
 }
 
 /** The eval bar plus the big board. */
-export function StudyBoard({ fen, evaluation, options, size = 'study' }: StudyBoardProps) {
+export function StudyBoard({ fen, evaluation, options }: StudyBoardProps) {
   return (
-    <div className={size === 'demo' ? 'board-area board-area--demo' : 'board-area'}>
+    <div className="board-area">
       <EvalBar evaluation={evaluation} />
       <Board fen={fen} options={options} />
     </div>

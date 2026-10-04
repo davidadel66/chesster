@@ -4,7 +4,7 @@ import { AnimatedBoard } from '../gallery/AnimatedBoard'
 import { DEFAULT_BAND } from '../openings'
 import type { OpeningConfig } from '../openings'
 import { lineMoves } from '../tree/format'
-import { prefersReducedMotion } from './useInView'
+import { prefersReducedMotion } from '../motion'
 
 export const DEMO_PLY_MS = 950
 const DEMO_BOARD_PX = 508

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { AnimatedBoard } from '../gallery/AnimatedBoard'
 import type { OpeningConfig } from '../openings'
 import { moveLabel, sanLine } from '../tree/format'
-import { prefersReducedMotion } from './useInView'
+import { prefersReducedMotion } from '../motion'
 
 export const HERO_PLY_MS = 950
 export const HERO_HOLD_MS = 2500

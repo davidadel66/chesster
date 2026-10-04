@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import { Chess } from 'chess.js'
+import { Chess, DEFAULT_POSITION } from 'chess.js'
 import { MiniBoard } from '../components/MiniBoard'
 import type { OpeningConfig } from '../openings'
-import { formatLine, formatPercent, moveLabel, sanLine } from '../tree/format'
+import { formatLine, formatPercent, moveLabel, replayUcis, sanLine } from '../tree/format'
 import type { Branch } from '../tree/stats'
 import { layoutLandingTree } from './treeLayout'
 import type { LandingTreeNode } from './treeLayout'
@@ -25,9 +25,7 @@ export function BranchTree({ config, branches }: { config: OpeningConfig; branch
   const n = config.trunk.length
   const trunkSan = useMemo(() => sanLine(config.trunk), [config.trunk])
   const boards = useMemo(() => {
-    const chess = new Chess()
-    for (const uci of config.trunk) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
-    const rootFen = chess.fen()
+    const rootFen = replayUcis(config.trunk).at(-1)?.fen ?? DEFAULT_POSITION
     const replies = branches.map((b) => {
       const after = new Chess(rootFen)
       const m = after.move(b.san)
