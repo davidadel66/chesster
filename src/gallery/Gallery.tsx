@@ -58,38 +58,40 @@ export default function Gallery() {
 
   return (
     <main className="gallery" data-testid="gallery" data-index={index} data-count={count} ref={mainRef}>
-      <header className="app-header">
-        <div className="app-title">
+      <header className="app-header app-header--gallery">
+        <div className="header-start">
           <a href="#/" className="brand" data-testid="brand-link">
-            Chess Tree
+            Chess <em>Tree</em>
           </a>
           <span className="gallery-label">Openings</span>
         </div>
         <BandSwitcher bands={BAND_OPTIONS} active={band} onChange={setBand} />
-        <div className="g-dots" aria-hidden="true">
-          {LIST.map((o, i) => (
-            <span key={o.id} className={i === index ? 'g-dot is-active' : 'g-dot'} />
-          ))}
-        </div>
-        <div className="g-nav">
-          <button
-            type="button"
-            data-testid="gallery-prev"
-            aria-label="Previous opening"
-            disabled={index === 0}
-            onClick={() => setIndex((i) => clampIndex(i - 1, count))}
-          >
-            ←
-          </button>
-          <button
-            type="button"
-            data-testid="gallery-next"
-            aria-label="Next opening"
-            disabled={index >= count - 1}
-            onClick={() => setIndex((i) => clampIndex(i + 1, count))}
-          >
-            →
-          </button>
+        <div className="header-end">
+          <div className="g-dots" aria-hidden="true">
+            {LIST.map((o, i) => (
+              <span key={o.id} className={i === index ? 'g-dot is-active' : 'g-dot'} />
+            ))}
+          </div>
+          <div className="g-nav">
+            <button
+              type="button"
+              data-testid="gallery-prev"
+              aria-label="Previous opening"
+              disabled={index === 0}
+              onClick={() => setIndex((i) => clampIndex(i - 1, count))}
+            >
+              ←
+            </button>
+            <button
+              type="button"
+              data-testid="gallery-next"
+              aria-label="Next opening"
+              disabled={index >= count - 1}
+              onClick={() => setIndex((i) => clampIndex(i + 1, count))}
+            >
+              →
+            </button>
+          </div>
         </div>
       </header>
       {config && bandStats ? (

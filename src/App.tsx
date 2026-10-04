@@ -123,18 +123,22 @@ export default function App() {
   return (
     <div className="app">
       <header className="app-header">
-        <div className="app-title">
+        <nav className="header-start">
           <a href="#/" className="brand" data-testid="brand-link">
-            Chess Tree
+            Chess <em>Tree</em>
           </a>
           <a href="#/openings" className="nav-link" data-testid="nav-openings">
             Openings
           </a>
+        </nav>
+        <div className="header-centre">
           <h1>{config.name}</h1>
           <span className="app-trunk">{formatLine(tree.trunkSan)}</span>
         </div>
-        <BandSwitcher bands={tree.bands} active={bandId} onChange={changeBand} />
-        <ModeToggle mode={mode} onChange={changeMode} />
+        <div className="header-end">
+          <BandSwitcher bands={tree.bands} active={bandId} onChange={changeBand} />
+          <ModeToggle mode={mode} onChange={changeMode} />
+        </div>
       </header>
       <main className="app-body">
         <aside className="tree-panel">

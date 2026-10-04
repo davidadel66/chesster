@@ -13,7 +13,7 @@ import { MoveNote } from './MoveNote'
 import { MoveRows } from './MoveRows'
 import { StudyBoard } from './StudyBoard'
 
-const SELECTED: CSSProperties = { background: 'rgba(20,85,30,0.5)' }
+const SELECTED: CSSProperties = { background: 'var(--select)' }
 const HINT_COLOR = 'rgba(37,99,235,0.8)'
 
 interface PracticePanelProps {

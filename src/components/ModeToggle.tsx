@@ -7,7 +7,7 @@ interface ModeToggleProps {
 
 export function ModeToggle({ mode, onChange }: ModeToggleProps) {
   return (
-    <div className="button-group" role="group" aria-label="Mode">
+    <div className="button-group button-group--mode" role="group" aria-label="Mode">
       <button type="button" data-testid="mode-explore" aria-pressed={mode === 'explore'} onClick={() => onChange('explore')}>
         Explore
       </button>

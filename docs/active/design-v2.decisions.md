@@ -1,0 +1,49 @@
+# Decisions: design-v2
+
+## V1: extra `:root` tokens for the other inventory colours
+**Why:** §8.13 asks for a named token per inventory colour. Added: `--border-strong` (#b5ada2), `--dot-inactive`, `--grid-dot`, `--link-hover`, `--success-bg`, `--success-border`, `--square-light`, `--square-dark`, `--frame-wood`, `--frame-wood-edge`, `--nav-bg`, `--nav-border`, plus the shadows `--shadow-card` (.05), `--shadow-node` (.07), `--shadow-segment` and `--shadow-cta`. Later stages add shadow tokens as they use them.
+**Date:** 2026-10-04
+
+## V1: `--board-shadow` stays as an ink colour until V4; `--shadow-board` is the main-board shadow
+**Why:** The CSS-3D gallery uses `--board-shadow` as a colour inside its own two box-shadows. Keeping it (as `rgba(28,25,23,.22)`) avoids touching code that V4 deletes. `--shadow-board` is §8.13's full shadow on `.board-wrapper`.
+**Date:** 2026-10-04
+
+## V1: `route.ts` initialises `current` lazily, and compares each hashchange with the newest route
+**Why:** `route.test.ts` imports the module under Node, where `location` doesn't exist, so `getRoute()` reads the hash the first time it's called. A `latest` route is set as soon as a hashchange arrives, so a quick A → B → A still ends on A while B's transition is pending. An alias change (`#/italian` ↔ `#/learn/italian`) is the same page, so it gets no transition and no scroll.
+**Date:** 2026-10-04
+
+## V1: the study header keeps the trunk beside the h1; the band and mode controls sit together on the right
+**Why:** V1 restyles the header without the dropdown. `loads` and `24b` still assert the trunk, and V2 drops it along with those assertions. Until V2 adds the band chip, the segmented band control sits next to Explore/Practice.
+**Date:** 2026-10-04
+
+## V1: the gallery header is the same 3-column grid; the dots use `--edge`
+**Why:** The dots and arrows are wrapped in `.header-end`, so the band control is centred as in inventory §1.9. Inactive dots use `--edge` (3:1 on the page) rather than the design's `#d6cfc3`. The arrows mark the ends only by the `--border-strong` glyph colour, as the design does.
+**Date:** 2026-10-04
+
+## V1: the selected and on-path tree states draw a border on `.position-node`, not an outline on React Flow's wrapper
+**Why:** §4.1 lifts `.position-node` on hover, and an outline on the wrapper would stay behind as the card moved. This takes §4.2's border style early: 2px `--accent` when selected, `--accent` at 40% (via `color-mix`) on the path.
+**Date:** 2026-10-04
+
+## V1: the note card keeps 10px 16px padding and a 1.45 line height
+**Why:** The design's 16px 20px padding and 1.55 line height overflow the 100px note row with Inter, and `fits one screen, Explore` needs the longest note unscrolled. V2 re-sizes the note to 648px wide anyway.
+**Date:** 2026-10-04
+
+## V1: board overlays use the tokens through inline `var()`
+**Why:** react-chessboard's `squareStyles` are inline CSS, so `lineView` uses `var(--last-move)` and Practice uses `var(--select)` for its selection. The hint arrow keeps a literal until V3 replaces it with the ring, because react-chessboard draws arrows as SVG attributes, where `var()` doesn't resolve.
+**Date:** 2026-10-04
+
+## V1: `.board-wrapper` clips to radius 4
+**Why:** Inventory §1.8 rounds the main boards. `overflow: hidden` is safe for dragging, because react-chessboard's DragOverlay is `position: fixed` and nothing between it and the wrapper sets a transform.
+**Date:** 2026-10-04
+
+## V1: one grouped serif rule with `font-synthesis-weight: none`; the gallery title is 56px until V4
+**Why:** Instrument Serif ships weight 400 only, so every serif element sets 400 and forbids a faux bold. The design's 64px title assumes the 480px panel that V4 builds, and today's panel is 380px.
+**Date:** 2026-10-04
+
+## V1: the focus ring also matches `[role^='menuitem']`
+**Why:** V2's band menu uses `role="menuitemradio"`, which `[role=menuitem]` wouldn't match.
+**Date:** 2026-10-04
+
+## V1: fonts load in `main.tsx`, for every route
+**Why:** The landing, the study app and the gallery all use both families. Import order is fonts, then React Flow's CSS, then `App.css` (imported by `App`).
+**Date:** 2026-10-04

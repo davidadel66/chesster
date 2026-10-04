@@ -22,7 +22,7 @@ export function Landing() {
     <div className="landing" data-testid="landing">
       <header className="landing-top">
         <span className="brand" data-testid="brand">
-          Chess Tree
+          Chess <em>Tree</em>
         </span>
         <a href="#/italian" className="btn-primary" data-testid="nav-start">
           Start learning

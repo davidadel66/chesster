@@ -4,7 +4,8 @@ import { moveKey, positionKey } from '../tree/annotations'
 import { moveLabel } from '../tree/format'
 import type { EvalTable, Evaluation, NoteTable } from '../tree/types'
 
-const HIGHLIGHT: CSSProperties = { background: 'rgba(255,255,0,0.4)' }
+/** The last move's from/to squares (`--last-move` in App.css). */
+const HIGHLIGHT: CSSProperties = { background: 'var(--last-move)' }
 
 export interface LineView {
   fen: string

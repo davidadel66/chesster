@@ -71,7 +71,7 @@ function TreeCanvasInner({
     <div className="tree-canvas">
       <TreeActionsContext.Provider value={actions}>
         <ReactFlow
-          colorMode="dark"
+          colorMode="light"
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}
@@ -92,7 +92,7 @@ function TreeCanvasInner({
               </button>
             </div>
           </Panel>
-          <Background />
+          <Background gap={16} />
           <Controls />
         </ReactFlow>
       </TreeActionsContext.Provider>

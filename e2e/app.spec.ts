@@ -961,9 +961,8 @@ test('navigation: cta-start opens #/italian, back returns to the landing, brand-
 
 
 // ---------------------------------------------------------------------------------------------
-// app-shell dark theme (docs/active/app-shell.spec.md §4.2, §5.2 test 18)
-// Test 18 is split in two so stage A2 can gate on the study half; the landing half needs the
-// feature cards from stage A4.
+// design-v2 light theme (docs/active/design-v2.spec.md §4.1, §6 test 18 → light theme, §8.16 thresholds)
+// Split in two: the study half gates V1; the landing half is rebuilt in V5 and stays fixme until then.
 // ---------------------------------------------------------------------------------------------
 
 type Rgba = { r: number; g: number; b: number; a: number };
@@ -990,30 +989,33 @@ function relativeLuminance({ r, g, b }: Rgba): number {
   return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 }
 
+/** Exclusive luminance bounds: `min` < luminance < `max`; either may be omitted. */
+type LuminanceBounds = { min?: number; max?: number };
+
 type ColourCheck =
-  | { label: string; locator: Locator; background: { maxLuminance: number } }
-  | { label: string; locator: Locator; text: { minLuminance: number } };
+  | { label: string; locator: Locator; background: LuminanceBounds }
+  | { label: string; locator: Locator; text: LuminanceBounds };
+
+type ComputedStyleGlobals = { getComputedStyle(e: unknown): { getPropertyValue(name: string): string } };
 
 /** Every check that fails, as a readable line; `[]` when all pass. Backgrounds must also be opaque (alpha 1). */
 async function colourViolations(checks: ColourCheck[]): Promise<string[]> {
   const out: string[] = [];
   for (const c of checks) {
-    const prop = 'background' in c ? 'background-color' : 'color';
+    const isBackground = 'background' in c;
+    const prop = isBackground ? 'background-color' : 'color';
     const css = await c.locator.evaluate((el, p) => {
       // tsconfig.tools.json has no DOM lib: reach the browser's getComputedStyle through globalThis.
-      const g = globalThis as unknown as { getComputedStyle(e: unknown): { getPropertyValue(name: string): string } };
+      const g = globalThis as unknown as ComputedStyleGlobals;
       return g.getComputedStyle(el).getPropertyValue(p);
     }, prop);
     const rgba = parseRgba(css);
     const lum = relativeLuminance(rgba);
-    if ('background' in c) {
-      if (rgba.a !== 1) out.push(`${c.label} background ${css}: alpha ${rgba.a}, want 1`);
-      if (!(lum < c.background.maxLuminance)) {
-        out.push(`${c.label} background ${css}: luminance ${lum.toFixed(3)}, want < ${c.background.maxLuminance}`);
-      }
-    } else if (!(lum > c.text.minLuminance)) {
-      out.push(`${c.label} color ${css}: luminance ${lum.toFixed(3)}, want > ${c.text.minLuminance}`);
-    }
+    const bounds = isBackground ? c.background : c.text;
+    const what = `${c.label} ${isBackground ? 'background' : 'color'} ${css}`;
+    if (isBackground && rgba.a !== 1) out.push(`${what}: alpha ${rgba.a}, want 1`);
+    if (bounds.min !== undefined && !(lum > bounds.min)) out.push(`${what}: luminance ${lum.toFixed(3)}, want > ${bounds.min}`);
+    if (bounds.max !== undefined && !(lum < bounds.max)) out.push(`${what}: luminance ${lum.toFixed(3)}, want < ${bounds.max}`);
   }
   return out;
 }
@@ -1021,53 +1023,202 @@ async function colourViolations(checks: ColourCheck[]): Promise<string[]> {
 async function expectColours(checks: ColourCheck[]): Promise<void> {
   for (const c of checks) await expect(c.locator, `${c.label} is visible`).toBeVisible();
   // Polled so a short CSS colour transition can settle; the failure message lists every offender.
-  await expect.poll(() => colourViolations(checks), { message: 'dark-theme colour checks (§4.2)' }).toEqual([]);
+  await expect.poll(() => colourViolations(checks), { message: 'light-theme colour checks (design-v2 §4.1, §8.16)' }).toEqual([]);
 }
 
-test('dark theme: landing — opaque near-black body and feature cards', async ({ page }) => {
+/** §8.16: light surfaces are opaque with luminance > 0.85; text has luminance < 0.2. */
+const LIGHT_BG: LuminanceBounds = { min: 0.85 };
+const DARK_TEXT: LuminanceBounds = { max: 0.2 };
+
+/** design-v2 §4.1 / inventory §1.9: every header is 64px tall. */
+const HEADER_H = 64;
+
+const studyH1 = (page: Page) => page.locator('.app-header h1');
+
+// enabled in V5 (the landing is rebuilt in stage V5; the old feature cards are gone).
+test.fixme('light theme: landing — light opaque page and opening cards, dark text', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('landing')).toBeVisible();
+  const card = page.getByTestId('opening-card').first();
+  await card.scrollIntoViewIfNeeded();
 
   await expectColours([
-    { label: 'body', locator: page.locator('body'), background: { maxLuminance: 0.05 } },
-    { label: 'first feature card', locator: page.getByTestId('feature').first(), background: { maxLuminance: 0.1 } },
+    { label: 'body', locator: page.locator('body'), background: LIGHT_BG },
+    { label: 'first opening-card', locator: card, background: LIGHT_BG },
+    { label: 'body', locator: page.locator('body'), text: DARK_TEXT },
+    { label: 'landing-title', locator: page.getByTestId('landing-title'), text: DARK_TEXT },
   ]);
 });
 
-test('dark theme: study — dark opaque surfaces, light text, React Flow in dark mode', async ({ page }) => {
+test('light theme: study — light opaque surfaces, dark text, React Flow in light mode, 64px header, white material chip in dark ink', async ({ page }) => {
   const band = bandOf(DEFAULT_BAND);
   const id = band.nodes.root.children[0];
   const moves = lineMoves(TREE, band, id);
-  await page.goto('/#/italian');
+  await page.goto('/#/learn/italian');
+  await expect(studyH1(page)).toHaveText('Italian Game');
 
-  // Select a node so the move note and step row are showing.
+  // Select a node so the move note is showing.
   await treeNode(page, id).click();
   const items = page.getByTestId('line-move');
   await expect(items).toHaveCount(moves.length);
   await expect(items.last()).toHaveAttribute('aria-current', 'step');
-  // One step back so step-next is enabled: its colour is then the ordinary button text colour.
-  await page.getByTestId('step-prev').click();
-  await expect(page.getByTestId('step-next')).toBeEnabled();
 
   const flow = page.locator('.react-flow');
-  // Soft, so a failure here still lets the colour checks below report.
-  await expect.soft(flow, '.react-flow has class dark (colorMode="dark")').toHaveClass(/(^|\s)dark(\s|$)/);
+  // Soft, so a failure here still lets the checks below report.
+  await expect.soft(flow, '.react-flow has class light (colorMode="light")').toHaveClass(/(^|\s)light(\s|$)/);
+  await expect.soft(flow, '.react-flow is not in dark mode').not.toHaveClass(/(^|\s)dark(\s|$)/);
 
-  await expectColours([
-    // Backgrounds: alpha 1 and luminance < 0.1.
-    { label: 'body', locator: page.locator('body'), background: { maxLuminance: 0.1 } },
-    { label: '.app-header', locator: page.locator('.app-header'), background: { maxLuminance: 0.1 } },
-    { label: '.tree-panel', locator: page.locator('.tree-panel'), background: { maxLuminance: 0.1 } },
-    { label: '.react-flow', locator: flow, background: { maxLuminance: 0.1 } },
-    { label: 'first tree-node', locator: page.getByTestId('tree-node').first(), background: { maxLuminance: 0.1 } },
-    { label: '.move-note', locator: page.locator('.move-note'), background: { maxLuminance: 0.1 } },
-    { label: 'step-next button', locator: page.getByTestId('step-next'), background: { maxLuminance: 0.1 } },
-    // Text: luminance > 0.5.
-    { label: 'body', locator: page.locator('body'), text: { minLuminance: 0.5 } },
-    { label: 'h1', locator: page.locator('h1'), text: { minLuminance: 0.5 } },
-    { label: 'move-note-text', locator: noteText(page), text: { minLuminance: 0.5 } },
-    { label: 'step-next button', locator: page.getByTestId('step-next'), text: { minLuminance: 0.5 } },
-  ]);
+  // Header: 64px (±1) per design-v2 §4.1 --header-h / inventory §1.9.
+  const header = await page.locator('.app-header').boundingBox();
+  expect(header, '.app-header has a box').not.toBeNull();
+  softly(header!.height, `.app-header height ${header!.height}, want ${HEADER_H} ±1`).toBeGreaterThanOrEqual(HEADER_H - 1);
+  softly(header!.height, `.app-header height ${header!.height}, want ${HEADER_H} ±1`).toBeLessThanOrEqual(HEADER_H + 1);
+
+  const checks: ColourCheck[] = [
+    // Backgrounds: alpha 1 and luminance > 0.85.
+    { label: 'body', locator: page.locator('body'), background: LIGHT_BG },
+    { label: '.app-header', locator: page.locator('.app-header'), background: LIGHT_BG },
+    { label: '.tree-panel', locator: page.locator('.tree-panel'), background: LIGHT_BG },
+    { label: '.moves-panel', locator: page.locator('.moves-panel'), background: LIGHT_BG },
+    // Text: luminance < 0.2.
+    { label: 'body', locator: page.locator('body'), text: DARK_TEXT },
+    { label: 'h1', locator: studyH1(page), text: DARK_TEXT },
+    { label: 'move-note-text', locator: noteText(page), text: DARK_TEXT },
+  ];
+
+  // §4.1 contrast: a white material chip (White ahead) uses --eval-black text. The data decides whether
+  // one is on screen at load: any root child that isn't level with White ahead carries one.
+  const whiteAhead = band.nodes.root.children.find((c) => materialOf(band.nodes[c].fen).score > 0);
+  if (whiteAhead !== undefined) {
+    const chip = treeNode(page, whiteAhead).locator('[data-testid="node-material"][data-side="white"]');
+    await expect(chip, `node ${whiteAhead} carries a white node-material chip`).toHaveCount(1);
+    checks.push({ label: `white node-material chip on ${whiteAhead}`, locator: chip, text: DARK_TEXT });
+  }
+
+  await expectColours(checks);
+});
+
+// ---------------------------------------------------------------------------------------------
+// design-v2 fonts, route view transitions, focus ring (design-v2.spec.md §3, §4.1, §6 "New")
+// ---------------------------------------------------------------------------------------------
+
+// e2e is typechecked without the DOM lib: page-side probes see the browser through these shapes.
+interface FontFaceProbe {
+  family: string;
+  status: string;
+}
+interface FontsProbeGlobals {
+  document: { fonts: { ready: Promise<unknown>; check(font: string): boolean } & Iterable<FontFaceProbe> };
+}
+interface ViewTransitionProbeGlobals {
+  __vtCalls: number;
+  document: { startViewTransition?: (...args: unknown[]) => unknown };
+}
+interface FocusProbeGlobals {
+  document: { activeElement: unknown };
+}
+
+const fontFamilyOf = (locator: Locator): Promise<string> =>
+  locator.evaluate((el) => (globalThis as unknown as ComputedStyleGlobals).getComputedStyle(el).getPropertyValue('font-family'));
+
+/** A computed font-family list whose first family is `name` (quoted or not). */
+const firstFamily = (name: string): RegExp => new RegExp(`^\\s*(["']?)${name}\\1\\s*(,|$)`);
+
+test('fonts: body is Inter Variable, the study header opening name is Instrument Serif, and Inter is loaded', async ({ page }) => {
+  await page.goto('/#/learn/italian');
+  const h1 = studyH1(page);
+  await expect(h1).toHaveText('Italian Game');
+
+  softly(await fontFamilyOf(page.locator('body')), 'body font-family starts with "Inter Variable"').toMatch(firstFamily('Inter Variable'));
+  softly(await fontFamilyOf(h1), 'study header h1 font-family starts with "Instrument Serif"').toMatch(firstFamily('Instrument Serif'));
+
+  // After document.fonts.ready, Inter renders without a swap…
+  await expect
+    .poll(
+      () =>
+        page.evaluate(async () => {
+          const { document } = globalThis as unknown as FontsProbeGlobals;
+          await document.fonts.ready;
+          return document.fonts.check('16px "Inter Variable"');
+        }),
+      { message: 'document.fonts.check(\'16px "Inter Variable"\') after document.fonts.ready' },
+    )
+    .toBe(true);
+  // …and that is because an "Inter Variable" face is registered and loaded (check() is also true for a family
+  // with no faces at all, so this is what makes the test able to fail).
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const { document } = globalThis as unknown as FontsProbeGlobals;
+          return Array.from(document.fonts).some(
+            (f) => f.family.replace(/^["']|["']$/g, '') === 'Inter Variable' && f.status === 'loaded',
+          );
+        }),
+      { message: 'a loaded FontFace with family "Inter Variable" is in document.fonts' },
+    )
+    .toBe(true);
+});
+
+test('route view transition: a link click runs one startViewTransition; under reduced motion it runs none', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/#/learn/italian');
+  await expect(studyH1(page)).toHaveText('Italian Game');
+
+  // Count calls by wrapping document.startViewTransition (Chromium 111+ has it; §3).
+  const installed = await page.evaluate(() => {
+    const g = globalThis as unknown as ViewTransitionProbeGlobals;
+    const original = g.document.startViewTransition;
+    if (typeof original !== 'function') return false;
+    g.__vtCalls = 0;
+    g.document.startViewTransition = (...args: unknown[]) => {
+      g.__vtCalls += 1;
+      return original.apply(g.document, args);
+    };
+    return true;
+  });
+  expect(installed, 'document.startViewTransition exists in Chromium').toBe(true);
+  const vtCalls = (): Promise<number> => page.evaluate(() => (globalThis as unknown as ViewTransitionProbeGlobals).__vtCalls);
+  expect(await vtCalls(), 'no view transition before any navigation').toBe(0);
+
+  // Reduced motion off: the header's Openings link → exactly one view transition, and the gallery shows.
+  await page.getByTestId('nav-openings').click();
+  await expect.poll(() => hashOf(page)).toBe('#/openings');
+  await expect(page.getByTestId('gallery')).toBeVisible();
+  await expect.poll(vtCalls, { message: 'startViewTransition calls after nav-openings' }).toBe(1);
+
+  // Reduced motion on: the gallery's brand link → the landing, with no further view transition.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.getByTestId('brand-link').click();
+  await expect(page.getByTestId('landing')).toBeVisible();
+  expect(await vtCalls(), 'startViewTransition calls after brand-link under reduced motion').toBe(1);
+});
+
+test('focus ring: Tab to brand-link shows a 2px solid rgb(37, 99, 235) outline, offset 2px', async ({ page }) => {
+  await page.goto('/#/learn/italian');
+  await expect(studyH1(page)).toHaveText('Italian Game');
+
+  const brand = page.getByTestId('brand-link');
+  const isFocused = (): Promise<boolean> =>
+    brand.evaluate((el) => (globalThis as unknown as FocusProbeGlobals).document.activeElement === el);
+  for (let i = 0; i < 40 && !(await isFocused()); i++) await page.keyboard.press('Tab');
+  await expect(brand, 'Tab reaches brand-link').toBeFocused();
+
+  const outline = await brand.evaluate((el) => {
+    const s = (globalThis as unknown as ComputedStyleGlobals).getComputedStyle(el);
+    return {
+      color: s.getPropertyValue('outline-color'),
+      width: s.getPropertyValue('outline-width'),
+      style: s.getPropertyValue('outline-style'),
+      offset: s.getPropertyValue('outline-offset'),
+    };
+  });
+  expect(outline, ':focus-visible outline on brand-link (§4.1 Focus)').toEqual({
+    color: 'rgb(37, 99, 235)',
+    width: '2px',
+    style: 'solid',
+    offset: '2px',
+  });
 });
 
 // ---------------------------------------------------------------------------------------------

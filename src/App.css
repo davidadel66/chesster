@@ -1,28 +1,64 @@
-/* ---- Tokens (always dark) ---- */
+/* ---- Tokens (light; design-v2 inventory §1.1–§1.3) ---- */
 
 :root {
-  color-scheme: dark;
-  --bg: #0b1120;
-  --surface: #111a2e;
-  --surface-2: #1a2540;
-  --hover: #22304f;
-  --border: #2c3a5a;
-  --text: #e2e8f0;
-  --muted: #94a3b8;
-  --accent: #2563eb;
-  --accent-strong: #60a5fa;
-  --success: #4ade80;
-  --danger: #f87171;
-  --edge: #64748b;
-  --eval-white: #f8fafc;
-  --eval-black: #020617;
-  --on-accent: #ffffff;
-  --board-shadow: rgba(0, 0, 0, 0.55);
-  --header-h: 56px;
+  color-scheme: light;
+
+  /* Palette */
+  --bg: #faf8f5;
+  --surface: #fff;
+  --surface-2: #f4f1ec;
+  --hover: #ece7df;
+  --border: #e5dfd5;
+  --border-strong: #b5ada2; /* W/D/L draw, dashed "+N" chip, disabled arrow glyph, White swatch */
+  --dot-inactive: #d6cfc3; /* the design's inactive gallery dot; dots use --edge instead (3:1 contrast) */
+  --grid-dot: #ddd6cb; /* tree canvas dot grid */
+  --text: #1c1917;
+  --muted: #6b645b;
+  --accent: #1d4ed8;
+  --accent-strong: #2563eb; /* focus ring */
+  --link-hover: #1e40af;
+  --success: #166534;
+  --success-bg: #ecf4ee; /* "Main line" badge */
+  --success-border: #bbd7c3; /* success chip */
+  --danger: #b91c1c;
+  --edge: #8a8174;
+  --eval-white: #fff;
+  --eval-black: #1c1917;
+  --on-accent: #fff;
+  --square-light: #f0d9b5;
+  --square-dark: #b58863;
+  --frame-wood: #a07650; /* landing hero board frame */
+  --frame-wood-edge: #8a6240;
+  --nav-bg: rgba(250, 248, 245, 0.78); /* landing sticky nav */
+  --nav-border: rgba(229, 223, 213, 0.7);
+
+  /* Board overlays */
+  --last-move: rgba(155, 199, 0, 0.42);
+  --select: rgba(29, 78, 216, 0.34);
+  --wrong: rgba(185, 28, 28, 0.5);
+  --hint-ring: rgba(29, 78, 216, 0.85);
+
+  /* Shadows */
+  --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06), 0 1px 1px rgba(28, 25, 23, 0.04);
+  --shadow-md: 0 8px 24px rgba(28, 25, 23, 0.08), 0 2px 6px rgba(28, 25, 23, 0.05);
+  --shadow-board: 0 12px 32px rgba(28, 25, 23, 0.12);
+  --shadow-card: 0 8px 24px rgba(28, 25, 23, 0.05); /* note card, opening cards */
+  --shadow-node: 0 4px 12px rgba(28, 25, 23, 0.07); /* tree nodes */
+  --shadow-segment: 0 1px 3px rgba(28, 25, 23, 0.12); /* active segment */
+  --shadow-cta: 0 1px 2px rgba(29, 78, 216, 0.3); /* hero primary button */
+  --board-shadow: rgba(28, 25, 23, 0.22); /* ink of the gallery's CSS-3D board shadow (until V4) */
+
+  /* Type and motion */
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Sizes */
+  --header-h: 64px;
   --note-h: 100px;
   --side-w: 260px;
   --demo-board-size: 400px;
-  /* 700px at 1440×900, where the height and width terms meet: the note below, the moves panel beside it. */
+  /* 692px at 1440×900 (height-bound): the note below, the moves panel beside it. */
   --board-size: min(
     calc(100vh - var(--header-h) - 32px - 12px - var(--note-h)),
     calc(100vw - 380px - 48px - 36px - 16px - var(--side-w)),
@@ -38,9 +74,20 @@ body,
 }
 
 body {
-  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
   color: var(--text);
   background: var(--bg);
+}
+
+a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+a:hover {
+  color: var(--link-hover);
 }
 
 button {
@@ -49,23 +96,172 @@ button {
   cursor: pointer;
 }
 
-.btn-primary {
-  padding: 6px 12px;
+button:disabled {
+  cursor: default;
+}
+
+/* Always on (keyboard users only, via :focus-visible). */
+:is(a, button, [role^='menuitem']):focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+/* Instrument Serif ships weight 400 only: never synthesize bold. */
+.serif,
+.brand,
+.app-header h1,
+.panel-opening,
+.landing-pitch h1,
+.g-stats h1,
+.g-value {
+  font-family: var(--font-serif);
+  font-weight: 400;
+  font-synthesis-weight: none;
+}
+
+.brand {
+  font-size: 26px;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.brand,
+.brand:hover {
+  color: var(--text);
+}
+
+.btn-primary,
+.btn-secondary {
+  display: inline-block;
+  box-sizing: border-box;
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.btn-primary,
+.btn-primary:hover {
   border: none;
-  border-radius: 6px;
   background: var(--accent);
   color: var(--on-accent);
 }
 
-a.btn-primary {
-  display: inline-block;
-  text-decoration: none;
+.btn-secondary,
+.btn-secondary:hover {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
 }
 
-/* Two classes, so it outranks `a.btn-primary` and any single-class padding. */
-.btn-primary.btn-large {
+/* Two classes, so it outranks any single-class padding. */
+.btn-primary.btn-large,
+.btn-secondary.btn-large {
+  padding: 13px 20px;
+  border-radius: 9px;
+  font-size: 15px;
+}
+
+.btn-secondary.btn-large {
   padding: 12px 20px;
-  font-size: 16px;
+}
+
+/* ---- Motion ---- */
+
+/* Route changes (src/route.ts): the old page fades out, the new one rises 6px and fades in. */
+::view-transition-old(root) {
+  animation: vt-fade-out 160ms ease-in both;
+}
+
+::view-transition-new(root) {
+  animation: vt-rise-in 220ms var(--ease-out) both;
+}
+
+@keyframes vt-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* Lift and press. Never `.node-toggle`; only `.position-node` (not React Flow's wrapper) and `.opening-card` lift as cards. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(
+      .btn-primary,
+      .btn-secondary,
+      .button-group button,
+      .step-buttons button,
+      .g-nav button,
+      .gallery-nav button,
+      .drill-header button,
+      .practice-actions button,
+      .canvas-toolbar button,
+      .tree-header button
+    ) {
+    transition:
+      transform 150ms var(--ease-out),
+      box-shadow 150ms var(--ease-out),
+      background-color 150ms,
+      color 150ms;
+  }
+
+  :is(
+      .btn-primary,
+      .btn-secondary,
+      .button-group button,
+      .step-buttons button,
+      .g-nav button,
+      .gallery-nav button,
+      .drill-header button,
+      .practice-actions button,
+      .canvas-toolbar button,
+      .tree-header button
+    ):hover:not(:disabled) {
+    transform: translateY(-1px);
+    box-shadow: var(--shadow-sm);
+  }
+
+  :is(
+      .btn-primary,
+      .btn-secondary,
+      .button-group button,
+      .step-buttons button,
+      .g-nav button,
+      .gallery-nav button,
+      .drill-header button,
+      .practice-actions button,
+      .canvas-toolbar button,
+      .tree-header button
+    ):active:not(:disabled) {
+    transform: scale(0.98);
+  }
+
+  .opening-card,
+  .position-node {
+    transition:
+      transform 150ms var(--ease-out),
+      box-shadow 150ms var(--ease-out);
+  }
+
+  .opening-card:hover,
+  .position-node:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
 }
 
 /* ---- Layout ---- */
@@ -76,31 +272,52 @@ a.btn-primary {
   height: 100%;
 }
 
+/* Brand + nav | opening name | switchers (inventory §1.9). */
 .app-header {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 24px;
+  flex-shrink: 0;
   height: var(--header-h);
   box-sizing: border-box;
-  padding: 10px 20px;
+  padding: 0 32px;
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
 
-.app-title {
+.header-start {
   display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-right: auto;
+  align-items: center;
+  gap: 32px;
+  min-width: 0;
 }
 
-.app-title h1 {
+.header-centre {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  justify-self: center;
+  white-space: nowrap;
+}
+
+.header-end {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+}
+
+.app-header h1 {
   margin: 0;
-  font-size: 1.35rem;
+  font-size: 24px;
+  line-height: 1;
 }
 
 .app-trunk {
   color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .app-body {
@@ -116,7 +333,7 @@ a.btn-primary {
   min-width: 0;
   min-height: 0;
   border-right: 1px solid var(--border);
-  background: var(--surface);
+  background: var(--surface-2);
 }
 
 .tree-canvas {
@@ -147,6 +364,9 @@ a.btn-primary {
 
 .board-wrapper {
   width: var(--board-size);
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: var(--shadow-board);
 }
 
 /* Beside the board, exactly as tall: material (Black) on top, opening, steps, moves, material (White). */
@@ -158,7 +378,7 @@ a.btn-primary {
   height: var(--board-size);
   padding: 10px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--surface);
 }
 
@@ -181,7 +401,7 @@ a.btn-primary {
   overflow: hidden;
   color: var(--muted);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .material-score {
@@ -205,12 +425,13 @@ a.btn-primary {
   position: relative;
 }
 
+/* White chips in dark ink, black chips in white ink. */
 .material-chip {
   position: absolute;
   top: 2px;
   right: 2px;
   padding: 2px 5px;
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 10px;
   font-weight: 700;
   line-height: 1.2;
@@ -218,13 +439,13 @@ a.btn-primary {
 
 .material-chip[data-side='white'] {
   background: var(--eval-white);
-  color: var(--bg);
+  color: var(--eval-black);
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .material-chip[data-side='black'] {
   background: var(--eval-black);
-  color: var(--text);
-  box-shadow: 0 0 0 1px var(--border);
+  color: var(--eval-white);
 }
 
 /* ---- Eval bar ---- */
@@ -246,7 +467,7 @@ a.btn-primary {
   left: 0;
   right: 0;
   background: var(--eval-white);
-  transition: height 200ms;
+  transition: height 200ms var(--ease-out);
 }
 
 .eval-text {
@@ -266,76 +487,89 @@ a.btn-primary {
 
 .eval-text-top {
   top: 4px;
-  color: var(--text);
+  color: var(--eval-white);
 }
 
 /* ---- Move note ---- */
 
 .move-note {
   margin: 0;
-  padding: 10px 12px;
-  border-left: 4px solid var(--accent-strong);
-  border-radius: 0 6px 6px 0;
-  background: var(--surface-2);
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .move-note h3 {
   margin: 0 0 4px;
   font-size: 14px;
+  font-weight: 600;
 }
 
 .move-note p {
   margin: 0;
+  color: var(--muted);
   font-size: 14px;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 
-/* ---- Toggle buttons (band switcher, mode toggle) ---- */
+/* ---- Segmented controls (band switcher, mode toggle; inventory §1.5) ---- */
 
 .button-group {
   display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-2);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .button-group button {
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  background: var(--surface-2);
+  padding: 6px 14px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.button-group--mode button {
+  padding: 6px 16px;
 }
 
 .button-group button:hover {
-  background: var(--hover);
-}
-
-.button-group button + button {
-  border-left: none;
-}
-
-.button-group button:first-child {
-  border-radius: 6px 0 0 6px;
-}
-
-.button-group button:last-child {
-  border-radius: 0 6px 6px 0;
+  color: var(--text);
 }
 
 .button-group button[aria-pressed='true'] {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--on-accent);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-segment);
 }
 
 /* ---- Tree canvas ---- */
 
 .react-flow {
-  --xy-background-color: var(--surface);
-  --xy-background-pattern-color: var(--border);
+  --xy-background-color: var(--surface-2);
+  --xy-background-pattern-color: var(--grid-dot);
   --xy-edge-stroke: var(--edge);
-  --xy-handle-background-color: var(--muted);
+  --xy-edge-stroke-selected: var(--accent);
+  --xy-connectionline-stroke: var(--edge);
+  --xy-handle-background-color: var(--edge);
   --xy-handle-border-color: var(--surface);
-  --xy-controls-button-background-color: var(--surface-2);
-  --xy-controls-button-background-color-hover: var(--hover);
+  --xy-node-color: var(--text);
+  --xy-node-background-color: var(--surface);
+  --xy-node-border: 1px solid var(--border);
+  --xy-controls-box-shadow: var(--shadow-sm);
+  --xy-controls-button-background-color: var(--surface);
+  --xy-controls-button-background-color-hover: var(--surface-2);
   --xy-controls-button-color: var(--text);
+  --xy-controls-button-color-hover: var(--text);
   --xy-controls-button-border-color: var(--border);
+  --xy-attribution-background-color: var(--surface);
 }
 
 .position-node {
@@ -347,9 +581,10 @@ a.btn-primary {
   padding: 8px 0;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: var(--surface-2);
+  background: var(--surface);
   color: var(--text);
   font-size: 13px;
+  box-shadow: var(--shadow-node);
   cursor: pointer;
 }
 
@@ -360,20 +595,21 @@ a.btn-primary {
 
 .position-node-reply {
   color: var(--success);
+  font-weight: 500;
 }
 
-.react-flow__node.is-selected {
-  outline: 3px solid var(--accent-strong);
-  border-radius: 8px;
+/* State lives on React Flow's wrapper; the border is drawn on the card so it lifts with it. */
+.react-flow__node.is-selected .position-node {
+  border: 2px solid var(--accent);
 }
 
-.react-flow__node.is-on-path {
-  outline: 2px solid var(--accent);
-  border-radius: 8px;
+.react-flow__node.is-on-path .position-node {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
 }
 
 .react-flow__edge.is-on-path path {
-  stroke: var(--accent-strong);
+  stroke: var(--accent);
+  stroke-width: 2;
 }
 
 /* ---- Side panels ---- */
@@ -382,21 +618,21 @@ a.btn-primary {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: 2px;
+  gap: 4px;
 }
 
 /* The full name, wrapped: the panel is narrow, and names run to 60+ characters. */
 .panel-opening {
   margin: 0;
-  font-size: 13px;
-  font-weight: 700;
+  font-size: 22px;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
 .panel-stats {
   margin: 0;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 12.5px;
 }
 
 .step-buttons {
@@ -406,24 +642,18 @@ a.btn-primary {
   gap: 4px;
 }
 
-.step-buttons button,
-.drill-header button {
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-2);
-}
-
 /* Icon-only, so all five fit the 260px panel. */
 .step-buttons button {
   width: 34px;
-  height: 30px;
+  height: 34px;
   padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: var(--surface-2);
   font-size: 14px;
 }
 
-.step-buttons button:hover:not(:disabled),
-.drill-header button:hover:not(:disabled) {
+.step-buttons button:hover:not(:disabled) {
   background: var(--hover);
 }
 
@@ -435,6 +665,7 @@ a.btn-primary {
   padding: 0;
   overflow-y: auto;
   font-size: 14px;
+  font-weight: 500;
   list-style: none;
 }
 
@@ -446,6 +677,7 @@ a.btn-primary {
 
 .move-no {
   color: var(--muted);
+  font-size: 13px;
 }
 
 .move-cell {
@@ -464,6 +696,7 @@ a.btn-primary {
 .move-row [aria-current='step']:hover {
   background: var(--accent);
   color: var(--on-accent);
+  font-weight: 600;
 }
 
 /* ---- Practice ---- */
@@ -474,6 +707,21 @@ a.btn-primary {
   flex-shrink: 0;
   align-items: center;
   gap: 6px 8px;
+}
+
+/* Outline buttons (inventory §1.4); Restart below is the primary. */
+.drill-header button {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.drill-header button:hover:not(:disabled) {
+  background: var(--surface-2);
 }
 
 /* Outranks `.drill-header button`; the 1px accent border keeps it the height of its neighbour. */
@@ -504,14 +752,13 @@ a.btn-primary {
 .drill-hint {
   flex-shrink: 0;
   margin: 0;
-  color: var(--accent-strong);
+  color: var(--accent);
   font-weight: 600;
 }
 
 .step-buttons button:disabled,
 .drill-header button:disabled {
-  cursor: default;
-  opacity: 0.5;
+  opacity: 0.4;
 }
 
 /* ---- Progressive disclosure ---- */
@@ -520,6 +767,7 @@ a.btn-primary {
   position: relative;
 }
 
+/* The design's dashed "+N" chip. */
 .node-toggle {
   position: absolute;
   top: 50%;
@@ -528,20 +776,20 @@ a.btn-primary {
   transform: translateY(-50%);
   min-width: 32px;
   padding: 2px 6px;
-  border: 1px solid var(--border);
+  border: 1px dashed var(--border-strong);
   border-radius: 999px;
   background: var(--surface);
-  color: var(--accent-strong);
+  color: var(--muted);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.4;
   /* React Flow 12 sets pointer-events: none on non-interactive node wrappers (Practice mode). */
   pointer-events: all;
 }
 
 .node-toggle:hover {
-  background: var(--accent);
-  color: var(--on-accent);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .canvas-toolbar {
@@ -552,27 +800,23 @@ a.btn-primary {
 .canvas-toolbar button {
   padding: 5px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-2);
-  font-size: 0.9rem;
+  border-radius: 7px;
+  background: var(--surface);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .canvas-toolbar button:hover {
-  background: var(--hover);
+  background: var(--surface-2);
 }
 
 /* ---- Brand and landing ---- */
 
-.brand {
-  color: var(--accent-strong);
-  font-weight: 700;
-  text-decoration: none;
-}
-
 /* Header link to the openings list, beside the brand. */
 .nav-link {
   color: var(--muted);
-  text-decoration: none;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .nav-link:hover {
@@ -599,10 +843,6 @@ a.btn-primary {
   box-sizing: border-box;
 }
 
-.simple-page .brand {
-  font-size: 20px;
-}
-
 .simple-page-body {
   width: 100%;
   max-width: 560px;
@@ -611,6 +851,10 @@ a.btn-primary {
 
 .simple-page-body h1 {
   margin: 0 0 16px;
+  font-family: var(--font-serif);
+  font-size: 44px;
+  font-weight: 400;
+  font-synthesis-weight: none;
 }
 
 .simple-page-body p {
@@ -633,10 +877,6 @@ a.btn-primary {
   justify-content: space-between;
 }
 
-.landing-top .brand {
-  font-size: 20px;
-}
-
 .landing-hero {
   display: grid;
   grid-template-columns: 1.1fr 1fr;
@@ -649,8 +889,10 @@ a.btn-primary {
 
 .landing-pitch h1 {
   margin: 0 0 16px;
-  font-size: 44px;
-  line-height: 1.15;
+  font-size: 56px;
+  line-height: 1.02;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
 }
 
 .landing-pitch p {
@@ -696,13 +938,15 @@ a.btn-primary {
 .features article {
   padding: 20px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
   background: var(--surface);
+  box-shadow: var(--shadow-card);
 }
 
 .features h3 {
   margin: 0 0 8px;
   font-size: 17px;
+  font-weight: 600;
 }
 
 .features p {
@@ -714,7 +958,7 @@ a.btn-primary {
 .landing-footer {
   margin-top: auto;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   text-align: center;
 }
 
@@ -728,48 +972,63 @@ a.btn-primary {
   background: var(--bg);
 }
 
+/* The gallery's header shows the page background (inventory §1.9). */
+.app-header--gallery {
+  padding: 0 40px;
+  background: none;
+}
+
+.app-header--gallery .header-end {
+  gap: 20px;
+}
+
+/* The current page, so plain text. */
 .gallery-label {
-  font-size: 1.35rem;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 500;
 }
 
 .g-dots {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 7px;
 }
 
 .g-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--border);
+  width: 6px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--edge);
+  transition:
+    width 250ms,
+    background-color 250ms;
 }
 
 .g-dot.is-active {
-  background: var(--accent-strong);
+  width: 20px;
+  background: var(--accent);
 }
 
 .g-nav {
   display: flex;
-  gap: 6px;
+  gap: 8px;
 }
 
+/* Icon squares (inventory §1.4): only the glyph colour marks the ends. */
 .g-nav button {
   width: 36px;
-  height: 32px;
+  height: 36px;
+  padding: 0;
   border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-2);
-  font-size: 16px;
-}
-
-.g-nav button:hover:not(:disabled) {
-  background: var(--hover);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .g-nav button:disabled {
-  cursor: default;
-  opacity: 0.4;
+  color: var(--border-strong);
 }
 
 .gallery-body {
@@ -781,10 +1040,6 @@ a.btn-primary {
 .gallery-empty {
   padding: 32px;
   color: var(--muted);
-}
-
-.gallery-empty a {
-  color: var(--accent-strong);
 }
 
 /* One opening × band; remounted on every switch, so it only animates in. */
@@ -861,7 +1116,7 @@ a.btn-primary {
 }
 
 .g-edge--top {
-  stroke: var(--accent-strong);
+  stroke: var(--accent);
 }
 
 @keyframes g-draw {
@@ -911,7 +1166,8 @@ a.btn-primary {
   padding-top: calc(8px * var(--s));
   border: 1px solid var(--border);
   border-radius: 10px;
-  background: var(--surface-2);
+  background: var(--surface);
+  box-shadow: var(--shadow-node);
   font-size: 13px;
 }
 
@@ -961,27 +1217,30 @@ a.btn-primary {
 
 .g-eco {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
 }
 
 .g-stats h1 {
   margin: 0;
-  font-size: 44px;
-  line-height: 1.1;
+  font-size: 56px;
+  line-height: 1;
+  letter-spacing: -0.02em;
 }
 
 .g-trunk {
   margin: 0;
-  color: var(--accent-strong);
+  color: var(--accent);
+  font-size: 15px;
   font-weight: 600;
 }
 
 .g-blurb {
   margin: 0;
   color: var(--muted);
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.55;
 }
 
 .g-wdl-bar {
@@ -1001,7 +1260,7 @@ a.btn-primary {
 }
 
 .g-wdl-draw {
-  background: var(--muted);
+  background: var(--border-strong);
 }
 
 .g-wdl-black {
@@ -1009,9 +1268,10 @@ a.btn-primary {
 }
 
 .g-wdl-text {
-  margin-top: 6px;
+  margin-top: 8px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12.5px;
+  font-weight: 500;
 }
 
 .g-grid {
@@ -1021,21 +1281,21 @@ a.btn-primary {
 }
 
 .g-cell {
-  padding: 12px 14px;
+  padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
 }
 
 .g-value {
-  font-size: 24px;
-  font-weight: 700;
+  font-size: 34px;
+  line-height: 1;
 }
 
 .g-caption {
-  margin-top: 2px;
+  margin-top: 4px;
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
 }
 

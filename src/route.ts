@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
 
 export type Route = { name: 'landing' } | { name: 'openings' } | { name: 'learn'; openingId: string }
 
@@ -21,27 +22,74 @@ export function parseRoute(hash: string): Route {
   return { name: 'landing' }
 }
 
-function subscribe(onChange: () => void): () => void {
-  const onHashChange = () => {
+// The route React renders. It changes only inside the hashchange listener, so during a view transition
+// the old route stays the snapshot until the transition's callback swaps it in.
+let currentHash: string | null = null
+let current: Route = { name: 'landing' }
+let latest: Route = current // the newest route, already set while its transition is still pending
+const listeners = new Set<() => void>()
+
+/** Re-reads `location.hash` (initial render, or a change that landed before anything subscribed). */
+function syncFromLocation(): void {
+  if (location.hash === currentHash) return
+  currentHash = location.hash
+  current = latest = parseRoute(currentHash)
+}
+
+const sameRoute = (a: Route, b: Route): boolean =>
+  a.name === b.name && (a.name !== 'learn' || (b.name === 'learn' && a.openingId === b.openingId))
+
+const notify = () => {
+  for (const l of listeners) l()
+}
+
+function onHashChange(): void {
+  const hash = location.hash
+  const next = parseRoute(hash)
+  // Against `latest`, not `current`: A → B → A in quick succession must still end on A.
+  if (sameRoute(next, latest)) {
+    currentHash = hash // e.g. #/italian ↔ #/learn/italian: the same page, so no transition and no scroll
+    return
+  }
+  latest = next
+  const commit = () => {
+    currentHash = hash
+    current = next
     window.scrollTo(0, 0) // a new page starts at the top
-    onChange()
   }
-  window.addEventListener('hashchange', onHashChange)
-  return () => window.removeEventListener('hashchange', onHashChange)
+  // Read per event: the preference can change while the page is open.
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  if (typeof document.startViewTransition === 'function' && !reduced) {
+    // flushSync: the new DOM must be committed before the callback returns, or the transition snapshots the old page.
+    document.startViewTransition(() => {
+      commit()
+      flushSync(notify)
+    })
+  } else {
+    commit()
+    notify()
+  }
 }
 
-// useSyncExternalStore needs a stable snapshot: re-parse only when the hash string changes.
-let lastHash: string | null = null
-let lastRoute: Route = { name: 'landing' }
+function subscribe(onChange: () => void): () => void {
+  if (listeners.size === 0) {
+    syncFromLocation()
+    window.addEventListener('hashchange', onHashChange)
+  }
+  listeners.add(onChange)
+  return () => {
+    listeners.delete(onChange)
+    if (listeners.size === 0) window.removeEventListener('hashchange', onHashChange)
+  }
+}
+
+/** The current route, memoized: the same object until the route changes (useSyncExternalStore needs that). */
 function getRoute(): Route {
-  if (location.hash !== lastHash) {
-    lastHash = location.hash
-    lastRoute = parseRoute(lastHash)
-  }
-  return lastRoute
+  if (currentHash === null) syncFromLocation()
+  return current
 }
 
-/** The current hash route; re-renders on `hashchange`. */
+/** The current hash route; re-renders on `hashchange`, inside a view transition unless reduced motion is on. */
 export function useRoute(): Route {
   return useSyncExternalStore(subscribe, getRoute)
 }
