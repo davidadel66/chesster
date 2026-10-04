@@ -1,5 +1,6 @@
 import { Suspense, use } from 'react'
 import App from './App'
+import { ErrorBoundary } from './components/ErrorBoundary'
 import { Landing } from './components/Landing'
 import { NotFound } from './components/NotFound'
 import { OpeningsPlaceholder } from './components/OpeningsPlaceholder'
@@ -28,8 +29,10 @@ export function Root() {
   const id = route.openingId
   if (!isAvailable(id)) return <NotFound />
   return (
-    <Suspense fallback={<div data-testid="loading">Loading…</div>}>
-      <LearnRoute key={id} id={id} />
-    </Suspense>
+    <ErrorBoundary key={id}>
+      <Suspense fallback={<div data-testid="loading">Loading…</div>}>
+        <LearnRoute key={id} id={id} />
+      </Suspense>
+    </ErrorBoundary>
   )
 }

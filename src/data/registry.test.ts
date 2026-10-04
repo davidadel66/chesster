@@ -1,7 +1,7 @@
 /// <reference types="node" />
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { loadOpening } from './registry';
+import { __setImporterForTest, loadOpening } from './registry';
 import type { OpeningData } from './registry';
 import { AVAILABLE, OPENINGS, openingById } from '../openings';
 import type { OpeningId } from '../openings';
@@ -80,5 +80,31 @@ describe('loadOpening', () => {
       }, id).not.toThrow();
       await expect(p, id).rejects.toThrow();
     }
+  });
+});
+
+// Review fix: a failed load (chunk fetch error, stale chunk after a redeploy) must reach the error boundary.
+// React's use() only throws for a promise it has seen settle, so the rejected promise must stay the cached
+// one; recovery is a page reload (LoadError's Retry). The test seam swaps the importer and clears the cache.
+describe('loadOpening after a failed load', () => {
+  afterEach(() => __setImporterForTest(null));
+
+  it('rejects for the caller, and later calls get the same rejected promise (stable for use())', async () => {
+    let calls = 0;
+    __setImporterForTest(() => {
+      calls++;
+      return Promise.reject(new Error('chunk fetch failed'));
+    });
+    const failed = loadOpening('italian');
+    await expect(failed).rejects.toThrow('chunk fetch failed');
+    expect(loadOpening('italian')).toBe(failed);
+    expect(calls).toBe(1);
+  });
+
+  it('after the seam is restored (a reload, in the app), the opening loads again', async () => {
+    __setImporterForTest(() => Promise.reject(new Error('offline')));
+    await expect(loadOpening('london')).rejects.toThrow('offline');
+    __setImporterForTest(null);
+    expect((await loadOpening('london')).tree.openingId).toBe('london');
   });
 });

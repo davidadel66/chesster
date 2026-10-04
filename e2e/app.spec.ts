@@ -1958,3 +1958,27 @@ test('25 practice another opening: seed 42 London line played by clicks ends in 
   await expect(status).toHaveText('Line complete!', OPPONENT_WAIT);
   await expect(line).toHaveAttribute('data-line', formatLine(sanLine(finalMoves)));
 });
+
+// Review fix: a failed opening load shows a retryable error instead of a blank app.
+test('failed opening load: load-error with Retry, which reloads the opening once the network is back', async ({ page }) => {
+  const treeChunk = /london\.tree/;
+  await page.route(treeChunk, (route) => route.abort());
+  await page.goto('/#/learn/london');
+  await expect(page.getByTestId('load-error')).toBeVisible();
+  await expect(page.getByTestId('tree-node')).toHaveCount(0);
+
+  await page.unroute(treeChunk);
+  await page.getByTestId('load-retry').click();
+  await expect(page.locator('h1')).toHaveText('London System');
+  await expect(page.getByTestId('tree-node').first()).toBeVisible();
+  await expect(page.getByTestId('load-error')).toHaveCount(0);
+});
+
+test('failed demo load: the landing still renders, just without the demo board', async ({ page }) => {
+  await page.route(/italian\.tree/, (route) => route.abort());
+  await page.goto('/');
+  await expect(page.getByTestId('landing')).toBeVisible();
+  await expect(page.getByTestId('cta-start')).toBeVisible();
+  await expect(page.getByTestId('landing-demo')).toHaveCount(0);
+  await expect(page.getByTestId('load-error')).toHaveCount(0);
+});

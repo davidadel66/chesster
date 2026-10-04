@@ -59,3 +59,11 @@
 ## O3: AVAILABLE grows one opening at a time as its notes land (coordinator decision)
 **Why:** Each opening becomes usable (and its stats are built with `build-stats -- <id>`) as soon as its notes pass, instead of waiting for all four. The commits stage only the AVAILABLE line of `openings.ts` when other edits are pending there.
 **Date:** 2026-10-03
+
+## Review fix: a failed opening load shows `load-error`, and Retry reloads the page (not a boundary reset)
+**Why:** Without an error boundary a rejected `use(loadOpening(id))` blanked the app. The suggested "evict the rejected promise, reset the boundary" retry doesn't work: Chrome caches a failed module import (Retry made no new request in a Playwright check), a stale chunk after a redeploy needs a fresh `index.html` anyway, and evicting on rejection hands `use()` a new pending promise on the re-render, which re-suspends ("suspended by an uncached promise" warnings) instead of reaching the boundary. So the rejected promise stays cached, `ErrorBoundary` (keyed by id around the learn route's Suspense) renders `LoadError`, and its Retry calls `location.reload()`. The landing demo has its own boundary with a null fallback.
+**Date:** 2026-10-04
+
+## Review fix: the Italian preload moved from Landing's module scope into its body
+**Why:** Landing is in the main bundle, so the module-scope call fetched the Italian chunks on every route. Calling it first thing in `Landing` still starts the load before the demo suspends; the promise cache makes re-renders free.
+**Date:** 2026-10-04

@@ -38,10 +38,12 @@ function importFiles(id: OpeningId): Promise<JsonModules> {
   }
 }
 
+let importer = importFiles
+
 async function load(id: OpeningId): Promise<OpeningData> {
   const config = openingById(id)
   if (!config || !AVAILABLE.includes(id)) throw new Error(`Opening "${id}" is not available`)
-  const [tree, evals, notes] = await importFiles(id)
+  const [tree, evals, notes] = await importer(id)
   return { config, tree: tree.default, evals: evals.default, notes: notes.default }
 }
 
@@ -49,7 +51,9 @@ const cache = new Map<string, Promise<OpeningData>>()
 
 /**
  * Lazily loads an AVAILABLE opening's data; the promise is cached per id (so React's `use()` sees the same
- * promise on every render). Unknown or unavailable ids reject, and aren't cached.
+ * promise on every render). Unknown or unavailable ids reject, and aren't cached. A failed load stays cached
+ * too: `use()` must see the same rejected promise to reach the error boundary (a fresh promise per render
+ * re-suspends in a loop), and the browser caches a failed chunk import anyway, so recovery is a page reload.
  */
 export function loadOpening(id: OpeningId): Promise<OpeningData> {
   const cached = cache.get(id)
@@ -57,6 +61,12 @@ export function loadOpening(id: OpeningId): Promise<OpeningData> {
   const promise = load(id)
   if (AVAILABLE.includes(id)) cache.set(id, promise)
   return promise
+}
+
+/** Test seam: swaps the per-id file importer (`null` restores the real one) and clears the promise cache. */
+export function __setImporterForTest(fn: ((id: OpeningId) => Promise<JsonModules>) | null): void {
+  importer = fn ?? importFiles
+  cache.clear()
 }
 
 /** The current opening's study data, provided by `LearnRoute`. */

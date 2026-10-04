@@ -578,6 +578,16 @@ a.btn-primary {
   color: var(--text);
 }
 
+/* A failed opening load (ErrorBoundary's default fallback). */
+.load-error {
+  padding: 32px;
+  color: var(--muted);
+}
+
+.load-error button {
+  margin-left: 8px;
+}
+
 /* Not-found and the #/openings placeholder: brand bar, then a short centered column. */
 .simple-page {
   display: flex;

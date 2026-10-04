@@ -1,9 +1,7 @@
 import { Suspense } from 'react'
 import { loadOpening } from '../data/registry'
+import { ErrorBoundary } from './ErrorBoundary'
 import { LandingDemo } from './LandingDemo'
-
-// Start loading the demo's data as soon as this module evaluates, not when the demo first renders.
-void loadOpening('italian')
 
 const FEATURES = [
   {
@@ -19,6 +17,7 @@ const FEATURES = [
 
 /** Landing page (`#/`): pitch, a live demo board, features, and the way into the study app. */
 export function Landing() {
+  void loadOpening('italian') // start the demo's data load now (cached, so re-renders reuse it)
   return (
     <div className="landing" data-testid="landing">
       <header className="landing-top">
@@ -41,9 +40,12 @@ export function Landing() {
             Start with the Italian Game →
           </a>
         </div>
-        <Suspense fallback={null}>
-          <LandingDemo />
-        </Suspense>
+        {/* A failed demo load renders nothing rather than taking the landing down. */}
+        <ErrorBoundary fallback={null}>
+          <Suspense fallback={null}>
+            <LandingDemo />
+          </Suspense>
+        </ErrorBoundary>
       </main>
 
       <section className="features">
