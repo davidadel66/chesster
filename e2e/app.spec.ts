@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { DEFAULT_BAND } from '../src/openings';
 import type { BandId } from '../src/openings';
 import type { BandTree, OpeningTree } from '../src/tree/types';
@@ -121,7 +121,7 @@ function simulatePractice(
 test('loads: header, only root + its children rendered, readable first view, default band pressed', async ({ page }) => {
   const band = bandOf(DEFAULT_BAND);
   const initial = rootAndChildren(band);
-  await page.goto('/');
+  await page.goto('/#/italian');
 
   await expect(page.locator('h1')).toHaveText('Italian Game');
   await expect(page.getByText(formatLine(TREE.trunkSan)).first()).toBeVisible();
@@ -156,7 +156,7 @@ test("explore: clicking a node shows its line, step-prev moves the cursor, openi
   const id = band.nodes.root.children[0];
   const node = band.nodes[id];
   const expected = lineMoves(TREE, band, id);
-  await page.goto('/');
+  await page.goto('/#/italian');
 
   await page.locator(`[data-testid="tree-node"][data-node-id="${id}"]`).click();
 
@@ -181,7 +181,7 @@ test("explore: clicking a node shows its line, step-prev moves the cursor, openi
 test('band switch: 1800+ shows its root + children, then expand-all shows every node', async ({ page }) => {
   const defaultBand = bandOf(DEFAULT_BAND);
   const band = bandOf('1800plus');
-  await page.goto('/');
+  await page.goto('/#/italian');
 
   // Before the switch: the default band's root + children.
   await expectRendered(page, rootAndChildren(defaultBand));
@@ -207,7 +207,7 @@ test('practice happy path: seed 42 line played by clicks ends in Line complete!'
   const { steps, finalMoves, finalNodeId } = simulatePractice(band, 42);
   expect(steps.length).toBeGreaterThanOrEqual(3); // at least the learner's trunk moves
 
-  await page.goto('/?seed=42');
+  await page.goto('/?seed=42#/italian');
   await page.getByTestId('mode-practice').click();
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
 
@@ -238,7 +238,7 @@ test('practice happy path: seed 42 line played by clicks ends in Line complete!'
 });
 
 test('practice wrong move: d2→d4 twice says not the line and hints e4', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/italian');
   await page.getByTestId('mode-practice').click();
 
   const status = page.getByTestId('drill-status');
@@ -260,7 +260,7 @@ test('expand and collapse in Explore: node click, toggle, expand-all, collapse-a
   const C = firstRootChildWithChildren(band);
   const cChildren = band.nodes[C].children;
   const withChildren = Object.values(band.nodes).filter((n) => n.children.length > 0);
-  await page.goto('/');
+  await page.goto('/#/italian');
 
   await expectRendered(page, initial);
   await expect(toggleOf(page, 'root')).toHaveText('\u2212');
@@ -318,7 +318,7 @@ test('toggle in Practice: the node toggle is clickable and reveals the children'
   const band = bandOf(DEFAULT_BAND);
   const initial = rootAndChildren(band);
   const C = firstRootChildWithChildren(band);
-  await page.goto('/?seed=42');
+  await page.goto('/?seed=42#/italian');
   await page.getByTestId('mode-practice').click();
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
   await expectRendered(page, initial);
@@ -332,7 +332,7 @@ test('toggle in Practice: the node toggle is clickable and reveals the children'
 });
 
 test('practice: dragging a piece and dropping it back on its own square is not a move', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/italian');
   await page.getByTestId('mode-practice').click();
   const status = page.getByTestId('drill-status');
   await expect(status).toHaveText('Your move');
@@ -410,7 +410,7 @@ async function expectEvalBar(page: Page, ev: Evaluation): Promise<void> {
 }
 
 test('board-first layout: big board right of the tree sidebar, eval bar flush left of it', async ({ page }) => {
-  await page.goto('/');
+  await page.goto('/#/italian');
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
 
   const board = await boxOf(page, '.board-wrapper'); // StudyBoard is the only board on the page
@@ -451,7 +451,7 @@ test('explore eval and note: bar and why-note follow the cursor; step-start/step
   const lastNote = await noteOf(fenBeforeLast, moves[last].uci);
   const startEv = await evalOf(DEFAULT_POSITION);
 
-  await page.goto('/');
+  await page.goto('/#/italian');
   await treeNode(page, id).click();
 
   // Cursor at the end of the clicked node's line.
@@ -516,7 +516,7 @@ test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1
   const afterE5Ev = await evalOf(s2.fen);
   const startEv = await evalOf(DEFAULT_POSITION);
 
-  await page.goto('/?seed=42');
+  await page.goto('/?seed=42#/italian');
   await page.getByTestId('mode-practice').click();
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
 
@@ -557,7 +557,7 @@ test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1
 });
 
 test('practice info column does not jump: move-note stays put while the status text changes', async ({ page }) => {
-  await page.goto('/?seed=42');
+  await page.goto('/?seed=42#/italian');
   await page.getByTestId('mode-practice').click();
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
 
@@ -781,7 +781,7 @@ test("branch replay: clicking a branch node replays it from the parent's positio
   const items = page.getByTestId('line-move');
   const current = page.locator('[data-testid="line-move"][aria-current="step"]');
   const replay = page.getByTestId('replay-branch');
-  await page.goto('/');
+  await page.goto('/#/italian');
 
   // Root is selected on load: no replay, so no Replay button.
   await expect(items).toHaveCount(rootMoves.length);
@@ -839,7 +839,7 @@ test('branch replay: cancel and replay — manual navigation stops autoplay for 
   const items = page.getByTestId('line-move');
   const current = page.locator('[data-testid="line-move"][aria-current="step"]');
   const replay = page.getByTestId('replay-branch');
-  await page.goto('/');
+  await page.goto('/#/italian');
   await revealReplayNode(page, c);
 
   // ← while the replay runs (cursor still at replayStart): one step back, then autoplay never resumes.
@@ -891,7 +891,7 @@ test('branch replay: reduced motion — cursor at the end at once, no autoplay, 
   const c = replayCase();
   const items = page.getByTestId('line-move');
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('/');
+  await page.goto('/#/italian');
   await revealReplayNode(page, c);
 
   await startCursorTrace(page, c.squares);
@@ -908,4 +908,33 @@ test('branch replay: reduced motion — cursor at the end at once, no autoplay, 
     cursorRuns(await readCursorTrace(page), c.moves.length).map((r) => r.i),
     'cursor indices under reduced motion',
   ).toEqual([c.last]);
+});
+
+// ---------------------------------------------------------------------------------------------
+// app-shell (docs/active/app-shell.spec.md §4.1, §5.2 test 17)
+// ---------------------------------------------------------------------------------------------
+
+const hashOf = (page: Page): string => new URL(page.url()).hash;
+
+test('navigation: cta-start opens #/italian, back returns to the landing, brand-link goes home', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  await page.goto('/');
+  await expect(page.getByTestId('landing')).toBeVisible();
+
+  // Landing → study via the hero CTA.
+  await page.getByTestId('cta-start').click();
+  await expect.poll(() => hashOf(page)).toBe('#/italian');
+  await expect(page.locator('h1')).toHaveText('Italian Game');
+  await expect(page.getByTestId('tree-node').first()).toBeVisible();
+  await expectRendered(page, rootAndChildren(band));
+
+  // Browser back → landing.
+  await page.goBack();
+  await expect(page.getByTestId('landing')).toBeVisible();
+
+  // CTA again, then the study header's brand link → landing.
+  await page.getByTestId('cta-start').click();
+  await expect(page.locator('h1')).toHaveText('Italian Game');
+  await page.getByTestId('brand-link').click();
+  await expect(page.getByTestId('landing')).toBeVisible();
 });

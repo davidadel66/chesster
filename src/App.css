@@ -386,3 +386,41 @@ button {
 .canvas-toolbar button:hover {
   background: #f1f5f9;
 }
+
+/* ---- Brand and landing (minimal until the landing stage) ---- */
+
+.brand {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.landing {
+  min-height: 100%;
+  padding: 16px 24px;
+  box-sizing: border-box;
+}
+
+.landing-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.landing-hero {
+  padding: 48px 0;
+}
+
+.landing .btn-primary {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  text-decoration: none;
+}
+
+.landing .btn-large {
+  padding: 12px 20px;
+  font-size: 16px;
+}

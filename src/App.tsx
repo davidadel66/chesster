@@ -123,6 +123,9 @@ export default function App() {
     <div className="app">
       <header className="app-header">
         <div className="app-title">
+          <a href="#/" className="brand" data-testid="brand-link">
+            Chess Tree
+          </a>
           <h1>Italian Game</h1>
           <span className="app-trunk">{formatLine(TREE.trunkSan)}</span>
         </div>
