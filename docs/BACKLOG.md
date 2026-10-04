@@ -3,27 +3,26 @@
 Status board for this project, updated by `/wrap` at session end. One line per story; details live in specs (`docs/active/`, `docs/done/`).
 
 ## Next session
-- Last session: shipped multi-opening (Ruy Lopez, Scotch, London, Queen's Gambit with trees/evals/notes/stats) and the openings gallery (CSS 3D board → 2D tree, stats, ←/→/scroll); 1816 unit + 47 e2e green.
+- Last session: shipped design-v2 from David's Claude Design export: light theme, Inter + Instrument Serif, view transitions; 3-column study with top-down tree; focused tree-less Practice (rounds, retries, counters); three.js openings gallery; scroll-story landing. 1465 unit + 63 e2e green.
 - Mid-flight: nothing
-- Start with: Landing page redesign (David: "the landing design sucks"), so it matches the gallery's look and leads into `#/openings`.
+- Start with: David plays through Practice and the gallery by hand (`npm run dev`); collect what feels off, then pick between "band switch keeps your place" and an LLM tutor spike.
 
 ## In progress
 (none)
 
 ## Next
 - Band switch keeps your place: preserve the selected line + expanded branches across levels (fall back to the nearest existing ancestor) instead of resetting
-- Landing page redesign (David: "the landing design sucks")
 - Hands-on UX pass: tree-node legibility in the 380px sidebar, Practice flow feel
 - Deploy the static `dist/` somewhere shareable
 
 ## Ideas
 - LLM tutor harness: a backend where an LLM coaches, grounded in Stockfish + explorer data (it explains, never calculates)
 - Repertoires as Black (learner side is fixed to White today)
-- Track which lines you've practiced; bias Practice toward unseen or missed lines
 - Code-split the bundle (Vite >500 kB warning)
 
 ## Recently done
 <!-- newest first, max 10; older entries are deleted — git history is the archive -->
+- 2026-10-04 — design-v2: light redesign from the Claude Design export (study, focused Practice, three.js gallery, landing) (`docs/done/design-v2.spec.md`)
 - 2026-10-04 — openings-gallery: `#/openings` full-screen gallery (tilted board plays the opening, flattens into a branching tree; stats; ←/→/scroll) (`docs/done/openings-gallery.spec.md`)
 - 2026-10-04 — multi-opening: Ruy Lopez, Scotch, London, Queen's Gambit live with trees, evals, notes and stats; lazy per-opening data, `#/learn/<id>` (`docs/done/multi-opening.spec.md`)
 - 2026-10-03 — side-moves: moves panel beside a 700px board, opening info in the panel, why-note below the board (`docs/done/side-moves.spec.md`)

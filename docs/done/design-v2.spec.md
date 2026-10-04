@@ -444,7 +444,7 @@ A test-writer writes or updates these before each stage. Existing tests are rewr
 - [x] **V3 Practice:** §4.3. Pure `session.ts` and the drill target come first (TDD), then the UI. Tests: practice e2e rewrite.
 - [x] **V4 Gallery stage:** §4.4. `stageTimeline` first (TDD), then the port, wrapper, fallback and stats panel. Tests: the gallery e2e rewrite. Read `gallery.png`.
 - [x] **V5 Landing:** §4.5. Tests: the landing e2e rewrite. Read `landing.png` and `landing-story.png`.
-- [ ] **V6 Verify:**
+- [x] **V6 Verify:**
   - Run the full gates.
   - Compare screenshots side by side with the inventory's design renders (study, practice, gallery, landing) and list the visible differences.
   - Run the code-reviewer, then close out.

@@ -199,3 +199,10 @@
 ## Review: the §03 PracticeDemo board stays 508px (coordinator-approved)
 **Why:** It fills the design's 520px board card (6px padding), where the spec's 400px left the card a third empty.
 **Date:** 2026-10-04
+
+## Known gaps at close-out
+- **Bundle:** the main chunk is about 549 kB and the gallery chunk about 583 kB (three is in the gallery only). Vite's > 500 kB warning remains, and `manualChunks` is still fenced.
+- **Rating bands:** still 3 (Under 1400 / 1400–1800 / 1800+); the design's 4 bands were placeholders, so 4 would need a data rebuild.
+- **Piece set:** stays cburnett. The design's piece set (likely Lichess "maestro", non-commercial) isn't shipped.
+- **Design renders:** the comparison renders live in `design/renders/` (gitignored, local only).
+**Date:** 2026-10-04
