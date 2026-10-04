@@ -1,0 +1,21 @@
+# Decisions: engine-veto
+
+## Veto only among commonly played White replies (share ≥ 2%), threshold 100 cp (David approved)
+**Why:** A never-played engine move would have no Lichess data under it; 1.0 is the line where the taught move is clearly a mistake rather than a style choice.
+**Date:** 2026-10-03
+
+## E1: the usual pick is appended last to the candidates when it's below `minCandidateShare`
+**Why:** The spec says "add popular if it isn't among them"; appending keeps the share-qualified candidates in explorer order (the tie-break) and the test-writer pins it.
+**Date:** 2026-10-03
+
+## E1: `gameOverResult(fen)` in `scripts/stockfish.ts`, shared by `build-tree`'s evaluator and `build-evals`
+**Why:** A candidate White move can deliver mate (the Under 1400 Fried Liver has 9.Qf7#), and the engine client throws on `bestmove (none)`, which would abort `build-tree`. The evaluator scores game-over positions with chess.js as `{ result }` (checkmate = win for the side not to move, else a draw), the same rule `build-evals` already used inline; that copy now calls the helper.
+**Date:** 2026-10-03
+
+## E1: the veto evaluator caches by positionKey in `scripts/.cache/evals-d20.json`, pre-seeded from `src/data/italian.evals.json`
+**Why:** Same engine, depth, Hash, Threads and determinism (study-board §1.3), so the committed evals are valid cache entries; only the unshown candidate positions need the engine. The cache is rewritten after each `evaluateMany`, so an interrupted run resumes.
+**Date:** 2026-10-03
+
+## E1: `buildOpeningTree` now passes `log` through to `buildBandTree`
+**Why:** The spec routes `[veto]` lines through the band build; `buildBandTree` logs nothing else, so the existing log output is unchanged apart from those lines.
+**Date:** 2026-10-03

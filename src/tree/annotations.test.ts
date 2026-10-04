@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import {
+  evalScore,
   formatEval,
   learnerRepliesTo,
   moveKey,
@@ -701,5 +702,56 @@ describe('game-over results', () => {
       expect(winningChances(WIN)).toBeGreaterThanOrEqual(winningChances({ mate: m }));
       expect(winningChances(LOSS)).toBeLessThanOrEqual(winningChances({ mate: -m }));
     }
+  });
+});
+
+// ---------------------------------------------------------------------------
+// evalScore (docs/active/engine-veto.spec.md)
+// ---------------------------------------------------------------------------
+
+describe('evalScore', () => {
+  it('orders mate 1 > mate 5 > cp 2000 > cp 0 > cp −2000 > mate −5 > mate −1', () => {
+    const ordered: Evaluation[] = [
+      { mate: 1 },
+      { mate: 5 },
+      { cp: 2000 },
+      { cp: 0 },
+      { cp: -2000 },
+      { mate: -5 },
+      { mate: -1 },
+    ];
+    const scores = ordered.map((ev) => evalScore(ev));
+    for (let i = 1; i < scores.length; i++) {
+      expect(scores[i - 1], `${JSON.stringify(ordered[i - 1])} > ${JSON.stringify(ordered[i])}`).toBeGreaterThan(
+        scores[i],
+      );
+    }
+  });
+
+  it('cp maps to itself', () => {
+    for (const cp of [-2000, -101, -1, 1, 37, 100, 2000, 99999]) expect(evalScore({ cp })).toBe(cp);
+    expect(Math.abs(evalScore({ cp: 0 }))).toBe(0);
+  });
+
+  it('mate m is 100000 − m when m > 0 and −100000 − m when m < 0, so a faster mate is more extreme', () => {
+    expect(evalScore({ mate: 1 })).toBe(99999);
+    expect(evalScore({ mate: 5 })).toBe(99995);
+    expect(evalScore({ mate: 30 })).toBe(99970);
+    expect(evalScore({ mate: -1 })).toBe(-99999);
+    expect(evalScore({ mate: -5 })).toBe(-99995);
+    expect(evalScore({ mate: -30 })).toBe(-99970);
+  });
+
+  it("result '1-0' is 1e6 and '0-1' is −1e6, beyond every mate", () => {
+    expect(evalScore({ result: '1-0' })).toBe(1e6);
+    expect(evalScore({ result: '0-1' })).toBe(-1e6);
+    expect(evalScore({ result: '1-0' })).toBeGreaterThan(evalScore({ mate: 1 }));
+    expect(evalScore({ result: '0-1' })).toBeLessThan(evalScore({ mate: -1 }));
+  });
+
+  it("a draw result ('1/2-1/2') is exactly 0, the same as cp 0", () => {
+    expect(evalScore({ result: '1/2-1/2' }) === 0).toBe(true);
+    expect(evalScore({ result: '1/2-1/2' })).toBeLessThan(evalScore({ cp: 1 }));
+    expect(evalScore({ result: '1/2-1/2' })).toBeGreaterThan(evalScore({ cp: -1 }));
   });
 });

@@ -1,8 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { Chess } from 'chess.js'
 import { formatEval, positionKey, showablePositions } from '../src/tree/annotations'
 import type { EvalTable, Evaluation, OpeningTree } from '../src/tree/types'
-import { evaluateAll } from './stockfish'
+import { evaluateAll, gameOverResult } from './stockfish'
 
 const DEPTH = 20
 const WORKERS = 4
@@ -25,10 +24,9 @@ const fresh = new Map<string, Evaluation>()
 const toEvaluate: string[] = []
 for (const { fen, key } of keys) {
   if (kept.has(key)) continue
-  const chess = new Chess(fen)
-  if (!chess.isGameOver()) toEvaluate.push(fen)
-  else if (chess.isCheckmate()) fresh.set(key, { result: chess.turn() === 'b' ? '1-0' : '0-1' })
-  else fresh.set(key, { result: '1/2-1/2' })
+  const result = gameOverResult(fen)
+  if (result) fresh.set(key, result)
+  else toEvaluate.push(fen)
 }
 for (const [key, ev] of fresh) console.log(`[game over] ${formatEval(ev)} ${key}`)
 

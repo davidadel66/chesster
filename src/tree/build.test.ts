@@ -3,7 +3,7 @@ import { Chess } from 'chess.js';
 import { buildBandTree, buildOpeningTree } from './build';
 import { ITALIAN, BANDS, SPEEDS, DEFAULT_BAND, TREE_PARAMS } from '../openings';
 import type { BandConfig, OpeningConfig, TreeParams } from '../openings';
-import type { BandTree, ExplorerClient, ExplorerMove, ExplorerPosition, Opening, TreeNode } from './types';
+import type { BandTree, Evaluation, ExplorerClient, ExplorerMove, ExplorerPosition, Opening, PositionEvaluator, TreeNode } from './types';
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -17,6 +17,8 @@ const BASE: TreeParams = {
   minGames: 300,
   maxDepth: 6,
   minLearnerScore: 0.45,
+  maxLearnerLoss: 100,
+  minCandidateShare: 0.02,
 };
 const params = (over: Partial<TreeParams> = {}): TreeParams => ({ ...BASE, ...over });
 
@@ -1022,5 +1024,543 @@ describe('buildOpeningTree', () => {
     expect(tree.speeds).toEqual(['rapid']);
     expect(tree.bands).toHaveLength(1);
     expect(tree.bands[0].nodes.root.ply).toBe(9);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Engine veto (docs/active/engine-veto.spec.md)
+// ---------------------------------------------------------------------------
+
+/** BASE plus the engine-veto fields: maxLearnerLoss 100 cp, minCandidateShare 0.02. */
+const VBASE: TreeParams = { ...BASE, maxLearnerLoss: 100, minCandidateShare: 0.02 };
+const vparams = (over: Partial<TreeParams> = {}): TreeParams => ({ ...VBASE, ...over });
+
+/** chess.js FEN after TRUNK + post (standard UCI). */
+const fenAt = (...post: string[]): string => replay([...TRUNK, ...post]).fen();
+
+/** Evaluations keyed by the chess.js FEN after TRUNK + post. */
+function evalMap(entries: Array<[string[], Evaluation]>): Map<string, Evaluation> {
+  return new Map(entries.map(([post, ev]): [string, Evaluation] => [fenAt(...post), ev]));
+}
+
+/** Fake PositionEvaluator: Map fen → Evaluation; records each evaluateMany call's fens; an unknown fen throws. */
+function fakeEvaluator(evals: Map<string, Evaluation>) {
+  const calls: string[][] = [];
+  const evaluator: PositionEvaluator = {
+    async evaluateMany(fens) {
+      calls.push([...fens]);
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      return fens.map((fen) => {
+        const ev = evals.get(fen);
+        if (!ev) throw new Error(`fake evaluator: unexpected fen ${fen}`);
+        return structuredClone(ev);
+      });
+    },
+  };
+  return { evaluator, calls };
+}
+
+function logSink() {
+  const lines: string[] = [];
+  return {
+    lines,
+    log: (msg: string) => {
+      lines.push(msg);
+    },
+    vetoes: () => lines.filter((l) => l.startsWith('[veto] ')),
+  };
+}
+
+/** After 3…Nf6, White's replies in explorer order; all score 0.5, so 4.d3 (most played) is the usual pick. */
+const NF6_REPLIES = (): ExplorerMove[] => [
+  M('d2d3', 'd3', 4000),
+  M('f3g5', 'Ng5', 2500),
+  M('b1c3', 'Nc3', 2000),
+  M('d2d4', 'd4', 1000),
+];
+const D3 = { san: 'd3', uci: 'd2d3', games: 4000 };
+
+/**
+ * Root's only move is 3…Nf6; the reply position (total 10000) has `replies`. `evals` is keyed by White's
+ * standard uci after 3…Nf6. maxDepth 1 keeps it to two client calls and one learner decision.
+ */
+async function vetoAfterNf6(replies: ExplorerMove[], evals: Record<string, Evaluation>, over: Partial<TreeParams> = {}) {
+  const fx = fixtures(TRUNK);
+  fx.add([], P(1000, [M('g8f6', 'Nf6', 1000)]));
+  fx.add(['g8f6'], P(10000, replies));
+  const fake = fakeClient(fx.map);
+  const ev = fakeEvaluator(evalMap(Object.entries(evals).map(([uci, e]): [string[], Evaluation] => [['g8f6', uci], e])));
+  const sink = logSink();
+  const band = await buildBandTree(ITALIAN, BAND, fake.client, vparams({ maxDepth: 1, ...over }), sink.log, ev.evaluator);
+  const [childId] = node(band, 'root').children;
+  return { band, child: node(band, childId), fake, ev, sink };
+}
+
+describe('engine veto: params', () => {
+  it('TREE_PARAMS sets maxLearnerLoss 100 and minCandidateShare 0.02', () => {
+    expect(TREE_PARAMS).toMatchObject({ maxLearnerLoss: 100, minCandidateShare: 0.02 });
+  });
+});
+
+describe('buildBandTree: engine veto threshold', () => {
+  it('keeps the usual pick when the best candidate is exactly 99 cp better', async () => {
+    const { child, sink, ev } = await vetoAfterNf6(NF6_REPLIES(), {
+      d2d3: { cp: 20 },
+      f3g5: { cp: 119 },
+      b1c3: { cp: 0 },
+      d2d4: { cp: -50 },
+    });
+
+    expect(child.id).toBe('g8f6.d2d3');
+    expect(child.learnerMove).toEqual(D3);
+    expect(child.fen).toBe(fenAt('g8f6', 'd2d3'));
+    expect(sink.vetoes()).toEqual([]);
+    expect(ev.calls).toHaveLength(1); // the evaluator was consulted
+  });
+
+  it('keeps the usual pick at 99 cp in negative territory (−179 vs −80)', async () => {
+    const { child, ev } = await vetoAfterNf6(NF6_REPLIES(), {
+      d2d3: { cp: -179 },
+      f3g5: { cp: -80 },
+      b1c3: { cp: -300 },
+      d2d4: { cp: -400 },
+    });
+
+    expect(child.learnerMove).toEqual(D3);
+    expect(ev.calls).toHaveLength(1);
+  });
+
+  it('vetoes at exactly 100 cp better: 4.Ng5 (120) replaces 4.d3 (20)', async () => {
+    const { child } = await vetoAfterNf6(NF6_REPLIES(), {
+      d2d3: { cp: 20 },
+      f3g5: { cp: 120 },
+      b1c3: { cp: 0 },
+      d2d4: { cp: -50 },
+    });
+
+    expect(child.learnerMove).toEqual({ san: 'Ng5', uci: 'f3g5', games: 2500 });
+    expect(child.id).toBe('g8f6.f3g5');
+  });
+
+  it('vetoes at exactly 100 cp in negative territory (−180 → −80)', async () => {
+    const { child } = await vetoAfterNf6(NF6_REPLIES(), {
+      d2d3: { cp: -180 },
+      f3g5: { cp: -80 },
+      b1c3: { cp: -300 },
+      d2d4: { cp: -400 },
+    });
+
+    expect(child.learnerMove).toEqual({ san: 'Ng5', uci: 'f3g5', games: 2500 });
+  });
+
+  it('above the threshold the learner move is the best candidate, not the first one that clears the bar', async () => {
+    const { child } = await vetoAfterNf6(NF6_REPLIES(), {
+      d2d3: { cp: 20 },
+      f3g5: { cp: 150 },
+      b1c3: { cp: 400 },
+      d2d4: { cp: 300 },
+    });
+
+    expect(child.learnerMove).toEqual({ san: 'Nc3', uci: 'b1c3', games: 2000 });
+    expect(child.id).toBe('g8f6.b1c3');
+    expect(child.fen).toBe(fenAt('g8f6', 'b1c3'));
+  });
+});
+
+describe('buildBandTree: engine veto replacement flows through', () => {
+  it('id, learnerMove (its own san/uci/games), fen, ply, children and the next client path all use the new move', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('g8f6', 'Nf6', 1000)]));
+    fx.add(['g8f6'], P(10000, [M('d2d3', 'd3', 4000), M('f3g5', 'Ng5', 2500), M('b1c3', 'Nc3', 2000)]));
+    fx.add(['g8f6', 'f3g5'], P(2500, [M('d7d5', 'd5', 2500)]));
+    fx.add(['g8f6', 'f3g5', 'd7d5'], P(2500, [M('e4d5', 'exd5', 2500)]));
+    const fake = fakeClient(fx.map);
+    const ev = fakeEvaluator(
+      evalMap([
+        [['g8f6', 'd2d3'], { cp: 0 }],
+        [['g8f6', 'f3g5'], { cp: 150 }],
+        [['g8f6', 'b1c3'], { cp: 10 }],
+        [['g8f6', 'f3g5', 'd7d5', 'e4d5'], { cp: 140 }],
+      ]),
+    );
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, vparams({ maxDepth: 2 }), undefined, ev.evaluator);
+
+    expect(ids(band)).toEqual(['g8f6.f3g5', 'g8f6.f3g5.d7d5.e4d5', 'root']);
+    expect(node(band, 'root').children).toEqual(['g8f6.f3g5']);
+    expect(node(band, 'g8f6.f3g5')).toEqual({
+      id: 'g8f6.f3g5',
+      parentId: 'root',
+      depth: 1,
+      ply: 7,
+      fen: fenAt('g8f6', 'f3g5'),
+      opponentMove: { san: 'Nf6', uci: 'g8f6', share: expect.closeTo(1, 12), games: 1000 },
+      learnerMove: { san: 'Ng5', uci: 'f3g5', games: 2500 },
+      pathShare: expect.closeTo(1, 12),
+      games: 1000,
+      opening: null,
+      children: ['g8f6.f3g5.d7d5.e4d5'],
+    });
+    const deep = node(band, 'g8f6.f3g5.d7d5.e4d5');
+    expect(deep.parentId).toBe('g8f6.f3g5');
+    expect(deep.ply).toBe(9);
+    expect(deep.fen).toBe(fenAt('g8f6', 'f3g5', 'd7d5', 'e4d5'));
+    expect(deep.learnerMove).toEqual({ san: 'exd5', uci: 'e4d5', games: 2500 });
+
+    // The next position is fetched along the vetoed-in move, never along 4.d3.
+    expect(fake.keys()).toEqual([k(), k('g8f6'), k('g8f6', 'f3g5'), k('g8f6', 'f3g5', 'd7d5')]);
+    expect(JSON.stringify(band)).not.toContain('d2d3');
+  });
+
+  it('a vetoed-in castling move (Lichess e1h1) is stored as e1g1 and the next path uses e1g1', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('g8f6', 'Nf6', 1000)]));
+    fx.add(['g8f6'], P(10000, [M('d2d3', 'd3', 4000), W('e1h1', 'O-O', 750, 0, 750)]));
+    fx.add(['g8f6', 'e1g1'], P(100, []));
+    const fake = fakeClient(fx.map);
+    const ev = fakeEvaluator(
+      evalMap([
+        [['g8f6', 'd2d3'], { cp: 0 }],
+        [['g8f6', 'e1g1'], { cp: 200 }],
+      ]),
+    );
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, vparams({ maxDepth: 2 }), undefined, ev.evaluator);
+
+    const child = node(band, 'g8f6.e1g1');
+    expect(child.learnerMove).toEqual({ san: 'O-O', uci: 'e1g1', games: 1500 });
+    expect(child.fen).toBe(fenAt('g8f6', 'e1g1'));
+    expect(fake.keys()).toEqual([k(), k('g8f6'), k('g8f6', 'e1g1')]);
+    expect(ev.calls).toEqual([[fenAt('g8f6', 'd2d3'), fenAt('g8f6', 'e1g1')]]);
+    expect(JSON.stringify(band)).not.toContain('e1h1');
+  });
+});
+
+describe('buildBandTree: engine veto candidates (minCandidateShare)', () => {
+  it('only moves with games / total(replyPos) >= 0.02 are evaluated (0.02 in, 0.019 out), in explorer order', async () => {
+    // total(replyPos) = 10000 but the listed moves sum to 4540: 190/4540 would be 4.2%.
+    const { child, ev } = await vetoAfterNf6(
+      [
+        M('d2d3', 'd3', 4000),
+        M('f3g5', 'Ng5', 200), // exactly 0.02 -> candidate
+        W('e1h1', 'O-O', 95, 0, 95), // 0.019 -> not evaluated
+        M('b1c3', 'Nc3', 150), // 0.015 -> not evaluated
+      ],
+      { d2d3: { cp: 0 }, f3g5: { cp: 50 } }, // O-O / Nc3 are absent: evaluating them throws
+    );
+
+    expect(ev.calls).toEqual([[fenAt('g8f6', 'd2d3'), fenAt('g8f6', 'f3g5')]]);
+    expect(child.learnerMove).toEqual(D3);
+  });
+
+  it('a 1.9% move is never chosen, however good it would be', async () => {
+    const { child, ev } = await vetoAfterNf6(
+      [M('d2d3', 'd3', 4000), M('f3g5', 'Ng5', 3000), M('d2d4', 'd4', 190)],
+      { d2d3: { cp: 0 }, f3g5: { cp: 30 } },
+    );
+
+    expect(ev.calls).toEqual([[fenAt('g8f6', 'd2d3'), fenAt('g8f6', 'f3g5')]]);
+    expect(child.learnerMove).toEqual(D3);
+  });
+
+  it('the usual pick is evaluated even below the share (Nc3 at 1.5%), appended LAST after the share-qualified candidates, and kept', async () => {
+    const replies = [
+      M('d2d3', 'd3', 4000, 0.4),
+      M('b1c3', 'Nc3', 150, 0.6), // usual pick, 1.5% < minCandidateShare; 2nd in explorer order
+      M('f3g5', 'Ng5', 3000, 0.4),
+    ];
+    const { child, ev } = await vetoAfterNf6(replies, { d2d3: { cp: 30 }, f3g5: { cp: 0 }, b1c3: { cp: 0 } });
+
+    expect(ev.calls).toEqual([[fenAt('g8f6', 'd2d3'), fenAt('g8f6', 'f3g5'), fenAt('g8f6', 'b1c3')]]);
+    expect(child.learnerMove).toEqual({ san: 'Nc3', uci: 'b1c3', games: 150 });
+  });
+
+  it('a below-share usual pick can itself be vetoed', async () => {
+    const replies = [M('d2d3', 'd3', 4000, 0.4), M('b1c3', 'Nc3', 150, 0.6), M('f3g5', 'Ng5', 3000, 0.4)];
+    const { child } = await vetoAfterNf6(replies, { d2d3: { cp: 0 }, f3g5: { cp: -40 }, b1c3: { cp: -100 } });
+
+    expect(child.learnerMove).toEqual({ san: 'd3', uci: 'd2d3', games: 4000 });
+  });
+});
+
+describe('buildBandTree: engine veto scoring', () => {
+  it('mate beats any cp: mate in 15 replaces +50.00', async () => {
+    const { child } = await vetoAfterNf6(NF6_REPLIES(), {
+      d2d3: { cp: 5000 },
+      f3g5: { mate: 15 },
+      b1c3: { cp: 0 },
+      d2d4: { cp: 0 },
+    });
+
+    expect(child.learnerMove).toEqual({ san: 'Ng5', uci: 'f3g5', games: 2500 });
+  });
+
+  it("result '1-0' beats mate in 1", async () => {
+    const { child } = await vetoAfterNf6(NF6_REPLIES(), {
+      d2d3: { mate: 1 },
+      f3g5: { cp: 0 },
+      b1c3: { result: '1-0' },
+      d2d4: { cp: 0 },
+    });
+
+    expect(child.learnerMove).toEqual({ san: 'Nc3', uci: 'b1c3', games: 2000 });
+  });
+
+  it('being mated is worse than any cp: −9.00 replaces mate in −2', async () => {
+    const { child } = await vetoAfterNf6(NF6_REPLIES(), {
+      d2d3: { mate: -2 },
+      f3g5: { cp: -900 },
+      b1c3: { mate: -1 },
+      d2d4: { result: '0-1' },
+    });
+
+    expect(child.learnerMove).toEqual({ san: 'Ng5', uci: 'f3g5', games: 2500 });
+  });
+
+  it('a faster mate alone is not 100 better: mate 1 vs the usual pick mate 5 keeps the usual pick', async () => {
+    const { child, ev } = await vetoAfterNf6(NF6_REPLIES(), {
+      d2d3: { mate: 5 },
+      f3g5: { mate: 1 },
+      b1c3: { cp: 0 },
+      d2d4: { cp: 0 },
+    });
+
+    expect(child.learnerMove).toEqual(D3);
+    expect(ev.calls).toHaveLength(1);
+  });
+
+  it('a drawn result scores 0: it is exactly 100 better than −1.00, so it vetoes', async () => {
+    const { child } = await vetoAfterNf6(NF6_REPLIES(), {
+      d2d3: { cp: -100 },
+      f3g5: { result: '1/2-1/2' },
+      b1c3: { cp: -300 },
+      d2d4: { cp: -300 },
+    });
+
+    expect(child.learnerMove).toEqual({ san: 'Ng5', uci: 'f3g5', games: 2500 });
+  });
+
+  it('ties on the best score go to more games, even against explorer order', async () => {
+    const { child } = await vetoAfterNf6(
+      [M('d2d3', 'd3', 4000), M('b1c3', 'Nc3', 2000), M('f3g5', 'Ng5', 2500), M('d2d4', 'd4', 1000)],
+      { d2d3: { cp: 0 }, b1c3: { cp: 300 }, f3g5: { cp: 300 }, d2d4: { cp: 0 } },
+    );
+
+    expect(child.learnerMove).toEqual({ san: 'Ng5', uci: 'f3g5', games: 2500 });
+  });
+
+  it('ties on score and games go to the first in explorer order', async () => {
+    const evals: Record<string, Evaluation> = { d2d3: { cp: 0 }, d2d4: { cp: 300 }, b1c3: { cp: 300 } };
+
+    const a = await vetoAfterNf6([M('d2d3', 'd3', 4000), M('d2d4', 'd4', 2000), M('b1c3', 'Nc3', 2000)], evals);
+    expect(a.child.learnerMove).toEqual({ san: 'd4', uci: 'd2d4', games: 2000 });
+
+    const b = await vetoAfterNf6([M('d2d3', 'd3', 4000), M('b1c3', 'Nc3', 2000), M('d2d4', 'd4', 2000)], evals);
+    expect(b.child.learnerMove).toEqual({ san: 'Nc3', uci: 'b1c3', games: 2000 });
+  });
+});
+
+/** Three learner decisions (one with a single candidate) plus two reply positions with no decision. */
+function decisionsFixture() {
+  const fx = fixtures(TRUNK);
+  fx.add([], P(10000, [M('f8c5', 'Bc5', 6000), M('g8f6', 'Nf6', 2500), M('h7h6', 'h6', 1000), M('d7d6', 'd6', 500)]));
+  // Decision A: c3, d3, O-O are candidates; b4 (1.67%) is not.
+  fx.add(
+    ['f8c5'],
+    P(6000, [M('c2c3', 'c3', 3000), M('d2d3', 'd3', 2000), W('e1h1', 'O-O', 300, 0, 300), M('b2b4', 'b4', 100)]),
+  );
+  fx.add(['f8c5', 'c2c3'], P(3000, [M('g8f6', 'Nf6', 3000)]));
+  // Decision B: single candidate, at maxDepth.
+  fx.add(['f8c5', 'c2c3', 'g8f6'], P(3000, [M('d2d4', 'd4', 3000)]));
+  // Decision C.
+  fx.add(['g8f6'], P(2500, [M('d2d3', 'd3', 1500), M('f3g5', 'Ng5', 1000)]));
+  fx.add(['g8f6', 'd2d3'], P(100, []));
+  // No decision: 299 < minGames, and a reply position with no moves.
+  fx.add(['h7h6'], P(299, [M('d2d3', 'd3', 299)]));
+  fx.add(['d7d6'], P(5000, []));
+  return fx;
+}
+
+const DECISION_EVALS = (): Map<string, Evaluation> =>
+  evalMap([
+    [['f8c5', 'c2c3'], { cp: 0 }],
+    [['f8c5', 'd2d3'], { cp: 0 }],
+    [['f8c5', 'e1g1'], { cp: 0 }],
+    [['f8c5', 'c2c3', 'g8f6', 'd2d4'], { cp: 0 }],
+    [['g8f6', 'd2d3'], { cp: 0 }],
+    [['g8f6', 'f3g5'], { cp: 0 }],
+  ]);
+
+describe('buildBandTree: engine veto call count', () => {
+  it('evaluateMany is called exactly once per learner decision, fens in candidate order, never below minGames or with no moves', async () => {
+    const fake = fakeClient(decisionsFixture().map);
+    const ev = fakeEvaluator(DECISION_EVALS());
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, vparams({ maxDepth: 2 }), undefined, ev.evaluator);
+
+    expect(ev.calls).toEqual([
+      [fenAt('f8c5', 'c2c3'), fenAt('f8c5', 'd2d3'), fenAt('f8c5', 'e1g1')],
+      [fenAt('f8c5', 'c2c3', 'g8f6', 'd2d4')],
+      [fenAt('g8f6', 'd2d3'), fenAt('g8f6', 'f3g5')],
+    ]);
+    expect(node(band, 'h7h6').learnerMove).toBeNull();
+    expect(node(band, 'd7d6').learnerMove).toBeNull();
+  });
+
+  it('with no veto the tree equals the one built without an evaluator', async () => {
+    const plain = await buildBandTree(ITALIAN, BAND, fakeClient(decisionsFixture().map).client, vparams({ maxDepth: 2 }));
+    const fake = fakeClient(decisionsFixture().map);
+    const ev = fakeEvaluator(DECISION_EVALS());
+
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, vparams({ maxDepth: 2 }), undefined, ev.evaluator);
+
+    expect(ev.calls).toHaveLength(3);
+    expect(band).toEqual(plain);
+    expect(fake.keys()).toEqual([
+      k(),
+      k('f8c5'),
+      k('f8c5', 'c2c3'),
+      k('f8c5', 'c2c3', 'g8f6'),
+      k('g8f6'),
+      k('g8f6', 'd2d3'),
+      k('h7h6'),
+      k('d7d6'),
+    ]);
+  });
+});
+
+describe('buildBandTree: no evaluator', () => {
+  it('output is identical with the evaluator omitted or undefined, with or without log, and with the pre-veto params', async () => {
+    const run = (p: TreeParams, ...rest: unknown[]) =>
+      (buildBandTree as (...a: unknown[]) => Promise<BandTree>)(
+        ITALIAN,
+        BAND,
+        fakeClient(identityFixture().map).client,
+        p,
+        ...rest,
+      );
+    const sink = logSink();
+
+    const omitted = await run(vparams({ maxDepth: 3 }));
+    const withLog = await run(vparams({ maxDepth: 3 }), sink.log);
+    const undef = await run(vparams({ maxDepth: 3 }), sink.log, undefined);
+    const today = await run(params({ maxDepth: 3 }));
+
+    expect(withLog).toEqual(omitted);
+    expect(undef).toEqual(omitted);
+    expect(today).toEqual(omitted);
+    expect(sink.vetoes()).toEqual([]);
+  });
+
+  it('without an evaluator the usual pick stands even where an engine would veto it', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('g8f6', 'Nf6', 1000)]));
+    fx.add(['g8f6'], P(10000, NF6_REPLIES()));
+    const sink = logSink();
+
+    const band = await buildBandTree(ITALIAN, BAND, fakeClient(fx.map).client, vparams({ maxDepth: 1 }), sink.log);
+
+    expect(node(band, 'g8f6.d2d3').learnerMove).toEqual(D3);
+    expect(sink.vetoes()).toEqual([]);
+  });
+});
+
+describe('buildBandTree: engine veto log', () => {
+  it("logs one '[veto] <band label> <SAN line>: <popular> → <best>' line per override, none for kept picks", async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(10000, [M('f8c5', 'Bc5', 5000), M('g8f6', 'Nf6', 3000), M('h7h6', 'h6', 2000)]));
+    fx.add(['f8c5'], P(6000, [M('c2c3', 'c3', 3000), M('d2d3', 'd3', 2000), W('e1h1', 'O-O', 500, 0, 500)]));
+    fx.add(['g8f6'], P(4000, [M('d2d3', 'd3', 2500), M('f3g5', 'Ng5', 1500)]));
+    fx.add(['h7h6'], P(2000, [M('d2d3', 'd3', 1200), M('d2d4', 'd4', 800)]));
+    const ev = fakeEvaluator(
+      evalMap([
+        [['f8c5', 'c2c3'], { cp: 0 }],
+        [['f8c5', 'd2d3'], { cp: 0 }],
+        [['f8c5', 'e1g1'], { cp: 150 }], // veto: c3 → O-O
+        [['g8f6', 'd2d3'], { cp: 0 }],
+        [['g8f6', 'f3g5'], { cp: 80 }], // kept
+        [['h7h6', 'd2d3'], { cp: -50 }],
+        [['h7h6', 'd2d4'], { cp: 60 }], // veto: d3 → d4
+      ]),
+    );
+    const sink = logSink();
+
+    await buildBandTree(ITALIAN, BAND, fakeClient(fx.map).client, vparams({ maxDepth: 1 }), sink.log, ev.evaluator);
+
+    const lines = sink.vetoes();
+    expect(lines).toHaveLength(2);
+    for (const line of lines) expect(line).toContain('1800+');
+    expect(lines[0].endsWith('c3 → O-O')).toBe(true);
+    expect(lines[0].slice(0, lines[0].lastIndexOf(':'))).toContain('Bc5');
+    expect(lines[1].endsWith('d3 → d4')).toBe(true);
+    expect(lines[1].slice(0, lines[1].lastIndexOf(':'))).toContain('h6');
+  });
+});
+
+describe('buildOpeningTree: engine veto', () => {
+  function twoBands() {
+    const mid = fixtures(TRUNK);
+    mid.add([], P(1000, [M('g8f6', 'Nf6', 1000)]));
+    mid.add(['g8f6'], P(10000, [M('d2d3', 'd3', 4000), M('f3g5', 'Ng5', 2500)]));
+    mid.add(['g8f6', 'f3g5'], P(100, []));
+    const high = fixtures(TRUNK);
+    high.add([], P(1000, [M('f8c5', 'Bc5', 1000)]));
+    high.add(['f8c5'], P(5000, [M('c2c3', 'c3', 3000), M('d2d3', 'd3', 2000)]));
+    high.add(['f8c5', 'd2d3'], P(100, []));
+    const bands: BandConfig[] = [
+      { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600] },
+      { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500] },
+    ];
+    const evals = evalMap([
+      [['g8f6', 'd2d3'], { cp: 0 }],
+      [['g8f6', 'f3g5'], { cp: 120 }], // veto: d3 → Ng5
+      [['f8c5', 'c2c3'], { cp: 0 }],
+      [['f8c5', 'd2d3'], { cp: 100 }], // veto: c3 → d3
+    ]);
+    return { maps: { '1400,1600': mid.map, '1800,2000,2200,2500': high.map }, bands, evals };
+  }
+
+  it('passes log and evaluator through to every band and logs a [veto] line per override with that band label', async () => {
+    const { maps, bands, evals } = twoBands();
+    const fake = bandAwareClient(maps, []);
+    const ev = fakeEvaluator(evals);
+    const sink = logSink();
+
+    const tree = await buildOpeningTree(ITALIAN, bands, fake.client, vparams({ maxDepth: 2 }), ['rapid'], sink.log, ev.evaluator);
+
+    expect(ev.calls).toHaveLength(2);
+    expect(node(tree.bands[0], 'g8f6.f3g5').learnerMove).toEqual({ san: 'Ng5', uci: 'f3g5', games: 2500 });
+    expect(node(tree.bands[1], 'f8c5.d2d3').learnerMove).toEqual({ san: 'd3', uci: 'd2d3', games: 2000 });
+    expect(tree.params).toEqual(vparams({ maxDepth: 2 }));
+
+    const lines = sink.vetoes();
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain('1400–1800');
+    expect(lines[0].endsWith('d3 → Ng5')).toBe(true);
+    expect(lines[1]).toContain('1800+');
+    expect(lines[1].endsWith('c3 → d3')).toBe(true);
+    // Each veto line falls inside its own band's build.
+    const at = (s: string) => sink.lines.indexOf(s);
+    expect(sink.lines.indexOf(lines[0])).toBeGreaterThan(at('Building band 1400–1800…'));
+    expect(sink.lines.indexOf(lines[0])).toBeLessThan(at('Building band 1800+…'));
+    expect(sink.lines.indexOf(lines[1])).toBeGreaterThan(at('Building band 1800+…'));
+  });
+
+  it('the evaluator still applies when log is undefined', async () => {
+    const { maps, bands, evals } = twoBands();
+    const ev = fakeEvaluator(evals);
+
+    const tree = await buildOpeningTree(
+      ITALIAN,
+      bands,
+      bandAwareClient(maps, []).client,
+      vparams({ maxDepth: 2 }),
+      ['rapid'],
+      undefined,
+      ev.evaluator,
+    );
+
+    expect(ids(tree.bands[0])).toEqual(['g8f6.f3g5', 'root']);
+    expect(ids(tree.bands[1])).toEqual(['f8c5.d2d3', 'root']);
   });
 });

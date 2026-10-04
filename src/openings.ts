@@ -32,6 +32,8 @@ export interface TreeParams {
   minGames: number
   maxDepth: number
   minLearnerScore: number
+  maxLearnerLoss: number // centipawns: veto the usual White pick when a candidate scores at least this much better
+  minCandidateShare: number // White replies below this share of the position's games are never engine candidates
 }
 export const TREE_PARAMS: TreeParams = {
   minShare: 0.05,
@@ -40,4 +42,6 @@ export const TREE_PARAMS: TreeParams = {
   minGames: 300,
   maxDepth: 6,
   minLearnerScore: 0.45,
+  maxLearnerLoss: 100,
+  minCandidateShare: 0.02,
 }

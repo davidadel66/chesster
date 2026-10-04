@@ -88,3 +88,8 @@ export interface ShowableMove {
   plyBefore: number
   lineSan: string[] // SANs from move 1 through this move
 }
+
+/** Evaluates positions for the builder's engine veto; results in the same order, White's point of view. */
+export interface PositionEvaluator {
+  evaluateMany(fens: string[]): Promise<Evaluation[]>
+}

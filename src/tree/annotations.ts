@@ -30,6 +30,13 @@ export function winningChances(ev: Evaluation): number {
   return rawWinningChances(clamp(ev.cp, -1000, 1000))
 }
 
+/** A sortable number in White's view: cp as is; mates beyond any cp (faster = more extreme); results beyond mates. */
+export function evalScore(ev: Evaluation): number {
+  if ('result' in ev) return ev.result === '1-0' ? 1e6 : ev.result === '0-1' ? -1e6 : 0
+  if ('mate' in ev) return ev.mate > 0 ? 100000 - ev.mate : -100000 - ev.mate
+  return ev.cp
+}
+
 /** White's share of the eval bar: in (0, 1), or exactly 1 / 0 / 0.5 for a game result. */
 export function whiteShare(ev: Evaluation): number {
   return (winningChances(ev) + 1) / 2

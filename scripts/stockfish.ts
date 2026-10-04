@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { Chess } from 'chess.js'
 import { createRequire } from 'node:module'
 import { createInterface } from 'node:readline'
 import { positionKey } from '../src/tree/annotations'
@@ -23,6 +24,17 @@ const CLOSE_KILL_MS = 5000
 /** Full NNUE build, single-threaded (no SharedArrayBuffer). The package has no `exports`, so the subpath resolves. */
 function defaultEnginePath(): string {
   return createRequire(import.meta.url).resolve('stockfish/bin/stockfish-19-single.js')
+}
+
+/**
+ * The result of a game-over position, which the engine can't evaluate (`bestmove (none)`): checkmate is a win
+ * for the side not to move, any other game over a draw. `null` while the game goes on.
+ */
+export function gameOverResult(fen: string): Evaluation | null {
+  const chess = new Chess(fen)
+  if (!chess.isGameOver()) return null
+  if (chess.isCheckmate()) return { result: chess.turn() === 'b' ? '1-0' : '0-1' }
+  return { result: '1/2-1/2' }
 }
 
 /** Last non-bound `info … score` line → White's view (UCI scores are from the side to move). */
