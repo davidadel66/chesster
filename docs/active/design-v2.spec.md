@@ -515,3 +515,17 @@ A test-writer writes or updates these before each stage. Existing tests are rewr
     - A leaf already in `retry` isn't pushed again.
     - `stageTimeline(n, 0)` gives `doneAt = branchesAt`.
     - With an empty trunk, the phase is `'drop'` until `branchesAt`.
+18. **V4 spike results** (2026-10-04, `scratchpad/stage-spike`):
+    - **Clock:** `page.clock` drives both `setTimeout` and `requestAnimationFrame`.
+    - **Absolute-time tweens (required):** every tween's start is `playStart + stageTimeline offset`, and tweens are evaluated in insertion order every frame. A single frame after any clock jump must then show the exact state. The design's chained `await wait()` drifts and breaks under `fastForward`.
+    - **e2e recipe:** `clock.install({time:0})`, then `clock.pauseAt(0)`, then `goto`, then `clock.runFor(500)`. Walk the phases with `clock.fastForward(mark + 50 - elapsed)`. **After done, run `clock.runFor(1000)` before any screenshot.**
+      - `runFor` across a whole sequence costs about 2.5s of wall time per 1s of fake time, so use `fastForward` for walking.
+    - **Shadows:** `PCFShadowMap` (r186 removed `PCFSoftShadowMap`), keeping the 2048 map. Choose `shadow.radius` deliberately.
+    - **`dispose()` order:**
+      1. Cancel rAF, timers and tweens.
+      2. Disconnect the observers and remove listeners.
+      3. Dispose all geometries, materials and textures (shared piece caches and card `CanvasTexture`s included).
+      4. `light.shadow.dispose()`.
+      5. `renderer.dispose()`, then `renderer.forceContextLoss()`, then remove the canvas.
+    - **Context-leak e2e:** cycle **20** opening switches (not 10), then assert one `canvas` and no "Too many active WebGL contexts" warning.
+    - **Card textures:** cburnett SVGs serialized with explicit 90×90 load fine as data-URL images, with no taint.
