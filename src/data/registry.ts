@@ -17,6 +17,12 @@ function importFiles(id: OpeningId): Promise<JsonModules> {
   switch (id) {
     case 'italian':
       return Promise.all([import('./italian.tree.json'), import('./italian.evals.json'), import('./italian.notes.json')])
+    case 'ruy-lopez':
+      return Promise.all([
+        import('./ruy-lopez.tree.json'),
+        import('./ruy-lopez.evals.json'),
+        import('./ruy-lopez.notes.json'),
+      ])
     default:
       return Promise.reject(new Error(`No data loader for opening "${id}"`))
   }
