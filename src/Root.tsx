@@ -30,9 +30,11 @@ export function Root() {
   const route = useRoute()
   if (route.name === 'openings')
     return (
-      <Suspense fallback={loading}>
-        <Gallery />
-      </Suspense>
+      <ErrorBoundary>
+        <Suspense fallback={loading}>
+          <Gallery />
+        </Suspense>
+      </ErrorBoundary>
     )
   if (route.name === 'landing') return <Landing />
   const id = route.openingId

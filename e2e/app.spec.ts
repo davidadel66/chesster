@@ -1920,7 +1920,7 @@ test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings
   await expect(page.locator('h1')).toHaveText(target.name);
 });
 
-test('24b another opening: #/learn/ruy-lopez renders Ruy Lopez with its trunk and tree; opening-link-queens-gambit opens Queen\'s Gambit', async ({ page }) => {
+test('24b another opening: #/learn/ruy-lopez renders Ruy Lopez with its trunk and tree; the gallery\'s Queen\'s Gambit gallery-cta opens Queen\'s Gambit', async ({ page }) => {
   await page.goto('/#/learn/ruy-lopez');
   await expect(page.getByTestId('not-found')).toHaveCount(0);
   await expect(page.locator('h1')).toHaveText('Ruy Lopez');

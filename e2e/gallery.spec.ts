@@ -636,3 +636,102 @@ test('lazy route: #/openings shows the loading fallback while the Gallery chunk 
   await expect(galleryEl(page)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByTestId('loading')).toHaveCount(0);
 });
+
+// ---------------------------------------------------------------------------------------------
+// Review regressions (coordinator-approved additions).
+// ---------------------------------------------------------------------------------------------
+
+interface EventGlobals {
+  dispatchEvent(event: unknown): boolean;
+  KeyboardEvent: new (type: string, init: Record<string, unknown>) => unknown;
+  WheelEvent: new (type: string, init: Record<string, unknown>) => unknown;
+}
+
+test('review: a failed Gallery chunk load shows load-error (ErrorBoundary), not a blank page', async ({ page }) => {
+  await page.route(/\/src\/gallery\/Gallery\.tsx(\?.*)?$/, (route) => route.abort());
+  await page.goto('/#/openings');
+  await expect(page.getByTestId('load-error')).toBeVisible();
+  await expect(page.getByTestId('load-retry')).toBeVisible();
+});
+
+test('review: with no openings, the arrows and keys keep data-index at 0', async ({ page }) => {
+  await serveStats(page, {});
+  await page.goto('/#/openings');
+  await expect(page.getByTestId('gallery-empty')).toBeVisible();
+  await expect(page.getByTestId('gallery-prev')).toBeDisabled();
+  await expect(page.getByTestId('gallery-next')).toBeDisabled();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('ArrowLeft');
+  await expect(galleryEl(page)).toHaveAttribute('data-index', '0');
+});
+
+test('review: Ctrl+wheel (pinch zoom) is neither prevented nor a step; modified arrow keys are ignored', async ({ page }) => {
+  expect(LIST.length, 'needs ≥ 2 AVAILABLE openings with stats').toBeGreaterThanOrEqual(2);
+  await page.goto('/#/openings');
+  const gallery = galleryEl(page);
+  await expect(stageEl(page)).toBeVisible();
+
+  const notPrevented = await gallery.evaluate((main) => {
+    const g = globalThis as unknown as EventGlobals;
+    const event = new g.WheelEvent('wheel', { deltaY: 200, ctrlKey: true, bubbles: true, cancelable: true });
+    return (main as unknown as DomEl).dispatchEvent(event);
+  });
+  expect(notPrevented, 'ctrl+wheel keeps its default (zoom)').toBe(true);
+  await page.waitForTimeout(300);
+  await expect(gallery, 'ctrl+wheel is not a step').toHaveAttribute('data-index', '0');
+
+  const pressRight = (mods: Record<string, boolean>) =>
+    page.evaluate((m) => {
+      const g = globalThis as unknown as EventGlobals;
+      g.dispatchEvent(new g.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, ...m }));
+    }, mods);
+  for (const mod of ['altKey', 'metaKey', 'ctrlKey']) {
+    await pressRight({ [mod]: true });
+    await expect(gallery, `${mod}+ArrowRight is ignored`).toHaveAttribute('data-index', '0');
+  }
+  await pressRight({});
+  await expect(gallery, 'a plain ArrowRight still steps').toHaveAttribute('data-index', '1');
+});
+
+test('review: in a short window the stats column scrolls from its top instead of clipping it (safe center)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 420 });
+  await page.goto('/#/openings');
+  await expect(stageEl(page)).toBeVisible();
+  const stats = await page.locator('.g-stats').boundingBox();
+  const eco = await page.locator('.g-eco').boundingBox();
+  expect(stats && eco, 'stats column and eco line have boxes').toBeTruthy();
+  expect(eco!.y, 'the first line starts inside the column').toBeGreaterThanOrEqual(stats!.y);
+});
+
+test('review: a captured piece stays on its square while the capturer glides in, then drops (Scotch exd4, Nxd4)', async ({ page }) => {
+  const { galleryTimeline, MOVE_MS } = await timelineModule();
+  const i = LIST.findIndex((o) => o.id === 'scotch');
+  expect(i, 'Scotch is in the gallery').toBeGreaterThan(0);
+  const scotch = LIST[i];
+  const tl = galleryTimeline(scotch.trunk.length);
+  expect(scotch.trunk.slice(5)).toEqual(['e5d4', 'f3d4']);
+  const piece = (id: string) => page.locator(`[data-testid="animated-board"] [data-piece-id="${id}"]`);
+
+  await openGalleryWithClock(page);
+  for (let k = 0; k < i; k++) await page.keyboard.press('ArrowRight');
+  await expect(stageEl(page)).toHaveAttribute('data-opening-id', 'scotch');
+  await expect(boardEl(page)).toHaveAttribute('data-played', '0');
+  const clock = stageClock(page);
+
+  // 3…exd4 takes White's d-pawn: still rendered (fading) right after the move starts, gone after MOVE_MS.
+  await clock.to(tl.moveStarts[5] + 50);
+  await expect(boardEl(page)).toHaveAttribute('data-played', '6');
+  await expect(piece('wP-d2')).toHaveClass(/ab-piece--captured/);
+  await clock.to(tl.moveStarts[5] + 50 + MOVE_MS + 50);
+  await expect(piece('wP-d2')).toHaveCount(0);
+
+  // 4.Nxd4 takes that pawn (bP-e7) the same way.
+  await clock.to(tl.moveStarts[6] + 50);
+  await expect(boardEl(page)).toHaveAttribute('data-played', '7');
+  await expect(piece('bP-e7')).toHaveClass(/ab-piece--captured/);
+  await expect(piece('wN-g1')).not.toHaveClass(/ab-piece--captured/);
+  await clock.to(tl.moveStarts[6] + 50 + MOVE_MS + 50);
+  await expect(piece('bP-e7')).toHaveCount(0);
+  await expectPieces(page, scotch.trunk);
+});

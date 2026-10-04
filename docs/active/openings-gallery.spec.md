@@ -340,4 +340,4 @@ The gallery shows whatever openings are `AVAILABLE` with stats, so it can be bui
   - Then the UI: `AnimatedBoard`, `GalleryStage`, `GalleryStats`, `Gallery`, the lazy route, the BandSwitcher prop, the stats shim, the 24a mapping and the styles.
   - Gates: `npm test`, lint, build (the gallery chunk is separate), colour grep, `npm run e2e`. G3's second-opening parts are red until more openings are AVAILABLE; report them.
   - Read both screenshots and describe them.
-- [ ] **G3 Verify:** re-run with all 5 openings once multi-opening O3/O4 land, then code-reviewer and close-out.
+- [x] **G3 Verify:** re-run with all 5 openings once multi-opening O3/O4 land, then code-reviewer and close-out.

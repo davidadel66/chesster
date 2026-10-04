@@ -827,6 +827,22 @@ a.btn-primary {
   position: absolute;
   top: 0;
   left: 0;
+  z-index: 1;
+}
+
+/* Under the capturer; opaque while it glides in, then fades (duration inline = MOVE_MS). */
+.ab-piece--captured {
+  z-index: 0;
+  animation: ab-captured linear forwards;
+}
+
+@keyframes ab-captured {
+  60% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
 }
 
 .g-edges {
@@ -936,7 +952,7 @@ a.btn-primary {
 .g-stats {
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: safe center; /* a short window scrolls instead of clipping the top */
   gap: 16px;
   box-sizing: border-box;
   padding: 24px 32px 24px 8px;

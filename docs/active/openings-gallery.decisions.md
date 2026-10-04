@@ -47,3 +47,15 @@
 ## G2: the gallery's top bar reuses `.app-header` / `.app-title`; the root node is a transparent label row
 **Why:** It's the same 56px bar as the study app, so the brand and switchers line up across routes. The root's board is the flattened `g-board3d`, so a card background on the root node would only frame it twice.
 **Date:** 2026-10-04
+
+## Review fix: a captured piece stays on its square for MOVE_MS (fading out at the end), then drops; `trackPieces` is unchanged
+**Why:** Without this, the target square went empty the moment a capture started, so in the Scotch's exd4/Nxd4 the capturer glided onto nothing. `AnimatedBoard` keeps a `settled` played value: until a MOVE_MS timer catches it up, it renders the previous frame's pieces in their original order (so no DOM node moves and no transition restarts), with the captured one marked `ab-piece--captured` (under the capturer, opaque for 60%, then fading). `settled` starts at the mount value, so a reduced-motion board never shows a capture.
+**Date:** 2026-10-04
+
+## Review fix: the gallery route sits in the same ErrorBoundary as the learn route; Ctrl+wheel and modified arrow keys pass through
+**Why:** A failed chunk load showed a blank page; it now gets the same LoadError/Retry. Chrome reports trackpad pinch as Ctrl+wheel, so preventing it would block zoom. Alt+← is the browser's Back.
+**Date:** 2026-10-04
+
+## Review fix: test 24b's title now says it reaches Queen's Gambit through the gallery's `gallery-cta` (coordinator-approved test edit)
+**Why:** The body already navigated through the gallery after G2's test-writer pass; only the title still named the deleted `opening-link-queens-gambit`. Five regression tests were also appended to `e2e/gallery.spec.ts` (chunk-load error, empty-list arrows, Ctrl+wheel/modified keys, safe-centred stats, capture fade).
+**Date:** 2026-10-04

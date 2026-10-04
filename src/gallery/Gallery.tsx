@@ -13,6 +13,9 @@ const WHEEL_STEP = 60 // accumulated |deltaY| px per opening
 const WHEEL_LOCK_MS = 900
 const LINE_PX = 40 // deltaMode !== 0 (lines/pages) → px
 
+/** No wrap; an empty list stays at 0. */
+const clampIndex = (i: number, count: number) => Math.max(0, Math.min(count - 1, i))
+
 /** `#/openings`: one opening per screen; ← / →, the arrows or a scroll step through them (no wrap). */
 export default function Gallery() {
   const [index, setIndex] = useState(0)
@@ -21,15 +24,18 @@ export default function Gallery() {
   const count = LIST.length
 
   useEffect(() => {
-    const step = (dir: number) => setIndex((i) => Math.min(count - 1, Math.max(0, i + dir)))
+    const step = (dir: number) => setIndex((i) => clampIndex(i + dir, count))
     const onKey = (e: KeyboardEvent) => {
+      if (e.altKey || e.metaKey || e.ctrlKey) return // browser shortcuts (Alt+← is Back)
       if (e.key === 'ArrowRight') step(1)
       else if (e.key === 'ArrowLeft') step(-1)
     }
     // Every wheel event is prevented; one step per |60| accumulated, then a 900ms lock (from the step) ignores events.
+    // Ctrl+wheel (and trackpad pinch, which Chrome reports as one) stays the browser's zoom.
     let acc = 0
     let lockedUntil = -Infinity
     const onWheel = (e: WheelEvent) => {
+      if (e.ctrlKey) return
       e.preventDefault()
       if (e.timeStamp < lockedUntil) return
       acc += e.deltaMode === 0 ? e.deltaY : e.deltaY * LINE_PX
@@ -71,7 +77,7 @@ export default function Gallery() {
             data-testid="gallery-prev"
             aria-label="Previous opening"
             disabled={index === 0}
-            onClick={() => setIndex((i) => Math.max(0, i - 1))}
+            onClick={() => setIndex((i) => clampIndex(i - 1, count))}
           >
             ←
           </button>
@@ -80,7 +86,7 @@ export default function Gallery() {
             data-testid="gallery-next"
             aria-label="Next opening"
             disabled={index >= count - 1}
-            onClick={() => setIndex((i) => Math.min(count - 1, i + 1))}
+            onClick={() => setIndex((i) => clampIndex(i + 1, count))}
           >
             →
           </button>
