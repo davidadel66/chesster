@@ -1,0 +1,4092 @@
+{
+  "openingId": "ruy-lopez",
+  "name": "Ruy Lopez",
+  "learner": "white",
+  "trunk": [
+    "e2e4",
+    "e7e5",
+    "g1f3",
+    "b8c6",
+    "f1b5"
+  ],
+  "trunkSan": [
+    "e4",
+    "e5",
+    "Nf3",
+    "Nc6",
+    "Bb5"
+  ],
+  "speeds": [
+    "blitz",
+    "rapid",
+    "classical"
+  ],
+  "params": {
+    "minShare": 0.05,
+    "maxChildren": 5,
+    "minPathShare": 0.05,
+    "minGames": 300,
+    "maxDepth": 6,
+    "minLearnerScore": 0.45,
+    "maxLearnerLoss": 100,
+    "minCandidateShare": 0.02
+  },
+  "generatedAt": "2026-10-04T03:12:51.835Z",
+  "bands": [
+    {
+      "bandId": "u1400",
+      "label": "Under 1400",
+      "ratings": [
+        0,
+        1000,
+        1200
+      ],
+      "rootId": "root",
+      "nodes": {
+        "root": {
+          "id": "root",
+          "parentId": null,
+          "depth": 0,
+          "ply": 5,
+          "fen": "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+          "opponentMove": null,
+          "learnerMove": null,
+          "pathShare": 1,
+          "games": 37289563,
+          "opening": {
+            "eco": "C60",
+            "name": "Ruy Lopez"
+          },
+          "children": [
+            "g8f6.b5c6",
+            "a7a6.b5c6",
+            "d7d6.b5c6",
+            "f8c5.b5c6",
+            "c6d4.f3d4"
+          ]
+        },
+        "g8f6.b5c6": {
+          "id": "g8f6.b5c6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqkb1r/pppp1ppp/2B2n2/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.249978928420266,
+            "games": 9321605
+          },
+          "learnerMove": {
+            "san": "Bxc6",
+            "uci": "b5c6",
+            "games": 3186187
+          },
+          "pathShare": 0.249978928420266,
+          "games": 9321605,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": [
+            "g8f6.b5c6.d7c6.f3e5",
+            "g8f6.b5c6.b7c6.f3e5"
+          ]
+        },
+        "g8f6.b5c6.d7c6.f3e5": {
+          "id": "g8f6.b5c6.d7c6.f3e5",
+          "parentId": "g8f6.b5c6",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2p2n2/4N3/4P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "dxc6",
+            "uci": "d7c6",
+            "share": 0.6485407703888064,
+            "games": 2064804
+          },
+          "learnerMove": {
+            "san": "Nxe5",
+            "uci": "f3e5",
+            "games": 958108
+          },
+          "pathShare": 0.1621215268186476,
+          "games": 2064804,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": [
+            "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2",
+            "g8f6.b5c6.d7c6.f3e5.d8d4.e5f3",
+            "g8f6.b5c6.d7c6.f3e5.d8e7.d2d4",
+            "g8f6.b5c6.d7c6.f3e5.f8d6.e5f3",
+            "g8f6.b5c6.d7c6.f3e5.f8c5.d1e2"
+          ]
+        },
+        "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2": {
+          "id": "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2",
+          "parentId": "g8f6.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/ppp2ppp/2p5/4N3/4n3/8/PPPPQPPP/RNB1K2R b KQkq - 1 6",
+          "opponentMove": {
+            "san": "Nxe4",
+            "uci": "f6e4",
+            "share": 0.41049052471432035,
+            "games": 392846
+          },
+          "learnerMove": {
+            "san": "Qe2",
+            "uci": "d1e2",
+            "games": 212102
+          },
+          "pathShare": 0.06654935061127341,
+          "games": 392846,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": [
+            "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.c8f5.d2d3",
+            "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.d8d5.e5f3",
+            "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.e4f6.e5c6",
+            "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.f7f5.e2h5"
+          ]
+        },
+        "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.c8f5.d2d3": {
+          "id": "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.c8f5.d2d3",
+          "parentId": "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r2qkb1r/ppp2ppp/2p5/4Nb2/4n3/3P4/PPP1QPPP/RNB1K2R b KQkq - 0 7",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.34264621139839596,
+            "games": 72543
+          },
+          "learnerMove": {
+            "san": "d3",
+            "uci": "d2d3",
+            "games": 30161
+          },
+          "pathShare": 0.02280288285797636,
+          "games": 72543,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.d8d5.e5f3": {
+          "id": "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.d8d5.e5f3",
+          "parentId": "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1b1kb1r/ppp2ppp/2p5/3q4/4n3/5N2/PPPPQPPP/RNB1K2R b KQkq - 3 7",
+          "opponentMove": {
+            "san": "Qd5",
+            "uci": "d8d5",
+            "share": 0.12630246464570127,
+            "games": 26740
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "e5f3",
+            "games": 6543
+          },
+          "pathShare": 0.00840534700277474,
+          "games": 26740,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.e4f6.e5c6": {
+          "id": "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.e4f6.e5c6",
+          "parentId": "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqkb1r/ppp2ppp/2N2n2/8/8/8/PPPPQPPP/RNB1K2R b KQkq - 0 7",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "e4f6",
+            "share": 0.12364794014566821,
+            "games": 26178
+          },
+          "learnerMove": {
+            "san": "Nxc6+",
+            "uci": "e5c6",
+            "games": 23847
+          },
+          "pathShare": 0.008228690121115823,
+          "games": 26178,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.f7f5.e2h5": {
+          "id": "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2.f7f5.e2h5",
+          "parentId": "g8f6.b5c6.d7c6.f3e5.f6e4.d1e2",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqkb1r/ppp3pp/2p5/4Np1Q/4n3/8/PPPP1PPP/RNB1K2R b KQkq - 1 7",
+          "opponentMove": {
+            "san": "f5",
+            "uci": "f7f5",
+            "share": 0.12335981560029095,
+            "games": 26117
+          },
+          "learnerMove": {
+            "san": "Qh5+",
+            "uci": "e2h5",
+            "games": 1403
+          },
+          "pathShare": 0.008209515619725799,
+          "games": 26117,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.d7c6.f3e5.d8d4.e5f3": {
+          "id": "g8f6.b5c6.d7c6.f3e5.d8d4.e5f3",
+          "parentId": "g8f6.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1b1kb1r/ppp2ppp/2p2n2/8/3qP3/5N2/PPPP1PPP/RNBQK2R b KQkq - 2 6",
+          "opponentMove": {
+            "san": "Qd4",
+            "uci": "d8d4",
+            "share": 0.17304203900457255,
+            "games": 165604
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "e5f3",
+            "games": 96099
+          },
+          "pathShare": 0.028053839567233275,
+          "games": 165604,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.d7c6.f3e5.d8e7.d2d4": {
+          "id": "g8f6.b5c6.d7c6.f3e5.d8e7.d2d4",
+          "parentId": "g8f6.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1b1kb1r/ppp1qppp/2p2n2/4N3/3PP3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Qe7",
+            "uci": "d8e7",
+            "share": 0.140605799694049,
+            "games": 134562
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 73102
+          },
+          "pathShare": 0.022795226925956157,
+          "games": 134562,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.d7c6.f3e5.f8d6.e5f3": {
+          "id": "g8f6.b5c6.d7c6.f3e5.f8d6.e5f3",
+          "parentId": "g8f6.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk2r/ppp2ppp/2pb1n2/8/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 2 6",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.1307324015481455,
+            "games": 125113
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "e5f3",
+            "games": 43527
+          },
+          "pathShare": 0.02119453654365388,
+          "games": 125113,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.d7c6.f3e5.f8c5.d1e2": {
+          "id": "g8f6.b5c6.d7c6.f3e5.f8c5.d1e2",
+          "parentId": "g8f6.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk2r/ppp2ppp/2p2n2/2b1N3/4P3/8/PPPPQPPP/RNB1K2R b KQkq - 2 6",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.06858610514348767,
+            "games": 65638
+          },
+          "learnerMove": {
+            "san": "Qe2",
+            "uci": "d1e2",
+            "games": 6553
+          },
+          "pathShare": 0.011119284084406522,
+          "games": 65638,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.b7c6.f3e5": {
+          "id": "g8f6.b5c6.b7c6.f3e5",
+          "parentId": "g8f6.b5c6",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/p1pp1ppp/2p2n2/4N3/4P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "bxc6",
+            "uci": "b7c6",
+            "share": 0.3381036752352322,
+            "games": 1076444
+          },
+          "learnerMove": {
+            "san": "Nxe5",
+            "uci": "f3e5",
+            "games": 547512
+          },
+          "pathShare": 0.08451879443025698,
+          "games": 1076444,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": [
+            "g8f6.b5c6.b7c6.f3e5.f6e4.d1e2",
+            "g8f6.b5c6.b7c6.f3e5.d8e7.d2d4",
+            "g8f6.b5c6.b7c6.f3e5.d7d6.e5c6",
+            "g8f6.b5c6.b7c6.f3e5.f8d6.e5f3",
+            "g8f6.b5c6.b7c6.f3e5.d7d5.e4d5"
+          ]
+        },
+        "g8f6.b5c6.b7c6.f3e5.f6e4.d1e2": {
+          "id": "g8f6.b5c6.b7c6.f3e5.f6e4.d1e2",
+          "parentId": "g8f6.b5c6.b7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/p1pp1ppp/2p5/4N3/4n3/8/PPPPQPPP/RNB1K2R b KQkq - 1 6",
+          "opponentMove": {
+            "san": "Nxe4",
+            "uci": "f6e4",
+            "share": 0.4147199274282192,
+            "games": 226756
+          },
+          "learnerMove": {
+            "san": "Qe2",
+            "uci": "d1e2",
+            "games": 122447
+          },
+          "pathShare": 0.03505162829243675,
+          "games": 226756,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.b7c6.f3e5.d8e7.d2d4": {
+          "id": "g8f6.b5c6.b7c6.f3e5.d8e7.d2d4",
+          "parentId": "g8f6.b5c6.b7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1b1kb1r/p1ppqppp/2p2n2/4N3/3PP3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Qe7",
+            "uci": "d8e7",
+            "share": 0.1796005259990965,
+            "games": 98200
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 53021
+          },
+          "pathShare": 0.015179619936483662,
+          "games": 98200,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.b7c6.f3e5.d7d6.e5c6": {
+          "id": "g8f6.b5c6.b7c6.f3e5.d7d6.e5c6",
+          "parentId": "g8f6.b5c6.b7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/p1p2ppp/2Np1n2/8/4P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.126190402162522,
+            "games": 68997
+          },
+          "learnerMove": {
+            "san": "Nxc6",
+            "uci": "e5c6",
+            "games": 44017
+          },
+          "pathShare": 0.010665460659445652,
+          "games": 68997,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.b7c6.f3e5.f8d6.e5f3": {
+          "id": "g8f6.b5c6.b7c6.f3e5.f8d6.e5f3",
+          "parentId": "g8f6.b5c6.b7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk2r/p1pp1ppp/2pb1n2/8/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 2 6",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.07861272310610148,
+            "games": 42983
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "e5f3",
+            "games": 13599
+          },
+          "pathShare": 0.006644252583807304,
+          "games": 42983,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.b5c6.b7c6.f3e5.d7d5.e4d5": {
+          "id": "g8f6.b5c6.b7c6.f3e5.d7d5.e4d5",
+          "parentId": "g8f6.b5c6.b7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/p1p2ppp/2p2n2/3PN3/8/8/PPPP1PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "d5",
+            "uci": "d7d5",
+            "share": 0.06263156835884989,
+            "games": 34245
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e4d5",
+            "games": 16367
+          },
+          "pathShare": 0.005293544650966222,
+          "games": 34245,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "a7a6.b5c6": {
+          "id": "a7a6.b5c6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqkbnr/1ppp1ppp/p1B5/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.21711117933991342,
+            "games": 8095981
+          },
+          "learnerMove": {
+            "san": "Bxc6",
+            "uci": "b5c6",
+            "games": 4752784
+          },
+          "pathShare": 0.21711117933991342,
+          "games": 8095981,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": [
+            "a7a6.b5c6.d7c6.f3e5",
+            "a7a6.b5c6.b7c6.f3e5"
+          ]
+        },
+        "a7a6.b5c6.d7c6.f3e5": {
+          "id": "a7a6.b5c6.d7c6.f3e5",
+          "parentId": "a7a6.b5c6",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkbnr/1pp2ppp/p1p5/4N3/4P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "dxc6",
+            "uci": "d7c6",
+            "share": 0.6667877309459036,
+            "games": 3166937
+          },
+          "learnerMove": {
+            "san": "Nxe5",
+            "uci": "f3e5",
+            "games": 1551203
+          },
+          "pathShare": 0.14476707063505,
+          "games": 3166937,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": [
+            "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4",
+            "a7a6.b5c6.d7c6.f3e5.d8e7.d2d4",
+            "a7a6.b5c6.d7c6.f3e5.g8f6.d2d3",
+            "a7a6.b5c6.d7c6.f3e5.f8d6.e5f3",
+            "a7a6.b5c6.d7c6.f3e5.f7f6.d1h5"
+          ]
+        },
+        "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4": {
+          "id": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4",
+          "parentId": "a7a6.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1b1kbnr/1pp2ppp/p1p5/8/3qP1N1/8/PPPP1PPP/RNBQK2R b KQkq - 2 6",
+          "opponentMove": {
+            "san": "Qd4",
+            "uci": "d8d4",
+            "share": 0.37074248217422756,
+            "games": 574028
+          },
+          "learnerMove": {
+            "san": "Ng4",
+            "uci": "e5g4",
+            "games": 31930
+          },
+          "pathShare": 0.05367130310433017,
+          "games": 574028,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": [
+            "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3"
+          ]
+        },
+        "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3": {
+          "id": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3",
+          "parentId": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1b1kbnr/1pp2ppp/p1p5/8/4q3/4N3/PPPP1PPP/RNBQK2R b KQkq - 1 7",
+          "opponentMove": {
+            "san": "Qxe4+",
+            "uci": "d4e4",
+            "share": 0.9667001443726069,
+            "games": 30801
+          },
+          "learnerMove": {
+            "san": "Ne3",
+            "uci": "g4e3",
+            "games": 29518
+          },
+          "pathShare": 0.05188405645962192,
+          "games": 30801,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": [
+            "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.f8c5.e1g1",
+            "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.g8f6.e1g1",
+            "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8g4.d1g4",
+            "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8e6.d1e2"
+          ]
+        },
+        "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.f8c5.e1g1": {
+          "id": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.f8c5.e1g1",
+          "parentId": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3",
+          "depth": 5,
+          "ply": 15,
+          "fen": "r1b1k1nr/1pp2ppp/p1p5/2b5/4q3/4N3/PPPP1PPP/RNBQ1RK1 b kq - 3 8",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.4735099337748344,
+            "games": 15158
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 8387
+          },
+          "pathShare": 0.024567616138165344,
+          "games": 15158,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.g8f6.e1g1": {
+          "id": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.g8f6.e1g1",
+          "parentId": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3",
+          "depth": 5,
+          "ply": 15,
+          "fen": "r1b1kb1r/1pp2ppp/p1p2n2/8/4q3/4N3/PPPP1PPP/RNBQ1RK1 b kq - 3 8",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.2561539422716481,
+            "games": 8200
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 4677
+          },
+          "pathShare": 0.013290305603176926,
+          "games": 8200,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8g4.d1g4": {
+          "id": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8g4.d1g4",
+          "parentId": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3",
+          "depth": 5,
+          "ply": 15,
+          "fen": "r3kbnr/1pp2ppp/p1p5/8/4q1Q1/4N3/PPPP1PPP/RNB1K2R b KQkq - 0 8",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.06581906784955642,
+            "games": 2107
+          },
+          "learnerMove": {
+            "san": "Qxg4",
+            "uci": "d1g4",
+            "games": 644
+          },
+          "pathShare": 0.0034149602324260713,
+          "games": 2107,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8e6.d1e2": {
+          "id": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8e6.d1e2",
+          "parentId": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3",
+          "depth": 5,
+          "ply": 15,
+          "fen": "r3kbnr/1pp2ppp/p1p1b3/8/4q3/4N3/PPPPQPPP/RNB1K2R b KQkq - 3 8",
+          "opponentMove": {
+            "san": "Be6",
+            "uci": "c8e6",
+            "share": 0.05026240159940022,
+            "games": 1609
+          },
+          "learnerMove": {
+            "san": "Qe2",
+            "uci": "d1e2",
+            "games": 16
+          },
+          "pathShare": 0.0026078172823794724,
+          "games": 1609,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.d7c6.f3e5.d8e7.d2d4": {
+          "id": "a7a6.b5c6.d7c6.f3e5.d8e7.d2d4",
+          "parentId": "a7a6.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1b1kbnr/1pp1qppp/p1p5/4N3/3PP3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Qe7",
+            "uci": "d8e7",
+            "share": 0.1659036891598636,
+            "games": 256872
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 165137
+          },
+          "pathShare": 0.024017391087221354,
+          "games": 256872,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.d7c6.f3e5.g8f6.d2d3": {
+          "id": "a7a6.b5c6.d7c6.f3e5.g8f6.d2d3",
+          "parentId": "a7a6.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/1pp2ppp/p1p2n2/4N3/4P3/3P4/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.12614123695360133,
+            "games": 195307
+          },
+          "learnerMove": {
+            "san": "d3",
+            "uci": "d2d3",
+            "games": 61437
+          },
+          "pathShare": 0.018261097360054584,
+          "games": 195307,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.d7c6.f3e5.f8d6.e5f3": {
+          "id": "a7a6.b5c6.d7c6.f3e5.f8d6.e5f3",
+          "parentId": "a7a6.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk1nr/1pp2ppp/p1pb4/8/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 2 6",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.09271985119355172,
+            "games": 143560
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "e5f3",
+            "games": 57254
+          },
+          "pathShare": 0.013422781247008228,
+          "games": 143560,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.d7c6.f3e5.f7f6.d1h5": {
+          "id": "a7a6.b5c6.d7c6.f3e5.f7f6.d1h5",
+          "parentId": "a7a6.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkbnr/1pp3pp/p1p2p2/4N2Q/4P3/8/PPPP1PPP/RNB1K2R b KQkq - 1 6",
+          "opponentMove": {
+            "san": "f6",
+            "uci": "f7f6",
+            "share": 0.06737625297096207,
+            "games": 104320
+          },
+          "learnerMove": {
+            "san": "Qh5+",
+            "uci": "d1h5",
+            "games": 13895
+          },
+          "pathShare": 0.009753862772972265,
+          "games": 104320,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.b7c6.f3e5": {
+          "id": "a7a6.b5c6.b7c6.f3e5",
+          "parentId": "a7a6.b5c6",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkbnr/2pp1ppp/p1p5/4N3/4P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "bxc6",
+            "uci": "b7c6",
+            "share": 0.32986857893485755,
+            "games": 1566725
+          },
+          "learnerMove": {
+            "san": "Nxe5",
+            "uci": "f3e5",
+            "games": 923150
+          },
+          "pathShare": 0.07161815619972824,
+          "games": 1566725,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation, Lutikov Variation"
+          },
+          "children": [
+            "a7a6.b5c6.b7c6.f3e5.d8e7.d2d4",
+            "a7a6.b5c6.b7c6.f3e5.d7d6.e5c6",
+            "a7a6.b5c6.b7c6.f3e5.g8f6.d2d3",
+            "a7a6.b5c6.b7c6.f3e5.f8d6.e5f3",
+            "a7a6.b5c6.b7c6.f3e5.f7f6.d1h5"
+          ]
+        },
+        "a7a6.b5c6.b7c6.f3e5.d8e7.d2d4": {
+          "id": "a7a6.b5c6.b7c6.f3e5.d8e7.d2d4",
+          "parentId": "a7a6.b5c6.b7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1b1kbnr/2ppqppp/p1p5/4N3/3PP3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Qe7",
+            "uci": "d8e7",
+            "share": 0.2430613961312027,
+            "games": 223686
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 143383
+          },
+          "pathShare": 0.017407609034248494,
+          "games": 223686,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation, Lutikov Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.b7c6.f3e5.d7d6.e5c6": {
+          "id": "a7a6.b5c6.b7c6.f3e5.d7d6.e5c6",
+          "parentId": "a7a6.b5c6.b7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkbnr/2p2ppp/p1Np4/8/4P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.20509493787800748,
+            "games": 188746
+          },
+          "learnerMove": {
+            "san": "Nxc6",
+            "uci": "e5c6",
+            "games": 109297
+          },
+          "pathShare": 0.014688521296720698,
+          "games": 188746,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation, Lutikov Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.b7c6.f3e5.g8f6.d2d3": {
+          "id": "a7a6.b5c6.b7c6.f3e5.g8f6.d2d3",
+          "parentId": "a7a6.b5c6.b7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/2pp1ppp/p1p2n2/4N3/4P3/3P4/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.12808192235891885,
+            "games": 117872
+          },
+          "learnerMove": {
+            "san": "d3",
+            "uci": "d2d3",
+            "games": 37799
+          },
+          "pathShare": 0.009172991121862515,
+          "games": 117872,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation, Lutikov Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.b7c6.f3e5.f8d6.e5f3": {
+          "id": "a7a6.b5c6.b7c6.f3e5.f8d6.e5f3",
+          "parentId": "a7a6.b5c6.b7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk1nr/2pp1ppp/p1pb4/8/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 2 6",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.07069541425165655,
+            "games": 65060
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "e5f3",
+            "games": 24738
+          },
+          "pathShare": 0.005063075220479633,
+          "games": 65060,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation, Lutikov Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5c6.b7c6.f3e5.f7f6.d1h5": {
+          "id": "a7a6.b5c6.b7c6.f3e5.f7f6.d1h5",
+          "parentId": "a7a6.b5c6.b7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkbnr/2pp2pp/p1p2p2/4N2Q/4P3/8/PPPP1PPP/RNB1K2R b KQkq - 1 6",
+          "opponentMove": {
+            "san": "f6",
+            "uci": "f7f6",
+            "share": 0.07025642028673695,
+            "games": 64656
+          },
+          "learnerMove": {
+            "san": "Qh5+",
+            "uci": "d1h5",
+            "games": 8963
+          },
+          "pathShare": 0.005031635282129283,
+          "games": 64656,
+          "opening": {
+            "eco": "C68",
+            "name": "Ruy Lopez: Exchange Variation, Lutikov Variation"
+          },
+          "children": []
+        },
+        "d7d6.b5c6": {
+          "id": "d7d6.b5c6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp2ppp/2Bp4/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.17338706811876556,
+            "games": 6465528
+          },
+          "learnerMove": {
+            "san": "Bxc6+",
+            "uci": "b5c6",
+            "games": 2194608
+          },
+          "pathShare": 0.17338706811876556,
+          "games": 6465528,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": [
+            "d7d6.b5c6.b7c6.e1g1"
+          ]
+        },
+        "d7d6.b5c6.b7c6.e1g1": {
+          "id": "d7d6.b5c6.b7c6.e1g1",
+          "parentId": "d7d6.b5c6",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkbnr/p1p2ppp/2pp4/4p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 1 5",
+          "opponentMove": {
+            "san": "bxc6",
+            "uci": "b7c6",
+            "share": 0.9876196859440828,
+            "games": 2166087
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 685170
+          },
+          "pathShare": 0.17124048176222054,
+          "games": 2166087,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": [
+            "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3",
+            "d7d6.b5c6.b7c6.e1g1.c8g4.h2h3",
+            "d7d6.b5c6.b7c6.e1g1.c8a6.d2d3",
+            "d7d6.b5c6.b7c6.e1g1.d6d5.e4d5",
+            "d7d6.b5c6.b7c6.e1g1.c8b7.d2d4"
+          ]
+        },
+        "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3": {
+          "id": "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3",
+          "parentId": "d7d6.b5c6.b7c6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/p1p2ppp/2pp1n2/4p3/4P3/3P1N2/PPP2PPP/RNBQ1RK1 b kq - 0 6",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.3955321445735262,
+            "games": 270773
+          },
+          "learnerMove": {
+            "san": "d3",
+            "uci": "d2d3",
+            "games": 101474
+          },
+          "pathShare": 0.06773111498921489,
+          "games": 270773,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": [
+            "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.f8e7.b1c3",
+            "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.c8g4.h2h3",
+            "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.d6d5.f3e5",
+            "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.h7h6.b1c3",
+            "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.g7g6.c1g5"
+          ]
+        },
+        "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.f8e7.b1c3": {
+          "id": "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.f8e7.b1c3",
+          "parentId": "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqk2r/p1p1bppp/2pp1n2/4p3/4P3/2NP1N2/PPP2PPP/R1BQ1RK1 b kq - 2 7",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.31180520641304954,
+            "games": 44653
+          },
+          "learnerMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "games": 13168
+          },
+          "pathShare": 0.02111891428979814,
+          "games": 44653,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.c8g4.h2h3": {
+          "id": "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.c8g4.h2h3",
+          "parentId": "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r2qkb1r/p1p2ppp/2pp1n2/4p3/4P1b1/3P1N1P/PPP2PP1/RNBQ1RK1 b kq - 0 7",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.21380090497737556,
+            "games": 30618
+          },
+          "learnerMove": {
+            "san": "h3",
+            "uci": "h2h3",
+            "games": 17140
+          },
+          "pathShare": 0.01448097367982083,
+          "games": 30618,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.d6d5.f3e5": {
+          "id": "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.d6d5.f3e5",
+          "parentId": "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqkb1r/p1p2ppp/2p2n2/3pN3/4P3/3P4/PPP2PPP/RNBQ1RK1 b kq - 0 7",
+          "opponentMove": {
+            "san": "d5",
+            "uci": "d6d5",
+            "share": 0.16945980671470867,
+            "games": 24268
+          },
+          "learnerMove": {
+            "san": "Nxe5",
+            "uci": "f3e5",
+            "games": 4242
+          },
+          "pathShare": 0.011477701654644061,
+          "games": 24268,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.h7h6.b1c3": {
+          "id": "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.h7h6.b1c3",
+          "parentId": "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqkb1r/p1p2pp1/2pp1n1p/4p3/4P3/2NP1N2/PPP2PPP/R1BQ1RK1 b kq - 1 7",
+          "opponentMove": {
+            "san": "h6",
+            "uci": "h7h6",
+            "share": 0.06359979889391654,
+            "games": 9108
+          },
+          "learnerMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "games": 5146
+          },
+          "pathShare": 0.004307685292174803,
+          "games": 9108,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.g7g6.c1g5": {
+          "id": "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3.g7g6.c1g5",
+          "parentId": "d7d6.b5c6.b7c6.e1g1.g8f6.d2d3",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqkb1r/p1p2p1p/2pp1np1/4p1B1/4P3/3P1N2/PPP2PPP/RN1Q1RK1 b kq - 1 7",
+          "opponentMove": {
+            "san": "g6",
+            "uci": "g7g6",
+            "share": 0.05309759231327859,
+            "games": 7604
+          },
+          "learnerMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "games": 4449
+          },
+          "pathShare": 0.0035963591306211245,
+          "games": 7604,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.e1g1.c8g4.h2h3": {
+          "id": "d7d6.b5c6.b7c6.e1g1.c8g4.h2h3",
+          "parentId": "d7d6.b5c6.b7c6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r2qkbnr/p1p2ppp/2pp4/4p3/4P1b1/5N1P/PPPP1PP1/RNBQ1RK1 b kq - 0 6",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.17008701698416107,
+            "games": 116438
+          },
+          "learnerMove": {
+            "san": "h3",
+            "uci": "h2h3",
+            "games": 54162
+          },
+          "pathShare": 0.02912578272986673,
+          "games": 116438,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.e1g1.c8a6.d2d3": {
+          "id": "d7d6.b5c6.b7c6.e1g1.c8a6.d2d3",
+          "parentId": "d7d6.b5c6.b7c6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r2qkbnr/p1p2ppp/b1pp4/4p3/4P3/3P1N2/PPP2PPP/RNBQ1RK1 b kq - 0 6",
+          "opponentMove": {
+            "san": "Ba6",
+            "uci": "c8a6",
+            "share": 0.1292239463962523,
+            "games": 88464
+          },
+          "learnerMove": {
+            "san": "d3",
+            "uci": "d2d3",
+            "games": 41853
+          },
+          "pathShare": 0.022128370836109603,
+          "games": 88464,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.e1g1.d6d5.e4d5": {
+          "id": "d7d6.b5c6.b7c6.e1g1.d6d5.e4d5",
+          "parentId": "d7d6.b5c6.b7c6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkbnr/p1p2ppp/2p5/3Pp3/8/5N2/PPPP1PPP/RNBQ1RK1 b kq - 0 6",
+          "opponentMove": {
+            "san": "d5",
+            "uci": "d6d5",
+            "share": 0.0664569027095485,
+            "games": 45495
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e4d5",
+            "games": 19326
+          },
+          "pathShare": 0.011380112036408105,
+          "games": 45495,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.e1g1.c8b7.d2d4": {
+          "id": "d7d6.b5c6.b7c6.e1g1.c8b7.d2d4",
+          "parentId": "d7d6.b5c6.b7c6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r2qkbnr/pbp2ppp/2pp4/4p3/3PP3/5N2/PPP2PPP/RNBQ1RK1 b kq - 0 6",
+          "opponentMove": {
+            "san": "Bb7",
+            "uci": "c8b7",
+            "share": 0.06442937922431158,
+            "games": 44107
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 12144
+          },
+          "pathShare": 0.011032917938011918,
+          "games": 44107,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "f8c5.b5c6": {
+          "id": "f8c5.b5c6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqk1nr/pppp1ppp/2B5/2b1p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.10287924264491917,
+            "games": 3836322
+          },
+          "learnerMove": {
+            "san": "Bxc6",
+            "uci": "b5c6",
+            "games": 1626828
+          },
+          "pathShare": 0.10287924264491917,
+          "games": 3836322,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": [
+            "f8c5.b5c6.d7c6.f3e5",
+            "f8c5.b5c6.b7c6.f3e5"
+          ]
+        },
+        "f8c5.b5c6.d7c6.f3e5": {
+          "id": "f8c5.b5c6.d7c6.f3e5",
+          "parentId": "f8c5.b5c6",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk1nr/ppp2ppp/2p5/2b1N3/4P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "dxc6",
+            "uci": "d7c6",
+            "share": 0.6236727768050174,
+            "games": 1013709
+          },
+          "learnerMove": {
+            "san": "Nxe5",
+            "uci": "f3e5",
+            "games": 545942
+          },
+          "pathShare": 0.0641629829359539,
+          "games": 1013709,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": [
+            "f8c5.b5c6.d7c6.f3e5.d8d4.e5d3",
+            "f8c5.b5c6.d7c6.f3e5.g8f6.d1e2",
+            "f8c5.b5c6.d7c6.f3e5.d8f6.e5f3",
+            "f8c5.b5c6.d7c6.f3e5.d8e7.d2d4"
+          ]
+        },
+        "f8c5.b5c6.d7c6.f3e5.d8d4.e5d3": {
+          "id": "f8c5.b5c6.d7c6.f3e5.d8d4.e5d3",
+          "parentId": "f8c5.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1b1k1nr/ppp2ppp/2p5/2b5/3qP3/3N4/PPPP1PPP/RNBQK2R b KQkq - 2 6",
+          "opponentMove": {
+            "san": "Qd4",
+            "uci": "d8d4",
+            "share": 0.2778529891952378,
+            "games": 151466
+          },
+          "learnerMove": {
+            "san": "Nd3",
+            "uci": "e5d3",
+            "games": 68281
+          },
+          "pathShare": 0.01782787660443783,
+          "games": 151466,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "f8c5.b5c6.d7c6.f3e5.g8f6.d1e2": {
+          "id": "f8c5.b5c6.d7c6.f3e5.g8f6.d1e2",
+          "parentId": "f8c5.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk2r/ppp2ppp/2p2n2/2b1N3/4P3/8/PPPPQPPP/RNB1K2R b KQkq - 2 6",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.21370498780107497,
+            "games": 116497
+          },
+          "learnerMove": {
+            "san": "Qe2",
+            "uci": "d1e2",
+            "games": 6553
+          },
+          "pathShare": 0.01371194948560861,
+          "games": 116497,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "f8c5.b5c6.d7c6.f3e5.d8f6.e5f3": {
+          "id": "f8c5.b5c6.d7c6.f3e5.d8f6.e5f3",
+          "parentId": "f8c5.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1b1k1nr/ppp2ppp/2p2q2/2b5/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 2 6",
+          "opponentMove": {
+            "san": "Qf6",
+            "uci": "d8f6",
+            "share": 0.1797607910039807,
+            "games": 97993
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "e5f3",
+            "games": 43709
+          },
+          "pathShare": 0.01153398856574199,
+          "games": 97993,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "f8c5.b5c6.d7c6.f3e5.d8e7.d2d4": {
+          "id": "f8c5.b5c6.d7c6.f3e5.d8e7.d2d4",
+          "parentId": "f8c5.b5c6.d7c6.f3e5",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1b1k1nr/ppp1qppp/2p5/2b1N3/3PP3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Qe7",
+            "uci": "d8e7",
+            "share": 0.12218553372590024,
+            "games": 66607
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 30443
+          },
+          "pathShare": 0.007839788315475358,
+          "games": 66607,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "f8c5.b5c6.b7c6.f3e5": {
+          "id": "f8c5.b5c6.b7c6.f3e5",
+          "parentId": "f8c5.b5c6",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk1nr/p1pp1ppp/2p5/2b1N3/4P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "bxc6",
+            "uci": "b7c6",
+            "share": 0.35708194853407127,
+            "games": 580396
+          },
+          "learnerMove": {
+            "san": "Nxe5",
+            "uci": "f3e5",
+            "games": 351250
+          },
+          "pathShare": 0.03673632042735726,
+          "games": 580396,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "c6d4.f3d4": {
+          "id": "c6d4.f3d4",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqkbnr/pppp1ppp/8/1B2p3/3NP3/8/PPPP1PPP/RNBQK2R b KQkq - 0 4",
+          "opponentMove": {
+            "san": "Nd4",
+            "uci": "c6d4",
+            "share": 0.06509135009171332,
+            "games": 2427228
+          },
+          "learnerMove": {
+            "san": "Nxd4",
+            "uci": "f3d4",
+            "games": 1803846
+          },
+          "pathShare": 0.06509135009171332,
+          "games": 2427228,
+          "opening": {
+            "eco": "C61",
+            "name": "Ruy Lopez: Bird Variation"
+          },
+          "children": [
+            "c6d4.f3d4.e5d4.d2d3"
+          ]
+        },
+        "c6d4.f3d4.e5d4.d2d3": {
+          "id": "c6d4.f3d4.e5d4.d2d3",
+          "parentId": "c6d4.f3d4",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkbnr/pppp1ppp/8/1B6/3pP3/3P4/PPP2PPP/RNBQK2R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "exd4",
+            "uci": "e5d4",
+            "share": 0.9878031864958976,
+            "games": 1780373
+          },
+          "learnerMove": {
+            "san": "d3",
+            "uci": "d2d3",
+            "games": 612118
+          },
+          "pathShare": 0.06429744303391446,
+          "games": 1780373,
+          "opening": {
+            "eco": "C61",
+            "name": "Ruy Lopez: Bird Variation"
+          },
+          "children": [
+            "c6d4.f3d4.e5d4.d2d3.c7c6.b5c4",
+            "c6d4.f3d4.e5d4.d2d3.a7a6.b5c4",
+            "c6d4.f3d4.e5d4.d2d3.g8f6.e4e5",
+            "c6d4.f3d4.e5d4.d2d3.f8c5.e1g1",
+            "c6d4.f3d4.e5d4.d2d3.f8b4.c1d2"
+          ]
+        },
+        "c6d4.f3d4.e5d4.d2d3.c7c6.b5c4": {
+          "id": "c6d4.f3d4.e5d4.d2d3.c7c6.b5c4",
+          "parentId": "c6d4.f3d4.e5d4.d2d3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkbnr/pp1p1ppp/2p5/8/2BpP3/3P4/PPP2PPP/RNBQK2R b KQkq - 1 6",
+          "opponentMove": {
+            "san": "c6",
+            "uci": "c7c6",
+            "share": 0.41549127576944345,
+            "games": 253984
+          },
+          "learnerMove": {
+            "san": "Bc4",
+            "uci": "b5c4",
+            "games": 168744
+          },
+          "pathShare": 0.026715026634874236,
+          "games": 253984,
+          "opening": {
+            "eco": "C61",
+            "name": "Ruy Lopez: Bird Variation"
+          },
+          "children": []
+        },
+        "c6d4.f3d4.e5d4.d2d3.a7a6.b5c4": {
+          "id": "c6d4.f3d4.e5d4.d2d3.a7a6.b5c4",
+          "parentId": "c6d4.f3d4.e5d4.d2d3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkbnr/1ppp1ppp/p7/8/2BpP3/3P4/PPP2PPP/RNBQK2R b KQkq - 1 6",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.20850632927958435,
+            "games": 127457
+          },
+          "learnerMove": {
+            "san": "Bc4",
+            "uci": "b5c4",
+            "games": 72274
+          },
+          "pathShare": 0.013406423829064686,
+          "games": 127457,
+          "opening": {
+            "eco": "C61",
+            "name": "Ruy Lopez: Bird Variation"
+          },
+          "children": []
+        },
+        "c6d4.f3d4.e5d4.d2d3.g8f6.e4e5": {
+          "id": "c6d4.f3d4.e5d4.d2d3.g8f6.e4e5",
+          "parentId": "c6d4.f3d4.e5d4.d2d3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/pppp1ppp/5n2/1B2P3/3p4/3P4/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.08892564200717831,
+            "games": 54359
+          },
+          "learnerMove": {
+            "san": "e5",
+            "uci": "e4e5",
+            "games": 7523
+          },
+          "pathShare": 0.0057176914012108185,
+          "games": 54359,
+          "opening": {
+            "eco": "C61",
+            "name": "Ruy Lopez: Bird Variation"
+          },
+          "children": []
+        },
+        "c6d4.f3d4.e5d4.d2d3.f8c5.e1g1": {
+          "id": "c6d4.f3d4.e5d4.d2d3.f8c5.e1g1",
+          "parentId": "c6d4.f3d4.e5d4.d2d3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk1nr/pppp1ppp/8/1Bb5/3pP3/3P4/PPP2PPP/RNBQ1RK1 b kq - 2 6",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.07395719843084907,
+            "games": 45209
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 16625
+          },
+          "pathShare": 0.004755258753055426,
+          "games": 45209,
+          "opening": {
+            "eco": "C61",
+            "name": "Ruy Lopez: Bird Variation"
+          },
+          "children": []
+        },
+        "c6d4.f3d4.e5d4.d2d3.f8b4.c1d2": {
+          "id": "c6d4.f3d4.e5d4.d2d3.f8b4.c1d2",
+          "parentId": "c6d4.f3d4.e5d4.d2d3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk1nr/pppp1ppp/8/1B6/1b1pP3/3P4/PPPB1PPP/RN1QK2R b KQkq - 2 6",
+          "opponentMove": {
+            "san": "Bb4+",
+            "uci": "f8b4",
+            "share": 0.051818624997137186,
+            "games": 31676
+          },
+          "learnerMove": {
+            "san": "Bd2",
+            "uci": "c1d2",
+            "games": 18195
+          },
+          "pathShare": 0.0033318050888492042,
+          "games": 31676,
+          "opening": {
+            "eco": "C61",
+            "name": "Ruy Lopez: Bird Variation"
+          },
+          "children": []
+        }
+      }
+    },
+    {
+      "bandId": "1400-1800",
+      "label": "1400–1800",
+      "ratings": [
+        1400,
+        1600
+      ],
+      "rootId": "root",
+      "nodes": {
+        "root": {
+          "id": "root",
+          "parentId": null,
+          "depth": 0,
+          "ply": 5,
+          "fen": "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+          "opponentMove": null,
+          "learnerMove": null,
+          "pathShare": 1,
+          "games": 55195196,
+          "opening": {
+            "eco": "C60",
+            "name": "Ruy Lopez"
+          },
+          "children": [
+            "d7d6.b5c6",
+            "a7a6.b5a4",
+            "g8f6.e1g1",
+            "f8c5.e1g1",
+            "g8e7.e1g1"
+          ]
+        },
+        "d7d6.b5c6": {
+          "id": "d7d6.b5c6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp2ppp/2Bp4/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 0 4",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.2636283056228299,
+            "games": 14551016
+          },
+          "learnerMove": {
+            "san": "Bxc6+",
+            "uci": "b5c6",
+            "games": 3599944
+          },
+          "pathShare": 0.2636283056228299,
+          "games": 14551016,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": [
+            "d7d6.b5c6.b7c6.d2d4"
+          ]
+        },
+        "d7d6.b5c6.b7c6.d2d4": {
+          "id": "d7d6.b5c6.b7c6.d2d4",
+          "parentId": "d7d6.b5c6",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkbnr/p1p2ppp/2pp4/4p3/3PP3/5N2/PPP2PPP/RNBQK2R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "bxc6",
+            "uci": "b7c6",
+            "share": 0.9945181385733657,
+            "games": 3579231
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 1107840
+          },
+          "pathShare": 0.26218313178326713,
+          "games": 3579231,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": [
+            "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4",
+            "d7d6.b5c6.b7c6.d2d4.c8g4.d4e5",
+            "d7d6.b5c6.b7c6.d2d4.c8a6.d4e5",
+            "d7d6.b5c6.b7c6.d2d4.g8f6.d4e5"
+          ]
+        },
+        "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4": {
+          "id": "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4",
+          "parentId": "d7d6.b5c6.b7c6.d2d4",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkbnr/p1p2ppp/2pp4/8/3NP3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "exd4",
+            "uci": "e5d4",
+            "share": 0.49551113795790414,
+            "games": 548788
+          },
+          "learnerMove": {
+            "san": "Nxd4",
+            "uci": "f3d4",
+            "games": 352416
+          },
+          "pathShare": 0.12991466198329385,
+          "games": 548788,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": [
+            "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.c6c5.d4f3",
+            "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.c8b7.e1g1",
+            "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.c8d7.e1g1",
+            "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.g8f6.d4c6"
+          ]
+        },
+        "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.c6c5.d4f3": {
+          "id": "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.c6c5.d4f3",
+          "parentId": "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqkbnr/p1p2ppp/3p4/2p5/4P3/5N2/PPP2PPP/RNBQK2R b KQkq - 1 7",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c6c5",
+            "share": 0.32392863022486135,
+            "games": 114122
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "d4f3",
+            "games": 55842
+          },
+          "pathShare": 0.04208307850237424,
+          "games": 114122,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.c8b7.e1g1": {
+          "id": "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.c8b7.e1g1",
+          "parentId": "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r2qkbnr/pbp2ppp/2pp4/8/3NP3/8/PPP2PPP/RNBQ1RK1 b kq - 2 7",
+          "opponentMove": {
+            "san": "Bb7",
+            "uci": "c8b7",
+            "share": 0.283083455859395,
+            "games": 99732
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 42321
+          },
+          "pathShare": 0.03677669148103598,
+          "games": 99732,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.c8d7.e1g1": {
+          "id": "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.c8d7.e1g1",
+          "parentId": "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r2qkbnr/p1pb1ppp/2pp4/8/3NP3/8/PPP2PPP/RNBQ1RK1 b kq - 2 7",
+          "opponentMove": {
+            "san": "Bd7",
+            "uci": "c8d7",
+            "share": 0.18093929708832662,
+            "games": 63746
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 90472
+          },
+          "pathShare": 0.023506667620724737,
+          "games": 63746,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.g8f6.d4c6": {
+          "id": "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4.g8f6.d4c6",
+          "parentId": "d7d6.b5c6.b7c6.d2d4.e5d4.f3d4",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqkb1r/p1p2ppp/2Np1n2/8/4P3/8/PPP2PPP/RNBQK2R b KQkq - 0 7",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.11134638638002191,
+            "games": 39228
+          },
+          "learnerMove": {
+            "san": "Nxc6",
+            "uci": "d4c6",
+            "games": 22044
+          },
+          "pathShare": 0.01446552814962178,
+          "games": 39228,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.d2d4.c8g4.d4e5": {
+          "id": "d7d6.b5c6.b7c6.d2d4.c8g4.d4e5",
+          "parentId": "d7d6.b5c6.b7c6.d2d4",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r2qkbnr/p1p2ppp/2pp4/4P3/4P1b1/5N2/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.21092820980949312,
+            "games": 233607
+          },
+          "learnerMove": {
+            "san": "dxe5",
+            "uci": "d4e5",
+            "games": 175630
+          },
+          "pathShare": 0.055301818629290955,
+          "games": 233607,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": [
+            "d7d6.b5c6.b7c6.d2d4.c8g4.d4e5.d6e5.d1d8",
+            "d7d6.b5c6.b7c6.d2d4.c8g4.d4e5.g4f3.d1f3"
+          ]
+        },
+        "d7d6.b5c6.b7c6.d2d4.c8g4.d4e5.d6e5.d1d8": {
+          "id": "d7d6.b5c6.b7c6.d2d4.c8g4.d4e5.d6e5.d1d8",
+          "parentId": "d7d6.b5c6.b7c6.d2d4.c8g4.d4e5",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r2Qkbnr/p1p2ppp/2p5/4p3/4P1b1/5N2/PPP2PPP/RNB1K2R b KQkq - 0 7",
+          "opponentMove": {
+            "san": "dxe5",
+            "uci": "d6e5",
+            "share": 0.5073017644981603,
+            "games": 89069
+          },
+          "learnerMove": {
+            "san": "Qxd8+",
+            "uci": "d1d8",
+            "games": 81811
+          },
+          "pathShare": 0.028054710170596537,
+          "games": 89069,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.d2d4.c8g4.d4e5.g4f3.d1f3": {
+          "id": "d7d6.b5c6.b7c6.d2d4.c8g4.d4e5.g4f3.d1f3",
+          "parentId": "d7d6.b5c6.b7c6.d2d4.c8g4.d4e5",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r2qkbnr/p1p2ppp/2pp4/4P3/4P3/5Q2/PPP2PPP/RNB1K2R b KQkq - 0 7",
+          "opponentMove": {
+            "san": "Bxf3",
+            "uci": "g4f3",
+            "share": 0.4373939193730279,
+            "games": 76795
+          },
+          "learnerMove": {
+            "san": "Qxf3",
+            "uci": "d1f3",
+            "games": 62555
+          },
+          "pathShare": 0.0241886791987219,
+          "games": 76795,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.d2d4.c8a6.d4e5": {
+          "id": "d7d6.b5c6.b7c6.d2d4.c8a6.d4e5",
+          "parentId": "d7d6.b5c6.b7c6.d2d4",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r2qkbnr/p1p2ppp/b1pp4/4P3/4P3/5N2/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Ba6",
+            "uci": "c8a6",
+            "share": 0.07789753494070982,
+            "games": 86273
+          },
+          "learnerMove": {
+            "san": "dxe5",
+            "uci": "d4e5",
+            "games": 65538
+          },
+          "pathShare": 0.020423419668951778,
+          "games": 86273,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.b5c6.b7c6.d2d4.g8f6.d4e5": {
+          "id": "d7d6.b5c6.b7c6.d2d4.g8f6.d4e5",
+          "parentId": "d7d6.b5c6.b7c6.d2d4",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/p1p2ppp/2pp1n2/4P3/4P3/5N2/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.06299846774637727,
+            "games": 69772
+          },
+          "learnerMove": {
+            "san": "dxe5",
+            "uci": "d4e5",
+            "games": 64032
+          },
+          "pathShare": 0.016517135571292335,
+          "games": 69772,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "a7a6.b5a4": {
+          "id": "a7a6.b5a4",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqkbnr/1ppp1ppp/p1n5/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.22360052856773985,
+            "games": 12341675
+          },
+          "learnerMove": {
+            "san": "Ba4",
+            "uci": "b5a4",
+            "games": 6802430
+          },
+          "pathShare": 0.22360052856773985,
+          "games": 12341675,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense"
+          },
+          "children": [
+            "a7a6.b5a4.g8f6.e1g1",
+            "a7a6.b5a4.b7b5.a4b3",
+            "a7a6.b5a4.d7d6.e1g1",
+            "a7a6.b5a4.f8c5.e1g1"
+          ]
+        },
+        "a7a6.b5a4.g8f6.e1g1": {
+          "id": "a7a6.b5a4.g8f6.e1g1",
+          "parentId": "a7a6.b5a4",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 3 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.4396192874482094,
+            "games": 2990144
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 1701944
+          },
+          "pathShare": 0.09829910504199278,
+          "games": 2990144,
+          "opening": {
+            "eco": "C78",
+            "name": "Ruy Lopez: Morphy Defense"
+          },
+          "children": [
+            "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3",
+            "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1",
+            "a7a6.b5a4.g8f6.e1g1.f8c5.c2c3",
+            "a7a6.b5a4.g8f6.e1g1.d7d6.f1e1",
+            "a7a6.b5a4.g8f6.e1g1.f6e4.f1e1"
+          ]
+        },
+        "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3": {
+          "id": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3",
+          "parentId": "a7a6.b5a4.g8f6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/2pp1ppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQ1RK1 b kq - 1 6",
+          "opponentMove": {
+            "san": "b5",
+            "uci": "b7b5",
+            "share": 0.3601200947387282,
+            "games": 717513
+          },
+          "learnerMove": {
+            "san": "Bb3",
+            "uci": "a4b3",
+            "games": 716350
+          },
+          "pathShare": 0.03539948302045463,
+          "games": 717513,
+          "opening": {
+            "eco": "C78",
+            "name": "Ruy Lopez: Morphy Defense"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1",
+          "parentId": "a7a6.b5a4.g8f6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQR1K1 b kq - 5 6",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.23074772626550433,
+            "games": 459748
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 311032
+          },
+          "pathShare": 0.022682294982373806,
+          "games": 459748,
+          "opening": {
+            "eco": "C84",
+            "name": "Ruy Lopez: Closed"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.f8c5.c2c3": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f8c5.c2c3",
+          "parentId": "a7a6.b5a4.g8f6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk2r/1ppp1ppp/p1n2n2/2b1p3/B3P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 6",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.17731540478020022,
+            "games": 353288
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 178231
+          },
+          "pathShare": 0.01742994560005237,
+          "games": 353288,
+          "opening": {
+            "eco": "C78",
+            "name": "Ruy Lopez: Morphy Defense, Møller Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.d7d6.f1e1": {
+          "id": "a7a6.b5a4.g8f6.e1g1.d7d6.f1e1",
+          "parentId": "a7a6.b5a4.g8f6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/1pp2ppp/p1np1n2/4p3/B3P3/5N2/PPPP1PPP/RNBQR1K1 b kq - 1 6",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.11182040797479657,
+            "games": 222794
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 139232
+          },
+          "pathShare": 0.010991846029353016,
+          "games": 222794,
+          "opening": {
+            "eco": "C79",
+            "name": "Ruy Lopez: Morphy Defense, Steinitz Deferred"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.f6e4.f1e1": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f6e4.f1e1",
+          "parentId": "a7a6.b5a4.g8f6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/1ppp1ppp/p1n5/4p3/B3n3/5N2/PPPP1PPP/RNBQR1K1 b kq - 1 6",
+          "opponentMove": {
+            "san": "Nxe4",
+            "uci": "f6e4",
+            "share": 0.08663403979167117,
+            "games": 172612
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 103611
+          },
+          "pathShare": 0.008516048577693667,
+          "games": 172612,
+          "opening": {
+            "eco": "C80",
+            "name": "Ruy Lopez: Open"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.b7b5.a4b3": {
+          "id": "a7a6.b5a4.b7b5.a4b3",
+          "parentId": "a7a6.b5a4",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkbnr/2pp1ppp/p1n5/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "b5",
+            "uci": "b7b5",
+            "share": 0.3692919691599133,
+            "games": 2511801
+          },
+          "learnerMove": {
+            "san": "Bb3",
+            "uci": "a4b3",
+            "games": 2507634
+          },
+          "pathShare": 0.0825738794999781,
+          "games": 2511801,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Caro Variation"
+          },
+          "children": [
+            "a7a6.b5a4.b7b5.a4b3.g8f6.e1g1",
+            "a7a6.b5a4.b7b5.a4b3.f8c5.e1g1",
+            "a7a6.b5a4.b7b5.a4b3.d7d6.c2c3",
+            "a7a6.b5a4.b7b5.a4b3.h7h6.e1g1",
+            "a7a6.b5a4.b7b5.a4b3.c8b7.e1g1"
+          ]
+        },
+        "a7a6.b5a4.b7b5.a4b3.g8f6.e1g1": {
+          "id": "a7a6.b5a4.b7b5.a4b3.g8f6.e1g1",
+          "parentId": "a7a6.b5a4.b7b5.a4b3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/2pp1ppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQ1RK1 b kq - 3 6",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.358705661532685,
+            "games": 905664
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 413243
+          },
+          "pathShare": 0.029619718071359862,
+          "games": 905664,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Caro Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.b7b5.a4b3.f8c5.e1g1": {
+          "id": "a7a6.b5a4.b7b5.a4b3.f8c5.e1g1",
+          "parentId": "a7a6.b5a4.b7b5.a4b3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk1nr/2pp1ppp/p1n5/1pb1p3/4P3/1B3N2/PPPP1PPP/RNBQ1RK1 b kq - 3 6",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.17503646807622433,
+            "games": 441934
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 171020
+          },
+          "pathShare": 0.014453440223027912,
+          "games": 441934,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Graz Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.b7b5.a4b3.d7d6.c2c3": {
+          "id": "a7a6.b5a4.b7b5.a4b3.d7d6.c2c3",
+          "parentId": "a7a6.b5a4.b7b5.a4b3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkbnr/2p2ppp/p1np4/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.12270542230685783,
+            "games": 309808
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 86202
+          },
+          "pathShare": 0.010132262755560404,
+          "games": 309808,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Caro Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.b7b5.a4b3.h7h6.e1g1": {
+          "id": "a7a6.b5a4.b7b5.a4b3.h7h6.e1g1",
+          "parentId": "a7a6.b5a4.b7b5.a4b3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkbnr/2pp1pp1/p1n4p/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQ1RK1 b kq - 1 6",
+          "opponentMove": {
+            "san": "h6",
+            "uci": "h7h6",
+            "share": 0.07687822969719317,
+            "games": 194103
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 73416
+          },
+          "pathShare": 0.006348133675187667,
+          "games": 194103,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Caro Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.b7b5.a4b3.c8b7.e1g1": {
+          "id": "a7a6.b5a4.b7b5.a4b3.c8b7.e1g1",
+          "parentId": "a7a6.b5a4.b7b5.a4b3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r2qkbnr/1bpp1ppp/p1n5/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQ1RK1 b kq - 3 6",
+          "opponentMove": {
+            "san": "Bb7",
+            "uci": "c8b7",
+            "share": 0.07556169550908959,
+            "games": 190779
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 72000
+          },
+          "pathShare": 0.0062394223397816,
+          "games": 190779,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Caro Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.d7d6.e1g1": {
+          "id": "a7a6.b5a4.d7d6.e1g1",
+          "parentId": "a7a6.b5a4",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkbnr/1pp2ppp/p1np4/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 1 5",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.07723533069172601,
+            "games": 525329
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 164587
+          },
+          "pathShare": 0.017269860766774118,
+          "games": 525329,
+          "opening": {
+            "eco": "C71",
+            "name": "Ruy Lopez: Morphy Defense, Modern Steinitz Defense"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.f8c5.e1g1": {
+          "id": "a7a6.b5a4.f8c5.e1g1",
+          "parentId": "a7a6.b5a4",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk1nr/1ppp1ppp/p1n5/2b1p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 3 5",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.07272775923902185,
+            "games": 494670
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 229102
+          },
+          "pathShare": 0.01626196540739261,
+          "games": 494670,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Classical Defense Deferred"
+          },
+          "children": []
+        },
+        "g8f6.e1g1": {
+          "id": "g8f6.e1g1",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqkb1r/pppp1ppp/2n2n2/1B2p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.17257438491567273,
+            "games": 9525277
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 3225724
+          },
+          "pathShare": 0.17257438491567273,
+          "games": 9525277,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": [
+            "g8f6.e1g1.f8c5.c2c3",
+            "g8f6.e1g1.d7d6.f1e1",
+            "g8f6.e1g1.f6e4.f1e1",
+            "g8f6.e1g1.a7a6.b5c6"
+          ]
+        },
+        "g8f6.e1g1.f8c5.c2c3": {
+          "id": "g8f6.e1g1.f8c5.c2c3",
+          "parentId": "g8f6.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk2r/pppp1ppp/2n2n2/1Bb1p3/4P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.28406794804775787,
+            "games": 915649
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 460435
+          },
+          "pathShare": 0.04902285140859909,
+          "games": 915649,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense, Beverwijk Variation"
+          },
+          "children": []
+        },
+        "g8f6.e1g1.d7d6.f1e1": {
+          "id": "g8f6.e1g1.d7d6.f1e1",
+          "parentId": "g8f6.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2np1n2/1B2p3/4P3/5N2/PPPP1PPP/RNBQR1K1 b kq - 1 5",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.2283612210297067,
+            "games": 736087
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 588312
+          },
+          "pathShare": 0.03940929725779362,
+          "games": 736087,
+          "opening": {
+            "eco": "C66",
+            "name": "Ruy Lopez: Berlin Defense, Improved Steinitz Defense"
+          },
+          "children": []
+        },
+        "g8f6.e1g1.f6e4.f1e1": {
+          "id": "g8f6.e1g1.f6e4.f1e1",
+          "parentId": "g8f6.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/pppp1ppp/2n5/1B2p3/4n3/5N2/PPPP1PPP/RNBQR1K1 b kq - 1 5",
+          "opponentMove": {
+            "san": "Nxe4",
+            "uci": "f6e4",
+            "share": 0.20303132305105412,
+            "games": 654440
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 398904
+          },
+          "pathShare": 0.03503800569415091,
+          "games": 654440,
+          "opening": {
+            "eco": "C67",
+            "name": "Ruy Lopez: Berlin Defense, Rio Gambit Accepted"
+          },
+          "children": []
+        },
+        "g8f6.e1g1.a7a6.b5c6": {
+          "id": "g8f6.e1g1.a7a6.b5c6",
+          "parentId": "g8f6.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/1ppp1ppp/p1B2n2/4p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.13036488492544235,
+            "games": 420211
+          },
+          "learnerMove": {
+            "san": "Bxc6",
+            "uci": "b5c6",
+            "games": 121514
+          },
+          "pathShare": 0.02249763983061067,
+          "games": 420211,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "f8c5.e1g1": {
+          "id": "f8c5.e1g1",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqk1nr/pppp1ppp/2n5/1Bb1p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.11705272321163603,
+            "games": 6460748
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 2235952
+          },
+          "pathShare": 0.11705272321163603,
+          "games": 6460748,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": [
+            "f8c5.e1g1.d7d6.c2c3",
+            "f8c5.e1g1.g8f6.c2c3",
+            "f8c5.e1g1.g8e7.c2c3",
+            "f8c5.e1g1.a7a6.b5c6"
+          ]
+        },
+        "f8c5.e1g1.d7d6.c2c3": {
+          "id": "f8c5.e1g1.d7d6.c2c3",
+          "parentId": "f8c5.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk1nr/ppp2ppp/2np4/1Bb1p3/4P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.39977462963360755,
+            "games": 893314
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 382682
+          },
+          "pathShare": 0.04679470906953697,
+          "games": 893314,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "f8c5.e1g1.g8f6.c2c3": {
+          "id": "f8c5.e1g1.g8f6.c2c3",
+          "parentId": "f8c5.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk2r/pppp1ppp/2n2n2/1Bb1p3/4P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.30605886480642136,
+            "games": 683902
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 460435
+          },
+          "pathShare": 0.03582502358865357,
+          "games": 683902,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense, Beverwijk Variation"
+          },
+          "children": []
+        },
+        "f8c5.e1g1.g8e7.c2c3": {
+          "id": "f8c5.e1g1.g8e7.c2c3",
+          "parentId": "f8c5.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk2r/ppppnppp/2n5/1Bb1p3/4P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "Nge7",
+            "uci": "g8e7",
+            "share": 0.11508477792337049,
+            "games": 257162
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 152262
+          },
+          "pathShare": 0.013470986656136887,
+          "games": 257162,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "f8c5.e1g1.a7a6.b5c6": {
+          "id": "f8c5.e1g1.a7a6.b5c6",
+          "parentId": "f8c5.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk1nr/1ppp1ppp/p1B5/2b1p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.09021303675380749,
+            "games": 201585
+          },
+          "learnerMove": {
+            "san": "Bxc6",
+            "uci": "b5c6",
+            "games": 75494
+          },
+          "pathShare": 0.010559681621224575,
+          "games": 201585,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "g8e7.e1g1": {
+          "id": "g8e7.e1g1",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqkb1r/ppppnppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4",
+          "opponentMove": {
+            "san": "Nge7",
+            "uci": "g8e7",
+            "share": 0.06402178551916003,
+            "games": 3533695
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 1371969
+          },
+          "pathShare": 0.06402178551916003,
+          "games": 3533695,
+          "opening": {
+            "eco": "C60",
+            "name": "Ruy Lopez: Cozio Defense"
+          },
+          "children": [
+            "g8e7.e1g1.a7a6.b5a4",
+            "g8e7.e1g1.g7g6.c2c3",
+            "g8e7.e1g1.d7d6.d2d4"
+          ]
+        },
+        "g8e7.e1g1.a7a6.b5a4": {
+          "id": "g8e7.e1g1.a7a6.b5a4",
+          "parentId": "g8e7.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/1pppnppp/p1n5/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 1 5",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.5531864777335611,
+            "games": 758573
+          },
+          "learnerMove": {
+            "san": "Ba4",
+            "uci": "b5a4",
+            "games": 565027
+          },
+          "pathShare": 0.035415986029557645,
+          "games": 758573,
+          "opening": {
+            "eco": "C60",
+            "name": "Ruy Lopez: Cozio Defense"
+          },
+          "children": []
+        },
+        "g8e7.e1g1.g7g6.c2c3": {
+          "id": "g8e7.e1g1.g7g6.c2c3",
+          "parentId": "g8e7.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppppnp1p/2n3p1/1B2p3/4P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "g6",
+            "uci": "g7g6",
+            "share": 0.1743656834240151,
+            "games": 239104
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 88728
+          },
+          "pathShare": 0.011163202386074052,
+          "games": 239104,
+          "opening": {
+            "eco": "C60",
+            "name": "Ruy Lopez: Cozio Defense"
+          },
+          "children": []
+        },
+        "g8e7.e1g1.d7d6.d2d4": {
+          "id": "g8e7.e1g1.d7d6.d2d4",
+          "parentId": "g8e7.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp1nppp/2np4/1B2p3/3PP3/5N2/PPP2PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.1695898500596888,
+            "games": 232555
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 91029
+          },
+          "pathShare": 0.010857445006747905,
+          "games": 232555,
+          "opening": {
+            "eco": "C60",
+            "name": "Ruy Lopez: Cozio Defense"
+          },
+          "children": []
+        }
+      }
+    },
+    {
+      "bandId": "1800plus",
+      "label": "1800+",
+      "ratings": [
+        1800,
+        2000,
+        2200,
+        2500
+      ],
+      "rootId": "root",
+      "nodes": {
+        "root": {
+          "id": "root",
+          "parentId": null,
+          "depth": 0,
+          "ply": 5,
+          "fen": "r1bqkbnr/pppp1ppp/2n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3",
+          "opponentMove": null,
+          "learnerMove": null,
+          "pathShare": 1,
+          "games": 33316174,
+          "opening": {
+            "eco": "C60",
+            "name": "Ruy Lopez"
+          },
+          "children": [
+            "a7a6.b5a4",
+            "d7d6.d2d4",
+            "g8f6.e1g1",
+            "f8c5.e1g1"
+          ]
+        },
+        "a7a6.b5a4": {
+          "id": "a7a6.b5a4",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqkbnr/1ppp1ppp/p1n5/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.3770617838650981,
+            "games": 12562256
+          },
+          "learnerMove": {
+            "san": "Ba4",
+            "uci": "b5a4",
+            "games": 9522312
+          },
+          "pathShare": 0.3770617838650981,
+          "games": 12562256,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense"
+          },
+          "children": [
+            "a7a6.b5a4.g8f6.e1g1",
+            "a7a6.b5a4.b7b5.a4b3",
+            "a7a6.b5a4.d7d6.e1g1"
+          ]
+        },
+        "a7a6.b5a4.g8f6.e1g1": {
+          "id": "a7a6.b5a4.g8f6.e1g1",
+          "parentId": "a7a6.b5a4",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 3 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.6902125227302304,
+            "games": 6571452
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 4429618
+          },
+          "pathShare": 0.2602527650666902,
+          "games": 6571452,
+          "opening": {
+            "eco": "C78",
+            "name": "Ruy Lopez: Morphy Defense"
+          },
+          "children": [
+            "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1",
+            "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3",
+            "a7a6.b5a4.g8f6.e1g1.f6e4.d2d4",
+            "a7a6.b5a4.g8f6.e1g1.d7d6.f1e1",
+            "a7a6.b5a4.g8f6.e1g1.f8c5.c2c3"
+          ]
+        },
+        "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1",
+          "parentId": "a7a6.b5a4.g8f6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk2r/1pppbppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQR1K1 b kq - 5 6",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.4344907011597148,
+            "games": 1987085
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 1506017
+          },
+          "pathShare": 0.11307740637258075,
+          "games": 1987085,
+          "opening": {
+            "eco": "C84",
+            "name": "Ruy Lopez: Closed"
+          },
+          "children": [
+            "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3"
+          ]
+        },
+        "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3",
+          "parentId": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqk2r/2ppbppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQR1K1 b kq - 1 7",
+          "opponentMove": {
+            "san": "b5",
+            "uci": "b7b5",
+            "share": 0.9206679560581738,
+            "games": 1389032
+          },
+          "learnerMove": {
+            "san": "Bb3",
+            "uci": "a4b3",
+            "games": 1386809
+          },
+          "pathShare": 0.10410674460140343,
+          "games": 1389032,
+          "opening": {
+            "eco": "C88",
+            "name": "Ruy Lopez: Closed"
+          },
+          "children": [
+            "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3",
+            "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.d7d6.c2c3"
+          ]
+        },
+        "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3",
+          "parentId": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3",
+          "depth": 5,
+          "ply": 15,
+          "fen": "r1bq1rk1/2ppbppp/p1n2n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 b - - 0 8",
+          "opponentMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "share": 0.6161751726148026,
+            "games": 1272671
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 774946
+          },
+          "pathShare": 0.06414799132513492,
+          "games": 1272671,
+          "opening": {
+            "eco": "C88",
+            "name": "Ruy Lopez: Closed"
+          },
+          "children": [
+            "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d5.d2d3",
+            "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d6.h2h3"
+          ]
+        },
+        "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d5.d2d3": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d5.d2d3",
+          "parentId": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3",
+          "depth": 6,
+          "ply": 17,
+          "fen": "r1bq1rk1/2p1bppp/p1n2n2/1p1pp3/4P3/1BPP1N2/PP3PPP/RNBQR1K1 b - - 0 9",
+          "opponentMove": {
+            "san": "d5",
+            "uci": "d7d5",
+            "share": 0.6969709427087799,
+            "games": 593392
+          },
+          "learnerMove": {
+            "san": "d3",
+            "uci": "d2d3",
+            "games": 28710
+          },
+          "pathShare": 0.04470928598675392,
+          "games": 593392,
+          "opening": {
+            "eco": "C89",
+            "name": "Ruy Lopez: Marshall Attack"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d6.h2h3": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d6.h2h3",
+          "parentId": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3",
+          "depth": 6,
+          "ply": 17,
+          "fen": "r1bq1rk1/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N1P/PP1P1PP1/RNBQR1K1 b - - 0 9",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.2522941975858217,
+            "games": 214800
+          },
+          "learnerMove": {
+            "san": "h3",
+            "uci": "h2h3",
+            "games": 461731
+          },
+          "pathShare": 0.01618416599811717,
+          "games": 214800,
+          "opening": {
+            "eco": "C90",
+            "name": "Ruy Lopez: Closed"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.d7d6.c2c3": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.d7d6.c2c3",
+          "parentId": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3",
+          "depth": 5,
+          "ply": 15,
+          "fen": "r1bqk2r/2p1bppp/p1np1n2/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQR1K1 b kq - 0 8",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.3705327250359125,
+            "games": 765312
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 589450
+          },
+          "pathShare": 0.03857495577177578,
+          "games": 765312,
+          "opening": {
+            "eco": "C88",
+            "name": "Ruy Lopez: Closed"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3": {
+          "id": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3",
+          "parentId": "a7a6.b5a4.g8f6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/2pp1ppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQ1RK1 b kq - 1 6",
+          "opponentMove": {
+            "san": "b5",
+            "uci": "b7b5",
+            "share": 0.35806952690862703,
+            "games": 1637583
+          },
+          "learnerMove": {
+            "san": "Bb3",
+            "uci": "a4b3",
+            "games": 1635273
+          },
+          "pathShare": 0.09318858446409181,
+          "games": 1637583,
+          "opening": {
+            "eco": "C78",
+            "name": "Ruy Lopez: Morphy Defense"
+          },
+          "children": [
+            "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.f8e7.f1e1",
+            "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.f8c5.c2c3",
+            "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.d7d6.f1e1",
+            "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.c8b7.f1e1"
+          ]
+        },
+        "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.f8e7.f1e1": {
+          "id": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.f8e7.f1e1",
+          "parentId": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqk2r/2ppbppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQR1K1 b kq - 3 7",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.5012455763607364,
+            "games": 965407
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 678804
+          },
+          "pathShare": 0.046710365729944865,
+          "games": 965407,
+          "opening": {
+            "eco": "C78",
+            "name": "Ruy Lopez: Morphy Defense"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.f8c5.c2c3": {
+          "id": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.f8c5.c2c3",
+          "parentId": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqk2r/2pp1ppp/p1n2n2/1pb1p3/4P3/1BP2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 7",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.29857384362331363,
+            "games": 575058
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 327600
+          },
+          "pathShare": 0.027823673845259703,
+          "games": 575058,
+          "opening": {
+            "eco": "C78",
+            "name": "Ruy Lopez: Morphy Defense, Neo-Arkhangelsk Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.d7d6.f1e1": {
+          "id": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.d7d6.f1e1",
+          "parentId": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqkb1r/2p2ppp/p1np1n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQR1K1 b kq - 1 7",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.09202675367182828,
+            "games": 177245
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 79149
+          },
+          "pathShare": 0.00857584290750334,
+          "games": 177245,
+          "opening": {
+            "eco": "C78",
+            "name": "Ruy Lopez: Morphy Defense"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.c8b7.f1e1": {
+          "id": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.c8b7.f1e1",
+          "parentId": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r2qkb1r/1bpp1ppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQR1K1 b kq - 3 7",
+          "opponentMove": {
+            "san": "Bb7",
+            "uci": "c8b7",
+            "share": 0.050985038545889545,
+            "games": 98198
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 56215
+          },
+          "pathShare": 0.004751223570938604,
+          "games": 98198,
+          "opening": {
+            "eco": "C78",
+            "name": "Ruy Lopez: Morphy Defense, Arkhangelsk Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.f6e4.d2d4": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f6e4.d2d4",
+          "parentId": "a7a6.b5a4.g8f6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/1ppp1ppp/p1n5/4p3/B2Pn3/5N2/PPP2PPP/RNBQ1RK1 b kq - 0 6",
+          "opponentMove": {
+            "san": "Nxe4",
+            "uci": "f6e4",
+            "share": 0.08109584931536204,
+            "games": 370881
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 199340
+          },
+          "pathShare": 0.021105419019754625,
+          "games": 370881,
+          "opening": {
+            "eco": "C80",
+            "name": "Ruy Lopez: Open"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.d7d6.f1e1": {
+          "id": "a7a6.b5a4.g8f6.e1g1.d7d6.f1e1",
+          "parentId": "a7a6.b5a4.g8f6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/1pp2ppp/p1np1n2/4p3/B3P3/5N2/PPPP1PPP/RNBQR1K1 b kq - 1 6",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.06093629943459587,
+            "games": 278684
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 169353
+          },
+          "pathShare": 0.015858840420785367,
+          "games": 278684,
+          "opening": {
+            "eco": "C79",
+            "name": "Ruy Lopez: Morphy Defense, Steinitz Deferred"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.g8f6.e1g1.f8c5.c2c3": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f8c5.c2c3",
+          "parentId": "a7a6.b5a4.g8f6.e1g1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk2r/1ppp1ppp/p1n2n2/2b1p3/B3P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 6",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.060779522128777796,
+            "games": 277967
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 160276
+          },
+          "pathShare": 0.015818038693446508,
+          "games": 277967,
+          "opening": {
+            "eco": "C78",
+            "name": "Ruy Lopez: Morphy Defense, Møller Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.b7b5.a4b3": {
+          "id": "a7a6.b5a4.b7b5.a4b3",
+          "parentId": "a7a6.b5a4",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkbnr/2pp1ppp/p1n5/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "b5",
+            "uci": "b7b5",
+            "share": 0.15161899948439808,
+            "games": 1443551
+          },
+          "learnerMove": {
+            "san": "Bb3",
+            "uci": "a4b3",
+            "games": 1440903
+          },
+          "pathShare": 0.05716973041342853,
+          "games": 1443551,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Caro Variation"
+          },
+          "children": [
+            "a7a6.b5a4.b7b5.a4b3.g8f6.e1g1",
+            "a7a6.b5a4.b7b5.a4b3.f8c5.e1g1",
+            "a7a6.b5a4.b7b5.a4b3.d7d6.c2c3",
+            "a7a6.b5a4.b7b5.a4b3.f8e7.e1g1",
+            "a7a6.b5a4.b7b5.a4b3.c6a5.f3e5"
+          ]
+        },
+        "a7a6.b5a4.b7b5.a4b3.g8f6.e1g1": {
+          "id": "a7a6.b5a4.b7b5.a4b3.g8f6.e1g1",
+          "parentId": "a7a6.b5a4.b7b5.a4b3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/2pp1ppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQ1RK1 b kq - 3 6",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.3477736014325234,
+            "games": 501854
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 290784
+          },
+          "pathShare": 0.019882123038804503,
+          "games": 501854,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Caro Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.b7b5.a4b3.f8c5.e1g1": {
+          "id": "a7a6.b5a4.b7b5.a4b3.f8c5.e1g1",
+          "parentId": "a7a6.b5a4.b7b5.a4b3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk1nr/2pp1ppp/p1n5/1pb1p3/4P3/1B3N2/PPPP1PPP/RNBQ1RK1 b kq - 3 6",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.22850383355231427,
+            "games": 329742
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 147751
+          },
+          "pathShare": 0.013063502562620751,
+          "games": 329742,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Graz Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.b7b5.a4b3.d7d6.c2c3": {
+          "id": "a7a6.b5a4.b7b5.a4b3.d7d6.c2c3",
+          "parentId": "a7a6.b5a4.b7b5.a4b3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkbnr/2p2ppp/p1np4/1p2p3/4P3/1BP2N2/PP1P1PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.14363001092132763,
+            "games": 207265
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 70719
+          },
+          "pathShare": 0.008211289003650096,
+          "games": 207265,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Caro Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.b7b5.a4b3.f8e7.e1g1": {
+          "id": "a7a6.b5a4.b7b5.a4b3.f8e7.e1g1",
+          "parentId": "a7a6.b5a4.b7b5.a4b3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk1nr/2ppbppp/p1n5/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQ1RK1 b kq - 3 6",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.09857814847461761,
+            "games": 142253
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 73799
+          },
+          "pathShare": 0.00563568617294882,
+          "games": 142253,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Caro Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.b7b5.a4b3.c6a5.f3e5": {
+          "id": "a7a6.b5a4.b7b5.a4b3.c6a5.f3e5",
+          "parentId": "a7a6.b5a4.b7b5.a4b3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkbnr/2pp1ppp/p7/np2N3/4P3/1B6/PPPP1PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Na5",
+            "uci": "c6a5",
+            "share": 0.059745067385145886,
+            "games": 86215
+          },
+          "learnerMove": {
+            "san": "Nxe5",
+            "uci": "f3e5",
+            "games": 26540
+          },
+          "pathShare": 0.0034156093959409116,
+          "games": 86215,
+          "opening": {
+            "eco": "C70",
+            "name": "Ruy Lopez: Morphy Defense, Norwegian Variation"
+          },
+          "children": []
+        },
+        "a7a6.b5a4.d7d6.e1g1": {
+          "id": "a7a6.b5a4.d7d6.e1g1",
+          "parentId": "a7a6.b5a4",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkbnr/1pp2ppp/p1np4/4p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 1 5",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.07956812115983439,
+            "games": 757561
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 284008
+          },
+          "pathShare": 0.03000209770332141,
+          "games": 757561,
+          "opening": {
+            "eco": "C71",
+            "name": "Ruy Lopez: Morphy Defense, Modern Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.d2d4": {
+          "id": "d7d6.d2d4",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp2ppp/2np4/1B2p3/3PP3/5N2/PPP2PPP/RNBQK2R b KQkq - 0 4",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.1689106618304971,
+            "games": 5627457
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 1817227
+          },
+          "pathShare": 0.1689106618304971,
+          "games": 5627457,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": [
+            "d7d6.d2d4.e5d4.f3d4",
+            "d7d6.d2d4.c8d7.d4d5",
+            "d7d6.d2d4.a7a6.b5c6"
+          ]
+        },
+        "d7d6.d2d4.e5d4.f3d4": {
+          "id": "d7d6.d2d4.e5d4.f3d4",
+          "parentId": "d7d6.d2d4",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkbnr/ppp2ppp/2np4/1B6/3NP3/8/PPP2PPP/RNBQK2R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "exd4",
+            "uci": "e5d4",
+            "share": 0.6301336365217698,
+            "games": 1249785
+          },
+          "learnerMove": {
+            "san": "Nxd4",
+            "uci": "f3d4",
+            "games": 1041593
+          },
+          "pathShare": 0.10643628958655003,
+          "games": 1249785,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": [
+            "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6"
+          ]
+        },
+        "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6": {
+          "id": "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6",
+          "parentId": "d7d6.d2d4.e5d4.f3d4",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r2qkbnr/pppb1ppp/2Np4/1B6/4P3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "opponentMove": {
+            "san": "Bd7",
+            "uci": "c8d7",
+            "share": 0.9753566943948895,
+            "games": 1200074
+          },
+          "learnerMove": {
+            "san": "Nxc6",
+            "uci": "d4c6",
+            "games": 322237
+          },
+          "pathShare": 0.10381334757479464,
+          "games": 1200074,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": [
+            "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.b7c6.b5c4",
+            "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.d7c6.b5c6"
+          ]
+        },
+        "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.b7c6.b5c4": {
+          "id": "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.b7c6.b5c4",
+          "parentId": "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r2qkbnr/p1pb1ppp/2pp4/8/2B1P3/8/PPP2PPP/RNBQK2R b KQkq - 1 7",
+          "opponentMove": {
+            "san": "bxc6",
+            "uci": "b7c6",
+            "share": 0.6098554215371627,
+            "games": 196482
+          },
+          "learnerMove": {
+            "san": "Bc4",
+            "uci": "b5c4",
+            "games": 97809
+          },
+          "pathShare": 0.06331113284641036,
+          "games": 196482,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": [
+            "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.b7c6.b5c4.g8f6.b1c3",
+            "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.b7c6.b5c4.f8e7.e1g1"
+          ]
+        },
+        "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.b7c6.b5c4.g8f6.b1c3": {
+          "id": "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.b7c6.b5c4.g8f6.b1c3",
+          "parentId": "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.b7c6.b5c4",
+          "depth": 5,
+          "ply": 15,
+          "fen": "r2qkb1r/p1pb1ppp/2pp1n2/8/2B1P3/2N5/PPP2PPP/R1BQK2R b KQkq - 3 8",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.6536612804254449,
+            "games": 63915
+          },
+          "learnerMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "games": 37145
+          },
+          "pathShare": 0.04138403616157004,
+          "games": 63915,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.b7c6.b5c4.f8e7.e1g1": {
+          "id": "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.b7c6.b5c4.f8e7.e1g1",
+          "parentId": "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.b7c6.b5c4",
+          "depth": 5,
+          "ply": 15,
+          "fen": "r2qk1nr/p1pbbppp/2pp4/8/2B1P3/8/PPP2PPP/RNBQ1RK1 b kq - 3 8",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.15637144610349765,
+            "games": 15290
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 8567
+          },
+          "pathShare": 0.009900053397643839,
+          "games": 15290,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.d7c6.b5c6": {
+          "id": "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6.d7c6.b5c6",
+          "parentId": "d7d6.d2d4.e5d4.f3d4.c8d7.d4c6",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r2qkbnr/ppp2ppp/2Bp4/8/4P3/8/PPP2PPP/RNBQK2R b KQkq - 0 7",
+          "opponentMove": {
+            "san": "Bxc6",
+            "uci": "d7c6",
+            "share": 0.38891854813177806,
+            "games": 125301
+          },
+          "learnerMove": {
+            "san": "Bxc6+",
+            "uci": "b5c6",
+            "games": 118988
+          },
+          "pathShare": 0.040374936415488775,
+          "games": 125301,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.d2d4.c8d7.d4d5": {
+          "id": "d7d6.d2d4.c8d7.d4d5",
+          "parentId": "d7d6.d2d4",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r2qkbnr/pppb1ppp/2np4/1B1Pp3/4P3/5N2/PPP2PPP/RNBQK2R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "Bd7",
+            "uci": "c8d7",
+            "share": 0.23247864109732702,
+            "games": 461090
+          },
+          "learnerMove": {
+            "san": "d5",
+            "uci": "d4d5",
+            "games": 104712
+          },
+          "pathShare": 0.03926812112920411,
+          "games": 461090,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "d7d6.d2d4.a7a6.b5c6": {
+          "id": "d7d6.d2d4.a7a6.b5c6",
+          "parentId": "d7d6.d2d4",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkbnr/1pp2ppp/p1Bp4/4p3/3PP3/5N2/PPP2PPP/RNBQK2R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.07190103687420117,
+            "games": 142606
+          },
+          "learnerMove": {
+            "san": "Bxc6+",
+            "uci": "b5c6",
+            "games": 100885
+          },
+          "pathShare": 0.012144851724720296,
+          "games": 142606,
+          "opening": {
+            "eco": "C62",
+            "name": "Ruy Lopez: Steinitz Defense"
+          },
+          "children": []
+        },
+        "g8f6.e1g1": {
+          "id": "g8f6.e1g1",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqkb1r/pppp1ppp/2n2n2/1B2p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.16413409294836795,
+            "games": 5468320
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 2865446
+          },
+          "pathShare": 0.16413409294836795,
+          "games": 5468320,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": [
+            "g8f6.e1g1.f6e4.f1e1",
+            "g8f6.e1g1.d7d6.f1e1",
+            "g8f6.e1g1.f8c5.c2c3",
+            "g8f6.e1g1.a7a6.b5c6",
+            "g8f6.e1g1.f8e7.f1e1"
+          ]
+        },
+        "g8f6.e1g1.f6e4.f1e1": {
+          "id": "g8f6.e1g1.f6e4.f1e1",
+          "parentId": "g8f6.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/pppp1ppp/2n5/1B2p3/4n3/5N2/PPPP1PPP/RNBQR1K1 b kq - 1 5",
+          "opponentMove": {
+            "san": "Nxe4",
+            "uci": "f6e4",
+            "share": 0.3596778827908679,
+            "games": 1030225
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 539916
+          },
+          "pathShare": 0.0590354030454685,
+          "games": 1030225,
+          "opening": {
+            "eco": "C67",
+            "name": "Ruy Lopez: Berlin Defense, Rio Gambit Accepted"
+          },
+          "children": [
+            "g8f6.e1g1.f6e4.f1e1.e4d6.f3e5"
+          ]
+        },
+        "g8f6.e1g1.f6e4.f1e1.e4d6.f3e5": {
+          "id": "g8f6.e1g1.f6e4.f1e1.e4d6.f3e5",
+          "parentId": "g8f6.e1g1.f6e4.f1e1",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqkb1r/pppp1ppp/2nn4/1B2N3/8/8/PPPP1PPP/RNBQR1K1 b kq - 0 6",
+          "opponentMove": {
+            "san": "Nd6",
+            "uci": "e4d6",
+            "share": 0.913990625984179,
+            "games": 493363
+          },
+          "learnerMove": {
+            "san": "Nxe5",
+            "uci": "f3e5",
+            "games": 236867
+          },
+          "pathShare": 0.05395780498475606,
+          "games": 493363,
+          "opening": {
+            "eco": "C67",
+            "name": "Ruy Lopez: Berlin Defense, Rio Gambit Accepted"
+          },
+          "children": [
+            "g8f6.e1g1.f6e4.f1e1.e4d6.f3e5.f8e7.b5f1",
+            "g8f6.e1g1.f6e4.f1e1.e4d6.f3e5.c6e5.e1e5"
+          ]
+        },
+        "g8f6.e1g1.f6e4.f1e1.e4d6.f3e5.f8e7.b5f1": {
+          "id": "g8f6.e1g1.f6e4.f1e1.e4d6.f3e5.f8e7.b5f1",
+          "parentId": "g8f6.e1g1.f6e4.f1e1.e4d6.f3e5",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqk2r/ppppbppp/2nn4/4N3/8/8/PPPP1PPP/RNBQRBK1 b kq - 2 7",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.5506210027168869,
+            "games": 130517
+          },
+          "learnerMove": {
+            "san": "Bf1",
+            "uci": "b5f1",
+            "games": 52926
+          },
+          "pathShare": 0.029710300685108618,
+          "games": 130517,
+          "opening": {
+            "eco": "C67",
+            "name": "Ruy Lopez: Berlin Defense, Rio Gambit Accepted"
+          },
+          "children": []
+        },
+        "g8f6.e1g1.f6e4.f1e1.e4d6.f3e5.c6e5.e1e5": {
+          "id": "g8f6.e1g1.f6e4.f1e1.e4d6.f3e5.c6e5.e1e5",
+          "parentId": "g8f6.e1g1.f6e4.f1e1.e4d6.f3e5",
+          "depth": 4,
+          "ply": 13,
+          "fen": "r1bqkb1r/pppp1ppp/3n4/1B2R3/8/8/PPPP1PPP/RNBQ2K1 b kq - 0 7",
+          "opponentMove": {
+            "san": "Nxe5",
+            "uci": "c6e5",
+            "share": 0.44284412494304665,
+            "games": 104970
+          },
+          "learnerMove": {
+            "san": "Rxe5+",
+            "uci": "e1e5",
+            "games": 102800
+          },
+          "pathShare": 0.023894896932321857,
+          "games": 104970,
+          "opening": {
+            "eco": "C67",
+            "name": "Ruy Lopez: Berlin Defense, Rio Gambit Accepted"
+          },
+          "children": []
+        },
+        "g8f6.e1g1.d7d6.f1e1": {
+          "id": "g8f6.e1g1.d7d6.f1e1",
+          "parentId": "g8f6.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2np1n2/1B2p3/4P3/5N2/PPPP1PPP/RNBQR1K1 b kq - 1 5",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.24819510812244114,
+            "games": 710905
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 443565
+          },
+          "pathShare": 0.040737278945898986,
+          "games": 710905,
+          "opening": {
+            "eco": "C66",
+            "name": "Ruy Lopez: Berlin Defense, Improved Steinitz Defense"
+          },
+          "children": []
+        },
+        "g8f6.e1g1.f8c5.c2c3": {
+          "id": "g8f6.e1g1.f8c5.c2c3",
+          "parentId": "g8f6.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk2r/pppp1ppp/2n2n2/1Bb1p3/4P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.22767804618163118,
+            "games": 652138
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 419722
+          },
+          "pathShare": 0.037369729594278665,
+          "games": 652138,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense, Beverwijk Variation"
+          },
+          "children": []
+        },
+        "g8f6.e1g1.a7a6.b5c6": {
+          "id": "g8f6.e1g1.a7a6.b5c6",
+          "parentId": "g8f6.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqkb1r/1ppp1ppp/p1B2n2/4p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.07075064439850728,
+            "games": 202651
+          },
+          "learnerMove": {
+            "san": "Bxc6",
+            "uci": "b5c6",
+            "games": 57380
+          },
+          "pathShare": 0.011612592843861522,
+          "games": 202651,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "g8f6.e1g1.f8e7.f1e1": {
+          "id": "g8f6.e1g1.f8e7.f1e1",
+          "parentId": "g8f6.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk2r/ppppbppp/2n2n2/1B2p3/4P3/5N2/PPPP1PPP/RNBQR1K1 b kq - 7 5",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.05513460710631118,
+            "games": 157922
+          },
+          "learnerMove": {
+            "san": "Re1",
+            "uci": "f1e1",
+            "games": 105181
+          },
+          "pathShare": 0.009049468727459027,
+          "games": 157922,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense"
+          },
+          "children": []
+        },
+        "f8c5.e1g1": {
+          "id": "f8c5.e1g1",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 7,
+          "fen": "r1bqk1nr/pppp1ppp/2n5/1Bb1p3/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 5 4",
+          "opponentMove": {
+            "san": "Bc5",
+            "uci": "f8c5",
+            "share": 0.12921204577692505,
+            "games": 4304851
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 2087719
+          },
+          "pathShare": 0.12921204577692505,
+          "games": 4304851,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": [
+            "f8c5.e1g1.d7d6.c2c3",
+            "f8c5.e1g1.g8f6.c2c3",
+            "f8c5.e1g1.g8e7.c2c3"
+          ]
+        },
+        "f8c5.e1g1.d7d6.c2c3": {
+          "id": "f8c5.e1g1.d7d6.c2c3",
+          "parentId": "f8c5.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk1nr/ppp2ppp/2np4/1Bb1p3/4P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "d6",
+            "uci": "d7d6",
+            "share": 0.4069968965185138,
+            "games": 849407
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 469818
+          },
+          "pathShare": 0.05258890162401663,
+          "games": 849407,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": [
+            "f8c5.e1g1.d7d6.c2c3.c8d7.d2d4",
+            "f8c5.e1g1.d7d6.c2c3.a7a6.b5a4",
+            "f8c5.e1g1.d7d6.c2c3.c8g4.d2d4",
+            "f8c5.e1g1.d7d6.c2c3.g8f6.d2d4"
+          ]
+        },
+        "f8c5.e1g1.d7d6.c2c3.c8d7.d2d4": {
+          "id": "f8c5.e1g1.d7d6.c2c3.c8d7.d2d4",
+          "parentId": "f8c5.e1g1.d7d6.c2c3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r2qk1nr/pppb1ppp/2np4/1Bb1p3/3PP3/2P2N2/PP3PPP/RNBQ1RK1 b kq - 0 6",
+          "opponentMove": {
+            "san": "Bd7",
+            "uci": "c8d7",
+            "share": 0.33693697628875735,
+            "games": 185128
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 137830
+          },
+          "pathShare": 0.017719145499543083,
+          "games": 185128,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "f8c5.e1g1.d7d6.c2c3.a7a6.b5a4": {
+          "id": "f8c5.e1g1.d7d6.c2c3.a7a6.b5a4",
+          "parentId": "f8c5.e1g1.d7d6.c2c3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk1nr/1pp2ppp/p1np4/2b1p3/B3P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 1 6",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.3165818536556956,
+            "games": 173944
+          },
+          "learnerMove": {
+            "san": "Ba4",
+            "uci": "b5a4",
+            "games": 133513
+          },
+          "pathShare": 0.016648691957848204,
+          "games": 173944,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "f8c5.e1g1.d7d6.c2c3.c8g4.d2d4": {
+          "id": "f8c5.e1g1.d7d6.c2c3.c8g4.d2d4",
+          "parentId": "f8c5.e1g1.d7d6.c2c3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r2qk1nr/ppp2ppp/2np4/1Bb1p3/3PP1b1/2P2N2/PP3PPP/RNBQ1RK1 b kq - 0 6",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.15365169152816302,
+            "games": 84423
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 31821
+          },
+          "pathShare": 0.008080373690138315,
+          "games": 84423,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "f8c5.e1g1.d7d6.c2c3.g8f6.d2d4": {
+          "id": "f8c5.e1g1.d7d6.c2c3.g8f6.d2d4",
+          "parentId": "f8c5.e1g1.d7d6.c2c3",
+          "depth": 3,
+          "ply": 11,
+          "fen": "r1bqk2r/ppp2ppp/2np1n2/1Bb1p3/3PP3/2P2N2/PP3PPP/RNBQ1RK1 b kq - 0 6",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.10110584518167456,
+            "games": 55552
+          },
+          "learnerMove": {
+            "san": "d4",
+            "uci": "d2d4",
+            "games": 129355
+          },
+          "pathShare": 0.005317045345872139,
+          "games": 55552,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        },
+        "f8c5.e1g1.g8f6.c2c3": {
+          "id": "f8c5.e1g1.g8f6.c2c3",
+          "parentId": "f8c5.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk2r/pppp1ppp/2n2n2/1Bb1p3/4P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.21951585305491922,
+            "games": 458132
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 419722
+          },
+          "pathShare": 0.028364092453692976,
+          "games": 458132,
+          "opening": {
+            "eco": "C65",
+            "name": "Ruy Lopez: Berlin Defense, Beverwijk Variation"
+          },
+          "children": []
+        },
+        "f8c5.e1g1.g8e7.c2c3": {
+          "id": "f8c5.e1g1.g8e7.c2c3",
+          "parentId": "f8c5.e1g1",
+          "depth": 2,
+          "ply": 9,
+          "fen": "r1bqk2r/ppppnppp/2n5/1Bb1p3/4P3/2P2N2/PP1P1PPP/RNBQ1RK1 b kq - 0 5",
+          "opponentMove": {
+            "san": "Nge7",
+            "uci": "g8e7",
+            "share": 0.19944312703670464,
+            "games": 416240
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 300265
+          },
+          "pathShare": 0.02577045446055976,
+          "games": 416240,
+          "opening": {
+            "eco": "C64",
+            "name": "Ruy Lopez: Classical Variation"
+          },
+          "children": []
+        }
+      }
+    }
+  ]
+}
