@@ -636,3 +636,169 @@ describe('mulberry32', () => {
     }
   });
 });
+
+// ---------------------------------------------------------------------------
+// startDrill with a target leaf (design-v2 spec §4.3 "Drill change" + §8.3)
+// ---------------------------------------------------------------------------
+
+/** Ancestors of `id` below the root, top-down, ending at `id` itself. */
+function pathTo(band: BandTree, id: string): string[] {
+  const path: string[] = [];
+  for (let n = band.nodes[id]; n.id !== 'root'; n = band.nodes[n.parentId!]) path.unshift(n.id);
+  return path;
+}
+
+/** Plays the drill to the end with the expected learner moves; records the node reached by each tree opponent move. */
+function playOut(start: DrillState, rng: Rng, wrongFirst = false) {
+  let s = start;
+  const visited: string[] = [];
+  const statuses: string[] = [];
+  for (let step = 0; step < 60 && s.status !== 'complete'; step++) {
+    if (s.status === 'your-move') {
+      if (wrongFirst) {
+        s = submitMove(s, 'a2a3' === expectedMove(s) ? 'h2h3' : 'a2a3'); // a legal non-book move
+        s = submitMove(s, 'e1e8'); // illegal
+      }
+      s = submitMove(s, expectedMove(s)!);
+    } else {
+      const inTree = s.nodeId !== null;
+      s = playOpponentMove(s, rng);
+      if (inTree) visited.push(s.nodeId!);
+    }
+    statuses.push(s.status);
+  }
+  return { end: s, visited, statuses };
+}
+
+describe('startDrill with targetLeafId', () => {
+  const TARGETS = [A1, B1, C] as const;
+
+  it.each(TARGETS)('target %s: opponent follows the path, rng is never called, completes at the target', (target) => {
+    // rng values that would steer the weighted pick away from each target at the root.
+    for (const v of [0, 0.5, 0.999]) {
+      const rng = fixed(v);
+      const { end, visited, statuses } = playOut(startDrill(TREE, BAND, target), rng);
+      expect(rng).not.toHaveBeenCalled();
+      expect(visited).toEqual(pathTo(BAND, target));
+      expect(end.status).toBe('complete');
+      expect(end.nodeId).toBe(target);
+      expect(end.moves).toEqual([...TRUNK, ...target.split('.')]);
+      expect(end.fen).toBe(BAND.nodes[target].fen);
+      expect(end.fen).toBe(fenAfter(end.moves));
+      // 'complete' only once, on the last transition: never early on an ancestor.
+      expect(statuses.filter((st) => st === 'complete')).toHaveLength(1);
+      expect(statuses[statuses.length - 1]).toBe('complete');
+    }
+  });
+
+  it('the start state is the same initial position as without a target', () => {
+    const s = startDrill(TREE, BAND, A1);
+    expect(s.fen).toBe(START_FEN);
+    expect(s.moves).toEqual([]);
+    expect(s.nodeId).toBeNull();
+    expect(s.status).toBe('your-move');
+    expect(s.wrongAttempts).toBe(0);
+    expect(s.lastResult).toBeNull();
+    expect(s.trunk).toEqual(TRUNK);
+    expect(expectedMove(s)).toBe('e2e4');
+  });
+
+  it('the target survives wrong and illegal attempts along the way', () => {
+    const rng = fixed(0); // would pick A at the root
+    const { end, visited } = playOut(startDrill(TREE, BAND, B1), rng, true);
+    expect(rng).not.toHaveBeenCalled();
+    expect(visited).toEqual([B, B1]);
+    expect(end.nodeId).toBe(B1);
+    expect(end.status).toBe('complete');
+  });
+
+  it('target A1 (learner move ends the line): your-move at A1, then complete on 5.d4', () => {
+    const rng = fixed(0.999); // would pick C at the root
+    let s = startDrill(TREE, BAND, A1);
+    for (const m of ['e2e4', 'g1f3']) s = playOpponentMove(submitMove(s, m), rng);
+    s = submitMove(s, 'f1c4');
+    s = playOpponentMove(s, rng);
+    expect(s.nodeId).toBe(A);
+    expect(s.status).toBe('your-move');
+    s = playOpponentMove(submitMove(s, 'c2c3'), rng);
+    expect(s.nodeId).toBe(A1);
+    expect(s.status).toBe('your-move');
+    expect(expectedMove(s)).toBe('d2d4');
+    s = submitMove(s, 'd2d4');
+    expect(s.status).toBe('complete');
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['nope', 'unknown id'],
+    ['', 'empty id'],
+    ['root', 'root that has children'],
+    [A, 'inner node A'],
+    [B, 'inner node B'],
+    ['f8c5', 'a prefix of a real id'],
+    [`${A1}.e8g8`, 'an extension of a leaf id'],
+  ])('throws for %j (%s)', (target, _why) => {
+    expect(() => startDrill(TREE, BAND, target)).toThrow();
+  });
+
+  it('throws for a leaf id that exists only in another band', () => {
+    expect(() => startDrill(BARE_TREE, BARE_BAND, A1)).toThrow();
+  });
+
+  it("'root' is a valid target only for a root with no children; the trunk then completes at root", () => {
+    const rng = fixed(0.5);
+    const { end, visited } = playOut(startDrill(BARE_TREE, BARE_BAND, 'root'), rng);
+    expect(end.status).toBe('complete');
+    expect(end.nodeId).toBe('root');
+    expect(end.moves).toEqual(TRUNK);
+    expect(visited).toEqual([]);
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it('without a target (omitted or undefined) behaviour is unchanged: weighted pick with one rng call', () => {
+    expect(startDrill(TREE, BAND, undefined)).toEqual(startDrill(TREE, BAND));
+    for (const s0 of [startDrill(TREE, BAND), startDrill(TREE, BAND, undefined)]) {
+      const rng = fixed(0.999);
+      let s = s0;
+      for (const m of ['e2e4', 'g1f3']) s = playOpponentMove(submitMove(s, m), rng);
+      s = submitMove(s, 'f1c4');
+      expect(s.nodeId).toBe('root');
+      s = playOpponentMove(s, rng);
+      expect(rng).toHaveBeenCalledTimes(1);
+      expect(s.nodeId).toBe(C);
+      expect(s.status).toBe('complete');
+    }
+  });
+
+  it('two drills on the same band with different targets do not interfere', () => {
+    const rng = fixed(0);
+    const toC = playOut(startDrill(TREE, BAND, C), rng);
+    const toB1 = playOut(startDrill(TREE, BAND, B1), rng);
+    expect(toC.end.nodeId).toBe(C);
+    expect(toB1.end.nodeId).toBe(B1);
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it('deep-frozen tree and band are not mutated by a targeted drill', () => {
+    const band = deepFreeze(buildBand(
+      [A, B, C],
+      [
+        { id: A, share: 0.25, games: 2500, children: [A1] },
+        { id: A1, share: 0.5, games: 1250, children: [] },
+        { id: B, share: 0.125, games: 1250, children: [B1] },
+        { id: B1, share: 0.5, games: 625, children: [] },
+        { id: C, share: 0.125, games: 1250, children: [] },
+      ],
+    ));
+    const tree = deepFreeze(treeOf(band));
+    const bandSnap = structuredClone(band);
+    const treeSnap = structuredClone(tree);
+    let s = deepFreeze(startDrill(tree, band, B1));
+    for (let step = 0; step < 60 && s.status !== 'complete'; step++) {
+      s = deepFreeze(s.status === 'your-move' ? submitMove(s, expectedMove(s)!) : playOpponentMove(s, () => 0));
+    }
+    expect(s.nodeId).toBe(B1);
+    expect(band).toEqual(bandSnap);
+    expect(tree).toEqual(treeSnap);
+  });
+});

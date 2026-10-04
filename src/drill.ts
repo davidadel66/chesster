@@ -1,6 +1,6 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import { playUci } from './tree/format'
-import type { BandTree, OpeningTree } from './tree/types'
+import type { BandTree, OpeningTree, TreeNode } from './tree/types'
 
 export type Rng = () => number // [0,1)
 
@@ -25,6 +25,7 @@ export interface DrillState {
   status: DrillStatus
   wrongAttempts: number // wrong legal attempts at the current expected move
   lastResult: 'correct' | 'wrong' | 'illegal' | null
+  targetLeafId?: string // set: the opponent always plays toward this leaf (no rng); absent: weighted by share
 }
 
 /** FEN after playing a standard-UCI move on `fen`; chess.js throws if it's illegal. */
@@ -36,7 +37,15 @@ function fenAfter(fen: string, uci: string): string {
 
 const inTrunk = (state: DrillState) => state.moves.length < state.trunk.length
 
-export function startDrill(tree: OpeningTree, band: BandTree): DrillState {
+/**
+ * A drill from the initial position. With `targetLeafId` (a childless node of `band`; 'root' only when the
+ * root has no children) the opponent plays the line to that leaf; otherwise it picks replies by share.
+ */
+export function startDrill(tree: OpeningTree, band: BandTree, targetLeafId?: string): DrillState {
+  if (targetLeafId !== undefined) {
+    if (!Object.hasOwn(band.nodes, targetLeafId)) throw new Error(`Unknown target node id: ${targetLeafId}`)
+    if (band.nodes[targetLeafId].children.length > 0) throw new Error(`Target ${targetLeafId} is not a leaf`)
+  }
   return {
     trunk: tree.trunk,
     band,
@@ -46,7 +55,16 @@ export function startDrill(tree: OpeningTree, band: BandTree): DrillState {
     status: 'your-move',
     wrongAttempts: 0,
     lastResult: null,
+    targetLeafId,
   }
+}
+
+/** The child of `parentId` on the path to `targetId`. */
+function childToward(band: BandTree, parentId: string, targetId: string): string {
+  for (let id: string | null = targetId; id !== null; id = band.nodes[id].parentId) {
+    if (band.nodes[id].parentId === parentId) return id
+  }
+  throw new Error(`Target ${targetId} is not below ${parentId}`)
 }
 
 export function expectedMove(state: DrillState): string | null {
@@ -89,6 +107,10 @@ export function playOpponentMove(state: DrillState, rng: Rng): DrillState {
     return { ...state, fen: fenAfter(state.fen, uci), moves: [...state.moves, uci], status: 'your-move' }
   }
 
+  if (state.targetLeafId !== undefined) {
+    return playChild(state, state.band.nodes[childToward(state.band, state.nodeId, state.targetLeafId)])
+  }
+
   const children = state.band.nodes[state.nodeId].children.map((id) => state.band.nodes[id])
   const total = children.reduce((sum, c) => sum + (c.opponentMove?.share ?? 0), 0)
   const r = rng() * total
@@ -103,6 +125,11 @@ export function playOpponentMove(state: DrillState, rng: Rng): DrillState {
     }
   }
 
+  return playChild(state, child)
+}
+
+/** The opponent plays `child`'s move. */
+function playChild(state: DrillState, child: TreeNode): DrillState {
   if (!child.opponentMove) throw new Error(`Tree node ${child.id} has no opponentMove`)
   const uci = child.opponentMove.uci
   return {
