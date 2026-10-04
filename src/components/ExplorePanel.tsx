@@ -4,11 +4,23 @@ import { DEFAULT_POSITION } from 'chess.js'
 import { EVALS, NOTES } from '../data/tree'
 import { moveKey, positionKey } from '../tree/annotations'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
-import type { BandTree, OpeningTree } from '../tree/types'
+import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
 import { MoveNote } from './MoveNote'
 import { StudyBoard } from './StudyBoard'
 
+export const REPLAY_START_DELAY_MS = 500
+export const REPLAY_STEP_MS = 900
+export const BOARD_ANIMATION_MS = 300
+
 const HIGHLIGHT: CSSProperties = { background: 'rgba(255,255,0,0.4)' }
+
+/** Cursor of the parent's position (the move before the node's opponent move); null for root (no replay). */
+function replayStart(node: TreeNode, lineLength: number): number | null {
+  if (node.parentId === null) return null
+  return lineLength - 1 - (node.learnerMove ? 2 : 1)
+}
+
+const prefersReducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 interface ExplorePanelProps {
   tree: OpeningTree
@@ -16,23 +28,60 @@ interface ExplorePanelProps {
   nodeId: string
 }
 
-/** Remounted (via `key`) whenever the band or selected node changes, which resets the cursor. */
+/**
+ * Remounted (via `key`) whenever the band or selected node changes, which resets the cursor. A branch node
+ * replays on mount: the parent's position, then Black's move, then White's reply (unless reduced motion).
+ */
 export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
   const node = band.nodes[nodeId]
   const moves = useMemo(() => lineMoves(tree, band, nodeId), [tree, band, nodeId])
   const last = moves.length - 1
-  const [cursor, setCursor] = useState(last)
+  const start = replayStart(node, moves.length)
+  const [reducedMotion] = useState(prefersReducedMotion)
+  const canReplay = start !== null && !reducedMotion
+  const [cursor, setCursor] = useState(() => (canReplay ? start : last))
+  const [autoplay, setAutoplay] = useState(canReplay)
+
+  // One step per timer: the first after REPLAY_START_DELAY_MS, later ones every REPLAY_STEP_MS, until `last`.
+  useEffect(() => {
+    if (!autoplay) return
+    const timer = setTimeout(
+      () => {
+        setCursor(cursor + 1)
+        if (cursor + 1 >= last) setAutoplay(false)
+      },
+      cursor === start ? REPLAY_START_DELAY_MS : REPLAY_STEP_MS,
+    )
+    return () => clearTimeout(timer)
+  }, [autoplay, cursor, start, last])
+
+  /** Manual navigation cancels the replay for good, then applies its own cursor change. */
+  const navigate = (next: number | ((c: number) => number)) => {
+    setAutoplay(false)
+    setCursor(next)
+  }
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') setCursor((c) => Math.max(-1, c - 1))
-      else if (e.key === 'ArrowRight') setCursor((c) => Math.min(last, c + 1))
-      else if (e.key === 'Home') setCursor(-1)
-      else if (e.key === 'End') setCursor(last)
+      const next: Record<string, (c: number) => number> = {
+        ArrowLeft: (c) => Math.max(-1, c - 1),
+        ArrowRight: (c) => Math.min(last, c + 1),
+        Home: () => -1,
+        End: () => last,
+      }
+      if (!Object.hasOwn(next, e.key)) return
+      setAutoplay(false)
+      setCursor(next[e.key])
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [last])
+
+  const replay = () => {
+    if (start === null) return
+    setCursor(start)
+    setAutoplay(true)
+  }
 
   const current = cursor === -1 ? null : moves[cursor]
   const fen = current ? current.fen : DEFAULT_POSITION
@@ -46,7 +95,13 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
       <StudyBoard
         fen={fen}
         evaluation={EVALS.evals[positionKey(fen)]}
-        options={{ id: 'explore', allowDragging: false, squareStyles }}
+        options={{
+          id: 'explore',
+          allowDragging: false,
+          squareStyles,
+          showAnimations: true,
+          animationDurationInMs: BOARD_ANIMATION_MS,
+        }}
       />
 
       <div className="info-column">
@@ -65,14 +120,14 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
         />
 
         <div className="step-buttons">
-          <button type="button" data-testid="step-start" disabled={cursor === -1} onClick={() => setCursor(-1)}>
+          <button type="button" data-testid="step-start" disabled={cursor === -1} onClick={() => navigate(-1)}>
             ⏮
           </button>
           <button
             type="button"
             data-testid="step-prev"
             disabled={cursor === -1}
-            onClick={() => setCursor((c) => Math.max(-1, c - 1))}
+            onClick={() => navigate((c) => Math.max(-1, c - 1))}
           >
             ← Prev
           </button>
@@ -80,13 +135,18 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
             type="button"
             data-testid="step-next"
             disabled={cursor === last}
-            onClick={() => setCursor((c) => Math.min(last, c + 1))}
+            onClick={() => navigate((c) => Math.min(last, c + 1))}
           >
             Next →
           </button>
-          <button type="button" data-testid="step-end" disabled={cursor === last} onClick={() => setCursor(last)}>
+          <button type="button" data-testid="step-end" disabled={cursor === last} onClick={() => navigate(last)}>
             ⏭
           </button>
+          {start !== null && (
+            <button type="button" data-testid="replay-branch" disabled={reducedMotion} onClick={replay}>
+              ↻ Replay
+            </button>
+          )}
         </div>
 
         <ol data-testid="line-moves" className="line-moves">
@@ -95,7 +155,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
               key={i}
               data-testid="line-move"
               aria-current={i === cursor ? 'step' : undefined}
-              onClick={() => setCursor(i)}
+              onClick={() => navigate(i)}
             >
               {moveLabel(i, m.san)}
             </li>

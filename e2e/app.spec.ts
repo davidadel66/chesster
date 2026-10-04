@@ -8,6 +8,8 @@ import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } fr
 import { formatLine, lineMoves, moveLabel, sanLine } from '../src/tree/format';
 import { DEFAULT_POSITION } from 'chess.js';
 import type { EvalTable, Evaluation, NoteTable } from '../src/tree/types';
+import { Chess } from 'chess.js';
+import type { Square } from 'chess.js';
 
 // Spec §4.0: e2e must not import src/data/tree.ts — read the JSON directly.
 const TREE = JSON.parse(
@@ -588,4 +590,322 @@ test('practice info column does not jump: move-note stays put while the status t
   ] as const) {
     expect(Math.abs(top - top0), `move-note top ${label}: ${top} vs ${top0}`).toBeLessThanOrEqual(1);
   }
+});
+
+// ---------------------------------------------------------------------------------------------
+// branch-replay (docs/active/branch-replay.spec.md, tests 13–15)
+// ---------------------------------------------------------------------------------------------
+
+// Mirrors of the constants ExplorePanel.tsx exports (spec Design); e2e doesn't import components.
+const REPLAY_START_DELAY_MS = 500;
+const REPLAY_STEP_MS = 900;
+const IMMEDIATE = { timeout: 300 }; // spec test 13: "immediately (within 300ms)"
+const REPLAY_TOTAL_MS = 3000; // spec test 13: `last` is reached "within about 3s in total"
+
+interface ReplayCase {
+  band: BandTree;
+  parent: string; // root.children[0]
+  id: string; // N
+  moves: { san: string; uci: string; fen: string }[];
+  start: number; // replayStart(N)
+  last: number;
+  squares: string[]; // from/to squares of N's opponent and learner moves
+}
+
+/**
+ * Spec test 13's N — the first child of `root.children[0]` whose learnerMove isn't null — derived from
+ * the JSON at test time (the tree may be regenerated; never hardcode ids or SANs).
+ */
+function replayCase(): ReplayCase {
+  const band = bandOf(DEFAULT_BAND);
+  const parent = band.nodes.root.children[0];
+  const id = band.nodes[parent].children.find((c) => band.nodes[c].learnerMove !== null);
+  if (!id) throw new Error(`band ${band.bandId}: no child of ${parent} has a learnerMove`);
+  const { opponentMove, learnerMove } = band.nodes[id];
+  if (!opponentMove || !learnerMove) throw new Error(`node ${id} lacks an opponent or learner move`);
+  const moves = lineMoves(TREE, band, id);
+  const last = moves.length - 1;
+  // Spec replayStart(node): moves.length - 1 - (learnerMove ? 2 : 1) — the parent's position.
+  const start = last - 2;
+  const squares = [
+    ...new Set([opponentMove.uci, learnerMove.uci].flatMap((u) => [u.slice(0, 2), u.slice(2, 4)])),
+  ];
+  return { band, parent, id, moves, start, last, squares };
+}
+
+/** Spec test 13: expand `root.children[0]` with its node-toggle (no selection change) so N renders. */
+async function revealReplayNode(page: Page, c: ReplayCase): Promise<void> {
+  await toggleOf(page, c.parent).click();
+  await expect(treeNode(page, c.id)).toBeVisible();
+}
+
+/** What ExplorePanel derives from its cursor: note title, eval-bar data-eval, pieces on the watched squares. */
+interface CursorView {
+  title: string;
+  evalText: string | null;
+  pieces: Record<string, string | null>;
+}
+interface CursorSnap extends CursorView {
+  t: number; // performance.now() in the page
+  n: number; // line-move count
+  i: number; // index of the line-move with aria-current="step", -1 if none
+}
+interface CursorRun {
+  i: number;
+  first: CursorSnap;
+  last: CursorSnap;
+}
+
+// e2e is typechecked without the DOM lib: the page-side recorder sees the page globals through this shape.
+type TraceElement = { getAttribute(name: string): string | null; textContent: string | null };
+interface TraceObserver {
+  observe(target: unknown, options: object): void;
+  disconnect(): void;
+}
+interface TraceGlobals {
+  document: {
+    body: unknown;
+    querySelector(selector: string): TraceElement | null;
+    querySelectorAll(selector: string): ArrayLike<TraceElement>;
+  };
+  MutationObserver: new (callback: () => void) => TraceObserver;
+  performance: { now(): number };
+  __cursorTrace?: CursorSnap[];
+  __cursorTraceObserver?: TraceObserver;
+}
+
+/**
+ * (Re)starts a page-side recorder: on every DOM mutation it snapshots the cursor index, note title,
+ * eval and the pieces on `squares`, keeping each distinct snapshot with its time. Unlike a polled
+ * assertion it can't miss a short-lived state, so it proves order, pacing and "never resumes".
+ */
+async function startCursorTrace(page: Page, squares: string[]): Promise<void> {
+  await page.evaluate((sqs) => {
+    const g = globalThis as unknown as TraceGlobals;
+    g.__cursorTraceObserver?.disconnect();
+    const trace: CursorSnap[] = [];
+    g.__cursorTrace = trace;
+    let prev = '';
+    const snap = (): void => {
+      const items = Array.from(g.document.querySelectorAll('[data-testid="line-move"]'));
+      const s = {
+        n: items.length,
+        i: items.findIndex((el) => el.getAttribute('aria-current') === 'step'),
+        title: (g.document.querySelector('[data-testid="move-note-title"]')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        evalText: g.document.querySelector('[data-testid="eval-bar"]')?.getAttribute('data-eval') ?? null,
+        pieces: Object.fromEntries(
+          sqs.map((sq) => [sq, g.document.querySelector(`[data-square="${sq}"] [data-piece]`)?.getAttribute('data-piece') ?? null]),
+        ),
+      };
+      const key = JSON.stringify(s);
+      if (key === prev) return;
+      prev = key;
+      trace.push({ t: g.performance.now(), ...s });
+    };
+    snap();
+    const observer = new g.MutationObserver(snap);
+    observer.observe(g.document.body, {
+      subtree: true,
+      childList: true,
+      characterData: true,
+      attributes: true,
+      attributeFilter: ['aria-current', 'data-eval', 'data-piece', 'data-square'],
+    });
+    g.__cursorTraceObserver = observer;
+  }, squares);
+}
+
+async function readCursorTrace(page: Page): Promise<CursorSnap[]> {
+  return page.evaluate(() => (globalThis as unknown as TraceGlobals).__cursorTrace ?? []);
+}
+
+/** Consecutive runs of one cursor index, among snapshots showing a `lineLength`-move line. */
+function cursorRuns(trace: CursorSnap[], lineLength: number): CursorRun[] {
+  const runs: CursorRun[] = [];
+  for (const s of trace) {
+    if (s.n !== lineLength || s.i < 0) continue;
+    const prev = runs.at(-1);
+    if (prev && prev.i === s.i) prev.last = s;
+    else runs.push({ i: s.i, first: s, last: s });
+  }
+  return runs;
+}
+
+const viewOf = (s: CursorSnap): CursorView => ({ title: s.title, evalText: s.evalText, pieces: s.pieces });
+
+/** The view at line index `i`: its why-note title, its committed eval, and chess.js's pieces on the watched squares. */
+async function expectedView(c: ReplayCase, i: number): Promise<CursorView> {
+  const { formatEval } = await annotations();
+  const chess = new Chess(c.moves[i].fen);
+  const pieces = Object.fromEntries(
+    c.squares.map((sq) => {
+      const p = chess.get(sq as Square);
+      return [sq, p ? `${p.color}${p.type.toUpperCase()}` : null];
+    }),
+  );
+  return {
+    title: `Why ${moveLabel(i, c.moves[i].san)}`,
+    evalText: formatEval(await evalOf(c.moves[i].fen)),
+    pieces,
+  };
+}
+
+/**
+ * Spec Design steps 1–3: the cursor visits replayStart, replayStart+1, …, last in order, each step's
+ * settled note/eval/board matching its position, the first advance after REPLAY_START_DELAY_MS and
+ * later ones REPLAY_STEP_MS apart (lower bounds with slack), all within about 3s.
+ */
+async function expectReplayRuns(runs: CursorRun[], c: ReplayCase, label: string): Promise<void> {
+  const want = Array.from({ length: c.last - c.start + 1 }, (_, k) => c.start + k);
+  expect(runs.map((r) => r.i), `${label}: cursor indices visited, in order`).toEqual(want);
+  for (const r of runs) {
+    expect(viewOf(r.last), `${label}: note title, eval and board once settled at index ${r.i}`).toEqual(
+      await expectedView(c, r.i),
+    );
+  }
+  const t = runs.map((r) => r.first.t);
+  expect(t[1] - t[0], `${label}: ms before the first advance (REPLAY_START_DELAY_MS)`).toBeGreaterThanOrEqual(
+    REPLAY_START_DELAY_MS - 100,
+  );
+  for (let k = 1; k + 1 < t.length; k++) {
+    expect(t[k + 1] - t[k], `${label}: ms between later advances (REPLAY_STEP_MS)`).toBeGreaterThanOrEqual(
+      REPLAY_STEP_MS - 200,
+    );
+  }
+  expect(t[t.length - 1] - t[0], `${label}: ms from replayStart to last`).toBeLessThanOrEqual(REPLAY_TOTAL_MS);
+}
+
+test("branch replay: clicking a branch node replays it from the parent's position — Black's move, a pause, White's reply", async ({ page }) => {
+  const c = replayCase();
+  const rootMoves = lineMoves(TREE, c.band, 'root');
+  const items = page.getByTestId('line-move');
+  const current = page.locator('[data-testid="line-move"][aria-current="step"]');
+  const replay = page.getByTestId('replay-branch');
+  await page.goto('/');
+
+  // Root is selected on load: no replay, so no Replay button.
+  await expect(items).toHaveCount(rootMoves.length);
+  await expect(items.last()).toHaveAttribute('aria-current', 'step');
+  await expect(replay).toHaveCount(0);
+
+  await revealReplayNode(page, c);
+  await startCursorTrace(page, c.squares);
+  await treeNode(page, c.id).click();
+
+  // Immediately: the parent's position (replayStart), with the why-note for that move.
+  await expect(items).toHaveCount(c.moves.length, IMMEDIATE);
+  await expect(items.nth(c.start)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await expect(noteTitle(page)).toHaveText(`Why ${moveLabel(c.start, c.moves[c.start].san)}`, IMMEDIATE);
+  // Then Black's move…
+  await expect(items.nth(c.start + 1)).toHaveAttribute('aria-current', 'step');
+  await page.screenshot({ path: 'test-results/branch-replay.png' });
+  // …then White's reply, within about 3s in total.
+  await expect(items.nth(c.last)).toHaveAttribute('aria-current', 'step', { timeout: REPLAY_TOTAL_MS });
+  await expect(current).toHaveCount(1);
+  await expectEvalBar(page, await evalOf(c.moves[c.last].fen));
+  await expect(noteTitle(page)).toHaveText(`Why ${moveLabel(c.last, c.moves[c.last].san)}`);
+
+  // It stops at `last`; the recorded trace shows every step, in order, at the spec's pace.
+  await page.waitForTimeout(1000);
+  await expect(items.nth(c.last)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await expectReplayRuns(cursorRuns(await readCursorTrace(page), c.moves.length), c, 'replay on click');
+
+  // The Replay button: a non-root node shows it, enabled, in the step-buttons row.
+  await expect(replay).toHaveRole('button');
+  await expect(replay).toHaveText('↻ Replay');
+  await expect(replay).toBeEnabled();
+  const replayBox = await boxOf(page, '[data-testid="replay-branch"]');
+  const prevBox = await boxOf(page, '[data-testid="step-prev"]');
+  const replayMidY = replayBox.y + replayBox.height / 2;
+  expect(replayMidY, 'replay-branch sits in the step-buttons row').toBeGreaterThan(prevBox.y);
+  expect(replayMidY, 'replay-branch sits in the step-buttons row').toBeLessThan(prevBox.y + prevBox.height);
+
+  // Root never replays: collapse-all selects root, whose cursor starts (and stays) at its last move.
+  await startCursorTrace(page, c.squares);
+  await page.getByTestId('collapse-all').click();
+  await expect(items).toHaveCount(rootMoves.length, IMMEDIATE);
+  await expect(items.last()).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await expect(replay).toHaveCount(0);
+  await page.waitForTimeout(REPLAY_START_DELAY_MS + REPLAY_STEP_MS + 200);
+  expect(
+    cursorRuns(await readCursorTrace(page), rootMoves.length).map((r) => r.i),
+    'cursor indices after selecting root',
+  ).toEqual([rootMoves.length - 1]);
+});
+
+test('branch replay: cancel and replay — manual navigation stops autoplay for good; replay-branch runs it again', async ({ page }) => {
+  const c = replayCase();
+  expect(c.start, 'data: N has a move before replayStart to step back to').toBeGreaterThanOrEqual(1);
+  const items = page.getByTestId('line-move');
+  const current = page.locator('[data-testid="line-move"][aria-current="step"]');
+  const replay = page.getByTestId('replay-branch');
+  await page.goto('/');
+  await revealReplayNode(page, c);
+
+  // ← while the replay runs (cursor still at replayStart): one step back, then autoplay never resumes.
+  await startCursorTrace(page, c.squares);
+  await treeNode(page, c.id).click();
+  await expect(items.nth(c.start)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await page.keyboard.press('ArrowLeft');
+  await expect(items.nth(c.start - 1)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await page.waitForTimeout(2500);
+  await expect(items.nth(c.start - 1)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await expect(current).toHaveCount(1);
+  expect(
+    cursorRuns(await readCursorTrace(page), c.moves.length).map((r) => r.i),
+    'cursor indices: replayStart, then ← and nothing after',
+  ).toEqual([c.start, c.start - 1]);
+
+  // Replay: straight back to replayStart, then the same sequence as on mount, to `last`.
+  await expect(replay).toBeEnabled();
+  await startCursorTrace(page, c.squares);
+  await replay.click();
+  await expect(items.nth(c.start)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await expect(items.nth(c.start + 1)).toHaveAttribute('aria-current', 'step');
+  await expect(items.nth(c.last)).toHaveAttribute('aria-current', 'step', { timeout: REPLAY_TOTAL_MS });
+  await page.waitForTimeout(500);
+  const runs = cursorRuns(await readCursorTrace(page), c.moves.length);
+  expect(runs[0]?.i, 'cursor before clicking Replay').toBe(c.start - 1);
+  await expectReplayRuns(runs.slice(1), c, 'Replay button');
+
+  // Clicking a line-move mid-replay cancels it too.
+  await replay.click();
+  await expect(items.nth(c.start)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await items.nth(0).click();
+  await expect(items.nth(0)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await page.waitForTimeout(2000);
+  await expect(items.nth(0)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await expect(current).toHaveCount(1);
+
+  // step-next mid-replay: its own +1 applies, then autoplay stays off (no run on to `last`).
+  await replay.click();
+  await expect(items.nth(c.start)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await page.getByTestId('step-next').click();
+  await expect(items.nth(c.start + 1)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await page.waitForTimeout(2000);
+  await expect(items.nth(c.start + 1)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await expect(current).toHaveCount(1);
+});
+
+test('branch replay: reduced motion — cursor at the end at once, no autoplay, replay-branch disabled', async ({ page }) => {
+  const c = replayCase();
+  const items = page.getByTestId('line-move');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await revealReplayNode(page, c);
+
+  await startCursorTrace(page, c.squares);
+  await treeNode(page, c.id).click();
+  await expect(items).toHaveCount(c.moves.length, IMMEDIATE);
+  await expect(items.nth(c.last)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await expect(noteTitle(page)).toHaveText(`Why ${moveLabel(c.last, c.moves[c.last].san)}`, IMMEDIATE);
+  await expect(page.getByTestId('replay-branch')).toBeDisabled();
+
+  // Nothing moves afterwards, and replayStart was never shown.
+  await page.waitForTimeout(REPLAY_START_DELAY_MS + REPLAY_STEP_MS + 200);
+  await expect(items.nth(c.last)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  expect(
+    cursorRuns(await readCursorTrace(page), c.moves.length).map((r) => r.i),
+    'cursor indices under reduced motion',
+  ).toEqual([c.last]);
 });
