@@ -496,3 +496,153 @@ describe('computeOpeningStats — topReplies', () => {
     expect(sans).not.toContain('Nxd5');
   });
 });
+
+// ---------------------------------------------------------------------------
+// opening (§4.5: the band root's opening, eco + name, for the gallery title)
+// ---------------------------------------------------------------------------
+
+/** Deep copy of a band with the root's opening replaced and every non-root node given `other`. */
+function withOpenings(band: BandTree, rootOpening: TreeNode['opening'], other: TreeNode['opening']): BandTree {
+  const copy = structuredClone(band);
+  for (const n of Object.values(copy.nodes)) n.opening = n.id === copy.rootId ? rootOpening : other;
+  return copy;
+}
+
+describe('computeOpeningStats — opening', () => {
+  it("is the band root's opening (eco + name)", () => {
+    expect(stats(BAND6, ROOT_ONLY_EVALS).opening).toEqual({ eco: 'C50', name: 'Italian Game' });
+  });
+
+  it("is the ROOT's opening, not a deeper node's more specific one", () => {
+    const band = withOpenings(BAND6, { eco: 'C50', name: 'Italian Game' }, { eco: 'C53', name: 'Italian Game: Classical Variation' });
+    expect(stats(band, ROOT_ONLY_EVALS).opening).toEqual({ eco: 'C50', name: 'Italian Game' });
+  });
+
+  it('follows whatever the root carries (a different eco/name passes through unchanged)', () => {
+    const band = withOpenings(BAND6, { eco: 'C55', name: 'Two Knights Defense' }, null);
+    expect(stats(band, ROOT_ONLY_EVALS).opening).toEqual({ eco: 'C55', name: 'Two Knights Defense' });
+  });
+
+  it('is null when the root has no opening (even if deeper nodes have one)', () => {
+    const band = withOpenings(BAND6, null, { eco: 'C53', name: 'Italian Game: Classical Variation' });
+    const s = stats(band, ROOT_ONLY_EVALS);
+    expect(s).toHaveProperty('opening');
+    expect(s.opening).toBeNull();
+  });
+
+  it('is present on a root-only band', () => {
+    expect(stats(buildBand([], []), ROOT_ONLY_EVALS).opening).toEqual({ eco: 'C50', name: 'Italian Game' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// branches (§4.5: two levels for the 3D gallery; children order at both levels; ≤5 each)
+// ---------------------------------------------------------------------------
+
+describe('computeOpeningStats — branches', () => {
+  it('6-reply band: first 5 root children in children order, each with san/share/reply and its own children', () => {
+    expect(stats(BAND6, ROOT_ONLY_EVALS).branches).toEqual([
+      { san: 'Bc5', share: 0.4, reply: 'c3', children: [{ san: 'Nf6', share: 0.5 }] },
+      // B1's share is its opponentMove.share (0.6), not its pathShare (0.18); B1a (depth 3) is not listed
+      { san: 'Nf6', share: 0.3, reply: 'Ng5', children: [{ san: 'd5', share: 0.6 }] },
+      { san: 'Be7', share: 0.08, reply: 'd4', children: [] },
+      { san: 'd6', share: 0.07, reply: 'd4', children: [] },
+      { san: 'h6', share: 0.03, reply: 'd4', children: [] },
+    ]);
+  });
+
+  it('a band whose root has >5 children is capped at 5 (the 6th child a6 is dropped)', () => {
+    const b = stats(BAND6, ROOT_ONLY_EVALS).branches;
+    expect(BAND6.nodes.root.children.length).toBe(6);
+    expect(b).toHaveLength(5);
+    expect(b.map((x) => x.san)).not.toContain('a6');
+  });
+
+  it('follows root.children order, not node insertion order', () => {
+    const iterated = Object.values(BAND6.nodes).filter((n) => n.parentId === 'root').map((n) => n.opponentMove?.san);
+    const b = stats(BAND6, ROOT_ONLY_EVALS).branches;
+    expect(b.map((x) => x.san)).not.toEqual(iterated.slice(0, 5));
+    expect(b.map((x) => x.san)).toEqual(['Bc5', 'Nf6', 'Be7', 'd6', 'h6']);
+  });
+
+  it("top level matches topReplies (same san/share, same order)", () => {
+    const s = stats(BAND6, ROOT_ONLY_EVALS);
+    expect(s.branches.map(({ san, share }) => ({ san, share }))).toEqual(s.topReplies);
+  });
+
+  it('reply is the learner reply SAN (not UCI), and children of a leaf child are []', () => {
+    const b = stats(BAND6, ROOT_ONLY_EVALS).branches;
+    expect(b[0].reply).toBe('c3');
+    expect(b[0].reply).not.toBe('c2c3');
+    for (const leaf of b.slice(2)) expect(leaf.children).toEqual([]);
+  });
+
+  it('reply is null when the root child has no learner reply', () => {
+    const N = 'g8f6'; // 3…Nf6 with no White reply (leaf)
+    const band = buildBand([A, N], [
+      { id: N, share: 0.3, games: 3000, children: [] },
+      { id: A, share: 0.4, games: 4000, children: [] },
+    ]);
+    expect(band.nodes[N].learnerMove).toBeNull();
+    expect(stats(band, ROOT_ONLY_EVALS).branches).toEqual([
+      { san: 'Bc5', share: 0.4, reply: 'c3', children: [] },
+      { san: 'Nf6', share: 0.3, reply: null, children: [] },
+    ]);
+  });
+
+  it("second level: a child with >5 children lists its first 5 in that child's children order", () => {
+    // 3…Bc5 4.c3, then six Black replies (no White reply, all leaves), inserted in reverse order.
+    const X = 'f8c5.c2c3';
+    const kids = ['g8f6', 'd7d6', 'h7h6', 'a7a6', 'b7b5', 'd8e7'].map((m) => `${X}.${m}`);
+    const shares = [0.4, 0.2, 0.12, 0.1, 0.08, 0.05];
+    const band = buildBand([X], [
+      { id: X, share: 0.9, games: 9000, children: kids },
+      ...kids.map((id, i) => ({ id, share: shares[i], games: Math.round(9000 * shares[i]), children: [] })).reverse(),
+    ]);
+    expect(Object.values(band.nodes).filter((n) => n.parentId === X).map((n) => n.id)).not.toEqual(kids);
+    expect(stats(band, ROOT_ONLY_EVALS).branches).toEqual([
+      {
+        san: 'Bc5',
+        share: 0.9,
+        reply: 'c3',
+        children: [
+          { san: 'Nf6', share: 0.4 },
+          { san: 'd6', share: 0.2 },
+          { san: 'h6', share: 0.12 },
+          { san: 'a6', share: 0.1 },
+          { san: 'b5', share: 0.08 },
+        ],
+      },
+    ]);
+  });
+
+  it('second level with exactly 5 children lists all 5; fewer lists them all', () => {
+    const X = 'f8c5.c2c3';
+    const five = ['g8f6', 'd7d6', 'h7h6', 'a7a6', 'b7b5'].map((m) => `${X}.${m}`);
+    const band5 = buildBand([X], [
+      { id: X, share: 0.9, games: 9000, children: five },
+      ...five.map((id, i) => ({ id, share: 0.1 * (5 - i), games: 900 * (5 - i), children: [] })),
+    ]);
+    expect(stats(band5, ROOT_ONLY_EVALS).branches[0].children.map((c) => c.san)).toEqual(['Nf6', 'd6', 'h6', 'a6', 'b5']);
+    const band2 = buildBand([X], [
+      { id: X, share: 0.9, games: 9000, children: five.slice(0, 2) },
+      { id: five[1], share: 0.2, games: 1800, children: [] },
+      { id: five[0], share: 0.5, games: 4500, children: [] },
+    ]);
+    expect(stats(band2, ROOT_ONLY_EVALS).branches[0].children).toEqual([
+      { san: 'Nf6', share: 0.5 },
+      { san: 'd6', share: 0.2 },
+    ]);
+  });
+
+  it('has exactly two levels: grandchildren entries carry only { san, share }', () => {
+    for (const br of stats(BAND6, ROOT_ONLY_EVALS).branches) {
+      expect(Object.keys(br).sort()).toEqual(['children', 'reply', 'san', 'share']);
+      for (const c of br.children) expect(Object.keys(c).sort()).toEqual(['san', 'share']);
+    }
+  });
+
+  it('a root-only band has no branches', () => {
+    expect(stats(buildBand([], []), ROOT_ONLY_EVALS).branches).toEqual([]);
+  });
+});

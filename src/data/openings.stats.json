@@ -1,8 +1,12 @@
 {
-  "generatedAt": "2026-10-04T03:09:42.777Z",
+  "generatedAt": "2026-10-04T03:21:38.769Z",
   "openings": {
     "italian": {
       "u1400": {
+        "opening": {
+          "eco": "C50",
+          "name": "Italian Game"
+        },
         "reach": 0.06012882177766923,
         "games": 84676344,
         "white": 0.5135221827716133,
@@ -127,6 +131,10 @@
         ]
       },
       "1400-1800": {
+        "opening": {
+          "eco": "C50",
+          "name": "Italian Game"
+        },
         "reach": 0.055662572212918676,
         "games": 112160165,
         "white": 0.5077905332967368,
@@ -258,6 +266,10 @@
         ]
       },
       "1800plus": {
+        "opening": {
+          "eco": "C50",
+          "name": "Italian Game"
+        },
         "reach": 0.03248013976156006,
         "games": 50006921,
         "white": 0.49529978060436874,

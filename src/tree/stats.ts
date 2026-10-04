@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import type { BandId, OpeningId } from '../openings'
 import { evalScore, positionKey } from './annotations'
 import { playUci } from './format'
-import type { BandTree, EvalTable, Evaluation, ExplorerPosition, TreeNode } from './types'
+import type { BandTree, EvalTable, Evaluation, ExplorerPosition, Opening, TreeNode } from './types'
 
 /** Shares in `topReplies` and `branches`. */
 export interface ReplyShare {
@@ -17,6 +17,7 @@ export interface Branch extends ReplyShare {
 }
 
 export interface OpeningBandStats {
+  opening: Opening | null // the band root's opening (eco + name), for the gallery title
   reach: number // root total games / start-position total games (0..1)
   games: number // total(rootPos)
   white: number // root W/D/L as fractions summing to 1
@@ -79,6 +80,7 @@ export function computeOpeningStats(input: {
   const childrenOf = (n: TreeNode) => n.children.slice(0, MAX_REPLIES).map((id) => tree.nodes[id])
 
   return {
+    opening: root.opening,
     reach: games / total(startPos),
     games,
     white: rootPos.white / games,
