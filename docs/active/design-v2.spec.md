@@ -529,3 +529,6 @@ A test-writer writes or updates these before each stage. Existing tests are rewr
       5. `renderer.dispose()`, then `renderer.forceContextLoss()`, then remove the canvas.
     - **Context-leak e2e:** cycle **20** opening switches (not 10), then assert one `canvas` and no "Too many active WebGL contexts" warning.
     - **Card textures:** cburnett SVGs serialized with explicit 90×90 load fine as data-URL images, with no taint.
+19. **Landing `PracticeDemo` length:**
+    - It plays the trunk plus the default band's first branch (opponent move and learner reply), i.e. to **4.c3** for the Italian, matching the design's end state. That's 7 plies, ≈ 6.7s. It does **not** play the full main line.
+    - `layoutLandingTree(branches)` (API chosen by the test-writer) is laid out for the Italian default band only.
