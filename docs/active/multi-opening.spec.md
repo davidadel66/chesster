@@ -256,7 +256,7 @@ O1 gates expect 24b and 25 to be red, and the executor reports that.
   - Report each band's **main line**, `mainLineLeaf` as SAN, plus the set of White moves taught after the root.
   - **London check:** if any band's main line has White playing c4, an early Nc3 before Nf3/e3, or capturing on c5 or d5 within its first 4 moves after the root, stop and report. That's a product call for David.
   - Commit the tree and evals per opening, **without** touching `AVAILABLE` (notes don't exist yet). The tree and evals data tests must pass, since they iterate existing tree files.
-- [ ] **O3 Notes:**
+- [x] **O3 Notes:**
   - One content agent per new opening, in parallel, each writing `src/data/<id>.notes.json` and following the `docs/done/study-board.spec.md` §4.5 rules.
   - Then the executor adds the four ids to `AVAILABLE`, adds the 12 `.d.json.ts` shims and the `loadOpening` cases, and commits.
   - `opening-notes.test.ts` must pass for all, `notes-todo` must report 0 missing everywhere, and e2e 24b and 25 must go green.
