@@ -416,10 +416,9 @@ test('board-first layout: big board right of the tree sidebar, eval bar flush le
   const board = await boxOf(page, '.board-wrapper'); // StudyBoard is the only board on the page
   const tree = await boxOf(page, '.tree-panel');
   const bar = await boxOf(page, '[data-testid="eval-bar"]');
-  const info = await boxOf(page, '.info-column');
 
-  // Big board: --board-size = min(100vh−140, 100vw−880, 720) = 560 at 1440×900.
-  expect(board.width, 'board width').toBeGreaterThanOrEqual(550);
+  // Big board (app-shell §4.3): --board-size = min(100vh−56−32−12−156, 100vw−380−36−48−84, 840) = 644 at 1440×900.
+  expect(board.width, 'board width').toBeGreaterThanOrEqual(630);
 
   // Tree sidebar on the left, board to its right.
   expect(board.x, 'board left edge vs tree-panel right edge').toBeGreaterThanOrEqual(tree.x + tree.width - 0.5);
@@ -433,8 +432,11 @@ test('board-first layout: big board right of the tree sidebar, eval bar flush le
   expect(barMidY, 'eval bar sits beside the board').toBeLessThan(board.y + board.height);
   expect(Math.abs(bar.height - board.height), `eval-bar height ${bar.height} vs board height ${board.height}`).toBeLessThanOrEqual(2);
 
-  // Info column on the right of the board (§2, §4.6).
-  expect(info.x, 'info-column left edge vs board right edge').toBeGreaterThanOrEqual(board.x + board.width - 0.5);
+  // Info panel under the board, left-aligned with the board area (app-shell §4.3).
+  const area = await boxOf(page, '.board-area');
+  const info = await boxOf(page, '.info-panel');
+  expect(info.y, 'info-panel top vs board bottom').toBeGreaterThanOrEqual(board.y + board.height - 0.5);
+  expect(Math.abs(info.x - area.x), `info-panel left ${info.x} vs board-area left ${area.x}`).toBeLessThanOrEqual(2);
 });
 
 test('explore eval and note: bar and why-note follow the cursor; step-start/step-end and Home/End jump', async ({ page }) => {
@@ -503,7 +505,7 @@ test('explore eval and note: bar and why-note follow the cursor; step-start/step
   await expect(items.last()).toHaveAttribute('aria-current', 'step');
 });
 
-test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1…e5; Restart tops the info column', async ({ page }) => {
+test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1…e5; Restart sits in the info panel below the board', async ({ page }) => {
   const band = bandOf(DEFAULT_BAND);
   // Expected positions from the real drill logic: the learner's first move is e4, Black's trunk reply e5.
   const s0 = startDrill(TREE, band);
@@ -535,19 +537,20 @@ test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1
   await expect(noteText(page)).toHaveText(e5Note);
   await expectEvalBar(page, afterE5Ev);
 
-  // Restart: primary button at the top of the info column, above the board's vertical midpoint.
+  // Restart: primary button in the info panel under the board, still on the 900px screen (app-shell §5.2 test 11).
   const restart = page.getByTestId('drill-restart');
   await expect(restart).toHaveClass(/(^|\s)btn-primary(\s|$)/);
   const board = await boxOf(page, '.board-wrapper');
-  const info = await boxOf(page, '.info-column');
+  const info = await boxOf(page, '.info-panel');
   const r = await restart.boundingBox();
   expect(r, 'drill-restart has a bounding box').not.toBeNull();
-  expect(r!.y, 'drill-restart top vs board vertical midpoint').toBeLessThan(board.y + board.height / 2);
+  expect(r!.y, 'drill-restart top vs board bottom').toBeGreaterThanOrEqual(board.y + board.height - 0.5);
+  expect(r!.y + r!.height, 'drill-restart bottom vs the 900px viewport').toBeLessThanOrEqual(900);
   const eps = 1;
-  expect(r!.x, 'drill-restart inside .info-column (left)').toBeGreaterThanOrEqual(info.x - eps);
-  expect(r!.y, 'drill-restart inside .info-column (top)').toBeGreaterThanOrEqual(info.y - eps);
-  expect(r!.x + r!.width, 'drill-restart inside .info-column (right)').toBeLessThanOrEqual(info.x + info.width + eps);
-  expect(r!.y + r!.height, 'drill-restart inside .info-column (bottom)').toBeLessThanOrEqual(info.y + info.height + eps);
+  expect(r!.x, 'drill-restart inside .info-panel (left)').toBeGreaterThanOrEqual(info.x - eps);
+  expect(r!.y, 'drill-restart inside .info-panel (top)').toBeGreaterThanOrEqual(info.y - eps);
+  expect(r!.x + r!.width, 'drill-restart inside .info-panel (right)').toBeLessThanOrEqual(info.x + info.width + eps);
+  expect(r!.y + r!.height, 'drill-restart inside .info-panel (bottom)').toBeLessThanOrEqual(info.y + info.height + eps);
 
   await restart.click();
   await expect(line).toHaveText('');
@@ -1048,4 +1051,256 @@ test('dark theme: study — dark opaque surfaces, light text, React Flow in dark
     { label: 'move-note-text', locator: noteText(page), text: { minLuminance: 0.5 } },
     { label: 'step-next button', locator: page.getByTestId('step-next'), text: { minLuminance: 0.5 } },
   ]);
+});
+
+// ---------------------------------------------------------------------------------------------
+// app-shell two-column layout (docs/active/app-shell.spec.md §4.3, §5.2 tests 19–20)
+// The layout claims are soft so one run reports every overflow; navigation and data
+// preconditions stay hard.
+// ---------------------------------------------------------------------------------------------
+
+const VIEWPORT_H = 900; // playwright.config.ts viewport height
+const softly = expect.configure({ soft: true });
+const LAYOUT_POLL = { timeout: 3_000 };
+
+// e2e is typechecked without the DOM lib: the page-side layout probes see the DOM through these shapes.
+interface LayoutRect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+interface LayoutEl {
+  className: string;
+  scrollWidth: number;
+  clientWidth: number;
+  scrollHeight: number;
+  clientHeight: number;
+  closest(selector: string): LayoutEl | null;
+  getBoundingClientRect(): LayoutRect;
+}
+interface LayoutGlobals {
+  innerHeight: number;
+  document: {
+    documentElement: { scrollHeight: number };
+    querySelector(selector: string): LayoutEl | null;
+    querySelectorAll(selector: string): ArrayLike<LayoutEl>;
+  };
+}
+
+/**
+ * Every one-screen violation (§4.3, §5.2 tests 19–20) as a readable line, [] when the page fits: no
+ * vertical page scroll; one `.info-panel` of two cells, none scrolling sideways; and the bottom of
+ * each `bottomIds` element on the 900px screen.
+ */
+async function oneScreenViolations(page: Page, bottomIds: string[]): Promise<string[]> {
+  return page.evaluate(
+    ({ ids, viewportH }) => {
+      const g = globalThis as unknown as LayoutGlobals;
+      const out: string[] = [];
+      const docH = g.document.documentElement.scrollHeight;
+      if (docH > g.innerHeight + 1) out.push(`page scrolls: documentElement.scrollHeight ${docH} > innerHeight ${g.innerHeight} + 1`);
+      const panels = g.document.querySelectorAll('.info-panel').length;
+      const cells = Array.from(g.document.querySelectorAll('.info-panel > *'));
+      if (panels !== 1) out.push(`.info-panel count ${panels}, want 1`);
+      else if (cells.length !== 2) out.push(`.info-panel has ${cells.length} cells, want 2`);
+      cells.forEach((c, k) => {
+        if (c.scrollWidth > c.clientWidth) {
+          out.push(`.info-panel cell ${k} ("${c.className}") scrolls sideways: scrollWidth ${c.scrollWidth} > clientWidth ${c.clientWidth}`);
+        }
+      });
+      for (const id of ids) {
+        const el = g.document.querySelector(`[data-testid="${id}"]`);
+        const bottom = el?.getBoundingClientRect().bottom;
+        if (bottom === undefined) out.push(`${id} missing`);
+        else if (bottom > viewportH) out.push(`${id} bottom ${bottom} > ${viewportH}`);
+      }
+      return out;
+    },
+    { ids: bottomIds, viewportH: VIEWPORT_H },
+  );
+}
+
+/** §5.2 test 19: step-prev, step-end and replay-branch share one row (tops ±2), each inside its `.info-panel` cell's right edge and on screen. */
+async function stepRowViolations(page: Page): Promise<string[]> {
+  return page.evaluate((viewportH) => {
+    const g = globalThis as unknown as LayoutGlobals;
+    const out: string[] = [];
+    const tops: number[] = [];
+    for (const id of ['step-prev', 'step-end', 'replay-branch']) {
+      const el = g.document.querySelector(`[data-testid="${id}"]`);
+      if (!el) {
+        out.push(`${id} missing`);
+        continue;
+      }
+      const r = el.getBoundingClientRect();
+      tops.push(r.top);
+      const cell = el.closest('.info-panel > *');
+      if (!cell) out.push(`${id} is not inside an .info-panel cell`);
+      else if (r.right > cell.getBoundingClientRect().right + 0.5) {
+        out.push(`${id} right ${r.right} > its cell's right ${cell.getBoundingClientRect().right}`);
+      }
+      if (r.bottom > viewportH) out.push(`${id} bottom ${r.bottom} > ${viewportH}`);
+    }
+    if (tops.length > 1 && Math.max(...tops) - Math.min(...tops) > 2) out.push(`step row tops differ by more than 2px: ${tops.join(', ')}`);
+    return out;
+  }, VIEWPORT_H);
+}
+
+/** §4.3 auto-scroll: the aria-current `line-move` lies inside the `line-moves` box, which lies inside its `.info-panel` cell. */
+async function currentMoveViolations(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const g = globalThis as unknown as LayoutGlobals;
+    const cur = g.document.querySelector('[data-testid="line-move"][aria-current="step"]');
+    const list = g.document.querySelector('[data-testid="line-moves"]');
+    if (!cur) return ['no line-move has aria-current="step"'];
+    if (!list) return ['line-moves missing'];
+    const inside = (a: LayoutRect, b: LayoutRect): boolean =>
+      a.top >= b.top - 1 && a.bottom <= b.bottom + 1 && a.left >= b.left - 1 && a.right <= b.right + 1;
+    const fmt = (r: LayoutRect): string => `[x ${r.left}–${r.right}, y ${r.top}–${r.bottom}]`;
+    const out: string[] = [];
+    const c = cur.getBoundingClientRect();
+    const l = list.getBoundingClientRect();
+    if (!inside(c, l)) out.push(`aria-current line-move ${fmt(c)} is outside line-moves ${fmt(l)}`);
+    const cell = list.closest('.info-panel > *');
+    if (!cell) out.push('line-moves is not inside an .info-panel cell');
+    else if (!inside(l, cell.getBoundingClientRect())) out.push(`line-moves ${fmt(l)} is outside its cell ${fmt(cell.getBoundingClientRect())}`);
+    return out;
+  });
+}
+
+/** [] when the `move-note` cell shows its whole note without scrolling (scrollHeight ≤ clientHeight + 1). */
+async function noteScrollViolations(page: Page): Promise<string[]> {
+  const { scrollHeight, clientHeight } = await page.getByTestId('move-note').evaluate((el) => {
+    const e = el as unknown as LayoutEl;
+    return { scrollHeight: e.scrollHeight, clientHeight: e.clientHeight };
+  });
+  return scrollHeight <= clientHeight + 1 ? [] : [`move-note scrolls: scrollHeight ${scrollHeight} > clientHeight ${clientHeight} + 1`];
+}
+
+interface NoteTarget {
+  band: BandTree;
+  id: string; // a node whose lineMoves contains the move
+  i: number; // the move's index in that line
+  note: string;
+}
+
+/** §5.2 test 19: the showable move with the longest note (first in notes order on ties), and the first node — default band first — whose line contains it. */
+async function longestNoteTarget(): Promise<NoteTarget> {
+  const { moveKey } = await annotations();
+  let key: string | undefined;
+  let note = '';
+  for (const [k, v] of Object.entries(noteTable().notes)) {
+    if (key === undefined || v.length > note.length) [key, note] = [k, v];
+  }
+  if (key === undefined) throw new Error('italian.notes.json has no notes');
+  const bands = [bandOf(DEFAULT_BAND), ...TREE.bands.filter((b) => b.bandId !== DEFAULT_BAND)];
+  for (const band of bands) {
+    for (const id of Object.keys(band.nodes)) {
+      const moves = lineMoves(TREE, band, id);
+      const i = moves.findIndex((m, k) => moveKey(k > 0 ? moves[k - 1].fen : DEFAULT_POSITION, m.uci) === key);
+      if (i >= 0) return { band, id, i, note };
+    }
+  }
+  throw new Error(`no node's lineMoves contains the longest-note move ${key}`);
+}
+
+/**
+ * Selects `id` in Explore: collapse-all (so the selection really changes), expand-all, click the node,
+ * then wait for the branch replay to settle with aria-current on the line's last move.
+ */
+async function selectAfterExpandAll(page: Page, band: BandTree, id: string): Promise<number> {
+  const moves = lineMoves(TREE, band, id);
+  const items = page.getByTestId('line-move');
+  await page.getByTestId('collapse-all').click();
+  await expect(rfNode(page, 'root')).toHaveClass(/is-selected/);
+  await page.getByTestId('expand-all').click();
+  await expect(page.getByTestId('tree-node')).toHaveCount(Object.keys(band.nodes).length);
+  await treeNode(page, id).click();
+  await expect(rfNode(page, id)).toHaveClass(/is-selected/);
+  await expect(items).toHaveCount(moves.length);
+  await expect(items.nth(moves.length - 1)).toHaveAttribute('aria-current', 'step', { timeout: REPLAY_TOTAL_MS + 2_000 });
+  return moves.length;
+}
+
+async function switchBand(page: Page, id: BandId): Promise<void> {
+  await page.getByTestId(`band-${id}`).click();
+  await expect(page.getByTestId(`band-${id}`)).toHaveAttribute('aria-pressed', 'true');
+}
+
+test('fits one screen, Explore: no page scroll, info cells never scroll sideways, step row fits, longest note unscrolled, current move kept in view', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const first = band.nodes.root.children[0];
+  const items = page.getByTestId('line-move');
+  await page.goto('/#/italian');
+
+  // root.children[0], replay settled on its last move.
+  await treeNode(page, first).click();
+  await expect(items).toHaveCount(lineMoves(TREE, band, first).length);
+  await expect(items.last()).toHaveAttribute('aria-current', 'step', { timeout: REPLAY_TOTAL_MS + 2_000 });
+  await expect(page.getByTestId('replay-branch')).toBeVisible();
+
+  const board = await boxOf(page, '.board-wrapper');
+  softly(board.width, 'board width').toBeGreaterThanOrEqual(630);
+  await softly.poll(() => oneScreenViolations(page, []), { ...LAYOUT_POLL, message: 'Explore fits one screen' }).toEqual([]);
+  await softly.poll(() => stepRowViolations(page), { ...LAYOUT_POLL, message: 'step row in one row inside its cell' }).toEqual([]);
+
+  // Longest note: select a node whose line contains it, step to it; the note cell shows it all.
+  const target = await longestNoteTarget();
+  if (target.band.bandId !== DEFAULT_BAND) await switchBand(page, target.band.bandId);
+  await selectAfterExpandAll(page, target.band, target.id);
+  await items.nth(target.i).click();
+  await expect(items.nth(target.i)).toHaveAttribute('aria-current', 'step');
+  await expect(noteText(page)).toHaveText(target.note);
+  await softly(page.locator('.info-panel > [data-testid="move-note"]'), 'MoveNote is itself an .info-panel cell').toHaveCount(1, LAYOUT_POLL);
+  await softly.poll(() => noteScrollViolations(page), { ...LAYOUT_POLL, message: `longest note (${target.note.length} chars) needs no scroll` }).toEqual([]);
+  await softly.poll(() => oneScreenViolations(page, []), { ...LAYOUT_POLL, message: 'Explore fits one screen with the longest note' }).toEqual([]);
+
+  // A line of ≥ 13 moves: the current move is scrolled into view at the end, and again back at the start.
+  const deep = Object.keys(band.nodes).find((id) => lineMoves(TREE, band, id).length >= 13);
+  expect(deep, 'data: a default-band node with ≥ 13 line moves').toBeDefined();
+  if (target.band.bandId !== DEFAULT_BAND) await switchBand(page, DEFAULT_BAND);
+  const n = await selectAfterExpandAll(page, band, deep!);
+  await softly.poll(() => currentMoveViolations(page), { ...LAYOUT_POLL, message: `last of ${n} line moves in view` }).toEqual([]);
+  await page.getByTestId('step-start').click();
+  await page.getByTestId('step-next').click();
+  await expect(items.first()).toHaveAttribute('aria-current', 'step');
+  await softly.poll(() => currentMoveViolations(page), { ...LAYOUT_POLL, message: `first of ${n} line moves in view` }).toEqual([]);
+});
+
+test('fits one screen, Practice: at the start, after two wrong moves (hint), and at Line complete!', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const { steps } = simulatePractice(band, 42);
+  const status = page.getByTestId('drill-status');
+  const line = page.getByTestId('drill-line');
+  const bottoms = ['drill-restart', 'drill-next', 'move-note'];
+  const openPractice = async (): Promise<void> => {
+    await page.getByTestId('mode-practice').click();
+    await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+    await expect(status).toHaveText('Your move');
+  };
+
+  await page.goto('/?seed=42#/italian');
+  await openPractice();
+  await softly.poll(() => oneScreenViolations(page, bottoms), { ...LAYOUT_POLL, message: 'Practice fits one screen at the start' }).toEqual([]);
+
+  // Two wrong d2→d4 moves: the hint shows.
+  await clickMove(page, 'd2d4');
+  await expect(status).toHaveText('Not the line — try again');
+  await clickMove(page, 'd2d4');
+  await expect(page.getByTestId('drill-hint')).toHaveText('Hint: e4');
+  await softly.poll(() => oneScreenViolations(page, bottoms), { ...LAYOUT_POLL, message: 'Practice fits one screen with the hint' }).toEqual([]);
+
+  // A fresh page (the seeded rng starts over), then the seed-42 line played as test 4 does.
+  await page.reload();
+  await openPractice();
+  for (const step of steps) {
+    await expect(line).toHaveText(formatLine(sanLine(step.before)), OPPONENT_WAIT);
+    await expect(status).toHaveText('Your move', OPPONENT_WAIT);
+    await clickMove(page, step.uci);
+  }
+  await expect(status).toHaveText('Line complete!', OPPONENT_WAIT);
+  await softly.poll(() => oneScreenViolations(page, bottoms), { ...LAYOUT_POLL, message: 'Practice fits one screen at Line complete!' }).toEqual([]);
 });

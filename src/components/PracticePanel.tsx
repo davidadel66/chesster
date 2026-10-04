@@ -101,36 +101,38 @@ export function PracticePanel({ drill, setDrill, rng }: PracticePanelProps) {
         options={{ id: 'practice', allowDragging: true, onPieceDrop, onSquareClick, squareStyles, arrows }}
       />
 
-      <div className="info-column">
-        <div className="drill-header">
-          <p
-            data-testid="drill-status"
-            className={`drill-status drill-status-${drill.status}${isWrong(drill) ? ' drill-status-wrong' : ''}`}
-          >
-            {statusText(drill)}
-          </p>
-          <button type="button" data-testid="drill-restart" className="btn-primary" onClick={restart}>
-            ↺ Restart
-          </button>
-          <button type="button" data-testid="drill-next" disabled={drill.status !== 'complete'} onClick={restart}>
-            Next line
-          </button>
-        </div>
-
-        {showHint && expected && (
-          <p data-testid="drill-hint" className="drill-hint">
-            Hint: {uciToSan(drill.fen, expected)}
-          </p>
-        )}
-
+      <div className="info-panel">
         <MoveNote
           label={lastMove ? moveLabel(line.length - 1, lastMove.san) : null}
           note={lastMove ? NOTES.notes[moveKey(fenBefore, lastMove.uci)] : undefined}
         />
 
-        <p data-testid="drill-line" className="drill-line">
-          {formatLine(line.map((m) => m.san))}
-        </p>
+        <div className="info-controls">
+          <div className="drill-header">
+            <p
+              data-testid="drill-status"
+              className={`drill-status drill-status-${drill.status}${isWrong(drill) ? ' drill-status-wrong' : ''}`}
+            >
+              {statusText(drill)}
+            </p>
+            <button type="button" data-testid="drill-restart" className="btn-primary" onClick={restart}>
+              ↺ Restart
+            </button>
+            <button type="button" data-testid="drill-next" disabled={drill.status !== 'complete'} onClick={restart}>
+              Next line
+            </button>
+          </div>
+
+          {showHint && expected && (
+            <p data-testid="drill-hint" className="drill-hint">
+              Hint: {uciToSan(drill.fen, expected)}
+            </p>
+          )}
+
+          <p data-testid="drill-line" className="drill-line">
+            {formatLine(line.map((m) => m.san))}
+          </p>
+        </div>
       </div>
     </>
   )

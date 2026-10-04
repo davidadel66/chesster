@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { DEFAULT_POSITION } from 'chess.js'
 import { EVALS, NOTES } from '../data/tree'
@@ -77,12 +77,20 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [last])
 
+  // Keep the current move visible in the scrollable move list (a DOM side effect, not state).
+  const listRef = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    if (cursor < 0) return
+    listRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' })
+  }, [cursor])
+
   const replay = () => {
     if (start === null) return
     setCursor(start)
     setAutoplay(true)
   }
 
+  const openingName = node.opening ? `${node.opening.eco} ${node.opening.name}` : 'Unnamed line'
   const current = cursor === -1 ? null : moves[cursor]
   const fen = current ? current.fen : DEFAULT_POSITION
   const fenBefore = cursor > 0 ? moves[cursor - 1].fen : DEFAULT_POSITION
@@ -104,63 +112,63 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
         }}
       />
 
-      <div className="info-column">
-        <h2 data-testid="panel-opening" className="panel-opening">
-          {node.opening ? `${node.opening.eco} ${node.opening.name}` : 'Unnamed line'}
-        </h2>
-        <p className="panel-stats">
-          Reached in {formatPercent(node.pathShare)} of games at this level
-          <br />
-          {node.games.toLocaleString('en-US')} games
-        </p>
-
+      <div className="info-panel">
         <MoveNote
           label={current ? moveLabel(cursor, current.san) : null}
           note={current ? NOTES.notes[moveKey(fenBefore, current.uci)] : undefined}
         />
 
-        <div className="step-buttons">
-          <button type="button" data-testid="step-start" disabled={cursor === -1} onClick={() => navigate(-1)}>
-            ⏮
-          </button>
-          <button
-            type="button"
-            data-testid="step-prev"
-            disabled={cursor === -1}
-            onClick={() => navigate((c) => Math.max(-1, c - 1))}
-          >
-            ← Prev
-          </button>
-          <button
-            type="button"
-            data-testid="step-next"
-            disabled={cursor === last}
-            onClick={() => navigate((c) => Math.min(last, c + 1))}
-          >
-            Next →
-          </button>
-          <button type="button" data-testid="step-end" disabled={cursor === last} onClick={() => navigate(last)}>
-            ⏭
-          </button>
-          {start !== null && (
-            <button type="button" data-testid="replay-branch" disabled={reducedMotion} onClick={replay}>
-              ↻ Replay
-            </button>
-          )}
-        </div>
+        <div className="info-controls">
+          <h2 data-testid="panel-opening" className="panel-opening" title={openingName}>
+            {openingName}
+          </h2>
+          <p className="panel-stats">
+            {formatPercent(node.pathShare)} of games at this level · {node.games.toLocaleString('en-US')} games
+          </p>
 
-        <ol data-testid="line-moves" className="line-moves">
-          {moves.map((m, i) => (
-            <li
-              key={i}
-              data-testid="line-move"
-              aria-current={i === cursor ? 'step' : undefined}
-              onClick={() => navigate(i)}
+          <div className="step-buttons">
+            <button type="button" data-testid="step-start" disabled={cursor === -1} onClick={() => navigate(-1)}>
+              ⏮
+            </button>
+            <button
+              type="button"
+              data-testid="step-prev"
+              disabled={cursor === -1}
+              onClick={() => navigate((c) => Math.max(-1, c - 1))}
             >
-              {moveLabel(i, m.san)}
-            </li>
-          ))}
-        </ol>
+              ← Prev
+            </button>
+            <button
+              type="button"
+              data-testid="step-next"
+              disabled={cursor === last}
+              onClick={() => navigate((c) => Math.min(last, c + 1))}
+            >
+              Next →
+            </button>
+            <button type="button" data-testid="step-end" disabled={cursor === last} onClick={() => navigate(last)}>
+              ⏭
+            </button>
+            {start !== null && (
+              <button type="button" data-testid="replay-branch" disabled={reducedMotion} onClick={replay}>
+                ↻ Replay
+              </button>
+            )}
+          </div>
+
+          <ol ref={listRef} data-testid="line-moves" className="line-moves">
+            {moves.map((m, i) => (
+              <li
+                key={i}
+                data-testid="line-move"
+                aria-current={i === cursor ? 'step' : undefined}
+                onClick={() => navigate(i)}
+              >
+                {moveLabel(i, m.san)}
+              </li>
+            ))}
+          </ol>
+        </div>
       </div>
     </>
   )

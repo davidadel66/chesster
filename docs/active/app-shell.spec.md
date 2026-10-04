@@ -317,7 +317,7 @@ export function materialDiff(fen: string): MaterialDiff
 - [x] **A2 Dark theme:**
   - A test-writer adds test 18 first.
   - The executor does tokens and all styles. Paste the §4.2 grep output, and read a screenshot.
-- [ ] **A3 Two-column layout:** a test-writer updates tests 9 and 11 and adds tests 19 and 20 first. The executor does the `.info-panel` restructure, the sizes and the auto-scroll.
+- [x] **A3 Two-column layout:** a test-writer updates tests 9 and 11 and adds tests 19 and 20 first. The executor does the `.info-panel` restructure, the sizes and the auto-scroll.
 - [ ] **A4 Landing:** a test-writer appends the `mainLineLeaf` tests and adds tests 16 and 21 first. The executor builds `Landing`, `LandingDemo`, `StudyBoard size`, and the landing CSS.
 - [ ] **A5 Material:** a test-writer writes `material.test.ts` and e2e test 22 first. The executor builds `material.ts`, `MaterialColumn`, the `StudyBoard` integration and the `PositionNode` chip.
 - [ ] **A6 Verify:**

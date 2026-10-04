@@ -35,3 +35,15 @@
 ## A2: the toolbar's `rgba` box-shadow is deleted, and buttons hover to `--hover`
 **Why:** §4.2 allows deleting it; on a dark surface the shadow was invisible anyway, and the `--border` outline already separates the buttons.
 **Date:** 2026-10-03
+
+## A3: `.info-controls` is a padded `--surface` card; the note card is the left cell itself
+**Why:** §4.3 makes `MoveNote` the grid child and puts the controls in `div.info-controls`; giving the controls cell a `--surface` card (8px 10px padding, radius 6) matches §4.2's "info-panel cells use --surface" while the note keeps its `--surface-2` card with the accent bar.
+**Date:** 2026-10-03
+
+## A3: compact type inside the 156px strip
+**Why:** The note (14px/1.4, 4px title gap) must fit the longest note without scrolling, and the controls cell must hold status + buttons + hint + line (Practice) or opening + stats + step row + moves (Explore); `drill-status` drops to 15px and `drill-line` / `line-moves` to 13px, with the move lists scrolling inside the cell.
+**Date:** 2026-10-03
+
+## A3: `--board-size` keeps the −84px width term
+**Why:** The board is height-bound at 1440×900 (644px), so the material column (A5) never costs board size there; on narrower windows the term keeps the column on screen.
+**Date:** 2026-10-03
