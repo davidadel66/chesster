@@ -52,7 +52,7 @@ export function openingById(id: string): OpeningConfig | undefined {
  * Openings whose tree, evals AND notes files all exist in `src/data/`; edited by hand as data lands.
  * Lives here (not in `src/data/registry.ts`) so scripts and e2e can import it without the JSON loaders.
  */
-export const AVAILABLE: OpeningId[] = ['italian', 'ruy-lopez']
+export const AVAILABLE: OpeningId[] = ['italian', 'ruy-lopez', 'london']
 
 export type BandId = 'u1400' | '1400-1800' | '1800plus'
 export interface BandConfig {
