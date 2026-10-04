@@ -1430,7 +1430,7 @@ describe('buildBandTree: engine veto call count', () => {
 });
 
 describe('buildBandTree: no evaluator', () => {
-  it('output is identical with the evaluator omitted or undefined, with or without log, and with the pre-veto params', async () => {
+  it('output is identical with the evaluator omitted or undefined, with or without log, and the veto params are inert', async () => {
     const run = (p: TreeParams, ...rest: unknown[]) =>
       (buildBandTree as (...a: unknown[]) => Promise<BandTree>)(
         ITALIAN,
@@ -1444,11 +1444,12 @@ describe('buildBandTree: no evaluator', () => {
     const omitted = await run(vparams({ maxDepth: 3 }));
     const withLog = await run(vparams({ maxDepth: 3 }), sink.log);
     const undef = await run(vparams({ maxDepth: 3 }), sink.log, undefined);
-    const today = await run(params({ maxDepth: 3 }));
+    // Extreme veto params would change the picks if anything consulted them without an evaluator.
+    const extreme = await run(vparams({ maxDepth: 3, maxLearnerLoss: 0, minCandidateShare: 0.99 }));
 
     expect(withLog).toEqual(omitted);
     expect(undef).toEqual(omitted);
-    expect(today).toEqual(omitted);
+    expect(extreme).toEqual(omitted);
     expect(sink.vetoes()).toEqual([]);
   });
 
@@ -1487,13 +1488,10 @@ describe('buildBandTree: engine veto log', () => {
 
     await buildBandTree(ITALIAN, BAND, fakeClient(fx.map).client, vparams({ maxDepth: 1 }), sink.log, ev.evaluator);
 
-    const lines = sink.vetoes();
-    expect(lines).toHaveLength(2);
-    for (const line of lines) expect(line).toContain('1800+');
-    expect(lines[0].endsWith('c3 → O-O')).toBe(true);
-    expect(lines[0].slice(0, lines[0].lastIndexOf(':'))).toContain('Bc5');
-    expect(lines[1].endsWith('d3 → d4')).toBe(true);
-    expect(lines[1].slice(0, lines[1].lastIndexOf(':'))).toContain('h6');
+    expect(sink.vetoes()).toEqual([
+      '[veto] 1800+ 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5: c3 → O-O',
+      '[veto] 1800+ 1.e4 e5 2.Nf3 Nc6 3.Bc4 h6: d3 → d4',
+    ]);
   });
 });
 
@@ -1534,11 +1532,10 @@ describe('buildOpeningTree: engine veto', () => {
     expect(tree.params).toEqual(vparams({ maxDepth: 2 }));
 
     const lines = sink.vetoes();
-    expect(lines).toHaveLength(2);
-    expect(lines[0]).toContain('1400–1800');
-    expect(lines[0].endsWith('d3 → Ng5')).toBe(true);
-    expect(lines[1]).toContain('1800+');
-    expect(lines[1].endsWith('c3 → d3')).toBe(true);
+    expect(lines).toEqual([
+      '[veto] 1400–1800 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6: d3 → Ng5',
+      '[veto] 1800+ 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5: c3 → d3',
+    ]);
     // Each veto line falls inside its own band's build.
     const at = (s: string) => sink.lines.indexOf(s);
     expect(sink.lines.indexOf(lines[0])).toBeGreaterThan(at('Building band 1400–1800…'));
