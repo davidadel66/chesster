@@ -2,6 +2,10 @@
 
 Cross-feature decisions, newest first: date, what, why — a few lines each. Feature-scoped decisions belong in that feature's `docs/*/<feature>.decisions.md`.
 
+## 2026-10-03 — The engine vetoes bad learner moves (refines the "most played ≥ 45%" rule below)
+What: in `build-tree`, if the popular learner move is ≥ 1.0 (100cp, Stockfish 19 depth 20) worse than the best candidate Lichess players actually play there (share ≥ 2%), the tree teaches that candidate instead. The engine never picks moves outside the Lichess candidates.
+Why: David approved it after 7 taught moves turned out to be engine mistakes (e.g. 4…Nxe4 5.Nxf7, +3.1 → −0.5). Staying within played candidates keeps real data under every line.
+
 ## 2026-10-03 — Move notes are static, keyed by position + move, and never leak the answer
 What: `src/data/italian.notes.json` maps `positionKey(fenBefore)|uci` to one sentence, shared across bands. Black-move notes describe only Black's idea: they never name White's reply, never point at its refutation, and never name an opening. They're written by Claude, grounded in the engine evals, and gated by `italian.notes.test.ts`.
 Why: Practice shows the Black note before the learner answers, so a hint in it gives the answer away. Keying by position lets a new opening or tree refresh reuse existing notes, and `npm run notes-todo` lists any gaps.

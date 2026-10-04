@@ -1,6 +1,6 @@
 # chess — opening-tree
 
-Single-page Vite + React + TS app that teaches the Italian Game: a large study board with a precomputed Stockfish eval bar and one-sentence "why" notes, plus a branching tree canvas in a sidebar. Specs/decisions: `docs/done/opening-tree.*` (v1 tree, Explore/Practice) and `docs/done/study-board.*` (v2 layout, evals, notes). Status board: `docs/BACKLOG.md`; cross-feature decisions: `docs/decisions.md`.
+Single-page Vite + React + TS app that teaches the Italian Game: a large study board with a precomputed Stockfish eval bar and one-sentence "why" notes, plus a branching tree canvas in a sidebar. Specs/decisions in `docs/done/`: `opening-tree.*` (v1 tree, Explore/Practice), `study-board.*` (v2 layout, evals, notes), `engine-veto.*` (Stockfish overrides bad learner moves in `build-tree`), `branch-replay.*` (Explore animates a clicked branch). Status board: `docs/BACKLOG.md`; cross-feature decisions: `docs/decisions.md`.
 
 ## Commands
 
@@ -10,7 +10,7 @@ npm run build        # tsc -b (app + node + tools configs) && vite build
 npm run lint         # oxlint
 npm test             # vitest run (pure logic only)
 npm run e2e          # Playwright, Chromium, dev server on :5199
-npm run build-tree   # regenerate src/data/italian.tree.json from the Lichess explorer (needs LICHESS_API_KEY)
+npm run build-tree   # regenerate src/data/italian.tree.json from the Lichess explorer (needs LICHESS_API_KEY) + Stockfish veto of bad learner moves; then run build-evals and notes-todo
 npm run build-evals  # Stockfish 19 evals (depth 20, 4 workers) → src/data/italian.evals.json; only evaluates missing positions
 npm run notes-todo   # JSONL of showable moves missing a note in src/data/italian.notes.json (`-- --all`: Markdown review table)
 ```

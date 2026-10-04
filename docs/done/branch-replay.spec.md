@@ -65,4 +65,4 @@ It renders the board through `StudyBoard`, which uses react-chessboard v5 (`show
 ## Stages
 
 - [x] **R1:** the test-writer adds tests 13–15. The executor implements. Gates: `npm test`, lint, build, `npm run e2e` (all green). Read a screenshot taken mid-replay to confirm the pieces are moving.
-- [ ] **R2:** code-reviewer pass and close-out (shared with engine-veto).
+- [x] **R2:** code-reviewer pass and close-out (shared with engine-veto).
