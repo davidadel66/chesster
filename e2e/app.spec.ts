@@ -81,6 +81,10 @@ async function idsOutsideCanvas(page: Page, ids: string[]): Promise<string[]> {
   return out;
 }
 
+/** Every `line-move`'s aria-label, in DOM order (side-moves: the cell's text is the bare SAN, the label is moveLabel). */
+const lineMoveLabels = (page: Page): Promise<string[]> =>
+  page.getByTestId('line-move').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''));
+
 async function clickMove(page: Page, uci: string): Promise<void> {
   await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
   await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
@@ -162,7 +166,9 @@ test("explore: clicking a node shows its line, step-prev moves the cursor, openi
 
   const items = page.getByTestId('line-move');
   await expect(items).toHaveCount(expected.length);
-  await expect(items).toHaveText(expected.map((m, i) => moveLabel(i, m.san)));
+  await expect
+    .poll(() => lineMoveLabels(page), { message: 'line-move aria-labels are moveLabel(i, san)' })
+    .toEqual(expected.map((m, i) => moveLabel(i, m.san)));
   await expect(items.last()).toHaveAttribute('aria-current', 'step');
   await expect(page.locator('[data-testid="line-move"][aria-current="step"]')).toHaveCount(1);
 
@@ -217,13 +223,13 @@ test('practice happy path: seed 42 line played by clicks ends in Line complete!'
 
   for (const step of steps) {
     // The opponent's seeded reply (if any) has landed and matches the simulation.
-    await expect(line).toHaveText(formatLine(sanLine(step.before)), OPPONENT_WAIT);
+    await expect(line).toHaveAttribute('data-line', formatLine(sanLine(step.before)), OPPONENT_WAIT);
     await expect(status).toHaveText('Your move', OPPONENT_WAIT);
     await clickMove(page, step.uci);
   }
 
   await expect(status).toHaveText('Line complete!', OPPONENT_WAIT);
-  await expect(line).toHaveText(formatLine(sanLine(finalMoves)));
+  await expect(line).toHaveAttribute('data-line', formatLine(sanLine(finalMoves)));
   await expect(page.getByTestId('drill-next')).toBeEnabled();
 
   // The final drill node is rendered and selected, its ancestors auto-revealed (§4.9 visible set =
@@ -409,7 +415,7 @@ async function expectEvalBar(page: Page, ev: Evaluation): Promise<void> {
   await expect(evalBar(page)).toHaveAttribute('aria-valuenow', String(Math.round(whiteShare(ev) * 100)));
 }
 
-test('board-first layout: big board right of the tree sidebar, eval bar flush left of it', async ({ page }) => {
+test('board-first layout: big board right of the tree sidebar, eval bar flush left of it, moves panel beside it, note below', async ({ page }) => {
   await page.goto('/#/italian');
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
 
@@ -417,8 +423,8 @@ test('board-first layout: big board right of the tree sidebar, eval bar flush le
   const tree = await boxOf(page, '.tree-panel');
   const bar = await boxOf(page, '[data-testid="eval-bar"]');
 
-  // Big board (app-shell §4.3): --board-size = min(100vh−56−32−12−156, 100vw−380−36−48−84, 840) = 644 at 1440×900.
-  expect(board.width, 'board width').toBeGreaterThanOrEqual(630);
+  // Big board (side-moves Design): --board-size = min(100vh−56−32−12−100, 100vw−380−48−36−16−260, 840) = 700 at 1440×900.
+  expect(board.width, 'board width').toBeGreaterThanOrEqual(680);
 
   // Tree sidebar on the left, board to its right.
   expect(board.x, 'board left edge vs tree-panel right edge').toBeGreaterThanOrEqual(tree.x + tree.width - 0.5);
@@ -432,11 +438,18 @@ test('board-first layout: big board right of the tree sidebar, eval bar flush le
   expect(barMidY, 'eval bar sits beside the board').toBeLessThan(board.y + board.height);
   expect(Math.abs(bar.height - board.height), `eval-bar height ${bar.height} vs board height ${board.height}`).toBeLessThanOrEqual(2);
 
-  // Info panel under the board, left-aligned with the board area (app-shell §4.3).
+  // Moves panel right of the board, top-aligned with it and as tall as it (side-moves Design).
+  const panel = await boxOf(page, '.moves-panel');
+  expect(panel.x, 'moves-panel left vs board right edge').toBeGreaterThanOrEqual(board.x + board.width - 0.5);
+  expect(Math.abs(panel.y - board.y), `moves-panel top ${panel.y} vs board top ${board.y}`).toBeLessThanOrEqual(2);
+  expect(Math.abs(panel.height - board.height), `moves-panel height ${panel.height} vs board height ${board.height}`).toBeLessThanOrEqual(2);
+
+  // Why-note under the board, left-aligned with the board area and exactly as wide.
   const area = await boxOf(page, '.board-area');
-  const info = await boxOf(page, '.info-panel');
-  expect(info.y, 'info-panel top vs board bottom').toBeGreaterThanOrEqual(board.y + board.height - 0.5);
-  expect(Math.abs(info.x - area.x), `info-panel left ${info.x} vs board-area left ${area.x}`).toBeLessThanOrEqual(2);
+  const note = await boxOf(page, '.note-below');
+  expect(note.y, '.note-below top vs board bottom').toBeGreaterThanOrEqual(board.y + board.height - 0.5);
+  expect(Math.abs(note.x - area.x), `.note-below left ${note.x} vs board-area left ${area.x}`).toBeLessThanOrEqual(2);
+  expect(Math.abs(note.width - area.width), `.note-below width ${note.width} vs board-area width ${area.width}`).toBeLessThanOrEqual(2);
 });
 
 test('explore eval and note: bar and why-note follow the cursor; step-start/step-end and Home/End jump', async ({ page }) => {
@@ -505,7 +518,7 @@ test('explore eval and note: bar and why-note follow the cursor; step-start/step
   await expect(items.last()).toHaveAttribute('aria-current', 'step');
 });
 
-test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1…e5; Restart sits in the info panel below the board', async ({ page }) => {
+test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1…e5; Restart sits in the moves panel beside the board', async ({ page }) => {
   const band = bandOf(DEFAULT_BAND);
   // Expected positions from the real drill logic: the learner's first move is e4, Black's trunk reply e5.
   const s0 = startDrill(TREE, band);
@@ -529,7 +542,7 @@ test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1
   await expectEvalBar(page, startEv);
 
   await clickMove(page, 'e2e4');
-  await expect(line).toHaveText(formatLine(sanLine(s2.moves)), OPPONENT_WAIT);
+  await expect(line).toHaveAttribute('data-line', formatLine(sanLine(s2.moves)), OPPONENT_WAIT);
   await expect(status).toHaveText('Your move', OPPONENT_WAIT);
 
   // The note is for the last move played (Black's reply), the bar for the current position.
@@ -537,37 +550,37 @@ test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1
   await expect(noteText(page)).toHaveText(e5Note);
   await expectEvalBar(page, afterE5Ev);
 
-  // Restart: primary button in the info panel under the board, still on the 900px screen (app-shell §5.2 test 11).
+  // Restart: primary button in the moves panel beside the board, still on the 900px screen (side-moves test 11).
   const restart = page.getByTestId('drill-restart');
   await expect(restart).toHaveClass(/(^|\s)btn-primary(\s|$)/);
-  const board = await boxOf(page, '.board-wrapper');
-  const info = await boxOf(page, '.info-panel');
+  const panel = await boxOf(page, '.moves-panel');
   const r = await restart.boundingBox();
   expect(r, 'drill-restart has a bounding box').not.toBeNull();
-  expect(r!.y, 'drill-restart top vs board bottom').toBeGreaterThanOrEqual(board.y + board.height - 0.5);
   expect(r!.y + r!.height, 'drill-restart bottom vs the 900px viewport').toBeLessThanOrEqual(900);
   const eps = 1;
-  expect(r!.x, 'drill-restart inside .info-panel (left)').toBeGreaterThanOrEqual(info.x - eps);
-  expect(r!.y, 'drill-restart inside .info-panel (top)').toBeGreaterThanOrEqual(info.y - eps);
-  expect(r!.x + r!.width, 'drill-restart inside .info-panel (right)').toBeLessThanOrEqual(info.x + info.width + eps);
-  expect(r!.y + r!.height, 'drill-restart inside .info-panel (bottom)').toBeLessThanOrEqual(info.y + info.height + eps);
+  expect(r!.x, 'drill-restart inside .moves-panel (left)').toBeGreaterThanOrEqual(panel.x - eps);
+  expect(r!.y, 'drill-restart inside .moves-panel (top)').toBeGreaterThanOrEqual(panel.y - eps);
+  expect(r!.x + r!.width, 'drill-restart inside .moves-panel (right)').toBeLessThanOrEqual(panel.x + panel.width + eps);
+  expect(r!.y + r!.height, 'drill-restart inside .moves-panel (bottom)').toBeLessThanOrEqual(panel.y + panel.height + eps);
 
   await restart.click();
-  await expect(line).toHaveText('');
+  await expect(line).toHaveAttribute('data-line', '');
   await expect(noteTitle(page)).toHaveText('Starting position');
   await expect(status).toHaveText('Your move');
   await expectEvalBar(page, startEv);
 });
 
-test('practice info column does not jump: move-note stays put while the status text changes', async ({ page }) => {
+test('practice info column does not jump: .note-below stays put while the status text changes', async ({ page }) => {
   await page.goto('/?seed=42#/italian');
   await page.getByTestId('mode-practice').click();
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
 
   const status = page.getByTestId('drill-status');
+  const note = page.locator('.note-below');
+  await expect(note).toHaveCount(1);
   const noteTop = async (): Promise<number> => {
-    const box = await page.getByTestId('move-note').boundingBox();
-    expect(box, 'move-note has a bounding box').not.toBeNull();
+    const box = await note.boundingBox();
+    expect(box, '.note-below has a bounding box').not.toBeNull();
     return box!.y;
   };
 
@@ -591,7 +604,7 @@ test('practice info column does not jump: move-note stays put while the status t
     ['after the reply', afterReplyTop],
     ['after a wrong move', wrongTop],
   ] as const) {
-    expect(Math.abs(top - top0), `move-note top ${label}: ${top} vs ${top0}`).toBeLessThanOrEqual(1);
+    expect(Math.abs(top - top0), `.note-below top ${label}: ${top} vs ${top0}`).toBeLessThanOrEqual(1);
   }
 });
 
@@ -814,8 +827,11 @@ test("branch replay: clicking a branch node replays it from the parent's positio
   await expectReplayRuns(cursorRuns(await readCursorTrace(page), c.moves.length), c, 'replay on click');
 
   // The Replay button: a non-root node shows it, enabled, in the step-buttons row.
+  // side-moves Design: icon-only to fit the 260px panel, named by aria-label and title.
   await expect(replay).toHaveRole('button');
-  await expect(replay).toHaveText('↻ Replay');
+  await expect(replay).toHaveText('↻');
+  await expect(replay).toHaveAttribute('aria-label', 'Replay branch');
+  await expect(replay).toHaveAttribute('title', 'Replay branch');
   await expect(replay).toBeEnabled();
   const replayBox = await boxOf(page, '[data-testid="replay-branch"]');
   const prevBox = await boxOf(page, '[data-testid="step-prev"]');
@@ -1089,9 +1105,9 @@ interface LayoutGlobals {
 }
 
 /**
- * Every one-screen violation (§4.3, §5.2 tests 19–20) as a readable line, [] when the page fits: no
- * vertical page scroll; one `.info-panel` of two cells, none scrolling sideways; and the bottom of
- * each `bottomIds` element on the 900px screen.
+ * Every one-screen violation (side-moves tests 19–20) as a readable line, [] when the page fits: no
+ * vertical page scroll; exactly one `.moves-panel` and one `.note-below`, neither scrolling sideways;
+ * and the bottom of each `bottomIds` element on the 900px screen.
  */
 async function oneScreenViolations(page: Page, bottomIds: string[]): Promise<string[]> {
   return page.evaluate(
@@ -1100,15 +1116,17 @@ async function oneScreenViolations(page: Page, bottomIds: string[]): Promise<str
       const out: string[] = [];
       const docH = g.document.documentElement.scrollHeight;
       if (docH > g.innerHeight + 1) out.push(`page scrolls: documentElement.scrollHeight ${docH} > innerHeight ${g.innerHeight} + 1`);
-      const panels = g.document.querySelectorAll('.info-panel').length;
-      const cells = Array.from(g.document.querySelectorAll('.info-panel > *'));
-      if (panels !== 1) out.push(`.info-panel count ${panels}, want 1`);
-      else if (cells.length !== 2) out.push(`.info-panel has ${cells.length} cells, want 2`);
-      cells.forEach((c, k) => {
-        if (c.scrollWidth > c.clientWidth) {
-          out.push(`.info-panel cell ${k} ("${c.className}") scrolls sideways: scrollWidth ${c.scrollWidth} > clientWidth ${c.clientWidth}`);
+      for (const sel of ['.moves-panel', '.note-below']) {
+        const els = g.document.querySelectorAll(sel);
+        if (els.length !== 1) {
+          out.push(`${sel} count ${els.length}, want 1`);
+          continue;
         }
-      });
+        const c = els[0];
+        if (c.scrollWidth > c.clientWidth) {
+          out.push(`${sel} scrolls sideways: scrollWidth ${c.scrollWidth} > clientWidth ${c.clientWidth}`);
+        }
+      }
       for (const id of ids) {
         const el = g.document.querySelector(`[data-testid="${id}"]`);
         const bottom = el?.getBoundingClientRect().bottom;
@@ -1121,13 +1139,13 @@ async function oneScreenViolations(page: Page, bottomIds: string[]): Promise<str
   );
 }
 
-/** §5.2 test 19: step-prev, step-end and replay-branch share one row (tops ±2), each inside its `.info-panel` cell's right edge and on screen. */
+/** side-moves test 19: the five step buttons share one row (tops ±2), each inside `.moves-panel` (left and right edges) and on screen. */
 async function stepRowViolations(page: Page): Promise<string[]> {
   return page.evaluate((viewportH) => {
     const g = globalThis as unknown as LayoutGlobals;
     const out: string[] = [];
     const tops: number[] = [];
-    for (const id of ['step-prev', 'step-end', 'replay-branch']) {
+    for (const id of ['step-start', 'step-prev', 'step-next', 'step-end', 'replay-branch']) {
       const el = g.document.querySelector(`[data-testid="${id}"]`);
       if (!el) {
         out.push(`${id} missing`);
@@ -1135,10 +1153,12 @@ async function stepRowViolations(page: Page): Promise<string[]> {
       }
       const r = el.getBoundingClientRect();
       tops.push(r.top);
-      const cell = el.closest('.info-panel > *');
-      if (!cell) out.push(`${id} is not inside an .info-panel cell`);
-      else if (r.right > cell.getBoundingClientRect().right + 0.5) {
-        out.push(`${id} right ${r.right} > its cell's right ${cell.getBoundingClientRect().right}`);
+      const panel = el.closest('.moves-panel');
+      if (!panel) out.push(`${id} is not inside .moves-panel`);
+      else {
+        const p = panel.getBoundingClientRect();
+        if (r.left < p.left - 0.5) out.push(`${id} left ${r.left} < .moves-panel left ${p.left}`);
+        if (r.right > p.right + 0.5) out.push(`${id} right ${r.right} > .moves-panel right ${p.right}`);
       }
       if (r.bottom > viewportH) out.push(`${id} bottom ${r.bottom} > ${viewportH}`);
     }
@@ -1147,7 +1167,7 @@ async function stepRowViolations(page: Page): Promise<string[]> {
   }, VIEWPORT_H);
 }
 
-/** §4.3 auto-scroll: the aria-current `line-move` lies inside the `line-moves` box, which lies inside its `.info-panel` cell. */
+/** Auto-scroll: the aria-current `line-move` lies inside the `line-moves` box, which lies inside `.moves-panel`. */
 async function currentMoveViolations(page: Page): Promise<string[]> {
   return page.evaluate(() => {
     const g = globalThis as unknown as LayoutGlobals;
@@ -1162,20 +1182,22 @@ async function currentMoveViolations(page: Page): Promise<string[]> {
     const c = cur.getBoundingClientRect();
     const l = list.getBoundingClientRect();
     if (!inside(c, l)) out.push(`aria-current line-move ${fmt(c)} is outside line-moves ${fmt(l)}`);
-    const cell = list.closest('.info-panel > *');
-    if (!cell) out.push('line-moves is not inside an .info-panel cell');
-    else if (!inside(l, cell.getBoundingClientRect())) out.push(`line-moves ${fmt(l)} is outside its cell ${fmt(cell.getBoundingClientRect())}`);
+    const panel = list.closest('.moves-panel');
+    if (!panel) out.push('line-moves is not inside .moves-panel');
+    else if (!inside(l, panel.getBoundingClientRect())) out.push(`line-moves ${fmt(l)} is outside .moves-panel ${fmt(panel.getBoundingClientRect())}`);
     return out;
   });
 }
 
-/** [] when the `move-note` cell shows its whole note without scrolling (scrollHeight ≤ clientHeight + 1). */
+/** [] when `.note-below` shows its whole note without scrolling (scrollHeight ≤ clientHeight + 1). */
 async function noteScrollViolations(page: Page): Promise<string[]> {
-  const { scrollHeight, clientHeight } = await page.getByTestId('move-note').evaluate((el) => {
-    const e = el as unknown as LayoutEl;
-    return { scrollHeight: e.scrollHeight, clientHeight: e.clientHeight };
+  return page.evaluate(() => {
+    const g = globalThis as unknown as LayoutGlobals;
+    const els = g.document.querySelectorAll('.note-below');
+    if (els.length !== 1) return [`.note-below count ${els.length}, want 1`];
+    const { scrollHeight, clientHeight } = els[0];
+    return scrollHeight <= clientHeight + 1 ? [] : [`.note-below scrolls: scrollHeight ${scrollHeight} > clientHeight ${clientHeight} + 1`];
   });
-  return scrollHeight <= clientHeight + 1 ? [] : [`move-note scrolls: scrollHeight ${scrollHeight} > clientHeight ${clientHeight} + 1`];
 }
 
 interface NoteTarget {
@@ -1228,7 +1250,7 @@ async function switchBand(page: Page, id: BandId): Promise<void> {
   await expect(page.getByTestId(`band-${id}`)).toHaveAttribute('aria-pressed', 'true');
 }
 
-test('fits one screen, Explore: no page scroll, info cells never scroll sideways, step row fits, longest note unscrolled, current move kept in view', async ({ page }) => {
+test('fits one screen, Explore: no page scroll, moves panel and note never scroll sideways, step row fits, longest note unscrolled, current move kept in view', async ({ page }) => {
   test.setTimeout(60_000);
   const band = bandOf(DEFAULT_BAND);
   const first = band.nodes.root.children[0];
@@ -1242,9 +1264,9 @@ test('fits one screen, Explore: no page scroll, info cells never scroll sideways
   await expect(page.getByTestId('replay-branch')).toBeVisible();
 
   const board = await boxOf(page, '.board-wrapper');
-  softly(board.width, 'board width').toBeGreaterThanOrEqual(630);
+  softly(board.width, 'board width').toBeGreaterThanOrEqual(680);
   await softly.poll(() => oneScreenViolations(page, []), { ...LAYOUT_POLL, message: 'Explore fits one screen' }).toEqual([]);
-  await softly.poll(() => stepRowViolations(page), { ...LAYOUT_POLL, message: 'step row in one row inside its cell' }).toEqual([]);
+  await softly.poll(() => stepRowViolations(page), { ...LAYOUT_POLL, message: 'step buttons in one row inside .moves-panel' }).toEqual([]);
 
   // Longest note: select a node whose line contains it, step to it; the note cell shows it all.
   const target = await longestNoteTarget();
@@ -1253,24 +1275,19 @@ test('fits one screen, Explore: no page scroll, info cells never scroll sideways
   await items.nth(target.i).click();
   await expect(items.nth(target.i)).toHaveAttribute('aria-current', 'step');
   await expect(noteText(page)).toHaveText(target.note);
-  await softly(page.locator('.info-panel > [data-testid="move-note"]'), 'MoveNote is itself an .info-panel cell').toHaveCount(1, LAYOUT_POLL);
+  await softly(page.locator('.note-below[data-testid="move-note"]'), 'MoveNote is itself the .note-below cell').toHaveCount(1, LAYOUT_POLL);
   await softly.poll(() => noteScrollViolations(page), { ...LAYOUT_POLL, message: `longest note (${target.note.length} chars) needs no scroll` }).toEqual([]);
   await softly.poll(() => oneScreenViolations(page, []), { ...LAYOUT_POLL, message: 'Explore fits one screen with the longest note' }).toEqual([]);
 
-  // The default band's longest line (first on ties): line-moves must really overflow, so the checks
-  // below need the auto-scroll — the current move in view at the end, and again back at the start.
+  // The default band's longest line (first on ties; 17 moves in today's data): the current move stays
+  // inside line-moves at the end, and again back at the start. (side-moves: the tall panel may fit the
+  // whole list, so overflow is not required.)
   const deep = Object.keys(band.nodes).reduce((best, id) =>
     lineMoves(TREE, band, id).length > lineMoves(TREE, band, best).length ? id : best,
   );
   expect(lineMoves(TREE, band, deep).length, 'data: the longest default-band line has ≥ 13 moves').toBeGreaterThanOrEqual(13);
   if (target.band.bandId !== DEFAULT_BAND) await switchBand(page, DEFAULT_BAND);
   const n = await selectAfterExpandAll(page, band, deep);
-  const listOverflow = (): Promise<number> =>
-    page.getByTestId('line-moves').evaluate((el) => {
-      const e = el as unknown as LayoutEl;
-      return e.scrollHeight - e.clientHeight;
-    });
-  await expect.poll(listOverflow, { ...LAYOUT_POLL, message: `line-moves overflows with ${n} moves (scrollHeight > clientHeight + 1)` }).toBeGreaterThan(1);
   await softly.poll(() => currentMoveViolations(page), { ...LAYOUT_POLL, message: `last of ${n} line moves in view` }).toEqual([]);
   await page.getByTestId('step-start').click();
   await page.getByTestId('step-next').click();
@@ -1293,6 +1310,8 @@ test('fits one screen, Practice: at the start, after two wrong moves (hint), and
 
   await page.goto('/?seed=42#/italian');
   await openPractice();
+  const board = await boxOf(page, '.board-wrapper');
+  softly(board.width, 'Practice board width').toBeGreaterThanOrEqual(680);
   await softly.poll(() => oneScreenViolations(page, bottoms), { ...LAYOUT_POLL, message: 'Practice fits one screen at the start' }).toEqual([]);
 
   // Two wrong d2→d4 moves: the hint shows.
@@ -1306,7 +1325,7 @@ test('fits one screen, Practice: at the start, after two wrong moves (hint), and
   await page.reload();
   await openPractice();
   for (const step of steps) {
-    await expect(line).toHaveText(formatLine(sanLine(step.before)), OPPONENT_WAIT);
+    await expect(line).toHaveAttribute('data-line', formatLine(sanLine(step.before)), OPPONENT_WAIT);
     await expect(status).toHaveText('Your move', OPPONENT_WAIT);
     await clickMove(page, step.uci);
   }
@@ -1583,7 +1602,7 @@ function materialOf(fen: string): Material {
 
 const iconTotal = (side: Material['white']): number => side.reduce((s, x) => s + x.count, 0);
 
-/** The material column in `scope` shows `want`: data-score per side, one icon per captured piece, `+N` on the side ahead. */
+/** The material rows in `scope` show `want`: data-score per side, one icon per captured piece, `+N` on the side ahead. */
 async function expectMaterial(scope: Page | Locator, want: Material, label: string): Promise<void> {
   const white = scope.getByTestId('material-white');
   const black = scope.getByTestId('material-black');
@@ -1599,6 +1618,29 @@ async function expectMaterial(scope: Page | Locator, want: Material, label: stri
   else await expect(black.locator('.material-score'), `${label}: no Black lead`).toHaveCount(0);
 }
 
+/** `.moves-panel` padding (10px) + border + slack: how far the top/bottom material row may sit from the panel's edge. */
+const PANEL_EDGE = 14;
+
+/** side-moves: `material-black` is inside `.moves-panel` at its top, `material-white` inside it at its bottom. */
+async function expectMaterialInPanel(page: Page, label: string): Promise<void> {
+  const panel = await boxOf(page, '.moves-panel');
+  const black = await boxOf(page, '[data-testid="material-black"]');
+  const white = await boxOf(page, '[data-testid="material-white"]');
+  const eps = 1;
+  for (const [name, b] of [['material-black', black], ['material-white', white]] as const) {
+    softly(b.x, `${label}: ${name} inside .moves-panel (left)`).toBeGreaterThanOrEqual(panel.x - eps);
+    softly(b.y, `${label}: ${name} inside .moves-panel (top)`).toBeGreaterThanOrEqual(panel.y - eps);
+    softly(b.x + b.width, `${label}: ${name} inside .moves-panel (right)`).toBeLessThanOrEqual(panel.x + panel.width + eps);
+    softly(b.y + b.height, `${label}: ${name} inside .moves-panel (bottom)`).toBeLessThanOrEqual(panel.y + panel.height + eps);
+  }
+  softly(black.y - panel.y, `${label}: material-black top ${black.y} sits at .moves-panel top ${panel.y}`).toBeLessThanOrEqual(PANEL_EDGE);
+  softly(
+    panel.y + panel.height - (white.y + white.height),
+    `${label}: material-white bottom ${white.y + white.height} sits at .moves-panel bottom ${panel.y + panel.height}`,
+  ).toBeLessThanOrEqual(PANEL_EDGE);
+  softly(black.y + black.height, `${label}: material-black is above material-white`).toBeLessThanOrEqual(white.y + 0.5);
+}
+
 // e2e is typechecked without the DOM lib: the page-side chip probe sees the DOM through this shape.
 interface ChipProbeEl {
   textContent: string | null;
@@ -1606,7 +1648,7 @@ interface ChipProbeEl {
   querySelectorAll(selector: string): ArrayLike<ChipProbeEl>;
 }
 
-test('material: the column beside the board shows captures and the +N lead; level at the start; tree nodes carry a +N chip', async ({ page }) => {
+test('material: the rows in the moves panel show captures and the +N lead; level at the start; tree nodes carry a +N chip', async ({ page }) => {
   test.setTimeout(60_000);
   const band = bandOf(DEFAULT_BAND);
 
@@ -1630,21 +1672,11 @@ test('material: the column beside the board shows captures and the +N lead; leve
   await items.nth(i).click();
   await expect(items.nth(i)).toHaveAttribute('aria-current', 'step');
 
-  // The column: data-score and icon counts match materialDiff.
-  await expect(page.getByTestId('material')).toHaveCount(1);
+  // The rows: data-score and icon counts match materialDiff.
   await expectMaterial(page, want, `${moveLabel(i, moves[i].san)} in ${id}`);
 
-  // It sits outside the board's right edge, inside .study; Black's group above White's.
-  const column = await boxOf(page, '[data-testid="material"]');
-  const study = await boxOf(page, '.study');
-  const board = await boxOf(page, '.board-wrapper');
-  softly(column.x + column.width, 'material column right edge vs .study right edge').toBeLessThanOrEqual(study.x + study.width + 0.5);
-  softly(column.x, 'material column left edge vs board right edge').toBeGreaterThanOrEqual(board.x + board.width - 0.5);
-  const blackBox = await page.getByTestId('material-black').boundingBox();
-  const whiteBox = await page.getByTestId('material-white').boundingBox();
-  expect(blackBox, 'material-black has a box').not.toBeNull();
-  expect(whiteBox, 'material-white has a box').not.toBeNull();
-  softly(blackBox!.y, "material-black (Black's side, board top) is above material-white").toBeLessThan(whiteBox!.y);
+  // Black's row at the top of .moves-panel, White's at its bottom (lichess-style).
+  await expectMaterialInPanel(page, 'Explore');
 
   // ⏮ → the initial position: level, no icons.
   await page.getByTestId('step-start').click();
@@ -1690,16 +1722,13 @@ test('material: the column beside the board shows captures and the +N lead; leve
   expect(violations, 'node-material chips vs materialDiff(node.fen)').toEqual([]);
 });
 
-test('material: every StudyBoard gets the column — Practice at the start, and the landing demo at its final position', async ({ page }) => {
-  // Practice board: level at the start, column inside .study.
+test('material: Practice and the landing demo get the rows — Practice at the start in the moves panel, the landing demo above/below its board', async ({ page }) => {
+  // Practice board: level at the start, Black's row at the top of .moves-panel, White's at its bottom.
   await page.goto('/#/italian');
   await page.getByTestId('mode-practice').click();
   await expect(page.getByTestId('drill-status')).toHaveText('Your move');
-  await expect(page.getByTestId('material')).toHaveCount(1);
   await expectMaterial(page, materialOf(DEFAULT_POSITION), 'Practice start');
-  const column = await boxOf(page, '[data-testid="material"]');
-  const study = await boxOf(page, '.study');
-  softly(column.x + column.width, 'Practice: material column right edge vs .study right edge').toBeLessThanOrEqual(study.x + study.width + 0.5);
+  await expectMaterialInPanel(page, 'Practice');
 
   // Landing demo under reduced motion: fixed at the main line's last move.
   const moves = demoMoves();
@@ -1708,9 +1737,85 @@ test('material: every StudyBoard gets the column — Practice at the start, and 
   const demo = page.getByTestId('landing-demo');
   await expect(demo).toBeVisible();
   await expect(noteTitle(page)).toHaveText(demoTitleAt(moves, moves.length - 1));
-  await expect(demo.getByTestId('material')).toHaveCount(1);
   await expectMaterial(demo, materialOf(moves[moves.length - 1].fen), 'landing demo final position');
-  const demoColumn = await demo.getByTestId('material').boundingBox();
-  expect(demoColumn, 'landing demo material column has a box').not.toBeNull();
-  softly(demoColumn!.x + demoColumn!.width, 'landing demo material column stays on the 1440px screen').toBeLessThanOrEqual(1440);
+  // material-black above the demo board, material-white below it.
+  const board = await demo.locator('.board-wrapper').boundingBox();
+  const black = await demo.getByTestId('material-black').boundingBox();
+  const white = await demo.getByTestId('material-white').boundingBox();
+  expect(board, 'landing demo .board-wrapper has a box').not.toBeNull();
+  expect(black, 'landing demo material-black has a box').not.toBeNull();
+  expect(white, 'landing demo material-white has a box').not.toBeNull();
+  softly(black!.y + black!.height, `landing demo: material-black bottom vs board top ${board!.y}`).toBeLessThanOrEqual(board!.y + 0.5);
+  softly(white!.y, `landing demo: material-white top vs board bottom ${board!.y + board!.height}`).toBeGreaterThanOrEqual(board!.y + board!.height - 0.5);
+});
+
+// ---------------------------------------------------------------------------------------------
+// side-moves (docs/active/side-moves.spec.md, test 23)
+// ---------------------------------------------------------------------------------------------
+
+// e2e is typechecked without the DOM lib: the page-side opening probe sees the DOM through these shapes.
+interface OpeningProbeEl {
+  textContent: string | null;
+  scrollWidth: number;
+  clientWidth: number;
+}
+type StyleGlobals = { getComputedStyle(e: unknown): { getPropertyValue(name: string): string } };
+
+test('opening name: panel-opening shows the full name, wrapped (no ellipsis), in the moves panel above the step row', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+
+  // f8c5.c2c3, and the default-band node with the longest `${eco} ${name}` (first in Object.keys order on ties).
+  let longest: string | undefined;
+  let longestText = '';
+  for (const [id, node] of Object.entries(band.nodes)) {
+    if (!node.opening) continue;
+    const text = `${node.opening.eco} ${node.opening.name}`;
+    if (text.length > longestText.length) [longest, longestText] = [id, text];
+  }
+  expect(longest, 'data: some default-band node has an opening').toBeDefined();
+  expect(band.nodes['f8c5.c2c3']?.opening, 'data: f8c5.c2c3 is a named default-band node').toBeTruthy();
+  const targets = [...new Set(['f8c5.c2c3', longest!])];
+
+  await page.goto('/#/italian');
+  for (const id of targets) {
+    const { eco, name } = band.nodes[id].opening!;
+    const want = `${eco} ${name}`;
+    await selectAfterExpandAll(page, band, id);
+
+    const opening = page.getByTestId('panel-opening');
+    await expect(opening).toHaveCount(1);
+    await expect
+      .poll(() => opening.evaluate((el) => (el as unknown as OpeningProbeEl).textContent), { message: `${id}: panel-opening textContent` })
+      .toBe(want);
+
+    // Wraps in full: nothing hidden sideways, no ellipsis.
+    const probe = await opening.evaluate((el) => {
+      const e = el as unknown as OpeningProbeEl;
+      const g = globalThis as unknown as StyleGlobals;
+      return {
+        scrollWidth: e.scrollWidth,
+        clientWidth: e.clientWidth,
+        textOverflow: g.getComputedStyle(el).getPropertyValue('text-overflow'),
+      };
+    });
+    softly(probe.scrollWidth, `${id} ("${want}", ${want.length} chars): panel-opening scrollWidth vs clientWidth ${probe.clientWidth}`).toBeLessThanOrEqual(
+      probe.clientWidth,
+    );
+    softly(probe.textOverflow, `${id}: panel-opening text-overflow`).not.toBe('ellipsis');
+
+    // Inside .moves-panel, above the step row.
+    const panel = await boxOf(page, '.moves-panel');
+    const box = await boxOf(page, '[data-testid="panel-opening"]');
+    const eps = 1;
+    softly(box.x, `${id}: panel-opening inside .moves-panel (left)`).toBeGreaterThanOrEqual(panel.x - eps);
+    softly(box.y, `${id}: panel-opening inside .moves-panel (top)`).toBeGreaterThanOrEqual(panel.y - eps);
+    softly(box.x + box.width, `${id}: panel-opening inside .moves-panel (right)`).toBeLessThanOrEqual(panel.x + panel.width + eps);
+    softly(box.y + box.height, `${id}: panel-opening inside .moves-panel (bottom)`).toBeLessThanOrEqual(panel.y + panel.height + eps);
+    const stepTops: number[] = [];
+    for (const step of ['step-start', 'step-prev', 'step-next', 'step-end', 'replay-branch']) {
+      stepTops.push((await boxOf(page, `[data-testid="${step}"]`)).y);
+    }
+    softly(box.y + box.height, `${id}: panel-opening bottom vs the step row top`).toBeLessThanOrEqual(Math.min(...stepTops) + 0.5);
+  }
 });

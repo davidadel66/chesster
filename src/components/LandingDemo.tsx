@@ -3,6 +3,7 @@ import { TREE } from '../data/tree'
 import { DEFAULT_BAND } from '../openings'
 import { lineMoves, mainLineLeaf } from '../tree/format'
 import { lineView } from './lineView'
+import { MaterialRow } from './MaterialRow'
 import { MoveNote } from './MoveNote'
 import { StudyBoard } from './StudyBoard'
 
@@ -32,6 +33,7 @@ export function LandingDemo() {
   const view = lineView(moves, cursor)
   return (
     <div className="landing-demo" data-testid="landing-demo">
+      <MaterialRow fen={view.fen} side="black" />
       <StudyBoard
         size="demo"
         fen={view.fen}
@@ -44,6 +46,7 @@ export function LandingDemo() {
           squareStyles: view.squareStyles,
         }}
       />
+      <MaterialRow fen={view.fen} side="white" />
       <MoveNote label={view.label} note={view.note} />
     </div>
   )

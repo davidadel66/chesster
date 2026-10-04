@@ -8,7 +8,9 @@ import { expectedMove, playOpponentMove, startDrill, submitMove } from '../drill
 import type { DrillState, Rng } from '../drill'
 import { moveKey, positionKey } from '../tree/annotations'
 import { formatLine, moveLabel, replayUcis, uciToSan } from '../tree/format'
+import { MaterialRow } from './MaterialRow'
 import { MoveNote } from './MoveNote'
+import { MoveRows } from './MoveRows'
 import { StudyBoard } from './StudyBoard'
 
 const SELECTED: CSSProperties = { background: 'rgba(20,85,30,0.5)' }
@@ -90,6 +92,7 @@ export function PracticePanel({ drill, setDrill, rng }: PracticePanelProps) {
 
   // The note explains the last move played (either side's).
   const line = useMemo(() => replayUcis(drill.moves), [drill.moves])
+  const sans = line.map((m) => m.san)
   const lastMove = line.at(-1)
   const fenBefore = line.at(-2)?.fen ?? DEFAULT_POSITION
 
@@ -101,39 +104,45 @@ export function PracticePanel({ drill, setDrill, rng }: PracticePanelProps) {
         options={{ id: 'practice', allowDragging: true, onPieceDrop, onSquareClick, squareStyles, arrows }}
       />
 
-      <div className="info-panel">
-        <MoveNote
-          label={lastMove ? moveLabel(line.length - 1, lastMove.san) : null}
-          note={lastMove ? NOTES.notes[moveKey(fenBefore, lastMove.uci)] : undefined}
-        />
+      <aside className="moves-panel">
+        <MaterialRow fen={drill.fen} side="black" />
 
-        <div className="info-controls">
-          <div className="drill-header">
-            <p
-              data-testid="drill-status"
-              className={`drill-status drill-status-${drill.status}${isWrong(drill) ? ' drill-status-wrong' : ''}`}
-            >
-              {statusText(drill)}
-            </p>
-            <button type="button" data-testid="drill-restart" className="btn-primary" onClick={restart}>
-              ↺ Restart
-            </button>
-            <button type="button" data-testid="drill-next" disabled={drill.status !== 'complete'} onClick={restart}>
-              Next line
-            </button>
-          </div>
-
-          {showHint && expected && (
-            <p data-testid="drill-hint" className="drill-hint">
-              Hint: {uciToSan(drill.fen, expected)}
-            </p>
-          )}
-
-          <p data-testid="drill-line" className="drill-line">
-            {formatLine(line.map((m) => m.san))}
+        <div className="drill-header">
+          <p
+            data-testid="drill-status"
+            className={`drill-status drill-status-${drill.status}${isWrong(drill) ? ' drill-status-wrong' : ''}`}
+          >
+            {statusText(drill)}
           </p>
+          <button type="button" data-testid="drill-restart" className="btn-primary" onClick={restart}>
+            ↺ Restart
+          </button>
+          <button type="button" data-testid="drill-next" disabled={drill.status !== 'complete'} onClick={restart}>
+            Next line
+          </button>
         </div>
-      </div>
+
+        {showHint && expected && (
+          <p data-testid="drill-hint" className="drill-hint">
+            Hint: {uciToSan(drill.fen, expected)}
+          </p>
+        )}
+
+        <ol data-testid="drill-line" className="move-rows" data-line={formatLine(sans)}>
+          <MoveRows
+            sans={sans}
+            renderMove={(_, san) => <span className="move-cell" data-testid="drill-move">{san}</span>}
+          />
+        </ol>
+
+        <MaterialRow fen={drill.fen} side="white" />
+      </aside>
+
+      <MoveNote
+        className="note-below"
+        label={lastMove ? moveLabel(line.length - 1, lastMove.san) : null}
+        note={lastMove ? NOTES.notes[moveKey(fenBefore, lastMove.uci)] : undefined}
+      />
     </>
   )
 }

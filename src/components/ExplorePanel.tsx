@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
 import { lineView } from './lineView'
+import { MaterialRow } from './MaterialRow'
 import { MoveNote } from './MoveNote'
+import { MoveRows } from './MoveRows'
 import { StudyBoard } from './StudyBoard'
 
 export const REPLAY_START_DELAY_MS = 500
@@ -102,79 +104,91 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
         }}
       />
 
-      <div className="info-panel">
-        <MoveNote label={view.label} note={view.note} />
+      <aside className="moves-panel">
+        <MaterialRow fen={view.fen} side="black" />
 
-        <div className="info-controls">
-          <h2 data-testid="panel-opening" className="panel-opening" title={openingName}>
+        <div className="opening-block">
+          <h2 data-testid="panel-opening" className="panel-opening">
             {openingName}
           </h2>
           <p className="panel-stats">
             {formatPercent(node.pathShare)} of games at this level · {node.games.toLocaleString('en-US')} games
           </p>
+        </div>
 
-          <div className="step-buttons">
+        <div className="step-buttons">
+          <button
+            type="button"
+            data-testid="step-start"
+            aria-label="First move"
+            disabled={cursor === -1}
+            onClick={() => navigate(-1)}
+          >
+            ⏮
+          </button>
+          <button
+            type="button"
+            data-testid="step-prev"
+            aria-label="Previous move"
+            disabled={cursor === -1}
+            onClick={() => navigate((c) => Math.max(-1, c - 1))}
+          >
+            ◀
+          </button>
+          <button
+            type="button"
+            data-testid="step-next"
+            aria-label="Next move"
+            disabled={cursor === last}
+            onClick={() => navigate((c) => Math.min(last, c + 1))}
+          >
+            ▶
+          </button>
+          <button
+            type="button"
+            data-testid="step-end"
+            aria-label="Last move"
+            disabled={cursor === last}
+            onClick={() => navigate(last)}
+          >
+            ⏭
+          </button>
+          {start !== null && (
             <button
               type="button"
-              data-testid="step-start"
-              aria-label="First move"
-              disabled={cursor === -1}
-              onClick={() => navigate(-1)}
+              data-testid="replay-branch"
+              aria-label="Replay branch"
+              title="Replay branch"
+              disabled={reducedMotion}
+              onClick={replay}
             >
-              ⏮
+              ↻
             </button>
-            <button
-              type="button"
-              data-testid="step-prev"
-              disabled={cursor === -1}
-              onClick={() => navigate((c) => Math.max(-1, c - 1))}
-            >
-              ← Prev
-            </button>
-            <button
-              type="button"
-              data-testid="step-next"
-              disabled={cursor === last}
-              onClick={() => navigate((c) => Math.min(last, c + 1))}
-            >
-              Next →
-            </button>
-            <button
-              type="button"
-              data-testid="step-end"
-              aria-label="Last move"
-              disabled={cursor === last}
-              onClick={() => navigate(last)}
-            >
-              ⏭
-            </button>
-            {start !== null && (
+          )}
+        </div>
+
+        <ol ref={listRef} data-testid="line-moves" className="move-rows">
+          <MoveRows
+            sans={moves.map((m) => m.san)}
+            renderMove={(i, san) => (
               <button
                 type="button"
-                data-testid="replay-branch"
-                aria-label="Replay branch"
-                disabled={reducedMotion}
-                onClick={replay}
-              >
-                ↻ Replay
-              </button>
-            )}
-          </div>
-
-          <ol ref={listRef} data-testid="line-moves" className="line-moves">
-            {moves.map((m, i) => (
-              <li
-                key={i}
+                className="move-cell"
                 data-testid="line-move"
+                aria-label={moveLabel(i, san)}
                 aria-current={i === cursor ? 'step' : undefined}
                 onClick={() => navigate(i)}
               >
-                {moveLabel(i, m.san)}
-              </li>
-            ))}
-          </ol>
-        </div>
-      </div>
+                {san}
+              </button>
+            )}
+          />
+        </ol>
+
+        <MaterialRow fen={view.fen} side="white" />
+      </aside>
+
+      <MoveNote className="note-below" label={view.label} note={view.note} />
     </>
   )
 }
