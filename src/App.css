@@ -9,7 +9,7 @@
   --border: #2c3a5a;
   --text: #e2e8f0;
   --muted: #94a3b8;
-  --accent: #3b82f6;
+  --accent: #2563eb;
   --accent-strong: #60a5fa;
   --success: #4ade80;
   --danger: #f87171;
@@ -48,6 +48,7 @@ button {
 }
 
 .btn-primary {
+  padding: 6px 12px;
   border: none;
   border-radius: 6px;
   background: var(--accent);
@@ -56,11 +57,11 @@ button {
 
 a.btn-primary {
   display: inline-block;
-  padding: 6px 12px;
   text-decoration: none;
 }
 
-.btn-large {
+/* Two classes, so it outranks `a.btn-primary` and any single-class padding. */
+.btn-primary.btn-large {
   padding: 12px 20px;
   font-size: 16px;
 }
@@ -183,7 +184,7 @@ a.btn-primary {
   width: 56px;
   height: var(--board-size);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
 }
 
@@ -195,13 +196,13 @@ a.btn-primary {
 
 .material-icons {
   display: grid;
-  grid-template-columns: repeat(3, 18px);
+  grid-template-columns: repeat(2, 22px);
 }
 
 .material-icon {
   display: block;
-  width: 18px;
-  height: 18px;
+  width: 22px;
+  height: 22px;
 }
 
 .material-icon svg {

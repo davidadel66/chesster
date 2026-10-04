@@ -67,3 +67,19 @@
 ## A5: each material group is an icon grid (3 × 18px columns) followed by the `+N` lead
 **Why:** §4.5 wraps icons at 3 per row inside the 56px column; a fixed 3-column grid does that without measuring, and the lead sits under its side's icons (top group = Black's side, bottom = White's).
 **Date:** 2026-10-03
+
+## Review fix: `.btn-large` is `.btn-primary.btn-large`, and the base padding lives on `.btn-primary`
+**Why:** `a.btn-primary { padding }` (0,1,1) outranked `.btn-large` (0,1,0), so `cta-start` rendered at 6px 12px; two classes beat both.
+**Date:** 2026-10-03
+
+## Review fix: `--accent` is `#2563eb` (white text ≈ 5.2:1)
+**Why:** `#3b82f6` with white text was ≈ 3.7:1, under WCAG AA for normal text. Selected-node outlines and on-path edges use `--accent-strong` (`#60a5fa`), so they stay bright; the darker accent only affects fills and the 2px on-path outline.
+**Date:** 2026-10-03
+
+## Review fix: material icons 22px, 2 per row; `+N` 13px
+**Why:** 18px icons and 12px text were hard to read beside a 644px board; three 22px icons (66px) no longer fit the 56px column, so the grid wraps at 2. The spec's §4.5 wording is updated to match.
+**Date:** 2026-10-03
+
+## Review fix: ⏮ / ⏭ / ↻ get `aria-label`s ("First move", "Last move", "Replay branch")
+**Why:** Symbol-only (or symbol-led) buttons need a spoken name; the visible text and test ids are unchanged.
+**Date:** 2026-10-03

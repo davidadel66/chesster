@@ -114,7 +114,13 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
           </p>
 
           <div className="step-buttons">
-            <button type="button" data-testid="step-start" disabled={cursor === -1} onClick={() => navigate(-1)}>
+            <button
+              type="button"
+              data-testid="step-start"
+              aria-label="First move"
+              disabled={cursor === -1}
+              onClick={() => navigate(-1)}
+            >
               ⏮
             </button>
             <button
@@ -133,11 +139,23 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
             >
               Next →
             </button>
-            <button type="button" data-testid="step-end" disabled={cursor === last} onClick={() => navigate(last)}>
+            <button
+              type="button"
+              data-testid="step-end"
+              aria-label="Last move"
+              disabled={cursor === last}
+              onClick={() => navigate(last)}
+            >
               ⏭
             </button>
             {start !== null && (
-              <button type="button" data-testid="replay-branch" disabled={reducedMotion} onClick={replay}>
+              <button
+                type="button"
+                data-testid="replay-branch"
+                aria-label="Replay branch"
+                disabled={reducedMotion}
+                onClick={replay}
+              >
                 ↻ Replay
               </button>
             )}

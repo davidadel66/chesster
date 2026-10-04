@@ -234,10 +234,10 @@ export function materialDiff(fen: string): MaterialDiff
 **`MaterialColumn`** (`src/components/MaterialColumn.tsx`, props `{ fen: string }`, `React.memo`):
 - **Placement:** `StudyBoard` renders it inside `.board-area` as `<div className="material-column" data-testid="material">`, styled `position: absolute; left: calc(100% + 10px); top: 0; height: var(--board-size); width: 56px; display: flex; flex-direction: column; justify-content: space-between`. `.board-area` gets `position: relative`.
 - **Two groups** in the column:
-  - **Top (Black's side, board top):** `<div data-testid="material-black" data-score={score < 0 ? -score : 0}>`. It shows one icon per captured White piece in `black`, repeating per count and wrapping at 3 per row.
-    - Each icon is `<span className="material-icon" data-testid="material-icon">` at 18×18px, containing `defaultPieces['w' + type.toUpperCase()]({ svgStyle: { filter: 'drop-shadow(0 0 1px var(--muted))' } })`, using the same keying as `MiniBoard.tsx`. The drop-shadow keeps dark pieces visible on the dark surface. Then, if `score < 0`, it shows `<span className="material-score">+{-score}</span>`.
+  - **Top (Black's side, board top):** `<div data-testid="material-black" data-score={score < 0 ? -score : 0}>`. It shows one icon per captured White piece in `black`, repeating per count and wrapping at 2 per row.
+    - Each icon is `<span className="material-icon" data-testid="material-icon">` at 22×22px, containing `defaultPieces['w' + type.toUpperCase()]({ svgStyle: { filter: 'drop-shadow(0 0 1px var(--muted))' } })`, using the same keying as `MiniBoard.tsx`. The drop-shadow keeps dark pieces visible on the dark surface. Then, if `score < 0`, it shows `<span className="material-score">+{-score}</span>`.
   - **Bottom (White's side):** `<div data-testid="material-white" data-score={score > 0 ? score : 0}>`, mirroring the top: `material-icon`s of captured Black pieces (`'b' + type.toUpperCase()`), then `+{score}` if `score > 0`.
-- Text is 12px bold in `--muted`. The groups render empty (but present) when level.
+- Text is 13px bold in `--muted`. The groups render empty (but present) when level.
 
 **Every `StudyBoard` gets it,** including the Explore, Practice and landing demo boards. It sits outside the board box, so tests 9 and 19 are unaffected. Test 22 asserts that the column's right edge is ≤ `.study`'s right edge.
 
