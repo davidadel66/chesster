@@ -121,6 +121,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
             type="button"
             data-testid="step-start"
             aria-label="First move"
+            title="First move"
             disabled={cursor === -1}
             onClick={() => navigate(-1)}
           >
@@ -130,6 +131,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
             type="button"
             data-testid="step-prev"
             aria-label="Previous move"
+            title="Previous move"
             disabled={cursor === -1}
             onClick={() => navigate((c) => Math.max(-1, c - 1))}
           >
@@ -139,6 +141,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
             type="button"
             data-testid="step-next"
             aria-label="Next move"
+            title="Next move"
             disabled={cursor === last}
             onClick={() => navigate((c) => Math.min(last, c + 1))}
           >
@@ -148,6 +151,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
             type="button"
             data-testid="step-end"
             aria-label="Last move"
+            title="Last move"
             disabled={cursor === last}
             onClick={() => navigate(last)}
           >

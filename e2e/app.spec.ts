@@ -1279,20 +1279,36 @@ test('fits one screen, Explore: no page scroll, moves panel and note never scrol
   await softly.poll(() => noteScrollViolations(page), { ...LAYOUT_POLL, message: `longest note (${target.note.length} chars) needs no scroll` }).toEqual([]);
   await softly.poll(() => oneScreenViolations(page, []), { ...LAYOUT_POLL, message: 'Explore fits one screen with the longest note' }).toEqual([]);
 
-  // The default band's longest line (first on ties; 17 moves in today's data): the current move stays
-  // inside line-moves at the end, and again back at the start. (side-moves: the tall panel may fit the
-  // whole list, so overflow is not required.)
+  // Auto-scroll: the default band's longest line (first on ties; 17 moves in today's data). The tall
+  // side panel fits it at 900px, so this sub-check shrinks the viewport to 1440×520 (board and panel
+  // ≈ 320px) where line-moves must really overflow; then the current move must be scrolled into view
+  // at the end (End, from the first move) and again back at the start (Home, then step-next).
   const deep = Object.keys(band.nodes).reduce((best, id) =>
     lineMoves(TREE, band, id).length > lineMoves(TREE, band, best).length ? id : best,
   );
   expect(lineMoves(TREE, band, deep).length, 'data: the longest default-band line has ≥ 13 moves').toBeGreaterThanOrEqual(13);
   if (target.band.bandId !== DEFAULT_BAND) await switchBand(page, DEFAULT_BAND);
   const n = await selectAfterExpandAll(page, band, deep);
-  await softly.poll(() => currentMoveViolations(page), { ...LAYOUT_POLL, message: `last of ${n} line moves in view` }).toEqual([]);
-  await page.getByTestId('step-start').click();
+  await page.setViewportSize({ width: 1440, height: 520 });
+  const listOverflow = (): Promise<number> =>
+    page.getByTestId('line-moves').evaluate((el) => {
+      const e = el as unknown as LayoutEl;
+      return e.scrollHeight - e.clientHeight;
+    });
+  await expect
+    .poll(listOverflow, { ...LAYOUT_POLL, message: `at 1440×520, line-moves overflows with ${n} moves (scrollHeight − clientHeight > 1)` })
+    .toBeGreaterThan(1);
+  await page.keyboard.press('Home');
   await page.getByTestId('step-next').click();
   await expect(items.first()).toHaveAttribute('aria-current', 'step');
-  await softly.poll(() => currentMoveViolations(page), { ...LAYOUT_POLL, message: `first of ${n} line moves in view` }).toEqual([]);
+  await page.keyboard.press('End');
+  await expect(items.nth(n - 1)).toHaveAttribute('aria-current', 'step');
+  await softly.poll(() => currentMoveViolations(page), { ...LAYOUT_POLL, message: `at 1440×520, last of ${n} line moves in view` }).toEqual([]);
+  await page.keyboard.press('Home');
+  await page.getByTestId('step-next').click();
+  await expect(items.first()).toHaveAttribute('aria-current', 'step');
+  await softly.poll(() => currentMoveViolations(page), { ...LAYOUT_POLL, message: `at 1440×520, first of ${n} line moves in view` }).toEqual([]);
+  await page.setViewportSize({ width: 1440, height: VIEWPORT_H });
 });
 
 test('fits one screen, Practice: at the start, after two wrong moves (hint), and at Line complete!', async ({ page }) => {
