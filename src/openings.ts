@@ -24,8 +24,8 @@ export const SCOTCH: OpeningConfig = {
   id: 'scotch',
   name: 'Scotch Game',
   learner: 'white',
-  trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d4'],
-  blurb: 'Strike the center at once with d4 and open lines for quick, active piece play.',
+  trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d4', 'e5d4', 'f3d4'], // past 3…exd4 (~90% at 1800+), the real branch point
+  blurb: 'Strike the center with d4, take back with the knight and play for fast, active development.',
 }
 export const LONDON: OpeningConfig = {
   id: 'london',

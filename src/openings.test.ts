@@ -15,7 +15,7 @@ const ROOK_CASTLING = ['e1h1', 'e1a1', 'e8h8', 'e8a8'];
 const EXPECTED = [
   { id: 'italian', cfg: () => ITALIAN, name: 'Italian Game', trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'], san: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'] },
   { id: 'ruy-lopez', cfg: () => RUY_LOPEZ, name: 'Ruy Lopez', trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5'], san: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'] },
-  { id: 'scotch', cfg: () => SCOTCH, name: 'Scotch Game', trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d4'], san: ['e4', 'e5', 'Nf3', 'Nc6', 'd4'] },
+  { id: 'scotch', cfg: () => SCOTCH, name: 'Scotch Game', trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d4', 'e5d4', 'f3d4'], san: ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4'] },
   { id: 'london', cfg: () => LONDON, name: 'London System', trunk: ['d2d4', 'd7d5', 'c1f4'], san: ['d4', 'd5', 'Bf4'] },
   { id: 'queens-gambit', cfg: () => QUEENS_GAMBIT, name: "Queen's Gambit", trunk: ['d2d4', 'd7d5', 'c2c4'], san: ['d4', 'd5', 'c4'] },
 ] as const;
