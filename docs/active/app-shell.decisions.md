@@ -19,3 +19,19 @@
 ## A1: minimal `Landing` (brand, `nav-start`, `cta-start`) with scoped `.landing .btn-primary` styles
 **Why:** The spec allows a minimal landing until A4; `.btn-primary` becomes global in A2, so the landing's button styles stay scoped to `.landing` until then. `App.css` still loads on the landing because `Root` imports `App` statically.
 **Date:** 2026-10-03
+
+## A2: `.drill-header .btn-primary` keeps a 1px accent border
+**Why:** The global `.btn-primary` has no border, but `.drill-header button` (higher specificity) gives its neighbour `drill-next` a 1px border; an accent-coloured 1px border keeps Restart the same height as Next line in that row.
+**Date:** 2026-10-03
+
+## A2: "Not the line" / "Illegal move" get a `drill-status-wrong` class
+**Why:** §4.2 colours that status `--danger`, but the only status classes were `drill-status-<status>`, and a wrong move leaves status `your-move`. The class is set on the same condition `statusText` uses.
+**Date:** 2026-10-03
+
+## A2: `section.study` stays on `--bg`; panels and cards are `--surface` / `--surface-2`
+**Why:** The board reads best against the darkest backdrop, and the header, tree panel, note card and buttons then stand out as surfaces. The A3 `.info-panel` cells will use `--surface`.
+**Date:** 2026-10-03
+
+## A2: the toolbar's `rgba` box-shadow is deleted, and buttons hover to `--hover`
+**Why:** §4.2 allows deleting it; on a dark surface the shadow was invisible anyway, and the `--border` outline already separates the buttons.
+**Date:** 2026-10-03

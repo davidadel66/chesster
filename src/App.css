@@ -1,12 +1,22 @@
-/* ---- Tokens ---- */
+/* ---- Tokens (always dark) ---- */
 
 :root {
-  --accent: #2563eb;
-  --accent-light: #93c5fd;
-  --border: #cbd5e1;
-  --text: #1f2937;
-  --muted: #64748b;
-  --success: #15803d;
+  color-scheme: dark;
+  --bg: #0b1120;
+  --surface: #111a2e;
+  --surface-2: #1a2540;
+  --hover: #22304f;
+  --border: #2c3a5a;
+  --text: #e2e8f0;
+  --muted: #94a3b8;
+  --accent: #3b82f6;
+  --accent-strong: #60a5fa;
+  --success: #4ade80;
+  --danger: #f87171;
+  --edge: #64748b;
+  --eval-white: #f8fafc;
+  --eval-black: #020617;
+  --on-accent: #ffffff;
   --board-size: min(calc(100vh - 140px), calc(100vw - 880px), 720px);
 }
 
@@ -20,12 +30,31 @@ body,
 body {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
-  background: #f8fafc;
+  background: var(--bg);
 }
 
 button {
+  color: inherit;
   font: inherit;
   cursor: pointer;
+}
+
+.btn-primary {
+  border: none;
+  border-radius: 6px;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+a.btn-primary {
+  display: inline-block;
+  padding: 6px 12px;
+  text-decoration: none;
+}
+
+.btn-large {
+  padding: 12px 20px;
+  font-size: 16px;
 }
 
 /* ---- Layout ---- */
@@ -41,8 +70,8 @@ button {
   align-items: center;
   gap: 24px;
   padding: 10px 20px;
-  border-bottom: 1px solid #e2e8f0;
-  background: #fff;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .app-title {
@@ -74,6 +103,7 @@ button {
   min-width: 0;
   min-height: 0;
   border-right: 1px solid var(--border);
+  background: var(--surface);
 }
 
 .tree-canvas {
@@ -90,7 +120,7 @@ button {
   padding: 20px;
   min-width: 0;
   overflow-y: auto;
-  background: #fff;
+  background: var(--bg);
 }
 
 .board-area {
@@ -120,7 +150,8 @@ button {
   height: var(--board-size);
   overflow: hidden;
   border-radius: 3px;
-  background: #334155;
+  background: var(--eval-black);
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 .eval-bar-white {
@@ -128,7 +159,7 @@ button {
   bottom: 0;
   left: 0;
   right: 0;
-  background: #f8fafc;
+  background: var(--eval-white);
   transition: height 200ms;
 }
 
@@ -144,12 +175,12 @@ button {
 
 .eval-text-bottom {
   bottom: 4px;
-  color: #334155;
+  color: var(--eval-black);
 }
 
 .eval-text-top {
   top: 4px;
-  color: #f8fafc;
+  color: var(--text);
 }
 
 /* ---- Move note ---- */
@@ -157,8 +188,8 @@ button {
 .move-note {
   margin: 12px 0;
   padding: 12px;
-  border-left: 4px solid var(--accent-light);
-  background: #f8fafc;
+  border-left: 4px solid var(--accent-strong);
+  background: var(--surface-2);
 }
 
 .move-note h3 {
@@ -180,8 +211,11 @@ button {
 .button-group button {
   padding: 6px 12px;
   border: 1px solid var(--border);
-  background: #fff;
-  color: #334155;
+  background: var(--surface-2);
+}
+
+.button-group button:hover {
+  background: var(--hover);
 }
 
 .button-group button + button {
@@ -199,10 +233,22 @@ button {
 .button-group button[aria-pressed='true'] {
   background: var(--accent);
   border-color: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
-/* ---- Tree canvas nodes ---- */
+/* ---- Tree canvas ---- */
+
+.react-flow {
+  --xy-background-color: var(--surface);
+  --xy-background-pattern-color: var(--border);
+  --xy-edge-stroke: var(--edge);
+  --xy-handle-background-color: var(--muted);
+  --xy-handle-border-color: var(--surface);
+  --xy-controls-button-background-color: var(--surface-2);
+  --xy-controls-button-background-color-hover: var(--hover);
+  --xy-controls-button-color: var(--text);
+  --xy-controls-button-border-color: var(--border);
+}
 
 .position-node {
   display: flex;
@@ -213,7 +259,8 @@ button {
   padding: 8px 0;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: #fff;
+  background: var(--surface-2);
+  color: var(--text);
   font-size: 13px;
   cursor: pointer;
 }
@@ -228,17 +275,17 @@ button {
 }
 
 .react-flow__node.is-selected {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--accent-strong);
   border-radius: 8px;
 }
 
 .react-flow__node.is-on-path {
-  outline: 2px solid var(--accent-light);
+  outline: 2px solid var(--accent);
   border-radius: 8px;
 }
 
 .react-flow__edge.is-on-path path {
-  stroke: var(--accent);
+  stroke: var(--accent-strong);
 }
 
 /* ---- Side panels ---- */
@@ -265,7 +312,12 @@ button {
   padding: 6px 12px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface-2);
+}
+
+.step-buttons button:hover:not(:disabled),
+.drill-header button:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 .line-moves {
@@ -284,12 +336,12 @@ button {
 }
 
 .line-moves li:hover {
-  background: #f1f5f9;
+  background: var(--hover);
 }
 
 .line-moves li[aria-current='step'] {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 /* ---- Practice ---- */
@@ -302,10 +354,12 @@ button {
   margin-bottom: 12px;
 }
 
-.drill-header .btn-primary {
+/* Outranks `.drill-header button`; the 1px accent border keeps it the height of its neighbour. */
+.drill-header .btn-primary,
+.drill-header .btn-primary:hover:not(:disabled) {
   border-color: var(--accent);
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   font-weight: 600;
 }
 
@@ -321,9 +375,13 @@ button {
   color: var(--success);
 }
 
+.drill-status-wrong {
+  color: var(--danger);
+}
+
 .drill-hint {
   margin: 10px 0 0;
-  color: var(--accent);
+  color: var(--accent-strong);
   font-weight: 600;
 }
 
@@ -335,7 +393,7 @@ button {
 
 .drill-line {
   margin: 0;
-  color: #475569;
+  color: var(--muted);
   line-height: 1.5;
 }
 
@@ -353,10 +411,10 @@ button {
   transform: translateY(-50%);
   min-width: 32px;
   padding: 2px 6px;
-  border: 1px solid var(--accent);
+  border: 1px solid var(--border);
   border-radius: 999px;
-  background: #fff;
-  color: var(--accent);
+  background: var(--surface);
+  color: var(--accent-strong);
   font-size: 12px;
   font-weight: 700;
   line-height: 1.4;
@@ -366,7 +424,7 @@ button {
 
 .node-toggle:hover {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 .canvas-toolbar {
@@ -378,19 +436,18 @@ button {
   padding: 5px 10px;
   border: 1px solid var(--border);
   border-radius: 6px;
-  background: #fff;
+  background: var(--surface-2);
   font-size: 0.9rem;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
 
 .canvas-toolbar button:hover {
-  background: #f1f5f9;
+  background: var(--hover);
 }
 
 /* ---- Brand and landing (minimal until the landing stage) ---- */
 
 .brand {
-  color: var(--accent);
+  color: var(--accent-strong);
   font-weight: 700;
   text-decoration: none;
 }
@@ -409,18 +466,4 @@ button {
 
 .landing-hero {
   padding: 48px 0;
-}
-
-.landing .btn-primary {
-  display: inline-block;
-  padding: 6px 12px;
-  border-radius: 6px;
-  background: var(--accent);
-  color: #fff;
-  text-decoration: none;
-}
-
-.landing .btn-large {
-  padding: 12px 20px;
-  font-size: 16px;
 }

@@ -20,6 +20,10 @@ interface PracticePanelProps {
   rng: Rng
 }
 
+/** The learner's last attempt was rejected ("Not the line" / "Illegal move"). */
+const isWrong = (drill: DrillState) =>
+  drill.status === 'your-move' && (drill.lastResult === 'wrong' || drill.lastResult === 'illegal')
+
 function statusText(drill: DrillState): string {
   if (drill.status === 'complete') return 'Line complete!'
   if (drill.status === 'opponent-to-move') return 'Opponent is thinking…'
@@ -99,7 +103,10 @@ export function PracticePanel({ drill, setDrill, rng }: PracticePanelProps) {
 
       <div className="info-column">
         <div className="drill-header">
-          <p data-testid="drill-status" className={`drill-status drill-status-${drill.status}`}>
+          <p
+            data-testid="drill-status"
+            className={`drill-status drill-status-${drill.status}${isWrong(drill) ? ' drill-status-wrong' : ''}`}
+          >
             {statusText(drill)}
           </p>
           <button type="button" data-testid="drill-restart" className="btn-primary" onClick={restart}>

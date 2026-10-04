@@ -314,7 +314,7 @@ export function materialDiff(fen: string): MaterialDiff
 - [x] **A1 Routing:**
   - A test-writer writes `route.test.ts`, migrates the e2e routes and adds test 17 (red).
   - The executor implements `route.ts`, `Root`, `main.tsx`, `brand-link`, and `index.html`. A minimal `Landing` (`landing`, `brand`, `cta-start`, `nav-start`) is enough until A4.
-- [ ] **A2 Dark theme:**
+- [x] **A2 Dark theme:**
   - A test-writer adds test 18 first.
   - The executor does tokens and all styles. Paste the §4.2 grep output, and read a screenshot.
 - [ ] **A3 Two-column layout:** a test-writer updates tests 9 and 11 and adds tests 19 and 20 first. The executor does the `.info-panel` restructure, the sizes and the auto-scroll.

@@ -71,6 +71,7 @@ function TreeCanvasInner({
     <div className="tree-canvas">
       <TreeActionsContext.Provider value={actions}>
         <ReactFlow
+          colorMode="dark"
           nodes={nodes}
           edges={edges}
           nodeTypes={nodeTypes}

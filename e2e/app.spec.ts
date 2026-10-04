@@ -938,3 +938,114 @@ test('navigation: cta-start opens #/italian, back returns to the landing, brand-
   await page.getByTestId('brand-link').click();
   await expect(page.getByTestId('landing')).toBeVisible();
 });
+
+
+// ---------------------------------------------------------------------------------------------
+// app-shell dark theme (docs/active/app-shell.spec.md §4.2, §5.2 test 18)
+// Test 18 is split in two so stage A2 can gate on the study half; the landing half needs the
+// feature cards from stage A4.
+// ---------------------------------------------------------------------------------------------
+
+type Rgba = { r: number; g: number; b: number; a: number };
+
+/** Parses a computed CSS colour: `rgb(…)` / `rgba(…)`, comma or space syntax. Throws on anything else. */
+function parseRgba(css: string): Rgba {
+  const m = /^rgba?\(([^)]*)\)$/i.exec(css.trim());
+  if (!m) throw new Error(`unsupported computed colour: "${css}"`);
+  const parts = m[1].split(/[\s,/]+/).filter(Boolean);
+  if (parts.length !== 3 && parts.length !== 4) throw new Error(`unsupported computed colour: "${css}"`);
+  const num = (p: string, scale: number): number => (p.endsWith('%') ? (parseFloat(p) / 100) * scale : parseFloat(p));
+  const [r, g, b] = parts.slice(0, 3).map((p) => num(p, 255));
+  const a = parts.length === 4 ? num(parts[3], 1) : 1;
+  if ([r, g, b, a].some(Number.isNaN)) throw new Error(`unparseable computed colour: "${css}"`);
+  return { r, g, b, a };
+}
+
+/** WCAG 2.x relative luminance of the colour's RGB channels (0 = black, 1 = white). */
+function relativeLuminance({ r, g, b }: Rgba): number {
+  const lin = (c: number): number => {
+    const s = c / 255;
+    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+}
+
+type ColourCheck =
+  | { label: string; locator: Locator; background: { maxLuminance: number } }
+  | { label: string; locator: Locator; text: { minLuminance: number } };
+
+/** Every check that fails, as a readable line; `[]` when all pass. Backgrounds must also be opaque (alpha 1). */
+async function colourViolations(checks: ColourCheck[]): Promise<string[]> {
+  const out: string[] = [];
+  for (const c of checks) {
+    const prop = 'background' in c ? 'background-color' : 'color';
+    const css = await c.locator.evaluate((el, p) => {
+      // tsconfig.tools.json has no DOM lib: reach the browser's getComputedStyle through globalThis.
+      const g = globalThis as unknown as { getComputedStyle(e: unknown): { getPropertyValue(name: string): string } };
+      return g.getComputedStyle(el).getPropertyValue(p);
+    }, prop);
+    const rgba = parseRgba(css);
+    const lum = relativeLuminance(rgba);
+    if ('background' in c) {
+      if (rgba.a !== 1) out.push(`${c.label} background ${css}: alpha ${rgba.a}, want 1`);
+      if (!(lum < c.background.maxLuminance)) {
+        out.push(`${c.label} background ${css}: luminance ${lum.toFixed(3)}, want < ${c.background.maxLuminance}`);
+      }
+    } else if (!(lum > c.text.minLuminance)) {
+      out.push(`${c.label} color ${css}: luminance ${lum.toFixed(3)}, want > ${c.text.minLuminance}`);
+    }
+  }
+  return out;
+}
+
+async function expectColours(checks: ColourCheck[]): Promise<void> {
+  for (const c of checks) await expect(c.locator, `${c.label} is visible`).toBeVisible();
+  // Polled so a short CSS colour transition can settle; the failure message lists every offender.
+  await expect.poll(() => colourViolations(checks), { message: 'dark-theme colour checks (§4.2)' }).toEqual([]);
+}
+
+test('dark theme: landing — opaque near-black body and feature cards', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByTestId('landing')).toBeVisible();
+
+  await expectColours([
+    { label: 'body', locator: page.locator('body'), background: { maxLuminance: 0.05 } },
+    { label: 'first feature card', locator: page.getByTestId('feature').first(), background: { maxLuminance: 0.1 } },
+  ]);
+});
+
+test('dark theme: study — dark opaque surfaces, light text, React Flow in dark mode', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const id = band.nodes.root.children[0];
+  const moves = lineMoves(TREE, band, id);
+  await page.goto('/#/italian');
+
+  // Select a node so the move note and step row are showing.
+  await treeNode(page, id).click();
+  const items = page.getByTestId('line-move');
+  await expect(items).toHaveCount(moves.length);
+  await expect(items.last()).toHaveAttribute('aria-current', 'step');
+  // One step back so step-next is enabled: its colour is then the ordinary button text colour.
+  await page.getByTestId('step-prev').click();
+  await expect(page.getByTestId('step-next')).toBeEnabled();
+
+  const flow = page.locator('.react-flow');
+  // Soft, so a failure here still lets the colour checks below report.
+  await expect.soft(flow, '.react-flow has class dark (colorMode="dark")').toHaveClass(/(^|\s)dark(\s|$)/);
+
+  await expectColours([
+    // Backgrounds: alpha 1 and luminance < 0.1.
+    { label: 'body', locator: page.locator('body'), background: { maxLuminance: 0.1 } },
+    { label: '.app-header', locator: page.locator('.app-header'), background: { maxLuminance: 0.1 } },
+    { label: '.tree-panel', locator: page.locator('.tree-panel'), background: { maxLuminance: 0.1 } },
+    { label: '.react-flow', locator: flow, background: { maxLuminance: 0.1 } },
+    { label: 'first tree-node', locator: page.getByTestId('tree-node').first(), background: { maxLuminance: 0.1 } },
+    { label: '.move-note', locator: page.locator('.move-note'), background: { maxLuminance: 0.1 } },
+    { label: 'step-next button', locator: page.getByTestId('step-next'), background: { maxLuminance: 0.1 } },
+    // Text: luminance > 0.5.
+    { label: 'body', locator: page.locator('body'), text: { minLuminance: 0.5 } },
+    { label: 'h1', locator: page.locator('h1'), text: { minLuminance: 0.5 } },
+    { label: 'move-note-text', locator: noteText(page), text: { minLuminance: 0.5 } },
+    { label: 'step-next button', locator: page.getByTestId('step-next'), text: { minLuminance: 0.5 } },
+  ]);
+});
