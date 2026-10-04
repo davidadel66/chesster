@@ -335,7 +335,7 @@ await expect(page.getByTestId('gallery-stage')).toBeVisible();
 The gallery shows whatever openings are `AVAILABLE` with stats, so it can be built now with the Italian alone. It grows as multi-opening O3/O4 land.
 
 - [x] **G1 Pure logic (TDD):** `pieceTracking`, `timeline`, `branchLayout` + tests.
-- [ ] **G2 Gallery UI:**
+- [x] **G2 Gallery UI:**
   - A test-writer writes `e2e/gallery.spec.ts` (G1–G8) first, verifying the clock recipe on G1.
   - Then the UI: `AnimatedBoard`, `GalleryStage`, `GalleryStats`, `Gallery`, the lazy route, the BandSwitcher prop, the stats shim, the 24a mapping and the styles.
   - Gates: `npm test`, lint, build (the gallery chunk is separate), colour grep, `npm run e2e`. G3's second-opening parts are red until more openings are AVAILABLE; report them.

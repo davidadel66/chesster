@@ -1,8 +1,7 @@
 import type { BandId } from '../openings'
-import type { BandTree } from '../tree/types'
 
 interface BandSwitcherProps {
-  bands: BandTree[]
+  bands: { bandId: BandId; label: string }[] // the study app passes its BandTrees, the gallery BANDS
   active: BandId
   onChange: (bandId: BandId) => void
 }

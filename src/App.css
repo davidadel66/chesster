@@ -17,6 +17,7 @@
   --eval-white: #f8fafc;
   --eval-black: #020617;
   --on-accent: #ffffff;
+  --board-shadow: rgba(0, 0, 0, 0.55);
   --header-h: 56px;
   --note-h: 100px;
   --side-w: 260px;
@@ -588,7 +589,7 @@ a.btn-primary {
   margin-left: 8px;
 }
 
-/* Not-found and the #/openings placeholder: brand bar, then a short centered column. */
+/* Not-found: brand bar, then a short centered column. */
 .simple-page {
   display: flex;
   flex-direction: column;
@@ -615,30 +616,6 @@ a.btn-primary {
 .simple-page-body p {
   margin: 0 0 24px;
   color: var(--muted);
-}
-
-.opening-links {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.opening-links a {
-  display: block;
-  padding: 12px 16px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.opening-links a:hover {
-  background: var(--hover);
 }
 
 .landing {
@@ -739,4 +716,313 @@ a.btn-primary {
   color: var(--muted);
   font-size: 12px;
   text-align: center;
+}
+
+/* ---- Openings gallery ---- */
+
+.gallery {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.gallery-label {
+  font-size: 1.35rem;
+  font-weight: 700;
+}
+
+.g-dots {
+  display: flex;
+  gap: 6px;
+}
+
+.g-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--border);
+}
+
+.g-dot.is-active {
+  background: var(--accent-strong);
+}
+
+.g-nav {
+  display: flex;
+  gap: 6px;
+}
+
+.g-nav button {
+  width: 36px;
+  height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 16px;
+}
+
+.g-nav button:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.g-nav button:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.gallery-body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 380px;
+  height: calc(100vh - var(--header-h));
+}
+
+.gallery-empty {
+  padding: 32px;
+  color: var(--muted);
+}
+
+.gallery-empty a {
+  color: var(--accent-strong);
+}
+
+/* One opening × band; remounted on every switch, so it only animates in. */
+.g-stage {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  animation: g-enter 400ms ease-out both;
+}
+
+@keyframes g-enter {
+  from {
+    opacity: 0;
+    transform: translateX(4%);
+  }
+}
+
+/* Positioned and transformed inline: tilted while the trunk plays, then flattened onto the root node. */
+.g-board3d {
+  position: absolute;
+  width: 440px;
+  height: 440px;
+  transform-origin: center;
+  box-shadow: 0 40px 70px var(--board-shadow);
+}
+
+.g-board3d--flat {
+  box-shadow: 0 6px 16px var(--board-shadow);
+}
+
+.animated-board {
+  position: relative;
+}
+
+.ab-squares {
+  display: grid;
+}
+
+.ab-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.g-edges {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+/* pathLength=1, so a dash of 1 is the whole curve; 600ms = DRAW_MS, delays are inline. */
+.g-edge {
+  fill: none;
+  stroke: var(--edge);
+  stroke-dasharray: 1;
+  animation: g-draw 600ms ease-out both;
+}
+
+.g-edge--top {
+  stroke: var(--accent-strong);
+}
+
+@keyframes g-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.g-node,
+.g-pill {
+  position: absolute;
+  box-sizing: border-box;
+  color: var(--text);
+  animation: g-pop 300ms ease-out both;
+}
+
+@keyframes g-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.85);
+  }
+}
+
+/* The root's board is the flattened g-board3d; the node itself is only the label row beneath it. */
+.g-node--root {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.g-root-label {
+  height: calc(24px * var(--s));
+  line-height: calc(24px * var(--s));
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Matches PositionNode; row heights follow the layout scale (8 pad, 22 label, board, 20 reply). */
+.g-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding-top: calc(8px * var(--s));
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+  font-size: 13px;
+}
+
+.g-card-label,
+.g-card-reply {
+  white-space: nowrap;
+}
+
+.g-card-label {
+  height: calc(22px * var(--s));
+  line-height: calc(22px * var(--s));
+  font-weight: 600;
+}
+
+.g-card-reply {
+  height: calc(20px * var(--s));
+  line-height: calc(20px * var(--s));
+  color: var(--success);
+}
+
+.g-pill {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--surface);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.g-reduced,
+.g-reduced * {
+  animation: none !important;
+  transition: none !important;
+}
+
+.g-stats {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  box-sizing: border-box;
+  padding: 24px 32px 24px 8px;
+  overflow-y: auto;
+}
+
+.g-eco {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.g-stats h1 {
+  margin: 0;
+  font-size: 44px;
+  line-height: 1.1;
+}
+
+.g-trunk {
+  margin: 0;
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+
+.g-blurb {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.g-wdl-bar {
+  display: flex;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 5px;
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.g-wdl-bar span {
+  flex-basis: 0;
+}
+
+.g-wdl-white {
+  background: var(--eval-white);
+}
+
+.g-wdl-draw {
+  background: var(--muted);
+}
+
+.g-wdl-black {
+  background: var(--eval-black);
+}
+
+.g-wdl-text {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.g-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.g-cell {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.g-value {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.g-caption {
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.g-stats .btn-primary {
+  align-self: flex-start;
 }

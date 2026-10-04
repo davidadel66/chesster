@@ -1,13 +1,15 @@
-import { Suspense, use } from 'react'
+import { Suspense, lazy, use } from 'react'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Landing } from './components/Landing'
 import { NotFound } from './components/NotFound'
-import { OpeningsPlaceholder } from './components/OpeningsPlaceholder'
 import { OpeningDataContext, loadOpening } from './data/registry'
 import { AVAILABLE } from './openings'
 import type { OpeningId } from './openings'
 import { useRoute } from './route'
+
+// Its own chunk: the landing and the study app never load the gallery.
+const Gallery = lazy(() => import('./gallery/Gallery'))
 
 const isAvailable = (id: string): id is OpeningId => (AVAILABLE as string[]).includes(id)
 
@@ -21,16 +23,23 @@ function LearnRoute({ id }: { id: OpeningId }) {
   )
 }
 
-/** Hash routing: `#/learn/<id>` (or `#/italian`) is the study app, `#/openings` the list, else the landing. */
+const loading = <div data-testid="loading">Loading…</div>
+
+/** Hash routing: `#/learn/<id>` (or `#/italian`) is the study app, `#/openings` the gallery, else the landing. */
 export function Root() {
   const route = useRoute()
-  if (route.name === 'openings') return <OpeningsPlaceholder />
+  if (route.name === 'openings')
+    return (
+      <Suspense fallback={loading}>
+        <Gallery />
+      </Suspense>
+    )
   if (route.name === 'landing') return <Landing />
   const id = route.openingId
   if (!isAvailable(id)) return <NotFound />
   return (
     <ErrorBoundary key={id}>
-      <Suspense fallback={<div data-testid="loading">Loading…</div>}>
+      <Suspense fallback={loading}>
         <LearnRoute key={id} id={id} />
       </Suspense>
     </ErrorBoundary>

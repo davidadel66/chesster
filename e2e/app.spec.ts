@@ -1878,11 +1878,11 @@ test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings
     await expect(page.getByTestId('tree-node'), `#/learn/${id}`).toHaveCount(0);
   }
 
-  // NotFound's Openings link goes to the placeholder.
+  // NotFound's Openings link goes to the gallery (openings-gallery §5: openings-placeholder → gallery).
   await page.goto('/#/learn/nope');
   await page.getByTestId('not-found').getByRole('link', { name: 'Openings', exact: true }).click();
   await expect.poll(() => hashOf(page)).toBe('#/openings');
-  await expect(page.getByTestId('openings-placeholder')).toBeVisible();
+  await expect(page.getByTestId('gallery')).toBeVisible();
 
   // #/learn/italian is the study app; its header carries nav-openings.
   await page.goto('/#/learn/italian');
@@ -1892,26 +1892,32 @@ test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings
   await expect(nav).toHaveText('Openings');
   await expect(nav).toHaveAttribute('href', '#/openings');
 
-  // nav-openings → the placeholder, with exactly one link per AVAILABLE id, in AVAILABLE order.
+  // nav-openings → the gallery (openings-gallery §5), whose data-count is the number of AVAILABLE ids
+  // with stats; ArrowRight walks them in OPENINGS order, each with a gallery-cta to its study route.
   await nav.click();
   await expect.poll(() => hashOf(page)).toBe('#/openings');
-  const placeholder = page.getByTestId('openings-placeholder');
-  await expect(placeholder).toBeVisible();
-  const links = page.locator('[data-testid^="opening-link-"]');
-  await expect(links).toHaveCount(AVAILABLE.length);
+  const gallery = page.getByTestId('gallery');
+  await expect(gallery).toBeVisible();
+  const stats = JSON.parse(
+    readFileSync(new URL('../src/data/openings.stats.json', import.meta.url), 'utf8'),
+  ) as { openings: Record<string, unknown> };
+  const listed = OPENINGS.filter((o) => AVAILABLE.includes(o.id) && stats.openings[o.id] !== undefined);
   expect(AVAILABLE.length, 'AVAILABLE is non-empty').toBeGreaterThan(0);
-  for (const id of AVAILABLE) {
-    const link = page.getByTestId(`opening-link-${id}`);
-    await expect(link, id).toHaveCount(1);
-    await expect(link, id).toHaveAttribute('href', `#/learn/${id}`);
-    await expect(link, id).toHaveText(OPENINGS.find((o) => o.id === id)!.name);
+  expect(listed.length, 'some AVAILABLE ids have stats').toBeGreaterThan(0);
+  await expect(gallery).toHaveAttribute('data-count', String(listed.length));
+  for (const [i, o] of listed.entries()) {
+    if (i > 0) await page.keyboard.press('ArrowRight');
+    await expect(gallery, o.id).toHaveAttribute('data-index', String(i));
+    await expect(page.getByTestId('gallery-title'), o.id).toHaveText(o.name);
+    await expect(page.getByTestId('gallery-cta'), o.id).toHaveAttribute('href', `#/learn/${o.id}`);
   }
   await expect(page.getByTestId('brand-link')).toBeVisible();
 
-  // A placeholder link opens that opening.
-  await page.getByTestId('opening-link-italian').click();
-  await expect.poll(() => hashOf(page)).toBe('#/learn/italian');
-  await expect(page.locator('h1')).toHaveText('Italian Game');
+  // gallery-cta of the opening reached with ArrowRight opens that opening.
+  const target = listed[listed.length - 1];
+  await page.getByTestId('gallery-cta').click();
+  await expect.poll(() => hashOf(page)).toBe(`#/learn/${target.id}`);
+  await expect(page.locator('h1')).toHaveText(target.name);
 });
 
 test('24b another opening: #/learn/ruy-lopez renders Ruy Lopez with its trunk and tree; opening-link-queens-gambit opens Queen\'s Gambit', async ({ page }) => {
@@ -1926,9 +1932,19 @@ test('24b another opening: #/learn/ruy-lopez renders Ruy Lopez with its trunk an
   expect(ruy.openingId).toBe('ruy-lopez');
   await expectRendered(page, rootAndChildren(defaultBandOf(ruy)));
 
-  // Via the placeholder: opening-link-queens-gambit → Queen's Gambit.
+  // Via the gallery (openings-gallery §5): ArrowRight until the title is Queen's Gambit, then its gallery-cta.
   await page.goto('/#/openings');
-  await page.getByTestId('opening-link-queens-gambit').click();
+  const gallery = page.getByTestId('gallery');
+  await expect(gallery).toBeVisible();
+  const count = Number(await gallery.getAttribute('data-count'));
+  const title = page.getByTestId('gallery-title');
+  for (let i = 0; (await title.textContent()) !== "Queen's Gambit"; i++) {
+    expect(i + 1, "Queen's Gambit is in the gallery").toBeLessThan(count);
+    await page.keyboard.press('ArrowRight');
+    await expect(gallery).toHaveAttribute('data-index', String(i + 1));
+  }
+  await expect(title).toHaveText("Queen's Gambit");
+  await page.getByTestId('gallery-cta').click();
   await expect.poll(() => hashOf(page)).toBe('#/learn/queens-gambit');
   await expect(page.locator('h1')).toHaveText("Queen's Gambit");
   await expect(page.getByText('1.d4 d5 2.c4').first()).toBeVisible();

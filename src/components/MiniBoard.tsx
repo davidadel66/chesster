@@ -1,8 +1,9 @@
 import { memo } from 'react'
 import { defaultPieces } from 'react-chessboard'
 
-const LIGHT = '#f0d9b5'
-const DARK = '#b58863'
+/** The app's wood square colours (also the gallery's AnimatedBoard). */
+export const LIGHT = '#f0d9b5'
+export const DARK = '#b58863'
 
 /** Static board from the FEN's board field only (no chess.js); White at the bottom. */
 export const MiniBoard = memo(function MiniBoard({ fen, size }: { fen: string; size: number }) {

@@ -23,3 +23,27 @@
 ## G1: edge paths round coordinates to 2 decimals; `flattenAt` is `INTRO_MS + n·(MOVE_MS + MOVE_GAP_MS)`
 **Why:** Rounding keeps the SVG `d` strings short (well inside the tests' ±0.5). The `flattenAt` form equals §4.3's `moveStarts[last] + MOVE_MS + MOVE_GAP_MS` for any trunk and stays defined for an empty one.
 **Date:** 2026-10-04
+
+## G2: edges use `pathLength={1}`, so `stroke-dasharray: 1` is the whole curve
+**Why:** §4.6 wants `stroke-dasharray = length`; normalising the length to 1 gets the same draw-on effect with no `getTotalLength()` measurement, and one CSS keyframe (offset 1 → 0) serves every edge.
+**Date:** 2026-10-04
+
+## G2: pills appear as their edge ends, like level-1 cards (delay = parent index × STAGGER_MS + DRAW_MS)
+**Why:** §4.6 gives pills "the same enter animation and its parent's stagger"; the level-2 edges start at that stagger and draw over DRAW_MS, so a pill popping in before its edge reaches it would look wrong. The longest delay plus the 300ms pop is 1380ms, inside BRANCH_MS + G8's 1500ms wait.
+**Date:** 2026-10-04
+
+## G2: text stays at its spec size (13px cards, 12px pills); row heights and padding scale with the layout (`--s`)
+**Why:** At 1440×900 a five-branch tree scales to ~0.8, and scaling the text too would put pills under 10px. The box sizes still follow the layout exactly (G8 checks them), and the labels fit with room to spare.
+**Date:** 2026-10-04
+
+## G2: `.g-reduced` turns animations and transitions off with `!important`
+**Why:** The board and piece transitions and the stagger delays are inline styles (driven by the timeline constants), and only `!important` beats inline styles.
+**Date:** 2026-10-04
+
+## G2: the wheel lock compares `event.timeStamp` instead of setting a timer
+**Why:** No timer to clean up on unmount, and nothing that the e2e fake clock could freeze.
+**Date:** 2026-10-04
+
+## G2: the gallery's top bar reuses `.app-header` / `.app-title`; the root node is a transparent label row
+**Why:** It's the same 56px bar as the study app, so the brand and switchers line up across routes. The root's board is the flattened `g-board3d`, so a card background on the root node would only frame it twice.
+**Date:** 2026-10-04
