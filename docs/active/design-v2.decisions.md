@@ -119,3 +119,43 @@
 ## V3: "Review this line" focuses the leaf and its parent
 **Why:** §8.12 selects the leaf with its ancestors expanded. Focusing the leaf alone would show it without the move that led to it.
 **Date:** 2026-10-04
+
+## V4: tweens use absolute times and run in insertion order every frame
+**Why:** Per §8.18, `play()` queues every tween at `playStart + its stageTimeline offset` and none of them chain. A single frame after any clock jump then shows the exact state. Running them in insertion order means a later move of the same piece wins when one frame finishes several at once. The wrapper's `data-phase`/`data-played` timers come from the same `stageTimeline`, and `data-played` counts a move when it starts.
+**Date:** 2026-10-04
+
+## V4: shadows use `PCFShadowMap` with a 2048 map and `shadow.radius = 3`
+**Why:** r186 removed `PCFSoftShadowMap`. Unlike PCFSoft, `PCFShadowMap` honours `radius`, so 3 gives the soft contact edge the design's renders show. The radius was picked by eye.
+**Date:** 2026-10-04
+
+## V4: WebGL2 is probed once, at mount, and the probe's context is released
+**Why:** three r186 needs WebGL2. Probing in a `useState` initializer chooses the 2D fallback before the first render, with no setState in an effect (oxlint's `set-state-in-effect`). It also never creates a renderer that would have to be torn down. The fallback shows the overlays, a 320px `MiniBoard` of the trunk's end and the visible reply list, but no "Move your cursor" hint.
+**Date:** 2026-10-04
+
+## V4: the stage owns and disposes everything it creates
+**Why:** `own()` records each mesh's geometry and material; the board and card `CanvasTexture`s are tracked too. `PieceKit` caches piece geometries per type and frees them with its two materials. `dispose()` follows the §8.18 order: rAF and tweens, observers and listeners, resources, `shadow.dispose()`, then `renderer.dispose()`, `forceContextLoss()` and removing the canvas. It is idempotent for StrictMode. In e2e, 20 opening switches leave one canvas and no context warning.
+**Date:** 2026-10-04
+
+## V4: the render loop sleeps while offscreen, hidden or under reduced motion
+**Why:** An IntersectionObserver and `visibilitychange` stop the rAF loop, and `wake()` restarts it. Reduced motion finishes every tween at once and renders on demand, after cards arrive and on resize. That gives a still camera, with no sway, bob or parallax. The "Move your cursor" hint is hidden there as well.
+**Date:** 2026-10-04
+
+## V4: the trunk replays through chess.js in the stage
+**Why:** Captures (including en passant) and castling's rook come from chess.js `Move` flags rather than the design's hand-rolled square map. Branch destinations and the after-reply card boards come from replaying the stats SAN on the trunk's end.
+**Date:** 2026-10-04
+
+## V4: card text uses `"Inter Variable"` after `document.fonts.load`, and cards without a reply skip the "→" line
+**Why:** §8.10. Stats branches can have `reply: null`, and the design has no copy for that case. Piece images are the cburnett SVGs serialized at 90×90 by a small local serializer. A piece that fails to load is just not drawn.
+**Date:** 2026-10-04
+
+## V4: the gallery dots are buttons (`gallery-dot`, `aria-current`) and inactive ones use `--edge`
+**Why:** They're clickable in the design. `--edge` keeps the 3:1 contrast that `#d6cfc3` (`--dot-inactive`, kept as a named token) misses. A 6px padded hit area keeps the dot itself 6px.
+**Date:** 2026-10-04
+
+## V4: the W/D/L segments are sized by width % (transition 400ms), and the CTA text is one template string
+**Why:** Width (not flex-grow) animates between openings, as inventory §1.10 says. A single string can't lose the spaces around `{name}`, which is the design's "Study theItalian Game→" bug.
+**Date:** 2026-10-04
+
+## V4: the gallery chunk is 605 kB (155 kB gzip) with three; the main chunk is unchanged at 545 kB
+**Why:** three is imported only under `src/gallery/stage/`, which is reached only through the lazy `Gallery` import. The e2e test G11 checks that the study and landing never request it.
+**Date:** 2026-10-04

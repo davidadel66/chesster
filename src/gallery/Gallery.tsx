@@ -3,8 +3,8 @@ import { BandSwitcher } from '../components/BandSwitcher'
 import stats from '../data/openings.stats.json'
 import { AVAILABLE, BANDS, DEFAULT_BAND, OPENINGS } from '../openings'
 import type { BandId } from '../openings'
-import { GalleryStage } from './GalleryStage'
 import { GalleryStats } from './GalleryStats'
+import { GalleryStage3D } from './stage/GalleryStage3D'
 
 /** Openings the gallery can show: AVAILABLE and with stats, in OPENINGS order. */
 const LIST = OPENINGS.filter((o) => AVAILABLE.includes(o.id) && stats.openings[o.id] !== undefined)
@@ -67,9 +67,17 @@ export default function Gallery() {
         </div>
         <BandSwitcher bands={BAND_OPTIONS} active={band} onChange={setBand} />
         <div className="header-end">
-          <div className="g-dots" aria-hidden="true">
+          <div className="g-dots" role="group" aria-label="Openings">
             {LIST.map((o, i) => (
-              <span key={o.id} className={i === index ? 'g-dot is-active' : 'g-dot'} />
+              <button
+                key={o.id}
+                type="button"
+                className="g-dot"
+                data-testid="gallery-dot"
+                aria-label={o.name}
+                aria-current={i === index ? 'true' : undefined}
+                onClick={() => setIndex(i)}
+              />
             ))}
           </div>
           <div className="g-nav">
@@ -96,7 +104,7 @@ export default function Gallery() {
       </header>
       {config && bandStats ? (
         <div className="gallery-body">
-          <GalleryStage key={`${config.id}:${band}`} config={config} band={band} stats={bandStats} />
+          <GalleryStage3D key={`${config.id}:${band}`} config={config} band={band} stats={bandStats} />
           <GalleryStats config={config} stats={bandStats} index={index} count={count} />
         </div>
       ) : (

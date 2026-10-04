@@ -1443,7 +1443,7 @@ button:disabled {
   text-align: center;
 }
 
-/* ---- Openings gallery ---- */
+/* ---- Openings gallery (design-v2 §4.4, inventory §3) ---- */
 
 .gallery {
   display: flex;
@@ -1475,19 +1475,23 @@ button:disabled {
   gap: 7px;
 }
 
+/* Clickable: a 6px dot inside a padded hit area. */
 .g-dot {
   width: 6px;
   height: 6px;
+  box-sizing: content-box;
+  padding: 6px 0;
+  border: none;
   border-radius: 3px;
-  background: var(--edge);
+  background: var(--edge) content-box;
   transition:
     width 250ms,
     background-color 250ms;
 }
 
-.g-dot.is-active {
+.g-dot[aria-current='true'] {
   width: 20px;
-  background: var(--accent);
+  background-color: var(--accent);
 }
 
 .g-nav {
@@ -1514,8 +1518,9 @@ button:disabled {
 
 .gallery-body {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 380px;
-  height: calc(100vh - var(--header-h));
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
 }
 
 .gallery-empty {
@@ -1523,34 +1528,84 @@ button:disabled {
   color: var(--muted);
 }
 
-/* One opening × band; remounted on every switch, so it only animates in. */
+/* The stage: a transparent WebGL canvas over a warm radial backdrop. */
 .g-stage {
   position: relative;
   min-width: 0;
   overflow: hidden;
-  animation: g-enter 400ms ease-out both;
+  border-right: 1px solid var(--border);
+  background: radial-gradient(120% 90% at 50% 70%, var(--bg) 0%, var(--surface-2) 60%, var(--hover) 100%);
 }
 
-@keyframes g-enter {
-  from {
-    opacity: 0;
-    transform: translateX(4%);
-  }
-}
-
-/* Positioned and transformed inline: tilted while the trunk plays, then flattened onto the root node. */
-.g-board3d {
+.g-canvas {
   position: absolute;
-  width: 440px;
-  height: 440px;
-  transform-origin: center;
-  box-shadow: 0 40px 70px var(--board-shadow);
+  inset: 0;
 }
 
-.g-board3d--flat {
-  box-shadow: 0 6px 16px var(--board-shadow);
+.g-overlay {
+  position: absolute;
+  left: 28px;
+  pointer-events: none;
 }
 
+.g-overlay-top {
+  top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.g-overlay-trunk {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.g-overlay-hint {
+  bottom: 22px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+/* No WebGL: the trunk's end position and the replies, in 2D. */
+.g-fallback {
+  position: absolute;
+  inset: 96px 0 auto;
+  display: flex;
+  justify-content: center;
+}
+
+.g-fallback .mini-board {
+  overflow: hidden;
+  border-radius: 4px;
+  box-shadow: var(--shadow-board);
+}
+
+.g-replies {
+  position: absolute;
+  top: 440px;
+  left: 50%;
+  margin: 0;
+  padding: 0;
+  transform: translateX(-50%);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.8;
+  list-style: none;
+  text-align: center;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Kept for the landing (V5): a board whose pieces glide between frames. */
 .animated-board {
   position: relative;
 }
@@ -1581,119 +1636,21 @@ button:disabled {
   }
 }
 
-.g-edges {
-  position: absolute;
-  top: 0;
-  left: 0;
-  pointer-events: none;
-}
-
-/* pathLength=1, so a dash of 1 is the whole curve; 600ms = DRAW_MS, delays are inline. */
-.g-edge {
-  fill: none;
-  stroke: var(--edge);
-  stroke-dasharray: 1;
-  animation: g-draw 600ms ease-out both;
-}
-
-.g-edge--top {
-  stroke: var(--accent);
-}
-
-@keyframes g-draw {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
-  }
-}
-
-.g-node,
-.g-pill {
-  position: absolute;
-  box-sizing: border-box;
-  color: var(--text);
-  animation: g-pop 300ms ease-out both;
-}
-
-@keyframes g-pop {
-  from {
-    opacity: 0;
-    transform: scale(0.85);
-  }
-}
-
-/* The root's board is the flattened g-board3d; the node itself is only the label row beneath it. */
-.g-node--root {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-}
-
-.g-root-label {
-  height: calc(24px * var(--s));
-  line-height: calc(24px * var(--s));
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-/* Matches PositionNode; row heights follow the layout scale (8 pad, 22 label, board, 20 reply). */
-.g-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding-top: calc(8px * var(--s));
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: var(--shadow-node);
-  font-size: 13px;
-}
-
-.g-card-label,
-.g-card-reply {
-  white-space: nowrap;
-}
-
-.g-card-label {
-  height: calc(22px * var(--s));
-  line-height: calc(22px * var(--s));
-  font-weight: 600;
-}
-
-.g-card-reply {
-  height: calc(20px * var(--s));
-  line-height: calc(20px * var(--s));
-  color: var(--success);
-}
-
-.g-pill {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: 13px;
-  background: var(--surface);
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.g-reduced,
-.g-reduced * {
-  animation: none !important;
-  transition: none !important;
-}
-
+/* The stats column (inventory §3.3). */
 .g-stats {
   display: flex;
   flex-direction: column;
-  justify-content: safe center; /* a short window scrolls instead of clipping the top */
-  gap: 16px;
+  gap: 24px;
   box-sizing: border-box;
-  padding: 24px 32px 24px 8px;
+  min-width: 0;
+  padding: 56px 48px 40px;
   overflow-y: auto;
+}
+
+.g-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 .g-eco {
@@ -1705,7 +1662,7 @@ button:disabled {
 
 .g-stats h1 {
   margin: 0;
-  font-size: 56px;
+  font-size: 64px;
   line-height: 1;
   letter-spacing: -0.02em;
 }
@@ -1718,22 +1675,30 @@ button:disabled {
 }
 
 .g-blurb {
-  margin: 0;
+  margin: 4px 0 0;
   color: var(--muted);
   font-size: 15px;
   line-height: 1.55;
+  text-wrap: pretty;
+}
+
+.g-wdl {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .g-wdl-bar {
   display: flex;
   height: 10px;
   overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
   border-radius: 5px;
-  box-shadow: 0 0 0 1px var(--border);
 }
 
 .g-wdl-bar span {
-  flex-basis: 0;
+  transition: width 400ms var(--ease-out);
 }
 
 .g-wdl-white {
@@ -1749,10 +1714,12 @@ button:disabled {
 }
 
 .g-wdl-text {
-  margin-top: 8px;
+  display: flex;
+  justify-content: space-between;
   color: var(--muted);
   font-size: 12.5px;
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .g-grid {
@@ -1762,6 +1729,9 @@ button:disabled {
 }
 
 .g-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1774,12 +1744,13 @@ button:disabled {
 }
 
 .g-caption {
-  margin-top: 4px;
   color: var(--muted);
   font-size: 13px;
   line-height: 1.35;
 }
 
-.g-stats .btn-primary {
-  align-self: flex-start;
+.btn-primary.g-cta {
+  display: block;
+  margin-top: auto;
+  padding: 14px 20px;
 }

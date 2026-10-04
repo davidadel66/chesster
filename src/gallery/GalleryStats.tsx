@@ -16,30 +16,30 @@ export function GalleryStats({ config, stats, index, count }: GalleryStatsProps)
   const cells = [
     { id: 'gallery-reach', value: formatPercent(stats.reach), caption: 'of games at this level' },
     { id: 'gallery-lines', value: String(stats.lines), caption: 'lines to learn' },
-    {
-      id: 'gallery-punish',
-      value: stats.punishRate > 0 ? `1 in ${Math.round(1 / stats.punishRate)}` : '—',
-      caption: 'opponent replies you can punish',
-    },
-    { id: 'gallery-eval', value: formatEval(stats.evalAtRoot), caption: 'engine eval after the opening' },
+    { id: 'gallery-punish', value: String(stats.punishable), caption: 'opponent replies you can punish' },
+    { id: 'gallery-eval', value: formatEval(stats.evalAtRoot), caption: 'engine eval' },
   ]
   return (
     <aside className="g-stats">
-      <div className="g-eco">
-        {opening?.eco ? opening.eco + ' · ' : ''}
-        {index + 1} / {count}
+      <div className="g-identity">
+        <div className="g-eco">
+          {opening?.eco ? opening.eco + ' · ' : ''}
+          {index + 1} / {count}
+        </div>
+        <h1 data-testid="gallery-title">{config.name}</h1>
+        <p className="g-trunk">{formatLine(sanLine(config.trunk))}</p>
+        <p className="g-blurb">{config.blurb}</p>
       </div>
-      <h1 data-testid="gallery-title">{config.name}</h1>
-      <p className="g-trunk">{formatLine(sanLine(config.trunk))}</p>
-      <p className="g-blurb">{config.blurb}</p>
       <div className="g-wdl" data-testid="gallery-wdl">
         <div className="g-wdl-bar">
-          <span className="g-wdl-white" style={{ flexGrow: white }} />
-          <span className="g-wdl-draw" style={{ flexGrow: draws }} />
-          <span className="g-wdl-black" style={{ flexGrow: black }} />
+          <span className="g-wdl-white" style={{ width: `${white * 100}%` }} />
+          <span className="g-wdl-draw" style={{ width: `${draws * 100}%` }} />
+          <span className="g-wdl-black" style={{ width: `${black * 100}%` }} />
         </div>
         <div className="g-wdl-text">
-          White {formatPercent(white)} · Draw {formatPercent(draws)} · Black {formatPercent(black)}
+          <span>White {formatPercent(white)}</span>
+          <span>Draw {formatPercent(draws)}</span>
+          <span>Black {formatPercent(black)}</span>
         </div>
       </div>
       <div className="g-grid">
@@ -52,8 +52,8 @@ export function GalleryStats({ config, stats, index, count }: GalleryStatsProps)
           </div>
         ))}
       </div>
-      <a className="btn-primary btn-large" data-testid="gallery-cta" href={`#/learn/${config.id}`}>
-        Study the {config.name} →
+      <a className="btn-primary btn-large g-cta" data-testid="gallery-cta" href={`#/learn/${config.id}`}>
+        {`Study the ${config.name} →`}
       </a>
     </aside>
   )
