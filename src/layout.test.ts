@@ -1,7 +1,17 @@
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { Position } from '@xyflow/react';
-import { NODE_HEIGHT, NODE_WIDTH, RANK_GAP, SLOT_GAP, expandAll, expandPath, layoutBand } from './layout';
+import {
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  RANK_GAP,
+  SLOT_GAP,
+  TB_NODE_HEIGHT,
+  TB_NODE_WIDTH,
+  expandAll,
+  expandPath,
+  layoutBand,
+} from './layout';
 import type { BandTree, TreeNode } from './tree/types';
 
 // ---------------------------------------------------------------------------
@@ -714,5 +724,364 @@ describe('expandAll', () => {
     a.delete('root');
     expect(b.has('root')).toBe(true);
     expect(expandAll(BAND).has('root')).toBe(true);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Top-to-bottom direction (design-v2 spec §4.2): layoutBand(band, expanded?, direction?)
+//
+// TB is the same tidy tree with the axes swapped: y = depth * (TB_NODE_HEIGHT + 56); visible leaves
+// (incl. collapsed internal nodes) take consecutive x slots in DFS order with a 12px gap (pitch
+// TB_NODE_WIDTH + 12); each parent is centred over its first and last visible child (±1 allowed for
+// rounding). Handles: source Bottom, target Top. Visibility follows `expanded` exactly as LR does.
+// The direction defaults to 'LR', so everything above is unchanged.
+//
+// Everything is computed inside `it` blocks so missing TB exports fail only these tests.
+// ---------------------------------------------------------------------------
+
+/** Literal TB pitches (deliberately not derived from the exports, so a wrong constant can't self-agree). */
+const TB_RANK_PITCH = 124 + 56; // 180
+const TB_SLOT_PITCH = 96 + 12; // 108
+
+// Leaves in DFS order: A1a k0, A1b k1, A2a k2, B1 k3, B2 k4, B3 k5, C k6 → x = k * 108.
+// A1 = (0+108)/2 = 54; A2 = 216 (single child); A = (54+216)/2 = 135;
+// B = (324+540)/2 = 432; root = (135+648)/2 = 391.5 (±1 allowed).
+const EXPECTED_TB_POS: Record<string, { x: number; y: number }> = {
+  root: { x: 391.5, y: 0 },
+  [A]: { x: 135, y: 180 },
+  [A1]: { x: 54, y: 360 },
+  [A1a]: { x: 0, y: 540 },
+  [A1b]: { x: 108, y: 540 },
+  [A2]: { x: 216, y: 360 },
+  [A2a]: { x: 216, y: 540 },
+  [B]: { x: 432, y: 180 },
+  [B1]: { x: 324, y: 360 },
+  [B2]: { x: 432, y: 360 },
+  [B3]: { x: 540, y: 360 },
+  [C]: { x: 648, y: 180 },
+};
+
+/** |got − want| ≤ 1 (parents may be rounded); NaN/undefined fails. */
+function expectNear(got: number, want: number, what: string): void {
+  expect(Math.abs(got - want), `${what}: got ${got}, want ${want} ±1`).toBeLessThanOrEqual(1);
+}
+
+/** Exact y, x within ±1, same id set. */
+function expectTbPositions(nodes: FlowNode[], want: Record<string, { x: number; y: number }>): void {
+  expect(nodes.map((n) => n.id).sort()).toEqual(Object.keys(want).sort());
+  for (const n of nodes) {
+    expect(n.position.y, `${n.id} y`).toBe(want[n.id].y);
+    expectNear(n.position.x, want[n.id].x, `${n.id} x`);
+  }
+}
+
+/**
+ * layoutBand(…, 'TB'), guarded: first checks every node has the TB handles (Bottom/Top), so a
+ * guarantee that LR output happens to satisfy (e.g. no overlap, edge count) can't pass vacuously.
+ */
+function layTB(band: BandTree, expanded?: ReadonlySet<string>) {
+  const out = layoutBand(band, expanded, 'TB');
+  for (const n of out.nodes) {
+    expect(n.sourcePosition, `${n.id} sourcePosition`).toBe(Position.Bottom);
+    expect(n.targetPosition, `${n.id} targetPosition`).toBe(Position.Top);
+  }
+  return out;
+}
+
+function expectNoTbOverlap(nodes: FlowNode[]): void {
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const a = nodes[i].position;
+      const b = nodes[j].position;
+      const overlap =
+        a.x < b.x + TB_NODE_WIDTH &&
+        b.x < a.x + TB_NODE_WIDTH &&
+        a.y < b.y + TB_NODE_HEIGHT &&
+        b.y < a.y + TB_NODE_HEIGHT;
+      expect(overlap, `${nodes[i].id} overlaps ${nodes[j].id}`).toBe(false);
+    }
+  }
+}
+
+describe('layoutBand TB: constants and default direction', () => {
+  it('TB_NODE_WIDTH 96, TB_NODE_HEIGHT 124', () => {
+    expect(TB_NODE_WIDTH).toBe(96);
+    expect(TB_NODE_HEIGHT).toBe(124);
+  });
+
+  it("direction omitted === explicit 'LR': identical output, LR positions and Right/Left handles unchanged", () => {
+    const cases: (ReadonlySet<string> | undefined)[] = [
+      undefined,
+      expandAll(BAND),
+      new Set(),
+      new Set(['root']),
+      new Set(['root', B]),
+      new Set(['root', A, A1]),
+    ];
+    for (const expanded of cases) {
+      expect(layoutBand(BAND, expanded, 'LR')).toEqual(layoutBand(BAND, expanded));
+    }
+    const def = layoutBand(BAND);
+    expect(positions(def.nodes)).toEqual(EXPECTED_POS);
+    for (const n of def.nodes) {
+      expect(n.sourcePosition).toBe(Position.Right);
+      expect(n.targetPosition).toBe(Position.Left);
+      expect(n.width).toBe(NODE_WIDTH);
+      expect(n.height).toBe(NODE_HEIGHT);
+    }
+  });
+});
+
+describe("layoutBand(band, undefined, 'TB'): full band", () => {
+  it('source Bottom / target Top on every node', () => {
+    for (const n of layoutBand(BAND, undefined, 'TB').nodes) {
+      expect(n.sourcePosition, n.id).toBe(Position.Bottom);
+      expect(n.targetPosition, n.id).toBe(Position.Top);
+    }
+  });
+
+  it('exact positions: y = depth * 180, leaves at x = k * 108, parents centred (x ±1)', () => {
+    expectTbPositions(layoutBand(BAND, undefined, 'TB').nodes, EXPECTED_TB_POS);
+  });
+
+  it("one flow node per tree node in DFS order, root first; type 'position', data { treeNode, expanded }", () => {
+    const { nodes } = layTB(BAND);
+    expect(nodes.map((n) => n.id)).toEqual(DFS_ORDER);
+    for (const n of nodes) {
+      const tn = BAND.nodes[n.id];
+      expect(n.type).toBe('position');
+      expect(n.data).toEqual({ treeNode: tn, expanded: tn.children.length > 0 });
+      expect(n.data.treeNode).toStrictEqual(tn);
+    }
+  });
+
+  it('expanded omitted equals expandAll(band) (TB): ids, positions, data and edges', () => {
+    expect(layTB(BAND, expandAll(BAND))).toEqual(layTB(BAND));
+  });
+
+  it('y = depth * (TB_NODE_HEIGHT + 56)', () => {
+    for (const n of layTB(BAND).nodes) {
+      expect(n.position.y, n.id).toBe(BAND.nodes[n.id].depth * TB_RANK_PITCH);
+      expect(n.position.y, n.id).toBe(BAND.nodes[n.id].depth * (TB_NODE_HEIGHT + 56));
+    }
+  });
+
+  it('leaves take consecutive x slots k = 0,1,2… in DFS order: x = k * (TB_NODE_WIDTH + 12)', () => {
+    const m = byId(layTB(BAND).nodes);
+    LEAVES_DFS.forEach((id, k) => {
+      expect(m.get(id)?.position.x, id).toBe(k * TB_SLOT_PITCH);
+      expect(m.get(id)?.position.x, id).toBe(k * (TB_NODE_WIDTH + 12));
+    });
+  });
+
+  it('each parent x is centred over its first and last child (±1); single child → same x', () => {
+    const m = byId(layTB(BAND).nodes);
+    for (const tn of Object.values(BAND.nodes)) {
+      if (tn.children.length === 0) continue;
+      const first = m.get(tn.children[0])!.position.x;
+      const last = m.get(tn.children[tn.children.length - 1])!.position.x;
+      expectNear(m.get(tn.id)!.position.x, (first + last) / 2, `${tn.id} centred`);
+    }
+    expectNear(m.get(A2)!.position.x, m.get(A2a)!.position.x, 'A2 over its single child');
+  });
+
+  it('every child y is greater than its parent y', () => {
+    const m = byId(layTB(BAND).nodes);
+    for (const tn of Object.values(BAND.nodes)) {
+      for (const c of tn.children) {
+        expect(m.get(c)!.position.y, `${c} below ${tn.id}`).toBeGreaterThan(m.get(tn.id)!.position.y);
+      }
+    }
+  });
+
+  it('siblings have strictly increasing x in `children` order', () => {
+    const m = byId(layTB(BAND).nodes);
+    for (const tn of Object.values(BAND.nodes)) {
+      const xs = tn.children.map((c) => m.get(c)!.position.x);
+      for (let i = 1; i < xs.length; i++) expect(xs[i], `${tn.children[i]}`).toBeGreaterThan(xs[i - 1]);
+    }
+  });
+
+  it('no two TB_NODE_WIDTH × TB_NODE_HEIGHT rectangles overlap', () => {
+    expectNoTbOverlap(layTB(BAND).nodes);
+  });
+
+  it('width/height are TB_NODE_WIDTH/TB_NODE_HEIGHT on every node', () => {
+    for (const n of layTB(BAND).nodes) {
+      expect(n.width, n.id).toBe(96);
+      expect(n.height, n.id).toBe(124);
+    }
+  });
+
+  it('edges.length === nodes.length - 1, exactly one per parent→child', () => {
+    const { nodes, edges } = layTB(BAND);
+    expect(edges).toHaveLength(nodes.length - 1);
+    expect(edges).toHaveLength(11);
+    const want = Object.values(BAND.nodes)
+      .filter((n) => n.parentId !== null)
+      .map((n) => `${n.parentId}->${n.id}`)
+      .sort();
+    expect(edges.map((e) => `${e.source}->${e.target}`).sort()).toEqual(want);
+  });
+});
+
+describe("layoutBand(band, expanded, 'TB'): exact partial and degenerate cases", () => {
+  it("Set(['root']) → root centred over A, B, C in slots 0…2", () => {
+    const { nodes, edges } = layTB(BAND, new Set(['root']));
+    expect(nodes.map((n) => n.id)).toEqual(['root', A, B, C]);
+    expectTbPositions(nodes, {
+      root: { x: 108, y: 0 },
+      [A]: { x: 0, y: 180 },
+      [B]: { x: 108, y: 180 },
+      [C]: { x: 216, y: 180 },
+    });
+    expect(edges).toHaveLength(3);
+    expect(expandedFlags(nodes)).toEqual({ root: true, [A]: false, [B]: false, [C]: false });
+  });
+
+  it('{root, B} (A collapsed takes one slot): exact positions', () => {
+    const { nodes } = layTB(BAND, new Set(['root', B]));
+    expect(nodes.map((n) => n.id)).toEqual(['root', A, B, B1, B2, B3, C]);
+    // Slots: A k0, B1 k1, B2 k2, B3 k3, C k4. B = (108+324)/2 = 216; root = (0+432)/2 = 216.
+    expectTbPositions(nodes, {
+      root: { x: 216, y: 0 },
+      [A]: { x: 0, y: 180 },
+      [B]: { x: 216, y: 180 },
+      [B1]: { x: 108, y: 360 },
+      [B2]: { x: 216, y: 360 },
+      [B3]: { x: 324, y: 360 },
+      [C]: { x: 432, y: 180 },
+    });
+  });
+
+  it('{root, A, A1}: exact positions', () => {
+    const { nodes } = layTB(BAND, new Set(['root', A, A1]));
+    expect(nodes.map((n) => n.id)).toEqual(['root', A, A1, A1a, A1b, A2, B, C]);
+    // Slots: A1a k0, A1b k1, A2 k2, B k3, C k4. A1 = 54; A = (54+216)/2 = 135; root = (135+432)/2 = 283.5.
+    expectTbPositions(nodes, {
+      root: { x: 283.5, y: 0 },
+      [A]: { x: 135, y: 180 },
+      [A1]: { x: 54, y: 360 },
+      [A1a]: { x: 0, y: 540 },
+      [A1b]: { x: 108, y: 540 },
+      [A2]: { x: 216, y: 360 },
+      [B]: { x: 324, y: 180 },
+      [C]: { x: 432, y: 180 },
+    });
+  });
+
+  it('empty set → only the root at (0,0), data.expanded false, no edges', () => {
+    const { nodes, edges } = layTB(BAND, new Set());
+    expect(nodes.map((n) => n.id)).toEqual(['root']);
+    expect(nodes[0].position).toEqual({ x: 0, y: 0 });
+    expect(nodes[0].data.expanded).toBe(false);
+    expect(edges).toEqual([]);
+  });
+
+  it('root-only band → one node at (0,0), no edges', () => {
+    const { nodes, edges } = layTB(buildBand([], []));
+    expect(nodes.map((n) => n.id)).toEqual(['root']);
+    expect(nodes[0].position).toEqual({ x: 0, y: 0 });
+    expect(edges).toEqual([]);
+  });
+
+  it('single-child chain: every node at x 0, y stepping by TB_NODE_HEIGHT + 56', () => {
+    const band = buildBand(
+      ['g8f6.d2d3'],
+      [
+        { id: 'g8f6.d2d3', share: 0.3, games: 3000, children: ['g8f6.d2d3.f8e7.e1g1'] },
+        { id: 'g8f6.d2d3.f8e7.e1g1', share: 0.2, games: 600, children: [] },
+      ],
+    );
+    const { nodes, edges } = layTB(band);
+    expect(nodes.map((n) => [n.id, n.position.x, n.position.y])).toEqual([
+      ['root', 0, 0],
+      ['g8f6.d2d3', 0, 180],
+      ['g8f6.d2d3.f8e7.e1g1', 0, 360],
+    ]);
+    expect(edges).toHaveLength(2);
+  });
+
+  it('does not mutate the expanded set it is given', () => {
+    const expanded = new Set(['root', A, A1b]);
+    layTB(BAND, expanded);
+    expect([...expanded]).toEqual(['root', A, A1b]);
+  });
+});
+
+describe.each(PARTIALS)("layoutBand TB guarantees on partial expansion %s", (_name, ids) => {
+  const expanded: ReadonlySet<string> = new Set(ids);
+  const vis = (): string[] => visibleDfs(BAND, expanded);
+  const lay = () => layTB(BAND, expanded);
+
+  it('one flow node per visible tree node, returned in DFS order (root first)', () => {
+    const { nodes } = lay();
+    expect(nodes.map((n) => n.id)).toEqual(vis());
+    expect(nodes[0].id).toBe('root');
+  });
+
+  it('edges.length === nodes.length - 1, one per visible parent→child, connecting only visible nodes', () => {
+    const { nodes, edges } = lay();
+    expect(edges).toHaveLength(nodes.length - 1);
+    const want = vis()
+      .filter((id) => id !== 'root')
+      .map((id) => `${BAND.nodes[id].parentId}->${id}`)
+      .sort();
+    expect(edges.map((e) => `${e.source}->${e.target}`).sort()).toEqual(want);
+  });
+
+  it('y = depth * (TB_NODE_HEIGHT + 56); every visible child y > its parent y', () => {
+    const { nodes } = lay();
+    const m = byId(nodes);
+    for (const n of nodes) {
+      expect(n.position.y, n.id).toBe(BAND.nodes[n.id].depth * TB_RANK_PITCH);
+      for (const c of BAND.nodes[n.id].children) {
+        if (m.has(c)) expect(m.get(c)!.position.y, c).toBeGreaterThan(n.position.y);
+      }
+    }
+  });
+
+  it('visible siblings have strictly increasing x in `children` order', () => {
+    const m = byId(lay().nodes);
+    for (const id of vis()) {
+      const xs = BAND.nodes[id].children.filter((c) => m.has(c)).map((c) => m.get(c)!.position.x);
+      for (let i = 1; i < xs.length; i++) expect(xs[i]).toBeGreaterThan(xs[i - 1]);
+    }
+  });
+
+  it('visible leaves (incl. collapsed internal nodes) take consecutive x slots; parents centred (±1)', () => {
+    const { nodes } = lay();
+    const m = byId(nodes);
+    const shown = (id: string) => BAND.nodes[id].children.filter((c) => m.has(c));
+    const slotted = nodes.filter((n) => shown(n.id).length === 0).map((n) => n.id);
+    slotted.forEach((id, k) => expect(m.get(id)!.position.x, id).toBe(k * TB_SLOT_PITCH));
+    for (const n of nodes) {
+      const kids = shown(n.id);
+      if (kids.length === 0) continue;
+      const first = m.get(kids[0])!.position.x;
+      const last = m.get(kids[kids.length - 1])!.position.x;
+      expectNear(n.position.x, (first + last) / 2, `${n.id} centred`);
+    }
+  });
+
+  it('no two TB_NODE_WIDTH × TB_NODE_HEIGHT rectangles overlap', () => {
+    expectNoTbOverlap(lay().nodes);
+  });
+
+  it("type 'position', data { treeNode, expanded } as in LR, width/height TB_NODE_WIDTH/TB_NODE_HEIGHT", () => {
+    for (const n of lay().nodes) {
+      const tn = BAND.nodes[n.id];
+      expect(n.type).toBe('position');
+      expect(n.data).toEqual({ treeNode: tn, expanded: tn.children.length > 0 && expanded.has(n.id) });
+      expect(n.width, n.id).toBe(96);
+      expect(n.height, n.id).toBe(124);
+    }
+  });
+
+  it('TB keeps the same visible set, data and edges as LR for the same expanded set', () => {
+    const tb = lay();
+    const lr = layoutBand(BAND, expanded);
+    expect(tb.nodes.map((n) => [n.id, n.data])).toEqual(lr.nodes.map((n) => [n.id, n.data]));
+    expect(tb.edges.map((e) => `${e.source}->${e.target}`)).toEqual(lr.edges.map((e) => `${e.source}->${e.target}`));
   });
 });

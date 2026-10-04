@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import './App.css'
-import { BandSwitcher } from './components/BandSwitcher'
+import { BandMenu } from './components/BandMenu'
 import { ExplorePanel } from './components/ExplorePanel'
 import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
@@ -13,7 +13,6 @@ import type { DrillState, Rng } from './drill'
 import { expandAll, expandPath } from './layout'
 import { DEFAULT_BAND } from './openings'
 import type { BandId } from './openings'
-import { formatLine } from './tree/format'
 import type { BandTree, OpeningTree } from './tree/types'
 
 function bandOf(tree: OpeningTree, bandId: BandId): BandTree {
@@ -49,7 +48,7 @@ export default function App() {
   const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(bandOf(tree, DEFAULT_BAND)), seq: 0 }))
   const band = useMemo(() => bandOf(tree, bandId), [tree, bandId])
 
-  const focusOn = (ids: string[]) => setFocus((f) => ({ ids, seq: f.seq + 1 }))
+  const focusOn = (ids: string[], overview = false) => setFocus((f) => ({ ids, seq: f.seq + 1, overview }))
 
   const activeNodeId = mode === 'explore' ? selectedNodeId : (drill.nodeId ?? 'root')
   // Derived, never written back: the active node (and in Practice the drill's path) is always visible.
@@ -99,7 +98,7 @@ export default function App() {
 
   const expandAllNodes = () => {
     setExpanded(expandAll(band))
-    focusOn(Object.keys(band.nodes))
+    focusOn(Object.keys(band.nodes), true)
   }
 
   const collapseAll = () => {
@@ -133,14 +132,14 @@ export default function App() {
         </nav>
         <div className="header-centre">
           <h1>{config.name}</h1>
-          <span className="app-trunk">{formatLine(tree.trunkSan)}</span>
+          <BandMenu bands={tree.bands} active={bandId} onChange={changeBand} />
         </div>
         <div className="header-end">
-          <BandSwitcher bands={tree.bands} active={bandId} onChange={changeBand} />
           <ModeToggle mode={mode} onChange={changeMode} />
         </div>
       </header>
-      <main className="app-body">
+      {/* Explore: tree | study | moves panel, the panel rendering the last two (design-v2 §8.5). */}
+      <main className={mode === 'explore' ? 'app-body app-body--explore' : 'app-body app-body--practice'}>
         <aside className="tree-panel">
           <TreeCanvas
             key={bandId}
@@ -154,13 +153,14 @@ export default function App() {
             onCollapseAll={collapseAll}
           />
         </aside>
-        <section className="study">
-          {mode === 'explore' ? (
-            <ExplorePanel key={`${bandId}:${selectedNodeId}`} tree={tree} band={band} nodeId={selectedNodeId} />
-          ) : (
+        {mode === 'explore' ? (
+          <ExplorePanel key={`${bandId}:${selectedNodeId}`} tree={tree} band={band} nodeId={selectedNodeId} />
+        ) : (
+          // Practice keeps its two-column layout until V3 redesigns it.
+          <section className="study study--practice">
             <PracticePanel key={bandId} drill={drill} setDrill={updateDrill} rng={rng} />
-          )}
-        </section>
+          </section>
+        )}
       </main>
     </div>
   )

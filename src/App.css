@@ -55,13 +55,24 @@
 
   /* Sizes */
   --header-h: 64px;
-  --note-h: 100px;
+  --tree-w: 380px;
   --side-w: 260px;
+  --eval-w: 24px; /* wide enough for a 10px "+0.3" label (the design's 14px clips it) */
+  --board-gap: 12px;
+  --note-w: 648px;
+  --note-min-h: 104px;
   --demo-board-size: 400px;
-  /* 692px at 1440×900 (height-bound): the note below, the moves panel beside it. */
+  /* 620px at 1440×900; smaller windows shrink it so the note still fits under it. */
   --board-size: min(
+    620px,
+    calc(100vh - var(--header-h) - 28px - 14px - var(--note-min-h) - 16px),
+    calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 48px)
+  );
+  /* Practice keeps its two-column layout until V3: 692px at 1440×900. */
+  --note-h: 100px;
+  --practice-board-size: min(
     calc(100vh - var(--header-h) - 32px - 12px - var(--note-h)),
-    calc(100vw - 380px - 48px - 36px - 16px - var(--side-w)),
+    calc(100vw - var(--tree-w) - 48px - 36px - 16px - var(--side-w)),
     840px
   );
 }
@@ -209,7 +220,6 @@ button:disabled {
       .gallery-nav button,
       .drill-header button,
       .practice-actions button,
-      .canvas-toolbar button,
       .tree-header button
     ) {
     transition:
@@ -228,7 +238,6 @@ button:disabled {
       .gallery-nav button,
       .drill-header button,
       .practice-actions button,
-      .canvas-toolbar button,
       .tree-header button
     ):hover:not(:disabled) {
     transform: translateY(-1px);
@@ -244,7 +253,6 @@ button:disabled {
       .gallery-nav button,
       .drill-header button,
       .practice-actions button,
-      .canvas-toolbar button,
       .tree-header button
     ):active:not(:disabled) {
     transform: scale(0.98);
@@ -272,7 +280,7 @@ button:disabled {
   height: 100%;
 }
 
-/* Brand + nav | opening name | switchers (inventory §1.9). */
+/* Brand + nav | opening name + band chip | mode (inventory §1.9). */
 .app-header {
   display: grid;
   grid-template-columns: 1fr auto 1fr;
@@ -295,7 +303,7 @@ button:disabled {
 
 .header-centre {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 10px;
   justify-self: center;
   white-space: nowrap;
@@ -314,51 +322,40 @@ button:disabled {
   line-height: 1;
 }
 
-.app-trunk {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
-}
-
+/* Explore: tree | study | moves (design-v2 §4.2). Practice keeps tree | study until V3. */
 .app-body {
   display: grid;
-  grid-template-columns: 380px 1fr;
   grid-template-rows: minmax(0, 1fr);
   flex: 1;
   min-height: 0;
 }
 
-.tree-panel {
-  display: flex;
-  min-width: 0;
-  min-height: 0;
-  border-right: 1px solid var(--border);
-  background: var(--surface-2);
+.app-body--explore {
+  grid-template-columns: var(--tree-w) minmax(0, 1fr) var(--side-w);
 }
 
-.tree-canvas {
-  flex: 1;
-  height: 100%;
-  min-width: 0;
+.app-body--practice {
+  grid-template-columns: var(--tree-w) minmax(0, 1fr);
+  --board-size: var(--practice-board-size);
 }
 
-/* Board | moves panel on the first row, the why-note under the board on the second. */
+/* ---- Study centre: the board row, the note card under it ---- */
+
 .study {
-  display: grid;
-  grid-template-columns: auto var(--side-w);
-  column-gap: 16px;
-  row-gap: 12px;
-  justify-content: center;
-  align-content: start;
-  padding: 16px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
   min-width: 0;
+  padding: 28px 24px 16px;
   overflow-y: auto;
   background: var(--bg);
 }
 
 .board-area {
   display: flex;
-  gap: 8px;
+  gap: var(--board-gap);
   flex-shrink: 0;
 }
 
@@ -369,83 +366,30 @@ button:disabled {
   box-shadow: var(--shadow-board);
 }
 
-/* Beside the board, exactly as tall: material (Black) on top, opening, steps, moves, material (White). */
-.moves-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  box-sizing: border-box;
-  height: var(--board-size);
-  padding: 10px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-}
-
-/* The why-note under the board, as wide as the board area (eval bar + gap + board). */
 .note-below {
+  flex-shrink: 0;
   box-sizing: border-box;
-  width: calc(var(--board-size) + 36px);
+  width: min(var(--note-w), 100%);
+  min-height: var(--note-min-h);
+}
+
+/* Practice (until V3): board | moves panel on the first row, the why-note under the board. */
+.study--practice {
+  display: grid;
+  grid-template-columns: auto var(--side-w);
+  column-gap: 16px;
+  row-gap: 12px;
+  justify-content: center;
+  align-content: start;
+  align-items: start;
+  padding: 16px 24px;
+}
+
+.study--practice .note-below {
+  width: calc(var(--board-size) + var(--eval-w) + var(--board-gap));
   height: var(--note-h);
+  min-height: 0;
   overflow-y: auto;
-}
-
-/* ---- Material ---- */
-
-/* One side's captured pieces then its `+N` lead; 24px tall even when level. */
-.material-row {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  height: 24px;
-  overflow: hidden;
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.material-score {
-  margin-left: 4px;
-}
-
-.material-icon {
-  display: block;
-  flex-shrink: 0;
-  width: 20px;
-  height: 20px;
-}
-
-.material-icon svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.mini-board-wrap {
-  position: relative;
-}
-
-/* White chips in dark ink, black chips in white ink. */
-.material-chip {
-  position: absolute;
-  top: 2px;
-  right: 2px;
-  padding: 2px 5px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 700;
-  line-height: 1.2;
-}
-
-.material-chip[data-side='white'] {
-  background: var(--eval-white);
-  color: var(--eval-black);
-  box-shadow: 0 0 0 1px var(--border);
-}
-
-.material-chip[data-side='black'] {
-  background: var(--eval-black);
-  color: var(--eval-white);
 }
 
 /* ---- Eval bar ---- */
@@ -453,12 +397,13 @@ button:disabled {
 .eval-bar {
   position: relative;
   flex-shrink: 0;
-  width: 28px;
+  width: var(--eval-w);
   height: var(--board-size);
   overflow: hidden;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
   border-radius: 3px;
   background: var(--eval-black);
-  box-shadow: 0 0 0 1px var(--border);
 }
 
 .eval-bar-white {
@@ -474,8 +419,9 @@ button:disabled {
   position: absolute;
   left: 0;
   right: 0;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 700;
+  letter-spacing: -0.02em;
   text-align: center;
   white-space: nowrap;
 }
@@ -493,28 +439,57 @@ button:disabled {
 /* ---- Move note ---- */
 
 .move-note {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
   margin: 0;
-  padding: 10px 16px;
+  padding: 16px 20px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
   box-shadow: var(--shadow-card);
 }
 
+.move-note-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
 .move-note h3 {
-  margin: 0 0 4px;
+  margin: 0;
   font-size: 14px;
   font-weight: 600;
+}
+
+.main-line-badge {
+  flex-shrink: 0;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .move-note p {
   margin: 0;
   color: var(--muted);
   font-size: 14px;
+  line-height: 1.55;
+}
+
+/* Practice's fixed 100px cell (until V3). */
+.study--practice .move-note {
+  gap: 4px;
+  padding: 10px 16px;
+}
+
+.study--practice .move-note p {
   line-height: 1.45;
 }
 
-/* ---- Segmented controls (band switcher, mode toggle; inventory §1.5) ---- */
+/* ---- Segmented controls (gallery bands, mode toggle; inventory §1.5) ---- */
 
 .button-group {
   display: inline-flex;
@@ -550,12 +525,174 @@ button:disabled {
   box-shadow: var(--shadow-segment);
 }
 
-/* ---- Tree canvas ---- */
+/* ---- Band chip and menu (study header) ---- */
+
+.band-menu {
+  position: relative;
+}
+
+.band-chip {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.band-chip:hover,
+.band-chip[aria-expanded='true'] {
+  color: var(--text);
+}
+
+.band-menu-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+
+.band-menu-list button {
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  font-size: 13px;
+  font-weight: 500;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.band-menu-list button:hover {
+  background: var(--surface-2);
+}
+
+.band-menu-list button[aria-checked='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.band-menu-list button[aria-checked='true']::after {
+  content: ' ✓';
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .band-menu-list {
+    animation: menu-in 140ms var(--ease-out);
+  }
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, -4px);
+  }
+}
+
+/* ---- Tree panel: header bar over the canvas ---- */
+
+.tree-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  border-right: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.tree-header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 52px;
+  box-sizing: border-box;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--border);
+}
+
+.tree-title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tree-tools {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.text-button {
+  padding: 4px 6px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.text-button:hover {
+  color: var(--text);
+}
+
+.zoom-control {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-left: 6px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.zoom-control button {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+}
+
+.zoom-control button:hover {
+  background: var(--surface-2);
+}
+
+.zoom-control span {
+  min-width: 3.4em;
+  padding: 0 4px;
+  text-align: center;
+}
+
+.tree-canvas {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+}
 
 .react-flow {
   --xy-background-color: var(--surface-2);
   --xy-background-pattern-color: var(--grid-dot);
   --xy-edge-stroke: var(--edge);
+  --xy-edge-stroke-width: 1.3;
   --xy-edge-stroke-selected: var(--accent);
   --xy-connectionline-stroke: var(--edge);
   --xy-handle-background-color: var(--edge);
@@ -569,42 +706,12 @@ button:disabled {
   --xy-controls-button-color: var(--text);
   --xy-controls-button-color-hover: var(--text);
   --xy-controls-button-border-color: var(--border);
-  --xy-attribution-background-color: var(--surface);
+  --xy-attribution-background-color: transparent;
 }
 
-.position-node {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  box-sizing: border-box;
-  padding: 8px 0;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13px;
-  box-shadow: var(--shadow-node);
-  cursor: pointer;
-}
-
-.position-node-line {
-  font-weight: 600;
-  white-space: nowrap;
-}
-
-.position-node-reply {
-  color: var(--success);
-  font-weight: 500;
-}
-
-/* State lives on React Flow's wrapper; the border is drawn on the card so it lifts with it. */
-.react-flow__node.is-selected .position-node {
-  border: 2px solid var(--accent);
-}
-
-.react-flow__node.is-on-path .position-node {
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+/* The edges meet the cards' edges; the handles themselves are not drawn. */
+.tree-canvas .react-flow__handle {
+  opacity: 0;
 }
 
 .react-flow__edge.is-on-path path {
@@ -612,13 +719,234 @@ button:disabled {
   stroke-width: 2;
 }
 
-/* ---- Side panels ---- */
+/* One card (inventory §5.2): mini board, then `{move} {share}`, then `→ {reply}`. */
+.position-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: 7px 7px 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-node);
+  cursor: pointer;
+}
+
+/* State lives on React Flow's wrapper; the border is drawn on the card so it lifts with it. */
+.react-flow__node.is-selected .position-node {
+  padding: 6px 6px 0;
+  border: 2px solid var(--accent);
+}
+
+.react-flow__node.is-on-path .position-node {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+
+.position-node .mini-board {
+  overflow: hidden;
+  border-radius: 3px;
+}
+
+/* Inline SVGs would sit on the text baseline and spill into the square below. */
+.mini-board svg {
+  display: block;
+}
+
+.position-node-label,
+.position-node-reply {
+  align-self: stretch;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+
+.position-node-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 5px;
+  font-weight: 600;
+}
+
+.react-flow__node.is-selected .position-node-move {
+  color: var(--accent);
+}
+
+.position-node-share {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.position-node-reply {
+  color: var(--success);
+  font-weight: 500;
+}
+
+/* The design's dashed "+N" chip, centred under the card. */
+.node-toggle {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
+  min-width: 36px;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  /* React Flow 12 sets pointer-events: none on non-interactive node wrappers (Practice mode). */
+  pointer-events: all;
+}
+
+.node-toggle:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.mini-board-wrap {
+  position: relative;
+}
+
+/* The material chip sits at the mini board's top-right; white chips in dark ink, black ones in white. */
+.material-chip {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 1px 4px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.material-chip[data-side='white'] {
+  background: var(--eval-white);
+  color: var(--eval-black);
+  box-shadow: 0 0 0 1px var(--border);
+}
+
+.material-chip[data-side='black'] {
+  background: var(--eval-black);
+  color: var(--eval-white);
+}
+
+/* ---- Moves panel (Explore's right column; Practice's panel beside the board until V3) ---- */
+
+.moves-panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.study--practice .moves-panel {
+  gap: 8px;
+  height: var(--board-size);
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+/* Side swatch and name left; captures and the `+N` lead (or "—") right. */
+.material-row {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 24px;
+  overflow: hidden;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.moves-panel .material-row {
+  height: 48px;
+  padding: 0 18px;
+}
+
+.moves-panel .material-row[data-testid='material-black'] {
+  border-bottom: 1px solid var(--border);
+}
+
+.moves-panel .material-row[data-testid='material-white'] {
+  margin-top: auto;
+  border-top: 1px solid var(--border);
+}
+
+.study--practice .moves-panel .material-row {
+  height: 40px;
+  padding: 0 8px;
+}
+
+.material-side {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+
+.side-swatch {
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background: var(--eval-black);
+}
+
+.side-swatch[data-side='white'] {
+  border: 1px solid var(--border-strong);
+  background: var(--eval-white);
+}
+
+.material-gain {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.material-score {
+  margin-left: 4px;
+  color: var(--success);
+  font-weight: 600;
+}
+
+.material-level {
+  color: var(--muted);
+}
+
+.material-icon {
+  display: block;
+  flex-shrink: 0;
+  width: 20px;
+  height: 20px;
+}
+
+.material-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
 
 .opening-block {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
-  gap: 4px;
+  gap: 6px;
+  padding: 18px 18px 14px;
+  border-bottom: 1px solid var(--border);
 }
 
 /* The full name, wrapped: the panel is narrow, and names run to 60+ characters. */
@@ -636,25 +964,34 @@ button:disabled {
 }
 
 .step-buttons {
-  display: flex;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   flex-shrink: 0;
   gap: 4px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
 }
 
-/* Icon-only, so all five fit the 260px panel. */
 .step-buttons button {
-  width: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   height: 34px;
   padding: 0;
   border: none;
   border-radius: 7px;
   background: var(--surface-2);
-  font-size: 14px;
+  color: var(--text);
 }
 
 .step-buttons button:hover:not(:disabled) {
   background: var(--hover);
+}
+
+.step-buttons .step-primary,
+.step-buttons .step-primary:hover:not(:disabled) {
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 /* Numbered rows (`1. e4 e5`) filling the rest of the panel; Explore's cells are buttons, Practice's spans. */
@@ -671,25 +1008,29 @@ button:disabled {
 
 .move-row {
   display: grid;
-  grid-template-columns: 2.2em 1fr 1fr;
-  align-items: center;
+  grid-template-columns: 40px 1fr 1fr;
+  border-bottom: 1px solid var(--surface-2);
 }
 
 .move-no {
+  padding: 8px 0;
+  background: var(--surface-2);
   color: var(--muted);
   font-size: 13px;
+  text-align: center;
 }
 
 .move-cell {
-  padding: 3px 6px;
+  min-width: 0;
+  padding: 8px 12px;
   border: none;
-  border-radius: 4px;
+  border-radius: 0;
   background: none;
   text-align: left;
 }
 
 .move-row button.move-cell:hover {
-  background: var(--hover);
+  background: var(--surface-2);
 }
 
 .move-row [aria-current='step'],
@@ -699,7 +1040,7 @@ button:disabled {
   font-weight: 600;
 }
 
-/* ---- Practice ---- */
+/* ---- Practice (until V3) ---- */
 
 .drill-header {
   display: flex;
@@ -759,55 +1100,6 @@ button:disabled {
 .step-buttons button:disabled,
 .drill-header button:disabled {
   opacity: 0.4;
-}
-
-/* ---- Progressive disclosure ---- */
-
-.position-node {
-  position: relative;
-}
-
-/* The design's dashed "+N" chip. */
-.node-toggle {
-  position: absolute;
-  top: 50%;
-  right: -16px;
-  z-index: 1;
-  transform: translateY(-50%);
-  min-width: 32px;
-  padding: 2px 6px;
-  border: 1px dashed var(--border-strong);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1.4;
-  /* React Flow 12 sets pointer-events: none on non-interactive node wrappers (Practice mode). */
-  pointer-events: all;
-}
-
-.node-toggle:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-}
-
-.canvas-toolbar {
-  display: flex;
-  gap: 6px;
-}
-
-.canvas-toolbar button {
-  padding: 5px 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  background: var(--surface);
-  font-size: 12px;
-  font-weight: 500;
-}
-
-.canvas-toolbar button:hover {
-  background: var(--surface-2);
 }
 
 /* ---- Brand and landing ---- */

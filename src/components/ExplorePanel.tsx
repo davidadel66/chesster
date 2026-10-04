@@ -2,10 +2,11 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useOpeningData } from '../data/registry'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
-import { lineView } from './lineView'
+import { isMainLine, lineView, nodeAtPly, openingNameAt } from './lineView'
 import { MaterialRow } from './MaterialRow'
 import { MoveNote } from './MoveNote'
 import { MoveRows } from './MoveRows'
+import { StepIcon } from './StepIcon'
 import { StudyBoard } from './StudyBoard'
 
 export const REPLAY_START_DELAY_MS = 500
@@ -31,7 +32,7 @@ interface ExplorePanelProps {
  * replays on mount: the parent's position, then Black's move, then White's reply (unless reduced motion).
  */
 export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
-  const { evals, notes } = useOpeningData()
+  const { config, evals, notes } = useOpeningData()
   const node = band.nodes[nodeId]
   const moves = useMemo(() => lineMoves(tree, band, nodeId), [tree, band, nodeId])
   const last = moves.length - 1
@@ -89,22 +90,33 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
     setAutoplay(true)
   }
 
-  const openingName = node.opening ? `${node.opening.eco} ${node.opening.name}` : 'Unnamed line'
+  const openingName = node.opening ? node.opening.name : 'Unnamed line'
   const view = lineView(moves, cursor, evals, notes)
+  // The note card names the opening reached at the cursor, and badges the most-played reply.
+  const atCursor = nodeAtPly(tree, band, nodeId, cursor)
 
   return (
     <>
-      <StudyBoard
-        fen={view.fen}
-        evaluation={view.evaluation}
-        options={{
-          id: 'explore',
-          allowDragging: false,
-          squareStyles: view.squareStyles,
-          showAnimations: true,
-          animationDurationInMs: BOARD_ANIMATION_MS,
-        }}
-      />
+      <section className="study">
+        <StudyBoard
+          fen={view.fen}
+          evaluation={view.evaluation}
+          options={{
+            id: 'explore',
+            allowDragging: false,
+            squareStyles: view.squareStyles,
+            showAnimations: true,
+            animationDurationInMs: BOARD_ANIMATION_MS,
+          }}
+        />
+        <MoveNote
+          className="note-below"
+          label={view.label}
+          note={view.note}
+          name={atCursor ? openingNameAt(band, atCursor, config.name) : undefined}
+          mainLine={atCursor !== null && isMainLine(band, atCursor)}
+        />
+      </section>
 
       <aside className="moves-panel">
         <MaterialRow fen={view.fen} side="black" />
@@ -114,7 +126,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
             {openingName}
           </h2>
           <p className="panel-stats">
-            {formatPercent(node.pathShare)} of games at this level · {node.games.toLocaleString('en-US')} games
+            {formatPercent(node.pathShare)} of games · {node.games.toLocaleString('en-US')} games
           </p>
         </div>
 
@@ -127,7 +139,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
             disabled={cursor === -1}
             onClick={() => navigate(-1)}
           >
-            ⏮
+            <StepIcon kind="first" />
           </button>
           <button
             type="button"
@@ -137,17 +149,18 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
             disabled={cursor === -1}
             onClick={() => navigate((c) => Math.max(-1, c - 1))}
           >
-            ◀
+            <StepIcon kind="prev" />
           </button>
           <button
             type="button"
+            className="step-primary"
             data-testid="step-next"
             aria-label="Next move"
             title="Next move"
             disabled={cursor === last}
             onClick={() => navigate((c) => Math.min(last, c + 1))}
           >
-            ▶
+            <StepIcon kind="next" />
           </button>
           <button
             type="button"
@@ -157,20 +170,19 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
             disabled={cursor === last}
             onClick={() => navigate(last)}
           >
-            ⏭
+            <StepIcon kind="last" />
           </button>
-          {start !== null && (
-            <button
-              type="button"
-              data-testid="replay-branch"
-              aria-label="Replay branch"
-              title="Replay branch"
-              disabled={reducedMotion}
-              onClick={replay}
-            >
-              ↻
-            </button>
-          )}
+          {/* Always rendered (design-v2 §8.14); the root has nothing to replay. */}
+          <button
+            type="button"
+            data-testid="replay-branch"
+            aria-label="Replay branch"
+            title="Replay branch"
+            disabled={!canReplay}
+            onClick={replay}
+          >
+            <StepIcon kind="replay" />
+          </button>
         </div>
 
         <ol ref={listRef} data-testid="line-moves" className="move-rows">
@@ -193,8 +205,6 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
 
         <MaterialRow fen={view.fen} side="white" />
       </aside>
-
-      <MoveNote className="note-below" label={view.label} note={view.note} />
     </>
   )
 }

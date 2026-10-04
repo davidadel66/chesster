@@ -47,3 +47,43 @@
 ## V1: fonts load in `main.tsx`, for every route
 **Why:** The landing, the study app and the gallery all use both families. Import order is fonts, then React Flow's CSS, then `App.css` (imported by `App`).
 **Date:** 2026-10-04
+
+## V2: "Expand" fits the whole tree; every other focus keeps the 0.85–1 zoom
+**Why:** At a 0.85 floor, an expanded band (31–45 leaves, about 3,300–4,900px wide) shows only the middle of the tree, and nodes outside the panel can't be clicked (React Flow resets any scroll on its wrapper). The overview fits every node however small, as the LR tree did. Clicking a node then refocuses it at ≥ 0.85.
+**Date:** 2026-10-04
+
+## V2: the focus is a top-anchored `setViewport`, not `fitView`
+**Why:** The design hangs the tree from the top of the panel, while `fitView` centres it vertically and left a half-empty panel above the root. The layout already gives every box, so the focused nodes are centred across the panel, 24px from its top (or centred if they're taller than the panel). It's applied through `useEffectEvent` and re-applied when the panel is resized.
+**Date:** 2026-10-04
+
+## V2: the eval bar is 24px wide with a 10px label; the note is centred under the bar + board row
+**Why:** The design's 14px bar clips "+0.3", and §1 asks for a label area of at least 20px. The 648 note and the 656px row (24 + 12 + 620) are both centred, so the note sits 18px right of the board's centre, inside the test's tolerance.
+**Date:** 2026-10-04
+
+## V2: the note card grows with its text (min-height 104px) instead of a fixed 100px cell
+**Why:** The 620 board leaves about 170px below it at 1440×900, so the longest note fits unscrolled at the design's 16px 20px padding and 1.55 line height. Only the card's bottom edge moves between notes, and nothing sits below it.
+**Date:** 2026-10-04
+
+## V2: Practice keeps its two-column layout (`.study--practice`, the 692px board) until V3
+**Why:** §8.5 gives Explore the 3-column grid now and Practice its own grid in V3. Keeping `PracticePanel` inside a legacy `section.study` keeps every practice test green until it's rewritten. `App` sets `app-body--explore` or `app-body--practice`.
+**Date:** 2026-10-04
+
+## V2: the root card reads "{last trunk move} · Start" and tints the last trunk move's squares
+**Why:** §4.2 says root shows "Start" plus the last trunk move. The label row puts the move on the left and "Start" where children show their share. The root has no learner or opponent move of its own, so its last-move squares come from the trunk.
+**Date:** 2026-10-04
+
+## V2: the note title falls back to the nearest named ancestor, then `config.name`
+**Why:** §4.2 names the node reached at the cursor, but `TreeNode.opening` can be null. Today every node is named, so the fallback never shows.
+**Date:** 2026-10-04
+
+## V2: a material row shows "—" when it has neither captures nor a lead
+**Why:** "When level" alone would leave the losing side's row empty when it has no captures. The lead is green (`--success`, 600); "—" is muted. The landing demo's rows get the side labels too, until V5 replaces the demo.
+**Date:** 2026-10-04
+
+## V2: band menu details
+**Why:** A `pointerdown` outside the menu closes it, so the click that closes it still reaches its target. Escape returns focus to the chip. The checked item is accent-coloured with a ✓. The gallery keeps the segmented `BandSwitcher`, which nothing in the study uses now.
+**Date:** 2026-10-04
+
+## V2: mini-board piece SVGs are `display: block`; React Flow's handles are hidden, and its attribution stays
+**Why:** Inline SVGs sat on the text baseline and spilled into the square below, which at 10px squares hid most of each piece. The design draws no handle dots. The attribution is React Flow's default, so hiding it is a call for David, not for this stage.
+**Date:** 2026-10-04

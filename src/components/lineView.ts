@@ -2,7 +2,7 @@ import type { CSSProperties } from 'react'
 import { DEFAULT_POSITION } from 'chess.js'
 import { moveKey, positionKey } from '../tree/annotations'
 import { moveLabel } from '../tree/format'
-import type { EvalTable, Evaluation, NoteTable } from '../tree/types'
+import type { BandTree, EvalTable, Evaluation, NoteTable, OpeningTree, TreeNode } from '../tree/types'
 
 /** The last move's from/to squares (`--last-move` in App.css). */
 const HIGHLIGHT: CSSProperties = { background: 'var(--last-move)' }
@@ -32,4 +32,34 @@ export function lineView(
     label: current ? moveLabel(cursor, current.san) : null,
     note: current ? notes.notes[moveKey(fenBefore, current.uci)] : undefined,
   }
+}
+
+/**
+ * The tree node reached at line index `i` of `nodeId`'s line (as `lineMoves` lists it): root for trunk
+ * plies, else the path node whose opponent or learner move is move `i`. Null at the initial position.
+ */
+export function nodeAtPly(tree: OpeningTree, band: BandTree, nodeId: string, i: number): TreeNode | null {
+  if (i < 0) return null
+  const path: TreeNode[] = []
+  for (let n = band.nodes[nodeId]; n.parentId !== null; n = band.nodes[n.parentId]) path.unshift(n)
+  let ply = tree.trunk.length
+  if (i < ply) return band.nodes[band.rootId]
+  for (const n of path) {
+    ply += (n.opponentMove ? 1 : 0) + (n.learnerMove ? 1 : 0)
+    if (i < ply) return n
+  }
+  return band.nodes[nodeId]
+}
+
+/** The most specific opening name at `node`: its own, else its nearest named ancestor's, else `fallback`. */
+export function openingNameAt(band: BandTree, node: TreeNode, fallback: string): string {
+  for (let n: TreeNode | undefined = node; n; n = n.parentId === null ? undefined : band.nodes[n.parentId]) {
+    if (n.opening) return n.opening.name
+  }
+  return fallback
+}
+
+/** Whether `node` is its parent's first (most-played) child: the main line at that step. Root never is. */
+export function isMainLine(band: BandTree, node: TreeNode): boolean {
+  return node.parentId !== null && band.nodes[node.parentId].children[0] === node.id
 }

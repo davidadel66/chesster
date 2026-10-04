@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { DEFAULT_BAND } from '../src/openings';
+import { BANDS, DEFAULT_BAND } from '../src/openings';
 import type { BandId } from '../src/openings';
-import type { BandTree, OpeningTree } from '../src/tree/types';
+import type { BandTree, OpeningTree, TreeNode } from '../src/tree/types';
 import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } from '../src/drill';
 import { formatLine, lineMoves, moveLabel, sanLine } from '../src/tree/format';
 import { DEFAULT_POSITION } from 'chess.js';
@@ -85,6 +85,96 @@ async function idsOutsideCanvas(page: Page, ids: string[]): Promise<string[]> {
 const lineMoveLabels = (page: Page): Promise<string[]> =>
   page.getByTestId('line-move').evaluateAll((els) => els.map((el) => el.getAttribute('aria-label') ?? ''));
 
+/** moveLabel of every trunk move: what the moves panel lists while root is selected (design-v2 §4.2: the trunk left the header). */
+const trunkLabels = (tree: OpeningTree): string[] => tree.trunkSan.map((san, i) => moveLabel(i, san));
+
+const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+// ---------------------------------------------------------------------------------------------
+// design-v2 §4.2 study header band chip: `band-menu` opens a role="menu" of `band-<id>` menuitemradios
+// (aria-checked) that exist only while it is open (§8.1); select, Escape or an outside click closes it.
+// ---------------------------------------------------------------------------------------------
+
+const bandLabel = (id: BandId): string => {
+  const b = BANDS.find((x) => x.id === id);
+  if (!b) throw new Error(`BANDS has no ${id}`);
+  return b.label;
+};
+const bandMenu = (page: Page) => page.getByTestId('band-menu');
+
+async function openBandMenu(page: Page): Promise<void> {
+  await bandMenu(page).click();
+  await expect(bandMenu(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('menu')).toBeVisible();
+}
+
+/** Asserts the band menu is closed: aria-expanded false, no menu and no `band-<id>` item in the DOM. */
+async function expectBandMenuClosed(page: Page): Promise<void> {
+  await expect(bandMenu(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  for (const b of BANDS) await expect(page.getByTestId(`band-${b.id}`), `band-${b.id} while the menu is closed`).toHaveCount(0);
+}
+
+/** Opens the menu, asserts `band-<checked>` is the only aria-checked item, then closes it with Escape. */
+async function expectCheckedBand(page: Page, checked: BandId): Promise<void> {
+  await openBandMenu(page);
+  for (const b of BANDS) {
+    const item = page.getByTestId(`band-${b.id}`);
+    await expect(item).toHaveAttribute('role', 'menuitemradio');
+    await expect(item, `band-${b.id} aria-checked`).toHaveAttribute('aria-checked', String(b.id === checked));
+  }
+  await page.keyboard.press('Escape');
+  await expectBandMenuClosed(page);
+}
+
+/** Switches band via the header chip: open band-menu, pick band-<id>; the menu closes and the chip shows the label. */
+async function switchBand(page: Page, id: BandId): Promise<void> {
+  await openBandMenu(page);
+  await page.getByTestId(`band-${id}`).click();
+  await expectBandMenuClosed(page);
+  await expect(bandMenu(page)).toContainText(bandLabel(id));
+}
+
+// ---------------------------------------------------------------------------------------------
+// design-v2 §1 "Note card title" / §4.2 centre: `{moveLabel} — {opening name}`, the name being that of
+// the node reached at the cursor (root's on trunk plies), plus `main-line-badge` when that node is its
+// parent's children[0]. Cursor −1 keeps "Starting position".
+// ---------------------------------------------------------------------------------------------
+
+/** The node reached at line index `i` of `id`'s line: root on trunk plies, else the path node whose opponent or learner move is move `i`. */
+function nodeAtPly(tree: OpeningTree, band: BandTree, id: string, i: number): TreeNode {
+  const path: TreeNode[] = [];
+  for (let n = band.nodes[id]; n.parentId !== null; n = band.nodes[n.parentId]) path.unshift(n);
+  let ply = tree.trunk.length;
+  if (i < ply) return band.nodes.root;
+  for (const n of path) {
+    ply += (n.opponentMove ? 1 : 0) + (n.learnerMove ? 1 : 0);
+    if (i < ply) return n;
+  }
+  throw new Error(`index ${i} is past the end of ${id}'s line`);
+}
+
+/** The move-note title at line index `i` of `id`'s line. */
+function noteTitleAt(tree: OpeningTree, band: BandTree, id: string, i: number): string {
+  const moves = lineMoves(tree, band, id);
+  const node = nodeAtPly(tree, band, id, i);
+  if (!node.opening) throw new Error(`data: node ${node.id} has no opening name`);
+  return `${moveLabel(i, moves[i].san)} — ${node.opening.name}`;
+}
+
+/** Whether the Main line badge shows at line index `i`: the node reached there is its parent's children[0] (root has no parent). */
+function isMainLineAt(tree: OpeningTree, band: BandTree, id: string, i: number): boolean {
+  const node = nodeAtPly(tree, band, id, i);
+  return node.parentId !== null && band.nodes[node.parentId].children[0] === node.id;
+}
+
+/**
+ * Matches the move-note-title text `text`. §4.2 doesn't say whether the badge sits inside the
+ * move-note-title element or beside it, so a trailing "Main line" is tolerated here; its presence
+ * or absence is asserted separately through `main-line-badge`.
+ */
+const titleRe = (text: string): RegExp => new RegExp(`^\\s*${escapeRe(text)}\\s*(?:Main line\\s*)?$`);
+
 async function clickMove(page: Page, uci: string): Promise<void> {
   await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
   await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
@@ -123,17 +213,21 @@ function simulatePractice(
   return { steps, finalMoves: s.moves, finalNodeId: s.nodeId };
 }
 
-test('loads: header, only root + its children rendered, readable first view, default band pressed', async ({ page }) => {
+test('loads: header without the trunk (it is in the moves panel), only root + its children rendered, readable root card, default band checked', async ({ page }) => {
   const band = bandOf(DEFAULT_BAND);
   const initial = rootAndChildren(band);
   await page.goto('/#/italian');
 
   await expect(page.locator('h1')).toHaveText('Italian Game');
-  await expect(page.getByText(formatLine(TREE.trunkSan)).first()).toBeVisible();
+  // design-v2 §4.2: the trunk text leaves the header; with root selected the moves panel lists the trunk.
+  await expect(page.locator('.app-header')).not.toContainText(formatLine(TREE.trunkSan));
+  await expect.poll(() => lineMoveLabels(page), { message: 'moves panel lists the trunk at load' }).toEqual(trunkLabels(TREE));
+  await expect(page.locator('.moves-panel').getByTestId('line-move')).toHaveCount(TREE.trunkSan.length);
 
-  await expect(page.getByTestId('band-1400-1800')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('band-u1400')).toHaveAttribute('aria-pressed', 'false');
-  await expect(page.getByTestId('band-1800plus')).toHaveAttribute('aria-pressed', 'false');
+  // design-v2 §4.2: the band is a dropdown chip; the default band is its label and the checked item.
+  await expect(bandMenu(page)).toContainText(bandLabel(DEFAULT_BAND));
+  await expectBandMenuClosed(page);
+  await expectCheckedBand(page, DEFAULT_BAND);
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'false');
 
@@ -141,14 +235,15 @@ test('loads: header, only root + its children rendered, readable first view, def
   await expect(page.getByTestId('tree-node')).toHaveCount(1 + band.nodes.root.children.length);
   await expectRendered(page, initial);
 
-  // Readability: wait until the focus glide has settled with every initial node inside the canvas…
+  // Readability (design-v2 §8.2): the TB focus zoom is ≥ 0.85, so a wide row of children may overflow the
+  // panel (the user pans) — but the focused root settles inside the canvas…
   await expect
-    .poll(() => idsOutsideCanvas(page, initial), {
-      message: 'root + root.children should all lie inside the .react-flow box',
+    .poll(() => idsOutsideCanvas(page, ['root']), {
+      message: 'root should lie inside the .react-flow box once the focus glide settles',
       timeout: 10_000,
     })
     .toEqual([]);
-  // …then the start node is drawn at a readable size.
+  // …and is drawn at a readable size: root tree-node box height ≥ 100px.
   const rootBox = await treeNode(page, 'root').boundingBox();
   expect(rootBox, 'root tree-node has a bounding box').not.toBeNull();
   expect(rootBox!.height).toBeGreaterThanOrEqual(100);
@@ -180,7 +275,8 @@ test("explore: clicking a node shows its line, step-prev moves the cursor, openi
 
   const opening = page.getByTestId('panel-opening');
   await expect(opening).toHaveText(/\S/);
-  await expect(opening).toHaveText(node.opening ? `${node.opening.eco} ${node.opening.name}` : 'Unnamed line');
+  // design-v2 §4.2 right panel: the serif opening name, without the ECO.
+  await expect(opening).toHaveText(node.opening ? node.opening.name : 'Unnamed line');
 
   await page.screenshot({ path: 'test-results/explore.png' });
 });
@@ -197,10 +293,9 @@ test('band switch: 1800+ shows its root + children, then expand-all shows every 
   await page.getByTestId('expand-all').click();
   await expectRendered(page, Object.keys(defaultBand.nodes));
 
-  await page.getByTestId('band-1800plus').click();
+  await switchBand(page, '1800plus');
 
-  await expect(page.getByTestId('band-1800plus')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('band-1400-1800')).toHaveAttribute('aria-pressed', 'false');
+  await expectCheckedBand(page, '1800plus');
   await expect(page.getByTestId('tree-node')).toHaveCount(1 + band.nodes.root.children.length);
   await expectRendered(page, rootAndChildren(band));
 
@@ -416,7 +511,7 @@ async function expectEvalBar(page: Page, ev: Evaluation): Promise<void> {
   await expect(evalBar(page)).toHaveAttribute('aria-valuenow', String(Math.round(whiteShare(ev) * 100)));
 }
 
-test('board-first layout: big board right of the tree sidebar, eval bar flush left of it, moves panel beside it, note below', async ({ page }) => {
+test('board-first layout: 620 board right of the tree sidebar, eval bar flush left of it, moves panel to its right, 648 note below', async ({ page }) => {
   await page.goto('/#/italian');
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
 
@@ -424,8 +519,8 @@ test('board-first layout: big board right of the tree sidebar, eval bar flush le
   const tree = await boxOf(page, '.tree-panel');
   const bar = await boxOf(page, '[data-testid="eval-bar"]');
 
-  // Big board (side-moves Design): --board-size = min(100vh−56−32−12−100, 100vw−380−48−36−16−260, 840) = 700 at 1440×900.
-  expect(board.width, 'board width').toBeGreaterThanOrEqual(680);
+  // design-v2 §4.2 / inventory §5.3: the board is 620 at 1440×900 (was 700).
+  expect(Math.abs(board.width - 620), `board width ${board.width}, want 620 ±2`).toBeLessThanOrEqual(2);
 
   // Tree sidebar on the left, board to its right.
   expect(board.x, 'board left edge vs tree-panel right edge').toBeGreaterThanOrEqual(tree.x + tree.width - 0.5);
@@ -439,18 +534,21 @@ test('board-first layout: big board right of the tree sidebar, eval bar flush le
   expect(barMidY, 'eval bar sits beside the board').toBeLessThan(board.y + board.height);
   expect(Math.abs(bar.height - board.height), `eval-bar height ${bar.height} vs board height ${board.height}`).toBeLessThanOrEqual(2);
 
-  // Moves panel right of the board, top-aligned with it and as tall as it (side-moves Design).
+  // Moves panel right of the board. design-v2 §4.2: it is now the page's third column (full body height),
+  // no longer top-aligned with the board; the column geometry is the '3-column page grid' test.
   const panel = await boxOf(page, '.moves-panel');
   expect(panel.x, 'moves-panel left vs board right edge').toBeGreaterThanOrEqual(board.x + board.width - 0.5);
-  expect(Math.abs(panel.y - board.y), `moves-panel top ${panel.y} vs board top ${board.y}`).toBeLessThanOrEqual(2);
-  expect(Math.abs(panel.height - board.height), `moves-panel height ${panel.height} vs board height ${board.height}`).toBeLessThanOrEqual(2);
 
-  // Why-note under the board, left-aligned with the board area and exactly as wide.
-  const area = await boxOf(page, '.board-area');
+  // Why-note under the board: 648 wide (design-v2 §4.2), centred under the board — within the eval bar's
+  // offset, since §4.2 centres the board row (bar + board) rather than the board alone.
   const note = await boxOf(page, '.note-below');
   expect(note.y, '.note-below top vs board bottom').toBeGreaterThanOrEqual(board.y + board.height - 0.5);
-  expect(Math.abs(note.x - area.x), `.note-below left ${note.x} vs board-area left ${area.x}`).toBeLessThanOrEqual(2);
-  expect(Math.abs(note.width - area.width), `.note-below width ${note.width} vs board-area width ${area.width}`).toBeLessThanOrEqual(2);
+  expect(Math.abs(note.width - 648), `.note-below width ${note.width}, want 648 ±2`).toBeLessThanOrEqual(2);
+  const noteMid = note.x + note.width / 2;
+  const boardMid = board.x + board.width / 2;
+  expect(Math.abs(noteMid - boardMid), `.note-below centre ${noteMid} vs board centre ${boardMid}`).toBeLessThanOrEqual(
+    bar.width / 2 + 12,
+  );
 });
 
 test('explore eval and note: bar and why-note follow the cursor; step-start/step-end and Home/End jump', async ({ page }) => {
@@ -463,9 +561,12 @@ test('explore eval and note: bar and why-note follow the cursor; step-start/step
   const lastFen = moves[last].fen;
   const fenBeforeLast = last > 0 ? moves[last - 1].fen : DEFAULT_POSITION;
   const lastEv = await evalOf(lastFen);
-  const lastTitle = `Why ${moveLabel(last, moves[last].san)}`;
+  // design-v2 §4.2: `{moveLabel} — {opening name}` (was "Why {label}"); id is root.children[0], so Main line.
+  const lastTitle = titleRe(noteTitleAt(TREE, band, id, last));
+  expect(isMainLineAt(TREE, band, id, last), 'root.children[0] is the main line').toBe(true);
   const lastNote = await noteOf(fenBeforeLast, moves[last].uci);
   const startEv = await evalOf(DEFAULT_POSITION);
+  const badge = page.getByTestId('main-line-badge');
 
   await page.goto('/#/italian');
   await treeNode(page, id).click();
@@ -478,6 +579,7 @@ test('explore eval and note: bar and why-note follow the cursor; step-start/step
   await expectEvalBar(page, lastEv);
   await expect(noteTitle(page)).toHaveText(lastTitle);
   await expect(noteText(page)).toHaveText(lastNote);
+  await expect(badge).toHaveCount(1);
 
   // The white fill: after the 200ms height transition, it fills share × bar height from the bottom.
   await page.waitForTimeout(300);
@@ -492,6 +594,7 @@ test('explore eval and note: bar and why-note follow the cursor; step-start/step
   await page.getByTestId('step-start').click();
   await expect(noteTitle(page)).toHaveText('Starting position');
   await expect(noteText(page)).toHaveText('Step forward to see why each move is played.');
+  await expect(badge).toHaveCount(0);
   await expectEvalBar(page, startEv);
   await expect(page.getByTestId('step-start')).toBeDisabled();
   await expect(page.getByTestId('step-prev')).toBeDisabled();
@@ -674,7 +777,11 @@ interface CursorRun {
 }
 
 // e2e is typechecked without the DOM lib: the page-side recorder sees the page globals through this shape.
-type TraceElement = { getAttribute(name: string): string | null; textContent: string | null };
+type TraceElement = {
+  getAttribute(name: string): string | null;
+  textContent: string | null;
+  querySelector(selector: string): TraceElement | null;
+};
 interface TraceObserver {
   observe(target: unknown, options: object): void;
   disconnect(): void;
@@ -705,10 +812,14 @@ async function startCursorTrace(page: Page, squares: string[]): Promise<void> {
     let prev = '';
     const snap = (): void => {
       const items = Array.from(g.document.querySelectorAll('[data-testid="line-move"]'));
+      // design-v2 §4.2: the Main line badge may sit inside the title element; the title is the text without it.
+      const titleEl = g.document.querySelector('[data-testid="move-note-title"]');
+      const badgeText = titleEl?.querySelector('[data-testid="main-line-badge"]')?.textContent ?? '';
+      const rawTitle = titleEl?.textContent ?? '';
       const s = {
         n: items.length,
         i: items.findIndex((el) => el.getAttribute('aria-current') === 'step'),
-        title: (g.document.querySelector('[data-testid="move-note-title"]')?.textContent ?? '').replace(/\s+/g, ' ').trim(),
+        title: (badgeText ? rawTitle.replace(badgeText, '') : rawTitle).replace(/\s+/g, ' ').trim(),
         evalText: g.document.querySelector('[data-testid="eval-bar"]')?.getAttribute('data-eval') ?? null,
         pieces: Object.fromEntries(
           sqs.map((sq) => [sq, g.document.querySelector(`[data-square="${sq}"] [data-piece]`)?.getAttribute('data-piece') ?? null]),
@@ -750,7 +861,7 @@ function cursorRuns(trace: CursorSnap[], lineLength: number): CursorRun[] {
 
 const viewOf = (s: CursorSnap): CursorView => ({ title: s.title, evalText: s.evalText, pieces: s.pieces });
 
-/** The view at line index `i`: its why-note title, its committed eval, and chess.js's pieces on the watched squares. */
+/** The view at line index `i`: its note title (design-v2 §4.2 format), its committed eval, and chess.js's pieces on the watched squares. */
 async function expectedView(c: ReplayCase, i: number): Promise<CursorView> {
   const { formatEval } = await annotations();
   const chess = new Chess(c.moves[i].fen);
@@ -761,7 +872,7 @@ async function expectedView(c: ReplayCase, i: number): Promise<CursorView> {
     }),
   );
   return {
-    title: `Why ${moveLabel(i, c.moves[i].san)}`,
+    title: noteTitleAt(TREE, c.band, c.id, i),
     evalText: formatEval(await evalOf(c.moves[i].fen)),
     pieces,
   };
@@ -800,10 +911,11 @@ test("branch replay: clicking a branch node replays it from the parent's positio
   const replay = page.getByTestId('replay-branch');
   await page.goto('/#/italian');
 
-  // Root is selected on load: no replay, so no Replay button.
+  // Root is selected on load: no replay. design-v2 §8.14: replay-branch always renders, disabled at root.
   await expect(items).toHaveCount(rootMoves.length);
   await expect(items.last()).toHaveAttribute('aria-current', 'step');
-  await expect(replay).toHaveCount(0);
+  await expect(replay).toHaveCount(1);
+  await expect(replay).toBeDisabled();
 
   await revealReplayNode(page, c);
   await startCursorTrace(page, c.squares);
@@ -812,7 +924,7 @@ test("branch replay: clicking a branch node replays it from the parent's positio
   // Immediately: the parent's position (replayStart), with the why-note for that move.
   await expect(items).toHaveCount(c.moves.length, IMMEDIATE);
   await expect(items.nth(c.start)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
-  await expect(noteTitle(page)).toHaveText(`Why ${moveLabel(c.start, c.moves[c.start].san)}`, IMMEDIATE);
+  await expect(noteTitle(page)).toHaveText(titleRe(noteTitleAt(TREE, c.band, c.id, c.start)), IMMEDIATE);
   // Then Black's move…
   await expect(items.nth(c.start + 1)).toHaveAttribute('aria-current', 'step');
   await page.screenshot({ path: 'test-results/branch-replay.png' });
@@ -820,17 +932,17 @@ test("branch replay: clicking a branch node replays it from the parent's positio
   await expect(items.nth(c.last)).toHaveAttribute('aria-current', 'step', { timeout: REPLAY_TOTAL_MS });
   await expect(current).toHaveCount(1);
   await expectEvalBar(page, await evalOf(c.moves[c.last].fen));
-  await expect(noteTitle(page)).toHaveText(`Why ${moveLabel(c.last, c.moves[c.last].san)}`);
+  await expect(noteTitle(page)).toHaveText(titleRe(noteTitleAt(TREE, c.band, c.id, c.last)));
 
   // It stops at `last`; the recorded trace shows every step, in order, at the spec's pace.
   await page.waitForTimeout(1000);
   await expect(items.nth(c.last)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
   await expectReplayRuns(cursorRuns(await readCursorTrace(page), c.moves.length), c, 'replay on click');
 
-  // The Replay button: a non-root node shows it, enabled, in the step-buttons row.
-  // side-moves Design: icon-only to fit the 260px panel, named by aria-label and title.
+  // The Replay button: enabled on a non-root node, in the step-buttons row.
+  // design-v2 §4.2: an SVG icon button (was the ↻ glyph), still named by aria-label and title.
   await expect(replay).toHaveRole('button');
-  await expect(replay).toHaveText('↻');
+  await expect(replay.locator('svg')).toHaveCount(1);
   await expect(replay).toHaveAttribute('aria-label', 'Replay branch');
   await expect(replay).toHaveAttribute('title', 'Replay branch');
   await expect(replay).toBeEnabled();
@@ -845,7 +957,7 @@ test("branch replay: clicking a branch node replays it from the parent's positio
   await page.getByTestId('collapse-all').click();
   await expect(items).toHaveCount(rootMoves.length, IMMEDIATE);
   await expect(items.last()).toHaveAttribute('aria-current', 'step', IMMEDIATE);
-  await expect(replay).toHaveCount(0);
+  await expect(replay).toBeDisabled();
   await page.waitForTimeout(REPLAY_START_DELAY_MS + REPLAY_STEP_MS + 200);
   expect(
     cursorRuns(await readCursorTrace(page), rootMoves.length).map((r) => r.i),
@@ -918,7 +1030,7 @@ test('branch replay: reduced motion — cursor at the end at once, no autoplay, 
   await treeNode(page, c.id).click();
   await expect(items).toHaveCount(c.moves.length, IMMEDIATE);
   await expect(items.nth(c.last)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
-  await expect(noteTitle(page)).toHaveText(`Why ${moveLabel(c.last, c.moves[c.last].san)}`, IMMEDIATE);
+  await expect(noteTitle(page)).toHaveText(titleRe(noteTitleAt(TREE, c.band, c.id, c.last)), IMMEDIATE);
   await expect(page.getByTestId('replay-branch')).toBeDisabled();
 
   // Nothing moves afterwards, and replayStart was never shown.
@@ -1222,6 +1334,204 @@ test('focus ring: Tab to brand-link shows a 2px solid rgb(37, 99, 235) outline, 
 });
 
 // ---------------------------------------------------------------------------------------------
+// design-v2 V2 Study Explore (design-v2.spec.md §4.2, §6 "New", §8.1, §8.2)
+// ---------------------------------------------------------------------------------------------
+
+/** The zoom-level readout as a number (`Math.round(zoom*100)` + "%"), NaN if it doesn't parse. */
+async function zoomLevel(page: Page): Promise<number> {
+  const text = (await page.getByTestId('zoom-level').textContent()) ?? '';
+  const m = /(\d+)\s*%/.exec(text);
+  return m ? Number(m[1]) : Number.NaN;
+}
+
+/** Waits until zoom-level reads the same twice 300ms apart (the focus glide / zoom animation settled), and returns it. */
+async function settledZoom(page: Page): Promise<number> {
+  let prev = Number.NaN;
+  await expect
+    .poll(
+      async () => {
+        const z = await zoomLevel(page);
+        const same = z === prev;
+        prev = z;
+        return same;
+      },
+      { message: 'zoom-level settles on a number', intervals: [300], timeout: 10_000 },
+    )
+    .toBe(true);
+  return prev;
+}
+
+test('zoom control: tree header bar has zoom-out / zoom-level / zoom-in (no React Flow Controls); zoom-in raises the level, zoom-out lowers it; focus zoom 85–100%', async ({ page }) => {
+  await page.goto('/#/italian');
+  await expect(treeNode(page, 'root')).toBeVisible();
+  const panel = page.locator('.tree-panel');
+
+  // §4.2 tree panel header bar: "Opening tree", Expand / Collapse text buttons and the zoom control.
+  await expect(panel).toContainText('Opening tree');
+  await expect(panel.getByTestId('expand-all')).toHaveText('Expand');
+  await expect(panel.getByTestId('collapse-all')).toHaveText('Collapse');
+  for (const id of ['zoom-out', 'zoom-level', 'zoom-in']) await expect(panel.getByTestId(id), `${id} in .tree-panel`).toHaveCount(1);
+  await expect(page.locator('.react-flow__controls'), 'React Flow <Controls/> is removed').toHaveCount(0);
+  await expect(page.getByTestId('zoom-level')).toHaveText(/^\s*\d+\s*%\s*$/);
+
+  // §8.2: the focus fitView uses minZoom 0.85, maxZoom 1.
+  const z0 = await settledZoom(page);
+  softly(z0, `focus zoom-level ${z0}%, want 85–100`).toBeGreaterThanOrEqual(85);
+  softly(z0, `focus zoom-level ${z0}%, want 85–100`).toBeLessThanOrEqual(100);
+
+  // Zoom out first, so a focus zoom already at React Flow's max can't mask zoom-in.
+  await page.getByTestId('zoom-out').click();
+  const z1 = await settledZoom(page);
+  expect(z1, 'zoom-out never raises the level').toBeLessThanOrEqual(z0);
+
+  await page.getByTestId('zoom-in').click();
+  await expect.poll(() => zoomLevel(page), { message: `zoom-in raises zoom-level above ${z1}%` }).toBeGreaterThan(z1);
+  const z2 = await settledZoom(page);
+
+  await page.getByTestId('zoom-out').click();
+  await expect.poll(() => zoomLevel(page), { message: `zoom-out lowers zoom-level below ${z2}%` }).toBeLessThan(z2);
+});
+
+test('band menu: band-menu opens a menu of menuitemradio items; Escape and an outside click close it; picking a band closes it and switches the tree', async ({ page }) => {
+  const def = bandOf(DEFAULT_BAND);
+  const other = bandOf('1800plus');
+  await page.goto('/#/italian');
+  await expectRendered(page, rootAndChildren(def));
+
+  // A header chip "{label} ▾" with a menu popup, closed at load (items exist only while open, §8.1).
+  const chip = bandMenu(page);
+  await expect(page.locator('.app-header').getByTestId('band-menu')).toHaveCount(1);
+  await expect(chip).toHaveRole('button');
+  await expect(chip).toHaveAttribute('aria-haspopup', 'menu');
+  await expect(chip).toContainText(bandLabel(DEFAULT_BAND));
+  await expect(chip).toContainText('▾');
+  await expectBandMenuClosed(page);
+
+  // Open: role="menu" with the 3 bands in BANDS order as menuitemradio, the current one aria-checked.
+  await openBandMenu(page);
+  const items = page.getByRole('menu').getByRole('menuitemradio');
+  await expect(items).toHaveCount(BANDS.length);
+  await expect(items).toHaveText(BANDS.map((b) => new RegExp(escapeRe(b.label))));
+  for (const b of BANDS) {
+    await expect(page.getByTestId(`band-${b.id}`)).toHaveAttribute('role', 'menuitemradio');
+    await expect(page.getByTestId(`band-${b.id}`), `band-${b.id} aria-checked`).toHaveAttribute('aria-checked', String(b.id === DEFAULT_BAND));
+  }
+
+  // Escape closes it; nothing changes.
+  await page.keyboard.press('Escape');
+  await expectBandMenuClosed(page);
+
+  // An outside click closes it; the band is unchanged.
+  await openBandMenu(page);
+  await page.getByTestId('move-note').click();
+  await expectBandMenuClosed(page);
+  await expect(chip).toContainText(bandLabel(DEFAULT_BAND));
+  await expectRendered(page, rootAndChildren(def));
+
+  // Picking a band closes the menu and switches: chip label, tree and the checked item follow.
+  await openBandMenu(page);
+  await page.getByTestId('band-1800plus').click();
+  await expectBandMenuClosed(page);
+  await expect(chip).toContainText(bandLabel('1800plus'));
+  await expectRendered(page, rootAndChildren(other));
+  await expectCheckedBand(page, '1800plus');
+});
+
+test('main-line badge: on the root\'s first child line, not on its second child, nor on trunk plies or at the start; titles are `{label} — {opening name}`', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const [first, second] = band.nodes.root.children;
+  expect(second, 'data: root has at least two children').toBeDefined();
+  const items = page.getByTestId('line-move');
+  const badge = page.getByTestId('main-line-badge');
+  const settle = { timeout: REPLAY_TOTAL_MS + 2_000 };
+  await page.goto('/#/italian');
+
+  // root.children[0]: replay settles on its last move — the main line, so the badge shows in the note.
+  const m1 = lineMoves(TREE, band, first);
+  await treeNode(page, first).click();
+  await expect(items).toHaveCount(m1.length);
+  await expect(items.nth(m1.length - 1)).toHaveAttribute('aria-current', 'step', settle);
+  await expect(noteTitle(page)).toHaveText(titleRe(noteTitleAt(TREE, band, first, m1.length - 1)));
+  await expect(badge).toHaveCount(1);
+  await expect(badge).toBeVisible();
+  await expect(badge).toHaveText('Main line');
+  await expect(page.getByTestId('move-note').getByTestId('main-line-badge')).toHaveCount(1);
+
+  // Its opponent-move ply is the same node: still the main line.
+  const opp = m1.length - 2;
+  expect(nodeAtPly(TREE, band, first, opp).id, 'data: the second-to-last move is the opponent move of root.children[0]').toBe(first);
+  await items.nth(opp).click();
+  await expect(items.nth(opp)).toHaveAttribute('aria-current', 'step');
+  await expect(noteTitle(page)).toHaveText(titleRe(noteTitleAt(TREE, band, first, opp)));
+  await expect(badge).toHaveCount(1);
+
+  // A trunk ply: the root's opening name, and no badge (root has no parent).
+  const t = TREE.trunkSan.length - 1;
+  await items.nth(t).click();
+  await expect(items.nth(t)).toHaveAttribute('aria-current', 'step');
+  await expect(noteTitle(page)).toHaveText(titleRe(`${moveLabel(t, TREE.trunkSan[t])} — ${band.nodes.root.opening!.name}`));
+  await expect(badge).toHaveCount(0);
+
+  // Cursor −1: "Starting position", no badge.
+  await page.getByTestId('step-start').click();
+  await expect(noteTitle(page)).toHaveText('Starting position');
+  await expect(badge).toHaveCount(0);
+
+  // root.children[1]: not children[0], so no badge on its line's end.
+  await page.getByTestId('collapse-all').click();
+  await expect(rfNode(page, 'root')).toHaveClass(/is-selected/);
+  const m2 = lineMoves(TREE, band, second);
+  await treeNode(page, second).click();
+  await expect(items).toHaveCount(m2.length);
+  await expect(items.nth(m2.length - 1)).toHaveAttribute('aria-current', 'step', settle);
+  expect(isMainLineAt(TREE, band, second, m2.length - 1), 'root.children[1] is not the main line').toBe(false);
+  await expect(noteTitle(page)).toHaveText(titleRe(noteTitleAt(TREE, band, second, m2.length - 1)));
+  await expect(badge).toHaveCount(0);
+});
+
+test('3-column page grid at 1440×900: tree panel 380 left, study centre with the 620 board, moves panel 260 right (outside section.study), all under the 64px header', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/#/italian');
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+  await expect(treeNode(page, 'root')).toBeVisible();
+
+  // §4.2: the moves panel is the page's third column, moved out of section.study.
+  await expect(page.locator('section.study .moves-panel')).toHaveCount(0);
+
+  const header = await boxOf(page, '.app-header');
+  const tree = await boxOf(page, '.tree-panel');
+  const study = await boxOf(page, 'section.study');
+  const panel = await boxOf(page, '.moves-panel');
+  const board = await boxOf(page, '.board-wrapper');
+  const near = (actual: number, want: number, tol: number, what: string): void => {
+    softly(Math.abs(actual - want), `${what}: ${actual}, want ${want} ±${tol}`).toBeLessThanOrEqual(tol);
+  };
+
+  // Columns: 380px | minmax(0,1fr) | 260px across the 1440px viewport.
+  near(tree.x, 0, 1, '.tree-panel left');
+  near(tree.width, 380, 2, '.tree-panel width');
+  near(panel.width, 260, 2, '.moves-panel width');
+  near(panel.x + panel.width, 1440, 1, '.moves-panel right');
+  near(study.width, 1440 - 380 - 260, 2, 'section.study width');
+  softly(study.x, 'section.study starts right of .tree-panel').toBeGreaterThanOrEqual(tree.x + tree.width - 0.5);
+  softly(study.x + study.width, 'section.study ends left of .moves-panel').toBeLessThanOrEqual(panel.x + 0.5);
+
+  // Rows: the 64px header, then the body columns running to the bottom of the screen.
+  const headerBottom = header.y + header.height;
+  near(header.height, HEADER_H, 1, '.app-header height');
+  for (const [name, b] of [['.tree-panel', tree], ['section.study', study], ['.moves-panel', panel]] as const) {
+    near(b.y, headerBottom, 1, `${name} top vs header bottom`);
+    near(b.y + b.height, VIEWPORT_H, 1, `${name} bottom vs viewport bottom`);
+  }
+
+  // The 620 board sits in the centre column.
+  near(board.width, 620, 2, 'board width');
+  near(board.height, 620, 2, 'board height');
+  softly(board.x, 'board inside section.study (left)').toBeGreaterThanOrEqual(study.x - 0.5);
+  softly(board.x + board.width, 'board inside section.study (right)').toBeLessThanOrEqual(study.x + study.width + 0.5);
+});
+
+// ---------------------------------------------------------------------------------------------
 // app-shell two-column layout (docs/active/app-shell.spec.md §4.3, §5.2 tests 19–20)
 // The layout claims are soft so one run reports every overflow; navigation and data
 // preconditions stay hard.
@@ -1397,11 +1707,6 @@ async function selectAfterExpandAll(page: Page, band: BandTree, id: string): Pro
   return moves.length;
 }
 
-async function switchBand(page: Page, id: BandId): Promise<void> {
-  await page.getByTestId(`band-${id}`).click();
-  await expect(page.getByTestId(`band-${id}`)).toHaveAttribute('aria-pressed', 'true');
-}
-
 test('fits one screen, Explore: no page scroll, moves panel and note never scroll sideways, step row fits, longest note unscrolled, current move kept in view', async ({ page }) => {
   test.setTimeout(60_000);
   const band = bandOf(DEFAULT_BAND);
@@ -1416,7 +1721,7 @@ test('fits one screen, Explore: no page scroll, moves panel and note never scrol
   await expect(page.getByTestId('replay-branch')).toBeVisible();
 
   const board = await boxOf(page, '.board-wrapper');
-  softly(board.width, 'board width').toBeGreaterThanOrEqual(680);
+  softly(Math.abs(board.width - 620), `board width ${board.width}, want 620 ±2 (design-v2 §4.2)`).toBeLessThanOrEqual(2);
   await softly.poll(() => oneScreenViolations(page, []), { ...LAYOUT_POLL, message: 'Explore fits one screen' }).toEqual([]);
   await softly.poll(() => stepRowViolations(page), { ...LAYOUT_POLL, message: 'step buttons in one row inside .moves-panel' }).toEqual([]);
 
@@ -1432,8 +1737,8 @@ test('fits one screen, Explore: no page scroll, moves panel and note never scrol
   await softly.poll(() => oneScreenViolations(page, []), { ...LAYOUT_POLL, message: 'Explore fits one screen with the longest note' }).toEqual([]);
 
   // Auto-scroll: the default band's longest line (first on ties; 17 moves in today's data). The tall
-  // side panel fits it at 900px, so this sub-check shrinks the viewport to 1440×520 (board and panel
-  // ≈ 320px) where line-moves must really overflow; then the current move must be scrolled into view
+  // side panel fits it at 900px, so this sub-check shrinks the viewport to 1440×520 (the full-height
+  // moves-panel column ≈ 456px, design-v2 §4.2) where line-moves must really overflow; then the current move must be scrolled into view
   // at the end (End, from the first move) and again back at the start (Home, then step-next).
   const deep = Object.keys(band.nodes).reduce((best, id) =>
     lineMoves(TREE, band, id).length > lineMoves(TREE, band, best).length ? id : best,
@@ -1854,6 +2159,11 @@ test('material: the rows in the moves panel show captures and the +N lead; level
   await expect(page.getByTestId('material-white')).toHaveAttribute('data-score', '0');
   await expect(page.getByTestId('material-black')).toHaveAttribute('data-score', '0');
   await expect(page.getByTestId('material-icon')).toHaveCount(0);
+  // design-v2 §1 "Material rows (study)": side label on the left, "—" when level.
+  await expect(page.getByTestId('material-black')).toContainText('Black');
+  await expect(page.getByTestId('material-white')).toContainText('White');
+  await expect(page.getByTestId('material-black')).toContainText('—');
+  await expect(page.getByTestId('material-white')).toContainText('—');
 
   // Expand all: a +N chip on exactly the nodes that aren't level, with the right text and side.
   await page.getByTestId('expand-all').click();
@@ -1931,16 +2241,17 @@ interface OpeningProbeEl {
 }
 type StyleGlobals = { getComputedStyle(e: unknown): { getPropertyValue(name: string): string } };
 
-test('opening name: panel-opening shows the full name, wrapped (no ellipsis), in the moves panel above the step row', async ({ page }) => {
+test('opening name: panel-opening shows the full name without the ECO, wrapped (no ellipsis), in the moves panel above the step row', async ({ page }) => {
   test.setTimeout(60_000);
   const band = bandOf(DEFAULT_BAND);
 
-  // f8c5.c2c3, and the default-band node with the longest `${eco} ${name}` (first in Object.keys order on ties).
+  // f8c5.c2c3, and the default-band node with the longest name (first in Object.keys order on ties).
+  // design-v2 §4.2 right panel: the serif opening name, no ECO (was `${eco} ${name}`).
   let longest: string | undefined;
   let longestText = '';
   for (const [id, node] of Object.entries(band.nodes)) {
     if (!node.opening) continue;
-    const text = `${node.opening.eco} ${node.opening.name}`;
+    const text = node.opening.name;
     if (text.length > longestText.length) [longest, longestText] = [id, text];
   }
   expect(longest, 'data: some default-band node has an opening').toBeDefined();
@@ -1949,8 +2260,7 @@ test('opening name: panel-opening shows the full name, wrapped (no ellipsis), in
 
   await page.goto('/#/italian');
   for (const id of targets) {
-    const { eco, name } = band.nodes[id].opening!;
-    const want = `${eco} ${name}`;
+    const want = band.nodes[id].opening!.name;
     await selectAfterExpandAll(page, band, id);
 
     const opening = page.getByTestId('panel-opening');
@@ -2072,15 +2382,20 @@ test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings
 });
 
 test('24b another opening: #/learn/ruy-lopez renders Ruy Lopez with its trunk and tree; the gallery\'s Queen\'s Gambit gallery-cta opens Queen\'s Gambit', async ({ page }) => {
+  const ruy = readTreeJson('ruy-lopez');
+  expect(ruy.openingId).toBe('ruy-lopez');
+  expect(formatLine(ruy.trunkSan), 'data: the Ruy Lopez trunk').toBe('1.e4 e5 2.Nf3 Nc6 3.Bb5');
+  const qg = readTreeJson('queens-gambit');
+  expect(formatLine(qg.trunkSan), "data: the Queen's Gambit trunk").toBe('1.d4 d5 2.c4');
+
   await page.goto('/#/learn/ruy-lopez');
   await expect(page.getByTestId('not-found')).toHaveCount(0);
   await expect(page.locator('h1')).toHaveText('Ruy Lopez');
-  await expect(page.getByText('1.e4 e5 2.Nf3 Nc6 3.Bb5').first()).toBeVisible();
+  // design-v2 §4.2: the trunk left the header; with root selected, the moves panel lists it.
+  await expect.poll(() => lineMoveLabels(page), { message: 'Ruy Lopez trunk in the moves panel' }).toEqual(trunkLabels(ruy));
   await expect(page.getByTestId('tree-node').first()).toBeVisible();
 
   // The canvas shows the Ruy Lopez tree: the default band's root + its children.
-  const ruy = readTreeJson('ruy-lopez');
-  expect(ruy.openingId).toBe('ruy-lopez');
   await expectRendered(page, rootAndChildren(defaultBandOf(ruy)));
 
   // Via the gallery (openings-gallery §5): ArrowRight until the title is Queen's Gambit, then its gallery-cta.
@@ -2098,7 +2413,7 @@ test('24b another opening: #/learn/ruy-lopez renders Ruy Lopez with its trunk an
   await page.getByTestId('gallery-cta').click();
   await expect.poll(() => hashOf(page)).toBe('#/learn/queens-gambit');
   await expect(page.locator('h1')).toHaveText("Queen's Gambit");
-  await expect(page.getByText('1.d4 d5 2.c4').first()).toBeVisible();
+  await expect.poll(() => lineMoveLabels(page), { message: "Queen's Gambit trunk in the moves panel" }).toEqual(trunkLabels(qg));
   await expect(page.getByTestId('tree-node').first()).toBeVisible();
 });
 
