@@ -248,7 +248,7 @@ O1 gates expect 24b and 25 to be red, and the executor reports that.
   - Scripts get the opening argument and derived paths.
   - The data tests are generalized and renamed.
   - Gates: `npm test`, lint, build, `npm run e2e` (all existing tests plus 24 with only the Italian available; 24's Ruy/QG parts are expected red until O2, so report them).
-- [ ] **O2 Data (long-running, background):** for `ruy-lopez`, `scotch`, `london` and `queens-gambit`, in that order:
+- [x] **O2 Data (long-running, background):** for `ruy-lopez`, `scotch`, `london` and `queens-gambit`, in that order:
   - Run `npm run build-tree -- <id>`, which is rate-limited at about 20–30 min per opening.
   - Then run `npm run build-evals -- <id>`.
   - Paste the band summaries and `[veto]` lines for each.

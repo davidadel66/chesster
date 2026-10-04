@@ -47,3 +47,15 @@
 ## O4: first stats run (italian) — reach 6.0% / 5.6% / 3.3%, punishable 11/50, 17/65, 5/54
 **Why:** Record of the first numbers: the 3 start-position fetches were network calls, the roots were cache hits.
 **Date:** 2026-10-03
+
+## O2: Scotch trunk extended to 3…exd4 4.Nxd4 (coordinator decision, spec cfd7750)
+**Why:** With the 3.d4 trunk, the 1800+ root had one child (3…exd4 89.6%; d6 4.0% is under `minShare`), failing the data test's "root ≥ 2 children". 4.Nxd4 is the real branch point: the rebuilt roots have 3 / 4 / 5 children.
+**Date:** 2026-10-03
+
+## O2: band sizes and vetoes per opening
+**Why:** Record of the first build. Ruy Lopez 62 / 42 / 50 nodes, 13 vetoes; Scotch 53 / 55 / 56, 12; London 37 / 51 / 53, 0 (the London check passed: no c4, early Nc3 or capture on c5/d5 in any line); Queen's Gambit 50 / 53 / 46, 1. All four trees were built from one shared explorer and eval cache.
+**Date:** 2026-10-03
+
+## O3: AVAILABLE grows one opening at a time as its notes land (coordinator decision)
+**Why:** Each opening becomes usable (and its stats are built with `build-stats -- <id>`) as soon as its notes pass, instead of waiting for all four. The commits stage only the AVAILABLE line of `openings.ts` when other edits are pending there.
+**Date:** 2026-10-03
