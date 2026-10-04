@@ -134,6 +134,7 @@ a.btn-primary {
 }
 
 .board-area {
+  position: relative;
   display: flex;
   gap: 8px;
   flex-shrink: 0;
@@ -167,6 +168,72 @@ a.btn-primary {
   padding: 8px 10px;
   border-radius: 6px;
   background: var(--surface);
+}
+
+/* ---- Material ---- */
+
+/* Outside the board's right edge, so it never changes the layout maths. */
+.material-column {
+  position: absolute;
+  top: 0;
+  left: calc(100% + 10px);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  width: 56px;
+  height: var(--board-size);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.material-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.material-icons {
+  display: grid;
+  grid-template-columns: repeat(3, 18px);
+}
+
+.material-icon {
+  display: block;
+  width: 18px;
+  height: 18px;
+}
+
+.material-icon svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.mini-board-wrap {
+  position: relative;
+}
+
+.material-chip {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  padding: 2px 5px;
+  border-radius: 8px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.material-chip[data-side='white'] {
+  background: var(--eval-white);
+  color: var(--bg);
+}
+
+.material-chip[data-side='black'] {
+  background: var(--eval-black);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border);
 }
 
 /* ---- Eval bar ---- */

@@ -1,10 +1,11 @@
-import { useContext } from 'react'
+import { useContext, useMemo } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import type { NodeProps } from '@xyflow/react'
 import { TREE } from '../data/tree'
 import { NODE_HEIGHT, NODE_WIDTH } from '../layout'
 import type { PositionFlowNode } from '../layout'
 import { formatPercent, moveLabel } from '../tree/format'
+import { materialDiff } from '../tree/material'
 import { MiniBoard } from './MiniBoard'
 import { TreeActionsContext } from './treeActions'
 
@@ -12,6 +13,7 @@ export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
   const { treeNode: n, expanded } = data
   const { onToggle } = useContext(TreeActionsContext)
   const { opponentMove, learnerMove } = n
+  const score = useMemo(() => materialDiff(n.fen).score, [n.fen])
 
   let top: string
   let bottom: string
@@ -35,7 +37,14 @@ export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
     >
       {opponentMove && <Handle type="target" position={Position.Left} />}
       <div className="position-node-line">{top}</div>
-      <MiniBoard fen={n.fen} size={136} />
+      <div className="mini-board-wrap">
+        <MiniBoard fen={n.fen} size={136} />
+        {score !== 0 && (
+          <span className="material-chip" data-testid="node-material" data-side={score > 0 ? 'white' : 'black'}>
+            +{Math.abs(score)}
+          </span>
+        )}
+      </div>
       <div className="position-node-line position-node-reply">{bottom}</div>
       <Handle type="source" position={Position.Right} />
       {n.children.length > 0 && (

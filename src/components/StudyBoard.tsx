@@ -2,6 +2,7 @@ import { Chessboard } from 'react-chessboard'
 import type { ChessboardOptions } from 'react-chessboard'
 import type { Evaluation } from '../tree/types'
 import { EvalBar } from './EvalBar'
+import { MaterialColumn } from './MaterialColumn'
 
 interface StudyBoardProps {
   fen: string
@@ -18,6 +19,7 @@ export function StudyBoard({ fen, evaluation, options, size = 'study' }: StudyBo
       <div className="board-wrapper">
         <Chessboard options={{ ...options, position: fen }} />
       </div>
+      <MaterialColumn fen={fen} />
     </div>
   )
 }

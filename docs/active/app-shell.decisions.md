@@ -59,3 +59,11 @@
 ## A4: the landing `MoveNote` sits inside `.landing-demo` under the board, with a 96px min-height
 **Why:** It belongs to the demo (one note on the page, matching page-wide selectors), and the min-height stops the hero from jumping as one- and two-line notes alternate.
 **Date:** 2026-10-03
+
+## A5: `materialDiff` counts net pieces in one pass over the placement field
+**Why:** Per type, White's count minus Black's is all §4.5 needs (net captures and the point lead), so one signed tally per type replaces two separate counts; digits, `/` and kings are skipped.
+**Date:** 2026-10-03
+
+## A5: each material group is an icon grid (3 × 18px columns) followed by the `+N` lead
+**Why:** §4.5 wraps icons at 3 per row inside the 56px column; a fixed 3-column grid does that without measuring, and the lead sits under its side's icons (top group = Black's side, bottom = White's).
+**Date:** 2026-10-03
