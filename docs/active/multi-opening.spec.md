@@ -37,7 +37,7 @@ All 5 trunks satisfy this:
 |---|---|---|
 | Italian | 5 | e4 e5 Nf3 Nc6 Bc4 |
 | Ruy Lopez | 5 | e4 e5 Nf3 Nc6 Bb5 |
-| Scotch | 5 | e4 e5 Nf3 Nc6 d4 |
+| Scotch | 7 | e4 e5 Nf3 Nc6 d4 exd4 Nxd4 |
 | London | 3 | d4 d5 Bf4 |
 | Queen's Gambit | 3 | d4 d5 c4 |
 
@@ -78,7 +78,7 @@ export type OpeningId = 'italian' | 'ruy-lopez' | 'scotch' | 'london' | 'queens-
 export interface OpeningConfig { id: OpeningId; name: string; learner: 'white'; trunk: string[]; blurb: string } // blurb = one sentence for the gallery
 export const ITALIAN: OpeningConfig      // unchanged id/name/trunk + blurb
 export const RUY_LOPEZ: OpeningConfig    // name 'Ruy Lopez', trunk ['e2e4','e7e5','g1f3','b8c6','f1b5']
-export const SCOTCH: OpeningConfig       // name 'Scotch Game', trunk ['e2e4','e7e5','g1f3','b8c6','d2d4']
+export const SCOTCH: OpeningConfig       // name 'Scotch Game', trunk ['e2e4','e7e5','g1f3','b8c6','d2d4','e5d4','f3d4'] (7 plies; 2026-10-03: extended past 3…exd4 4.Nxd4 because at 1800+ 3…exd4 is ~90% and the root had a single branch)
 export const LONDON: OpeningConfig       // name 'London System', trunk ['d2d4','d7d5','c1f4']
 export const QUEENS_GAMBIT: OpeningConfig// name "Queen's Gambit", trunk ['d2d4','d7d5','c2c4']
 export const OPENINGS: OpeningConfig[] = [ITALIAN, RUY_LOPEZ, SCOTCH, LONDON, QUEENS_GAMBIT];
