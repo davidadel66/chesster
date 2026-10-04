@@ -1,6 +1,6 @@
 # Chess Tree
 
-Chess Tree — a single-page Vite + React + TS app (always-dark theme) that teaches the Italian Game. `#/` is the landing page, with a live demo board. `#/italian` is the study app: a tree canvas in a sidebar, plus a large study board with a precomputed Stockfish eval bar, material indicators, and one-sentence "why" notes underneath it. Specs/decisions in `docs/done/`: `opening-tree.*` (v1 tree, Explore/Practice), `study-board.*` (evals, notes), `engine-veto.*` (Stockfish overrides bad learner moves in `build-tree`), `branch-replay.*` (Explore animates a clicked branch), `app-shell.*` (landing, dark theme, material), `side-moves.*` (moves panel beside a 700px board, note below). Status board: `docs/BACKLOG.md`; cross-feature decisions: `docs/decisions.md`.
+Chess Tree — a single-page Vite + React + TS app (always-dark theme) that teaches five White openings: Italian, Ruy Lopez, Scotch, London and Queen's Gambit (`OPENINGS` in `src/openings.ts`). `#/` is the landing page, with a live demo board (Italian). `#/learn/<id>` is the study app (`#/italian` is an alias): a tree canvas in a sidebar, plus a large study board with a precomputed Stockfish eval bar, material indicators, and one-sentence "why" notes underneath it. `#/openings` lists the available openings (placeholder until the gallery). Each opening's data lives in `src/data/<id>.{tree,evals,notes}.json` and loads lazily (`loadOpening` in `src/data/registry.ts`, provided via `OpeningDataContext`); `src/data/openings.stats.json` feeds the gallery. Specs/decisions in `docs/done/`: `opening-tree.*` (v1 tree, Explore/Practice), `study-board.*` (evals, notes), `engine-veto.*` (Stockfish overrides bad learner moves in `build-tree`), `branch-replay.*` (Explore animates a clicked branch), `app-shell.*` (landing, dark theme, material), `side-moves.*` (moves panel beside a 700px board, note below), `multi-opening.*` (five openings, lazy data, learn routes, stats). Status board: `docs/BACKLOG.md`; cross-feature decisions: `docs/decisions.md`.
 
 ## Commands
 
@@ -10,9 +10,12 @@ npm run build        # tsc -b (app + node + tools configs) && vite build
 npm run lint         # oxlint
 npm test             # vitest run (pure logic only)
 npm run e2e          # Playwright, Chromium, dev server on :5199
-npm run build-tree   # regenerate src/data/italian.tree.json from the Lichess explorer (needs LICHESS_API_KEY) + Stockfish veto of bad learner moves; then run build-evals and notes-todo
-npm run build-evals  # Stockfish 19 evals (depth 20, 4 workers) → src/data/italian.evals.json; only evaluates missing positions
-npm run notes-todo   # JSONL of showable moves missing a note in src/data/italian.notes.json (`-- --all`: Markdown review table)
+# Data scripts take an optional opening id (`npm run build-tree -- ruy-lopez`); with none they process every opening
+# (build-tree: all OPENINGS; the others: every opening whose tree file exists; build-stats: only AVAILABLE ones).
+npm run build-tree   # regenerate src/data/<id>.tree.json from the Lichess explorer (needs LICHESS_API_KEY) + Stockfish veto of bad learner moves; then run build-evals and notes-todo
+npm run build-evals  # Stockfish 19 evals (depth 20, 4 workers) → src/data/<id>.evals.json; only evaluates missing positions
+npm run notes-todo   # JSONL (with openingId) of showable moves missing a note in src/data/<id>.notes.json, then `# <id>: n/m notes missing` per opening (`-- --all`: Markdown review tables)
+npm run build-stats  # gallery stats (reach, W/D/L, shape, punish rate, branches) → src/data/openings.stats.json; needs LICHESS_API_KEY (explorer calls are cached)
 ```
 
 ## Conventions
@@ -32,4 +35,6 @@ npm run notes-todo   # JSONL of showable moves missing a note in src/data/italia
 - **tsconfigs:** `tsconfig.node.json` uses `nodenext` (only `vite.config.ts`) and rejects extensionless imports. `scripts/`, `e2e/` and `playwright.config.ts` are typechecked by `tsconfig.tools.json` (bundler resolution) instead.
 - **UCI scores are from the side to move.** `scripts/stockfish.ts` flips them to White's view (`fen` side `b` → negate) for cp and mate alike; everything stored or displayed is White's view.
 - **Never bundle Stockfish.** `stockfish@19.0.0` is a ~195 MB devDependency (GPL engine) used only by `build-evals`; only the numbers are committed. Never import `scripts/stockfish.ts` (or `stockfish`) from `src/`. Game-over positions return `bestmove (none)` (the client throws), so `build-evals` scores them with chess.js as `{ result }` instead.
-- **e2e must not import `src/data/tree.ts`** (JSON imports in Playwright ESM aren't guaranteed). Read the data with `JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8'))`.
+- **scripts/e2e import `AVAILABLE` from `src/openings.ts`, never `src/data/registry.ts`** (the registry pulls in React and the per-opening JSON `import()`s; JSON imports in Playwright ESM aren't guaranteed). e2e reads data with `JSON.parse(readFileSync(new URL('../src/data/<id>.tree.json', import.meta.url), 'utf8'))`.
+- **Adding an opening's data:** `AVAILABLE` lists only ids whose tree, evals AND notes files all exist (a unit test enforces it). Making one available = add it to `AVAILABLE`, add its three `<id>.*.d.json.ts` shims and its `loadOpening` case in `registry.ts`, then `npm run build-stats -- <id>`.
+- **Trunks must have odd length** (end on White's move, root has Black to move) and must branch: the data test wants ≥ 2 root children per band, which is why the Scotch trunk runs to 4.Nxd4.
