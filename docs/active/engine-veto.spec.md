@@ -77,7 +77,7 @@ export interface PositionEvaluator { evaluateMany(fens: string[]): Promise<Evalu
   1. Run `npm run build-tree`, which needs `LICHESS_API_KEY`; cached Lichess calls make this fast, and only new subtrees hit the network. Paste the `[veto]` lines.
   2. Run `npm run build-evals` to evaluate the new positions.
   3. `italian.tree.test.ts` and `italian.evals.test.ts` must pass. If a band falls outside 15–150 nodes, stop and report.
-- [ ] **E3 Notes delta:** a content agent removes notes for moves that are no longer showable, and writes notes for new moves using the same rules. `italian.notes.test.ts` must pass and `notes-todo` must report 0 missing.
+- [x] **E3 Notes delta:** a content agent removes notes for moves that are no longer showable, and writes notes for new moves using the same rules. `italian.notes.test.ts` must pass and `notes-todo` must report 0 missing.
 - [ ] **E4 Verify:**
   - Run `npm test`, lint, build and `npm run e2e` (all green).
   - Re-run the "taught White moves losing ≥ 1.0 vs the position before" check. Every remaining case must be one where no candidate was ≥ 1.0 better.

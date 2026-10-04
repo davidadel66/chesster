@@ -71,7 +71,8 @@ export async function buildBandTree(
       if (better) best = i
     }
     const usual = candidates.indexOf(popular)
-    if (scores[best] - scores[usual] < params.maxLearnerLoss) return popular
+    const gain = scores[best] - scores[usual]
+    if (!(gain >= params.maxLearnerLoss)) return popular // written so a NaN score never vetoes
 
     log?.(`[veto] ${band.label} ${formatLine(sanLine(line))}: ${played[usual].san} → ${played[best].san}`)
     return candidates[best]

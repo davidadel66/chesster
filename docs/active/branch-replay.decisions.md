@@ -19,3 +19,7 @@
 ## R1: `prefers-reduced-motion` is read once per mount with a lazy `useState`
 **Why:** The spec says "checked once"; the panel remounts per selection, so a changed OS setting applies from the next click.
 **Date:** 2026-10-03
+
+## Replay re-runs after a Practice → Explore switch (intentional)
+**Why:** Switching modes remounts `ExplorePanel`, so the selected branch replays again; it works as a quick refresher of how the position arose, and suppressing it would need App-level state the spec keeps out.
+**Date:** 2026-10-03
