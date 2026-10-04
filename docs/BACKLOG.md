@@ -8,10 +8,12 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 - Start with: Spec "band switch keeps your place" via /autopilot: switching level keeps the selected line + expanded branches (falling back to the nearest existing ancestor) instead of resetting.
 
 ## In progress
-(none)
+- Multi-opening: Ruy Lopez, Scotch, London, Queen's Gambit (`docs/active/multi-opening.spec.md`)
+- 3D openings gallery (spec pending)
 
 ## Next
 - Band switch keeps your place: preserve the selected line + expanded branches across levels (fall back to the nearest existing ancestor) instead of resetting
+- Landing page redesign (David: "the landing design sucks")
 - Hands-on UX pass: tree-node legibility in the 380px sidebar, Practice flow feel
 - Second opening (config is parameterized; needs a trunk, `build-tree`, `build-evals` and a notes pass)
 - Deploy the static `dist/` somewhere shareable
@@ -24,6 +26,7 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 
 ## Recently done
 <!-- newest first, max 10; older entries are deleted — git history is the archive -->
+- 2026-10-03 — side-moves: moves panel beside a 700px board, opening info in the panel, why-note below the board (`docs/done/side-moves.spec.md`)
 - 2026-10-03 — app-shell: Chess Tree landing page with live demo, always-dark theme, two-column layout (644px board), material indicators (`docs/done/app-shell.spec.md`)
 - 2026-10-03 — branch-replay: clicking a branch animates parent → Black's move → White's reply, with Replay and reduced-motion support (`docs/done/branch-replay.spec.md`)
 - 2026-10-03 — engine-veto: `build-tree` teaches the engine's better candidate when the popular White move is ≥ 1.0 worse (`docs/done/engine-veto.spec.md`)

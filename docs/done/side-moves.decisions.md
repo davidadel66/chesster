@@ -27,3 +27,8 @@
 ## M1: `drill-line`'s `data-line` reuses the panel's replayed line
 **Why:** `formatLine(line.map((m) => m.san))` is the same string as `formatLine(sanLine(drill.moves))`, and `line` is already replayed (memoized) for the note.
 **Date:** 2026-10-03
+
+## Close-out
+- The test 19 auto-scroll check shrinks the viewport to 1440×520, because the 700px-tall moves panel never overflows at 1440×900.
+- The step buttons got `title` tooltips after the review.
+**Date:** 2026-10-03

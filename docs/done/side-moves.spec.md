@@ -103,4 +103,4 @@ A test-writer updates the existing e2e tests to match; nothing else may be weake
 ## Stages
 
 - [x] **M1:** the test-writer updates the tests (red where the layout changes). The executor implements. Gate: `npm test`, lint, build, colour grep, `npm run e2e` (all green). Read `explore.png` and `practice.png`.
-- [ ] **M2:** quick code-review and close-out.
+- [x] **M2:** quick code-review and close-out.
