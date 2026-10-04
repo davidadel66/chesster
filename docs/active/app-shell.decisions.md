@@ -47,3 +47,15 @@
 ## A3: `--board-size` keeps the −84px width term
 **Why:** The board is height-bound at 1440×900 (644px), so the material column (A5) never costs board size there; on narrower windows the term keeps the column on screen.
 **Date:** 2026-10-03
+
+## A4: one `lineView(moves, cursor)` helper feeds ExplorePanel and LandingDemo
+**Why:** §4.4 says the demo uses "the same lookups as ExplorePanel" (fen, eval, highlight, note label and text); sharing the function keeps them identical instead of copying the cursor → view code.
+**Date:** 2026-10-03
+
+## A4: the demo's cursor starts at the last move via the `useState` initializer under reduced motion
+**Why:** Test 21 records every note title from page start; setting it in an effect would render "Starting position" for one frame first.
+**Date:** 2026-10-03
+
+## A4: the landing `MoveNote` sits inside `.landing-demo` under the board, with a 96px min-height
+**Why:** It belongs to the demo (one note on the page, matching page-wide selectors), and the min-height stops the hero from jumping as one- and two-line notes alternate.
+**Date:** 2026-10-03

@@ -1304,3 +1304,404 @@ test('fits one screen, Practice: at the start, after two wrong moves (hint), and
   await expect(status).toHaveText('Line complete!', OPPONENT_WAIT);
   await softly.poll(() => oneScreenViolations(page, bottoms), { ...LAYOUT_POLL, message: 'Practice fits one screen at Line complete!' }).toEqual([]);
 });
+
+// ---------------------------------------------------------------------------------------------
+// app-shell landing (docs/active/app-shell.spec.md §4.4, §5.2 tests 16 and 21)
+// ---------------------------------------------------------------------------------------------
+
+/** §4.4 mainLineLeaf, recomputed here (e2e doesn't import it): from 'root', take children[0] until a leaf. */
+function firstChildLeaf(band: BandTree): string {
+  let id = 'root';
+  for (let guard = 0; band.nodes[id].children.length > 0; guard++) {
+    if (guard > 1000) throw new Error('children[0] chain does not end');
+    id = band.nodes[id].children[0];
+  }
+  return id;
+}
+
+type LineMove = { san: string; uci: string; fen: string };
+
+/** §4.4 LandingDemo data: the default band's main line, lineMoves(TREE, band, mainLineLeaf(band)). */
+function demoMoves(): LineMove[] {
+  const band = bandOf(DEFAULT_BAND);
+  return lineMoves(TREE, band, firstChildLeaf(band));
+}
+
+/** MoveNote title at cursor `k` (−1 = no move yet, the null label), as ExplorePanel shows it. */
+const demoTitleAt = (moves: LineMove[], k: number): string => (k < 0 ? 'Starting position' : `Why ${moveLabel(k, moves[k].san)}`);
+const demoFenAt = (moves: LineMove[], k: number): string => (k < 0 ? DEFAULT_POSITION : moves[k].fen);
+
+/** Matches `text` exactly, allowing a typographic ’ wherever the spec writes a straight apostrophe. */
+function specText(text: string): RegExp {
+  const escaped = text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/'/g, "['’]");
+  return new RegExp(`^\\s*${escaped}\\s*$`);
+}
+
+interface NoteSnap {
+  t: number; // performance.now() in the page
+  title: string;
+  evalText: string | null;
+}
+interface NoteTraceGlobals {
+  document: { querySelector(selector: string): TraceElement | null };
+  MutationObserver: new (callback: () => void) => TraceObserver;
+  performance: { now(): number };
+  __noteTrace?: NoteSnap[];
+  __noteTraceObserver?: TraceObserver;
+}
+
+/**
+ * Page-side recorder (run via addInitScript, so it sees the very first render): on every DOM mutation it
+ * snapshots the move-note title and the eval bar's data-eval, keeping each distinct snapshot with its time.
+ */
+function recordNoteTrace(): void {
+  const g = globalThis as unknown as NoteTraceGlobals;
+  g.__noteTraceObserver?.disconnect();
+  const trace: NoteSnap[] = [];
+  g.__noteTrace = trace;
+  let prev = '';
+  const snap = (): void => {
+    const titleEl = g.document.querySelector('[data-testid="move-note-title"]');
+    if (!titleEl) return; // not rendered yet
+    const s = {
+      title: (titleEl.textContent ?? '').replace(/\s+/g, ' ').trim(),
+      evalText: g.document.querySelector('[data-testid="eval-bar"]')?.getAttribute('data-eval') ?? null,
+    };
+    const key = JSON.stringify(s);
+    if (key === prev) return;
+    prev = key;
+    trace.push({ t: g.performance.now(), ...s });
+  };
+  snap();
+  const observer = new g.MutationObserver(snap);
+  observer.observe(g.document, { subtree: true, childList: true, characterData: true, attributes: true });
+  g.__noteTraceObserver = observer;
+}
+
+async function readNoteTrace(page: Page): Promise<NoteSnap[]> {
+  return page.evaluate(() => (globalThis as unknown as NoteTraceGlobals).__noteTrace ?? []);
+}
+
+/** Consecutive runs of one note title: [title, its last (settled) snapshot]. */
+function titleRuns(trace: NoteSnap[]): { title: string; last: NoteSnap }[] {
+  const runs: { title: string; last: NoteSnap }[] = [];
+  for (const s of trace) {
+    const prev = runs.at(-1);
+    if (prev && prev.title === s.title) prev.last = s;
+    else runs.push({ title: s.title, last: s });
+  }
+  return runs;
+}
+
+// e2e is typechecked without the DOM lib: the page-side board probe sees the DOM through these shapes.
+interface PieceProbeEl {
+  getAttribute(name: string): string | null;
+  querySelector(selector: string): PieceProbeEl | null;
+  querySelectorAll(selector: string): ArrayLike<PieceProbeEl>;
+}
+
+/** square → data-piece ('wP', …) or null, for every [data-square] inside `scope`. */
+async function boardPieces(scope: Locator): Promise<Record<string, string | null>> {
+  return scope.evaluate((root) => {
+    const out: Record<string, string | null> = {};
+    for (const sq of Array.from((root as unknown as PieceProbeEl).querySelectorAll('[data-square]'))) {
+      out[sq.getAttribute('data-square') ?? '?'] = sq.querySelector('[data-piece]')?.getAttribute('data-piece') ?? null;
+    }
+    return out;
+  });
+}
+
+/** chess.js's pieces for `fen` on all 64 squares, keyed like boardPieces. */
+function expectedPieces(fen: string): Record<string, string | null> {
+  const out: Record<string, string | null> = {};
+  const chess = new Chess(fen);
+  for (const file of 'abcdefgh') {
+    for (const rank of '12345678') {
+      const p = chess.get(`${file}${rank}` as Square);
+      out[`${file}${rank}`] = p ? `${p.color}${p.type.toUpperCase()}` : null;
+    }
+  }
+  return out;
+}
+
+test('landing: brand, hero, three feature cards and footer; the demo board auto-plays the main line with note and eval', async ({ page }) => {
+  const { formatEval } = await annotations();
+  const moves = demoMoves();
+  expect(moves.length, 'data: the main line has moves').toBeGreaterThan(5);
+  const titles = moves.map((_, k) => demoTitleAt(moves, k));
+
+  await page.addInitScript(recordNoteTrace);
+  await page.goto('/');
+  const landing = page.getByTestId('landing');
+  await expect(landing).toBeVisible();
+
+  // The demo plays: the move-note title changes at least twice within 5s.
+  await expect
+    .poll(async () => titleRuns(await readNoteTrace(page)).length - 1, {
+      message: 'move-note-title changes at least twice within 5s',
+      timeout: 5_000,
+    })
+    .toBeGreaterThanOrEqual(2);
+
+  // …stepping through the main line in order (wrapping to the start after the last move), each step's
+  // eval matching its position — the same note/eval lookups as ExplorePanel.
+  const runs = titleRuns(await readNoteTrace(page));
+  const UNKNOWN = -2;
+  const idx = runs.map((r) => (r.title === 'Starting position' ? -1 : titles.includes(r.title) ? titles.indexOf(r.title) : UNKNOWN));
+  expect(
+    runs.filter((_, k) => idx[k] === UNKNOWN).map((r) => r.title),
+    `titles that are neither 'Starting position' nor a main-line move (${titles.join(' | ')})`,
+  ).toEqual([]);
+  for (let k = 1; k < idx.length; k++) {
+    const want = idx[k - 1] === moves.length - 1 ? -1 : idx[k - 1] + 1;
+    expect(idx[k], `demo step after "${runs[k - 1].title}"`).toBe(want);
+  }
+  for (const [k, r] of runs.entries()) {
+    expect(r.last.evalText, `eval while showing "${r.title}"`).toBe(formatEval(await evalOf(demoFenAt(moves, idx[k]))));
+  }
+
+  // Top bar.
+  await expect(page.getByTestId('brand')).toHaveText('Chess Tree');
+  const nav = page.getByTestId('nav-start');
+  await expect(nav).toHaveText('Start learning');
+  await expect(nav).toHaveAttribute('href', '#/italian');
+  await expect(nav).toHaveClass(/(^|\s)btn-primary(\s|$)/);
+
+  // Hero.
+  await expect(page.getByTestId('landing-title')).toHaveText(specText("Learn chess openings the way they're really played"));
+  await expect(page.locator('h1[data-testid="landing-title"]')).toHaveCount(1);
+  await expect(
+    landing.getByText(
+      'Chess Tree maps the most likely replies at every move from millions of real Lichess games, checks every move you learn with Stockfish, and lets you practice each branch until it sticks.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  const cta = page.getByTestId('cta-start');
+  await expect(cta).toHaveText('Start with the Italian Game →');
+  await expect(cta).toHaveAttribute('href', '#/italian');
+  await expect(cta).toHaveClass(/(^|\s)btn-primary(\s|$)/);
+  await expect(cta).toHaveClass(/(^|\s)btn-large(\s|$)/);
+
+  // Exactly three feature cards: <article> in section.features, an <h3> and one <p> each.
+  const features = page.getByTestId('feature');
+  await expect(features).toHaveCount(3);
+  await expect(page.locator('section.features > article[data-testid="feature"]')).toHaveCount(3);
+  await expect(features.locator('h3')).toHaveText(['Real games', 'Engine-checked', 'Practice']);
+  await expect(features.locator('p')).toHaveText([
+    specText("Up to 5 replies you'll actually face at every move, from Lichess games at your rating level."),
+    specText("Stockfish 19 vets every move you learn, and the eval bar shows who's better."),
+    specText('Play White while the app answers like real opponents do — by how often each move is played.'),
+  ]);
+
+  // Footer.
+  await expect(landing.getByText('Move data: Lichess opening explorer · Engine: Stockfish 19', { exact: true })).toBeVisible();
+
+  // The demo: a StudyBoard (eval bar + 64 squares), the only chessboard on the page, at the demo size.
+  const demo = page.getByTestId('landing-demo');
+  await expect(demo).toBeVisible();
+  await expect(demo.getByTestId('eval-bar')).toHaveCount(1);
+  await expect(demo.locator('[data-square]')).toHaveCount(64);
+  await expect(page.locator('[data-square]')).toHaveCount(64);
+  const board = await demo.locator('.board-wrapper').boundingBox();
+  const bar = await demo.getByTestId('eval-bar').boundingBox();
+  expect(board, 'landing-demo .board-wrapper has a box').not.toBeNull();
+  expect(bar, 'landing-demo eval-bar has a box').not.toBeNull();
+  softly(Math.abs(board!.width - 400), `demo board width ${board!.width} vs --demo-board-size 400px`).toBeLessThanOrEqual(4);
+  softly(Math.abs(bar!.height - board!.height), `demo eval-bar height ${bar!.height} vs board ${board!.height}`).toBeLessThanOrEqual(2);
+
+  await page.screenshot({ path: 'test-results/landing.png' });
+});
+
+test('landing reduced motion: the demo shows the final position at once and stays there', async ({ page }) => {
+  const { formatEval } = await annotations();
+  const moves = demoMoves();
+  const last = moves.length - 1;
+  expect(last, 'data: the main line has moves').toBeGreaterThanOrEqual(0);
+  const lastTitle = demoTitleAt(moves, last);
+  const lastNote = await noteOf(demoFenAt(moves, last - 1), moves[last].uci);
+  const lastEval = formatEval(await evalOf(moves[last].fen));
+
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.addInitScript(recordNoteTrace);
+  await page.goto('/');
+  await expect(page.getByTestId('landing')).toBeVisible();
+
+  // Immediately: Why <last move>, its note and eval, and the final position on the board.
+  await expect(noteTitle(page)).toHaveText(lastTitle, IMMEDIATE);
+  await expect(noteText(page)).toHaveText(lastNote);
+  await expect(evalBar(page)).toHaveAttribute('data-eval', lastEval);
+  await expect
+    .poll(() => boardPieces(page.getByTestId('landing-demo')), { message: 'demo board shows the final position' })
+    .toEqual(expectedPieces(moves[last].fen));
+
+  // Unchanged after 3s, and no other title was ever shown (the cursor never left the last move).
+  await page.waitForTimeout(3_000);
+  await expect(noteTitle(page)).toHaveText(lastTitle, IMMEDIATE);
+  await expect(evalBar(page)).toHaveAttribute('data-eval', lastEval, IMMEDIATE);
+  expect(await boardPieces(page.getByTestId('landing-demo')), 'demo board after 3s').toEqual(expectedPieces(moves[last].fen));
+  expect(
+    titleRuns(await readNoteTrace(page)).map((r) => r.title),
+    'every move-note title shown since the page started',
+  ).toEqual([lastTitle]);
+});
+
+// ---------------------------------------------------------------------------------------------
+// app-shell material indicators (docs/active/app-shell.spec.md §4.5, §5.2 test 22)
+// ---------------------------------------------------------------------------------------------
+
+type MatType = 'q' | 'r' | 'b' | 'n' | 'p';
+const MAT_ORDER: MatType[] = ['q', 'r', 'b', 'n', 'p'];
+const MAT_VALUE: Record<MatType, number> = { q: 9, r: 5, b: 3, n: 3, p: 1 };
+interface Material {
+  white: { type: MatType; count: number }[]; // net Black pieces White has captured
+  black: { type: MatType; count: number }[]; // net White pieces Black has captured
+  score: number; // White minus Black, kings ignored
+}
+
+/** §4.5 materialDiff, recomputed here from the FEN's placement field (e2e doesn't import src/tree/material). */
+function materialOf(fen: string): Material {
+  const placement = fen.split(' ')[0];
+  const count = (ch: string): number => [...placement].filter((c) => c === ch).length;
+  const out: Material = { white: [], black: [], score: 0 };
+  for (const type of MAT_ORDER) {
+    const d = count(type.toUpperCase()) - count(type);
+    if (d > 0) out.white.push({ type, count: d });
+    if (d < 0) out.black.push({ type, count: -d });
+    out.score += d * MAT_VALUE[type];
+  }
+  return out;
+}
+
+const iconTotal = (side: Material['white']): number => side.reduce((s, x) => s + x.count, 0);
+
+/** The material column in `scope` shows `want`: data-score per side, one icon per captured piece, `+N` on the side ahead. */
+async function expectMaterial(scope: Page | Locator, want: Material, label: string): Promise<void> {
+  const white = scope.getByTestId('material-white');
+  const black = scope.getByTestId('material-black');
+  await expect(white, `${label}: material-white`).toHaveCount(1);
+  await expect(black, `${label}: material-black`).toHaveCount(1);
+  await expect(white, `${label}: material-white data-score`).toHaveAttribute('data-score', String(Math.max(want.score, 0)));
+  await expect(black, `${label}: material-black data-score`).toHaveAttribute('data-score', String(Math.max(-want.score, 0)));
+  await expect(white.getByTestId('material-icon'), `${label}: White's captured-piece icons`).toHaveCount(iconTotal(want.white));
+  await expect(black.getByTestId('material-icon'), `${label}: Black's captured-piece icons`).toHaveCount(iconTotal(want.black));
+  if (want.score > 0) await expect(white.locator('.material-score'), `${label}: White's lead`).toHaveText(`+${want.score}`);
+  else await expect(white.locator('.material-score'), `${label}: no White lead`).toHaveCount(0);
+  if (want.score < 0) await expect(black.locator('.material-score'), `${label}: Black's lead`).toHaveText(`+${-want.score}`);
+  else await expect(black.locator('.material-score'), `${label}: no Black lead`).toHaveCount(0);
+}
+
+// e2e is typechecked without the DOM lib: the page-side chip probe sees the DOM through this shape.
+interface ChipProbeEl {
+  textContent: string | null;
+  getAttribute(name: string): string | null;
+  querySelectorAll(selector: string): ArrayLike<ChipProbeEl>;
+}
+
+test('material: the column beside the board shows captures and the +N lead; level at the start; tree nodes carry a +N chip', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+
+  // The first node (Object.keys order) whose line passes through a position that isn't level.
+  let target: { id: string; moves: LineMove[]; i: number } | undefined;
+  for (const id of Object.keys(band.nodes)) {
+    const moves = lineMoves(TREE, band, id);
+    const i = moves.findIndex((m) => materialOf(m.fen).score !== 0);
+    if (i >= 0) {
+      target = { id, moves, i };
+      break;
+    }
+  }
+  expect(target, 'data: a default-band node whose line has a nonzero material score').toBeDefined();
+  const { id, moves, i } = target!;
+  const want = materialOf(moves[i].fen);
+
+  await page.goto('/#/italian');
+  await selectAfterExpandAll(page, band, id);
+  const items = page.getByTestId('line-move');
+  await items.nth(i).click();
+  await expect(items.nth(i)).toHaveAttribute('aria-current', 'step');
+
+  // The column: data-score and icon counts match materialDiff.
+  await expect(page.getByTestId('material')).toHaveCount(1);
+  await expectMaterial(page, want, `${moveLabel(i, moves[i].san)} in ${id}`);
+
+  // It sits outside the board's right edge, inside .study; Black's group above White's.
+  const column = await boxOf(page, '[data-testid="material"]');
+  const study = await boxOf(page, '.study');
+  const board = await boxOf(page, '.board-wrapper');
+  softly(column.x + column.width, 'material column right edge vs .study right edge').toBeLessThanOrEqual(study.x + study.width + 0.5);
+  softly(column.x, 'material column left edge vs board right edge').toBeGreaterThanOrEqual(board.x + board.width - 0.5);
+  const blackBox = await page.getByTestId('material-black').boundingBox();
+  const whiteBox = await page.getByTestId('material-white').boundingBox();
+  expect(blackBox, 'material-black has a box').not.toBeNull();
+  expect(whiteBox, 'material-white has a box').not.toBeNull();
+  softly(blackBox!.y, "material-black (Black's side, board top) is above material-white").toBeLessThan(whiteBox!.y);
+
+  // ⏮ → the initial position: level, no icons.
+  await page.getByTestId('step-start').click();
+  await expect(noteTitle(page)).toHaveText('Starting position');
+  await expect(page.getByTestId('material-white')).toHaveAttribute('data-score', '0');
+  await expect(page.getByTestId('material-black')).toHaveAttribute('data-score', '0');
+  await expect(page.getByTestId('material-icon')).toHaveCount(0);
+
+  // Expand all: a +N chip on exactly the nodes that aren't level, with the right text and side.
+  await page.getByTestId('expand-all').click();
+  await expect(page.getByTestId('tree-node')).toHaveCount(Object.keys(band.nodes).length);
+  await expect(page.getByTestId('node-material').first()).toBeVisible();
+  const rendered = await page.getByTestId('tree-node').evaluateAll((els) =>
+    els.map((el) => {
+      const e = el as unknown as ChipProbeEl;
+      return {
+        id: e.getAttribute('data-node-id') ?? '',
+        chips: Array.from(e.querySelectorAll('[data-testid="node-material"]')).map((c) => ({
+          text: (c.textContent ?? '').trim(),
+          side: c.getAttribute('data-side'),
+        })),
+      };
+    }),
+  );
+  const byId = new Map(rendered.map((r) => [r.id, r.chips]));
+  const violations: string[] = [];
+  let expectedChips = 0;
+  for (const node of Object.values(band.nodes)) {
+    const { score } = materialOf(node.fen);
+    const chips = byId.get(node.id);
+    if (chips === undefined) {
+      violations.push(`${node.id}: tree-node not rendered`);
+      continue;
+    }
+    const wantChips = score === 0 ? [] : [{ text: `+${Math.abs(score)}`, side: score > 0 ? 'white' : 'black' }];
+    expectedChips += wantChips.length;
+    if (JSON.stringify(chips) !== JSON.stringify(wantChips)) {
+      violations.push(`${node.id} (score ${score}): chips ${JSON.stringify(chips)}, want ${JSON.stringify(wantChips)}`);
+    }
+  }
+  expect(expectedChips, 'data: at least one default-band node is not level').toBeGreaterThanOrEqual(1);
+  await expect(page.getByTestId('node-material')).toHaveCount(expectedChips);
+  expect(violations, 'node-material chips vs materialDiff(node.fen)').toEqual([]);
+});
+
+test('material: every StudyBoard gets the column — Practice at the start, and the landing demo at its final position', async ({ page }) => {
+  // Practice board: level at the start, column inside .study.
+  await page.goto('/#/italian');
+  await page.getByTestId('mode-practice').click();
+  await expect(page.getByTestId('drill-status')).toHaveText('Your move');
+  await expect(page.getByTestId('material')).toHaveCount(1);
+  await expectMaterial(page, materialOf(DEFAULT_POSITION), 'Practice start');
+  const column = await boxOf(page, '[data-testid="material"]');
+  const study = await boxOf(page, '.study');
+  softly(column.x + column.width, 'Practice: material column right edge vs .study right edge').toBeLessThanOrEqual(study.x + study.width + 0.5);
+
+  // Landing demo under reduced motion: fixed at the main line's last move.
+  const moves = demoMoves();
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  const demo = page.getByTestId('landing-demo');
+  await expect(demo).toBeVisible();
+  await expect(noteTitle(page)).toHaveText(demoTitleAt(moves, moves.length - 1));
+  await expect(demo.getByTestId('material')).toHaveCount(1);
+  await expectMaterial(demo, materialOf(moves[moves.length - 1].fen), 'landing demo final position');
+  const demoColumn = await demo.getByTestId('material').boundingBox();
+  expect(demoColumn, 'landing demo material column has a box').not.toBeNull();
+  softly(demoColumn!.x + demoColumn!.width, 'landing demo material column stays on the 1440px screen').toBeLessThanOrEqual(1440);
+});

@@ -63,3 +63,10 @@ export function replayUcis(uciMoves: string[]): { san: string; uci: string; fen:
   const chess = new Chess()
   return uciMoves.map((uci) => ({ san: playUci(chess, uci).san, uci, fen: chess.fen() }))
 }
+
+/** The leaf reached from root by always taking the first child (the main line); 'root' if root has no children. */
+export function mainLineLeaf(band: BandTree): string {
+  let id = 'root'
+  while (band.nodes[id].children.length > 0) id = band.nodes[id].children[0]
+  return id
+}

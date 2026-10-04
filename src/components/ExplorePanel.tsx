@@ -1,18 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
-import { DEFAULT_POSITION } from 'chess.js'
-import { EVALS, NOTES } from '../data/tree'
-import { moveKey, positionKey } from '../tree/annotations'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
+import { lineView } from './lineView'
 import { MoveNote } from './MoveNote'
 import { StudyBoard } from './StudyBoard'
 
 export const REPLAY_START_DELAY_MS = 500
 export const REPLAY_STEP_MS = 900
 export const BOARD_ANIMATION_MS = 300
-
-const HIGHLIGHT: CSSProperties = { background: 'rgba(255,255,0,0.4)' }
 
 /** Cursor of the parent's position (the move before the node's opponent move); null for root (no replay). */
 function replayStart(node: TreeNode, lineLength: number): number | null {
@@ -91,32 +86,24 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
   }
 
   const openingName = node.opening ? `${node.opening.eco} ${node.opening.name}` : 'Unnamed line'
-  const current = cursor === -1 ? null : moves[cursor]
-  const fen = current ? current.fen : DEFAULT_POSITION
-  const fenBefore = cursor > 0 ? moves[cursor - 1].fen : DEFAULT_POSITION
-  const squareStyles: Record<string, CSSProperties> = current
-    ? { [current.uci.slice(0, 2)]: HIGHLIGHT, [current.uci.slice(2, 4)]: HIGHLIGHT }
-    : {}
+  const view = lineView(moves, cursor)
 
   return (
     <>
       <StudyBoard
-        fen={fen}
-        evaluation={EVALS.evals[positionKey(fen)]}
+        fen={view.fen}
+        evaluation={view.evaluation}
         options={{
           id: 'explore',
           allowDragging: false,
-          squareStyles,
+          squareStyles: view.squareStyles,
           showAnimations: true,
           animationDurationInMs: BOARD_ANIMATION_MS,
         }}
       />
 
       <div className="info-panel">
-        <MoveNote
-          label={current ? moveLabel(cursor, current.san) : null}
-          note={current ? NOTES.notes[moveKey(fenBefore, current.uci)] : undefined}
-        />
+        <MoveNote label={view.label} note={view.note} />
 
         <div className="info-controls">
           <h2 data-testid="panel-opening" className="panel-opening" title={openingName}>

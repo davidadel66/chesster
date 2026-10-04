@@ -19,6 +19,7 @@
   --on-accent: #ffffff;
   --header-h: 56px;
   --info-h: 156px;
+  --demo-board-size: 400px;
   /* Height-bound at 1440×900 (644px); the −84px leaves room for the material column when width-bound. */
   --board-size: min(
     calc(100vh - var(--header-h) - 32px - 12px - var(--info-h)),
@@ -496,7 +497,7 @@ a.btn-primary {
   background: var(--hover);
 }
 
-/* ---- Brand and landing (minimal until the landing stage) ---- */
+/* ---- Brand and landing ---- */
 
 .brand {
   color: var(--accent-strong);
@@ -505,8 +506,11 @@ a.btn-primary {
 }
 
 .landing {
+  display: flex;
+  flex-direction: column;
+  gap: 40px;
   min-height: 100%;
-  padding: 16px 24px;
+  padding: 16px 32px 24px;
   box-sizing: border-box;
 }
 
@@ -516,6 +520,79 @@ a.btn-primary {
   justify-content: space-between;
 }
 
+.landing-top .brand {
+  font-size: 20px;
+}
+
 .landing-hero {
-  padding: 48px 0;
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  align-items: center;
+  gap: 48px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.landing-pitch h1 {
+  margin: 0 0 16px;
+  font-size: 44px;
+  line-height: 1.15;
+}
+
+.landing-pitch p {
+  margin: 0 0 28px;
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1.55;
+}
+
+/* Left-aligned so the board area plus the material column fits the hero's right cell. */
+.landing-demo {
+  justify-self: start;
+  width: calc(var(--demo-board-size) + 36px);
+}
+
+.board-area--demo {
+  --board-size: var(--demo-board-size);
+}
+
+.landing-demo .move-note {
+  min-height: 96px;
+  margin-top: 12px;
+  box-sizing: border-box;
+}
+
+.features {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 24px;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.features article {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.features h3 {
+  margin: 0 0 8px;
+  font-size: 17px;
+}
+
+.features p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.landing-footer {
+  margin-top: auto;
+  color: var(--muted);
+  font-size: 12px;
+  text-align: center;
 }

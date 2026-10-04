@@ -1,7 +1,8 @@
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
-import { formatLine, formatPercent, lineMoves, moveLabel, replayUcis, sanLine, uciToSan } from './format';
-import { SPEEDS, TREE_PARAMS } from '../openings';
+import { formatLine, formatPercent, lineMoves, mainLineLeaf, moveLabel, replayUcis, sanLine, uciToSan } from './format';
+import { DEFAULT_BAND, SPEEDS, TREE_PARAMS } from '../openings';
+import treeJson from '../data/italian.tree.json';
 import type { BandTree, OpeningTree, TreeNode } from './types';
 
 // ---------------------------------------------------------------------------
@@ -385,5 +386,81 @@ describe('replayUcis', () => {
     expect(replayUcis(['e2e4', 'e7e5'])[1].san).toBe('e5');
     expect(() => replayUcis(['e7e5'])).toThrow();
     expect(() => replayUcis(['e2e4', 'e6e5'])).toThrow(); // e6 is empty
+  });
+});
+
+// ---------------------------------------------------------------------------
+// mainLineLeaf (app-shell §4.4, §5.1)
+// ---------------------------------------------------------------------------
+
+describe('mainLineLeaf', () => {
+  // The fixture band's defs, reusable in any root-children order.
+  const DEFS: Def[] = [
+    { id: A, share: 0.4, games: 4000, children: [A1] },
+    { id: A1, share: 0.5, games: 2000, children: [] },
+    { id: B, share: 0.3, games: 3000, children: [B1] },
+    { id: B1, share: 0.4, games: 1200, children: [] },
+    { id: C, share: 0.15, games: 1500, children: [] },
+  ];
+
+  it('hand-built band: follows children[0] from root down to the leaf (root → A → A1)', () => {
+    expect(mainLineLeaf(BAND)).toBe(A1);
+  });
+
+  it('follows the children order, not games: with B listed first (fewer games than A) → B1', () => {
+    expect(mainLineLeaf(buildBand([B, A, C], DEFS))).toBe(B1);
+  });
+
+  it('stops at the first leaf on the chain, even when it is shallow and siblings go deeper (C first → C)', () => {
+    expect(mainLineLeaf(buildBand([C, A, B], DEFS))).toBe(C);
+  });
+
+  it('walks a deeper chain to its end and ignores later children at every level', () => {
+    const A1x = `${A1}.e5d4.c3d4`; // 5…exd4 6.cxd4
+    const A1x1 = `${A1x}.c5b4`; // 6…Bb4+, no learner reply (leaf at depth 4)
+    const A1y = `${A1}.f6e4`; // 5…Nxe4 (leaf, second child)
+    const band = buildBand(
+      [A, B, C],
+      [
+        { id: A, share: 0.4, games: 4000, children: [A1] },
+        { id: A1, share: 0.5, games: 2000, children: [A1x, A1y] },
+        { id: A1x, share: 0.6, games: 1200, children: [A1x1] },
+        { id: A1x1, share: 0.7, games: 800, children: [] },
+        { id: A1y, share: 0.2, games: 400, children: [] },
+        { id: B, share: 0.3, games: 3000, children: [B1] },
+        { id: B1, share: 0.4, games: 1200, children: [] },
+        { id: C, share: 0.15, games: 1500, children: [] },
+      ],
+    );
+    expect(band.nodes[A1x1].depth).toBe(4);
+    expect(mainLineLeaf(band)).toBe(A1x1);
+  });
+
+  it("root-only band (root has no children) → 'root'", () => {
+    const band = buildBand([], []);
+    expect(Object.keys(band.nodes)).toEqual(['root']);
+    expect(mainLineLeaf(band)).toBe('root');
+  });
+
+  it('real default band: the result is a leaf, and every step on its path is its parent’s children[0]', () => {
+    const band = (treeJson as OpeningTree).bands.find((b) => b.bandId === DEFAULT_BAND);
+    expect(band, `band ${DEFAULT_BAND} in italian.tree.json`).toBeDefined();
+    const nodes = band!.nodes;
+    expect(nodes.root.children.length, 'data: the real root has children').toBeGreaterThan(0);
+
+    const leaf = mainLineLeaf(band!);
+    expect(nodes[leaf], `mainLineLeaf returned ${leaf}, which is not a node`).toBeDefined();
+    expect(leaf).not.toBe('root');
+    expect(nodes[leaf].children).toEqual([]);
+
+    let steps = 0;
+    for (let id = leaf; id !== 'root'; steps++) {
+      const parentId = nodes[id].parentId;
+      expect(parentId, `${id} has a parent`).not.toBeNull();
+      expect(nodes[parentId!].children[0], `${id} is children[0] of ${parentId}`).toBe(id);
+      id = parentId!;
+      expect(steps).toBeLessThan(1000); // cycle guard
+    }
+    expect(steps).toBe(nodes[leaf].depth);
   });
 });
