@@ -83,3 +83,10 @@
 ## Review fix: ⏮ / ⏭ / ↻ get `aria-label`s ("First move", "Last move", "Replay branch")
 **Why:** Symbol-only (or symbol-led) buttons need a spoken name; the visible text and test ids are unchanged.
 **Date:** 2026-10-03
+
+## Known gaps at close-out
+- `lineView` (shared by the Explore and landing demo boards) has no Vitest coverage of its own; it's exercised through e2e tests 10, 16 and 19.
+- `PracticePanel` still does its own note/label lookup instead of `lineView`. The duplication predates this feature.
+- Study state (band, mode, selection, expansion) resets after a trip to the landing page, by design (§3).
+- The bundle still triggers Vite's > 500 kB chunk warning.
+**Date:** 2026-10-03

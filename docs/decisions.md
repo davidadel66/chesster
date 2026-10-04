@@ -2,6 +2,10 @@
 
 Cross-feature decisions, newest first: date, what, why — a few lines each. Feature-scoped decisions belong in that feature's `docs/*/<feature>.decisions.md`.
 
+## 2026-10-03 — Hash routing and an always-dark token theme
+What: routes are hash-based (`#/` landing, `#/italian` study; `?seed=` stays in `location.search`), via a tiny `useSyncExternalStore` hook with no router dependency. All colours are tokens on `:root` (dark only), and `App.css` holds no colour literals outside `:root`; there's a grep check in `docs/done/app-shell.spec.md` §4.2.
+Why: hash routes work on any static host. A single token set keeps a future light theme or second opening cheap, and stops colour drift.
+
 ## 2026-10-03 — The engine vetoes bad learner moves (refines the "most played ≥ 45%" rule below)
 What: in `build-tree`, if the popular learner move is ≥ 1.0 (100cp, Stockfish 19 depth 20) worse than the best candidate Lichess players actually play there (share ≥ 2%), the tree teaches that candidate instead. The engine never picks moves outside the Lichess candidates.
 Why: David approved it after 7 taught moves turned out to be engine mistakes (e.g. 4…Nxe4 5.Nxf7, +3.1 → −0.5). Staying within played candidates keeps real data under every line.

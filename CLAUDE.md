@@ -1,6 +1,6 @@
-# chess — opening-tree
+# Chess Tree
 
-Single-page Vite + React + TS app that teaches the Italian Game: a large study board with a precomputed Stockfish eval bar and one-sentence "why" notes, plus a branching tree canvas in a sidebar. Specs/decisions in `docs/done/`: `opening-tree.*` (v1 tree, Explore/Practice), `study-board.*` (v2 layout, evals, notes), `engine-veto.*` (Stockfish overrides bad learner moves in `build-tree`), `branch-replay.*` (Explore animates a clicked branch). Status board: `docs/BACKLOG.md`; cross-feature decisions: `docs/decisions.md`.
+Chess Tree — a single-page Vite + React + TS app (always-dark theme) that teaches the Italian Game. `#/` is the landing page, with a live demo board. `#/italian` is the study app: a tree canvas in a sidebar, plus a large study board with a precomputed Stockfish eval bar, material indicators, and one-sentence "why" notes underneath it. Specs/decisions in `docs/done/`: `opening-tree.*` (v1 tree, Explore/Practice), `study-board.*` (evals, notes), `engine-veto.*` (Stockfish overrides bad learner moves in `build-tree`), `branch-replay.*` (Explore animates a clicked branch), `app-shell.*` (landing, dark theme, two-column layout, material). Status board: `docs/BACKLOG.md`; cross-feature decisions: `docs/decisions.md`.
 
 ## Commands
 
