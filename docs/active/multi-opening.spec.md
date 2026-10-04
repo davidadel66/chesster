@@ -179,6 +179,7 @@ export interface OpeningBandStats {
   punishable: number;     // non-root nodes whose opponent move swings eval ≥ +100cp for White: evalScore(after opp move) − evalScore(before) ≥ 100, using evals (positions before/after the opponent move)
   punishRate: number;     // punishable / opponentMoves (0 when opponentMoves is 0)
   topReplies: { san: string; share: number }[]; // root.children's opponent moves, in order (max 5)
+  opening: Opening | null; // the band root's opening (eco + name), for the gallery title
   branches: { san: string; share: number; reply: string | null; children: { san: string; share: number }[] }[];
   // for the 3D gallery: one entry per root child (≤5): opponentMove san/share, the learner reply san (null if none), and that child's own children's opponent moves (≤5 each)
 }
