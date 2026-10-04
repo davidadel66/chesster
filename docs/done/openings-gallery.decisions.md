@@ -59,3 +59,9 @@
 ## Review fix: test 24b's title now says it reaches Queen's Gambit through the gallery's `gallery-cta` (coordinator-approved test edit)
 **Why:** The body already navigated through the gallery after G2's test-writer pass; only the title still named the deleted `opening-link-queens-gambit`. Five regression tests were also appended to `e2e/gallery.spec.ts` (chunk-load error, empty-list arrows, Ctrl+wheel/modified keys, safe-centred stats, capture fade).
 **Date:** 2026-10-04
+
+## Known gaps at close-out
+- Re-layout on window resize is fenced: the tree is measured once per mount, so resizing mid-view keeps the old fit until the next opening or band switch.
+- The main `index` chunk is still about 533 kB (React Flow + react-chessboard + chess.js); the gallery is its own 33 kB chunk.
+- The landing page still needs its redesign (David: "the landing design sucks").
+**Date:** 2026-10-04

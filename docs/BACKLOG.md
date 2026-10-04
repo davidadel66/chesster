@@ -3,12 +3,12 @@
 Status board for this project, updated by `/wrap` at session end. One line per story; details live in specs (`docs/active/`, `docs/done/`).
 
 ## Next session
-- Last session: shipped engine-veto, branch-replay and app-shell (the Chess Tree landing page with a live demo, always-dark theme, two-column layout with a 644px board, material indicators); 487 unit + 24 e2e green.
+- Last session: shipped multi-opening (Ruy Lopez, Scotch, London, Queen's Gambit with trees/evals/notes/stats) and the openings gallery (CSS 3D board → 2D tree, stats, ←/→/scroll); 1816 unit + 47 e2e green.
 - Mid-flight: nothing
-- Start with: Spec "band switch keeps your place" via /autopilot: switching level keeps the selected line + expanded branches (falling back to the nearest existing ancestor) instead of resetting.
+- Start with: Landing page redesign (David: "the landing design sucks"), so it matches the gallery's look and leads into `#/openings`.
 
 ## In progress
-- Openings gallery: CSS 3D board → 2D branching tree + stats (`docs/active/openings-gallery.spec.md`, awaiting David's approval)
+(none)
 
 ## Next
 - Band switch keeps your place: preserve the selected line + expanded branches across levels (fall back to the nearest existing ancestor) instead of resetting
@@ -24,6 +24,7 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 
 ## Recently done
 <!-- newest first, max 10; older entries are deleted — git history is the archive -->
+- 2026-10-04 — openings-gallery: `#/openings` full-screen gallery (tilted board plays the opening, flattens into a branching tree; stats; ←/→/scroll) (`docs/done/openings-gallery.spec.md`)
 - 2026-10-04 — multi-opening: Ruy Lopez, Scotch, London, Queen's Gambit live with trees, evals, notes and stats; lazy per-opening data, `#/learn/<id>` (`docs/done/multi-opening.spec.md`)
 - 2026-10-03 — side-moves: moves panel beside a 700px board, opening info in the panel, why-note below the board (`docs/done/side-moves.spec.md`)
 - 2026-10-03 — app-shell: Chess Tree landing page with live demo, always-dark theme, two-column layout (644px board), material indicators (`docs/done/app-shell.spec.md`)
