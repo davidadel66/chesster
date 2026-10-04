@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { BANDS, DEFAULT_BAND } from '../src/openings';
+import { BANDS, DEFAULT_BAND, OPENINGS } from '../src/openings';
 import type { BandId } from '../src/openings';
 import type { BandTree, OpeningTree, TreeNode } from '../src/tree/types';
 import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } from '../src/drill';
-import { formatLine, lineMoves, moveLabel, sanLine } from '../src/tree/format';
+import { formatLine, formatPercent, lineMoves, moveLabel, sanLine } from '../src/tree/format';
 import { DEFAULT_POSITION } from 'chess.js';
 import type { EvalTable, Evaluation, NoteTable } from '../src/tree/types';
 import { Chess } from 'chess.js';
@@ -16,7 +16,7 @@ const TREE = JSON.parse(
   readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8'),
 ) as OpeningTree;
 
-const OPPONENT_WAIT = { timeout: 10_000 }; // opponent replies take 400ms each
+const OPPONENT_WAIT = { timeout: 10_000 }; // opponent replies take 550ms each (design-v2 §4.3)
 
 function bandOf(id: BandId): BandTree {
   const band = TREE.bands.find((b) => b.bandId === id);
@@ -185,18 +185,46 @@ interface PracticeStep {
   uci: string; // the learner's expected move
 }
 
+// design-v2 §4.3: src/practice/session, imported lazily (like annotations() below) so the rest of this
+// file keeps running whatever state that module is in.
+type SessionModule = typeof import('../src/practice/session');
+let sessionCache: Promise<SessionModule> | undefined;
+const sessionModule = (): Promise<SessionModule> => (sessionCache ??= import('../src/practice/session'));
+
+interface SeededLine {
+  band: BandTree;
+  leafId: string;
+  rootChildId: string | null; // the child of root on the leaf's path (null for a root-only band)
+  steps: PracticeStep[];
+  finalMoves: string[];
+  endsOnLearner: boolean; // the line's last move is the learner's, so it completes on that click
+  name: string; // design-v2 §8.12: the leaf's opening.name, or config.name if that's null
+  pct: string; // formatPercent(leaf.pathShare), for the done sub
+}
+
+/** The child of root on `id`'s path; null for root itself. */
+function rootChildOf(band: BandTree, id: string): string | null {
+  if (id === 'root') return null;
+  let n = band.nodes[id];
+  while (n.parentId !== 'root') {
+    if (n.parentId === null) throw new Error(`${id} is not under root`);
+    n = band.nodes[n.parentId];
+  }
+  return n.id;
+}
+
 /**
- * Replays the practice drill exactly as the app will with `?seed=<seed>`: the app consumes no rng
- * before practice starts and calls rng exactly once per tree opponent move (spec §4.8, §5.2 test 4).
+ * The first line the app plays with `?seed=<seed>` (design-v2 §6): entering Practice is the first rng use
+ * (§8.4), so it is a fresh session's `pickLine` on `mulberry32(seed)`; then `startDrill(tree, band, leafId)`,
+ * whose opponent moves follow the path to that leaf (§4.3 drill change).
  */
-function simulatePractice(
-  tree: OpeningTree,
-  band: BandTree,
-  seed: number,
-): { steps: PracticeStep[]; finalMoves: string[]; finalNodeId: string } {
+async function seededLine(tree: OpeningTree, band: BandTree, seed: number): Promise<SeededLine> {
+  const { newSession, pickLine } = await sessionModule();
   const rng = mulberry32(seed);
-  let s = startDrill(tree, band);
+  const { leafId } = pickLine(newSession(band.bandId), band, rng);
+  let s = startDrill(tree, band, leafId);
   const steps: PracticeStep[] = [];
+  let endsOnLearner = false;
   for (let guard = 0; s.status !== 'complete'; guard++) {
     if (guard > 200) throw new Error('simulated drill never completed');
     if (s.status === 'your-move') {
@@ -205,12 +233,26 @@ function simulatePractice(
       steps.push({ before: s.moves, uci });
       s = submitMove(s, uci);
       if (s.lastResult !== 'correct') throw new Error(`simulated expected move ${uci} was not accepted`);
+      endsOnLearner = true;
     } else {
       s = playOpponentMove(s, rng);
+      endsOnLearner = false;
     }
   }
-  if (s.nodeId === null) throw new Error('simulated drill completed inside the trunk');
-  return { steps, finalMoves: s.moves, finalNodeId: s.nodeId };
+  if (s.nodeId !== leafId) throw new Error(`the simulated drill completed at ${s.nodeId}, not at the picked leaf ${leafId}`);
+  const config = OPENINGS.find((o) => o.id === tree.openingId);
+  if (!config) throw new Error(`OPENINGS has no ${tree.openingId}`);
+  const leaf = band.nodes[leafId];
+  return {
+    band,
+    leafId,
+    rootChildId: rootChildOf(band, leafId),
+    steps,
+    finalMoves: s.moves,
+    endsOnLearner,
+    name: leaf.opening?.name ?? config.name,
+    pct: formatPercent(leaf.pathShare),
+  };
 }
 
 test('loads: header without the trunk (it is in the moves panel), only root + its children rendered, readable root card, default band checked', async ({ page }) => {
@@ -304,58 +346,6 @@ test('band switch: 1800+ shows its root + children, then expand-all shows every 
   await expectRendered(page, Object.keys(band.nodes));
 });
 
-test('practice happy path: seed 42 line played by clicks ends in Line complete!', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
-  const { steps, finalMoves, finalNodeId } = simulatePractice(TREE, band, 42);
-  expect(steps.length).toBeGreaterThanOrEqual(3); // at least the learner's trunk moves
-
-  await page.goto('/?seed=42#/italian');
-  await page.getByTestId('mode-practice').click();
-  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
-
-  const status = page.getByTestId('drill-status');
-  const line = page.getByTestId('drill-line');
-  await expect(page.getByTestId('drill-next')).toBeDisabled();
-
-  for (const step of steps) {
-    // The opponent's seeded reply (if any) has landed and matches the simulation.
-    await expect(line).toHaveAttribute('data-line', formatLine(sanLine(step.before)), OPPONENT_WAIT);
-    await expect(status).toHaveText('Your move', OPPONENT_WAIT);
-    await clickMove(page, step.uci);
-  }
-
-  await expect(status).toHaveText('Line complete!', OPPONENT_WAIT);
-  await expect(line).toHaveAttribute('data-line', formatLine(sanLine(finalMoves)));
-  await expect(page.getByTestId('drill-next')).toBeEnabled();
-
-  // The final drill node is rendered and selected, its ancestors auto-revealed (§4.9 visible set =
-  // expandPath(band, {'root'}, drill.nodeId)): root, plus the children of every strict ancestor.
-  const ancestors = ancestorsOf(band, finalNodeId);
-  await expect(treeNode(page, finalNodeId)).toHaveCount(1);
-  await expect(rfNode(page, finalNodeId)).toHaveClass(/is-selected/);
-  for (const a of ancestors) await expect(treeNode(page, a)).toHaveCount(1);
-  await expectRendered(page, ['root', ...ancestors.flatMap((a) => band.nodes[a].children)]);
-
-  await page.screenshot({ path: 'test-results/practice.png' });
-});
-
-test('practice wrong move: d2→d4 twice says not the line and hints e4', async ({ page }) => {
-  await page.goto('/#/italian');
-  await page.getByTestId('mode-practice').click();
-
-  const status = page.getByTestId('drill-status');
-  await expect(status).toHaveText('Your move');
-
-  await clickMove(page, 'd2d4');
-  await expect(status).toHaveText('Not the line — try again');
-  await expect(page.getByTestId('drill-hint')).toHaveCount(0);
-
-  await clickMove(page, 'd2d4');
-  await expect(status).toHaveText('Not the line — try again');
-  await expect(page.getByTestId('drill-hint')).toHaveText('Hint: e4');
-  await expect(page.getByTestId('drill-line')).toHaveText('');
-});
-
 test('expand and collapse in Explore: node click, toggle, expand-all, collapse-all', async ({ page }) => {
   const band = bandOf(DEFAULT_BAND);
   const initial = rootAndChildren(band);
@@ -414,45 +404,6 @@ test('expand and collapse in Explore: node click, toggle, expand-all, collapse-a
   await expect(toggleOf(page, P!)).toHaveText(`+${pChildren.length}`);
   await expectRendered(page, initial);
   await expect(rfNode(page, P!)).toHaveClass(/is-selected/);
-});
-
-test('toggle in Practice: the node toggle is clickable and reveals the children', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
-  const initial = rootAndChildren(band);
-  const C = firstRootChildWithChildren(band);
-  await page.goto('/?seed=42#/italian');
-  await page.getByTestId('mode-practice').click();
-  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
-  await expectRendered(page, initial);
-
-  await expect(toggleOf(page, C)).toHaveText(`+${band.nodes[C].children.length}`);
-  await toggleOf(page, C).click();
-
-  await expectRendered(page, [...initial, ...band.nodes[C].children]);
-  await expect(toggleOf(page, C)).toHaveText('\u2212');
-  await expect(page.getByTestId('drill-status')).toHaveText('Your move');
-});
-
-test('practice: dragging a piece and dropping it back on its own square is not a move', async ({ page }) => {
-  await page.goto('/#/italian');
-  await page.getByTestId('mode-practice').click();
-  const status = page.getByTestId('drill-status');
-  await expect(status).toHaveText('Your move');
-
-  // A jittery click / drag-back: react-chessboard starts a drag after 1px, then drops on the source square.
-  const box = await page.locator('[data-square="e2"]').boundingBox();
-  expect(box, 'e2 square has a bounding box').not.toBeNull();
-  const cx = box!.x + box!.width / 2;
-  const cy = box!.y + box!.height / 2;
-  await page.mouse.move(cx, cy);
-  await page.mouse.down();
-  await page.mouse.move(cx + 6, cy - 6, { steps: 4 });
-  await page.mouse.move(cx, cy, { steps: 4 });
-  await page.mouse.up();
-
-  await expect(status).toHaveText('Your move');
-  await expect(page.getByTestId('drill-line')).toHaveText('');
-  await expect(page.locator('[data-square="e2"] [data-piece="wP"]')).toHaveCount(1);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -620,96 +571,6 @@ test('explore eval and note: bar and why-note follow the cursor; step-start/step
   await expect(noteTitle(page)).toHaveText(lastTitle);
   await expectEvalBar(page, lastEv);
   await expect(items.last()).toHaveAttribute('aria-current', 'step');
-});
-
-test('practice note, eval and prominent restart: after 1.e4 e5 the note is Why 1…e5; Restart sits in the moves panel beside the board', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
-  // Expected positions from the real drill logic: the learner's first move is e4, Black's trunk reply e5.
-  const s0 = startDrill(TREE, band);
-  expect(expectedMove(s0)).toBe('e2e4');
-  const s1 = submitMove(s0, 'e2e4');
-  const s2 = playOpponentMove(s1, mulberry32(42));
-  expect(s2.moves).toEqual(['e2e4', 'e7e5']);
-  expect(s2.status).toBe('your-move');
-  const e5Note = await noteOf(s1.fen, 'e7e5');
-  const afterE5Ev = await evalOf(s2.fen);
-  const startEv = await evalOf(DEFAULT_POSITION);
-
-  await page.goto('/?seed=42#/italian');
-  await page.getByTestId('mode-practice').click();
-  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
-
-  const status = page.getByTestId('drill-status');
-  const line = page.getByTestId('drill-line');
-  await expect(status).toHaveText('Your move');
-  await expect(noteTitle(page)).toHaveText('Starting position'); // no move played yet
-  await expectEvalBar(page, startEv);
-
-  await clickMove(page, 'e2e4');
-  await expect(line).toHaveAttribute('data-line', formatLine(sanLine(s2.moves)), OPPONENT_WAIT);
-  await expect(status).toHaveText('Your move', OPPONENT_WAIT);
-
-  // The note is for the last move played (Black's reply), the bar for the current position.
-  await expect(noteTitle(page)).toHaveText('Why 1…e5');
-  await expect(noteText(page)).toHaveText(e5Note);
-  await expectEvalBar(page, afterE5Ev);
-
-  // Restart: primary button in the moves panel beside the board, still on the 900px screen (side-moves test 11).
-  const restart = page.getByTestId('drill-restart');
-  await expect(restart).toHaveClass(/(^|\s)btn-primary(\s|$)/);
-  const panel = await boxOf(page, '.moves-panel');
-  const r = await restart.boundingBox();
-  expect(r, 'drill-restart has a bounding box').not.toBeNull();
-  expect(r!.y + r!.height, 'drill-restart bottom vs the 900px viewport').toBeLessThanOrEqual(900);
-  const eps = 1;
-  expect(r!.x, 'drill-restart inside .moves-panel (left)').toBeGreaterThanOrEqual(panel.x - eps);
-  expect(r!.y, 'drill-restart inside .moves-panel (top)').toBeGreaterThanOrEqual(panel.y - eps);
-  expect(r!.x + r!.width, 'drill-restart inside .moves-panel (right)').toBeLessThanOrEqual(panel.x + panel.width + eps);
-  expect(r!.y + r!.height, 'drill-restart inside .moves-panel (bottom)').toBeLessThanOrEqual(panel.y + panel.height + eps);
-
-  await restart.click();
-  await expect(line).toHaveAttribute('data-line', '');
-  await expect(noteTitle(page)).toHaveText('Starting position');
-  await expect(status).toHaveText('Your move');
-  await expectEvalBar(page, startEv);
-});
-
-test('practice info column does not jump: .note-below stays put while the status text changes', async ({ page }) => {
-  await page.goto('/?seed=42#/italian');
-  await page.getByTestId('mode-practice').click();
-  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
-
-  const status = page.getByTestId('drill-status');
-  const note = page.locator('.note-below');
-  await expect(note).toHaveCount(1);
-  const noteTop = async (): Promise<number> => {
-    const box = await note.boundingBox();
-    expect(box, '.note-below has a bounding box').not.toBeNull();
-    return box!.y;
-  };
-
-  await expect(status).toHaveText('Your move');
-  const top0 = await noteTop();
-
-  // 1.e4: while the opponent "thinks" (400ms), then after its reply.
-  await clickMove(page, 'e2e4');
-  await expect(status).toHaveText('Opponent is thinking…');
-  const thinkingTop = await noteTop();
-  await expect(status).toHaveText('Your move', OPPONENT_WAIT);
-  const afterReplyTop = await noteTop();
-
-  // A wrong (legal) move: 2.d4 instead of the line.
-  await clickMove(page, 'd2d4');
-  await expect(status).toHaveText('Not the line — try again');
-  const wrongTop = await noteTop();
-
-  for (const [label, top] of [
-    ['opponent thinking', thinkingTop],
-    ['after the reply', afterReplyTop],
-    ['after a wrong move', wrongTop],
-  ] as const) {
-    expect(Math.abs(top - top0), `.note-below top ${label}: ${top} vs ${top0}`).toBeLessThanOrEqual(1);
-  }
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -1568,17 +1429,17 @@ interface LayoutGlobals {
 
 /**
  * Every one-screen violation (side-moves tests 19–20) as a readable line, [] when the page fits: no
- * vertical page scroll; exactly one `.moves-panel` and one `.note-below`, neither scrolling sideways;
- * and the bottom of each `bottomIds` element on the 900px screen.
+ * vertical page scroll; exactly one of each `panels` (Explore: `.moves-panel` and `.note-below`; Practice:
+ * `.practice-panel`), none scrolling sideways; and the bottom of each `bottomIds` element on the 900px screen.
  */
-async function oneScreenViolations(page: Page, bottomIds: string[]): Promise<string[]> {
+async function oneScreenViolations(page: Page, bottomIds: string[], panels: string[] = ['.moves-panel', '.note-below']): Promise<string[]> {
   return page.evaluate(
-    ({ ids, viewportH }) => {
+    ({ ids, viewportH, panelSels }) => {
       const g = globalThis as unknown as LayoutGlobals;
       const out: string[] = [];
       const docH = g.document.documentElement.scrollHeight;
       if (docH > g.innerHeight + 1) out.push(`page scrolls: documentElement.scrollHeight ${docH} > innerHeight ${g.innerHeight} + 1`);
-      for (const sel of ['.moves-panel', '.note-below']) {
+      for (const sel of panelSels) {
         const els = g.document.querySelectorAll(sel);
         if (els.length !== 1) {
           out.push(`${sel} count ${els.length}, want 1`);
@@ -1597,7 +1458,7 @@ async function oneScreenViolations(page: Page, bottomIds: string[]): Promise<str
       }
       return out;
     },
-    { ids: bottomIds, viewportH: VIEWPORT_H },
+    { ids: bottomIds, viewportH: VIEWPORT_H, panelSels: panels },
   );
 }
 
@@ -1768,42 +1629,617 @@ test('fits one screen, Explore: no page scroll, moves panel and note never scrol
   await page.setViewportSize({ width: 1440, height: VIEWPORT_H });
 });
 
-test('fits one screen, Practice: at the start, after two wrong moves (hint), and at Line complete!', async ({ page }) => {
+// ---------------------------------------------------------------------------------------------
+// design-v2 §4.3 focused Practice (§6 e2e list; §8.4, §8.11, §8.12, §8.17). The tree, eval bar, material
+// rows and why-note are gone; lines are picked whole by src/practice/session and auto-advance; the panel
+// carries Hint / Show move / Skip line, the move list card and the session counters.
+// ---------------------------------------------------------------------------------------------
+
+/** design-v2 §4.3 timings. */
+const OPPONENT_MS = 550; // the opponent's reply after a correct move
+const AUTO_NEXT_MS = 2200; // the next line after Line complete!
+const SHOW_MS = 700; // Show move auto-plays
+/**
+ * Clocked tests: after an opponent reply lands, run the paused clock this much more so react-chessboard's
+ * move animation (a 300ms setTimeout by default) commits its internal position before the next click.
+ */
+const SETTLE_MS = 400;
+/** Real time for React to commit after `clock.runFor`, before asserting that something has NOT happened yet. */
+const COMMIT_MS = 250;
+
+/** design-v2 §4.1 tokens / inventory §6.2 colours, as Chromium serializes computed styles. */
+const SELECT_BG = 'rgba(29, 78, 216, 0.34)'; // --select
+const WRONG_BG = 'rgba(185, 28, 28, 0.5)'; // --wrong
+const HINT_RING = /rgba\(29, 78, 216, 0\.85\) 0px 0px 0px 4px inset/; // inset 0 0 0 4px var(--hint-ring)
+const INK = 'rgb(28, 25, 23)'; // --text #1c1917: "Your move"
+const DANGER = 'rgb(185, 28, 28)'; // --danger #b91c1c: "Not quite"
+const SUCCESS = 'rgb(22, 101, 52)'; // --success #166534: "Line complete!"
+
+const PRACTICE_PANEL = 'aside.practice-panel'; // design-v2 §8.5
+const practicePanel = (page: Page) => page.locator(PRACTICE_PANEL);
+const drillStatus = (page: Page) => page.getByTestId('drill-status');
+const drillLine = (page: Page) => page.getByTestId('drill-line');
+const lineNo = (page: Page) => page.getByTestId('practice-line-no');
+const lineName = (page: Page) => page.getByTestId('practice-line-name');
+const doneChip = (page: Page) => page.getByTestId('practice-done-chip');
+const reviewButton = (page: Page) => page.getByTestId('practice-review');
+const roundSegs = (page: Page) => page.getByTestId('practice-round').getByTestId('round-seg');
+
+/** drill-line's data-line for the played UCI moves. */
+const lineAttr = (moves: string[]): string => formatLine(sanLine(moves));
+
+/**
+ * The element react-chessboard applies `squareStyles[square]` to (design-v2 §8.11): the inner `div` child
+ * of `[data-square]` (react-chessboard 5 `Square` renders an optional notation `span`, then
+ * `<div style={{ width: '100%', height: '100%', ...squareStyles[squareId] }}>`).
+ */
+const squareFill = (page: Page, square: string) => page.locator(`[data-square="${square}"] > div`);
+
+const NOT_HINT_RING = /^(?!.*rgba\(29, 78, 216, 0\.85\) 0px 0px 0px 4px inset).*$/;
+
+/** The done sub (design-v2 §4.3 right panel 2). */
+function doneSub(line: SeededLine, slips: number): string {
+  const tail = slips === 0 ? 'Clean, first try.' : `${slips} ${slips === 1 ? 'slip' : 'slips'}; it will come back sooner.`;
+  return `${line.name} · ${line.pct} of games. ${tail}`;
+}
+
+/**
+ * A practice counter (design-v2 §4.3 right panel 5): the value, optionally followed by its caption —
+ * §4.3 doesn't say whether the testid sits on the value or on the whole counter card.
+ */
+const counterRe = (value: string, caption: string): RegExp =>
+  new RegExp(`^\\s*${escapeRe(value)}\\s*(?:${escapeRe(caption)}\\s*)?$`);
+
+async function expectCounters(page: Page, done: number, accuracy: string): Promise<void> {
+  await expect(page.getByTestId('practice-done'), 'practice-done').toHaveText(counterRe(String(done), 'lines done'));
+  await expect(page.getByTestId('practice-accuracy'), 'practice-accuracy').toHaveText(counterRe(accuracy, 'first-try accuracy'));
+}
+
+/** data-state of every round-seg, in DOM order. */
+const roundStates = (page: Page): Promise<string[]> =>
+  roundSegs(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-state') ?? ''));
+
+/** One state per root reply, in `children` order: `marks[id]`, else 'pending'. */
+const expectedRound = (band: BandTree, marks: Record<string, 'done' | 'current'>): string[] =>
+  band.nodes.root.children.map((c) => marks[c] ?? 'pending');
+
+const countOf = (states: string[], state: string): number => states.filter((s) => s === state).length;
+
+/** Whether practice-thinking is shown: present, visible, reading "Thinking…", not transparent. */
+async function thinkingShown(page: Page): Promise<boolean> {
+  const el = page.getByTestId('practice-thinking');
+  if ((await el.count()) === 0 || !(await el.first().isVisible())) return false;
+  if (((await el.first().textContent()) ?? '').trim() !== 'Thinking…') return false;
+  const opacity = await el
+    .first()
+    .evaluate((e) => (globalThis as unknown as ComputedStyleGlobals).getComputedStyle(e).getPropertyValue('opacity'));
+  return Number(opacity) > 0;
+}
+
+/** The Practice board's box, from its a8 and h1 squares (the only react-chessboard in Practice). */
+async function practiceBoardBox(page: Page): Promise<Box> {
+  await expect(page.locator('[data-square="a8"]'), 'one board in Practice').toHaveCount(1);
+  const a8 = await page.locator('[data-square="a8"]').boundingBox();
+  const h1 = await page.locator('[data-square="h1"]').boundingBox();
+  expect(a8, 'a8 has a box').not.toBeNull();
+  expect(h1, 'h1 has a box').not.toBeNull();
+  return { x: a8!.x, y: a8!.y, width: h1!.x + h1!.width - a8!.x, height: h1!.y + h1!.height - a8!.y };
+}
+
+const squareCentre = async (page: Page, square: string): Promise<{ x: number; y: number }> => {
+  const b = await page.locator(`[data-square="${square}"]`).boundingBox();
+  expect(b, `${square} has a box`).not.toBeNull();
+  return { x: b!.x + b!.width / 2, y: b!.y + b!.height / 2 };
+};
+
+/** Clicks mode-practice and waits for the first line's "Your move" (White moves first, §4.3 timing). */
+async function enterPractice(page: Page): Promise<void> {
+  await page.getByTestId('mode-practice').click();
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect(drillStatus(page)).toHaveText('Your move');
+}
+
+/**
+ * design-v2 §6 clock recipe (as in gallery.spec): install, pauseAt(0), goto; then run the paused clock in
+ * 100ms slices until the study app is up (lazy opening data + React's Suspense reveal timer).
+ */
+async function gotoClocked(page: Page, url: string): Promise<void> {
+  await page.clock.install({ time: 0 });
+  await page.clock.pauseAt(0);
+  await page.goto(url);
+  await expect
+    .poll(
+      async () => {
+        await page.clock.runFor(100);
+        return page.getByTestId('mode-practice').isVisible();
+      },
+      { message: 'the study app renders under the paused clock' },
+    )
+    .toBe(true);
+}
+
+/** Paused clock, right after a correct learner move: run past the 550ms reply, wait for it, let the board settle. */
+async function clockedReply(page: Page, movesAfterReply: string[]): Promise<void> {
+  await page.clock.runFor(OPPONENT_MS + 50);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(movesAfterReply));
+  await page.clock.runFor(SETTLE_MS);
+}
+
+/**
+ * Plays `line.steps[from…]` by clicks, each once its opponent reply has landed. Real time waits up to
+ * OPPONENT_WAIT per reply; `clocked` drives a paused page.clock through each reply instead. `afterWrong`:
+ * the first of those moves follows a wrong attempt, so its status may still read "Not quite". Returns once
+ * the line is complete (its last move may be the opponent's).
+ */
+async function playLine(
+  page: Page,
+  line: SeededLine,
+  opts: { from?: number; clocked?: boolean; afterWrong?: boolean } = {},
+): Promise<void> {
+  const { from = 0, clocked = false, afterWrong = false } = opts;
+  for (let k = from; k < line.steps.length; k++) {
+    const step = line.steps[k];
+    const statusBefore = afterWrong && k === from ? /^\s*(Your move|Not quite)\s*$/ : 'Your move';
+    await expect(drillLine(page), `before learner move ${k + 1}`).toHaveAttribute('data-line', lineAttr(step.before), OPPONENT_WAIT);
+    await expect(drillStatus(page), `before learner move ${k + 1}`).toHaveText(statusBefore, OPPONENT_WAIT);
+    await clickMove(page, step.uci);
+    if (clocked && k < line.steps.length - 1) await clockedReply(page, line.steps[k + 1].before);
+  }
+  if (clocked && !line.endsOnLearner) await page.clock.runFor(OPPONENT_MS + 50);
+  await expect(drillStatus(page)).toHaveText('Line complete!', OPPONENT_WAIT);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(line.finalMoves));
+}
+
+test('practice happy path: the seed-42 line (newSession + pickLine + startDrill to its leaf) played by clicks → done chip, 1 done at 100%, line name shown, its round segment done; Line 2 starts 2.2s later', async ({ page }) => {
   test.setTimeout(60_000);
   const band = bandOf(DEFAULT_BAND);
-  const { steps } = simulatePractice(TREE, band, 42);
-  const status = page.getByTestId('drill-status');
-  const line = page.getByTestId('drill-line');
-  const bottoms = ['drill-restart', 'drill-next', 'move-note'];
-  const openPractice = async (): Promise<void> => {
-    await page.getByTestId('mode-practice').click();
-    await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
-    await expect(status).toHaveText('Your move');
-  };
+  const L = await seededLine(TREE, band, 42);
+  expect(L.steps.length, 'at least the learner trunk moves').toBeGreaterThanOrEqual(3);
+  expect(L.rootChildId, 'data: the default band branches').not.toBeNull();
+  const rc = L.rootChildId!;
+  const rcIndex = band.nodes.root.children.indexOf(rc);
+
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+
+  // Line 1: name hidden, counters empty, one segment per root reply with this line's reply current.
+  await expect(lineNo(page)).toHaveText('Line 1');
+  await expect(lineName(page)).toHaveText('Hidden until complete');
+  await expectCounters(page, 0, '—');
+  await expect(roundSegs(page)).toHaveCount(band.nodes.root.children.length);
+  await expect.poll(() => roundStates(page), { message: 'round at the start of Line 1' }).toEqual(expectedRound(band, { [rc]: 'current' }));
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expect(doneChip(page)).toBeHidden();
+  await expect(reviewButton(page)).toHaveCount(0);
+  expect(await thinkingShown(page), 'no Thinking… on your move').toBe(false);
+
+  // 1.e4: "Black replies…" with Thinking… until the reply lands 550ms later.
+  await clickMove(page, L.steps[0].uci);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr([L.steps[0].uci]));
+  await expect(drillStatus(page)).toHaveText('Black replies…');
+  await expect(practicePanel(page)).toContainText(`A common reply at ${bandLabel(DEFAULT_BAND)} is on its way.`);
+  await expect.poll(() => thinkingShown(page), { message: 'Thinking… while the opponent replies' }).toBe(true);
+  await page.clock.runFor(OPPONENT_MS - 50);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), 'no reply 500ms after the move').toHaveAttribute('data-line', lineAttr([L.steps[0].uci]));
+  expect(await thinkingShown(page), 'Thinking… still shown 500ms after the move').toBe(true);
+  await page.clock.runFor(100);
+  await expect(drillLine(page), 'the reply lands by 600ms').toHaveAttribute('data-line', lineAttr(L.steps[1].before));
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect.poll(() => thinkingShown(page), { message: 'Thinking… gone after the reply' }).toBe(false);
+  await page.clock.runFor(SETTLE_MS);
+
+  // The rest of the line.
+  await playLine(page, L, { from: 1, clocked: true });
+
+  // Done: the chip, the counters, the revealed name and the clean sub; completeLine clears `current`
+  // (§8.17), so this line's reply is the only done segment and none is current.
+  await expect(drillStatus(page)).toHaveCSS('color', SUCCESS);
+  await expect(doneChip(page)).toHaveText('Line complete! Next line coming up…');
+  await expectCounters(page, 1, '100%');
+  await expect(lineName(page)).toHaveText(L.name);
+  await expect(practicePanel(page)).toContainText(doneSub(L, 0));
+  await expect.poll(() => roundStates(page), { message: 'round at Line complete!' }).toEqual(expectedRound(band, { [rc]: 'done' }));
+  await expect(reviewButton(page)).toHaveText('Review this line');
+  await page.screenshot({ path: 'test-results/practice.png' });
+
+  // The next line starts 2200ms after completion — not before.
+  await page.clock.runFor(AUTO_NEXT_MS - 100);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(lineNo(page), '2100ms after completion').toHaveText('Line 1');
+  await expect(doneChip(page), '2100ms after completion').toBeVisible();
+  await page.clock.runFor(150);
+  await expect(lineNo(page)).toHaveText('Line 2');
+  await expect(doneChip(page)).toBeHidden();
+  await expect(reviewButton(page)).toHaveCount(0);
+  await expect(lineName(page)).toHaveText('Hidden until complete');
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expectCounters(page, 1, '100%');
+  // Round preference (§1, §4.3 pickLine): Line 2 runs through another root reply; Line 1's stays done.
+  const states = await roundStates(page);
+  expect(states[rcIndex], "Line 1's root reply").toBe('done');
+  expect(countOf(states, 'done'), `round in Line 2: ${states.join(',')}`).toBe(1);
+  expect(countOf(states, 'current'), `round in Line 2: ${states.join(',')}`).toBe(1);
+});
+
+test('practice wrong move: a wrong target says Not quite, flashes red and keeps the selection; the right move then completes the line with 1 slip (0%, it will come back sooner)', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  expect(L.steps[0].uci, 'the Italian starts 1.e4').toBe('e2e4');
 
   await page.goto('/?seed=42#/italian');
-  await openPractice();
-  const board = await boxOf(page, '.board-wrapper');
-  softly(board.width, 'Practice board width').toBeGreaterThanOrEqual(680);
-  await softly.poll(() => oneScreenViolations(page, bottoms), { ...LAYOUT_POLL, message: 'Practice fits one screen at the start' }).toEqual([]);
+  await enterPractice(page);
+  await expect(drillStatus(page)).toHaveCSS('color', INK);
+  await expect(practicePanel(page)).toContainText('Play White’s move. The tree is hidden, so it’s all from memory.');
 
-  // Two wrong d2→d4 moves: the hint shows.
-  await clickMove(page, 'd2d4');
-  await expect(status).toHaveText('Not the line — try again');
-  await clickMove(page, 'd2d4');
-  await expect(page.getByTestId('drill-hint')).toHaveText('Hint: e4');
-  await softly.poll(() => oneScreenViolations(page, bottoms), { ...LAYOUT_POLL, message: 'Practice fits one screen with the hint' }).toEqual([]);
+  // Select e2, then e3: legal, but not the book move.
+  await page.locator('[data-square="e2"]').click();
+  await expect(squareFill(page, 'e2'), 'e2 selected').toHaveCSS('background-color', SELECT_BG);
+  await page.locator('[data-square="e3"]').click();
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await expect(drillStatus(page)).toHaveCSS('color', DANGER);
+  await expect(practicePanel(page)).toContainText('That’s not the book move here. Try again, or take a hint.');
+  await expect(squareFill(page, 'e3'), 'the wrong square flashes').toHaveCSS('background-color', WRONG_BG);
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expect(page.locator('[data-square="e2"] [data-piece="wP"]')).toHaveCount(1);
 
-  // A fresh page (the seeded rng starts over), then the seed-42 line played as test 4 does.
-  await page.reload();
-  await openPractice();
-  for (const step of steps) {
-    await expect(line).toHaveAttribute('data-line', formatLine(sanLine(step.before)), OPPONENT_WAIT);
-    await expect(status).toHaveText('Your move', OPPONENT_WAIT);
-    await clickMove(page, step.uci);
+  // The flash ends (650ms); e2 is still selected.
+  await expect(squareFill(page, 'e3'), 'the flash ends').not.toHaveCSS('background-color', WRONG_BG);
+  await expect(squareFill(page, 'e2'), 'the selection is kept').toHaveCSS('background-color', SELECT_BG);
+
+  // So one click on e4 plays 1.e4.
+  await page.locator('[data-square="e4"]').click();
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L.steps[1].before), OPPONENT_WAIT);
+  await playLine(page, L, { from: 1 });
+
+  await expectCounters(page, 1, '0%');
+  await expect(practicePanel(page)).toContainText(doneSub(L, 1));
+  await expect(practicePanel(page)).toContainText('it will come back sooner');
+  await expect(lineName(page)).toHaveText(L.name);
+});
+
+test('practice illegal move: an illegal attempt also says Not quite; it and a legal wrong move at the same move count one slip', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  expect(L.steps[0].uci, 'the Italian starts 1.e4').toBe('e2e4');
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+
+  // e2→e5 is illegal.
+  await clickMove(page, 'e2e5');
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expect(page.locator('[data-square="e2"] [data-piece="wP"]')).toHaveCount(1);
+  await expect(squareFill(page, 'e2'), 'the selection is kept after an illegal target').toHaveCSS('background-color', SELECT_BG);
+
+  // Reselect d2, then d4: legal but wrong, at the same expected move.
+  await clickMove(page, 'd2d4');
+  await expect(squareFill(page, 'd4'), 'the wrong square flashes').toHaveCSS('background-color', WRONG_BG);
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expect(page.locator('[data-square="d2"] [data-piece="wP"]')).toHaveCount(1);
+
+  // The right move, then the rest of the line: one slip in all (§8.12).
+  await playLine(page, L, { afterWrong: true });
+  await expectCounters(page, 1, '0%');
+  await expect(practicePanel(page)).toContainText(doneSub(L, 1));
+});
+
+test("practice hint: Hint rings the expected move's from-square (computed inset 4px --hint-ring box-shadow), only that square; it counts one slip per move however often it's pressed", async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  const [first, second] = L.steps;
+  const hint = page.getByTestId('practice-hint');
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  await expect(hint).toHaveText('Hint');
+  await expect(squareFill(page, 'e2'), 'no ring before the hint').toHaveCSS('box-shadow', NOT_HINT_RING);
+
+  // Move 1: Hint twice → e2 ringed (not e4), one slip.
+  await hint.click();
+  await expect(squareFill(page, first.uci.slice(0, 2)), 'the from-square is ringed').toHaveCSS('box-shadow', HINT_RING);
+  await expect(squareFill(page, first.uci.slice(2, 4)), 'the to-square is not ringed').toHaveCSS('box-shadow', NOT_HINT_RING);
+  await hint.click();
+  await expect(squareFill(page, first.uci.slice(0, 2))).toHaveCSS('box-shadow', HINT_RING);
+  await expect(drillLine(page), 'Hint plays nothing').toHaveAttribute('data-line', '');
+  await clickMove(page, first.uci);
+
+  // Move 2: Hint once more → its from-square ringed, a second slip.
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(second.before), OPPONENT_WAIT);
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+  await hint.click();
+  await expect(squareFill(page, second.uci.slice(0, 2)), 'move 2 from-square ringed').toHaveCSS('box-shadow', HINT_RING);
+
+  await playLine(page, L, { from: 1 });
+  await expectCounters(page, 1, '0%');
+  await expect(practicePanel(page)).toContainText(doneSub(L, 2));
+});
+
+test('practice show move: Show move rings from and to, auto-plays the move 700ms later and counts a slip', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  const [first] = L.steps;
+  const show = page.getByTestId('practice-show');
+
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await expect(show).toHaveText('Show move');
+
+  await show.click();
+  await expect(squareFill(page, first.uci.slice(0, 2)), 'from-square ringed').toHaveCSS('box-shadow', HINT_RING);
+  await expect(squareFill(page, first.uci.slice(2, 4)), 'to-square ringed').toHaveCSS('box-shadow', HINT_RING);
+  await page.clock.runFor(SHOW_MS - 50);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), 'not played 650ms after Show move').toHaveAttribute('data-line', '');
+  await page.clock.runFor(100);
+  await expect(drillLine(page), 'played by 750ms').toHaveAttribute('data-line', lineAttr([first.uci]));
+  await expect(drillStatus(page)).toHaveText('Black replies…');
+  await clockedReply(page, L.steps[1].before);
+
+  await playLine(page, L, { from: 1, clocked: true });
+  await expectCounters(page, 1, '0%');
+  await expect(practicePanel(page)).toContainText(doneSub(L, 1));
+});
+
+test('practice skip line: Skip line starts the next line at once — the line number +1, nothing else', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  const skip = page.getByTestId('practice-skip');
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  await expect(skip).toHaveText('Skip line');
+  await expect(lineNo(page)).toHaveText('Line 1');
+
+  // A move into Line 1, then skip.
+  await clickMove(page, L.steps[0].uci);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L.steps[1].before), OPPONENT_WAIT);
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+  await skip.click();
+
+  await expect(lineNo(page)).toHaveText('Line 2');
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(lineName(page)).toHaveText('Hidden until complete');
+  await expect(page.locator('[data-square="e2"] [data-piece="wP"]'), 'a fresh board').toHaveCount(1);
+  await expectCounters(page, 0, '—');
+  const states = await roundStates(page);
+  expect(states, 'one segment per root reply').toHaveLength(band.nodes.root.children.length);
+  expect(countOf(states, 'done'), `no reply done after a skip: ${states.join(',')}`).toBe(0);
+  expect(countOf(states, 'current'), `one current reply: ${states.join(',')}`).toBe(1);
+
+  await skip.click();
+  await expect(lineNo(page)).toHaveText('Line 3');
+  await expectCounters(page, 0, '—');
+});
+
+test('practice hides the tree, eval bar, material and note: 680 board on the left, the 340 practice panel on the right, labels, buttons, Line 1 card, counters and one round segment per root reply', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  await page.goto('/#/italian');
+  await enterPractice(page);
+
+  // Nothing of Explore is shown.
+  for (const sel of ['.tree-panel', '[data-testid="tree-node"]', '[data-testid="eval-bar"]', '[data-testid="material-white"]', '[data-testid="material-black"]', '[data-testid="move-note"]', '.moves-panel']) {
+    await expect(page.locator(sel).filter({ visible: true }), `${sel} in Practice`).toHaveCount(0);
   }
-  await expect(status).toHaveText('Line complete!', OPPONENT_WAIT);
-  await softly.poll(() => oneScreenViolations(page, bottoms), { ...LAYOUT_POLL, message: 'Practice fits one screen at Line complete!' }).toEqual([]);
+  // The old practice controls are gone (inventory §6.2).
+  for (const id of ['drill-restart', 'drill-next', 'drill-hint']) await expect(page.getByTestId(id), id).toHaveCount(0);
+
+  // Geometry: the 680 board left of the 340 panel, centred in the board area, below the 64px header.
+  const board = await practiceBoardBox(page);
+  const panel = await boxOf(page, PRACTICE_PANEL);
+  expect(Math.abs(board.width - 680), `board width ${board.width}, want 680 ±2`).toBeLessThanOrEqual(2);
+  expect(Math.abs(panel.width - 340), `practice panel width ${panel.width}, want 340 ±2`).toBeLessThanOrEqual(2);
+  expect(panel.x, 'practice panel right of the board').toBeGreaterThanOrEqual(board.x + board.width - 0.5);
+  expect(Math.abs(panel.x + panel.width - 1440), 'practice panel is the right column').toBeLessThanOrEqual(2);
+  const boardMid = board.x + board.width / 2;
+  expect(Math.abs(boardMid - panel.x / 2), `board centre ${boardMid} vs the board area centre ${panel.x / 2}`).toBeLessThanOrEqual(8);
+  expect(board.y, 'board below the header').toBeGreaterThanOrEqual(HEADER_H);
+
+  // Label rows around the board.
+  const body = page.locator('body');
+  await expect(body).toContainText(`Opponent · typical replies at ${bandLabel(DEFAULT_BAND)}`);
+  await expect(body).toContainText('You · White');
+  await expect(body).toContainText('Click a piece, then its square — or drag it.');
+
+  // The panel: micro label, the serif status, its sub, the three buttons, the Line 1 card, the counters.
+  await expect(practicePanel(page)).toContainText(/Practice · Italian Game/i);
+  await expect(practicePanel(page).getByTestId('drill-status')).toHaveText('Your move');
+  expect(await fontFamilyOf(drillStatus(page)), 'drill-status is the serif').toMatch(firstFamily('Instrument Serif'));
+  await expect(practicePanel(page)).toContainText('Play White’s move. The tree is hidden, so it’s all from memory.');
+  await expect(practicePanel(page).getByTestId('practice-hint')).toHaveText('Hint');
+  await expect(practicePanel(page).getByTestId('practice-show')).toHaveText('Show move');
+  await expect(practicePanel(page).getByTestId('practice-skip')).toHaveText('Skip line');
+  await expect(practicePanel(page).getByTestId('practice-line-no')).toHaveText('Line 1');
+  await expect(practicePanel(page).getByTestId('practice-line-name')).toHaveText('Hidden until complete');
+  await expect(practicePanel(page).getByTestId('drill-line')).toHaveAttribute('data-line', '');
+  await expectCounters(page, 0, '—');
+  await expect(practicePanel(page).getByTestId('practice-round').getByTestId('round-seg')).toHaveCount(band.nodes.root.children.length);
+  const states = await roundStates(page);
+  expect(countOf(states, 'current'), `one current reply: ${states.join(',')}`).toBe(1);
+  expect(countOf(states, 'pending'), `the rest pending: ${states.join(',')}`).toBe(states.length - 1);
+  await expect(doneChip(page)).toBeHidden();
+  await expect(reviewButton(page)).toHaveCount(0);
+  expect(await thinkingShown(page), 'no Thinking… on your move').toBe(false);
+});
+
+test('fits one screen, Practice: at the start, after a wrong move, and at Line complete!', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  const panels = [PRACTICE_PANEL];
+  const bottoms = ['drill-status', 'practice-hint', 'practice-show', 'practice-skip', 'drill-line', 'practice-done', 'practice-accuracy', 'practice-round'];
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  const board = await practiceBoardBox(page);
+  softly(Math.abs(board.width - 680), `Practice board width ${board.width}, want 680 ±2`).toBeLessThanOrEqual(2);
+  softly(board.y + board.height, 'Practice board bottom on the 900px screen').toBeLessThanOrEqual(VIEWPORT_H);
+  await softly.poll(() => oneScreenViolations(page, bottoms, panels), { ...LAYOUT_POLL, message: 'Practice fits one screen at the start' }).toEqual([]);
+
+  // A wrong move: "Not quite" and its longer sub.
+  await clickMove(page, 'd2d4');
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await softly.poll(() => oneScreenViolations(page, bottoms, panels), { ...LAYOUT_POLL, message: 'Practice fits one screen at Not quite' }).toEqual([]);
+
+  // The seed-42 line to its end: the done sub, the line name and Review this line.
+  await playLine(page, L, { afterWrong: true });
+  await expect(reviewButton(page)).toBeVisible();
+  softly(await oneScreenViolations(page, [...bottoms, 'practice-review', 'practice-done-chip'], panels), 'Practice fits one screen at Line complete!').toEqual([]);
+});
+
+test('practice board does not jump: the board stays put while Thinking…, the status and its sub change', async ({ page }) => {
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  const top0 = (await practiceBoardBox(page)).y;
+
+  // 1.e4: while the opponent replies (550ms), then after its reply.
+  await clickMove(page, 'e2e4');
+  await expect(drillStatus(page)).toHaveText('Black replies…');
+  const thinkingTop = (await practiceBoardBox(page)).y;
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+  const afterReplyTop = (await practiceBoardBox(page)).y;
+
+  // A wrong (legal) move: 2.d4 instead of the line.
+  await clickMove(page, 'd2d4');
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  const wrongTop = (await practiceBoardBox(page)).y;
+
+  for (const [label, top] of [
+    ['opponent replying', thinkingTop],
+    ['after the reply', afterReplyTop],
+    ['after a wrong move', wrongTop],
+  ] as const) {
+    expect(Math.abs(top - top0), `board top ${label}: ${top} vs ${top0}`).toBeLessThanOrEqual(1);
+  }
+});
+
+test('practice drag: dropping a piece back on its own square is not a move; dragging e2→e4 plays 1.e4 and Black replies', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  expect(L.steps[0].uci, 'the Italian starts 1.e4').toBe('e2e4');
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+
+  // A jittery click / drag-back: react-chessboard starts a drag after 1px, then drops on the source square.
+  const e2 = await squareCentre(page, 'e2');
+  await page.mouse.move(e2.x, e2.y);
+  await page.mouse.down();
+  await page.mouse.move(e2.x + 6, e2.y - 6, { steps: 4 });
+  await page.mouse.move(e2.x, e2.y, { steps: 4 });
+  await page.mouse.up();
+  await page.waitForTimeout(300);
+  await expect(drillStatus(page), 'a drop-back is not a wrong move').toHaveText('Your move');
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expect(page.locator('[data-square="e2"] [data-piece="wP"]')).toHaveCount(1);
+
+  // A real drag of the first trunk move.
+  const e4 = await squareCentre(page, 'e4');
+  await page.mouse.move(e2.x, e2.y);
+  await page.mouse.down();
+  await page.mouse.move(e2.x + 6, e2.y - 6, { steps: 4 });
+  await page.mouse.move(e4.x, e4.y, { steps: 12 });
+  await page.mouse.up();
+  await expect(drillLine(page), 'the reply follows the dragged 1.e4').toHaveAttribute('data-line', lineAttr(L.steps[1].before), OPPONENT_WAIT);
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+  await expect(page.locator('[data-square="e4"] [data-piece="wP"]')).toHaveCount(1);
+  await expect(page.locator('[data-square="e2"] [data-piece="wP"]')).toHaveCount(0);
+});
+
+test('practice review: at Line complete!, Review this line opens Explore on the completed leaf (ancestors expanded) with its why-note; Practice again starts a fresh session', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  const moves = lineMoves(TREE, band, L.leafId);
+  const last = moves.length - 1;
+  expect(last, 'the line has moves').toBeGreaterThanOrEqual(1);
+  const title = titleRe(noteTitleAt(TREE, band, L.leafId, last));
+  const note = await noteOf(moves[last - 1].fen, moves[last].uci);
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  await expect(reviewButton(page), 'no review before the line is complete').toHaveCount(0);
+  await playLine(page, L);
+
+  await expect(reviewButton(page)).toHaveText('Review this line');
+  await reviewButton(page).click();
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+  await expect(treeNode(page, L.leafId)).toHaveCount(1);
+  await expect(rfNode(page, L.leafId)).toHaveClass(/is-selected/);
+  for (const a of ancestorsOf(band, L.leafId)) await expect(treeNode(page, a), `ancestor ${a} rendered`).toHaveCount(1);
+  const items = page.getByTestId('line-move');
+  await expect(items).toHaveCount(moves.length);
+  await expect(page.getByTestId('move-note')).toBeVisible();
+  await expect(noteTitle(page)).toHaveText(title, { timeout: REPLAY_TOTAL_MS + 2_000 });
+  await expect(noteText(page)).toHaveText(note);
+  await expect(items.last()).toHaveAttribute('aria-current', 'step');
+
+  // A mode change resets the session (§8.12): back in Practice it's Line 1 with empty counters.
+  await enterPractice(page);
+  await expect(lineNo(page)).toHaveText('Line 1');
+  await expectCounters(page, 0, '—');
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  const states = await roundStates(page);
+  expect(countOf(states, 'done'), `a fresh round: ${states.join(',')}`).toBe(0);
+});
+
+test('practice band change resets the session: after a completed line, 1800+ starts Line 1 with empty counters and its own round, and the old line never auto-advances it', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const other = bandOf('1800plus');
+  const L = await seededLine(TREE, band, 42);
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  await playLine(page, L);
+  await expectCounters(page, 1, '100%');
+
+  await switchBand(page, '1800plus');
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lineNo(page)).toHaveText('Line 1');
+  await expectCounters(page, 0, '—');
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expect(lineName(page)).toHaveText('Hidden until complete');
+  await expect(doneChip(page)).toBeHidden();
+  await expect(page.locator('body')).toContainText(`Opponent · typical replies at ${bandLabel('1800plus')}`);
+  await expect(roundSegs(page)).toHaveCount(other.nodes.root.children.length);
+  const states = await roundStates(page);
+  expect(countOf(states, 'done'), `a fresh round: ${states.join(',')}`).toBe(0);
+  expect(countOf(states, 'current'), `one current reply: ${states.join(',')}`).toBe(1);
+
+  // The completed line's 2.2s auto-advance must not start a Line 2 in the new session.
+  await page.waitForTimeout(AUTO_NEXT_MS + 500);
+  await expect(lineNo(page)).toHaveText('Line 1');
+  await expectCounters(page, 0, '—');
+});
+
+test('mode toggle: Practice hides the tree; back in Explore the tree returns (root + children) and a node toggle reveals its children', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const initial = rootAndChildren(band);
+  const C = firstRootChildWithChildren(band);
+  await page.goto('/#/italian');
+  await expectRendered(page, initial);
+
+  await enterPractice(page);
+  await expect(page.getByTestId('tree-node').filter({ visible: true })).toHaveCount(0);
+  await expect(page.getByTestId('node-toggle').filter({ visible: true })).toHaveCount(0);
+
+  await page.getByTestId('mode-explore').click();
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator(PRACTICE_PANEL)).toHaveCount(0);
+  await expectRendered(page, initial);
+  await expect(toggleOf(page, C)).toHaveText(`+${band.nodes[C].children.length}`);
+  await toggleOf(page, C).click();
+  await expectRendered(page, [...initial, ...band.nodes[C].children]);
+  await expect(toggleOf(page, C)).toHaveText('−');
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -2202,14 +2638,9 @@ test('material: the rows in the moves panel show captures and the +N lead; level
   expect(violations, 'node-material chips vs materialDiff(node.fen)').toEqual([]);
 });
 
-test('material: Practice and the landing demo get the rows — Practice at the start in the moves panel, the landing demo above/below its board', async ({ page }) => {
-  // Practice board: level at the start, Black's row at the top of .moves-panel, White's at its bottom.
-  await page.goto('/#/italian');
-  await page.getByTestId('mode-practice').click();
-  await expect(page.getByTestId('drill-status')).toHaveText('Your move');
-  await expectMaterial(page, materialOf(DEFAULT_POSITION), 'Practice start');
-  await expectMaterialInPanel(page, 'Practice');
-
+// design-v2 §8.16: this test's Practice part moved to 'practice hides the tree, eval bar, material and note'
+// (Practice has no material rows any more); the landing part stays here until V5 rewrites it.
+test('material: the landing demo gets the rows above/below its board', async ({ page }) => {
   // Landing demo under reduced motion: fixed at the main line's last move.
   const moves = demoMoves();
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -2417,28 +2848,25 @@ test('24b another opening: #/learn/ruy-lopez renders Ruy Lopez with its trunk an
   await expect(page.getByTestId('tree-node').first()).toBeVisible();
 });
 
-test('25 practice another opening: seed 42 London line played by clicks ends in Line complete!', async ({ page }) => {
+test('25 practice another opening: the seed-42 London line played by clicks completes, named after its leaf, 1 done at 100%', async ({ page }) => {
+  test.setTimeout(60_000);
   const london = readTreeJson('london');
   const band = defaultBandOf(london);
-  const { steps, finalMoves } = simulatePractice(london, band, 42);
-  expect(steps.length).toBeGreaterThanOrEqual(2); // at least the learner's trunk moves d4, Bf4
-  expect(steps[0].uci, 'London starts 1.d4').toBe('d2d4');
+  const L = await seededLine(london, band, 42);
+  expect(L.steps.length).toBeGreaterThanOrEqual(2); // at least the learner's trunk moves d4, Bf4
+  expect(L.steps[0].uci, 'London starts 1.d4').toBe('d2d4');
 
   await page.goto('/?seed=42#/learn/london');
   await expect(page.locator('h1')).toHaveText('London System');
-  await page.getByTestId('mode-practice').click();
-  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+  await enterPractice(page);
+  await expect(practicePanel(page)).toContainText(/Practice · London System/i);
+  await expect(roundSegs(page)).toHaveCount(band.nodes.root.children.length);
 
-  const status = page.getByTestId('drill-status');
-  const line = page.getByTestId('drill-line');
-  for (const step of steps) {
-    await expect(line).toHaveAttribute('data-line', formatLine(sanLine(step.before)), OPPONENT_WAIT);
-    await expect(status).toHaveText('Your move', OPPONENT_WAIT);
-    await clickMove(page, step.uci);
-  }
-
-  await expect(status).toHaveText('Line complete!', OPPONENT_WAIT);
-  await expect(line).toHaveAttribute('data-line', formatLine(sanLine(finalMoves)));
+  await playLine(page, L);
+  await expect(doneChip(page)).toHaveText('Line complete! Next line coming up…');
+  await expect(lineName(page)).toHaveText(L.name);
+  await expectCounters(page, 1, '100%');
+  await expect(practicePanel(page)).toContainText(doneSub(L, 0));
 });
 
 // Review fix: a failed opening load shows a retryable error instead of a blank app.

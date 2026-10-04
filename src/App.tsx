@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import './App.css'
 import { BandMenu } from './components/BandMenu'
 import { ExplorePanel } from './components/ExplorePanel'
 import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
 import { PracticePanel } from './components/PracticePanel'
+import type { CompletedLine } from './components/PracticePanel'
 import { TreeCanvas } from './components/TreeCanvas'
 import type { CanvasFocus } from './components/TreeCanvas'
 import { useOpeningData } from './data/registry'
@@ -13,6 +14,8 @@ import type { DrillState, Rng } from './drill'
 import { expandAll, expandPath } from './layout'
 import { DEFAULT_BAND } from './openings'
 import type { BandId } from './openings'
+import { completeLine, newSession, pickLine, recordSlip, skipLine } from './practice/session'
+import type { PracticeSession } from './practice/session'
 import type { BandTree, OpeningTree } from './tree/types'
 
 function bandOf(tree: OpeningTree, bandId: BandId): BandTree {
@@ -42,33 +45,46 @@ export default function App() {
   const [bandId, setBandId] = useState<BandId>(DEFAULT_BAND)
   const [mode, setMode] = useState<Mode>('explore')
   const [selectedNodeId, setSelectedNodeId] = useState('root')
-  const [drill, setDrill] = useState<DrillState>(() => startDrill(tree, bandOf(tree, DEFAULT_BAND)))
-  const [rng] = useState<Rng>(createRng) // created once per mount; band/mode changes keep it
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['root']))
   const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(bandOf(tree, DEFAULT_BAND)), seq: 0 }))
+  const [rng] = useState<Rng>(createRng) // created once per mount; band/mode changes keep it
+  // Practice (design-v2 §4.3): the session, the line being drilled, and the line just completed.
+  const [session, setSession] = useState<PracticeSession>(() => newSession(DEFAULT_BAND))
+  const [drill, setDrill] = useState<DrillState>(() => startDrill(tree, bandOf(tree, DEFAULT_BAND)))
+  const [completed, setCompleted] = useState<CompletedLine | null>(null)
   const band = useMemo(() => bandOf(tree, bandId), [tree, bandId])
 
   const focusOn = (ids: string[], overview = false) => setFocus((f) => ({ ids, seq: f.seq + 1, overview }))
 
-  const activeNodeId = mode === 'explore' ? selectedNodeId : (drill.nodeId ?? 'root')
-  // Derived, never written back: the active node (and in Practice the drill's path) is always visible.
-  const visibleExpanded = useMemo(() => expandPath(band, expanded, activeNodeId), [band, expanded, activeNodeId])
+  // Derived, never written back: the selected node is always visible.
+  const visibleExpanded = useMemo(() => expandPath(band, expanded, selectedNodeId), [band, expanded, selectedNodeId])
+
+  /**
+   * Picks the next line of `from` on `inBand` and starts its drill. The only place `rng` is used, and only
+   * from event handlers and timer callbacks (§8.4), so StrictMode's double renders never consume it.
+   */
+  const startLine = (from: PracticeSession, inBand: BandTree) => {
+    const { session: next, leafId } = pickLine(from, inBand, rng)
+    setSession(next)
+    setDrill(startDrill(tree, inBand, leafId))
+    setCompleted(null)
+  }
 
   const changeBand = (next: BandId) => {
     if (next === bandId) return
     const nextBand = bandOf(tree, next)
     setBandId(next)
     setSelectedNodeId('root')
-    setDrill(startDrill(tree, nextBand))
     setExpanded(new Set(['root']))
     focusOn(rootAndChildren(nextBand))
+    if (mode === 'practice') startLine(newSession(next), nextBand) // a band change resets the session
   }
 
   const changeMode = (next: Mode) => {
     if (next === mode) return
     setMode(next)
-    setDrill(startDrill(tree, band))
-    focusOn(rootAndChildren(band))
+    if (next === 'practice') startLine(newSession(bandId), band) // every visit is a fresh session
+    else focusOn(rootAndChildren(band))
   }
 
   const select = (id: string) => {
@@ -107,17 +123,25 @@ export default function App() {
     focusOn(rootAndChildren(band))
   }
 
-  /** Replaces raw setDrill for PracticePanel: also glides the canvas to each new drill node. */
-  const updateDrill = useCallback(
-    (next: DrillState) => {
-      setDrill(next)
-      if (next.nodeId !== null && next.nodeId !== drill.nodeId) {
-        const children = expanded.has(next.nodeId) ? band.nodes[next.nodeId].children : []
-        setFocus((f) => ({ ids: [next.nodeId as string, ...children], seq: f.seq + 1 }))
-      }
-    },
-    [drill.nodeId, expanded, band],
-  )
+  /** A new drill state; reaching 'complete' completes the session's line (once). */
+  const updateDrill = (next: DrillState) => {
+    setDrill(next)
+    if (next.status === 'complete' && session.current !== null) {
+      setCompleted({ leafId: session.current.leafId, slips: session.current.slips })
+      setSession(completeLine(session, band))
+    }
+  }
+
+  /** "Review this line": Explore on the completed leaf, its ancestors expanded, where the why-notes are. */
+  const review = () => {
+    if (completed === null) return
+    const { leafId } = completed
+    setMode('explore')
+    setSelectedNodeId(leafId)
+    setExpanded((prev) => expandPath(band, prev, leafId))
+    const parentId = band.nodes[leafId].parentId
+    focusOn(parentId === null ? [leafId] : [parentId, leafId])
+  }
 
   return (
     <div className="app">
@@ -138,30 +162,42 @@ export default function App() {
           <ModeToggle mode={mode} onChange={changeMode} />
         </div>
       </header>
-      {/* Explore: tree | study | moves panel, the panel rendering the last two (design-v2 §8.5). */}
-      <main className={mode === 'explore' ? 'app-body app-body--explore' : 'app-body app-body--practice'}>
-        <aside className="tree-panel">
-          <TreeCanvas
-            key={bandId}
-            band={band}
-            activeNodeId={activeNodeId}
-            expanded={visibleExpanded}
-            focus={focus}
-            onSelect={mode === 'explore' ? select : undefined}
-            onToggle={toggle}
-            onExpandAll={expandAllNodes}
-            onCollapseAll={collapseAll}
-          />
-        </aside>
-        {mode === 'explore' ? (
+      {mode === 'explore' ? (
+        // tree | study | moves panel; ExplorePanel renders the last two (design-v2 §8.5).
+        <main className="app-body app-body--explore">
+          <aside className="tree-panel">
+            <TreeCanvas
+              key={bandId}
+              band={band}
+              activeNodeId={selectedNodeId}
+              expanded={visibleExpanded}
+              focus={focus}
+              onSelect={select}
+              onToggle={toggle}
+              onExpandAll={expandAllNodes}
+              onCollapseAll={collapseAll}
+            />
+          </aside>
           <ExplorePanel key={`${bandId}:${selectedNodeId}`} tree={tree} band={band} nodeId={selectedNodeId} />
-        ) : (
-          // Practice keeps its two-column layout until V3 redesigns it.
-          <section className="study study--practice">
-            <PracticePanel key={bandId} drill={drill} setDrill={updateDrill} rng={rng} />
-          </section>
-        )}
-      </main>
+        </main>
+      ) : (
+        // board area | practice panel, both rendered by PracticePanel; remounted for every line.
+        <main className="app-body app-body--practice">
+          <PracticePanel
+            key={`${bandId}:${session.lineNo}`}
+            band={band}
+            drill={drill}
+            session={session}
+            completed={completed}
+            rng={rng}
+            onDrill={updateDrill}
+            onSlip={() => setSession(recordSlip)}
+            onSkip={() => startLine(skipLine(session), band)}
+            onNextLine={() => startLine(session, band)}
+            onReview={review}
+          />
+        </main>
+      )}
     </div>
   )
 }

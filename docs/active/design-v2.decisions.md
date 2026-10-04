@@ -87,3 +87,35 @@
 ## V2: mini-board piece SVGs are `display: block`; React Flow's handles are hidden, and its attribution stays
 **Why:** Inline SVGs sat on the text baseline and spilled into the square below, which at 10px squares hid most of each piece. The design draws no handle dots. The attribution is React Flow's default, so hiding it is a call for David, not for this stage.
 **Date:** 2026-10-04
+
+## V3: `App` owns the session, the drill and the line just completed; `PracticePanel` owns the board's moment-to-moment state
+**Why:** §4.3 puts the session in `App`. One `startLine(from, band)` handler calls `pickLine` and `startDrill(…, leafId)`. Only these call it: the mode click, a band change in Practice, Skip, and the auto-advance timer (§8.4). `PracticePanel` is keyed `${bandId}:${lineNo}`, so the selection, rings, flash and per-move slip flags reset for every line. The key also cancels a pending reply or auto-advance when the band changes.
+**Date:** 2026-10-04
+
+## V3: completing a line is detected in `App.updateDrill`, which keeps `{ leafId, slips }` before `completeLine` clears `current`
+**Why:** §8.17 has `completeLine` clear `current`, but the done sub, the line name and Review this line need the leaf and its slip count. Timer callbacks (the opponent's reply, Show move, auto-advance) go through `useEffectEvent`, so they always see the latest session.
+**Date:** 2026-10-04
+
+## V3: a slip counts once per move for wrong attempts and once per move for Hint; Show move counts every time
+**Why:** §4.3 and §8.12 say so. A wrong attempt and a hint at the same move count as 2 slips, because they're separate rules. Illegal and legal-wrong attempts share the wrong flag. Hint and Show move are disabled while it isn't the learner's move.
+**Date:** 2026-10-04
+
+## V3: "Not quite" lasts until the next correct move
+**Why:** It's derived from `drill.lastResult`, which only a submission changes. So selecting another piece or taking a hint keeps the status, and the e2e tests accept it.
+**Date:** 2026-10-04
+
+## V3: the wrong flash also marks an illegal target, and a wrong drop flashes its target too
+**Why:** The design flashes any non-book target, and §6.2 merges illegal into "Not quite". A wrong drop snaps the piece back. There's no selection to keep after a drop.
+**Date:** 2026-10-04
+
+## V3: the practice board is a plain `Board` (split out of `StudyBoard`); the done chip is drawn over it
+**Why:** Practice has no eval bar. `Board` keeps react-chessboard in one place, with the same coordinate styles. The chip is absolutely positioned in the board wrapper with `pointer-events: none`. Its 220ms drop-in is the only motion beyond the design's.
+**Date:** 2026-10-04
+
+## V3: the practice board is `min(680px, …)` and the label rows are a fixed 20px
+**Why:** That's 680 at 1440×900, as in inventory §6.1, and it shrinks on shorter windows. The fixed rows mean "Thinking…" never moves the board.
+**Date:** 2026-10-04
+
+## V3: "Review this line" focuses the leaf and its parent
+**Why:** §8.12 selects the leaf with its ancestors expanded. Focusing the leaf alone would show it without the move that led to it.
+**Date:** 2026-10-04

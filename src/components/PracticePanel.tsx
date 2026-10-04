@@ -1,149 +1,319 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Chess, DEFAULT_POSITION } from 'chess.js'
+import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
-import type { Arrow, PieceDropHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
+import type { PieceDropHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
-import { expectedMove, playOpponentMove, startDrill, submitMove } from '../drill'
+import { expectedMove, playOpponentMove, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
-import { moveKey, positionKey } from '../tree/annotations'
-import { formatLine, moveLabel, replayUcis, uciToSan } from '../tree/format'
-import { MaterialRow } from './MaterialRow'
-import { MoveNote } from './MoveNote'
+import { accuracy, roundSegments } from '../practice/session'
+import type { PracticeSession } from '../practice/session'
+import { formatLine, formatPercent, replayUcis } from '../tree/format'
+import type { BandTree } from '../tree/types'
 import { MoveRows } from './MoveRows'
-import { StudyBoard } from './StudyBoard'
+import { Board } from './StudyBoard'
 
+/** design-v2 §4.3 / inventory §1.10 timings. */
+export const OPPONENT_MS = 550
+export const WRONG_FLASH_MS = 650
+export const SHOW_MOVE_MS = 700
+export const NEXT_LINE_MS = 2200
+
+// Board overlays (tokens in App.css): last move < selected < wrong flash; rings on hint squares.
+const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
 const SELECTED: CSSProperties = { background: 'var(--select)' }
-const HINT_COLOR = 'rgba(37,99,235,0.8)'
+const WRONG: CSSProperties = { background: 'var(--wrong)' }
+const RING: CSSProperties = { boxShadow: 'inset 0 0 0 4px var(--hint-ring)' }
+
+/** The line just completed: its leaf and how many slips it took (the session has already cleared it). */
+export interface CompletedLine {
+  leafId: string
+  slips: number
+}
 
 interface PracticePanelProps {
+  band: BandTree
   drill: DrillState
-  setDrill: (drill: DrillState) => void
+  session: PracticeSession
+  completed: CompletedLine | null
   rng: Rng
+  onDrill: (next: DrillState) => void
+  onSlip: () => void
+  onSkip: () => void
+  onNextLine: () => void
+  onReview: () => void
 }
 
-/** The learner's last attempt was rejected ("Not the line" / "Illegal move"). */
-const isWrong = (drill: DrillState) =>
-  drill.status === 'your-move' && (drill.lastResult === 'wrong' || drill.lastResult === 'illegal')
-
-function statusText(drill: DrillState): string {
-  if (drill.status === 'complete') return 'Line complete!'
-  if (drill.status === 'opponent-to-move') return 'Opponent is thinking…'
-  if (drill.lastResult === 'wrong') return 'Not the line — try again'
-  if (drill.lastResult === 'illegal') return 'Illegal move'
-  return 'Your move'
+/** Slips already counted at the current move: a wrong attempt and a hint each count once per move. */
+interface Counted {
+  ply: number
+  wrong: boolean
+  hint: boolean
 }
 
-export function PracticePanel({ drill, setDrill, rng }: PracticePanelProps) {
-  const { tree, evals, notes } = useOpeningData()
+/**
+ * Focused Practice (design-v2 §4.3): the board area and the 340px panel, rendered as the page body's two
+ * grid children. Remounted (via `key`) for every new line, which resets the selection, rings and flags.
+ */
+export function PracticePanel({
+  band,
+  drill,
+  session,
+  completed,
+  rng,
+  onDrill,
+  onSlip,
+  onSkip,
+  onNextLine,
+  onReview,
+}: PracticePanelProps) {
+  const { config } = useOpeningData()
   const [selected, setSelected] = useState<string | null>(null)
+  const [flash, setFlash] = useState<{ square: string; seq: number } | null>(null)
+  const [hintPly, setHintPly] = useState<number | null>(null)
+  const [showPly, setShowPly] = useState<number | null>(null)
+  const [counted, setCounted] = useState<Counted>({ ply: 0, wrong: false, hint: false })
 
-  // The opponent replies 400ms after the learner's move; a newer drill state cancels the pending reply.
+  const ply = drill.moves.length
+  const yourMove = drill.status === 'your-move'
+  const expected = expectedMove(drill)
+  const wrong = yourMove && (drill.lastResult === 'wrong' || drill.lastResult === 'illegal')
+
+  /** Counts a wrong attempt or a hint once per move. */
+  const slipOnce = (kind: 'wrong' | 'hint') => {
+    const at = counted.ply === ply ? counted : { ply, wrong: false, hint: false }
+    if (at[kind]) return
+    setCounted({ ...at, [kind]: true })
+    onSlip()
+  }
+
+  // Timers call the latest props through effect events; a newer drill state cancels a pending one.
+  const reply = useEffectEvent(() => onDrill(playOpponentMove(drill, rng)))
   useEffect(() => {
     if (drill.status !== 'opponent-to-move') return
-    const timer = setTimeout(() => setDrill(playOpponentMove(drill, rng)), 400)
+    const timer = setTimeout(reply, OPPONENT_MS)
     return () => clearTimeout(timer)
-  }, [drill, setDrill, rng])
+  }, [drill])
+
+  const playShown = useEffectEvent(() => {
+    if (expected === null) return
+    setSelected(null)
+    onDrill(submitMove(drill, expected))
+  })
+  useEffect(() => {
+    if (showPly !== ply || !yourMove) return
+    const timer = setTimeout(playShown, SHOW_MOVE_MS)
+    return () => clearTimeout(timer)
+  }, [showPly, ply, yourMove])
+
+  const nextLine = useEffectEvent(() => onNextLine())
+  useEffect(() => {
+    if (drill.status !== 'complete') return
+    const timer = setTimeout(nextLine, NEXT_LINE_MS)
+    return () => clearTimeout(timer)
+  }, [drill.status])
+
+  useEffect(() => {
+    if (flash === null) return
+    const timer = setTimeout(() => setFlash(null), WRONG_FLASH_MS)
+    return () => clearTimeout(timer)
+  }, [flash])
 
   const pieceAt = (square: string) => new Chess(drill.fen).get(square as Square)
 
-  /** Submits from→to (auto-queening pawns that reach the last rank) and returns the UCI sent. */
-  const submit = (from: string, to: string): string => {
+  /** Submits from→to (auto-queening a pawn on the last rank); true if it was the book move. */
+  const submit = (from: string, to: string): boolean => {
     const promotes = pieceAt(from)?.type === 'p' && (to[1] === '8' || to[1] === '1')
-    const uci = from + to + (promotes ? 'q' : '')
-    setDrill(submitMove(drill, uci))
-    setSelected(null)
-    return uci
+    const next = submitMove(drill, from + to + (promotes ? 'q' : ''))
+    onDrill(next)
+    if (next.lastResult === 'correct') {
+      setSelected(null)
+      return true
+    }
+    // Wrong or illegal: flash the target, keep the selection, count one slip for this move.
+    setFlash((f) => ({ square: to, seq: (f?.seq ?? 0) + 1 }))
+    slipOnce('wrong')
+    return false
   }
 
   const onPieceDrop = ({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean => {
     // A drop back on the source square (jittery click / drag-back) is not a move.
-    if (!targetSquare || targetSquare === sourceSquare || drill.status !== 'your-move') return false
-    return submit(sourceSquare, targetSquare) === expectedMove(drill)
+    if (!targetSquare || targetSquare === sourceSquare || !yourMove) return false
+    return submit(sourceSquare, targetSquare)
   }
 
   // Click-to-move. Wired to onSquareClick only: a click on a piece bubbles to its square, so also
-  // wiring onPieceClick would run this twice per click (see decisions).
+  // wiring onPieceClick would run this twice per click.
   const onSquareClick = ({ square }: SquareHandlerArgs) => {
-    if (drill.status !== 'your-move') return
+    if (!yourMove) return
     const isWhitePiece = pieceAt(square)?.color === 'w'
-    if (selected === null) {
-      if (isWhitePiece) setSelected(square)
-    } else if (square === selected) {
-      setSelected(null)
-    } else if (isWhitePiece) {
-      setSelected(square)
-    } else {
-      submit(selected, square)
-    }
+    if (square === selected) setSelected(null)
+    else if (isWhitePiece) setSelected(square)
+    else if (selected !== null) submit(selected, square)
   }
 
-  const restart = () => {
-    setDrill(startDrill(tree, drill.band))
-    setSelected(null)
+  const hint = () => {
+    setHintPly(ply)
+    slipOnce('hint')
   }
 
-  const expected = expectedMove(drill)
-  const showHint = drill.wrongAttempts >= 2 && expected !== null
-  const arrows: Arrow[] =
-    showHint && expected
-      ? [{ startSquare: expected.slice(0, 2), endSquare: expected.slice(2, 4), color: HINT_COLOR }]
-      : []
-  const squareStyles: Record<string, CSSProperties> = selected ? { [selected]: SELECTED } : {}
+  const show = () => {
+    setShowPly(ply)
+    onSlip() // every Show move counts
+  }
 
-  // The note explains the last move played (either side's).
+  // The board's square layers.
   const line = useMemo(() => replayUcis(drill.moves), [drill.moves])
+  const squareStyles: Record<string, CSSProperties> = {}
+  const paint = (square: string, style: CSSProperties) => {
+    squareStyles[square] = { ...squareStyles[square], ...style }
+  }
+  const last = drill.moves.at(-1)
+  if (last) {
+    paint(last.slice(0, 2), LAST_MOVE)
+    paint(last.slice(2, 4), LAST_MOVE)
+  }
+  if (selected) paint(selected, SELECTED)
+  if (flash) paint(flash.square, WRONG)
+  if (yourMove && expected !== null) {
+    if (hintPly === ply || showPly === ply) paint(expected.slice(0, 2), RING)
+    if (showPly === ply) paint(expected.slice(2, 4), RING)
+  }
+
+  const leaf = completed ? band.nodes[completed.leafId] : null
+  const lineName = leaf ? (leaf.opening?.name ?? config.name) : null
+
+  let title: string
+  let sub: string
+  let tone: 'ink' | 'danger' | 'success' = 'ink'
+  if (drill.status === 'complete') {
+    title = 'Line complete!'
+    tone = 'success'
+    const slips = completed?.slips ?? 0
+    const tail = slips === 0 ? 'Clean, first try.' : `${slips} ${slips === 1 ? 'slip' : 'slips'}; it will come back sooner.`
+    sub = leaf ? `${lineName} · ${formatPercent(leaf.pathShare)} of games. ${tail}` : tail
+  } else if (drill.status === 'opponent-to-move') {
+    title = 'Black replies…'
+    sub = `A common reply at ${band.label} is on its way.`
+  } else if (wrong) {
+    title = 'Not quite'
+    tone = 'danger'
+    sub = 'That’s not the book move here. Try again, or take a hint.'
+  } else {
+    title = 'Your move'
+    sub = 'Play White’s move. The tree is hidden, so it’s all from memory.'
+  }
+
   const sans = line.map((m) => m.san)
-  const lastMove = line.at(-1)
-  const fenBefore = line.at(-2)?.fen ?? DEFAULT_POSITION
 
   return (
     <>
-      <StudyBoard
-        fen={drill.fen}
-        evaluation={evals.evals[positionKey(drill.fen)]}
-        options={{ id: 'practice', allowDragging: true, onPieceDrop, onSquareClick, squareStyles, arrows }}
-      />
+      <section className="practice-area">
+        <div className="practice-column">
+          <div className="practice-label-row">
+            <span className="practice-side">
+              <span className="side-swatch" data-side="black" aria-hidden="true" />
+              Opponent · typical replies at {band.label}
+            </span>
+            {drill.status === 'opponent-to-move' && (
+              <span className="practice-thinking" data-testid="practice-thinking">
+                Thinking…
+              </span>
+            )}
+          </div>
+          <Board fen={drill.fen} options={{ id: 'practice', allowDragging: yourMove, onPieceDrop, onSquareClick, squareStyles }}>
+            {drill.status === 'complete' && (
+              <div className="success-chip practice-done-chip" data-testid="practice-done-chip">
+                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                  <circle cx="10" cy="10" r="10" />
+                  <path d="M2.5 6.2l2.3 2.3 4.7-5" transform="translate(4 4)" />
+                </svg>
+                Line complete! Next line coming up…
+              </div>
+            )}
+          </Board>
+          <div className="practice-label-row">
+            <span className="practice-side">
+              <span className="side-swatch" data-side="white" aria-hidden="true" />
+              You · White
+            </span>
+            <span className="practice-how">Click a piece, then its square — or drag it.</span>
+          </div>
+        </div>
+      </section>
 
-      <aside className="moves-panel">
-        <MaterialRow fen={drill.fen} side="black" />
-
-        <div className="drill-header">
-          <p
-            data-testid="drill-status"
-            className={`drill-status drill-status-${drill.status}${isWrong(drill) ? ' drill-status-wrong' : ''}`}
-          >
-            {statusText(drill)}
+      <aside className="practice-panel">
+        <div className="practice-status">
+          <div className="micro-label">Practice · {config.name}</div>
+          <h2 data-testid="drill-status" className="practice-title" data-tone={tone}>
+            {title}
+          </h2>
+          <p data-testid="practice-sub" className="practice-sub">
+            {sub}
           </p>
-          <button type="button" data-testid="drill-restart" className="btn-primary" onClick={restart}>
-            ↺ Restart
+          {drill.status === 'complete' && completed && (
+            <button type="button" className="btn-secondary practice-review" data-testid="practice-review" onClick={onReview}>
+              Review this line
+            </button>
+          )}
+        </div>
+
+        <div className="practice-actions">
+          <button type="button" data-testid="practice-hint" disabled={!yourMove || expected === null} onClick={hint}>
+            Hint
           </button>
-          <button type="button" data-testid="drill-next" disabled={drill.status !== 'complete'} onClick={restart}>
-            Next line
+          <button type="button" data-testid="practice-show" disabled={!yourMove || expected === null} onClick={show}>
+            Show move
+          </button>
+          <button type="button" className="practice-skip" data-testid="practice-skip" onClick={onSkip}>
+            Skip line
           </button>
         </div>
 
-        {showHint && expected && (
-          <p data-testid="drill-hint" className="drill-hint">
-            Hint: {uciToSan(drill.fen, expected)}
-          </p>
-        )}
+        <div className="practice-list">
+          <div className="practice-list-head">
+            <span data-testid="practice-line-no">Line {session.lineNo}</span>
+            <span className="practice-line-name" data-testid="practice-line-name">
+              {lineName ?? 'Hidden until complete'}
+            </span>
+          </div>
+          <ol data-testid="drill-line" className="move-rows" data-line={formatLine(sans)}>
+            <MoveRows
+              sans={sans}
+              renderMove={(i, san) => (
+                <span className="move-cell" data-testid="drill-move" aria-current={i === sans.length - 1 ? 'step' : undefined}>
+                  {san}
+                </span>
+              )}
+            />
+          </ol>
+        </div>
 
-        <ol data-testid="drill-line" className="move-rows" data-line={formatLine(sans)}>
-          <MoveRows
-            sans={sans}
-            renderMove={(_, san) => <span className="move-cell" data-testid="drill-move">{san}</span>}
-          />
-        </ol>
-
-        <MaterialRow fen={drill.fen} side="white" />
+        <div className="practice-counters">
+          <div className="practice-counter-grid">
+            <div className="practice-counter">
+              <span className="practice-counter-value" data-testid="practice-done">
+                {session.done}
+              </span>
+              <span className="practice-counter-caption">lines done</span>
+            </div>
+            <div className="practice-counter">
+              <span className="practice-counter-value" data-testid="practice-accuracy">
+                {accuracy(session)}
+              </span>
+              <span className="practice-counter-caption">first-try accuracy</span>
+            </div>
+          </div>
+          <div className="practice-round-row">
+            <span>This round</span>
+            <div className="practice-round" data-testid="practice-round">
+              {roundSegments(session, band).map((seg) => (
+                <span key={seg.id} className="round-seg" data-testid="round-seg" data-state={seg.state} />
+              ))}
+            </div>
+          </div>
+        </div>
       </aside>
-
-      <MoveNote
-        className="note-below"
-        label={lastMove ? moveLabel(line.length - 1, lastMove.san) : null}
-        note={lastMove ? notes.notes[moveKey(fenBefore, lastMove.uci)] : undefined}
-      />
     </>
   )
 }
