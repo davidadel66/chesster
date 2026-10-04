@@ -509,3 +509,9 @@ A test-writer writes or updates these before each stage. Existing tests are rewr
     - Tests are referred to by **title**.
     - The `material: Practice and the landing demo …` test is split: its Practice part is rewritten in V3, its landing part in V5.
     - Light-theme thresholds: backgrounds have alpha 1 and luminance > 0.85; text luminance is < 0.2.
+17. **Session and timeline edge cases:**
+    - `completeLine` **clears `current`** (sets it to `null`); the UI keeps the just-completed leaf separately to show its name and the review button.
+    - `recordSlip` and `completeLine` are no-ops (they return the same state) when `current === null`.
+    - A leaf already in `retry` isn't pushed again.
+    - `stageTimeline(n, 0)` gives `doneAt = branchesAt`.
+    - With an empty trunk, the phase is `'drop'` until `branchesAt`.
