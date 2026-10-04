@@ -23,6 +23,8 @@ function importFiles(id: OpeningId): Promise<JsonModules> {
         import('./ruy-lopez.evals.json'),
         import('./ruy-lopez.notes.json'),
       ])
+    case 'scotch':
+      return Promise.all([import('./scotch.tree.json'), import('./scotch.evals.json'), import('./scotch.notes.json')])
     case 'london':
       return Promise.all([import('./london.tree.json'), import('./london.evals.json'), import('./london.notes.json')])
     default:
