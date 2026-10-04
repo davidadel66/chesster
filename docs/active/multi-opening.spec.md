@@ -179,6 +179,8 @@ export interface OpeningBandStats {
   punishable: number;     // non-root nodes whose opponent move swings eval ≥ +100cp for White: evalScore(after opp move) − evalScore(before) ≥ 100, using evals (positions before/after the opponent move)
   punishRate: number;     // punishable / opponentMoves (0 when opponentMoves is 0)
   topReplies: { san: string; share: number }[]; // root.children's opponent moves, in order (max 5)
+  branches: { san: string; share: number; reply: string | null; children: { san: string; share: number }[] }[];
+  // for the 3D gallery: one entry per root child (≤5): opponentMove san/share, the learner reply san (null if none), and that child's own children's opponent moves (≤5 each)
 }
 export function computeOpeningStats(input: { tree: BandTree; evals: EvalTable; startPos: ExplorerPosition; rootPos: ExplorerPosition }): OpeningBandStats
 ```
@@ -187,6 +189,7 @@ export function computeOpeningStats(input: { tree: BandTree; evals: EvalTable; s
 - The position before the opponent move is the parent's `fen`; the position after it is the parent's fen with `opponentMove` played (use `playUci`).
 - If either eval is missing, the node is not punishable.
 - If the **root** eval is missing, `computeOpeningStats` throws.
+- `branches` follows `children` order at both levels. The stats test covers its shape on the hand-built band.
 - Mate and result evals count through `evalScore`'s ordering. A move that allows mate is punishable.
 - The stats file type is `{ generatedAt: string; openings: Partial<Record<OpeningId, Record<BandId, OpeningBandStats>>> }`.
 
