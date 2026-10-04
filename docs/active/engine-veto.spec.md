@@ -73,7 +73,7 @@ export interface PositionEvaluator { evaluateMany(fens: string[]): Promise<Evalu
 ## Stages
 
 - [x] **E1 Code (TDD):** params, types, `evalScore`, builder veto and the CLI evaluator. Gates: `npm test`, lint and build.
-- [ ] **E2 Regenerate data:**
+- [x] **E2 Regenerate data:**
   1. Run `npm run build-tree`, which needs `LICHESS_API_KEY`; cached Lichess calls make this fast, and only new subtrees hit the network. Paste the `[veto]` lines.
   2. Run `npm run build-evals` to evaluate the new positions.
   3. `italian.tree.test.ts` and `italian.evals.test.ts` must pass. If a band falls outside 15–150 nodes, stop and report.

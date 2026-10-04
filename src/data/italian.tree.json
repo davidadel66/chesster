@@ -27,9 +27,11 @@
     "minPathShare": 0.05,
     "minGames": 300,
     "maxDepth": 6,
-    "minLearnerScore": 0.45
+    "minLearnerScore": 0.45,
+    "maxLearnerLoss": 100,
+    "minCandidateShare": 0.02
   },
-  "generatedAt": "2026-10-03T16:21:52.340Z",
+  "generatedAt": "2026-10-04T00:59:22.512Z",
   "bands": [
     {
       "bandId": "u1400",
@@ -88,8 +90,8 @@
           "children": [
             "g8f6.f3g5.d7d5.e4d5",
             "g8f6.f3g5.f8c5.g5f7",
-            "g8f6.f3g5.d8e7.g5f7",
-            "g8f6.f3g5.f6e4.g5f7"
+            "g8f6.f3g5.d8e7.c4f7",
+            "g8f6.f3g5.f6e4.c4f7"
           ]
         },
         "g8f6.f3g5.d7d5.e4d5": {
@@ -206,7 +208,7 @@
             "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5.d8e7.d5c6",
             "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5.d8f6.d5c6",
             "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5.d8d5.f3d5",
-            "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5.c6e7.f3f7"
+            "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5.c6e7.d5f7"
           ]
         },
         "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5.c6d4.f3f7": {
@@ -309,12 +311,12 @@
           },
           "children": []
         },
-        "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5.c6e7.f3f7": {
-          "id": "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5.c6e7.f3f7",
+        "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5.c6e7.d5f7": {
+          "id": "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5.c6e7.d5f7",
           "parentId": "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5",
           "depth": 6,
           "ply": 17,
-          "fen": "r1bqkb1r/ppp1nQpp/8/3Bp3/8/8/PPPP1PPP/RNB1K2R b KQ - 2 9",
+          "fen": "r1bqkb1r/ppp1nBpp/8/4p3/8/5Q2/PPPP1PPP/RNB1K2R b KQ - 2 9",
           "opponentMove": {
             "san": "Ne7",
             "uci": "c6e7",
@@ -322,9 +324,9 @@
             "games": 37459
           },
           "learnerMove": {
-            "san": "Qf7+",
-            "uci": "f3f7",
-            "games": 26346
+            "san": "Bf7+",
+            "uci": "d5f7",
+            "games": 4814
           },
           "pathShare": 0.0030269221448029093,
           "games": 37459,
@@ -537,12 +539,12 @@
           },
           "children": []
         },
-        "g8f6.f3g5.d8e7.g5f7": {
-          "id": "g8f6.f3g5.d8e7.g5f7",
+        "g8f6.f3g5.d8e7.c4f7": {
+          "id": "g8f6.f3g5.d8e7.c4f7",
           "parentId": "g8f6.f3g5",
           "depth": 2,
           "ply": 9,
-          "fen": "r1b1kb1r/ppppqNpp/2n2n2/4p3/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
+          "fen": "r1b1kb1r/ppppqBpp/2n2n2/4p1N1/4P3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
           "opponentMove": {
             "san": "Qe7",
             "uci": "d8e7",
@@ -550,9 +552,9 @@
             "games": 845468
           },
           "learnerMove": {
-            "san": "Nxf7",
-            "uci": "g5f7",
-            "games": 425532
+            "san": "Bxf7+",
+            "uci": "c4f7",
+            "games": 284817
           },
           "pathShare": 0.024604452128636607,
           "games": 845468,
@@ -562,12 +564,12 @@
           },
           "children": []
         },
-        "g8f6.f3g5.f6e4.g5f7": {
-          "id": "g8f6.f3g5.f6e4.g5f7",
+        "g8f6.f3g5.f6e4.c4f7": {
+          "id": "g8f6.f3g5.f6e4.c4f7",
           "parentId": "g8f6.f3g5",
           "depth": 2,
           "ply": 9,
-          "fen": "r1bqkb1r/pppp1Npp/2n5/4p3/2B1n3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
+          "fen": "r1bqkb1r/pppp1Bpp/2n5/4p1N1/4n3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
           "opponentMove": {
             "san": "Nxe4",
             "uci": "f6e4",
@@ -575,9 +577,9 @@
             "games": 601509
           },
           "learnerMove": {
-            "san": "Nxf7",
-            "uci": "g5f7",
-            "games": 334463
+            "san": "Bxf7+",
+            "uci": "c4f7",
+            "games": 62977
           },
           "pathShare": 0.017504860497906574,
           "games": 601509,
@@ -669,7 +671,7 @@
           },
           "children": [
             "f8c5.d2d3.g8f6.f3g5.e8g8.e1g1.h7h6.g5f3",
-            "f8c5.d2d3.g8f6.f3g5.e8g8.e1g1.d7d6.b1c3",
+            "f8c5.d2d3.g8f6.f3g5.e8g8.e1g1.d7d6.c2c3",
             "f8c5.d2d3.g8f6.f3g5.e8g8.e1g1.d7d5.e4d5"
           ]
         },
@@ -698,12 +700,12 @@
           },
           "children": []
         },
-        "f8c5.d2d3.g8f6.f3g5.e8g8.e1g1.d7d6.b1c3": {
-          "id": "f8c5.d2d3.g8f6.f3g5.e8g8.e1g1.d7d6.b1c3",
+        "f8c5.d2d3.g8f6.f3g5.e8g8.e1g1.d7d6.c2c3": {
+          "id": "f8c5.d2d3.g8f6.f3g5.e8g8.e1g1.d7d6.c2c3",
           "parentId": "f8c5.d2d3.g8f6.f3g5.e8g8.e1g1",
           "depth": 4,
           "ply": 13,
-          "fen": "r1bq1rk1/ppp2ppp/2np1n2/2b1p1N1/2B1P3/2NP4/PPP2PPP/R1BQ1RK1 b - - 1 7",
+          "fen": "r1bq1rk1/ppp2ppp/2np1n2/2b1p1N1/2B1P3/2PP4/PP3PPP/RNBQ1RK1 b - - 0 7",
           "opponentMove": {
             "san": "d6",
             "uci": "d7d6",
@@ -711,9 +713,9 @@
             "games": 134315
           },
           "learnerMove": {
-            "san": "Nc3",
-            "uci": "b1c3",
-            "games": 71354
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 16827
           },
           "pathShare": 0.023081419725049505,
           "games": 134315,
@@ -1905,7 +1907,7 @@
           "children": [
             "g8f6.f3g5.d7d5.e4d5",
             "g8f6.f3g5.f8c5.g5f7",
-            "g8f6.f3g5.f6e4.g5e4"
+            "g8f6.f3g5.f6e4.c4f7"
           ]
         },
         "g8f6.f3g5.d7d5.e4d5": {
@@ -2406,12 +2408,12 @@
           },
           "children": []
         },
-        "g8f6.f3g5.f6e4.g5e4": {
-          "id": "g8f6.f3g5.f6e4.g5e4",
+        "g8f6.f3g5.f6e4.c4f7": {
+          "id": "g8f6.f3g5.f6e4.c4f7",
           "parentId": "g8f6.f3g5",
           "depth": 2,
           "ply": 9,
-          "fen": "r1bqkb1r/pppp1ppp/2n5/4p3/2B1N3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
+          "fen": "r1bqkb1r/pppp1Bpp/2n5/4p1N1/4n3/8/PPPP1PPP/RNBQK2R b KQkq - 0 5",
           "opponentMove": {
             "san": "Nxe4",
             "uci": "f6e4",
@@ -2419,9 +2421,9 @@
             "games": 582136
           },
           "learnerMove": {
-            "san": "Nxe4",
-            "uci": "g5e4",
-            "games": 177602
+            "san": "Bxf7+",
+            "uci": "c4f7",
+            "games": 165663
           },
           "pathShare": 0.014488276068414676,
           "games": 582136,
@@ -2484,10 +2486,10 @@
           },
           "children": [
             "h7h6.d2d4.e5d4.f3d4.c6d4.d1d4",
-            "h7h6.d2d4.e5d4.f3d4.f8c5.d4c6",
+            "h7h6.d2d4.e5d4.f3d4.f8c5.c4f7",
             "h7h6.d2d4.e5d4.f3d4.c6e5.c4b3",
             "h7h6.d2d4.e5d4.f3d4.g8f6.d4c6",
-            "h7h6.d2d4.e5d4.f3d4.d8f6.d4c6"
+            "h7h6.d2d4.e5d4.f3d4.d8f6.d4b5"
           ]
         },
         "h7h6.d2d4.e5d4.f3d4.c6d4.d1d4": {
@@ -2646,12 +2648,12 @@
           },
           "children": []
         },
-        "h7h6.d2d4.e5d4.f3d4.f8c5.d4c6": {
-          "id": "h7h6.d2d4.e5d4.f3d4.f8c5.d4c6",
+        "h7h6.d2d4.e5d4.f3d4.f8c5.c4f7": {
+          "id": "h7h6.d2d4.e5d4.f3d4.f8c5.c4f7",
           "parentId": "h7h6.d2d4.e5d4.f3d4",
           "depth": 3,
           "ply": 11,
-          "fen": "r1bqk1nr/pppp1pp1/2N4p/2b5/2B1P3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "fen": "r1bqk1nr/pppp1Bp1/2n4p/2b5/3NP3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
           "opponentMove": {
             "san": "Bc5",
             "uci": "f8c5",
@@ -2659,9 +2661,9 @@
             "games": 428796
           },
           "learnerMove": {
-            "san": "Nxc6",
-            "uci": "d4c6",
-            "games": 241611
+            "san": "Bxf7+",
+            "uci": "c4f7",
+            "games": 21388
           },
           "pathShare": 0.015804652243221307,
           "games": 428796,
@@ -2721,12 +2723,12 @@
           },
           "children": []
         },
-        "h7h6.d2d4.e5d4.f3d4.d8f6.d4c6": {
-          "id": "h7h6.d2d4.e5d4.f3d4.d8f6.d4c6",
+        "h7h6.d2d4.e5d4.f3d4.d8f6.d4b5": {
+          "id": "h7h6.d2d4.e5d4.f3d4.d8f6.d4b5",
           "parentId": "h7h6.d2d4.e5d4.f3d4",
           "depth": 3,
           "ply": 11,
-          "fen": "r1b1kbnr/pppp1pp1/2N2q1p/8/2B1P3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "fen": "r1b1kbnr/pppp1pp1/2n2q1p/1N6/2B1P3/8/PPP2PPP/RNBQK2R b KQkq - 2 6",
           "opponentMove": {
             "san": "Qf6",
             "uci": "d8f6",
@@ -2734,9 +2736,9 @@
             "games": 234057
           },
           "learnerMove": {
-            "san": "Nxc6",
-            "uci": "d4c6",
-            "games": 123860
+            "san": "Nb5",
+            "uci": "d4b5",
+            "games": 5163
           },
           "pathShare": 0.008626921636609598,
           "games": 234057,
@@ -2979,7 +2981,7 @@
           },
           "children": [
             "c6d4.f3d4.e5d4.d2d3.d7d6.e1g1",
-            "c6d4.f3d4.e5d4.d2d3.f8c5.e1g1",
+            "c6d4.f3d4.e5d4.d2d3.f8c5.c4f7",
             "c6d4.f3d4.e5d4.d2d3.g8f6.c1g5",
             "c6d4.f3d4.e5d4.d2d3.c7c6.e1g1",
             "c6d4.f3d4.e5d4.d2d3.h7h6.e1g1"
@@ -3010,12 +3012,12 @@
           },
           "children": []
         },
-        "c6d4.f3d4.e5d4.d2d3.f8c5.e1g1": {
-          "id": "c6d4.f3d4.e5d4.d2d3.f8c5.e1g1",
+        "c6d4.f3d4.e5d4.d2d3.f8c5.c4f7": {
+          "id": "c6d4.f3d4.e5d4.d2d3.f8c5.c4f7",
           "parentId": "c6d4.f3d4.e5d4.d2d3",
           "depth": 3,
           "ply": 11,
-          "fen": "r1bqk1nr/pppp1ppp/8/2b5/2BpP3/3P4/PPP2PPP/RNBQ1RK1 b kq - 2 6",
+          "fen": "r1bqk1nr/pppp1Bpp/8/2b5/3pP3/3P4/PPP2PPP/RNBQK2R b KQkq - 0 6",
           "opponentMove": {
             "san": "Bc5",
             "uci": "f8c5",
@@ -3023,9 +3025,9 @@
             "games": 133574
           },
           "learnerMove": {
-            "san": "O-O",
-            "uci": "e1g1",
-            "games": 45237
+            "san": "Bxf7+",
+            "uci": "c4f7",
+            "games": 2937
           },
           "pathShare": 0.008527371822882287,
           "games": 133574,
@@ -3518,7 +3520,7 @@
             "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1.c8g4.c1e3",
             "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1.h7h6.b1c3",
             "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1.g8f6.b1c3",
-            "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1.g8e7.b1c3"
+            "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1.g8e7.f3g5"
           ]
         },
         "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1.c8g4.c1e3": {
@@ -3596,12 +3598,12 @@
           },
           "children": []
         },
-        "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1.g8e7.b1c3": {
-          "id": "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1.g8e7.b1c3",
+        "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1.g8e7.f3g5": {
+          "id": "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1.g8e7.f3g5",
           "parentId": "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1",
           "depth": 5,
           "ply": 15,
-          "fen": "r1bqk2r/ppp1nppp/1bnp4/8/2BPP3/2N2N2/PP3PPP/R1BQ1RK1 b kq - 4 8",
+          "fen": "r1bqk2r/ppp1nppp/1bnp4/6N1/2BPP3/8/PP3PPP/RNBQ1RK1 b kq - 4 8",
           "opponentMove": {
             "san": "Nge7",
             "uci": "g8e7",
@@ -3609,9 +3611,9 @@
             "games": 26501
           },
           "learnerMove": {
-            "san": "Nc3",
-            "uci": "b1c3",
-            "games": 19411
+            "san": "Ng5",
+            "uci": "f3g5",
+            "games": 8116
           },
           "pathShare": 0.006087152772266345,
           "games": 26501,
@@ -4171,7 +4173,7 @@
           },
           "children": [
             "h7h6.d2d4.e5d4.f3d4.c6d4.d1d4",
-            "h7h6.d2d4.e5d4.f3d4.f8c5.d4c6",
+            "h7h6.d2d4.e5d4.f3d4.f8c5.c4f7",
             "h7h6.d2d4.e5d4.f3d4.c6e5.c4b3",
             "h7h6.d2d4.e5d4.f3d4.d7d6.d4c6",
             "h7h6.d2d4.e5d4.f3d4.g8f6.b1c3"
@@ -4202,12 +4204,12 @@
           },
           "children": []
         },
-        "h7h6.d2d4.e5d4.f3d4.f8c5.d4c6": {
-          "id": "h7h6.d2d4.e5d4.f3d4.f8c5.d4c6",
+        "h7h6.d2d4.e5d4.f3d4.f8c5.c4f7": {
+          "id": "h7h6.d2d4.e5d4.f3d4.f8c5.c4f7",
           "parentId": "h7h6.d2d4.e5d4.f3d4",
           "depth": 3,
           "ply": 11,
-          "fen": "r1bqk1nr/pppp1pp1/2N4p/2b5/2B1P3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
+          "fen": "r1bqk1nr/pppp1Bp1/2n4p/2b5/3NP3/8/PPP2PPP/RNBQK2R b KQkq - 0 6",
           "opponentMove": {
             "san": "Bc5",
             "uci": "f8c5",
@@ -4215,9 +4217,9 @@
             "games": 119992
           },
           "learnerMove": {
-            "san": "Nxc6",
-            "uci": "d4c6",
-            "games": 55645
+            "san": "Bxf7+",
+            "uci": "c4f7",
+            "games": 9751
           },
           "pathShare": 0.008753366530828127,
           "games": 119992,

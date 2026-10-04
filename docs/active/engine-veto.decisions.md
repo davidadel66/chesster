@@ -19,3 +19,7 @@
 ## E1: `buildOpeningTree` now passes `log` through to `buildBandTree`
 **Why:** The spec routes `[veto]` lines through the band build; `buildBandTree` logs nothing else, so the existing log output is unchanged apart from those lines.
 **Date:** 2026-10-03
+
+## E2: regenerated tree has 10 vetoes; band sizes unchanged in range (51 / 66 / 55)
+**Why:** `build-tree` with the evaluator overrode 4 Under 1400, 4 1400–1800 and 2 1800+ picks (mostly to `Bxf7+` tactics, plus `c3`, `Nb5` and `Ng5`); every Lichess call was a cache hit. `build-evals` then added 8 positions (256 total). The notes now have 8 missing and 9 stale keys, which E3 resolves.
+**Date:** 2026-10-03
