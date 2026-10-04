@@ -2,6 +2,10 @@
 
 Cross-feature decisions, newest first: date, what, why — a few lines each. Feature-scoped decisions belong in that feature's `docs/*/<feature>.decisions.md`.
 
+## 2026-10-04 — Openings are a registry with lazy, per-opening data
+What: `src/openings.ts` holds `OPENINGS` and an `AVAILABLE` list, made available by hand once an opening's tree, evals and notes all exist. Each opening's three JSON files load lazily (`src/data/registry.ts`) and reach the UI through `OpeningDataContext`. Scripts take an opening id. Trunks must have odd length (White learner) and must branch at the root.
+Why: five openings in the main bundle would be about 1 MB. Incremental `AVAILABLE` let data and notes land one opening at a time without breaking the build.
+
 ## 2026-10-03 — Hash routing and an always-dark token theme
 What: routes are hash-based (`#/` landing, `#/italian` study; `?seed=` stays in `location.search`), via a tiny `useSyncExternalStore` hook with no router dependency. All colours are tokens on `:root` (dark only), and `App.css` holds no colour literals outside `:root`; there's a grep check in `docs/done/app-shell.spec.md` §4.2.
 Why: hash routes work on any static host. A single token set keeps a future light theme or second opening cheap, and stops colour drift.

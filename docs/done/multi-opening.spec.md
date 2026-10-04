@@ -261,7 +261,7 @@ O1 gates expect 24b and 25 to be red, and the executor reports that.
   - Then the executor adds the four ids to `AVAILABLE`, adds the 12 `.d.json.ts` shims and the `loadOpening` cases, and commits.
   - `opening-notes.test.ts` must pass for all, `notes-todo` must report 0 missing everywhere, and e2e 24b and 25 must go green.
 - [x] **O4 Stats:** `stats.ts` (TDD), `build-stats`, the committed `openings.stats.json`, and the stats data test.
-- [ ] **O5 Verify:**
+- [x] **O5 Verify:**
   - Run all gates: `npm test`, lint, build, and `npm run e2e` (all green).
   - Paste the chunk sizes. A JS chunk over 500 kB is reported, not fixed (`manualChunks` is fenced).
   - Take a Playwright screenshot of each `#/learn/<id>` and read the main lines (sanity check).

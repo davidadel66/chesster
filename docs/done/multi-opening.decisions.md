@@ -67,3 +67,10 @@
 ## Review fix: the Italian preload moved from Landing's module scope into its body
 **Why:** Landing is in the main bundle, so the module-scope call fetched the Italian chunks on every route. Calling it first thing in `Landing` still starts the load before the demo suspends; the promise cache makes re-renders free.
 **Date:** 2026-10-04
+
+## Close-out
+- **Review fix:** failed opening loads show `load-error` with a Retry that reloads the page. Browsers cache a failed dynamic import, so in-place retry can't work. The landing demo fails silently to nothing, and the Italian preload now runs only when the landing renders.
+- **Known gap:** with all 5 openings in `AVAILABLE`, the "unavailable id rejects" registry test is skipped and the e2e 24a unavailable loop is empty. They'll cover themselves again when a sixth opening is added before its notes.
+- **Known gap:** the main chunk is still 533 kB (React Flow + react-chessboard + chess.js); `manualChunks` is fenced.
+- London scores 0 punishable in every band. That's real: its largest opponent eval swing is +71cp.
+**Date:** 2026-10-04
