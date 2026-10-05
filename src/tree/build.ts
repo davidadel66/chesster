@@ -36,10 +36,16 @@ function playSan(fen: string, san: string): { san: string; uci: string; fen: str
 /** What the builder needs from an opening (tests build castle-test fixtures that aren't real OPENINGS). */
 export type BuildOpening = Pick<OpeningConfig, 'name' | 'learner' | 'trunk'> & { id: string }
 
-/** Most-played reply among those scoring >= minScore for White; falls back to the most-played overall. Ties go to the first. */
-function pickLearnerMove(moves: ExplorerMove[], minScore: number): ExplorerMove {
-  const qualified = moves.filter((m) => learnerScore(m) >= minScore)
-  const pool = qualified.length > 0 ? qualified : moves
+/**
+ * Your move (ADR 0001): the most-played move among those played in at least minLearnerShare of the position's
+ * games that score at least minLearnerScore for White; falls back to the most-played overall. Ties go to the first.
+ */
+function pickLearnerMove(pos: ExplorerPosition, params: TreeParams): ExplorerMove {
+  const posTotal = total(pos)
+  const qualified = pos.moves.filter(
+    (m) => games(m) / posTotal >= params.minLearnerShare && learnerScore(m) >= params.minLearnerScore,
+  )
+  const pool = qualified.length > 0 ? qualified : pos.moves
   return pool.reduce((best, m) => (games(m) > games(best) ? m : best))
 }
 
@@ -58,7 +64,7 @@ export async function buildBandTree(
    * when that scores at least maxLearnerLoss better. `line` = standard UCIs up to the opponent's move.
    */
   async function chooseLearnerMove(replyPos: ExplorerPosition, fen: string, line: string[]): Promise<ExplorerMove> {
-    const popular = pickLearnerMove(replyPos.moves, params.minLearnerScore)
+    const popular = pickLearnerMove(replyPos, params)
     if (!evaluator) return popular
 
     const replyTotal = total(replyPos)

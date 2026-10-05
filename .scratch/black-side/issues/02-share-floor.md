@@ -6,17 +6,17 @@
 
 **Status:** ready-for-agent
 
-- [ ] The tree parameters gain `minLearnerShare: 0.05`, used by the builder's pick for your move. The veto's own 2% candidate floor is unchanged.
-- [ ] Builder unit tests (fake explorer):
+- [x] The tree parameters gain `minLearnerShare: 0.05`, used by the builder's pick for your move. The veto's own 2% candidate floor is unchanged.
+- [x] Builder unit tests (fake explorer):
   - a 46%-scoring move with 3% share loses to a 44% main move;
   - a 6%-share move scoring 50% beats a 42% main move;
   - with no qualifying move, the pick falls back to the most-played move.
-- [ ] Existing builder tests change only where the floor changes a fixture's pick, and each change is listed in the commit message.
-- [ ] Each White opening is rebuilt by id (never with a no-argument build).
+- [x] Existing builder tests change only where the floor changes a fixture's pick, and each change is listed in the commit message.
+- [x] Each White opening is rebuilt by id (never with a no-argument build).
   - The Italian, Scotch, London and QG tree files differ only in `params` and `generatedAt`.
   - The Ruy Lopez changes two picks:
     - u1400 …Qd4 Ng4 Qxe4+ Ne3 Be6 → O-O;
     - 1800+ Marshall …O-O c3 d5 → exd5.
   - Their subtrees change with them, and any other differences are reported before committing.
-- [ ] The new Ruy positions have evals, the new showable moves have notes (notes-todo reports 0 missing), and the Ruy stats are rebuilt.
-- [ ] `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.
+- [x] The new Ruy positions have evals, the new showable moves have notes (notes-todo reports 0 missing), and the Ruy stats are rebuilt.
+- [x] `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.

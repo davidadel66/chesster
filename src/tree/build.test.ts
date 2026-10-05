@@ -17,10 +17,11 @@ const BASE: TreeParams = {
   minGames: 300,
   maxDepth: 6,
   minLearnerScore: 0.45,
+  minLearnerShare: 0.05,
   maxLearnerLoss: 100,
   minCandidateShare: 0.02,
 };
-const params = (over: Partial<TreeParams> = {}): TreeParams => ({ ...BASE, ...over });
+const params =(over: Partial<TreeParams> = {}): TreeParams => ({ ...BASE, ...over });
 
 const TRUNK = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'];
 const BAND: BandConfig = { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500] };
@@ -552,10 +553,10 @@ describe('buildBandTree: learner reply', () => {
     const { child } = await learnerAfterNd4([
       W('f3e5', 'Nxe5', 230, 0, 770), // 0.23
       W('f3d4', 'Nxd4', 300, 100, 400), // (300 + 50) / 800 = 0.4375
-      W('c2c3', 'c3', 90, 0, 10), // 0.9
+      W('c2c3', 'c3', 270, 0, 30), // 0.9, 300 games (6%, above minLearnerShare)
     ]);
 
-    expect(child.learnerMove).toEqual({ san: 'c3', uci: 'c2c3', games: 100 });
+    expect(child.learnerMove).toEqual({ san: 'c3', uci: 'c2c3', games: 300 });
   });
 
   it('ties on games among qualified replies go to the first in explorer order', async () => {
@@ -578,6 +579,60 @@ describe('buildBandTree: learner reply', () => {
       uci: 'c2c3',
       games: 500,
     });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Share floor for your move (ADR 0001)
+// ---------------------------------------------------------------------------
+
+describe('buildBandTree: share floor for your move (minLearnerShare)', () => {
+  // learnerAfterNd4's reply position has 5000 games, so 5% is 250 games.
+  it('a 46%-scoring move with 3% share loses to a 44% main move', async () => {
+    const { child } = await learnerAfterNd4([
+      W('f3d4', 'Nxd4', 1320, 0, 1680), // 3000 games (60%), scores 0.44
+      W('c2c3', 'c3', 69, 0, 81), // 150 games (3%), scores 0.46
+    ]);
+
+    expect(child.learnerMove).toEqual({ san: 'Nxd4', uci: 'f3d4', games: 3000 });
+  });
+
+  it('a 6%-share move scoring 50% beats a 42% main move', async () => {
+    const { child } = await learnerAfterNd4([
+      W('f3d4', 'Nxd4', 1260, 0, 1740), // 3000 games (60%), scores 0.42
+      W('c2c3', 'c3', 150, 0, 150), // 300 games (6%), scores 0.5
+    ]);
+
+    expect(child.learnerMove).toEqual({ san: 'c3', uci: 'c2c3', games: 300 });
+  });
+
+  it('with no qualifying move, the pick falls back to the most-played move', async () => {
+    const { child } = await learnerAfterNd4([
+      W('f3e5', 'Nxe5', 400, 0, 600), // 1000 games (20%), scores 0.4: most played
+      W('f3d4', 'Nxd4', 344, 0, 456), // 800 games (16%), scores 0.43
+      W('c2c3', 'c3', 180, 0, 20), // 200 games (4%), scores 0.9: under the floor
+      W('d2d3', 'd3', 120, 0, 30), // 150 games (3%), scores 0.8: under the floor
+    ]);
+
+    expect(child.learnerMove).toEqual({ san: 'Nxe5', uci: 'f3e5', games: 1000 });
+  });
+
+  it("the share is against the position's total games: exactly 5% qualifies, 4.98% does not", async () => {
+    // The listed moves sum to 2250 of 5000: c3's 250 would be 11% of the listed sum.
+    const at5 = await learnerAfterNd4([W('f3d4', 'Nxd4', 800, 0, 1200), W('c2c3', 'c3', 150, 0, 100)]);
+    expect(at5.child.learnerMove).toEqual({ san: 'c3', uci: 'c2c3', games: 250 });
+
+    const under = await learnerAfterNd4([W('f3d4', 'Nxd4', 800, 0, 1200), W('c2c3', 'c3', 149, 0, 100)]);
+    expect(under.child.learnerMove).toEqual({ san: 'Nxd4', uci: 'f3d4', games: 2000 });
+  });
+
+  it("the engine veto's 2% candidate floor is unchanged: a 3% move can still be vetoed in", async () => {
+    const { child } = await vetoAfterNf6([M('d2d3', 'd3', 4000), M('f3g5', 'Ng5', 300, 0.3)], {
+      d2d3: { cp: 0 },
+      f3g5: { cp: 150 },
+    });
+
+    expect(child.learnerMove).toEqual({ san: 'Ng5', uci: 'f3g5', games: 300 });
   });
 });
 
@@ -1263,13 +1318,18 @@ describe('buildBandTree: engine veto candidates (minCandidateShare)', () => {
     expect(child.learnerMove).toEqual(D3);
   });
 
+  // These two drop minLearnerShare to 0: under the 5% floor a usual pick below minCandidateShare can only be a fallback.
   it('the usual pick is evaluated even below the share (Nc3 at 1.5%), appended LAST after the share-qualified candidates, and kept', async () => {
     const replies = [
       M('d2d3', 'd3', 4000, 0.4),
       M('b1c3', 'Nc3', 150, 0.6), // usual pick, 1.5% < minCandidateShare; 2nd in explorer order
       M('f3g5', 'Ng5', 3000, 0.4),
     ];
-    const { child, ev } = await vetoAfterNf6(replies, { d2d3: { cp: 30 }, f3g5: { cp: 0 }, b1c3: { cp: 0 } });
+    const { child, ev } = await vetoAfterNf6(
+      replies,
+      { d2d3: { cp: 30 }, f3g5: { cp: 0 }, b1c3: { cp: 0 } },
+      { minLearnerShare: 0 },
+    );
 
     expect(ev.calls).toEqual([[fenAt('g8f6', 'd2d3'), fenAt('g8f6', 'f3g5'), fenAt('g8f6', 'b1c3')]]);
     expect(child.learnerMove).toEqual({ san: 'Nc3', uci: 'b1c3', games: 150 });
@@ -1277,9 +1337,14 @@ describe('buildBandTree: engine veto candidates (minCandidateShare)', () => {
 
   it('a below-share usual pick can itself be vetoed', async () => {
     const replies = [M('d2d3', 'd3', 4000, 0.4), M('b1c3', 'Nc3', 150, 0.6), M('f3g5', 'Ng5', 3000, 0.4)];
-    const { child } = await vetoAfterNf6(replies, { d2d3: { cp: 0 }, f3g5: { cp: -40 }, b1c3: { cp: -100 } });
+    const { child, sink } = await vetoAfterNf6(
+      replies,
+      { d2d3: { cp: 0 }, f3g5: { cp: -40 }, b1c3: { cp: -100 } },
+      { minLearnerShare: 0 },
+    );
 
     expect(child.learnerMove).toEqual({ san: 'd3', uci: 'd2d3', games: 4000 });
+    expect(sink.vetoes()).toEqual(['[veto] 1800+ 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6: Nc3 → d3']);
   });
 });
 

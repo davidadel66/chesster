@@ -28,10 +28,11 @@
     "minGames": 300,
     "maxDepth": 6,
     "minLearnerScore": 0.45,
+    "minLearnerShare": 0.05,
     "maxLearnerLoss": 100,
     "minCandidateShare": 0.02
   },
-  "generatedAt": "2026-10-04T00:59:22.512Z",
+  "generatedAt": "2026-10-05T02:40:14.624Z",
   "bands": [
     {
       "bandId": "u1400",

@@ -28,10 +28,11 @@
     "minGames": 300,
     "maxDepth": 6,
     "minLearnerScore": 0.45,
+    "minLearnerShare": 0.05,
     "maxLearnerLoss": 100,
     "minCandidateShare": 0.02
   },
-  "generatedAt": "2026-10-04T03:12:51.835Z",
+  "generatedAt": "2026-10-05T02:40:21.083Z",
   "bands": [
     {
       "bandId": "u1400",
@@ -623,7 +624,7 @@
             "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.f8c5.e1g1",
             "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.g8f6.e1g1",
             "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8g4.d1g4",
-            "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8e6.d1e2"
+            "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8e6.e1g1"
           ]
         },
         "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.f8c5.e1g1": {
@@ -701,12 +702,12 @@
           },
           "children": []
         },
-        "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8e6.d1e2": {
-          "id": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8e6.d1e2",
+        "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8e6.e1g1": {
+          "id": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3.c8e6.e1g1",
           "parentId": "a7a6.b5c6.d7c6.f3e5.d8d4.e5g4.d4e4.g4e3",
           "depth": 5,
           "ply": 15,
-          "fen": "r3kbnr/1pp2ppp/p1p1b3/8/4q3/4N3/PPPPQPPP/RNB1K2R b KQkq - 3 8",
+          "fen": "r3kbnr/1pp2ppp/p1p1b3/8/4q3/4N3/PPPP1PPP/RNBQ1RK1 b kq - 3 8",
           "opponentMove": {
             "san": "Be6",
             "uci": "c8e6",
@@ -714,9 +715,9 @@
             "games": 1609
           },
           "learnerMove": {
-            "san": "Qe2",
-            "uci": "d1e2",
-            "games": 16
+            "san": "O-O",
+            "uci": "e1g1",
+            "games": 918
           },
           "pathShare": 0.0026078172823794724,
           "games": 1609,
@@ -2939,16 +2940,16 @@
             "name": "Ruy Lopez: Closed"
           },
           "children": [
-            "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d5.d2d3",
+            "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d5.e4d5",
             "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d6.h2h3"
           ]
         },
-        "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d5.d2d3": {
-          "id": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d5.d2d3",
+        "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d5.e4d5": {
+          "id": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3.d7d5.e4d5",
           "parentId": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1.b7b5.a4b3.e8g8.c2c3",
           "depth": 6,
           "ply": 17,
-          "fen": "r1bq1rk1/2p1bppp/p1n2n2/1p1pp3/4P3/1BPP1N2/PP3PPP/RNBQR1K1 b - - 0 9",
+          "fen": "r1bq1rk1/2p1bppp/p1n2n2/1p1Pp3/8/1BP2N2/PP1P1PPP/RNBQR1K1 b - - 0 9",
           "opponentMove": {
             "san": "d5",
             "uci": "d7d5",
@@ -2956,9 +2957,9 @@
             "games": 593392
           },
           "learnerMove": {
-            "san": "d3",
-            "uci": "d2d3",
-            "games": 28710
+            "san": "exd5",
+            "uci": "e4d5",
+            "games": 531729
           },
           "pathShare": 0.04470928598675392,
           "games": 593392,
