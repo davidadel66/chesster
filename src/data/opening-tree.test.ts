@@ -18,18 +18,6 @@ const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 const ROOK_CASTLING = ['e1h1', 'e1a1', 'e8h8', 'e8a8'];
 
 /**
- * Mainstream first moves after the trunk, for a side that is to move there (black-side spec "Data scripts and
- * data"). A level whose first move isn't listed means the build must stop and report, never be tuned past.
- */
-const MAINSTREAM_FIRST_MOVES: Partial<Record<OpeningId, string[]>> = {
-  'italian-black': ['Bc5', 'Nf6'],
-  'ruy-lopez-black': ['a6', 'Nf6', 'Bc5', 'd6'],
-  'scotch-black': ['Bc5', 'Nf6', 'Qh4'],
-  'london-black': ['Nf6', 'c5', 'Bf5', 'e6', 'c6', 'Nc6'],
-  'queens-gambit-black': ['e6', 'c6', 'dxc4', 'Nf6'],
-};
-
-/**
  * Drift guard (black-openings spec "Drift guard"): your allowed answers to White's replies at the root, for each Black
  * opening whose trunk ends on your move. An answer outside its list means the build must stop and report, never be
  * tuned past; a sound main-line answer may be added, with the reason given in the commit message.
@@ -207,7 +195,9 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
       expect(root.games).toBeGreaterThanOrEqual(P.minGames);
     });
 
-    it("root's first move: none when the opponent is to move after the trunk; else present, legal and mainstream", () => {
+    // No shipped opening has you to move after its trunk (ADR 0002), so every opening takes the first branch today;
+    // the second keeps a root that carries your first move checked for future "as White" versions of Black's openings.
+    it("root's first move: none when the opponent is to move after the trunk; else present and legal", () => {
       const band = getBand(TREE, bandCfg.id);
       const first = band.nodes.root.learnerMove;
       if (turnAfter(cfg.trunk) !== cfg.learner) {
@@ -225,8 +215,6 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
       expect(move.games).toBeGreaterThan(0);
       expect(move.share).toBeGreaterThan(0);
       expect(move.share).toBeLessThanOrEqual(1);
-      expect(MAINSTREAM_FIRST_MOVES[cfg.id], `${cfg.id} has a mainstream first-move list`).toBeDefined();
-      expect(MAINSTREAM_FIRST_MOVES[cfg.id]).toContain(move.san);
     });
 
     it('only the root lacks a parent or an opponent move', () => {

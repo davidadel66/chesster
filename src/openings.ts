@@ -11,11 +11,6 @@ export type OpeningId =
   | 'scandinavian'
   | 'queens-pawn'
   | 'dutch'
-  | 'italian-black'
-  | 'ruy-lopez-black'
-  | 'scotch-black'
-  | 'london-black'
-  | 'queens-gambit-black'
 /** The colour you play in an opening (CONTEXT.md "Side"). */
 export type Side = 'white' | 'black'
 export interface OpeningConfig {
@@ -123,40 +118,7 @@ export const DUTCH: OpeningConfig = {
   params: BLACK_PARAMS,
 }
 
-// The same five White openings as Black: same name and trunk, side Black. Every trunk ends on White's move, so each
-// level's root carries your first move after it, picked per level (CONTEXT.md "Your move").
-export const ITALIAN_BLACK: OpeningConfig = {
-  ...ITALIAN,
-  id: 'italian-black',
-  learner: 'black',
-  blurb: "Develop as fast as White does, guard f7 and strike back in the center before the bishop's pressure tells.",
-}
-export const RUY_LOPEZ_BLACK: OpeningConfig = {
-  ...RUY_LOPEZ,
-  id: 'ruy-lopez-black',
-  learner: 'black',
-  blurb: "Keep e5 standing against the pin's slow pressure, finish developing and wait for the moment to break free.",
-}
-export const SCOTCH_BLACK: OpeningConfig = {
-  ...SCOTCH,
-  id: 'scotch-black',
-  learner: 'black',
-  blurb: "Use White's early center trade to develop with tempo, hitting the knight on d4 and pressing on e4.",
-}
-export const LONDON_BLACK: OpeningConfig = {
-  ...LONDON,
-  id: 'london-black',
-  learner: 'black',
-  blurb: "Fight White's fixed setup early, before the pawn triangle and the bishop on f4 settle into place.",
-}
-export const QUEENS_GAMBIT_BLACK: OpeningConfig = {
-  ...QUEENS_GAMBIT,
-  id: 'queens-gambit-black',
-  learner: 'black',
-  blurb: 'Hold the center against the c-pawn offer, develop calmly and free your game with a well-timed pawn break.',
-}
-
-/** The catalogue: the White five, then Black's own seven, then the old Black five (removed once the seven are available). */
+/** The catalogue: the White five, then Black's own seven (the answers to 1.e4, then to 1.d4). */
 export const OPENINGS: OpeningConfig[] = [
   ITALIAN,
   RUY_LOPEZ,
@@ -170,11 +132,6 @@ export const OPENINGS: OpeningConfig[] = [
   SCANDINAVIAN,
   QUEENS_PAWN,
   DUTCH,
-  ITALIAN_BLACK,
-  RUY_LOPEZ_BLACK,
-  SCOTCH_BLACK,
-  LONDON_BLACK,
-  QUEENS_GAMBIT_BLACK,
 ]
 
 /** The config with this id, or undefined (own-property lookup only, so `constructor` etc. are unknown). */
@@ -199,11 +156,6 @@ export const AVAILABLE: OpeningId[] = [
   'scandinavian',
   'queens-pawn',
   'dutch',
-  'italian-black',
-  'ruy-lopez-black',
-  'scotch-black',
-  'london-black',
-  'queens-gambit-black',
 ]
 
 export type BandId = 'u1400' | '1400-1800' | '1800plus'

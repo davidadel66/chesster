@@ -597,7 +597,8 @@ test('G11 three.js stays in the gallery chunk: the study and the landing never r
 // ---------------------------------------------------------------------------------------------
 // black-side spec "Gallery" (ticket 07): the White / Black toggle, `#/openings/black`, the Black screens, and
 // the band line (the trunk plus the level's `rootLearnerUci`) on the stage, in its timeline, in both trunk
-// texts and in the reply labels. Ticket 08 (B6–B8, below) turns the stage to Black's side.
+// texts and in the reply labels. Ticket 08 (B6–B8, below) turns the stage to Black's side. Since black-openings
+// 05 the Black list is Black's own seven (ADR 0002), whose trunks end on your move: no level has a first move.
 // ---------------------------------------------------------------------------------------------
 
 /** OPENINGS filtered to Black ids in both AVAILABLE and stats.openings, in OPENINGS order. */
@@ -605,18 +606,15 @@ const BLACK_LIST: OpeningConfig[] = OPENINGS.filter(
   (o) => o.learner === 'black' && AVAILABLE.includes(o.id) && STATS.openings[o.id] !== undefined,
 );
 
+/** Black's own seven, in catalogue order: the answers to 1.e4 (most popular first), then to 1.d4 (ADR 0002). */
+const BLACK_IDS = ['kings-pawn', 'sicilian', 'french', 'caro-kann', 'scandinavian', 'queens-pawn', 'dutch'];
+
 /**
  * A Black level's band line, from its stats: the trunk, plus your first move when the level's root carries one
- * (the old openings "as Black"; Black's own openings end their trunk on your move, so they have none).
+ * (none of Black's own openings do: their trunks end on your move).
  */
 function bandLineOf(o: OpeningConfig, st: OpeningBandStats): string[] {
   return st.rootLearnerUci ? [...o.trunk, st.rootLearnerUci] : [...o.trunk];
-}
-
-/** "At this level you play 3…Bc5": your first move, numbered after the trunk. */
-function firstMoveText(o: OpeningConfig, st: OpeningBandStats): string {
-  if (!st.rootLearnerSan) throw new Error(`${o.id}: Black stats without rootLearnerSan`);
-  return `At this level you play ${moveLabel(o.trunk.length, st.rootLearnerSan)}`;
 }
 
 /** Like `expectedReplies`, numbered after the band line: White's reply, then your answer. */
@@ -635,13 +633,8 @@ async function expectBlackScreen(page: Page, o: OpeningConfig, index: number, ba
   await expect(stageEl(page), tag).toHaveAttribute('data-opening-id', o.id);
   await expect(stageEl(page), tag).toHaveAttribute('data-band', band);
   await expect(page.locator('.g-eco'), tag).toContainText(`${index + 1} / ${BLACK_LIST.length}`);
-  if (st.rootLearnerSan) {
-    await expect(page.getByTestId('gallery-first-move'), `${tag}: first move from that level's stats`).toHaveText(
-      firstMoveText(o, st),
-    );
-  } else {
-    await expect(page.getByTestId('gallery-first-move'), `${tag}: no first move, so no first-move line`).toHaveCount(0);
-  }
+  expect(st.rootLearnerSan, `${tag}: data: no first move in the stats`).toBeUndefined();
+  await expect(page.getByTestId('gallery-first-move'), `${tag}: no first move, so no first-move line`).toHaveCount(0);
   await expect(page.locator('.g-trunk'), `${tag}: the stats' trunk text is the band line`).toHaveText(lineText);
   await expect(page.locator('.g-overlay-trunk'), `${tag}: the overlay's trunk text is the band line`).toHaveText(lineText);
   await expect(page.getByTestId('gallery-reach'), tag).toHaveText(formatPercent(st.reach));
@@ -653,9 +646,11 @@ async function expectBlackScreen(page: Page, o: OpeningConfig, index: number, ba
   await expect(page.getByTestId('gallery-cta'), tag).toHaveText(`Study the ${o.name} as Black →`, { useInnerText: true });
 }
 
-test('B1 side toggle: White / Black after the gallery label, White by default; gallery-side-black goes to #/openings/black and lists the available Black openings, first the King\'s Pawn Game', async ({ page }) => {
-  expect(BLACK_LIST.length, 'at least one AVAILABLE Black opening with stats').toBeGreaterThan(0);
-  expect(BLACK_LIST[0].id, "the first Black screen is the King's Pawn Game (1.e4 answers first, by popularity)").toBe('kings-pawn');
+test('B1 side toggle: White / Black after the gallery label, White by default; gallery-side-black goes to #/openings/black and lists exactly Black\'s own seven in order, none with a gallery-first-move', async ({ page }) => {
+  expect(
+    BLACK_LIST.map((o) => o.id),
+    "the Black list: King's Pawn Game, Sicilian, French, Caro-Kann, Scandinavian, Queen's Pawn Game, Dutch",
+  ).toEqual(BLACK_IDS);
   const gallery = galleryEl(page);
   const white = page.getByTestId('gallery-side-white');
   const black = page.getByTestId('gallery-side-black');
@@ -819,7 +814,7 @@ test('B5 the empty state is per side: no Black openings with stats → gallery-e
 });
 
 test('B5 the empty state is per side: no White openings with stats → gallery-empty on White only', async ({ page }) => {
-  await serveStats(page, { 'italian-black': STATS.openings['italian-black'] });
+  await serveStats(page, { sicilian: STATS.openings.sicilian });
   await page.goto('/#/openings');
   await expect(page.getByTestId('gallery-empty')).toBeVisible();
   await expect(stageEl(page)).toHaveCount(0);
@@ -829,9 +824,8 @@ test('B5 the empty state is per side: no White openings with stats → gallery-e
   await expect.poll(() => hashOf(page)).toBe('#/openings/black');
   await expect(page.getByTestId('gallery-empty')).toHaveCount(0);
   await expect(galleryEl(page)).toHaveAttribute('data-count', '1');
-  await expect(stageEl(page)).toHaveAttribute('data-opening-id', 'italian-black');
-  const italianBlack = OPENINGS.find((o) => o.id === 'italian-black')!;
-  await expect(page.getByTestId('gallery-first-move')).toHaveText(firstMoveText(italianBlack, statsOf('italian-black', DEFAULT_BAND)));
+  await expect(stageEl(page)).toHaveAttribute('data-opening-id', 'sicilian');
+  await expect(page.getByTestId('gallery-first-move')).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------------------------

@@ -8,19 +8,14 @@ import {
   DUTCH,
   FRENCH,
   ITALIAN,
-  ITALIAN_BLACK,
   KINGS_PAWN,
   LONDON,
-  LONDON_BLACK,
   OPENINGS,
   QUEENS_GAMBIT,
-  QUEENS_GAMBIT_BLACK,
   QUEENS_PAWN,
   RUY_LOPEZ,
-  RUY_LOPEZ_BLACK,
   SCANDINAVIAN,
   SCOTCH,
-  SCOTCH_BLACK,
   SICILIAN,
   openingById,
 } from './openings';
@@ -33,8 +28,8 @@ const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 const ROOK_CASTLING = ['e1h1', 'e1a1', 'e8h8', 'e8a8'];
 
 /**
- * The spec §1 table (White), the black-openings spec's catalogue (Black's own seven) and the black-side spec's
- * catalogue (the old Black five): id, export, name, side, standard-UCI trunk and its SAN.
+ * The spec §1 table (White) and the black-openings spec's catalogue (Black's own seven): id, export, name, side,
+ * standard-UCI trunk and its SAN.
  */
 const WHITE = [
   { id: 'italian', cfg: () => ITALIAN, name: 'Italian Game', learner: 'white', trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'], san: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'] },
@@ -54,15 +49,7 @@ const BLACK = [
   { id: 'queens-pawn', cfg: () => QUEENS_PAWN, name: "Queen's Pawn Game", learner: 'black', trunk: ['d2d4', 'd7d5'], san: ['d4', 'd5'], params: BLACK_PARAMS },
   { id: 'dutch', cfg: () => DUTCH, name: 'Dutch Defense', learner: 'black', trunk: ['d2d4', 'f7f5'], san: ['d4', 'f5'], params: BLACK_PARAMS },
 ] as const;
-/** The old Black five (removed once the seven are available): each has its White twin's name and trunk. */
-const OLD_BLACK = [
-  { ...WHITE[0], id: 'italian-black', cfg: () => ITALIAN_BLACK, learner: 'black' },
-  { ...WHITE[1], id: 'ruy-lopez-black', cfg: () => RUY_LOPEZ_BLACK, learner: 'black' },
-  { ...WHITE[2], id: 'scotch-black', cfg: () => SCOTCH_BLACK, learner: 'black' },
-  { ...WHITE[3], id: 'london-black', cfg: () => LONDON_BLACK, learner: 'black' },
-  { ...WHITE[4], id: 'queens-gambit-black', cfg: () => QUEENS_GAMBIT_BLACK, learner: 'black' },
-] as const;
-const EXPECTED = [...WHITE, ...BLACK, ...OLD_BLACK];
+const EXPECTED = [...WHITE, ...BLACK];
 const SIDES: Side[] = ['white', 'black'];
 /** A row's tree-parameter override, if its config has one. */
 const paramsOf = (row: (typeof EXPECTED)[number]): object | undefined => ('params' in row ? row.params : undefined);
@@ -87,12 +74,12 @@ function replay(trunk: readonly string[], ctx: string): { chess: Chess; san: str
 const dataFile = (id: string, kind: 'tree' | 'evals' | 'notes'): URL => new URL(`./data/${id}.${kind}.json`, import.meta.url);
 
 // ---------------------------------------------------------------------------
-// The 17 configs: the White five, then Black's own seven, then the old Black five
+// The 12 configs: the White five, then Black's own seven
 // ---------------------------------------------------------------------------
 
 describe('OPENINGS', () => {
-  it("is the White five, then Black's own seven, then the old Black five, in that order (same objects)", () => {
-    expect(OPENINGS).toHaveLength(17);
+  it("is the White five, then Black's own seven, in that order (same objects)", () => {
+    expect(OPENINGS).toHaveLength(12);
     EXPECTED.forEach(({ cfg }, i) => expect(OPENINGS[i]).toBe(cfg()));
     expect(OPENINGS.map((o) => o.id)).toEqual([
       'italian',
@@ -107,11 +94,6 @@ describe('OPENINGS', () => {
       'scandinavian',
       'queens-pawn',
       'dutch',
-      'italian-black',
-      'ruy-lopez-black',
-      'scotch-black',
-      'london-black',
-      'queens-gambit-black',
     ]);
   });
 
@@ -139,14 +121,6 @@ describe('OPENINGS', () => {
     expect(new Set(trunks).size).toBe(trunks.length);
   });
 
-  it('each old <id>-black opening has the name and trunk of the White opening it mirrors', () => {
-    for (const [i, b] of OLD_BLACK.entries()) {
-      expect(b.cfg().name, b.id).toBe(WHITE[i].cfg().name);
-      expect(b.cfg().trunk, b.id).toEqual(WHITE[i].cfg().trunk);
-      expect(b.id).toBe(`${WHITE[i].id}-black`);
-    }
-  });
-
   it("Black's own seven: the trunk is White's first move and your answer to it, so White is to move at the root", () => {
     for (const b of BLACK) {
       const { colors, chess } = replay(b.cfg().trunk, b.id);
@@ -155,8 +129,8 @@ describe('OPENINGS', () => {
     }
   });
 
-  it('the first five learners are white, the other twelve black', () => {
-    expect(OPENINGS.map((o) => o.learner)).toEqual([...Array(5).fill('white'), ...Array(12).fill('black')]);
+  it('the first five learners are white, the other seven black', () => {
+    expect(OPENINGS.map((o) => o.learner)).toEqual([...Array(5).fill('white'), ...Array(7).fill('black')]);
   });
 });
 
@@ -245,6 +219,13 @@ describe('openingById', () => {
 
   it.each(['', 'nope', 'learn/italian', '#/italian', 'italian ', 'ruy_lopez', 'queens gambit', 'constructor', 'toString', '__proto__'])(
     'openingById(%j) is undefined',
+    (id) => {
+      expect(openingById(id)).toBeUndefined();
+    },
+  );
+
+  it.each(['italian-black', 'ruy-lopez-black', 'scotch-black', 'london-black', 'queens-gambit-black'])(
+    'the removed old Black opening %s is unknown (ADR 0002)',
     (id) => {
       expect(openingById(id)).toBeUndefined();
     },

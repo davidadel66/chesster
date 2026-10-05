@@ -89,7 +89,7 @@ export default function StoryBelowFold() {
         {() => (
           <>
             <div className="story-centre reveal">
-              <SectionText title="Five openings," italic="both sides." after="">
+              <SectionText title="Your openings," italic="both sides." after="">
                 <p className="story-body">Pick your level, from under 1400 to 1800+. The tree adapts to what’s played there.</p>
               </SectionText>
             </div>

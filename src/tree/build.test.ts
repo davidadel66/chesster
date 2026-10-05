@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { buildBandTree, buildOpeningTree } from './build';
-import { ITALIAN, ITALIAN_BLACK, BANDS, SPEEDS, DEFAULT_BAND, TREE_PARAMS, treeParams } from '../openings';
+import { ITALIAN, BANDS, SPEEDS, DEFAULT_BAND, TREE_PARAMS, treeParams } from '../openings';
 import type { BandConfig, TreeParams } from '../openings';
 import type { BandTree, Evaluation, ExplorerClient, ExplorerMove, ExplorerPosition, Opening, PositionEvaluator, TreeNode } from './types';
 
@@ -35,6 +35,17 @@ const CASTLE: Parameters<typeof buildBandTree>[0] = {
   name: 'Castle Test',
   learner: 'white',
   trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'c2c3', 'g8f6', 'd2d3'],
+};
+
+/**
+ * The Italian as Black: you're to move after the trunk, so the root carries your first move. A fixture since no
+ * shipped opening does this any more (ADR 0002); the builder keeps supporting it for "as White" versions.
+ */
+const ITALIAN_BLACK: Parameters<typeof buildBandTree>[0] = {
+  id: 'italian-black',
+  name: 'Italian Game',
+  learner: 'black',
+  trunk: TRUNK,
 };
 
 /** Trunk reaching a position where Black's b2 pawn can capture-promote on a1 or c1. */
