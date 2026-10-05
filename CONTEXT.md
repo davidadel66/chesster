@@ -37,3 +37,32 @@ _Avoid_: variation, game
 **Level**:
 A rating range of Lichess players (under 1400, 1400–1800, 1800+) whose games shape the tree's moves and percentages.
 _Avoid_: band (code name only), rating band
+
+## Progress
+
+**Progress**:
+What the app remembers about your moves, kept in your browser only.
+_Avoid_: profile, account, save
+
+**Review**:
+One recall of one of your moves in Practice, either clean or a slip. Only Practice counts; looking at a move in Explore is not a review.
+
+**Slip**:
+A review that wasn't clean: a wrong attempt, a hint, or showing the move.
+_Avoid_: mistake, error (those describe moves on the board)
+
+**New / Learning / Known**:
+The three states of one of your moves. New: never reviewed. Learning: seen, or slipped on recently, so it comes back soon. Known: recalled cleanly on three spaced reviews; a slip sends it back to Learning.
+
+**Due**:
+One of your moves whose next review has come.
+
+**Mastery**:
+The share of an opening's moves for you, at one level and side, that are Known.
+_Avoid_: completion, score
+
+**Daily goal**:
+How many reviews you aim to do each day.
+
+**Streak**:
+The number of days in a row you met your daily goal.
