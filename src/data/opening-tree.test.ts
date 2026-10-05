@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
-import { AVAILABLE, BANDS, OPENINGS, SPEEDS, TREE_PARAMS } from '../openings';
+import { AVAILABLE, BANDS, OPENINGS, SPEEDS, treeParams } from '../openings';
 import type { BandConfig, OpeningConfig, OpeningId } from '../openings';
 import { bandLine, lineMoves } from '../tree/format';
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types';
@@ -11,7 +11,6 @@ import type { BandTree, OpeningTree, TreeNode } from '../tree/types';
 // exists (multi-opening spec §5; generalized from the Italian-only opening-tree spec §5.1 test).
 // Per-opening expectations come from the config: trunkSan is derived by replaying config.trunk.
 
-const P = TREE_PARAMS;
 const EPS = 1e-9;
 
 const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
@@ -139,8 +138,8 @@ describe.each(PRESENT)('$id.tree.json — top level', (cfg) => {
     expect(TREE.trunkSan).toEqual(sanOf(cfg.trunk));
   });
 
-  it('params equal TREE_PARAMS and speeds equal SPEEDS', () => {
-    expect(TREE.params).toEqual(TREE_PARAMS);
+  it("params equal the opening's merged parameters (shared plus its override) and speeds equal SPEEDS", () => {
+    expect(TREE.params).toEqual(treeParams(cfg));
     expect(TREE.speeds).toEqual(SPEEDS);
   });
 
@@ -163,6 +162,7 @@ describe.each(PRESENT)('$id.tree.json — top level', (cfg) => {
 
 describe.each(PRESENT)('$id.tree.json', (cfg) => {
   const TREE = loadTree(cfg.id);
+  const P = treeParams(cfg); // the cutoffs this opening's tree was built with
 
   describe.each(BANDS)('band $id', (bandCfg) => {
     it('has 15–150 nodes, each keyed by its own id', () => {

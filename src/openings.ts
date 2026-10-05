@@ -17,6 +17,7 @@ export interface OpeningConfig {
   learner: Side
   trunk: string[] // standard UCI from the initial position; legal, and it must branch (if you're to move after it, the root carries your first move)
   blurb: string // one plain sentence (≤ 120 chars) for the gallery
+  params?: Partial<TreeParams> // overrides of the shared TREE_PARAMS for this opening's tree; read them via treeParams()
 }
 export const ITALIAN: OpeningConfig = {
   id: 'italian',
@@ -158,4 +159,9 @@ export const TREE_PARAMS: TreeParams = {
   minLearnerShare: 0.05,
   maxLearnerLoss: 100,
   minCandidateShare: 0.02,
+}
+
+/** The parameters an opening's tree is built with: the shared TREE_PARAMS plus the opening's own overrides. */
+export function treeParams(opening: Pick<OpeningConfig, 'params'>): TreeParams {
+  return { ...TREE_PARAMS, ...opening.params }
 }

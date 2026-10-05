@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { BANDS, OPENINGS, SPEEDS, TREE_PARAMS } from '../src/openings'
+import { BANDS, OPENINGS, SPEEDS, treeParams } from '../src/openings'
 import { positionKey } from '../src/tree/annotations'
 import { buildOpeningTree } from '../src/tree/build'
 import type { Evaluation, PositionEvaluator } from '../src/tree/types'
@@ -90,7 +90,7 @@ const evaluator: PositionEvaluator = {
 
 for (const opening of openings) {
   console.log(`=== ${opening.name} ===`)
-  const tree = await buildOpeningTree(opening, BANDS, client, TREE_PARAMS, SPEEDS, console.log, evaluator)
+  const tree = await buildOpeningTree(opening, BANDS, client, treeParams(opening), SPEEDS, console.log, evaluator)
   mkdirSync(OUT_DIR, { recursive: true })
   writeFileSync(dataPath(opening.id, 'tree'), JSON.stringify(tree, null, 2) + '\n')
 }

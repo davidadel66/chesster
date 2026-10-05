@@ -6,11 +6,11 @@
 
 **Status:** ready-for-agent
 
-- [ ] **Config:** an opening config can carry a partial tree-parameter override. A helper returns an opening's merged parameters (shared parameters plus its override).
-- [ ] **Build:** the tree build uses the merged parameters per opening. Rebuilding any White opening by id from cache changes only `generatedAt` (restore the file afterwards).
-- [ ] **Builder unit tests (fake explorer):**
+- [x] **Config:** an opening config can carry a partial tree-parameter override. A helper returns an opening's merged parameters (shared parameters plus its override).
+- [x] **Build:** the tree build uses the merged parameters per opening. Rebuilding any White opening by id from cache changes only `generatedAt` (restore the file afterwards).
+- [x] **Builder unit tests (fake explorer):**
   - a path at 3% share expands with a 2% cutoff and stops at 5%;
   - the override changes only what it names;
   - the tree records the parameters it was built with.
-- [ ] **Data tests:** they compare each tree's `params` with its opening's merged parameters, not the shared ones.
-- [ ] **Gates:** `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.
+- [x] **Data tests:** they compare each tree's `params` with its opening's merged parameters, not the shared ones.
+- [x] **Gates:** `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.

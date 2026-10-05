@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { buildBandTree, buildOpeningTree } from './build';
-import { ITALIAN, ITALIAN_BLACK, BANDS, SPEEDS, DEFAULT_BAND, TREE_PARAMS } from '../openings';
+import { ITALIAN, ITALIAN_BLACK, BANDS, SPEEDS, DEFAULT_BAND, TREE_PARAMS, treeParams } from '../openings';
 import type { BandConfig, TreeParams } from '../openings';
 import type { BandTree, Evaluation, ExplorerClient, ExplorerMove, ExplorerPosition, Opening, PositionEvaluator, TreeNode } from './types';
 
@@ -1079,6 +1079,65 @@ describe('buildOpeningTree', () => {
     expect(tree.speeds).toEqual(['rapid']);
     expect(tree.bands).toHaveLength(1);
     expect(tree.bands[0].nodes.root.ply).toBe(9);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Per-opening tree parameters (black-openings spec "Per-opening tree parameters")
+// ---------------------------------------------------------------------------
+
+describe('buildOpeningTree: per-opening tree parameters', () => {
+  /** The Italian with a 2% rarity cutoff, as Black's own openings will set it. */
+  const DEEP = { ...ITALIAN, params: { minPathShare: 0.02 } };
+
+  /** 3…Nf6 (30%) 4.d3 h6 (10%) 5.c3 reaches a 3% path; after it, 5…Bc5 is a thin leaf. */
+  function threePercentPath() {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('f8c5', 'Bc5', 700), M('g8f6', 'Nf6', 300)]));
+    fx.add(['f8c5'], P(100, []));
+    fx.add(['g8f6'], P(300, [M('d2d3', 'd3', 300)]));
+    fx.add(['g8f6', 'd2d3'], P(1000, [M('f8e7', 'Be7', 900), M('h7h6', 'h6', 100)]));
+    fx.add(['g8f6', 'd2d3', 'f8e7'], P(100, []));
+    fx.add(['g8f6', 'd2d3', 'h7h6'], P(300, [M('c2c3', 'c3', 300)]));
+    fx.add(['g8f6', 'd2d3', 'h7h6', 'c2c3'], P(1000, [M('f8c5', 'Bc5', 1000)]));
+    fx.add(['g8f6', 'd2d3', 'h7h6', 'c2c3', 'f8c5'], P(100, []));
+    return fx.map;
+  }
+
+  it('a path at 3% share expands with a 2% cutoff and stops at the shared 5%', async () => {
+    const deep = await buildOpeningTree(DEEP, [BAND], fakeClient(threePercentPath()).client, treeParams(DEEP), ['rapid']);
+    const shallow = await buildOpeningTree(ITALIAN, [BAND], fakeClient(threePercentPath()).client, treeParams(ITALIAN), ['rapid']);
+
+    const at2 = node(deep.bands[0], 'g8f6.d2d3.h7h6.c2c3');
+    expect(at2.pathShare).toBeCloseTo(0.03, 12);
+    expect(at2.children).toEqual(['g8f6.d2d3.h7h6.c2c3.f8c5']);
+
+    const at5 = node(shallow.bands[0], 'g8f6.d2d3.h7h6.c2c3');
+    expect(at5.pathShare).toBeCloseTo(0.03, 12);
+    expect(at5.children).toEqual([]);
+  });
+
+  it('the override changes only what it names, and never the shared parameters', () => {
+    expect(treeParams(DEEP)).toEqual({ ...BASE, minPathShare: 0.02 });
+    expect(treeParams({ params: { maxDepth: 3 } })).toEqual({ ...BASE, maxDepth: 3 });
+    expect(treeParams(ITALIAN)).toEqual(BASE);
+    expect(TREE_PARAMS).toEqual(BASE);
+  });
+
+  it('the tree records the parameters it was built with', async () => {
+    const tree = await buildOpeningTree(DEEP, [BAND], fakeClient(threePercentPath()).client, treeParams(DEEP), ['rapid']);
+
+    expect(tree.params).toEqual({
+      minShare: 0.05,
+      maxChildren: 5,
+      minPathShare: 0.02,
+      minGames: 300,
+      maxDepth: 6,
+      minLearnerScore: 0.45,
+      minLearnerShare: 0.05,
+      maxLearnerLoss: 100,
+      minCandidateShare: 0.02,
+    });
   });
 });
 
