@@ -156,6 +156,10 @@ export default function App() {
         </nav>
         <div className="header-centre">
           <h1>{config.name}</h1>
+          <span className="side-chip" data-testid="side-chip">
+            <span className="side-swatch" data-side={config.learner} aria-hidden="true" />
+            as {config.learner === 'white' ? 'White' : 'Black'}
+          </span>
           <BandMenu bands={tree.bands} active={bandId} onChange={changeBand} />
         </div>
         <div className="header-end">

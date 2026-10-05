@@ -94,6 +94,9 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
   const view = lineView(moves, cursor, evals, notes)
   // The note card names the opening reached at the cursor, and badges the most-played reply.
   const atCursor = nodeAtPly(tree, band, nodeId, cursor)
+  // The board faces your side: the opponent's material row on top, yours at the bottom.
+  const you = config.learner
+  const opponent = you === 'white' ? 'black' : 'white'
 
   return (
     <>
@@ -101,6 +104,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
         <StudyBoard
           fen={view.fen}
           evaluation={view.evaluation}
+          orientation={you}
           options={{
             id: 'explore',
             allowDragging: false,
@@ -119,7 +123,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
       </section>
 
       <aside className="moves-panel">
-        <MaterialRow fen={view.fen} side="black" />
+        <MaterialRow fen={view.fen} side={opponent} />
 
         <div className="opening-block">
           <h2 data-testid="panel-opening" className="panel-opening">
@@ -203,7 +207,7 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
           />
         </ol>
 
-        <MaterialRow fen={view.fen} side="white" />
+        <MaterialRow fen={view.fen} side={you} />
       </aside>
     </>
   )

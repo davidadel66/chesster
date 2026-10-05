@@ -17,7 +17,7 @@ const squaresOf = (uci: string) => [uci.slice(0, 2), uci.slice(2, 4)] as const
 export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
   const { treeNode: n, expanded } = data
   const { onToggle } = useContext(TreeActionsContext)
-  const { tree } = useOpeningData()
+  const { config, tree } = useOpeningData()
   const { opponentMove } = n
   const score = useMemo(() => materialDiff(n.fen).score, [n.fen])
   const { move, aside, reply, lastUci } = nodeCard(tree, n)
@@ -33,7 +33,7 @@ export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
     >
       {opponentMove && <Handle type="target" position={Position.Top} />}
       <div className="mini-board-wrap">
-        <MiniBoard fen={n.fen} size={BOARD_SIZE} lastMove={lastMove} />
+        <MiniBoard fen={n.fen} size={BOARD_SIZE} lastMove={lastMove} orientation={config.learner} />
         {score !== 0 && (
           <span className="material-chip" data-testid="node-material" data-side={score > 0 ? 'white' : 'black'}>
             +{Math.abs(score)}

@@ -6,7 +6,7 @@ import type { BandId, OpeningConfig, OpeningId } from '../src/openings';
 import type { OpeningBandStats, OpeningsStatsFile } from '../src/tree/stats';
 import type { BandTree, OpeningTree, TreeNode } from '../src/tree/types';
 import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } from '../src/drill';
-import { formatLine, formatPercent, lineMoves, moveLabel, sanLine } from '../src/tree/format';
+import { bandLine, formatLine, formatPercent, lineMoves, moveLabel, sanLine } from '../src/tree/format';
 import { DEFAULT_POSITION } from 'chess.js';
 import type { EvalTable, Evaluation, NoteTable } from '../src/tree/types';
 import { Chess } from 'chess.js';
@@ -142,11 +142,11 @@ async function switchBand(page: Page, id: BandId): Promise<void> {
 // parent's children[0]. Cursor −1 keeps "Starting position".
 // ---------------------------------------------------------------------------------------------
 
-/** The node reached at line index `i` of `id`'s line: root on trunk plies, else the path node whose opponent or learner move is move `i`. */
+/** The node reached at line index `i` of `id`'s line: root on band-line plies (the trunk, plus your first move when the root carries one), else the path node whose opponent or learner move is move `i`. */
 function nodeAtPly(tree: OpeningTree, band: BandTree, id: string, i: number): TreeNode {
   const path: TreeNode[] = [];
   for (let n = band.nodes[id]; n.parentId !== null; n = band.nodes[n.parentId]) path.unshift(n);
-  let ply = tree.trunk.length;
+  let ply = bandLine(tree, band).length;
   if (i < ply) return band.nodes.root;
   for (const n of path) {
     ply += (n.opponentMove ? 1 : 0) + (n.learnerMove ? 1 : 0);
@@ -3038,7 +3038,7 @@ test('25 practice another opening: the seed-42 London line played by clicks comp
   await expect(practicePanel(page)).toContainText(doneSub(L, 0));
 });
 
-// black-side ticket 03: the Italian Game as Black, end to end in Explore (the board isn't flipped yet: ticket 04).
+// black-side ticket 03: the Italian Game as Black, end to end in Explore (ticket 04 faces it from Black's side, below).
 test("black-side smoke: #/learn/italian-black shows the Italian Game, a tree whose root card carries the default level's first move, and clicking a reply card plays its line", async ({ page }) => {
   const tree = readTreeJson('italian-black');
   expect(tree.learner, 'data: italian-black is a Black tree').toBe('black');
@@ -3091,6 +3091,161 @@ test("black-side smoke: #/learn/italian-black shows the Italian Game, a tree who
       `${p!.color}${p!.type.toUpperCase()}`,
     );
   }
+});
+
+// ---------------------------------------------------------------------------------------------
+// black-side ticket 04 (spec "Study UI"): Explore faces your side — the board and its coordinates, the tree's
+// mini boards, the eval bar (number still White's view) and the material rows — and the header says which side.
+// ---------------------------------------------------------------------------------------------
+
+/** Board coordinates of a square as seen from `side`: column 0 = left, row 0 = top. */
+function screenCell(square: string, side: 'white' | 'black'): { col: number; row: number } {
+  const file = square.charCodeAt(0) - 'a'.charCodeAt(0);
+  const rank = Number(square[1]);
+  return side === 'white' ? { col: file, row: 8 - rank } : { col: 7 - file, row: rank - 1 };
+}
+
+/** `square`'s box on the big board sits in cell `cell` of the board's 8×8 grid (±2px). */
+async function expectSquareAt(page: Page, square: string, cell: { col: number; row: number }): Promise<void> {
+  const board = await boxOf(page, '.board-wrapper');
+  const sq = await boxOf(page, `[data-square="${square}"]`);
+  const size = board.width / 8;
+  softly(Math.abs(sq.x - (board.x + cell.col * size)), `${square} left: ${sq.x}, want column ${cell.col} of the board`).toBeLessThanOrEqual(2);
+  softly(Math.abs(sq.y - (board.y + cell.row * size)), `${square} top: ${sq.y}, want row ${cell.row} of the board`).toBeLessThanOrEqual(2);
+}
+
+// e2e is typechecked without the DOM lib: the page-side mini-board probe sees the DOM through this shape.
+interface MiniBoardProbeEl {
+  children: ArrayLike<{ hasAttribute(name: string): boolean }>;
+}
+
+/** Grid indices (row × 8 + column, reading order) of the tinted last-move cells on `id`'s card mini board. */
+const tintedCells = (page: Page, id: string): Promise<number[]> =>
+  treeNode(page, id)
+    .locator('.mini-board')
+    .evaluate((el) =>
+      Array.from((el as unknown as MiniBoardProbeEl).children).flatMap((c, i) => (c.hasAttribute('data-last-move') ? [i] : [])),
+    );
+
+/** Where `uci`'s from and to squares sit on a mini board facing `side`, as sorted grid indices. */
+function cellsOf(uci: string, side: 'white' | 'black'): number[] {
+  return [uci.slice(0, 2), uci.slice(2, 4)]
+    .map((sq) => {
+      const { col, row } = screenCell(sq, side);
+      return row * 8 + col;
+    })
+    .sort((a, b) => a - b);
+}
+
+/** `side-chip` reads `as {Side}`, outside the h1 (whose text stays the opening name) and right beside it in the header. */
+async function expectSideChip(page: Page, name: string, side: 'White' | 'Black'): Promise<void> {
+  const chip = page.getByTestId('side-chip');
+  await expect(chip).toHaveText(`as ${side}`);
+  await expect(studyH1(page)).toHaveText(name);
+  await expect(studyH1(page).getByTestId('side-chip'), 'side-chip is outside the h1').toHaveCount(0);
+  await expect(page.locator('.app-header').getByTestId('side-chip')).toHaveCount(1);
+  const h1 = await boxOf(page, '.app-header h1');
+  const box = await boxOf(page, '[data-testid="side-chip"]');
+  softly(box.x, 'side-chip starts right of the h1').toBeGreaterThanOrEqual(h1.x + h1.width - 0.5);
+  softly(box.x - (h1.x + h1.width), 'side-chip sits right beside the h1 (≤ 16px gap)').toBeLessThanOrEqual(16);
+  softly(Math.abs(box.y + box.height / 2 - (h1.y + h1.height / 2)), 'side-chip is vertically centred on the h1').toBeLessThanOrEqual(4);
+}
+
+test("black-side study: #/learn/italian-black faces Black — h1 at the board's top-left with flipped coordinates, flipped mini boards, the eval bar filling Black's share from the bottom (number in White's view), White's material row on top, 'as Black', root card 3.Bc4 · Start → your first move", async ({ page }) => {
+  const tree = readTreeJson('italian-black');
+  expect(tree.learner, 'data: italian-black is a Black tree').toBe('black');
+  const band = defaultBandOf(tree);
+  const root = band.nodes.root;
+  const first = root.learnerMove;
+  if (!first) throw new Error(`data: italian-black ${band.bandId} root has no first move`);
+  const { formatEval, positionKey, whiteShare } = await annotations();
+  const rootEv = readDataJson<EvalTable>('italian-black.evals.json').evals[positionKey(root.fen)];
+  if (rootEv === undefined) throw new Error(`data: italian-black.evals.json has no eval for the ${band.bandId} root`);
+  const share = whiteShare(rootEv);
+
+  await page.goto('/#/learn/italian-black');
+  await expect(page.getByTestId('not-found')).toHaveCount(0);
+  await expectSideChip(page, 'Italian Game', 'Black');
+
+  // The big board: h1 at the top-left, a8 at the bottom-right (Black at the bottom).
+  await expectSquareAt(page, 'h1', { col: 0, row: 0 });
+  await expectSquareAt(page, 'a1', { col: 7, row: 0 });
+  await expectSquareAt(page, 'h8', { col: 0, row: 7 });
+  await expectSquareAt(page, 'a8', { col: 7, row: 7 });
+  // Coordinates follow it: files h…a along the bottom row, ranks 1…8 down the left column.
+  await expect(page.locator('[data-square="h8"]'), 'bottom-left square carries both coordinates').toHaveText('h8');
+  await expect(page.locator('[data-square="a8"]')).toHaveText('a');
+  await expect(page.locator('[data-square="h1"]')).toHaveText('1');
+  await expect(page.locator('[data-square="a1"]')).toHaveText('');
+  // At load the board shows the root position: your first move on its square.
+  const to = first.uci.slice(2, 4) as Square;
+  const piece = new Chess(root.fen).get(to);
+  await expect(page.locator(`[data-square="${to}"] [data-piece]`)).toHaveAttribute('data-piece', `b${piece!.type.toUpperCase()}`);
+
+  // Eval bar: flipped, but aria-valuenow is White's share and the number White's view.
+  const bar = evalBar(page);
+  await expect(bar).toHaveAttribute('data-orientation', 'black');
+  await expect(bar).toHaveAttribute('aria-valuenow', String(Math.round(share * 100)));
+  await expect(bar).toHaveAttribute('data-eval', formatEval(rootEv));
+  await expect(page.getByTestId('eval-text')).toHaveText(formatEval(rootEv));
+  // After the 200ms height transition: White's fill hangs from the top, so Black's share fills from the bottom.
+  await page.waitForTimeout(300);
+  const barBox = await boxOf(page, '[data-testid="eval-bar"]');
+  const white = await bar.locator('.eval-bar-white').boundingBox();
+  expect(white, '.eval-bar-white has a bounding box').not.toBeNull();
+  expect(Math.abs(white!.height - share * barBox.height), `white fill ${white!.height}px vs ${share * barBox.height}px`).toBeLessThanOrEqual(3);
+  expect(Math.abs(white!.y - barBox.y), "White's fill is anchored at the bar top").toBeLessThanOrEqual(2);
+  const blackPart = barBox.y + barBox.height - (white!.y + white!.height);
+  expect(Math.abs(blackPart - (1 - share) * barBox.height), `Black's part at the bottom: ${blackPart}px`).toBeLessThanOrEqual(3);
+  // The number sits at the leading side's end: White's end is the top here.
+  const text = await boxOf(page, '[data-testid="eval-text"]');
+  const textInTopHalf = text.y + text.height / 2 < barBox.y + barBox.height / 2;
+  expect(textInTopHalf, `eval-text at ${share >= 0.5 ? "White's (top)" : "Black's (bottom)"} end`).toBe(share >= 0.5);
+
+  // Material: White's row (the opponent) at the top of the moves panel, Black's (yours) at the bottom.
+  const panel = await boxOf(page, '.moves-panel');
+  const whiteRow = await boxOf(page, '[data-testid="material-white"]');
+  const blackRow = await boxOf(page, '[data-testid="material-black"]');
+  softly(whiteRow.y - panel.y, 'material-white sits at the .moves-panel top').toBeLessThanOrEqual(PANEL_EDGE);
+  softly(panel.y + panel.height - (blackRow.y + blackRow.height), 'material-black sits at the .moves-panel bottom').toBeLessThanOrEqual(PANEL_EDGE);
+  softly(whiteRow.y + whiteRow.height, 'material-white is above material-black').toBeLessThanOrEqual(blackRow.y + 0.5);
+  await expect(page.getByTestId('material-white')).toContainText('White');
+  await expect(page.getByTestId('material-black')).toContainText('Black');
+
+  // Root card: White's last trunk move, Start, then your first move, which is the highlighted last move…
+  const last = tree.trunk.length - 1;
+  const card = treeNode(page, 'root');
+  await expect(card.locator('.position-node-move')).toHaveText(moveLabel(last, tree.trunkSan[last]));
+  await expect(card.locator('.position-node-move')).toHaveText('3.Bc4');
+  await expect(card.locator('.position-node-share')).toHaveText('Start');
+  await expect(card.locator('.position-node-reply')).toHaveText(`→ ${moveLabel(tree.trunk.length, first.san)}`);
+  // …drawn on a mini board facing Black, as is every reply card's.
+  await expect.poll(() => tintedCells(page, 'root'), { message: 'root mini board: your first move, seen from Black' }).toEqual(cellsOf(first.uci, 'black'));
+  for (const id of root.children) {
+    const n = band.nodes[id];
+    const lastUci = (n.learnerMove ?? n.opponentMove)!.uci;
+    await expect.poll(() => tintedCells(page, id), { message: `${id} mini board, seen from Black` }).toEqual(cellsOf(lastUci, 'black'));
+  }
+});
+
+test("white side chip: #/learn/italian reads 'as White' beside the h1 (outside it); the board, coordinates, eval bar, material rows and mini boards still face White", async ({ page }) => {
+  await page.goto('/#/learn/italian');
+  await expectSideChip(page, 'Italian Game', 'White');
+
+  await expectSquareAt(page, 'a8', { col: 0, row: 0 });
+  await expectSquareAt(page, 'h1', { col: 7, row: 7 });
+  await expect(page.locator('[data-square="a1"]'), 'bottom-left square carries both coordinates').toHaveText('a1');
+  await expect(evalBar(page)).toHaveAttribute('data-orientation', 'white');
+  await expectMaterialInPanel(page, 'White study');
+  const lastTrunk = TREE.trunk[TREE.trunk.length - 1];
+  await expect.poll(() => tintedCells(page, 'root'), { message: 'root mini board: 3.Bc4, seen from White' }).toEqual(cellsOf(lastTrunk, 'white'));
+  await expect(treeNode(page, 'root').locator('.position-node-move')).toHaveText('3.Bc4');
+  await expect(treeNode(page, 'root').locator('.position-node-share')).toHaveText('Start');
+  await expect(treeNode(page, 'root').locator('.position-node-reply')).toHaveText('');
+
+  // Practice keeps the header chip.
+  await page.getByTestId('mode-practice').click();
+  await expect(page.getByTestId('side-chip')).toHaveText('as White');
 });
 
 // Review fix: a failed opening load shows a retryable error instead of a blank app.

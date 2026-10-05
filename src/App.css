@@ -395,6 +395,12 @@ button:disabled {
   transition: height 200ms var(--ease-out);
 }
 
+/* Flipped board (you play Black): White's fill hangs from the top, so Black's share fills from the bottom. */
+.eval-bar[data-orientation='black'] .eval-bar-white {
+  top: 0;
+  bottom: auto;
+}
+
 .eval-text {
   position: absolute;
   left: 0;
@@ -406,13 +412,20 @@ button:disabled {
   white-space: nowrap;
 }
 
+/* The number sits at the leading side's end of the bar, inked for the fill under it. */
 .eval-text-bottom {
   bottom: 4px;
-  color: var(--eval-black);
 }
 
 .eval-text-top {
   top: 4px;
+}
+
+.eval-text-on-white {
+  color: var(--eval-black);
+}
+
+.eval-text-on-black {
   color: var(--eval-white);
 }
 
@@ -493,6 +506,21 @@ button:disabled {
   background: var(--surface);
   color: var(--text);
   box-shadow: var(--shadow-segment);
+}
+
+/* ---- Side chip (study header): "as White" / "as Black", read-only beside the opening name ---- */
+
+.side-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 /* ---- Band chip and menu (study header) ---- */
@@ -839,11 +867,12 @@ button:disabled {
   padding: 0 18px;
 }
 
-.moves-panel .material-row[data-testid='material-black'] {
+/* The opponent's row on top, yours at the bottom (the board faces your side). */
+.moves-panel > .material-row:first-child {
   border-bottom: 1px solid var(--border);
 }
 
-.moves-panel .material-row[data-testid='material-white'] {
+.moves-panel > .material-row:last-child {
   margin-top: auto;
   border-top: 1px solid var(--border);
 }
