@@ -6,13 +6,13 @@ Teaches chess openings as a branching tree of the moves real Lichess players mak
 
 **Opening**:
 A named sequence of moves from the start position (its trunk), independent of which side you play. The Italian Game is one opening whether you study it as White or as Black.
-_Avoid_: course, defence (as a name for "an opening as Black")
+_Avoid_: course. "Defense" (US spelling, as Lichess uses) appears only inside opening names such as the Sicilian Defense.
 
 **Trunk**:
 The fixed moves that define an opening, after which the tree starts branching.
 
 **Side**:
-The colour you play in an opening. What you study is always "{Opening} as {Side}", e.g. the Italian Game as Black.
+The colour you play in an opening. What you study is always "{Opening} as {Side}", e.g. the Sicilian Defense as Black. As Black you choose your opening on move 1 (your answer to 1.e4 or 1.d4); the openings White chooses later, like the Italian Game, are branches inside it.
 _Avoid_: colour, learner colour
 
 **You**:

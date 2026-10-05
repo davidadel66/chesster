@@ -1,0 +1,3 @@
+# As Black you choose your opening on move 1
+
+The Black menu lists only answers to 1.e4 and 1.d4 (1…e5, the Sicilian, French, Caro-Kann and Scandinavian; 1…d5 and the Dutch). It does not list White's openings "as Black" (the Italian, Ruy Lopez, Scotch, London and Queen's Gambit as Black shipped first and were removed): a Black player can't choose to face the Italian, so offering it as a menu entry confused even us. Those openings now appear as branches inside 1…e5 and 1…d5, which costs depth (each is only a slice of 1…e5's games, so lines end earlier) in exchange for a menu that means one thing. The code still supports a first move at the root, which "as White" versions of Black's openings will need.
