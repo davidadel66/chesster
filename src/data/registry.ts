@@ -39,6 +39,26 @@ function importFiles(id: OpeningId): Promise<JsonModules> {
         import('./sicilian.evals.json'),
         import('./sicilian.notes.json'),
       ])
+    case 'french':
+      return Promise.all([import('./french.tree.json'), import('./french.evals.json'), import('./french.notes.json')])
+    case 'caro-kann':
+      return Promise.all([
+        import('./caro-kann.tree.json'),
+        import('./caro-kann.evals.json'),
+        import('./caro-kann.notes.json'),
+      ])
+    case 'scandinavian':
+      return Promise.all([
+        import('./scandinavian.tree.json'),
+        import('./scandinavian.evals.json'),
+        import('./scandinavian.notes.json'),
+      ])
+    case 'dutch':
+      return Promise.all([
+        import('./dutch.tree.json'),
+        import('./dutch.evals.json'),
+        import('./dutch.notes.json'),
+      ])
     case 'italian-black':
       return Promise.all([
         import('./italian-black.tree.json'),
