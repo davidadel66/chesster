@@ -605,10 +605,12 @@ const BLACK_LIST: OpeningConfig[] = OPENINGS.filter(
   (o) => o.learner === 'black' && AVAILABLE.includes(o.id) && STATS.openings[o.id] !== undefined,
 );
 
-/** A Black level's band line, from its stats: the trunk plus your first move. */
+/**
+ * A Black level's band line, from its stats: the trunk, plus your first move when the level's root carries one
+ * (the old openings "as Black"; Black's own openings end their trunk on your move, so they have none).
+ */
 function bandLineOf(o: OpeningConfig, st: OpeningBandStats): string[] {
-  if (!st.rootLearnerUci) throw new Error(`${o.id}: Black stats without rootLearnerUci`);
-  return [...o.trunk, st.rootLearnerUci];
+  return st.rootLearnerUci ? [...o.trunk, st.rootLearnerUci] : [...o.trunk];
 }
 
 /** "At this level you play 3…Bc5": your first move, numbered after the trunk. */
@@ -633,9 +635,13 @@ async function expectBlackScreen(page: Page, o: OpeningConfig, index: number, ba
   await expect(stageEl(page), tag).toHaveAttribute('data-opening-id', o.id);
   await expect(stageEl(page), tag).toHaveAttribute('data-band', band);
   await expect(page.locator('.g-eco'), tag).toContainText(`${index + 1} / ${BLACK_LIST.length}`);
-  await expect(page.getByTestId('gallery-first-move'), `${tag}: first move from that level's stats`).toHaveText(
-    firstMoveText(o, st),
-  );
+  if (st.rootLearnerSan) {
+    await expect(page.getByTestId('gallery-first-move'), `${tag}: first move from that level's stats`).toHaveText(
+      firstMoveText(o, st),
+    );
+  } else {
+    await expect(page.getByTestId('gallery-first-move'), `${tag}: no first move, so no first-move line`).toHaveCount(0);
+  }
   await expect(page.locator('.g-trunk'), `${tag}: the stats' trunk text is the band line`).toHaveText(lineText);
   await expect(page.locator('.g-overlay-trunk'), `${tag}: the overlay's trunk text is the band line`).toHaveText(lineText);
   await expect(page.getByTestId('gallery-reach'), tag).toHaveText(formatPercent(st.reach));
@@ -647,9 +653,9 @@ async function expectBlackScreen(page: Page, o: OpeningConfig, index: number, ba
   await expect(page.getByTestId('gallery-cta'), tag).toHaveText(`Study the ${o.name} as Black →`, { useInnerText: true });
 }
 
-test('B1 side toggle: White / Black after the gallery label, White by default; gallery-side-black goes to #/openings/black and lists the available Black openings, first the Italian Game', async ({ page }) => {
+test('B1 side toggle: White / Black after the gallery label, White by default; gallery-side-black goes to #/openings/black and lists the available Black openings, first the Sicilian Defense', async ({ page }) => {
   expect(BLACK_LIST.length, 'at least one AVAILABLE Black opening with stats').toBeGreaterThan(0);
-  expect(BLACK_LIST[0].id, 'the first Black screen is the Italian').toBe('italian-black');
+  expect(BLACK_LIST[0].id, 'the first Black screen is the Sicilian').toBe('sicilian');
   const gallery = galleryEl(page);
   const white = page.getByTestId('gallery-side-white');
   const black = page.getByTestId('gallery-side-black');
@@ -683,12 +689,13 @@ test('B1 side toggle: White / Black after the gallery label, White by default; g
   await expect(page.getByTestId('gallery-next'), 'the last Black screen').toBeDisabled();
 });
 
-test('B2 Black stage: it plays the band line (data-played up to trunk + 1) on the stageTimeline marks, then the replies of that level\'s Black stats', async ({ page }) => {
+test('B2 Black stage: it plays the band line (the Sicilian: the trunk, ending on your c5) on the stageTimeline marks, then the replies of that level\'s Black stats', async ({ page }) => {
   const { stageTimeline } = await stageTimelineModule();
   const o = BLACK_LIST[0];
   const st = statsOf(o.id, DEFAULT_BAND);
   const line = bandLineOf(o, st);
-  expect(line.length, 'the band line is the trunk plus your first move').toBe(o.trunk.length + 1);
+  expect(st.rootLearnerUci, "data: Black's own opening has no first move at the root").toBeUndefined();
+  expect(line, 'the band line is the trunk').toEqual(o.trunk);
   const tl = stageTimeline(line.length, st.branches.length);
 
   await openGalleryWithClock(page, '/#/openings/black');
@@ -708,23 +715,23 @@ test('B2 Black stage: it plays the band line (data-played up to trunk + 1) on th
   }
   await clock.to(tl.branchesAt + 50);
   await expect(stage).toHaveAttribute('data-phase', 'branches');
-  await expect(stage, 'your first move was played before the branches').toHaveAttribute('data-played', String(line.length));
+  await expect(stage, 'the band line, ending on your move, was played before the branches').toHaveAttribute('data-played', String(line.length));
   await clock.to(tl.doneAt + 50);
   await expect(stage).toHaveAttribute('data-phase', 'done');
   await expect(stage).toHaveAttribute('data-played', String(line.length));
   await expect(replyEls(page)).toHaveText(expectedBlackReplies(o, st));
 });
 
-test('B3 Black CTA: "Study the Italian Game as Black →" opens #/learn/italian-black, and Back returns to the Black list; White\'s CTA is unchanged', async ({ page }) => {
+test('B3 Black CTA: "Study the Sicilian Defense as Black →" opens #/learn/sicilian, and Back returns to the Black list; White\'s CTA is unchanged', async ({ page }) => {
   const o = BLACK_LIST[0];
   await page.goto('/#/openings/black');
   const cta = page.getByTestId('gallery-cta');
-  await expect(cta).toHaveAttribute('href', '#/learn/italian-black');
-  await expect(cta).toHaveText('Study the Italian Game as Black →', { useInnerText: true });
+  await expect(cta).toHaveAttribute('href', '#/learn/sicilian');
+  await expect(cta).toHaveText('Study the Sicilian Defense as Black →', { useInnerText: true });
 
   await cta.click();
-  await expect.poll(() => hashOf(page)).toBe('#/learn/italian-black');
-  await expect(page.locator('h1')).toHaveText('Italian Game');
+  await expect.poll(() => hashOf(page)).toBe('#/learn/sicilian');
+  await expect(page.locator('h1')).toHaveText('Sicilian Defense');
   await expect(page.getByTestId('side-chip')).toHaveText('as Black');
 
   await page.goBack();
@@ -738,6 +745,30 @@ test('B3 Black CTA: "Study the Italian Game as Black →" opens #/learn/italian-
   await expect.poll(() => hashOf(page)).toBe('#/openings');
   await expect(cta).toHaveAttribute('href', '#/learn/italian');
   await expect(cta).toHaveText('Study the Italian Game →', { useInnerText: true });
+});
+
+// black-openings ticket 02: the Sicilian Defense joins the Black gallery, with no first-move line (its trunk
+// ends on your move).
+test('black-openings: the Black gallery includes the Sicilian Defense; its screen has no gallery-first-move, and its CTA "Study the Sicilian Defense as Black →" links to #/learn/sicilian', async ({ page }) => {
+  const index = BLACK_LIST.findIndex((o) => o.id === 'sicilian');
+  expect(index, 'the Sicilian is an AVAILABLE Black opening with stats').toBeGreaterThanOrEqual(0);
+  const o = BLACK_LIST[index];
+  expect(statsOf('sicilian', DEFAULT_BAND).rootLearnerSan, 'data: no first move in the Sicilian stats').toBeUndefined();
+
+  await page.goto('/#/openings/black');
+  const gallery = galleryEl(page);
+  await expect(gallery).toHaveAttribute('data-count', String(BLACK_LIST.length));
+  for (let i = 1; i <= index; i++) {
+    await page.keyboard.press('ArrowRight');
+    await expect(gallery).toHaveAttribute('data-index', String(i));
+  }
+  await expect(page.getByTestId('gallery-title')).toHaveText('Sicilian Defense');
+  await expect(stageEl(page)).toHaveAttribute('data-opening-id', 'sicilian');
+  await expect(page.getByTestId('gallery-first-move')).toHaveCount(0);
+  const cta = page.getByTestId('gallery-cta');
+  await expect(cta).toHaveAttribute('href', '#/learn/sicilian');
+  await expect(cta).toHaveText('Study the Sicilian Defense as Black →', { useInnerText: true });
+  await expectBlackScreen(page, o, index, DEFAULT_BAND);
 });
 
 test('B4 switching sides keeps the level and resets to the first opening, both ways', async ({ page }) => {
@@ -799,7 +830,8 @@ test('B5 the empty state is per side: no White openings with stats → gallery-e
   await expect(page.getByTestId('gallery-empty')).toHaveCount(0);
   await expect(galleryEl(page)).toHaveAttribute('data-count', '1');
   await expect(stageEl(page)).toHaveAttribute('data-opening-id', 'italian-black');
-  await expect(page.getByTestId('gallery-first-move')).toHaveText(firstMoveText(BLACK_LIST[0], statsOf('italian-black', DEFAULT_BAND)));
+  const italianBlack = OPENINGS.find((o) => o.id === 'italian-black')!;
+  await expect(page.getByTestId('gallery-first-move')).toHaveText(firstMoveText(italianBlack, statsOf('italian-black', DEFAULT_BAND)));
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -826,7 +858,7 @@ test('B6 Black stage from Black\'s side: the WebGL stage reaches done with the b
   await expect(stage).toHaveAttribute('data-opening-id', o.id);
   await stageClock(page).to(stageTimeline(line.length, st.branches.length).doneAt + 50);
   await expect(stage).toHaveAttribute('data-phase', 'done');
-  await expect(stage, 'the band line, your first move included').toHaveAttribute('data-played', String(line.length));
+  await expect(stage, 'the band line, ending on your move').toHaveAttribute('data-played', String(line.length));
   await expect(page.locator('.g-overlay-trunk')).toHaveText(formatLine(sanLine(line)));
 
   // §8.18: after done, runFor(1000) (rAF frames) before the screenshot. Look at it: Black's pieces at the
@@ -866,7 +898,7 @@ const fallbackCells = (page: Page): Promise<FallbackCell[]> =>
 /** The square in reading-order cell `i` of a board seen from Black: h1 top-left, a8 bottom-right. */
 const blackViewSquare = (i: number): Square => `${'hgfedcba'[i % 8]}${Math.floor(i / 8) + 1}` as Square;
 
-test('B7 Black WebGL fallback: the 2D board is flipped to Black\'s side (h1 at the top-left) and shows the band-line end with your first move tinted', async ({ page }) => {
+test('B7 Black WebGL fallback: the 2D board is flipped to Black\'s side (h1 at the top-left) and shows the band-line end with your last move tinted', async ({ page }) => {
   await page.addInitScript({ content: NO_WEBGL });
   const o = BLACK_LIST[0];
   const st = statsOf(o.id, DEFAULT_BAND);
@@ -912,9 +944,9 @@ test('B7 Black WebGL fallback: the 2D board is flipped to Black\'s side (h1 at t
   });
   expect(new Set(lookOf.values()).size, 'different pieces look different').toBe(lookOf.size);
 
-  // Your first move is the last move, tinted where Black sees its squares.
+  // Your move ends the band line, tinted where Black sees its squares.
   const tinted = cells.flatMap((c, i) => (c.tinted ? [blackViewSquare(i)] : [])).sort();
-  expect(tinted, `your first move ${first} is tinted`).toEqual([first.slice(0, 2), first.slice(2, 4)].sort());
+  expect(tinted, `your move ${first} is tinted`).toEqual([first.slice(0, 2), first.slice(2, 4)].sort());
 });
 
 /** Counts WebGL contexts in the page: canvases that got one (`made`), and those whose context was lost since. */

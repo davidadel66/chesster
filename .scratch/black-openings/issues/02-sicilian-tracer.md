@@ -13,22 +13,22 @@ See the spec: "Opening catalogue", "Trees for Black's own openings", "Drift guar
 
 **Status:** ready-for-agent
 
-- [ ] **Configs:** the seven Black configs exist with the ids, names and trunks in the spec, side Black, a Black blurb and a 2% rarity cutoff. The catalogue order is the White five, then the seven, then the five old openings "as Black" (still present). Only `sicilian` becomes available here.
-- [ ] **Openings test:** it covers the new configs.
-- [ ] **Data tests, for every Black opening whose trunk ends on Black's move:**
+- [x] **Configs:** the seven Black configs exist with the ids, names and trunks in the spec, side Black, a Black blurb and a 2% rarity cutoff. The catalogue order is the White five, then the seven, then the five old openings "as Black" (still present). Only `sicilian` becomes available here.
+- [x] **Openings test:** it covers the new configs.
+- [x] **Data tests, for every Black opening whose trunk ends on Black's move:**
   - White is to move at the root and there is no first move;
   - at least 2 White replies per level;
   - your answers to the root replies are in the spec's expected-answers table (full table for all seven).
-- [ ] **Data:** `npm run build-tree -- sicilian` (background; uses the network).
+- [x] **Data:** `npm run build-tree -- sicilian` (background; uses the network).
   - Report each level's root replies with your answers, the node counts, the main lines and any veto lines.
   - Stop and report if the drift guard or the 2-reply check fails.
-- [ ] **Evals and notes:**
+- [x] **Evals and notes:**
   - Evals are built.
   - Notes are written by content agents under the role rules, reusing matching keys from existing notes files when they pass.
   - notes-todo reports 0 missing.
-- [ ] **Availability:** `sicilian` is available (three shims, a registry case) and its stats are built. Its tree and evals are committed together.
-- [ ] **E2E:**
+- [x] **Availability:** `sicilian` is available (three shims, a registry case) and its stats are built. Its tree and evals are committed together.
+- [x] **E2E:**
   - `#/learn/sicilian` shows "Sicilian Defense", a board facing Black and the root card "1…c5 · Start".
   - Seeded Practice: White plays 1.e4, you play c5, and the line goes on and completes.
   - The Black gallery includes the Sicilian, with the CTA "Study the Sicilian Defense as Black →" and no `gallery-first-move`.
-- [ ] **Gates:** `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.
+- [x] **Gates:** `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.

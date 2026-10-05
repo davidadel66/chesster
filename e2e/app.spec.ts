@@ -2957,6 +2957,7 @@ function defaultBandOf(tree: OpeningTree): BandTree {
 }
 
 test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings lists exactly the AVAILABLE White openings', async ({ page }) => {
+  test.setTimeout(60_000); // one full page load per unavailable id (up to seven while Black's own openings land)
   const { AVAILABLE, OPENINGS } = await openings();
   // Unknown id → NotFound, with a brand-link and an Openings link, and no study app.
   await page.goto('/#/learn/nope');
@@ -3378,6 +3379,74 @@ test("black-side practice: #/learn/italian-black, seed 42 — White moves first;
   await expect(items.last()).toHaveAttribute('aria-current', 'step');
   await expect(evalBar(page)).toHaveAttribute('data-orientation', 'black');
   await expectSquareAt(page, 'h1', { col: 0, row: 0 });
+});
+
+// ---------------------------------------------------------------------------------------------
+// black-openings ticket 02 (spec "Trees for Black's own openings"): the Sicilian Defense as Black. Its trunk
+// ends on your move (1.e4 c5), so the root carries no first move and White is to move there.
+// ---------------------------------------------------------------------------------------------
+
+test("sicilian study: #/learn/sicilian shows the Sicilian Defense on a board facing Black, and the root card reads 1…c5 · Start with no reply row", async ({ page }) => {
+  const tree = readTreeJson('sicilian');
+  expect(tree.learner, 'data: sicilian is a Black tree').toBe('black');
+  expect(tree.trunkSan, 'data: the Sicilian trunk').toEqual(['e4', 'c5']);
+  const band = defaultBandOf(tree);
+  const root = band.nodes.root;
+  expect(root.learnerMove, 'data: the root carries no first move').toBeNull();
+
+  await page.goto('/#/learn/sicilian');
+  await expect(page.getByTestId('not-found')).toHaveCount(0);
+  await expectSideChip(page, 'Sicilian Defense', 'Black');
+
+  // The big board faces Black: h1 at the top-left, a8 at the bottom-right.
+  await expectSquareAt(page, 'h1', { col: 0, row: 0 });
+  await expectSquareAt(page, 'a8', { col: 7, row: 7 });
+  await expect(evalBar(page)).toHaveAttribute('data-orientation', 'black');
+
+  // The tree: the root and White's replies; the root card is your defining move, Start, and no reply row.
+  await expectRendered(page, rootAndChildren(band));
+  const card = treeNode(page, 'root');
+  await expect(card.locator('.position-node-move')).toHaveText('1…c5');
+  await expect(card.locator('.position-node-share')).toHaveText('Start');
+  await expect(card.locator('.position-node-reply')).toHaveText('');
+  // Root selected: the moves panel lists the trunk.
+  await expect.poll(() => lineMoveLabels(page), { message: 'moves panel lists the trunk at load' }).toEqual(trunkLabels(tree));
+});
+
+test('sicilian practice: seed 42 — White plays 1.e4 first, you play c5, and the line goes on and completes; the counters update', async ({ page }) => {
+  test.setTimeout(60_000);
+  const tree = readTreeJson('sicilian');
+  const band = defaultBandOf(tree);
+  const L = await seededLine(tree, band, 42);
+  expect(L.steps[0].before, 'White moves first: 1.e4').toEqual(['e2e4']);
+  expect(L.steps[0].uci, 'then you play c5').toBe('c7c5');
+  expect(L.steps.length, 'the line goes on after c5').toBeGreaterThanOrEqual(2);
+  expect(L.rootChildId, 'data: the default level branches').not.toBeNull();
+  const rc = L.rootChildId!;
+
+  await gotoClocked(page, '/?seed=42#/learn/sicilian');
+  await page.getByTestId('mode-practice').click();
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect(practicePanel(page)).toContainText(/Practice · Sicilian Defense/i);
+
+  // White moves first: an empty line, "White replies…", until 1.e4 lands.
+  await expect(drillStatus(page)).toHaveText('White replies…');
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expectSquareAt(page, 'h1', { col: 0, row: 0 });
+  await clockedReply(page, L.steps[0].before);
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await expectCounters(page, 0, '—');
+  await expect(roundSegs(page)).toHaveCount(band.nodes.root.children.length);
+  await expect.poll(() => roundStates(page), { message: 'round at the start of Line 1' }).toEqual(expectedRound(band, { [rc]: 'current' }));
+
+  // You play c5, White replies from the tree, and the line goes on to its end by clicks.
+  expect(L.finalMoves.slice(0, 2), 'data: the line starts 1.e4 c5').toEqual(['e2e4', 'c7c5']);
+  await playLine(page, L, { clocked: true });
+  await expect(doneChip(page)).toHaveText('Line complete! Next line coming up…');
+  await expectCounters(page, 1, '100%');
+  await expect(lineName(page)).toHaveText(L.name);
+  await expect(practicePanel(page)).toContainText(doneSub(L, 0));
+  await expect.poll(() => roundStates(page), { message: 'round at Line complete!' }).toEqual(expectedRound(band, { [rc]: 'done' }));
 });
 
 // Review fix: a failed opening load shows a retryable error instead of a blank app.

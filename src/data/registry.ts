@@ -33,6 +33,12 @@ function importFiles(id: OpeningId): Promise<JsonModules> {
         import('./queens-gambit.evals.json'),
         import('./queens-gambit.notes.json'),
       ])
+    case 'sicilian':
+      return Promise.all([
+        import('./sicilian.tree.json'),
+        import('./sicilian.evals.json'),
+        import('./sicilian.notes.json'),
+      ])
     case 'italian-black':
       return Promise.all([
         import('./italian-black.tree.json'),

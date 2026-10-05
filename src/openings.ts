@@ -4,6 +4,13 @@ export type OpeningId =
   | 'scotch'
   | 'london'
   | 'queens-gambit'
+  | 'kings-pawn'
+  | 'sicilian'
+  | 'french'
+  | 'caro-kann'
+  | 'scandinavian'
+  | 'queens-pawn'
+  | 'dutch'
   | 'italian-black'
   | 'ruy-lopez-black'
   | 'scotch-black'
@@ -55,7 +62,68 @@ export const QUEENS_GAMBIT: OpeningConfig = {
   blurb: "Offer the c-pawn to pull Black's d-pawn away and claim the center.",
 }
 
-// The same five openings as Black: same name and trunk, side Black. Every trunk ends on White's move, so each
+// Black's own openings (ADR 0002): each is your answer to 1.e4 or 1.d4. The trunk ends on your move, so White is
+// to move at the root and the tree branches straight away on White's tries. A 2% rarity cutoff (against White's 5%)
+// lets their lines still reach about move 7.
+const BLACK_PARAMS: Partial<TreeParams> = { minPathShare: 0.02 }
+export const KINGS_PAWN: OpeningConfig = {
+  id: 'kings-pawn',
+  name: "King's Pawn Game",
+  learner: 'black',
+  trunk: ['e2e4', 'e7e5'],
+  blurb: 'Meet e4 with a pawn of your own on e5 and fight for the center with quick, classical development.',
+  params: BLACK_PARAMS,
+}
+export const SICILIAN: OpeningConfig = {
+  id: 'sicilian',
+  name: 'Sicilian Defense',
+  learner: 'black',
+  trunk: ['e2e4', 'c7c5'],
+  blurb: 'Hit d4 from the side with the c-pawn, unbalance the game and play for the win from move one.',
+  params: BLACK_PARAMS,
+}
+export const FRENCH: OpeningConfig = {
+  id: 'french',
+  name: 'French Defense',
+  learner: 'black',
+  trunk: ['e2e4', 'e7e6'],
+  blurb: "Build a solid wall with e6 and d5, then strike at White's center with your c-pawn.",
+  params: BLACK_PARAMS,
+}
+export const CARO_KANN: OpeningConfig = {
+  id: 'caro-kann',
+  name: 'Caro-Kann Defense',
+  learner: 'black',
+  trunk: ['e2e4', 'c7c6'],
+  blurb: 'Back up d5 with the c-pawn, challenge e4 at once and keep a rock-solid pawn structure.',
+  params: BLACK_PARAMS,
+}
+export const SCANDINAVIAN: OpeningConfig = {
+  id: 'scandinavian',
+  name: 'Scandinavian Defense',
+  learner: 'black',
+  trunk: ['e2e4', 'd7d5'],
+  blurb: 'Challenge e4 on move one, open the center and bring your pieces out quickly.',
+  params: BLACK_PARAMS,
+}
+export const QUEENS_PAWN: OpeningConfig = {
+  id: 'queens-pawn',
+  name: "Queen's Pawn Game",
+  learner: 'black',
+  trunk: ['d2d4', 'd7d5'],
+  blurb: 'Meet d4 with a pawn on d5, hold the center and develop calmly against whatever setup White picks.',
+  params: BLACK_PARAMS,
+}
+export const DUTCH: OpeningConfig = {
+  id: 'dutch',
+  name: 'Dutch Defense',
+  learner: 'black',
+  trunk: ['d2d4', 'f7f5'],
+  blurb: "Grab e4 with the f-pawn and aim your pieces at White's king for a sharp, unbalanced fight.",
+  params: BLACK_PARAMS,
+}
+
+// The same five White openings as Black: same name and trunk, side Black. Every trunk ends on White's move, so each
 // level's root carries your first move after it, picked per level (CONTEXT.md "Your move").
 export const ITALIAN_BLACK: OpeningConfig = {
   ...ITALIAN,
@@ -88,13 +156,20 @@ export const QUEENS_GAMBIT_BLACK: OpeningConfig = {
   blurb: 'Hold the center against the c-pawn offer, develop calmly and free your game with a well-timed pawn break.',
 }
 
-/** The catalogue: the White five, then the Black five. */
+/** The catalogue: the White five, then Black's own seven, then the old Black five (removed once the seven are available). */
 export const OPENINGS: OpeningConfig[] = [
   ITALIAN,
   RUY_LOPEZ,
   SCOTCH,
   LONDON,
   QUEENS_GAMBIT,
+  KINGS_PAWN,
+  SICILIAN,
+  FRENCH,
+  CARO_KANN,
+  SCANDINAVIAN,
+  QUEENS_PAWN,
+  DUTCH,
   ITALIAN_BLACK,
   RUY_LOPEZ_BLACK,
   SCOTCH_BLACK,
@@ -117,6 +192,7 @@ export const AVAILABLE: OpeningId[] = [
   'scotch',
   'london',
   'queens-gambit',
+  'sicilian',
   'italian-black',
   'ruy-lopez-black',
   'scotch-black',

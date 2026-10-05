@@ -29,6 +29,21 @@ const MAINSTREAM_FIRST_MOVES: Partial<Record<OpeningId, string[]>> = {
   'queens-gambit-black': ['e6', 'c6', 'dxc4', 'Nf6'],
 };
 
+/**
+ * Drift guard (black-openings spec "Drift guard"): your allowed answers to White's replies at the root, for each Black
+ * opening whose trunk ends on your move. An answer outside its list means the build must stop and report, never be
+ * tuned past; a sound main-line answer may be added, with the reason given in the commit message.
+ */
+const EXPECTED_ANSWERS: Partial<Record<OpeningId, string[]>> = {
+  'kings-pawn': ['Nc6', 'Nf6', 'exd4', 'exf4', 'd5', 'd6', 'Qe7', 'g6'],
+  sicilian: ['Nc6', 'd6', 'e6', 'cxd4', 'a6', 'Nf6', 'g6'],
+  french: ['d5', 'c5'],
+  'caro-kann': ['d5'],
+  scandinavian: ['Qxd5', 'Nf6', 'd4', 'c5', 'dxe4', 'Bg4'],
+  'queens-pawn': ['e6', 'Nf6', 'c6', 'dxc4', 'Nc6', 'c5', 'Bf5'],
+  dutch: ['Nf6', 'e6', 'fxe4', 'g6', 'd6'],
+};
+
 const treeUrl = (id: string): URL => new URL(`./${id}.tree.json`, import.meta.url);
 /** OPENINGS entries with a committed tree file. */
 const PRESENT: OpeningConfig[] = OPENINGS.filter((o) => existsSync(treeUrl(o.id)));
@@ -387,6 +402,47 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
         expect(typeof n.opening.name, n.id).toBe('string');
         expect(n.opening.name.length, n.id).toBeGreaterThan(0);
       }
+    });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Black's own openings: the trunk ends on your move, so White is to move at the root
+// ---------------------------------------------------------------------------
+
+/** Black openings with a tree whose trunk ends on your move (black-openings spec "Trees for Black's own openings"). */
+const BLACK_OWN: OpeningConfig[] = PRESENT.filter((o) => o.learner === 'black' && turnAfter(o.trunk) !== o.learner);
+
+describe.each(BLACK_OWN)("$id — Black's own opening's tree", (cfg) => {
+  const TREE = loadTree(cfg.id);
+
+  it('has an expected-answers list', () => {
+    expect(EXPECTED_ANSWERS[cfg.id], `EXPECTED_ANSWERS['${cfg.id}']`).toBeDefined();
+  });
+
+  describe.each(BANDS)('band $id', (bandCfg) => {
+    it('White is to move at the root, which carries no first move', () => {
+      const root = getBand(TREE, bandCfg.id).nodes.root;
+      expect(new Chess(root.fen).turn()).toBe('w');
+      expect(root.learnerMove).toBeNull();
+      expect(root.ply).toBe(cfg.trunk.length);
+    });
+
+    it('has at least 2 White replies at the root', () => {
+      const band = getBand(TREE, bandCfg.id);
+      const replies = band.nodes.root.children.map((c) => band.nodes[c].opponentMove);
+      expect(replies.length).toBeGreaterThanOrEqual(2);
+      for (const r of replies) expect(r, 'a root reply has an opponent move').not.toBeNull();
+    });
+
+    it("your answer to each of White's root replies is in the expected-answers table (drift guard)", () => {
+      const band = getBand(TREE, bandCfg.id);
+      const allowed = EXPECTED_ANSWERS[cfg.id] ?? [];
+      const drifted = band.nodes.root.children
+        .map((c) => band.nodes[c])
+        .filter((n) => n.learnerMove !== null && !allowed.includes(n.learnerMove.san))
+        .map((n) => `${n.opponentMove?.san} → ${n.learnerMove?.san}`);
+      expect(drifted, `answers outside ${JSON.stringify(allowed)}`).toEqual([]);
     });
   });
 });
