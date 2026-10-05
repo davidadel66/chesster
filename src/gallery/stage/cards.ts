@@ -1,5 +1,6 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { defaultPieces } from 'react-chessboard'
+import type { Side } from '../../openings'
 import {
   CARD_BAR,
   CARD_BAR_HOT,
@@ -13,6 +14,7 @@ import {
   SQUARE_DARK,
   SQUARE_LIGHT,
 } from './colors'
+import { cardCell } from './layout'
 
 /** Piece SVGs are drawn into the card canvas at this size (and declared with it, so they load at 90×90). */
 const PIECE_PX = 90
@@ -92,6 +94,7 @@ export interface CardSpec {
   board: Record<string, string> // square → FEN letter, after the reply
   lastMove: [string, string] // the reply's from/to squares
   hot: boolean // the most played reply
+  orientation: Side // the side at the bottom of the card's board: yours
 }
 
 const W = 360
@@ -117,11 +120,11 @@ export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement
   x.strokeStyle = spec.hot ? CARD_BORDER_HOT : CARD_BORDER
   x.stroke()
 
-  // The board after the reply, its move tinted.
+  // The board after the reply, its move tinted, from your side (the square colours are the same either way up).
   const bx = 24
   const by = 24
   const q = 312 / 8
-  const at = (sq: string) => ({ col: sq.charCodeAt(0) - 97, row: 8 - Number(sq[1]) })
+  const at = (sq: string) => cardCell(sq, spec.orientation)
   x.save()
   roundRect(bx, by, 312, 312, 8)
   x.clip()

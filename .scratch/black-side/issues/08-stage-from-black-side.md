@@ -11,16 +11,16 @@ See the spec: "Gallery", "3D stage".
 
 **Status:** ready-for-agent
 
-- [ ] **Stage input:** the stage takes the side; White's stage is unchanged.
-- [ ] **For Black:**
+- [x] **Stage input:** the stage takes the side; White's stage is unchanged.
+- [x] **For Black:**
   - the board and the branch group rotate 180°;
   - the camera, its look-at target and the light stay as they are;
   - no card covers the board in the settled view.
-- [ ] **Card textures:** drawn from Black's side, in most-played-first order left to right as seen.
-- [ ] **Fallback:** the 2D fallback mini board is flipped for Black, shows the band-line end and highlights your first move.
-- [ ] **Clean-up:** dispose still frees everything on remount when switching sides (no leaked contexts after several toggles).
-- [ ] **E2E:**
+- [x] **Card textures:** drawn from Black's side, in most-played-first order left to right as seen.
+- [x] **Fallback:** the 2D fallback mini board is flipped for Black, shows the band-line end and highlights your first move.
+- [x] **Clean-up:** dispose still frees everything on remount when switching sides (no leaked contexts after several toggles).
+- [x] **E2E:**
   - with WebGL, a Black screen reaches `data-phase="done"` with the band line played;
   - a settled screenshot is taken and checked by eye;
   - with the WebGL fallback, the Black fallback board's h1 square is at the top-left.
-- [ ] `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.
+- [x] `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.

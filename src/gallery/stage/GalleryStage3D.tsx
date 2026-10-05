@@ -30,15 +30,17 @@ interface GalleryStage3DProps {
 
 /**
  * One opening × band on the three.js stage; the gallery remounts it per `${id}:${band}` (§8.8). It plays the
- * band line (the trunk, plus your first move at this level as Black), then the replies. The wrapper mirrors
- * the WebGL animation in `data-phase` / `data-played` (timers from the same `stageTimeline`), and a visually
- * hidden list carries the replies for screen readers and e2e. Without WebGL it shows a 2D fallback.
+ * band line (the trunk, plus your first move at this level as Black), then the replies, seen from your side
+ * (the opening's `learner`). The wrapper mirrors the WebGL animation in `data-phase` / `data-played` (timers
+ * from the same `stageTimeline`), and a visually hidden list carries the replies for screen readers and e2e.
+ * Without WebGL it shows a 2D fallback, flipped to your side.
  */
 export function GalleryStage3D({ config, band, stats }: GalleryStage3DProps) {
   const [reduced] = useState(prefersReducedMotion)
   const [noWebGL] = useState(() => !hasWebGL2())
   const [rendererFailed, setRendererFailed] = useState(false) // WebGL2 exists, but this renderer couldn't get a context
   const fallback = noWebGL || rendererFailed
+  const side = config.learner
   const line = useMemo(() => statsBandLine(config.trunk, stats), [config.trunk, stats])
   const branches = stats.branches
   const [phase, setPhase] = useState<StagePhase>(reduced ? 'done' : 'drop')
@@ -65,10 +67,10 @@ export function GalleryStage3D({ config, band, stats }: GalleryStage3DProps) {
         return
       }
       stage.setReducedMotion(reduced)
-      stage.play({ trunk: line, branches: branches.map(({ san, share, reply }) => ({ san, share, reply })) })
+      stage.play({ side, trunk: line, branches: branches.map(({ san, share, reply }) => ({ san, share, reply })) })
       return () => stage.dispose()
     },
-    [reduced, line, branches],
+    [reduced, side, line, branches],
   )
 
   // data-phase / data-played, on the stage's schedule.
@@ -106,7 +108,7 @@ export function GalleryStage3D({ config, band, stats }: GalleryStage3DProps) {
     >
       {fallback ? (
         <div className="g-fallback">
-          <MiniBoard fen={lineEnd ?? DEFAULT_POSITION} size={320} lastMove={lastMove} />
+          <MiniBoard fen={lineEnd ?? DEFAULT_POSITION} size={320} lastMove={lastMove} orientation={side} />
         </div>
       ) : (
         <div className="g-canvas" ref={mountStage} aria-hidden="true" />

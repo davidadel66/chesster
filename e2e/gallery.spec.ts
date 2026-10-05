@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
+import { Chess } from 'chess.js';
+import type { Square } from 'chess.js';
 import type { Page } from '@playwright/test';
 import { AVAILABLE, BANDS, DEFAULT_BAND, OPENINGS } from '../src/openings';
 import type { BandId, OpeningConfig, OpeningId } from '../src/openings';
@@ -595,7 +597,7 @@ test('G11 three.js stays in the gallery chunk: the study and the landing never r
 // ---------------------------------------------------------------------------------------------
 // black-side spec "Gallery" (ticket 07): the White / Black toggle, `#/openings/black`, the Black screens, and
 // the band line (the trunk plus the level's `rootLearnerUci`) on the stage, in its timeline, in both trunk
-// texts and in the reply labels. The stage is still seen from White's side (ticket 08 turns it).
+// texts and in the reply labels. Ticket 08 (B6–B8, below) turns the stage to Black's side.
 // ---------------------------------------------------------------------------------------------
 
 /** OPENINGS filtered to Black ids in both AVAILABLE and stats.openings, in OPENINGS order. */
@@ -798,6 +800,180 @@ test('B5 the empty state is per side: no White openings with stats → gallery-e
   await expect(galleryEl(page)).toHaveAttribute('data-count', '1');
   await expect(stageEl(page)).toHaveAttribute('data-opening-id', 'italian-black');
   await expect(page.getByTestId('gallery-first-move')).toHaveText(firstMoveText(BLACK_LIST[0], statsOf('italian-black', DEFAULT_BAND)));
+});
+
+// ---------------------------------------------------------------------------------------------
+// black-side spec "3D stage" / "2D fallback" (ticket 08): a Black screen is seen from Black's side. The turn
+// itself (board and branch group half a turn round, the camera and the light put; the cards behind the board,
+// most played first left to right as seen; card boards drawn from your side) is pure geometry in
+// src/gallery/stage/layout, unit-tested through the stage's own camera. Pixels are never asserted (§3): here
+// the Black WebGL stage still plays to done, leaves a settled screenshot for the eye, the 2D fallback is
+// flipped, and no WebGL context leaks across side toggles.
+// ---------------------------------------------------------------------------------------------
+
+test('B6 Black stage from Black\'s side: the WebGL stage reaches done with the band line played; settled screenshot gallery-black.png (checked by eye)', async ({ page }) => {
+  const { stageTimeline } = await stageTimelineModule();
+  const o = BLACK_LIST[0];
+  const st = statsOf(o.id, DEFAULT_BAND);
+  const line = bandLineOf(o, st);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+
+  await openGalleryWithClock(page, '/#/openings/black');
+  const stage = stageEl(page);
+  await expect(stage.locator('canvas'), 'one WebGL canvas in the stage').toHaveCount(1);
+  await expect(stage).not.toHaveAttribute('data-fallback', 'true');
+  await expect(stage).toHaveAttribute('data-opening-id', o.id);
+  await stageClock(page).to(stageTimeline(line.length, st.branches.length).doneAt + 50);
+  await expect(stage).toHaveAttribute('data-phase', 'done');
+  await expect(stage, 'the band line, your first move included').toHaveAttribute('data-played', String(line.length));
+  await expect(page.locator('.g-overlay-trunk')).toHaveText(formatLine(sanLine(line)));
+
+  // §8.18: after done, runFor(1000) (rAF frames) before the screenshot. Look at it: Black's pieces at the
+  // bottom, h1 far-left, the reply cards above the far edge (none over the board), most played on the left.
+  await page.clock.runFor(1000);
+  await expect(stage).toHaveAttribute('data-phase', 'done');
+  await page.screenshot({ path: 'test-results/gallery-black.png' });
+  await expect(replyEls(page)).toHaveText(expectedBlackReplies(o, st));
+  expect(errors, 'no page errors on the Black stage').toEqual([]);
+});
+
+// e2e is typechecked without the DOM lib: the page-side mini-board probe sees the DOM through this shape.
+interface MiniBoardCellEl {
+  hasAttribute(name: string): boolean;
+  getAttribute(name: string): string | null;
+  innerHTML: string;
+}
+
+/** What the fallback board shows, cell by cell in reading order (top-left first). */
+interface FallbackCell {
+  light: boolean;
+  tinted: boolean;
+  piece: string; // the cell's piece markup; '' when empty
+}
+
+const fallbackCells = (page: Page): Promise<FallbackCell[]> =>
+  stageEl(page)
+    .locator('.mini-board')
+    .evaluate((el) =>
+      Array.from((el as unknown as { children: ArrayLike<MiniBoardCellEl> }).children).map((c) => ({
+        light: (c.getAttribute('style') ?? '').includes('--square-light'),
+        tinted: c.hasAttribute('data-last-move'),
+        piece: c.innerHTML,
+      })),
+    );
+
+/** The square in reading-order cell `i` of a board seen from Black: h1 top-left, a8 bottom-right. */
+const blackViewSquare = (i: number): Square => `${'hgfedcba'[i % 8]}${Math.floor(i / 8) + 1}` as Square;
+
+test('B7 Black WebGL fallback: the 2D board is flipped to Black\'s side (h1 at the top-left) and shows the band-line end with your first move tinted', async ({ page }) => {
+  await page.addInitScript({ content: NO_WEBGL });
+  const o = BLACK_LIST[0];
+  const st = statsOf(o.id, DEFAULT_BAND);
+  const line = bandLineOf(o, st);
+  const first = line[line.length - 1];
+  const end = new Chess();
+  for (const uci of line) end.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+
+  await page.goto('/#/openings/black');
+  const stage = stageEl(page);
+  await expect(stage).toHaveAttribute('data-fallback', 'true');
+  await expect(stage).toHaveAttribute('data-opening-id', o.id);
+  await expect(stage, 'fallback is the final state at once').toHaveAttribute('data-phase', 'done');
+  await expect(stage).toHaveAttribute('data-played', String(line.length));
+  await expect(stage.locator('.mini-board'), 'one MiniBoard, of the band-line end').toHaveCount(1);
+  await expectOverlays(page, { ...o, trunk: line }, DEFAULT_BAND, { fallback: true });
+
+  const cells = await fallbackCells(page);
+  expect(cells).toHaveLength(64);
+  // h1 at the top-left: a light square holding White's rook, the same piece as on a1 (top-right); a8 bottom-right.
+  expect(blackViewSquare(0)).toBe('h1');
+  expect(blackViewSquare(7)).toBe('a1');
+  expect(blackViewSquare(63)).toBe('a8');
+  expect(end.get('h1'), 'data: h1 still holds White\'s rook at the band-line end').toEqual({ type: 'r', color: 'w' });
+  expect(cells[0].light, 'the top-left square is light, like h1').toBe(true);
+  expect(cells[0].piece, 'the top-left square holds a piece').not.toBe('');
+  expect(cells[0].piece, 'top-left (h1) and top-right (a1): White\'s rooks').toBe(cells[7].piece);
+  expect(cells[0].piece, 'top-left is not a8\'s Black rook (an unflipped board)').not.toBe(cells[63].piece);
+
+  // Every cell is the band-line end seen from Black: square colour, occupancy, and one look per piece kind.
+  const lookOf = new Map<string, string>();
+  cells.forEach((cell, i) => {
+    const sq = blackViewSquare(i);
+    const fileIdx = sq.charCodeAt(0) - 97;
+    const piece = end.get(sq);
+    expect(cell.light, `${sq} (cell ${i}) square colour`).toBe((fileIdx + Number(sq[1])) % 2 === 0);
+    expect(cell.piece !== '', `${sq} (cell ${i}) occupied`).toBe(piece !== undefined);
+    if (!piece) return;
+    const kind = piece.color + piece.type;
+    const look = lookOf.get(kind);
+    if (look === undefined) lookOf.set(kind, cell.piece);
+    else expect(cell.piece, `${sq} (cell ${i}) looks like every other ${kind}`).toBe(look);
+  });
+  expect(new Set(lookOf.values()).size, 'different pieces look different').toBe(lookOf.size);
+
+  // Your first move is the last move, tinted where Black sees its squares.
+  const tinted = cells.flatMap((c, i) => (c.tinted ? [blackViewSquare(i)] : [])).sort();
+  expect(tinted, `your first move ${first} is tinted`).toEqual([first.slice(0, 2), first.slice(2, 4)].sort());
+});
+
+/** Counts WebGL contexts in the page: canvases that got one (`made`), and those whose context was lost since. */
+const COUNT_CONTEXTS = `(() => {
+  const seen = new WeakSet();
+  const counts = (globalThis.__webgl = { made: 0, lost: 0 });
+  const orig = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type, ...rest) {
+    const ctx = orig.call(this, type, ...rest);
+    if (ctx && (type === 'webgl2' || type === 'webgl' || type === 'experimental-webgl') && !seen.has(this)) {
+      seen.add(this);
+      counts.made++;
+      this.addEventListener('webglcontextlost', () => counts.lost++, { once: true });
+    }
+    return ctx;
+  };
+})();`;
+
+const webglCounts = (page: Page): Promise<{ made: number; lost: number }> =>
+  page.evaluate(() => (globalThis as unknown as { __webgl: { made: number; lost: number } }).__webgl);
+
+test('B8 no WebGL context leak across side toggles: after 20 White ⇄ Black switches, one canvas and one live context, and no "Too many active WebGL contexts" warning', async ({ page }) => {
+  test.setTimeout(90_000);
+  expect(BLACK_LIST.length, 'needs a Black opening').toBeGreaterThan(0);
+  const messages: string[] = [];
+  const errors: string[] = [];
+  page.on('console', (msg) => messages.push(msg.text()));
+  page.on('pageerror', (err) => errors.push(err.message));
+  await page.addInitScript({ content: COUNT_CONTEXTS });
+
+  await page.goto('/#/openings');
+  const stage = stageEl(page);
+  await expect(stage).toHaveAttribute('data-opening-id', LIST[0].id);
+  await expect(stage.locator('canvas')).toHaveCount(1);
+
+  // Each switch remounts the screens (keyed by side), so the old stage is disposed and a new one made.
+  for (let k = 0; k < 20; k++) {
+    const side = k % 2 === 0 ? 'black' : 'white';
+    await page.getByTestId(`gallery-side-${side}`).click();
+    await expect.poll(() => hashOf(page), `switch ${k + 1}`).toBe(side === 'black' ? '#/openings/black' : '#/openings');
+    await expect(stage, `switch ${k + 1}`).toHaveAttribute('data-opening-id', (side === 'black' ? BLACK_LIST : LIST)[0].id);
+    await expect(stage.locator('canvas'), `switch ${k + 1}: the new stage's canvas`).toHaveCount(1);
+  }
+  await page.waitForTimeout(1000); // let any lost-context warning surface
+
+  await expect(page.locator('canvas'), 'exactly one canvas in the DOM after 20 switches').toHaveCount(1);
+  await expect(stage, 'still a live WebGL stage, not the fallback').not.toHaveAttribute('data-fallback', 'true');
+  expect((await webglCounts(page)).made, 'a context per stage made (21 stages at least)').toBeGreaterThanOrEqual(21);
+  await expect
+    .poll(async () => {
+      const { made, lost } = await webglCounts(page);
+      return made - lost;
+    }, 'every disposed stage lost its context: only the live stage still holds one')
+    .toBe(1);
+  expect(
+    messages.filter((m) => m.includes('Too many active WebGL contexts')),
+    'no "Too many active WebGL contexts" console message',
+  ).toEqual([]);
+  expect(errors, 'no page errors while switching').toEqual([]);
 });
 
 // ---------------------------------------------------------------------------------------------

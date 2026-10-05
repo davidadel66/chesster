@@ -11,6 +11,7 @@ import {
   PCFShadowMap,
   PerspectiveCamera,
   PlaneGeometry,
+  Quaternion,
   RingGeometry,
   SRGBColorSpace,
   Scene,
@@ -21,10 +22,12 @@ import {
 } from 'three'
 import type { BufferGeometry, Material, Object3D, Texture } from 'three'
 import { Chess } from 'chess.js'
+import type { Side } from '../../openings'
 import { formatPercent, moveLabel, playUci } from '../../tree/format'
 import { cardTexture, CARD_FONT, loadPieceImages } from './cards'
 import type { CardSpec } from './cards'
 import * as C from './colors'
+import { CAMERA, CARD_SIZE, FRAME_SIZE, cameraPosition, cardLocalPos, sideYaw, sqPos } from './layout'
 import { PieceKit } from './pieces3d'
 import {
   CARD_DELAY_MS,
@@ -46,6 +49,7 @@ export interface StageBranch {
 }
 
 export interface StageInput {
+  side: Side // yours: as Black the board and the branches turn half a turn, so you see them from Black's side
   trunk: string[] // the band line (the trunk, plus your first move as Black): standard UCI from the initial position
   branches: StageBranch[] // most played first (the "hot" one)
 }
@@ -58,9 +62,6 @@ type Tween = { t0: number; dur: number; fn: (k: number) => void; done?: () => vo
 const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
 const easeBack = (k: number) => 1 + 2.5 * Math.pow(k - 1, 3) + 1.5 * Math.pow(k - 1, 2)
 const TINY = 0.001 // a zero scale breaks three's matrix inversion
-
-/** World position of a square: 1 unit = 1 square, a1 near-left, rank 8 far. */
-const sqPos = (s: string) => ({ x: s.charCodeAt(0) - 97 - 3.5, z: 3.5 - (Number(s[1]) - 1) })
 
 /** square → FEN letter, from chess.js. */
 function boardOf(chess: Chess): Record<string, string> {
@@ -79,7 +80,7 @@ function boardOf(chess: Chess): Record<string, string> {
 export class Stage {
   private readonly renderer: WebGLRenderer
   private readonly scene = new Scene()
-  private readonly camera = new PerspectiveCamera(34, 1, 0.1, 200)
+  private readonly camera = new PerspectiveCamera(CAMERA.fov, 1, 0.1, 200)
   private readonly sun: DirectionalLight
   private readonly board = new Group()
   private readonly highlights: Mesh[]
@@ -90,6 +91,7 @@ export class Stage {
     textures: [],
   }
   private branchGroup: Group | null = null
+  private readonly unturn = new Quaternion() // undoes the branch group's turn, so the cards still face the camera
   private tweens: Tween[] = []
   private playStart = 0
   private raf = 0
@@ -135,7 +137,9 @@ export class Stage {
     this.scene.add(ground)
     this.scene.add(this.board)
 
-    const frame = this.own(new Mesh(new BoxGeometry(8.7, 0.4, 8.7), new MeshStandardMaterial({ color: C.FRAME, roughness: 0.6 })))
+    const frame = this.own(
+      new Mesh(new BoxGeometry(FRAME_SIZE, 0.4, FRAME_SIZE), new MeshStandardMaterial({ color: C.FRAME, roughness: 0.6 })),
+    )
     frame.position.y = -0.2
     frame.castShadow = true
     frame.receiveShadow = true
@@ -263,12 +267,15 @@ export class Stage {
   /**
    * Plays the band line from the initial position (the pieces drop in, then each ply slides), then each branch:
    * a ring on its square, a curve that grows up to its card, and the card. Starts at once; the cards join
-   * when their fonts and piece images are ready.
+   * when their fonts and piece images are ready. As Black, the board and the branch group are turned half a
+   * turn (the camera and the light stay put); the cards are placed so they still sit behind the board.
    */
   play(input: StageInput): void {
     if (this.disposed) return
     const tl = stageTimeline(input.trunk.length, input.branches.length)
     this.playStart = performance.now()
+    const yaw = sideYaw(input.side)
+    this.board.rotation.y = yaw
 
     // Drop-in: all 32 pieces, a8…h1.
     const chess = new Chess()
@@ -329,6 +336,8 @@ export class Stage {
 
     // The branches: ring, curve, then (once drawable) the card.
     const group = (this.branchGroup = new Group())
+    group.rotation.y = yaw
+    this.unturn.copy(group.quaternion).invert()
     this.scene.add(group)
     const nB = input.branches.length
     const trunkEnd = chess.fen()
@@ -337,8 +346,8 @@ export class Stage {
       const after = new Chess(trunkEnd)
       const reply = after.move(br.san)
       const hot = i === 0
-      const uu = i - (nB - 1) / 2
-      const cardAt = new Vector3(uu * 3.05, 4.1 + (1 - Math.abs(uu) / 2) * 0.45, -5.4 + Math.abs(uu) * 0.8)
+      const local = cardLocalPos(i, nB, input.side)
+      const cardAt = new Vector3(local.x, local.y, local.z)
       const tp = sqPos(reply.to)
       const start = new Vector3(tp.x, 0.12, tp.z)
       const end = cardAt.clone().add(new Vector3(0, -1.82, 0))
@@ -373,6 +382,7 @@ export class Stage {
           board: boardOf(after),
           lastMove: [reply.from, reply.to],
           hot,
+          orientation: input.side,
         },
         at: cardAt,
         offset: tl.branchesAt + d + CARD_DELAY_MS,
@@ -391,7 +401,10 @@ export class Stage {
         const map = cardTexture(c.spec, images)
         this.owned.textures.push(map)
         const card = this.own(
-          new Mesh(new PlaneGeometry(2.75, 3.58), new MeshBasicMaterial({ map, transparent: true, toneMapped: false })),
+          new Mesh(
+            new PlaneGeometry(CARD_SIZE.width, CARD_SIZE.height),
+            new MeshBasicMaterial({ map, transparent: true, toneMapped: false }),
+          ),
         )
         card.position.copy(c.at)
         card.scale.setScalar(TINY)
@@ -423,14 +436,12 @@ export class Stage {
       this.smoothed.y += (this.mouse.y - this.smoothed.y) * a
     }
     const sway = this.reduced ? 0 : Math.sin(t * 0.14) * 0.16
-    const az = 0.42 + sway + this.smoothed.x * 0.35
-    const R = 21.5
-    const H = 12.2 - this.smoothed.y * 2.2
-    this.camera.position.set(Math.sin(az) * R, H, Math.cos(az) * R)
-    this.camera.lookAt(0.3, 2.3, -1.2)
+    const at = cameraPosition(CAMERA.azimuth + sway + this.smoothed.x * 0.35, CAMERA.height - this.smoothed.y * 2.2)
+    this.camera.position.set(at.x, at.y, at.z)
+    this.camera.lookAt(CAMERA.target.x, CAMERA.target.y, CAMERA.target.z)
     this.branchGroup?.children.forEach((o: Object3D) => {
       if (!o.userData.card) return
-      o.quaternion.copy(this.camera.quaternion)
+      o.quaternion.copy(this.camera.quaternion).premultiply(this.unturn) // face the camera from inside the turned group
       const bob = this.reduced ? 0 : Math.sin(t * 1.1 + (o.userData.phase as number)) * 0.07
       o.position.y = (o.userData.base as number) + bob
     })
