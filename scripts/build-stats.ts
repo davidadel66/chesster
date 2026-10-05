@@ -55,7 +55,7 @@ for (const opening of openings) {
     if (!band) throw new Error(`${opening.id}: band ${config.id} missing from its tree`)
     const startPos = await client.position([], config.ratings)
     const rootPos = await client.position(opening.trunk, config.ratings)
-    const s = computeOpeningStats({ tree: band, evals, startPos, rootPos })
+    const s = computeOpeningStats({ tree: band, evals, startPos, rootPos, side: opening.learner })
     bands[config.id] = s
     console.log(
       `${config.label}: reach ${(s.reach * 100).toFixed(2)}%, ${s.games} games, ${s.lines} lines, ` +

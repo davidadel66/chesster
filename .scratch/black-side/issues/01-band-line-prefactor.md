@@ -6,16 +6,16 @@
 
 **Status:** ready-for-agent
 
-- [ ] The opening config's and tree file's side field accepts `'white' | 'black'`; every existing opening is still `'white'`.
-- [ ] `bandLine(tree, band)` and `bandLineSan(tree, band)` exist. They return the trunk (plus the root's `learnerMove` when present) and are covered by unit tests, including a fixture root with a first move.
-- [ ] Line moves, showable moves, node-at-ply and the root card all use the band line. A fixture with a root first move shows it in each of them (unit tests).
-- [ ] `povScore(eval, side)` exists: White returns the existing score and Black returns its negation, for cp, mate and result evals.
-- [ ] Showable moves carry `role: 'learner' | 'opponent'`, decided by the tree's side.
-- [ ] The learner-replies lookup decides parity by the tree's side.
+- [x] The opening config's and tree file's side field accepts `'white' | 'black'`; every existing opening is still `'white'`.
+- [x] `bandLine(tree, band)` and `bandLineSan(tree, band)` exist. They return the trunk (plus the root's `learnerMove` when present) and are covered by unit tests, including a fixture root with a first move.
+- [x] Line moves, showable moves, node-at-ply and the root card all use the band line. A fixture with a root first move shows it in each of them (unit tests).
+- [x] `povScore(eval, side)` exists: White returns the existing score and Black returns its negation, for cp, mate and result evals.
+- [x] Showable moves carry `role: 'learner' | 'opponent'`, decided by the tree's side.
+- [x] The learner-replies lookup decides parity by the tree's side.
   - For a trunk opponent move it returns the next band-line move.
   - For the last trunk move, when the first move differs by level, it returns the distinct first moves in level order.
   - For a tree opponent move it returns the node's `learnerMove`.
   - For keys of your own moves it returns nothing.
-- [ ] Stats computation takes the side (default White), and the punish rate is measured with your-side scores. White stats are unchanged.
-- [ ] Whole-object fixtures in the existing annotations tests gain `role`; no White expectation changes otherwise.
-- [ ] `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass, and the committed data files are untouched.
+- [x] Stats computation takes the side (default White), and the punish rate is measured with your-side scores. White stats are unchanged.
+- [x] Whole-object fixtures in the existing annotations tests gain `role`; no White expectation changes otherwise.
+- [x] `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass, and the committed data files are untouched.

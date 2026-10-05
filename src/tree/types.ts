@@ -1,4 +1,4 @@
-import type { BandId, TreeParams } from '../openings'
+import type { BandId, Side, TreeParams } from '../openings'
 
 export interface Opening {
   eco: string
@@ -36,13 +36,13 @@ export interface LearnerMove {
   games: number
 }
 export interface TreeNode {
-  id: string // 'root', or the post-trunk standard-UCI path joined by '.', e.g. 'g8f6.d2d3.f8c5.c2c3'
+  id: string // 'root', or the standard-UCI path after the band line joined by '.', e.g. 'g8f6.d2d3.f8c5.c2c3'
   parentId: string | null // null only for root
   depth: number // root 0, its children 1, ...
   ply: number // half-moves from the initial position to `fen`
   fen: string // after learnerMove if present, else after opponentMove
   opponentMove: OpponentMove | null // null only for root
-  learnerMove: LearnerMove | null // null for root, and when the reply position had < minGames games or no moves
+  learnerMove: LearnerMove | null // root: your first move if you move after the trunk; else null if < minGames games or no moves
   pathShare: number // root 1; child = parent.pathShare * opponentMove.share
   games: number // root: total games in the root position; others: opponentMove.games
   opening: Opening | null // most specific name known
@@ -58,7 +58,7 @@ export interface BandTree {
 export interface OpeningTree {
   openingId: string
   name: string
-  learner: 'white'
+  learner: Side
   trunk: string[]
   trunkSan: string[] // ['e4','e5','Nf3','Nc6','Bc4']
   speeds: string[]
@@ -84,7 +84,8 @@ export interface ShowableMove {
   fenAfter: string
   uci: string
   san: string
-  mover: 'white' | 'black'
+  mover: Side
+  role: 'learner' | 'opponent' // 'learner' when `mover` is the tree's side (your move)
   plyBefore: number
   lineSan: string[] // SANs from move 1 through this move
 }

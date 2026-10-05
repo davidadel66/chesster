@@ -4,8 +4,8 @@ import type { NodeProps } from '@xyflow/react'
 import { useOpeningData } from '../data/registry'
 import { TB_NODE_HEIGHT, TB_NODE_WIDTH } from '../layout'
 import type { PositionFlowNode } from '../layout'
-import { formatPercent, moveLabel } from '../tree/format'
 import { materialDiff } from '../tree/material'
+import { nodeCard } from './lineView'
 import { MiniBoard } from './MiniBoard'
 import { TreeActionsContext } from './treeActions'
 
@@ -18,26 +18,10 @@ export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
   const { treeNode: n, expanded } = data
   const { onToggle } = useContext(TreeActionsContext)
   const { tree } = useOpeningData()
-  const { opponentMove, learnerMove } = n
+  const { opponentMove } = n
   const score = useMemo(() => materialDiff(n.fen).score, [n.fen])
-
-  let move: string
-  let aside: string
-  let reply = ''
-  let lastUci: string | undefined
-  if (!opponentMove) {
-    move = moveLabel(tree.trunk.length - 1, tree.trunkSan[tree.trunkSan.length - 1])
-    aside = 'Start'
-    lastUci = tree.trunk[tree.trunk.length - 1]
-  } else {
-    // Half-moves played before the opponent's move (see decisions: §4.9's formula is off by one).
-    const plyBefore = n.ply - (learnerMove ? 2 : 1)
-    move = moveLabel(plyBefore, opponentMove.san)
-    aside = formatPercent(opponentMove.share)
-    if (learnerMove) reply = `→ ${moveLabel(n.ply - 1, learnerMove.san)}`
-    lastUci = (learnerMove ?? opponentMove).uci
-  }
-  const lastMove = useMemo(() => (lastUci ? squaresOf(lastUci) : undefined), [lastUci])
+  const { move, aside, reply, lastUci } = nodeCard(tree, n)
+  const lastMove = useMemo(() => squaresOf(lastUci), [lastUci])
 
   return (
     <div

@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
-import { isMainLine, nodeAtPly, openingNameAt } from './lineView';
+import { isMainLine, nodeAtPly, nodeCard, openingNameAt } from './lineView';
 import { lineMoves } from '../tree/format';
 import { SPEEDS, TREE_PARAMS } from '../openings';
 import type { BandTree, Opening, OpeningTree, TreeNode } from '../tree/types';
@@ -32,11 +32,12 @@ function pathTo(b: BandTree, id: string): TreeNode[] {
 }
 
 /**
- * Independent oracle: the node reached at each line index of `id`'s line. Trunk plies → root; then each path
- * node owns its opponent move and (if present) its learner move, in that order.
+ * Independent oracle: the node reached at each line index of `id`'s line. The plies up to the root (the trunk,
+ * plus your first move when the root carries one) → root; then each path node owns its opponent move and (if
+ * present) its learner move, in that order.
  */
-function expectedPlyNodes(tree: OpeningTree, b: BandTree, id: string): string[] {
-  const out: string[] = tree.trunk.map(() => 'root');
+function expectedPlyNodes(b: BandTree, id: string): string[] {
+  const out: string[] = Array.from({ length: b.nodes.root.ply }, () => 'root');
   for (const n of pathTo(b, id)) {
     if (n.opponentMove) out.push(n.id);
     if (n.learnerMove) out.push(n.id);
@@ -158,6 +159,69 @@ const QT = QG_TRUNK.length;
 const FALLBACK = 'Fallback Opening Name';
 
 // ---------------------------------------------------------------------------
+// Hand-built band, the Italian as Black: the root carries your first move 3…Bc5 (so the band line is 6 plies)
+// and branches on White's replies; ids are paths after the band line.
+// ---------------------------------------------------------------------------
+
+const BLACK_FIRST = 'f8c5'; // 3…Bc5
+const BK_A = 'c2c3.g8f6'; // 4.c3 Nf6
+const BK_A1 = 'c2c3.g8f6.d2d4.e5d4'; // 5.d4 exd4
+const BK_B = 'e1g1'; // 4.O-O, no answer (leaf)
+
+function buildBlackTree(): OpeningTree {
+  const line = [...italian.trunk, BLACK_FIRST];
+  const fenAfter = (ucis: string[]) => {
+    const chess = new Chess();
+    for (const u of ucis) playUci(chess, u);
+    return chess.fen();
+  };
+  const sanAfter = (before: string[], uci: string) => {
+    const chess = new Chess(fenAfter(before));
+    return playUci(chess, uci).san;
+  };
+  const node = (id: string, parentId: string, own: number, children: string[]): TreeNode => {
+    const segs = id.split('.');
+    const before = [...line, ...segs.slice(0, segs.length - own)];
+    return {
+      id,
+      parentId,
+      depth: parentId === 'root' ? 1 : 2,
+      ply: line.length + segs.length,
+      fen: fenAfter([...line, ...segs]),
+      opponentMove: { san: sanAfter(before, segs[segs.length - own]), uci: segs[segs.length - own], share: 0.5, games: 500 },
+      learnerMove: own === 2 ? { san: sanAfter([...line, ...segs.slice(0, -1)], segs.at(-1)!), uci: segs.at(-1)!, games: 300 } : null,
+      pathShare: 0.5,
+      games: 500,
+      opening: null,
+      children,
+    };
+  };
+  const nodes: Record<string, TreeNode> = {
+    root: {
+      id: 'root',
+      parentId: null,
+      depth: 0,
+      ply: line.length,
+      fen: fenAfter(line),
+      opponentMove: null,
+      learnerMove: { san: 'Bc5', uci: BLACK_FIRST, games: 4000 },
+      pathShare: 1,
+      games: 4000,
+      opening: { eco: 'C50', name: 'Italian Game: Giuoco Piano' },
+      children: [BK_A, BK_B],
+    },
+    [BK_A]: node(BK_A, 'root', 2, [BK_A1]),
+    [BK_A1]: node(BK_A1, BK_A, 2, []),
+    [BK_B]: node(BK_B, 'root', 1, []),
+  };
+  const blackBand: BandTree = { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes };
+  return { ...italian, openingId: 'italian-black', learner: 'black', bands: [blackBand] };
+}
+
+const black = buildBlackTree();
+const blackBand = black.bands[0];
+
+// ---------------------------------------------------------------------------
 // nodeAtPly
 // ---------------------------------------------------------------------------
 
@@ -216,7 +280,7 @@ describe('nodeAtPly', () => {
 
   it('matches the oracle at every index of every line in the band (indices as lineMoves lists them)', () => {
     for (const id of Object.keys(band.nodes)) {
-      const expected = expectedPlyNodes(italian, band, id);
+      const expected = expectedPlyNodes(band, id);
       expect(lineMoves(italian, band, id)).toHaveLength(expected.length);
       const actual = expected.map((_, i) => nodeAtPly(italian, band, id, i)?.id);
       expect(actual, id).toEqual(expected);
@@ -244,9 +308,34 @@ describe('nodeAtPly', () => {
     expect(nodeAtPly(qg, qgBand, id, len - 3)?.id).toBe('e7e6.b1c3.c7c6.e2e3');
   });
 
+  it('a root with your first move: every band-line ply (the trunk and 3…Bc5) maps to the root', () => {
+    for (const id of ['root', BK_A, BK_A1, BK_B]) {
+      for (let i = 0; i <= T; i++) expect(nodeAtPly(black, blackBand, id, i)?.id, `${id} @ ${i}`).toBe('root');
+    }
+  });
+
+  it('a root with your first move: White\'s reply and your answer after it map to the depth-1 node', () => {
+    expect(nodeAtPly(black, blackBand, BK_A1, T + 1)?.id).toBe(BK_A); // 4.c3
+    expect(nodeAtPly(black, blackBand, BK_A1, T + 2)?.id).toBe(BK_A); // 4…Nf6
+    expect(nodeAtPly(black, blackBand, BK_A1, T + 3)?.id).toBe(BK_A1); // 5.d4
+    expect(nodeAtPly(black, blackBand, BK_A1, T + 4)?.id).toBe(BK_A1); // 5…exd4
+    expect(nodeAtPly(black, blackBand, BK_B, T + 1)?.id).toBe(BK_B); // 4.O-O, the leaf's last ply
+  });
+
+  it('a root with your first move: matches the oracle at every index of every line', () => {
+    for (const id of Object.keys(blackBand.nodes)) {
+      const expected = expectedPlyNodes(blackBand, id);
+      expect(lineMoves(black, blackBand, id)).toHaveLength(expected.length);
+      expect(
+        expected.map((_, i) => nodeAtPly(black, blackBand, id, i)?.id),
+        id,
+      ).toEqual(expected);
+    }
+  });
+
   it('matches the oracle at every index of every line in the hand-built band', () => {
     for (const id of Object.keys(qgBand.nodes)) {
-      const expected = expectedPlyNodes(qg, qgBand, id);
+      const expected = expectedPlyNodes(qgBand, id);
       expect(lineMoves(qg, qgBand, id)).toHaveLength(expected.length);
       expect(
         expected.map((_, i) => nodeAtPly(qg, qgBand, id, i)?.id),
@@ -387,5 +476,36 @@ describe('isMainLine', () => {
     expect(isMainLine(qgBand, nodeAtPly(qg, qgBand, id, QT)!)).toBe(true); // e7e6.b1c3
     expect(isMainLine(qgBand, nodeAtPly(qg, qgBand, id, QT + 2)!)).toBe(false); // e7e6.b1c3.c7c6.e2e3
     expect(isMainLine(qgBand, nodeAtPly(qg, qgBand, id, QT + 4)!)).toBe(true); // the leaf
+  });
+});
+
+// ---------------------------------------------------------------------------
+// nodeCard (the study tree's cards: `{move} {aside}`, then `{reply}`; `lastUci` is the highlighted move)
+// ---------------------------------------------------------------------------
+
+describe('nodeCard', () => {
+  it('a White root card is the last trunk move with "Start", no reply, and highlights that move', () => {
+    expect(nodeCard(italian, root)).toEqual({ move: '3.Bc4', aside: 'Start', reply: '', lastUci: 'f1c4' });
+    expect(nodeCard(qg, qgBand.nodes.root)).toEqual({ move: '2.c4', aside: 'Start', reply: '', lastUci: 'c2c4' });
+  });
+
+  it('a root with your first move: the last trunk move with "Start", your first move as the reply, highlighted', () => {
+    expect(nodeCard(black, blackBand.nodes.root)).toEqual({
+      move: '3.Bc4',
+      aside: 'Start',
+      reply: '→ 3…Bc5',
+      lastUci: 'f8c5',
+    });
+  });
+
+  it('a reply card: the opponent move with its share, then your answer, highlighting your answer', () => {
+    expect(nodeCard(qg, qgBand.nodes['e7e6.b1c3'])).toEqual({ move: '2…e6', aside: '60%', reply: '→ 3.Nc3', lastUci: 'b1c3' });
+    expect(nodeCard(black, blackBand.nodes[BK_A])).toEqual({ move: '4.c3', aside: '50%', reply: '→ 4…Nf6', lastUci: 'g8f6' });
+    expect(nodeCard(black, blackBand.nodes[BK_A1])).toEqual({ move: '5.d4', aside: '50%', reply: '→ 5…exd4', lastUci: 'e5d4' });
+  });
+
+  it('a reply card with no answer: no reply row, highlighting the opponent move', () => {
+    expect(nodeCard(qg, qgBand.nodes['e7e6.b1c3.c7c6.e2e3.g8f6'])).toEqual({ move: '4…Nf6', aside: '75%', reply: '', lastUci: 'g8f6' });
+    expect(nodeCard(black, blackBand.nodes[BK_B])).toEqual({ move: '4.O-O', aside: '50%', reply: '', lastUci: 'e1g1' });
   });
 });

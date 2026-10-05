@@ -1,8 +1,10 @@
 export type OpeningId = 'italian' | 'ruy-lopez' | 'scotch' | 'london' | 'queens-gambit'
+/** The colour you play in an opening (CONTEXT.md "Side"). */
+export type Side = 'white' | 'black'
 export interface OpeningConfig {
   id: OpeningId
   name: string
-  learner: 'white'
+  learner: Side
   trunk: string[] // standard UCI from the initial position; odd length, so it ends on White's move
   blurb: string // one plain sentence (≤ 120 chars) for the gallery
 }

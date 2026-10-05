@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 import { DEFAULT_POSITION } from 'chess.js'
 import { moveKey, positionKey } from '../tree/annotations'
-import { moveLabel } from '../tree/format'
+import { bandLine, formatPercent, moveLabel } from '../tree/format'
 import type { BandTree, EvalTable, Evaluation, NoteTable, OpeningTree, TreeNode } from '../tree/types'
 
 /** The last move's from/to squares (`--last-move` in App.css). */
@@ -35,14 +35,15 @@ export function lineView(
 }
 
 /**
- * The tree node reached at line index `i` of `nodeId`'s line (as `lineMoves` lists it): root for trunk
- * plies, else the path node whose opponent or learner move is move `i`. Null at the initial position.
+ * The tree node reached at line index `i` of `nodeId`'s line (as `lineMoves` lists it): root for band-line
+ * plies (the trunk and any first move of yours), else the path node whose opponent or learner move is move `i`.
+ * Null at the initial position.
  */
 export function nodeAtPly(tree: OpeningTree, band: BandTree, nodeId: string, i: number): TreeNode | null {
   if (i < 0) return null
   const path: TreeNode[] = []
   for (let n = band.nodes[nodeId]; n.parentId !== null; n = band.nodes[n.parentId]) path.unshift(n)
-  let ply = tree.trunk.length
+  let ply = bandLine(tree, band).length
   if (i < ply) return band.nodes[band.rootId]
   for (const n of path) {
     ply += (n.opponentMove ? 1 : 0) + (n.learnerMove ? 1 : 0)
@@ -62,4 +63,33 @@ export function openingNameAt(band: BandTree, node: TreeNode, fallback: string):
 /** Whether `node` is its parent's first (most-played) child: the main line at that step. Root never is. */
 export function isMainLine(band: BandTree, node: TreeNode): boolean {
   return node.parentId !== null && band.nodes[node.parentId].children[0] === node.id
+}
+
+export interface NodeCard {
+  move: string // `3.Bc4`, `3…Nf6`
+  aside: string // the opponent move's share, or 'Start' on the root
+  reply: string // `→ {your move}`, or '' when the node has none
+  lastUci: string // the highlighted last move: the end of the card's line
+}
+
+/**
+ * A study-tree card's text. The root shows the trunk's last move as `Start`; any other node its opponent move
+ * and share. Your move at the node (on the root, your first move after the trunk) is the reply and the last move.
+ */
+export function nodeCard(tree: OpeningTree, n: TreeNode): NodeCard {
+  const { opponentMove, learnerMove } = n
+  const reply = learnerMove ? `→ ${moveLabel(n.ply - 1, learnerMove.san)}` : ''
+  if (!opponentMove) {
+    const last = tree.trunk.length - 1
+    const move = moveLabel(last, tree.trunkSan[last])
+    return { move, aside: 'Start', reply, lastUci: learnerMove?.uci ?? tree.trunk[last] }
+  }
+  // Half-moves played before the opponent's move (see decisions: §4.9's formula is off by one).
+  const plyBefore = n.ply - (learnerMove ? 2 : 1)
+  return {
+    move: moveLabel(plyBefore, opponentMove.san),
+    aside: formatPercent(opponentMove.share),
+    reply,
+    lastUci: (learnerMove ?? opponentMove).uci,
+  }
 }

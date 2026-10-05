@@ -37,7 +37,22 @@ export function sanLine(uciMoves: string[]): string[] {
   return uciMoves.map((uci) => playUci(chess, uci).san)
 }
 
-/** Full line from the initial position to `nodeId`: the trunk, then each node's opponent (+ learner) move. */
+/**
+ * The band line: the moves before the branches. The trunk, plus the root's `learnerMove` (your first move)
+ * when you're to move after the trunk (standard UCI). Node ids are paths after it.
+ */
+export function bandLine(tree: OpeningTree, band: BandTree): string[] {
+  const first = band.nodes[band.rootId].learnerMove
+  return first ? [...tree.trunk, first.uci] : [...tree.trunk]
+}
+
+/** `bandLine` in SAN. */
+export function bandLineSan(tree: OpeningTree, band: BandTree): string[] {
+  const first = band.nodes[band.rootId].learnerMove
+  return first ? [...tree.trunkSan, first.san] : [...tree.trunkSan]
+}
+
+/** Full line from the initial position to `nodeId`: the band line, then each node's opponent (+ learner) move. */
 export function lineMoves(
   tree: OpeningTree,
   band: BandTree,
@@ -49,7 +64,7 @@ export function lineMoves(
   for (let n: TreeNode | undefined = band.nodes[nodeId]; n && n.parentId !== null; n = band.nodes[n.parentId]) {
     path.unshift(n)
   }
-  const ucis = [...tree.trunk]
+  const ucis = bandLine(tree, band)
   for (const n of path) {
     if (n.opponentMove) ucis.push(n.opponentMove.uci)
     if (n.learnerMove) ucis.push(n.learnerMove.uci)

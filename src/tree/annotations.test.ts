@@ -6,13 +6,14 @@ import {
   learnerRepliesTo,
   moveKey,
   positionKey,
+  povScore,
   showableMoves,
   showablePositions,
   whiteShare,
   winningChances,
 } from './annotations';
 import { SPEEDS, TREE_PARAMS } from '../openings';
-import type { BandId } from '../openings';
+import type { BandId, Side } from '../openings';
 import type { BandTree, Evaluation, OpeningTree, ShowableMove, TreeNode } from './types';
 
 // ---------------------------------------------------------------------------
@@ -66,17 +67,19 @@ interface Def {
  * A def's parent is the already-built node whose `children` lists it; its own moves are the id
  * segments beyond the parent id (1 segment → opponent move only, learnerMove null; 2 → opponent +
  * learner). Defs must be listed parent-first; node insertion (= Object.keys) order is root, then defs.
+ * With `firstMove` (a Black tree), the root carries it as its learnerMove and ids are paths after it.
  */
-function buildBand(bandId: BandId, rootChildren: string[], defs: Def[]): BandTree {
+function buildBand(bandId: BandId, rootChildren: string[], defs: Def[], firstMove?: string): BandTree {
+  const line = firstMove ? [...TRUNK, firstMove] : TRUNK;
   const nodes: Record<string, TreeNode> = {
     root: {
       id: 'root',
       parentId: null,
       depth: 0,
-      ply: TRUNK.length,
-      fen: fenAfter(TRUNK),
+      ply: line.length,
+      fen: fenAfter(line),
       opponentMove: null,
-      learnerMove: null,
+      learnerMove: firstMove ? { san: sanAfter(TRUNK, firstMove), uci: firstMove, games: 6000 } : null,
       pathShare: 1,
       games: 10000,
       opening: { eco: 'C50', name: 'Italian Game' },
@@ -97,11 +100,11 @@ function buildBand(bandId: BandId, rootChildren: string[], defs: Def[]): BandTre
       id: d.id,
       parentId: parent.id,
       depth: parent.depth + 1,
-      ply: TRUNK.length + segs.length,
-      fen: fenAfter([...TRUNK, ...segs]),
-      opponentMove: { san: sanAfter([...TRUNK, ...before], opp), uci: opp, share: d.share, games: d.games },
+      ply: line.length + segs.length,
+      fen: fenAfter([...line, ...segs]),
+      opponentMove: { san: sanAfter([...line, ...before], opp), uci: opp, share: d.share, games: d.games },
       learnerMove: learn
-        ? { san: sanAfter([...TRUNK, ...before, opp], learn), uci: learn, games: Math.round(d.games * 0.6) }
+        ? { san: sanAfter([...line, ...before, opp], learn), uci: learn, games: Math.round(d.games * 0.6) }
         : null,
       pathShare: parent.pathShare * d.share,
       games: d.games,
@@ -146,11 +149,11 @@ const BAND_Y = buildBand(
   ],
 );
 
-function makeTree(bands: BandTree[]): OpeningTree {
+function makeTree(bands: BandTree[], learner: Side = 'white'): OpeningTree {
   return {
-    openingId: 'italian',
+    openingId: learner === 'white' ? 'italian' : 'italian-black',
     name: 'Italian Game',
-    learner: 'white',
+    learner,
     trunk: TRUNK,
     trunkSan: TRUNK_SAN,
     speeds: SPEEDS,
@@ -162,20 +165,53 @@ function makeTree(bands: BandTree[]): OpeningTree {
 const TREE = makeTree([BAND_X, BAND_Y]);
 const ROOT_ONLY_TREE = makeTree([buildBand('u1400', [], [])]);
 
+// The Italian as Black: each root carries your first move, which differs by level (3…Nf6 under 1400, 3…Bc5
+// above), and branches on White's replies. Ids are paths after the band line.
+const BX_A = 'd2d3.f8c5'; // after 3…Nf6: 4.d3 Bc5
+const BX_B = 'f3g5'; // after 3…Nf6: 4.Ng5, no answer
+const BY_A = 'c2c3.g8f6'; // after 3…Bc5: 4.c3 Nf6
+const BY_B = 'd2d3.g8f6'; // after 3…Bc5: 4.d3 Nf6
+const BY_A1 = 'c2c3.g8f6.d2d4.e5d4'; // 5.d4 exd4
+const BLACK_X = buildBand(
+  'u1400',
+  [BX_A, BX_B],
+  [
+    { id: BX_A, share: 0.5, games: 3000, children: [] },
+    { id: BX_B, share: 0.3, games: 1800, children: [] },
+  ],
+  'g8f6',
+);
+const BLACK_Y = buildBand(
+  '1400-1800',
+  [BY_A, BY_B],
+  [
+    { id: BY_A, share: 0.5, games: 3000, children: [BY_A1] },
+    { id: BY_B, share: 0.4, games: 2400, children: [] },
+    { id: BY_A1, share: 0.6, games: 1800, children: [] },
+  ],
+  'f8c5',
+);
+const BLACK_Z = buildBand('1800plus', [BY_B], [{ id: BY_B, share: 0.6, games: 3600, children: [] }], 'f8c5');
+const BLACK_TREE = makeTree([BLACK_X, BLACK_Y, BLACK_Z], 'black');
+/** Full UCI path of a Black node's line: the trunk, your first move, then the id segments. */
+const blackPath = (first: string, id: string): string[] => [...TRUNK, first, ...id.split('.')];
+
 /** Full UCI path (trunk + node id segments) of a node's line. */
 const path = (id: string): string[] => [...TRUNK, ...id.split('.')];
 
-/** Expected ShowableMove for move index `i` of the line `ucis`, computed by chess.js. */
-function expectedMove(ucis: string[], i: number): ShowableMove {
+/** Expected ShowableMove for move index `i` of the line `ucis` in a `learner` tree, computed by chess.js. */
+function expectedMove(ucis: string[], i: number, learner: Side = 'white'): ShowableMove {
   const line = replay(ucis);
   const fenBefore = i === 0 ? DEFAULT_POSITION : line[i - 1].fen;
+  const mover = i % 2 === 0 ? 'white' : 'black';
   return {
     key: mk(fenBefore, ucis[i]),
     fenBefore,
     fenAfter: line[i].fen,
     uci: ucis[i],
     san: line[i].san,
-    mover: i % 2 === 0 ? 'white' : 'black',
+    mover,
+    role: mover === learner ? 'learner' : 'opponent',
     plyBefore: i,
     lineSan: line.slice(0, i + 1).map((m) => m.san),
   };
@@ -604,6 +640,43 @@ describe('showableMoves', () => {
       expect(positions.has(pk(m.fenAfter))).toBe(true);
     }
   });
+
+  it("a White tree: White's moves are yours (learner), Black's the opponent's", () => {
+    for (const m of showableMoves(TREE)) expect(m.role, m.san).toBe(m.mover === 'white' ? 'learner' : 'opponent');
+  });
+
+  it("a Black tree: exact list, each level's first move included as yours", () => {
+    expect(showableMoves(BLACK_TREE)).toEqual([
+      // band X: the trunk, 3…Nf6, then 4.d3 Bc5 and 4.Ng5
+      ...[0, 1, 2, 3, 4].map((i) => expectedMove(TRUNK, i, 'black')),
+      expectedMove([...TRUNK, 'g8f6'], 5, 'black'),
+      expectedMove(blackPath('g8f6', BX_A), 6, 'black'),
+      expectedMove(blackPath('g8f6', BX_A), 7, 'black'),
+      expectedMove(blackPath('g8f6', BX_B), 6, 'black'),
+      // band Y: 3…Bc5, 4.c3 Nf6, 4.d3 Nf6 (transposes to X's 4…Bc5, but a new move), 5.d4 exd4
+      expectedMove([...TRUNK, 'f8c5'], 5, 'black'),
+      expectedMove(blackPath('f8c5', BY_A), 6, 'black'),
+      expectedMove(blackPath('f8c5', BY_A), 7, 'black'),
+      expectedMove(blackPath('f8c5', BY_B), 6, 'black'),
+      expectedMove(blackPath('f8c5', BY_B), 7, 'black'),
+      expectedMove(blackPath('f8c5', BY_A1), 8, 'black'),
+      expectedMove(blackPath('f8c5', BY_A1), 9, 'black'),
+      // band Z adds nothing new
+    ]);
+  });
+
+  it("a Black tree: Black's moves are yours (learner), White's the opponent's, from 1.e4 on", () => {
+    const got = showableMoves(BLACK_TREE);
+    expect(got.slice(0, 6).map((m) => [m.san, m.role])).toEqual([
+      ['e4', 'opponent'],
+      ['e5', 'learner'],
+      ['Nf3', 'opponent'],
+      ['Nc6', 'learner'],
+      ['Bc4', 'opponent'],
+      ['Nf6', 'learner'],
+    ]);
+    for (const m of got) expect(m.role, m.san).toBe(m.mover === 'black' ? 'learner' : 'opponent');
+  });
 });
 
 // ---------------------------------------------------------------------------
@@ -665,6 +738,46 @@ describe('learnerRepliesTo', () => {
     for (const m of showableMoves(TREE)) {
       const replies = learnerRepliesTo(TREE, m.key);
       if (m.mover === 'white') expect(replies).toEqual([]);
+    }
+  });
+
+  it("a Black tree: trunk White moves → the next band-line move: 1.e4 → ['e5'], 2.Nf3 → ['Nc6']", () => {
+    expect(learnerRepliesTo(BLACK_TREE, mk(DEFAULT_POSITION, 'e2e4'))).toEqual(['e5']);
+    expect(learnerRepliesTo(BLACK_TREE, mk(fenAfter(TRUNK.slice(0, 2)), 'g1f3'))).toEqual(['Nc6']);
+  });
+
+  it("a Black tree: the last trunk move → each level's distinct first move, in level order: 3.Bc4 → [Nf6, Bc5]", () => {
+    const bc4 = mk(fenAfter(TRUNK.slice(0, 4)), 'f1c4');
+    expect(learnerRepliesTo(BLACK_TREE, bc4)).toEqual(['Nf6', 'Bc5']);
+    expect(learnerRepliesTo(makeTree([BLACK_Y, BLACK_X], 'black'), bc4)).toEqual(['Bc5', 'Nf6']);
+    expect(learnerRepliesTo(makeTree([BLACK_Y, BLACK_Z], 'black'), bc4)).toEqual(['Bc5']);
+  });
+
+  it("a Black tree: a tree White move → the node's answer: 4.c3 → [Nf6], 4.d3 after 3…Nf6 → [Bc5], 5.d4 → [exd4]", () => {
+    expect(learnerRepliesTo(BLACK_TREE, mk(fenAfter([...TRUNK, 'f8c5']), 'c2c3'))).toEqual(['Nf6']);
+    expect(learnerRepliesTo(BLACK_TREE, mk(fenAfter([...TRUNK, 'f8c5']), 'd2d3'))).toEqual(['Nf6']);
+    expect(learnerRepliesTo(BLACK_TREE, mk(fenAfter([...TRUNK, 'g8f6']), 'd2d3'))).toEqual(['Bc5']);
+    expect(learnerRepliesTo(BLACK_TREE, mk(fenAfter(blackPath('f8c5', BY_A)), 'd2d4'))).toEqual(['exd4']);
+  });
+
+  it('a Black tree: a tree White move with no answer → []', () => {
+    expect(learnerRepliesTo(BLACK_TREE, mk(fenAfter([...TRUNK, 'g8f6']), 'f3g5'))).toEqual([]); // 4.Ng5
+  });
+
+  it('a Black tree: your own moves → [] (1…e5, 2…Nc6, 3…Bc5, 3…Nf6, 4…Nf6, 5…exd4)', () => {
+    expect(learnerRepliesTo(BLACK_TREE, mk(AFTER_E4, 'e7e5'))).toEqual([]);
+    expect(learnerRepliesTo(BLACK_TREE, mk(fenAfter(TRUNK.slice(0, 3)), 'b8c6'))).toEqual([]);
+    expect(learnerRepliesTo(BLACK_TREE, mk(ROOT_FEN, 'f8c5'))).toEqual([]);
+    expect(learnerRepliesTo(BLACK_TREE, mk(ROOT_FEN, 'g8f6'))).toEqual([]);
+    expect(learnerRepliesTo(BLACK_TREE, mk(fenAfter([...TRUNK, 'f8c5', 'c2c3']), 'g8f6'))).toEqual([]);
+    expect(learnerRepliesTo(BLACK_TREE, mk(fenAfter([...blackPath('f8c5', BY_A), 'd2d4']), 'e5d4'))).toEqual([]);
+  });
+
+  it('a Black tree: every showable move of yours → [], and every White move but the leaf 4.Ng5 has an answer', () => {
+    for (const m of showableMoves(BLACK_TREE)) {
+      const replies = learnerRepliesTo(BLACK_TREE, m.key);
+      if (m.role === 'learner') expect(replies, m.san).toEqual([]);
+      else if (m.uci !== 'f3g5') expect(replies.length, m.san).toBeGreaterThan(0);
     }
   });
 });
@@ -753,5 +866,42 @@ describe('evalScore', () => {
     expect(evalScore({ result: '1/2-1/2' }) === 0).toBe(true);
     expect(evalScore({ result: '1/2-1/2' })).toBeLessThan(evalScore({ cp: 1 }));
     expect(evalScore({ result: '1/2-1/2' })).toBeGreaterThan(evalScore({ cp: -1 }));
+  });
+});
+
+// ---------------------------------------------------------------------------
+// povScore: evalScore from your side
+// ---------------------------------------------------------------------------
+
+describe('povScore', () => {
+  it("White: the same number as evalScore, for cp, mate and result evals", () => {
+    expect(povScore({ cp: 35 }, 'white')).toBe(35);
+    expect(povScore({ cp: -120 }, 'white')).toBe(-120);
+    expect(povScore({ mate: 3 }, 'white')).toBe(99997);
+    expect(povScore({ mate: -2 }, 'white')).toBe(-99998);
+    expect(povScore({ result: '1-0' }, 'white')).toBe(1e6);
+    expect(povScore({ result: '0-1' }, 'white')).toBe(-1e6);
+  });
+
+  it("Black: its negation, for cp, mate and result evals (good for Black scores high)", () => {
+    expect(povScore({ cp: 35 }, 'black')).toBe(-35);
+    expect(povScore({ cp: -120 }, 'black')).toBe(120);
+    expect(povScore({ mate: 3 }, 'black')).toBe(-99997);
+    expect(povScore({ mate: -2 }, 'black')).toBe(99998);
+    expect(povScore({ result: '1-0' }, 'black')).toBe(-1e6);
+    expect(povScore({ result: '0-1' }, 'black')).toBe(1e6);
+  });
+
+  it('a level position and a draw score 0 for both sides', () => {
+    for (const side of ['white', 'black'] as const) {
+      expect(povScore({ cp: 0 }, side) === 0, side).toBe(true);
+      expect(povScore({ result: '1/2-1/2' }, side) === 0, side).toBe(true);
+    }
+  });
+
+  it('Black prefers what White fears: the order flips (mate −1 best, mate 1 worst)', () => {
+    const ordered: Evaluation[] = [{ mate: -1 }, { mate: -5 }, { cp: -2000 }, { cp: 0 }, { cp: 2000 }, { mate: 5 }, { mate: 1 }];
+    const scores = ordered.map((ev) => povScore(ev, 'black'));
+    for (let i = 1; i < scores.length; i++) expect(scores[i - 1]).toBeGreaterThan(scores[i]);
   });
 });

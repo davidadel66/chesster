@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { computeOpeningStats } from './stats';
 import type { OpeningBandStats } from './stats';
+import type { Side } from '../openings';
 import { positionKey } from './annotations';
 import type { BandTree, EvalTable, Evaluation, ExplorerPosition, TreeNode } from './types';
 
@@ -40,18 +41,20 @@ interface Def {
  * Builds a self-consistent BandTree from post-trunk UCI ids, with every fen/san computed by chess.js.
  * A def's parent is the already-built node whose `children` lists it; its own moves are the id
  * segments beyond the parent id (1 segment → opponent move only; 2 → opponent + learner).
- * `nodes` keeps the defs' insertion order, which need not match any `children` order.
+ * `nodes` keeps the defs' insertion order, which need not match any `children` order. With `firstMove` (a Black
+ * tree), the root carries it as its learnerMove and ids are paths after it.
  */
-function buildBand(rootChildren: string[], defs: Def[], rootGames = 10000): BandTree {
+function buildBand(rootChildren: string[], defs: Def[], rootGames = 10000, firstMove?: string): BandTree {
+  const line = firstMove ? [...TRUNK, firstMove] : TRUNK;
   const nodes: Record<string, TreeNode> = {
     root: {
       id: 'root',
       parentId: null,
       depth: 0,
-      ply: TRUNK.length,
-      fen: fenAfter(TRUNK),
+      ply: line.length,
+      fen: fenAfter(line),
       opponentMove: null,
-      learnerMove: null,
+      learnerMove: firstMove ? { san: sanAfter(TRUNK, firstMove), uci: firstMove, games: 6000 } : null,
       pathShare: 1,
       games: rootGames,
       opening: { eco: 'C50', name: 'Italian Game' },
@@ -72,11 +75,11 @@ function buildBand(rootChildren: string[], defs: Def[], rootGames = 10000): Band
       id: d.id,
       parentId: parent.id,
       depth: parent.depth + 1,
-      ply: TRUNK.length + segs.length,
-      fen: fenAfter([...TRUNK, ...segs]),
-      opponentMove: { san: sanAfter([...TRUNK, ...before], opp), uci: opp, share: d.share, games: d.games },
+      ply: line.length + segs.length,
+      fen: fenAfter([...line, ...segs]),
+      opponentMove: { san: sanAfter([...line, ...before], opp), uci: opp, share: d.share, games: d.games },
       learnerMove: learn
-        ? { san: sanAfter([...TRUNK, ...before, opp], learn), uci: learn, games: Math.round(d.games * 0.6) }
+        ? { san: sanAfter([...line, ...before, opp], learn), uci: learn, games: Math.round(d.games * 0.6) }
         : null,
       pathShare: parent.pathShare * d.share,
       games: d.games,
@@ -150,6 +153,10 @@ const ROOT_ONLY_EVALS = evalTable([[ROOT_FEN, { cp: 30 }]]);
 
 function stats(band: BandTree, evals: EvalTable, startPos = START, rootPos = ROOT_POS): OpeningBandStats {
   return computeOpeningStats({ tree: band, evals, startPos, rootPos });
+}
+
+function sideStats(band: BandTree, evals: EvalTable, side: Side): OpeningBandStats {
+  return computeOpeningStats({ tree: band, evals, startPos: START, rootPos: ROOT_POS, side });
 }
 
 // ---------------------------------------------------------------------------
@@ -442,6 +449,89 @@ describe('computeOpeningStats — punishable', () => {
     const s = stats(BAND3, evals);
     expect(s.punishable).toBe(3);
     expect(s.punishRate).toBe(1);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// punishable / punishRate for Black (your-side scores)
+// ---------------------------------------------------------------------------
+
+describe('computeOpeningStats — punishable for Black', () => {
+  // The Italian as Black: the root carries 3…Bc5; White replies 4.c3 Nf6 (then 5.d4), 4.d3 Nf6 and 4.b4.
+  const BLACK_ROOT = [...TRUNK, 'f8c5'];
+  const W1 = 'c2c3.g8f6';
+  const W1a = 'c2c3.g8f6.d2d4';
+  const W2 = 'd2d3.g8f6';
+  const W3 = 'b2b4';
+  const BLACK_BAND = buildBand(
+    [W1, W2, W3],
+    [
+      { id: W1, share: 0.5, games: 5000, children: [W1a] },
+      { id: W1a, share: 0.6, games: 3000, children: [] },
+      { id: W2, share: 0.3, games: 3000, children: [] },
+      { id: W3, share: 0.1, games: 1000, children: [] },
+    ],
+    10000,
+    'f8c5',
+  );
+  const ROOT = fenAfter(BLACK_ROOT);
+
+  it('fixture sanity: the root position is after 3…Bc5', () => {
+    expect(BLACK_BAND.nodes.root.fen).toBe(ROOT);
+    expect(BLACK_BAND.nodes.root.learnerMove?.san).toBe('Bc5');
+  });
+
+  it('a White reply that swings exactly 100cp toward Black is punishable; 99cp is not', () => {
+    const evals = evalTable([
+      [ROOT, { cp: 30 }],
+      [fenAfter([...BLACK_ROOT, 'c2c3']), { cp: -70 }], // −100 for White = +100 for Black: punishable
+      [fenAfter([...BLACK_ROOT, 'd2d3']), { cp: -69 }], // +99 for Black: not
+      [fenAfter([...BLACK_ROOT, 'b2b4']), { cp: -400 }], // +430 for Black: punishable
+    ]);
+    const s = sideStats(BLACK_BAND, evals, 'black');
+    expect(s.opponentMoves).toBe(4);
+    expect(s.punishable).toBe(2);
+    expect(s.punishRate).toBeCloseTo(2 / 4, 12);
+  });
+
+  it('a swing toward White is not punishable for Black (it is for White, the default side)', () => {
+    const evals = evalTable([
+      [ROOT, { cp: 30 }],
+      [fenAfter([...BLACK_ROOT, 'c2c3']), { cp: 230 }], // +200 for White
+      [fenAfter([...BLACK_ROOT, 'd2d3']), { cp: 160 }], // +130 for White
+      [fenAfter([...BLACK_ROOT, 'b2b4']), { cp: 30 }],
+    ]);
+    expect(sideStats(BLACK_BAND, evals, 'black').punishable).toBe(0);
+    expect(sideStats(BLACK_BAND, evals, 'white').punishable).toBe(2);
+    expect(stats(BLACK_BAND, evals).punishable).toBe(2);
+  });
+
+  it('a White reply that allows Black a mate is punishable; one that allows White a mate is not', () => {
+    const evals = evalTable([
+      [ROOT, { cp: 30 }],
+      [fenAfter([...BLACK_ROOT, 'c2c3']), { mate: -4 }],
+      [fenAfter([...BLACK_ROOT, 'd2d3']), { mate: 3 }],
+      [fenAfter([...BLACK_ROOT, 'b2b4']), { mate: -1 }],
+    ]);
+    expect(sideStats(BLACK_BAND, evals, 'black').punishable).toBe(2);
+    expect(sideStats(BLACK_BAND, evals, 'white').punishable).toBe(1);
+  });
+
+  it("deeper White replies compare against their parent's position (after your answer)", () => {
+    const afterNf6 = BLACK_BAND.nodes[W1].fen;
+    const evals = (before: number, after: number) =>
+      evalTable([
+        [ROOT, { cp: 30 }],
+        [afterNf6, { cp: before }],
+        [fenAfter([...BLACK_ROOT, ...W1a.split('.')]), { cp: after }],
+      ]);
+    expect(sideStats(BLACK_BAND, evals(20, -80), 'black').punishable).toBe(1); // +100 for Black
+    expect(sideStats(BLACK_BAND, evals(-60, -80), 'black').punishable).toBe(0); // +20 for Black (+110 vs the root)
+  });
+
+  it("evalAtRoot is the root position's eval (after your first move), still in White's view", () => {
+    expect(sideStats(BLACK_BAND, evalTable([[ROOT, { cp: 35 }]]), 'black').evalAtRoot).toEqual({ cp: 35 });
+    expect(() => sideStats(BLACK_BAND, evalTable([[fenAfter(TRUNK), { cp: 35 }]]), 'black')).toThrow();
   });
 });
 

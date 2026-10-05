@@ -1,5 +1,6 @@
 import { DEFAULT_POSITION } from 'chess.js'
-import { lineMoves, replayUcis } from './format'
+import type { Side } from '../openings'
+import { bandLine, lineMoves, replayUcis } from './format'
 import type { Evaluation, OpeningTree, ShowableMove } from './types'
 
 /** The first 4 FEN fields (placement, side, castling, en passant): the position without its clocks. */
@@ -37,6 +38,11 @@ export function evalScore(ev: Evaluation): number {
   return ev.cp
 }
 
+/** `evalScore` from `side`'s view: White's number as is, negated for Black (higher = better for that side). */
+export function povScore(ev: Evaluation, side: Side): number {
+  return side === 'white' ? evalScore(ev) : -evalScore(ev)
+}
+
 /** White's share of the eval bar: in (0, 1), or exactly 1 / 0 / 0.5 for a game result. */
 export function whiteShare(ev: Evaluation): number {
   return (winningChances(ev) + 1) / 2
@@ -71,7 +77,10 @@ export function showablePositions(tree: OpeningTree): string[] {
   return [...byKey.values()]
 }
 
-/** Every move the app can display, in `showablePositions` traversal order; deduped by moveKey, first kept. */
+/**
+ * Every move the app can display (each level's band line included), in `showablePositions` traversal order;
+ * deduped by moveKey, first kept.
+ */
 export function showableMoves(tree: OpeningTree): ShowableMove[] {
   const byKey = new Map<string, ShowableMove>()
   for (const line of allLines(tree)) {
@@ -79,13 +88,15 @@ export function showableMoves(tree: OpeningTree): ShowableMove[] {
       const fenBefore = i === 0 ? DEFAULT_POSITION : line[i - 1].fen
       const key = moveKey(fenBefore, uci)
       if (byKey.has(key)) return
+      const mover = i % 2 === 0 ? 'white' : 'black'
       byKey.set(key, {
         key,
         fenBefore,
         fenAfter: fen,
         uci,
         san,
-        mover: i % 2 === 0 ? 'white' : 'black',
+        mover,
+        role: mover === tree.learner ? 'learner' : 'opponent',
         plyBefore: i,
         lineSan: line.slice(0, i + 1).map((m) => m.san),
       })
@@ -95,16 +106,22 @@ export function showableMoves(tree: OpeningTree): ShowableMove[] {
 }
 
 /**
- * The distinct White SANs, first seen first, played right after the Black move `key` anywhere in the app:
- * the next trunk move for a trunk Black move, else every tree learner reply to an opponent move with this key.
- * `[]` for White moves and unknown keys.
+ * Your distinct SANs, first seen first, played right after the opponent move `key` anywhere in the app: the
+ * next band-line move for a band-line opponent move (so the trunk's last move gets each level's first move, in
+ * level order), else every tree learner reply to an opponent move with this key. Parity follows the tree's
+ * side. `[]` for your own moves and unknown keys.
  */
 export function learnerRepliesTo(tree: OpeningTree, key: string): string[] {
   const replies = new Set<string>()
 
-  const trunk = replayUcis(tree.trunk)
-  for (let i = 1; i + 1 < trunk.length; i += 2) {
-    if (moveKey(trunk[i - 1].fen, trunk[i].uci) === key) replies.add(trunk[i + 1].san)
+  // Opponent moves sit at the band line's odd indices in a White tree, its even ones in a Black tree.
+  const firstOpponentPly = tree.learner === 'white' ? 1 : 0
+  for (const band of tree.bands) {
+    const line = replayUcis(bandLine(tree, band))
+    for (let i = firstOpponentPly; i + 1 < line.length; i += 2) {
+      const fenBefore = i === 0 ? DEFAULT_POSITION : line[i - 1].fen
+      if (moveKey(fenBefore, line[i].uci) === key) replies.add(line[i + 1].san)
+    }
   }
 
   for (const band of tree.bands) {

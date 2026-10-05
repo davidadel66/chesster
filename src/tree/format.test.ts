@@ -2,7 +2,18 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
-import { formatLine, formatPercent, lineMoves, mainLineLeaf, moveLabel, replayUcis, sanLine, uciToSan } from './format';
+import {
+  bandLine,
+  bandLineSan,
+  formatLine,
+  formatPercent,
+  lineMoves,
+  mainLineLeaf,
+  moveLabel,
+  replayUcis,
+  sanLine,
+  uciToSan,
+} from './format';
 import { AVAILABLE, DEFAULT_BAND, SPEEDS, TREE_PARAMS } from '../openings';
 import type { BandTree, OpeningTree, TreeNode } from './types';
 
@@ -41,18 +52,20 @@ interface Def {
  * Builds a self-consistent BandTree from post-trunk UCI ids, with every fen/san computed by chess.js.
  * A def's parent is the already-built node whose `children` lists it; its own moves are the id
  * segments beyond the parent id (1 segment → opponent move only, learnerMove null; 2 → opponent +
- * learner). Defs must be listed parent-first.
+ * learner). Defs must be listed parent-first. With `firstMove` (a Black tree), the root carries it as its
+ * learnerMove and every id is a path after it (the band line).
  */
-function buildBand(rootChildren: string[], defs: Def[]): BandTree {
+function buildBand(rootChildren: string[], defs: Def[], firstMove?: string): BandTree {
+  const line = firstMove ? [...TRUNK, firstMove] : TRUNK;
   const nodes: Record<string, TreeNode> = {
     root: {
       id: 'root',
       parentId: null,
       depth: 0,
-      ply: TRUNK.length,
-      fen: fenAfter(TRUNK),
+      ply: line.length,
+      fen: fenAfter(line),
       opponentMove: null,
-      learnerMove: null,
+      learnerMove: firstMove ? { san: sanAfter(TRUNK, firstMove), uci: firstMove, games: 6000 } : null,
       pathShare: 1,
       games: 10000,
       opening: { eco: 'C50', name: 'Italian Game' },
@@ -73,11 +86,11 @@ function buildBand(rootChildren: string[], defs: Def[]): BandTree {
       id: d.id,
       parentId: parent.id,
       depth: parent.depth + 1,
-      ply: TRUNK.length + segs.length,
-      fen: fenAfter([...TRUNK, ...segs]),
-      opponentMove: { san: sanAfter([...TRUNK, ...before], opp), uci: opp, share: d.share, games: d.games },
+      ply: line.length + segs.length,
+      fen: fenAfter([...line, ...segs]),
+      opponentMove: { san: sanAfter([...line, ...before], opp), uci: opp, share: d.share, games: d.games },
       learnerMove: learn
-        ? { san: sanAfter([...TRUNK, ...before, opp], learn), uci: learn, games: Math.round(d.games * 0.6) }
+        ? { san: sanAfter([...line, ...before, opp], learn), uci: learn, games: Math.round(d.games * 0.6) }
         : null,
       pathShare: parent.pathShare * d.share,
       games: d.games,
@@ -116,6 +129,22 @@ const TREE: OpeningTree = {
   generatedAt: '2026-10-03T00:00:00.000Z',
   bands: [BAND],
 };
+
+// The Italian as Black: the root carries your first move 3…Bc5 and branches on White's replies.
+const BLACK_FIRST = 'f8c5'; // 3…Bc5
+const BK_A = 'c2c3.g8f6'; // 4.c3 Nf6
+const BK_A1 = 'c2c3.g8f6.d2d4.e5d4'; // 5.d4 exd4
+const BK_B = 'e1g1'; // 4.O-O, no answer (leaf)
+const BLACK_BAND = buildBand(
+  [BK_A, BK_B],
+  [
+    { id: BK_A, share: 0.5, games: 3000, children: [BK_A1] },
+    { id: BK_A1, share: 0.6, games: 1800, children: [] },
+    { id: BK_B, share: 0.3, games: 1800, children: [] },
+  ],
+  BLACK_FIRST,
+);
+const BLACK_TREE: OpeningTree = { ...TREE, openingId: 'italian-black', learner: 'black', bands: [BLACK_BAND] };
 
 /** Expected lineMoves output: `fen` after each move, by an independent chess.js replay. */
 function expectedLine(ucis: string[], sans: string[]) {
@@ -274,6 +303,37 @@ describe('sanLine', () => {
 });
 
 // ---------------------------------------------------------------------------
+// bandLine / bandLineSan
+// ---------------------------------------------------------------------------
+
+describe('bandLine / bandLineSan', () => {
+  it('a root without a first move (every White tree): exactly the trunk', () => {
+    expect(bandLine(TREE, BAND)).toEqual(TRUNK);
+    expect(bandLineSan(TREE, BAND)).toEqual(TRUNK_SAN);
+  });
+
+  it("a root with your first move: the trunk, then that move (1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5)", () => {
+    expect(bandLine(BLACK_TREE, BLACK_BAND)).toEqual(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5']);
+    expect(bandLineSan(BLACK_TREE, BLACK_BAND)).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Bc5']);
+  });
+
+  it("ends at the root's position and ply", () => {
+    for (const [tree, band] of [[TREE, BAND], [BLACK_TREE, BLACK_BAND]] as const) {
+      const line = bandLine(tree, band);
+      expect(line).toHaveLength(band.nodes.root.ply);
+      expect(fenAfter(line)).toBe(band.nodes.root.fen);
+    }
+  });
+
+  it("doesn't alias the tree's trunk", () => {
+    bandLine(TREE, BAND).push('g8f6');
+    bandLineSan(TREE, BAND).push('Nf6');
+    expect(TREE.trunk).toEqual(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4']);
+    expect(TREE.trunkSan).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']);
+  });
+});
+
+// ---------------------------------------------------------------------------
 // lineMoves
 // ---------------------------------------------------------------------------
 
@@ -315,6 +375,23 @@ describe('lineMoves', () => {
   it('depth-1 leaf without a learnerMove: trunk + one opponent move', () => {
     const line = lineMoves(TREE, BAND, C);
     expect(line).toEqual(expectedLine([...TRUNK, 'h7h6'], [...TRUNK_SAN, 'h6']));
+  });
+
+  it("a root with your first move: 'root' → the band line (trunk + 3…Bc5)", () => {
+    expect(lineMoves(BLACK_TREE, BLACK_BAND, 'root')).toEqual(
+      expectedLine([...TRUNK, 'f8c5'], [...TRUNK_SAN, 'Bc5']),
+    );
+  });
+
+  it('a root with your first move: a node line is the band line, then each node\'s opponent (+ your) move', () => {
+    const line = lineMoves(BLACK_TREE, BLACK_BAND, BK_A1);
+    expect(line).toEqual(
+      expectedLine([...TRUNK, 'f8c5', 'c2c3', 'g8f6', 'd2d4', 'e5d4'], [...TRUNK_SAN, 'Bc5', 'c3', 'Nf6', 'd4', 'exd4']),
+    );
+    expect(line.at(-1)?.fen).toBe(BLACK_BAND.nodes[BK_A1].fen);
+    expect(lineMoves(BLACK_TREE, BLACK_BAND, BK_B)).toEqual(
+      expectedLine([...TRUNK, 'f8c5', 'e1g1'], [...TRUNK_SAN, 'Bc5', 'O-O']),
+    );
   });
 
   it('throws Error on an unknown nodeId', () => {

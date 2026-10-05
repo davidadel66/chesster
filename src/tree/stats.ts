@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
-import type { BandId, OpeningId } from '../openings'
-import { evalScore, positionKey } from './annotations'
+import type { BandId, OpeningId, Side } from '../openings'
+import { positionKey, povScore } from './annotations'
 import { playUci } from './format'
 import type { BandTree, EvalTable, Evaluation, ExplorerPosition, Opening, TreeNode } from './types'
 
@@ -28,7 +28,7 @@ export interface OpeningBandStats {
   maxDepth: number // max node depth
   nodes: number
   opponentMoves: number // count of non-root nodes (each = one opponent move)
-  punishable: number // non-root nodes whose opponent move swings the eval ≥ +100cp for White
+  punishable: number // non-root nodes whose opponent move swings the eval ≥ +100cp for you
   punishRate: number // punishable / opponentMoves (0 when opponentMoves is 0)
   topReplies: ReplyShare[] // root.children's opponent moves, in order (max 5)
   branches: Branch[] // one per root child (max 5), children order at both levels
@@ -39,7 +39,7 @@ export interface OpeningsStatsFile {
   openings: Partial<Record<OpeningId, Record<BandId, OpeningBandStats>>>
 }
 
-/** A swing of at least this many centipawns for White makes an opponent move punishable. */
+/** A swing of at least this many centipawns for you makes an opponent move punishable. */
 export const PUNISH_CP = 100
 const MAX_REPLIES = 5
 
@@ -50,32 +50,36 @@ function replyShare(node: TreeNode): ReplyShare {
   return { san: node.opponentMove.san, share: node.opponentMove.share }
 }
 
-/** True iff the opponent move into `node` hands White ≥ PUNISH_CP (before = parent fen, after = + that move). */
-function isPunishable(node: TreeNode, parent: TreeNode, evals: EvalTable): boolean {
+/** True iff the opponent move into `node` hands `side` ≥ PUNISH_CP (before = parent fen, after = + that move). */
+function isPunishable(node: TreeNode, parent: TreeNode, evals: EvalTable, side: Side): boolean {
   if (!node.opponentMove) return false
   const chess = new Chess(parent.fen)
   playUci(chess, node.opponentMove.uci)
   const before = evals.evals[positionKey(parent.fen)]
   const after = evals.evals[positionKey(chess.fen())]
   if (!before || !after) return false
-  return evalScore(after) - evalScore(before) >= PUNISH_CP
+  return povScore(after, side) - povScore(before, side) >= PUNISH_CP
 }
 
-/** Gallery numbers for one band: popularity and results from the explorer, shape and punish rate from the tree. */
+/**
+ * Gallery numbers for one band: popularity and results from the explorer, shape and punish rate from the tree.
+ * `side` is yours (default White): the punish rate counts the opponent moves you can punish.
+ */
 export function computeOpeningStats(input: {
   tree: BandTree
   evals: EvalTable
   startPos: ExplorerPosition
   rootPos: ExplorerPosition
+  side?: Side
 }): OpeningBandStats {
-  const { tree, evals, startPos, rootPos } = input
+  const { tree, evals, startPos, rootPos, side = 'white' } = input
   const root = tree.nodes[tree.rootId]
   const evalAtRoot = evals.evals[positionKey(root.fen)]
   if (!evalAtRoot) throw new Error(`No eval for the root position ${positionKey(root.fen)}`)
 
   const all = Object.values(tree.nodes)
   const nonRoot = all.filter((n) => n.parentId !== null)
-  const punishable = nonRoot.filter((n) => isPunishable(n, tree.nodes[n.parentId as string], evals)).length
+  const punishable = nonRoot.filter((n) => isPunishable(n, tree.nodes[n.parentId as string], evals, side)).length
   const games = total(rootPos)
   const childrenOf = (n: TreeNode) => n.children.slice(0, MAX_REPLIES).map((id) => tree.nodes[id])
 
