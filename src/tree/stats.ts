@@ -18,9 +18,9 @@ export interface Branch extends ReplyShare {
 
 export interface OpeningBandStats {
   opening: Opening | null // the band root's opening (eco + name), for the gallery title
-  reach: number // root total games / start-position total games (0..1)
-  games: number // total(rootPos)
-  white: number // root W/D/L as fractions summing to 1
+  reach: number // trunk-position total games / start-position total games (0..1)
+  games: number // total(rootPos), the trunk position (before your first move, if any)
+  white: number // trunk-position W/D/L as fractions summing to 1
   draws: number
   black: number
   evalAtRoot: Evaluation // from evals[positionKey(root.fen)]
@@ -32,6 +32,8 @@ export interface OpeningBandStats {
   punishRate: number // punishable / opponentMoves (0 when opponentMoves is 0)
   topReplies: ReplyShare[] // root.children's opponent moves, in order (max 5)
   branches: Branch[] // one per root child (max 5), children order at both levels
+  rootLearnerUci?: string // your first move after the trunk at this level (the root's learnerMove); omitted when none
+  rootLearnerSan?: string
 }
 
 export interface OpeningsStatsFile {
@@ -63,7 +65,8 @@ function isPunishable(node: TreeNode, parent: TreeNode, evals: EvalTable, side: 
 
 /**
  * Gallery numbers for one band: popularity and results from the explorer, shape and punish rate from the tree.
- * `side` is yours (default White): the punish rate counts the opponent moves you can punish.
+ * `side` is yours (default White): the punish rate counts the opponent moves you can punish. `rootPos` is the
+ * trunk position, so reach, games and W/D/L match the other side's opening; the root eval is the root's position.
  */
 export function computeOpeningStats(input: {
   tree: BandTree
@@ -82,6 +85,8 @@ export function computeOpeningStats(input: {
   const punishable = nonRoot.filter((n) => isPunishable(n, tree.nodes[n.parentId as string], evals, side)).length
   const games = total(rootPos)
   const childrenOf = (n: TreeNode) => n.children.slice(0, MAX_REPLIES).map((id) => tree.nodes[id])
+
+  const firstMove = root.learnerMove ? { rootLearnerUci: root.learnerMove.uci, rootLearnerSan: root.learnerMove.san } : {}
 
   return {
     opening: root.opening,
@@ -103,5 +108,6 @@ export function computeOpeningStats(input: {
       reply: child.learnerMove?.san ?? null,
       children: childrenOf(child).map(replyShare),
     })),
+    ...firstMove,
   }
 }

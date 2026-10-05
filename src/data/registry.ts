@@ -33,6 +33,12 @@ function importFiles(id: OpeningId): Promise<JsonModules> {
         import('./queens-gambit.evals.json'),
         import('./queens-gambit.notes.json'),
       ])
+    case 'italian-black':
+      return Promise.all([
+        import('./italian-black.tree.json'),
+        import('./italian-black.evals.json'),
+        import('./italian-black.notes.json'),
+      ])
     default:
       return Promise.reject(new Error(`No data loader for opening "${id}"`))
   }

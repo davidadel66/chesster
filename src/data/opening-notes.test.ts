@@ -35,28 +35,39 @@ function playUci(chess: Chess, uci: string, ctx: string) {
 }
 
 /**
- * Every (position, move) the tree contains, derived straight from the tree with chess.js — the trunk,
- * then each node's opponent move (from its parent's fen) and learner move — along with the White SANs
- * that immediately follow each Black move. Independent of `showableMoves`/`learnerRepliesTo`, so the
- * coverage and give-away checks can't pass vacuously if those helpers return too little.
+ * Every (position, move) the tree contains, derived straight from the tree with chess.js — the trunk, each
+ * level's first move after it (the root's learnerMove, if any), then each node's opponent move (from its parent's
+ * fen) and learner move — along with your SANs that immediately follow each opponent move (parity by the tree's
+ * side). Independent of `showableMoves`/`learnerRepliesTo`, so the coverage and give-away checks can't pass
+ * vacuously if those helpers return too little.
  */
 function deriveFromTree(tree: OpeningTree): { keys: Set<string>; replies: Map<string, Set<string>> } {
   const keys = new Set<string>();
   const replies = new Map<string, Set<string>>();
-  const addReply = (blackKey: string, san: string) => {
-    if (!replies.has(blackKey)) replies.set(blackKey, new Set());
-    (replies.get(blackKey) as Set<string>).add(san);
+  const addReply = (oppKey: string, san: string) => {
+    if (!replies.has(oppKey)) replies.set(oppKey, new Set());
+    (replies.get(oppKey) as Set<string>).add(san);
   };
+  const you = tree.learner === 'white' ? 'w' : 'b';
 
   const chess = new Chess(DEFAULT_POSITION);
-  let prevBlackKey: string | null = null;
+  let prevOppKey: string | null = null;
   tree.trunk.forEach((uci, i) => {
     const key = mvKey(chess.fen(), uci);
     const mv = playUci(chess, uci, `trunk[${i}]`);
     keys.add(key);
-    if (prevBlackKey) addReply(prevBlackKey, mv.san);
-    prevBlackKey = mv.color === 'b' ? key : null;
+    if (prevOppKey) addReply(prevOppKey, mv.san);
+    prevOppKey = mv.color === you ? null : key;
   });
+
+  for (const band of tree.bands) {
+    const first = band.nodes[band.rootId].learnerMove;
+    if (!first) continue;
+    const pos = new Chess(chess.fen());
+    keys.add(mvKey(pos.fen(), first.uci));
+    playUci(pos, first.uci, `${band.bandId} root learnerMove`);
+    if (prevOppKey) addReply(prevOppKey, first.san);
+  }
 
   for (const band of tree.bands) {
     for (const n of Object.values(band.nodes) as TreeNode[]) {
@@ -99,6 +110,82 @@ describe('opening-notes.test helpers', () => {
     expect(mentionsSan('The queen eyes Qd4 squares.', 'd4')).toBe(false);
     expect(mentionsSan('Black develops the knight.', 'Nf3')).toBe(false);
     expect(mentionsSan('Black prepares Ng5x.', 'Ng5')).toBe(false);
+  });
+});
+
+/** A minimal Italian-as-Black tree: one level, root 3…Bc5, one White reply 4.c3 answered by 4…Nf6. */
+function tinyBlackTree(): OpeningTree {
+  const trunk = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'];
+  const fen = (ucis: string[]) => {
+    const c = new Chess();
+    for (const u of ucis) playUci(c, u, 'fixture');
+    return c.fen();
+  };
+  const node = (over: Partial<TreeNode>): TreeNode => ({
+    id: 'root',
+    parentId: null,
+    depth: 0,
+    ply: 6,
+    fen: fen([...trunk, 'f8c5']),
+    opponentMove: null,
+    learnerMove: null,
+    pathShare: 1,
+    games: 1000,
+    opening: null,
+    children: [],
+    ...over,
+  });
+  return {
+    openingId: 'italian-black',
+    name: 'Italian Game',
+    learner: 'black',
+    trunk,
+    trunkSan: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'],
+    speeds: [],
+    params: {} as OpeningTree['params'],
+    generatedAt: '',
+    bands: [
+      {
+        bandId: '1400-1800',
+        label: '1400–1800',
+        ratings: [1400, 1600],
+        rootId: 'root',
+        nodes: {
+          root: node({ learnerMove: { san: 'Bc5', uci: 'f8c5', games: 600 }, children: ['c2c3.g8f6'] }),
+          'c2c3.g8f6': node({
+            id: 'c2c3.g8f6',
+            parentId: 'root',
+            depth: 1,
+            ply: 8,
+            fen: fen([...trunk, 'f8c5', 'c2c3', 'g8f6']),
+            opponentMove: { san: 'c3', uci: 'c2c3', share: 0.5, games: 500 },
+            learnerMove: { san: 'Nf6', uci: 'g8f6', games: 300 },
+            pathShare: 0.5,
+            games: 500,
+          }),
+        },
+      },
+    ],
+  };
+}
+
+describe('deriveFromTree on a Black tree (parity by role, not colour)', () => {
+  it("covers the trunk, your first move and the tree's moves", () => {
+    const tree = tinyBlackTree();
+    const keys = new Set(showableMoves(tree).map((m) => m.key));
+    expect(deriveFromTree(tree).keys).toEqual(keys);
+    expect(keys.size).toBe(8);
+  });
+
+  it("maps each White move to Black's answer: 1.e4 → e5, 3.Bc4 → Bc5 (your first move), 4.c3 → Nf6", () => {
+    const tree = tinyBlackTree();
+    const bySan = new Map(showableMoves(tree).map((m) => [m.san, m.key]));
+    const { replies } = deriveFromTree(tree);
+    expect([...replies.keys()].map((k) => showableMoves(tree).find((m) => m.key === k)?.san)).toEqual(['e4', 'Nf3', 'Bc4', 'c3']);
+    expect(replies.get(bySan.get('e4') as string)).toEqual(new Set(['e5']));
+    expect(replies.get(bySan.get('Bc4') as string)).toEqual(new Set(['Bc5']));
+    expect(replies.get(bySan.get('c3') as string)).toEqual(new Set(['Nf6']));
+    for (const [key, sans] of replies) expect(learnerRepliesTo(tree, key)).toEqual([...sans]);
   });
 });
 
@@ -292,8 +379,8 @@ describe.each([...AVAILABLE])('%s.notes.json', (id) => {
   // -------------------------------------------------------------------------
 
   // ~260 learnerRepliesTo calls over a whole tree; allow headroom beyond the 5s default.
-  describe("opponent-move notes don't reveal White's reply", { timeout: 30_000 }, () => {
-    it('learnerRepliesTo covers every White reply found in the tree (guards the check below against passing vacuously)', () => {
+  describe("opponent-move notes don't reveal your reply", { timeout: 30_000 }, () => {
+    it('learnerRepliesTo covers every reply of yours found in the tree (guards the check below against passing vacuously)', () => {
       const { replies } = deriveFromTree(TREE);
       expect(replies.size).toBeGreaterThan(2);
       const gaps: string[] = [];
@@ -309,17 +396,17 @@ describe.each([...AVAILABLE])('%s.notes.json', (id) => {
       expect(
         collect((note, key) => {
           const named = repliesFor(key).filter((san) => mentionsSan(note, san));
-          return named.length ? `names White's reply ${named.join(', ')}` : null;
+          return named.length ? `names your reply ${named.join(', ')}` : null;
         }),
       ).toEqual([]);
     });
 
-    it('Black-move notes contain no opening name from the tree (case-insensitive, full name)', () => {
+    it('opponent-move notes contain no opening name from the tree (case-insensitive, full name)', () => {
       const names = openingNames();
       expect(names.length).toBeGreaterThan(0);
       expect(
         collect((note, key) => {
-          if (BY_KEY.get(key)?.mover !== 'black') return null;
+          if (BY_KEY.get(key)?.role !== 'opponent') return null;
           const lower = note.toLowerCase();
           const hit = names.filter((name) => lower.includes(name.toLowerCase()));
           return hit.length ? `names opening ${hit.map((h) => JSON.stringify(h)).join(', ')}` : null;

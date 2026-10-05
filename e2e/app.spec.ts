@@ -2357,10 +2357,10 @@ async function runClockUntil(
 
 const heroPlayed = async (page: Page): Promise<number> => Number((await heroBoard(page).getAttribute('data-played')) ?? NaN);
 
-/** §4.5 Openings: the cards, in OPENINGS order among AVAILABLE ids. */
+/** §4.5 Openings: the cards, in OPENINGS order among AVAILABLE White ids (the landing is White-only). */
 async function landingCards(): Promise<OpeningConfig[]> {
   const { AVAILABLE } = await openings();
-  return OPENINGS.filter((o) => AVAILABLE.includes(o.id));
+  return OPENINGS.filter((o) => o.learner === 'white' && AVAILABLE.includes(o.id));
 }
 
 test('landing story: nav, hero (looping board), the 5 sections in order each activated on scroll, §01 tree, §02 engine board + arrow + note, §03 practice demo to "Line complete!", the opening cards, footer; cards and CTAs navigate', async ({ page }) => {
@@ -2918,7 +2918,7 @@ function defaultBandOf(tree: OpeningTree): BandTree {
   return band;
 }
 
-test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings lists exactly the AVAILABLE openings', async ({ page }) => {
+test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings lists exactly the AVAILABLE White openings', async ({ page }) => {
   const { AVAILABLE, OPENINGS } = await openings();
   // Unknown id → NotFound, with a brand-link and an Openings link, and no study app.
   await page.goto('/#/learn/nope');
@@ -2951,7 +2951,7 @@ test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings
   await expect(nav).toHaveText('Openings');
   await expect(nav).toHaveAttribute('href', '#/openings');
 
-  // nav-openings → the gallery (openings-gallery §5), whose data-count is the number of AVAILABLE ids
+  // nav-openings → the gallery (openings-gallery §5), whose data-count is the number of AVAILABLE White ids
   // with stats; ArrowRight walks them in OPENINGS order, each with a gallery-cta to its study route.
   await nav.click();
   await expect.poll(() => hashOf(page)).toBe('#/openings');
@@ -2960,7 +2960,9 @@ test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings
   const stats = JSON.parse(
     readFileSync(new URL('../src/data/openings.stats.json', import.meta.url), 'utf8'),
   ) as { openings: Record<string, unknown> };
-  const listed = OPENINGS.filter((o) => AVAILABLE.includes(o.id) && stats.openings[o.id] !== undefined);
+  const listed = OPENINGS.filter(
+    (o) => o.learner === 'white' && AVAILABLE.includes(o.id) && stats.openings[o.id] !== undefined,
+  );
   expect(AVAILABLE.length, 'AVAILABLE is non-empty').toBeGreaterThan(0);
   expect(listed.length, 'some AVAILABLE ids have stats').toBeGreaterThan(0);
   await expect(gallery).toHaveAttribute('data-count', String(listed.length));
@@ -3034,6 +3036,61 @@ test('25 practice another opening: the seed-42 London line played by clicks comp
   await expect(lineName(page)).toHaveText(L.name);
   await expectCounters(page, 1, '100%');
   await expect(practicePanel(page)).toContainText(doneSub(L, 0));
+});
+
+// black-side ticket 03: the Italian Game as Black, end to end in Explore (the board isn't flipped yet: ticket 04).
+test("black-side smoke: #/learn/italian-black shows the Italian Game, a tree whose root card carries the default level's first move, and clicking a reply card plays its line", async ({ page }) => {
+  const tree = readTreeJson('italian-black');
+  expect(tree.learner, 'data: italian-black is a Black tree').toBe('black');
+  const band = defaultBandOf(tree);
+  const root = band.nodes.root;
+  const first = root.learnerMove;
+  if (!first) throw new Error(`data: italian-black ${band.bandId} root has no first move`);
+  const rootMoves = lineMoves(tree, band, 'root');
+  expect(rootMoves.map((m) => m.san), 'data: the band line is the trunk plus your first move').toEqual([
+    ...tree.trunkSan,
+    first.san,
+  ]);
+  const items = page.getByTestId('line-move');
+
+  await page.goto('/#/learn/italian-black');
+  await expect(page.getByTestId('not-found')).toHaveCount(0);
+  await expect(page.locator('h1')).toHaveText('Italian Game');
+
+  // The tree: the default level's root and its children (White's replies), the root card carrying your first move.
+  await expectRendered(page, rootAndChildren(band));
+  expect(root.children.length, 'data: at least 2 White replies at the root').toBeGreaterThanOrEqual(2);
+  await expect(treeNode(page, 'root').locator('.position-node-reply')).toHaveText(
+    `→ ${moveLabel(tree.trunk.length, first.san)}`,
+  );
+  // Root selected: the moves panel lists the band line, cursor on your first move.
+  await expect
+    .poll(() => lineMoveLabels(page), { message: 'moves panel lists the trunk + your first move at load' })
+    .toEqual(rootMoves.map((m, i) => moveLabel(i, m.san)));
+  await expect(items.last()).toHaveAttribute('aria-current', 'step');
+
+  // Clicking a reply card replays its line from the root's position: White's reply, then your answer.
+  const id = root.children.find((c) => band.nodes[c].learnerMove !== null);
+  if (!id) throw new Error(`data: italian-black ${band.bandId}: no root child has a learnerMove`);
+  const { opponentMove, learnerMove } = band.nodes[id];
+  const moves = lineMoves(tree, band, id);
+  const last = moves.length - 1;
+  const start = last - 2;
+  await treeNode(page, id).click();
+  await expect.poll(() => lineMoveLabels(page)).toEqual(moves.map((m, i) => moveLabel(i, m.san)));
+  await expect(items.nth(start)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await expect(items.nth(start + 1)).toHaveAttribute('aria-current', 'step');
+  await expect(items.nth(last)).toHaveAttribute('aria-current', 'step', { timeout: REPLAY_TOTAL_MS });
+  // The board shows the line's end: White's reply and your answer on their destination squares.
+  const end = new Chess(moves[last].fen);
+  for (const uci of [opponentMove!.uci, learnerMove!.uci]) {
+    const sq = uci.slice(2, 4) as Square;
+    const p = end.get(sq);
+    await expect(page.locator(`[data-square="${sq}"] [data-piece]`), `piece on ${sq}`).toHaveAttribute(
+      'data-piece',
+      `${p!.color}${p!.type.toUpperCase()}`,
+    );
+  }
 });
 
 // Review fix: a failed opening load shows a retryable error instead of a blank app.

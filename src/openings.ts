@@ -1,11 +1,21 @@
-export type OpeningId = 'italian' | 'ruy-lopez' | 'scotch' | 'london' | 'queens-gambit'
+export type OpeningId =
+  | 'italian'
+  | 'ruy-lopez'
+  | 'scotch'
+  | 'london'
+  | 'queens-gambit'
+  | 'italian-black'
+  | 'ruy-lopez-black'
+  | 'scotch-black'
+  | 'london-black'
+  | 'queens-gambit-black'
 /** The colour you play in an opening (CONTEXT.md "Side"). */
 export type Side = 'white' | 'black'
 export interface OpeningConfig {
   id: OpeningId
   name: string
   learner: Side
-  trunk: string[] // standard UCI from the initial position; odd length, so it ends on White's move
+  trunk: string[] // standard UCI from the initial position; legal, and it must branch (if you're to move after it, the root carries your first move)
   blurb: string // one plain sentence (≤ 120 chars) for the gallery
 }
 export const ITALIAN: OpeningConfig = {
@@ -43,7 +53,53 @@ export const QUEENS_GAMBIT: OpeningConfig = {
   trunk: ['d2d4', 'd7d5', 'c2c4'],
   blurb: "Offer the c-pawn to pull Black's d-pawn away and claim the center.",
 }
-export const OPENINGS: OpeningConfig[] = [ITALIAN, RUY_LOPEZ, SCOTCH, LONDON, QUEENS_GAMBIT]
+
+// The same five openings as Black: same name and trunk, side Black. Every trunk ends on White's move, so each
+// level's root carries your first move after it, picked per level (CONTEXT.md "Your move").
+export const ITALIAN_BLACK: OpeningConfig = {
+  ...ITALIAN,
+  id: 'italian-black',
+  learner: 'black',
+  blurb: "Develop as fast as White does, guard f7 and strike back in the center before the bishop's pressure tells.",
+}
+export const RUY_LOPEZ_BLACK: OpeningConfig = {
+  ...RUY_LOPEZ,
+  id: 'ruy-lopez-black',
+  learner: 'black',
+  blurb: "Keep e5 standing against the pin's slow pressure, finish developing and wait for the moment to break free.",
+}
+export const SCOTCH_BLACK: OpeningConfig = {
+  ...SCOTCH,
+  id: 'scotch-black',
+  learner: 'black',
+  blurb: "Use White's early center trade to develop with tempo, hitting the knight on d4 and pressing on e4.",
+}
+export const LONDON_BLACK: OpeningConfig = {
+  ...LONDON,
+  id: 'london-black',
+  learner: 'black',
+  blurb: "Fight White's fixed setup early, before the pawn triangle and the bishop on f4 settle into place.",
+}
+export const QUEENS_GAMBIT_BLACK: OpeningConfig = {
+  ...QUEENS_GAMBIT,
+  id: 'queens-gambit-black',
+  learner: 'black',
+  blurb: 'Hold the center against the c-pawn offer, develop calmly and free your game with a well-timed pawn break.',
+}
+
+/** The catalogue: the White five, then the Black five. */
+export const OPENINGS: OpeningConfig[] = [
+  ITALIAN,
+  RUY_LOPEZ,
+  SCOTCH,
+  LONDON,
+  QUEENS_GAMBIT,
+  ITALIAN_BLACK,
+  RUY_LOPEZ_BLACK,
+  SCOTCH_BLACK,
+  LONDON_BLACK,
+  QUEENS_GAMBIT_BLACK,
+]
 
 /** The config with this id, or undefined (own-property lookup only, so `constructor` etc. are unknown). */
 export function openingById(id: string): OpeningConfig | undefined {
@@ -54,7 +110,7 @@ export function openingById(id: string): OpeningConfig | undefined {
  * Openings whose tree, evals AND notes files all exist in `src/data/`; edited by hand as data lands.
  * Lives here (not in `src/data/registry.ts`) so scripts and e2e can import it without the JSON loaders.
  */
-export const AVAILABLE: OpeningId[] = ['italian', 'ruy-lopez', 'scotch', 'london', 'queens-gambit']
+export const AVAILABLE: OpeningId[] = ['italian', 'ruy-lopez', 'scotch', 'london', 'queens-gambit', 'italian-black']
 
 export type BandId = 'u1400' | '1400-1800' | '1800plus'
 export interface BandConfig {

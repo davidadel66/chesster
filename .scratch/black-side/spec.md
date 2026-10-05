@@ -84,6 +84,7 @@ The rule for your move also gains a 5% share floor, on both sides (ADR 0001). Th
 
 **Tree shape**
 - When you are to move after the trunk, the level's root node carries `learnerMove` (your first move). Its position and ply are *after* that move. Its children are the opponent's replies to it. Its `games` is the game count of the position after your move, so root children's shares still equal games / root games. Its opening name is the one after your move, falling back to the trunk's.
+- The root's first move also records `share`: its share of the trunk position's games (the root's `games` counts the position after it). No other move carries `share`.
 - If the trunk position has fewer than the minimum games, or no moves, the root is a leaf: no `learnerMove`, and the position is the trunk end.
 - Node ids stay paths of moves after the **band line**, so your first move is never part of a child id.
 - When the opponent is to move after the trunk (every White opening), the root is unchanged.

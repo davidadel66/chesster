@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { buildBandTree, buildOpeningTree } from './build';
-import { ITALIAN, BANDS, SPEEDS, DEFAULT_BAND, TREE_PARAMS } from '../openings';
+import { ITALIAN, ITALIAN_BLACK, BANDS, SPEEDS, DEFAULT_BAND, TREE_PARAMS } from '../openings';
 import type { BandConfig, TreeParams } from '../openings';
 import type { BandTree, Evaluation, ExplorerClient, ExplorerMove, ExplorerPosition, Opening, PositionEvaluator, TreeNode } from './types';
 
@@ -1624,5 +1624,242 @@ describe('buildOpeningTree: engine veto', () => {
 
     expect(ids(tree.bands[0])).toEqual(['g8f6.f3g5', 'root']);
     expect(ids(tree.bands[1])).toEqual(['f8c5.d2d3', 'root']);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Black: your first move after the trunk (black-side spec "Tree shape", "The rule for your move")
+// ---------------------------------------------------------------------------
+
+/** Explorer move with `games` games scoring ≈ `score` for Black, i.e. (black + draws/2) / games (no draws). */
+function Bm(uci: string, san: string, games: number, score = 0.5, opening: Opening | null = null): ExplorerMove {
+  const black = Math.round(games * score);
+  return { uci, san, white: games - black, draws: 0, black, opening };
+}
+
+const O_GIUOCO: Opening = { eco: 'C50', name: 'Italian Game: Giuoco Piano' };
+
+describe('buildBandTree: Black root carries your first move', () => {
+  it("root position, ply and games are after your move; its children are White's replies to it, ids after it", async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(10000, [Bm('f8c5', 'Bc5', 5000), Bm('g8f6', 'Nf6', 3000)], O_ROOT));
+    fx.add(['f8c5'], P(4800, [M('c2c3', 'c3', 2000), M('d2d3', 'd3', 1500), M('b2b4', 'b4', 200)], O_GIUOCO));
+    fx.add(['f8c5', 'c2c3'], P(2000, [Bm('g8f6', 'Nf6', 1200)]));
+    fx.add(['f8c5', 'd2d3'], P(1500, [Bm('g8f6', 'Nf6', 1000)]));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN_BLACK, BAND, fake.client, params({ maxDepth: 1 }));
+
+    expect(band.nodes.root).toEqual({
+      id: 'root',
+      parentId: null,
+      depth: 0,
+      ply: 6,
+      fen: fenAt('f8c5'),
+      opponentMove: null,
+      learnerMove: { san: 'Bc5', uci: 'f8c5', games: 5000, share: 0.5 },
+      pathShare: 1,
+      games: 4800, // total of the position after 3…Bc5
+      opening: O_GIUOCO,
+      children: ['c2c3.g8f6', 'd2d3.g8f6'], // b4 is 200 / 4800 < 5%
+    });
+    expect(ids(band)).toEqual(['c2c3.g8f6', 'd2d3.g8f6', 'root']);
+    const c3 = node(band, 'c2c3.g8f6');
+    expect(c3.opponentMove).toEqual({ san: 'c3', uci: 'c2c3', share: 2000 / 4800, games: 2000 });
+    expect(c3.learnerMove).toEqual({ san: 'Nf6', uci: 'g8f6', games: 1200 });
+    expect(c3.ply).toBe(8);
+    expect(c3.fen).toBe(fenAt('f8c5', 'c2c3', 'g8f6'));
+    expect(fake.keys()).toEqual([k(), k('f8c5'), k('f8c5', 'c2c3'), k('f8c5', 'd2d3')]);
+  });
+});
+
+describe('buildBandTree: your move is scored from your side (Black)', () => {
+  it("the first move skips the most-played …Bc5 scoring 40% for Black for …Nf6 scoring 50% (wins for Black + draws/2)", async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(10000, [Bm('f8c5', 'Bc5', 5000, 0.4), W('g8f6', 'Nf6', 1200, 1200, 1200)])); // Nf6: (1200 + 600) / 3600 = 0.5
+    fx.add(['g8f6'], P(3500, []));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN_BLACK, BAND, fake.client, params());
+
+    expect(band.nodes.root.learnerMove).toEqual({ san: 'Nf6', uci: 'g8f6', games: 3600, share: 0.36 });
+    expect(band.nodes.root.fen).toBe(fenAt('g8f6'));
+    expect(fake.keys()).toEqual([k(), k('g8f6')]);
+  });
+
+  it('a deeper Black move skips the most-played reply scoring 40% for Black for one scoring 55% with a 10% share', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(10000, [Bm('f8c5', 'Bc5', 5000)]));
+    fx.add(['f8c5'], P(5000, [M('c2c3', 'c3', 5000)]));
+    fx.add(['f8c5', 'c2c3'], P(5000, [Bm('g8f6', 'Nf6', 3000, 0.4), Bm('d7d6', 'd6', 500, 0.55), Bm('a7a6', 'a6', 200, 0.9)]));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN_BLACK, BAND, fake.client, params({ maxDepth: 1 }));
+
+    expect(node(band, 'c2c3.d7d6').learnerMove).toEqual({ san: 'd6', uci: 'd7d6', games: 500 });
+  });
+
+  it('a White opening still scores from White: the same counts pick the other move', async () => {
+    // As White after 3…Nf6: Ng5 scores 0.4 for White (0.6 for Black), d3 0.5 for both.
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [M('g8f6', 'Nf6', 1000)]));
+    fx.add(['g8f6'], P(5000, [M('f3g5', 'Ng5', 3000, 0.4), M('d2d3', 'd3', 1000, 0.5)]));
+    const band = await buildBandTree(ITALIAN, BAND, fakeClient(fx.map).client, params({ maxDepth: 1 }));
+    expect(node(band, 'g8f6.d2d3').learnerMove).toEqual({ san: 'd3', uci: 'd2d3', games: 1000 });
+  });
+});
+
+describe('buildBandTree: the engine veto compares from your side (Black)', () => {
+  /** Root: 3…Bc5 (most played) and 3…Nf6; evals (White's view) keyed by your first move. */
+  async function vetoFirstMove(evals: Record<string, Evaluation>) {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(10000, [Bm('f8c5', 'Bc5', 5000), Bm('g8f6', 'Nf6', 3000)]));
+    fx.add(['f8c5'], P(100, []));
+    fx.add(['g8f6'], P(100, []));
+    const ev = fakeEvaluator(evalMap(Object.entries(evals).map(([uci, e]): [string[], Evaluation] => [[uci], e])));
+    const sink = logSink();
+    const band = await buildBandTree(ITALIAN_BLACK, BAND, fakeClient(fx.map).client, vparams(), sink.log, ev.evaluator);
+    return { root: band.nodes.root, sink, ev };
+  }
+
+  it("a first move that's 100cp worse for Black (+1.20 vs +0.20 in White's view) is vetoed, with a [veto] line", async () => {
+    const { root, sink, ev } = await vetoFirstMove({ f8c5: { cp: 120 }, g8f6: { cp: 20 } });
+
+    expect(root.learnerMove).toEqual({ san: 'Nf6', uci: 'g8f6', games: 3000, share: 0.3 });
+    expect(root.fen).toBe(fenAt('g8f6'));
+    expect(ev.calls).toEqual([[fenAt('f8c5'), fenAt('g8f6')]]);
+    expect(sink.vetoes()).toEqual(['[veto] 1800+ 1.e4 e5 2.Nf3 Nc6 3.Bc4: Bc5 → Nf6']);
+  });
+
+  it("a candidate 100cp better for White is not a veto for Black: the usual pick stands", async () => {
+    const { root, sink } = await vetoFirstMove({ f8c5: { cp: 20 }, g8f6: { cp: 120 } });
+
+    expect(root.learnerMove?.san).toBe('Bc5');
+    expect(sink.vetoes()).toEqual([]);
+  });
+
+  it('99cp worse for Black keeps the usual pick', async () => {
+    const { root } = await vetoFirstMove({ f8c5: { cp: 119 }, g8f6: { cp: 20 } });
+    expect(root.learnerMove?.san).toBe('Bc5');
+  });
+
+  it('a mate for White after the usual pick is vetoed for a cp move; a mate for Black is never vetoed', async () => {
+    expect((await vetoFirstMove({ f8c5: { mate: 3 }, g8f6: { cp: 300 } })).root.learnerMove?.san).toBe('Nf6');
+    expect((await vetoFirstMove({ f8c5: { mate: -3 }, g8f6: { cp: -900 } })).root.learnerMove?.san).toBe('Bc5');
+  });
+
+  it('a deeper Black move is vetoed from Black\'s side too', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(10000, [Bm('f8c5', 'Bc5', 5000)]));
+    fx.add(['f8c5'], P(5000, [M('c2c3', 'c3', 5000)]));
+    fx.add(['f8c5', 'c2c3'], P(5000, [Bm('g8f6', 'Nf6', 3000), Bm('d7d6', 'd6', 1000)]));
+    const ev = fakeEvaluator(
+      evalMap([
+        [['f8c5'], { cp: 30 }],
+        [['f8c5', 'c2c3', 'g8f6'], { cp: 150 }],
+        [['f8c5', 'c2c3', 'd7d6'], { cp: 40 }],
+      ]),
+    );
+    const sink = logSink();
+
+    const band = await buildBandTree(ITALIAN_BLACK, BAND, fakeClient(fx.map).client, vparams({ maxDepth: 1 }), sink.log, ev.evaluator);
+
+    expect(node(band, 'c2c3.d7d6').learnerMove).toEqual({ san: 'd6', uci: 'd7d6', games: 1000 });
+    expect(sink.vetoes()).toEqual(['[veto] 1800+ 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.c3: Nf6 → d6']);
+  });
+});
+
+describe('buildBandTree: a thin or empty trunk position gives a Black root leaf', () => {
+  it.each([
+    ['fewer than minGames games', P(299, [Bm('f8c5', 'Bc5', 200)], O_ROOT), 299],
+    ['no moves', P(1000, [], O_ROOT), 1000],
+  ])('%s: no first move, the trunk position, no further call', async (_, pos, games) => {
+    const fx = fixtures(TRUNK);
+    fx.add([], pos);
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN_BLACK, BAND, fake.client, params());
+
+    expect(band.nodes.root).toEqual({
+      id: 'root',
+      parentId: null,
+      depth: 0,
+      ply: 5,
+      fen: ROOT_FEN,
+      opponentMove: null,
+      learnerMove: null,
+      pathShare: 1,
+      games,
+      opening: O_ROOT,
+      children: [],
+    });
+    expect(ids(band)).toEqual(['root']);
+    expect(fake.keys()).toEqual([k()]);
+  });
+
+  it('a thin position after your first move keeps the first move but has no children', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(1000, [Bm('f8c5', 'Bc5', 1000)]));
+    fx.add(['f8c5'], P(299, [M('c2c3', 'c3', 299)]));
+    const fake = fakeClient(fx.map);
+
+    const band = await buildBandTree(ITALIAN_BLACK, BAND, fake.client, params());
+
+    expect(band.nodes.root.learnerMove).toEqual({ san: 'Bc5', uci: 'f8c5', games: 1000, share: 1 });
+    expect(band.nodes.root.games).toBe(299);
+    expect(band.nodes.root.children).toEqual([]);
+    expect(fake.keys()).toEqual([k(), k('f8c5')]);
+  });
+});
+
+describe("buildBandTree: the Black root's opening", () => {
+  it("is the one after your first move, falling back to the trunk's", async () => {
+    const build = async (after: Opening | null) => {
+      const fx = fixtures(TRUNK);
+      fx.add([], P(1000, [Bm('f8c5', 'Bc5', 1000)], O_ROOT));
+      fx.add(['f8c5'], P(100, [], after));
+      return (await buildBandTree(ITALIAN_BLACK, BAND, fakeClient(fx.map).client, params())).nodes.root.opening;
+    };
+
+    expect(await build(O_GIUOCO)).toEqual(O_GIUOCO);
+    expect(await build(null)).toEqual(O_ROOT);
+  });
+});
+
+describe('buildOpeningTree: a Black opening', () => {
+  it('records side Black and the trunk SAN only; each level picks its own first move', async () => {
+    const u1400 = fixtures(TRUNK);
+    u1400.add([], P(2000, [Bm('g8f6', 'Nf6', 1000), Bm('f8c5', 'Bc5', 800, 0.4)]));
+    u1400.add(['g8f6'], P(1000, [M('f3g5', 'Ng5', 600), M('d2d3', 'd3', 400)]));
+    u1400.add(['g8f6', 'f3g5'], P(100, []));
+    u1400.add(['g8f6', 'd2d3'], P(100, []));
+    const high = fixtures(TRUNK);
+    high.add([], P(2000, [Bm('f8c5', 'Bc5', 1100), Bm('g8f6', 'Nf6', 800)]));
+    high.add(['f8c5'], P(1100, [M('c2c3', 'c3', 700), M('d2d3', 'd3', 400)]));
+    high.add(['f8c5', 'c2c3'], P(100, []));
+    high.add(['f8c5', 'd2d3'], P(100, []));
+    const bands: BandConfig[] = [BANDS[0], BANDS[2]];
+    const fake = bandAwareClient({ '0,1000,1200': u1400.map, '1800,2000,2200,2500': high.map }, []);
+    const sink = logSink();
+
+    const tree = await buildOpeningTree(ITALIAN_BLACK, bands, fake.client, params(), ['rapid'], sink.log);
+
+    expect(tree.openingId).toBe('italian-black');
+    expect(tree.name).toBe('Italian Game');
+    expect(tree.learner).toBe('black');
+    expect(tree.trunk).toEqual(TRUNK);
+    expect(tree.trunkSan).toEqual(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4']);
+    expect(tree.bands.map((b) => b.nodes.root.learnerMove?.san)).toEqual(['Nf6', 'Bc5']);
+    expect(tree.bands.map((b) => b.nodes.root.children)).toEqual([
+      ['f3g5', 'd2d3'],
+      ['c2c3', 'd2d3'],
+    ]);
+    expect(tree.bands.map((b) => b.nodes.root.games)).toEqual([1000, 1100]);
+    expect(sink.lines.filter((l) => !l.startsWith('Building'))).toEqual([
+      'Under 1400: first move Nf6',
+      'Under 1400: 3 nodes, 2 leaves, max depth 1',
+      '1800+: first move Bc5',
+      '1800+: 3 nodes, 2 leaves, max depth 1',
+    ]);
   });
 });

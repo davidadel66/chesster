@@ -11,7 +11,7 @@ What: the app is light (design-v2 tokens on `:root`), with Inter and Instrument 
 Why: David approved the Claude Design "Chess Tree v2" export. The design's own piece set looks like Lichess "maestro" (likely non-commercial), so cburnett stays.
 
 ## 2026-10-04 — Openings are a registry with lazy, per-opening data
-What: `src/openings.ts` holds `OPENINGS` and an `AVAILABLE` list, made available by hand once an opening's tree, evals and notes all exist. Each opening's three JSON files load lazily (`src/data/registry.ts`) and reach the UI through `OpeningDataContext`. Scripts take an opening id. Trunks must have odd length (White learner) and must branch at the root.
+What: `src/openings.ts` holds `OPENINGS` and an `AVAILABLE` list, made available by hand once an opening's tree, evals and notes all exist. Each opening's three JSON files load lazily (`src/data/registry.ts`) and reach the UI through `OpeningDataContext`. Scripts take an opening id. A trunk must be legal and must branch at the root (the odd-length rule was dropped for the black-side spec, 2026-10-04): if you're to move after the trunk, the root carries your first move and its replies are the opponent's answers to it.
 Why: five openings in the main bundle would be about 1 MB. Incremental `AVAILABLE` let data and notes land one opening at a time without breaking the build.
 
 ## 2026-10-03 — Hash routing and an always-dark token theme (theme superseded 2026-10-04: light)

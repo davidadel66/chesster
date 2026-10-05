@@ -34,6 +34,7 @@ export interface LearnerMove {
   san: string
   uci: string
   games: number
+  share?: number // your first move at the root only: its share of the trunk position's games
 }
 export interface TreeNode {
   id: string // 'root', or the standard-UCI path after the band line joined by '.', e.g. 'g8f6.d2d3.f8c5.c2c3'
@@ -44,7 +45,7 @@ export interface TreeNode {
   opponentMove: OpponentMove | null // null only for root
   learnerMove: LearnerMove | null // root: your first move if you move after the trunk; else null if < minGames games or no moves
   pathShare: number // root 1; child = parent.pathShare * opponentMove.share
-  games: number // root: total games in the root position; others: opponentMove.games
+  games: number // root: total games in the root position (after your first move, if any); others: opponentMove.games
   opening: Opening | null // most specific name known
   children: string[] // child ids, ordered by opponentMove.games descending
 }

@@ -5,6 +5,7 @@ import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { AVAILABLE, OPENINGS } from '../openings';
 import type { OpeningConfig } from '../openings';
 import { positionKey, showablePositions } from '../tree/annotations';
+import { bandLine } from '../tree/format';
 import type { EvalTable, OpeningTree } from '../tree/types';
 
 // Invariants on the REAL committed evals (study-board spec §4.5 "Evals", §4.3 output format), for
@@ -12,7 +13,7 @@ import type { EvalTable, OpeningTree } from '../tree/types';
 
 const ENGINE_LABEL = 'Stockfish 19 (npm stockfish@19.0.0, single-threaded NNUE)';
 const RESULTS = ['1-0', '0-1', '1/2-1/2'];
-/** Root (after the trunk) cp range, the same for every opening (multi-opening spec §5). */
+/** Root (the band-line end) cp range, the same for every opening (multi-opening spec §5). */
 const ROOT_CP_MIN = -120;
 const ROOT_CP_MAX = 160;
 
@@ -124,15 +125,17 @@ describe.each(PRESENT)('$id.evals.json', (cfg) => {
       expect(cp).toBeLessThanOrEqual(80);
     });
 
-    it(`root (after the ${cfg.id} trunk): cp in [${ROOT_CP_MIN}, ${ROOT_CP_MAX}]`, () => {
-      const key = positionKey(rootFen(cfg.trunk));
-      for (const band of TREE.bands) expect(key, band.bandId).toBe(positionKey(band.nodes.root.fen));
-      const ev = EVALS().evals[key];
-      expect(ev).toBeDefined();
-      expect(Object.keys(ev)).toEqual(['cp']);
-      const cp = (ev as { cp: number }).cp;
-      expect(cp).toBeGreaterThanOrEqual(ROOT_CP_MIN);
-      expect(cp).toBeLessThanOrEqual(ROOT_CP_MAX);
+    it(`each level's root (the band-line end: the ${cfg.id} trunk, plus your first move if any): cp in [${ROOT_CP_MIN}, ${ROOT_CP_MAX}]`, () => {
+      for (const band of TREE.bands) {
+        const key = positionKey(rootFen(bandLine(TREE, band)));
+        expect(key, band.bandId).toBe(positionKey(band.nodes.root.fen));
+        const ev = EVALS().evals[key];
+        expect(ev, band.bandId).toBeDefined();
+        expect(Object.keys(ev), band.bandId).toEqual(['cp']);
+        const cp = (ev as { cp: number }).cp;
+        expect(cp, band.bandId).toBeGreaterThanOrEqual(ROOT_CP_MIN);
+        expect(cp, band.bandId).toBeLessThanOrEqual(ROOT_CP_MAX);
+      }
     });
 
     it('a position has a { result } entry iff chess.js says it is game over', () => {

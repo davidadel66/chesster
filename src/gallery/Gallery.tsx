@@ -6,8 +6,10 @@ import type { BandId } from '../openings'
 import { GalleryStats } from './GalleryStats'
 import { GalleryStage3D } from './stage/GalleryStage3D'
 
-/** Openings the gallery can show: AVAILABLE and with stats, in OPENINGS order. */
-const LIST = OPENINGS.filter((o) => AVAILABLE.includes(o.id) && stats.openings[o.id] !== undefined)
+/** Openings the gallery can show: White, AVAILABLE and with stats, in OPENINGS order. */
+const LIST = OPENINGS.filter(
+  (o) => o.learner === 'white' && AVAILABLE.includes(o.id) && stats.openings[o.id] !== undefined,
+)
 const BAND_OPTIONS = BANDS.map((b) => ({ bandId: b.id, label: b.label }))
 const WHEEL_STEP = 60 // accumulated |deltaY| px per opening
 const WHEEL_LOCK_MS = 900

@@ -3,8 +3,8 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import { AVAILABLE, BANDS, OPENINGS, SPEEDS, TREE_PARAMS } from '../openings';
-import type { BandConfig, OpeningConfig } from '../openings';
-import { lineMoves } from '../tree/format';
+import type { BandConfig, OpeningConfig, OpeningId } from '../openings';
+import { bandLine, lineMoves } from '../tree/format';
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types';
 
 // Invariants on the REAL committed data, for every OPENINGS entry whose `src/data/<id>.tree.json`
@@ -17,6 +17,18 @@ const EPS = 1e-9;
 const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 /** Lichess's king-takes-rook castling encoding — must never be stored (CLAUDE.md gotcha). */
 const ROOK_CASTLING = ['e1h1', 'e1a1', 'e8h8', 'e8a8'];
+
+/**
+ * Mainstream first moves after the trunk, for a side that is to move there (black-side spec "Data scripts and
+ * data"). A level whose first move isn't listed means the build must stop and report, never be tuned past.
+ */
+const MAINSTREAM_FIRST_MOVES: Partial<Record<OpeningId, string[]>> = {
+  'italian-black': ['Bc5', 'Nf6'],
+  'ruy-lopez-black': ['a6', 'Nf6', 'Bc5', 'd6'],
+  'scotch-black': ['Bc5', 'Nf6', 'Qh4'],
+  'london-black': ['Nf6', 'c5', 'Bf5', 'e6', 'c6', 'Nc6'],
+  'queens-gambit-black': ['e6', 'c6', 'dxc4', 'Nf6'],
+};
 
 const treeUrl = (id: string): URL => new URL(`./${id}.tree.json`, import.meta.url);
 /** OPENINGS entries with a committed tree file. */
@@ -50,6 +62,11 @@ function fenAfter(ucis: string[]): string {
   const chess = new Chess();
   for (const u of ucis) playUci(chess, u, 'trunk replay');
   return chess.fen();
+}
+
+/** The side to move after the trunk. */
+function turnAfter(ucis: string[]): 'white' | 'black' {
+  return new Chess(fenAfter(ucis)).turn() === 'w' ? 'white' : 'black';
 }
 
 /** SAN of a standard-UCI trunk, replayed with chess.js from the initial position. */
@@ -117,7 +134,7 @@ describe.each(PRESENT)('$id.tree.json — top level', (cfg) => {
   it("records the config's id, name, learner and trunk, and trunkSan = the trunk replayed with chess.js", () => {
     expect(TREE.openingId).toBe(cfg.id);
     expect(TREE.name).toBe(cfg.name);
-    expect(TREE.learner).toBe('white');
+    expect(TREE.learner).toBe(cfg.learner);
     expect(TREE.trunk).toEqual(cfg.trunk);
     expect(TREE.trunkSan).toEqual(sanOf(cfg.trunk));
   });
@@ -156,21 +173,45 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
       for (const [key, n] of entries) expect(n.id, `key ${key}`).toBe(key);
     });
 
-    it('root is well-formed: trunk position, ply = trunk length, pathShare 1, no moves, ≥ 2 children', () => {
+    it('root is well-formed: band-line position, ply = band-line length, pathShare 1, no opponent move, ≥ 2 children', () => {
       const band = getBand(TREE, bandCfg.id);
       const root = band.nodes.root;
       expect(root).toBeDefined();
       expect(root.id).toBe('root');
       expect(root.parentId).toBeNull();
       expect(root.depth).toBe(0);
-      expect(root.ply).toBe(cfg.trunk.length);
-      expect(root.fen).toBe(fenAfter(cfg.trunk));
+      const line = bandLine(TREE, band);
+      expect(line.slice(0, cfg.trunk.length)).toEqual(cfg.trunk);
+      expect(root.ply).toBe(line.length);
+      expect(root.fen).toBe(fenAfter(line));
       expect(root.opponentMove).toBeNull();
-      expect(root.learnerMove).toBeNull();
       expect(root.pathShare).toBe(1);
+      // ≥ 2 opponent replies at the root (after your first move, if the root carries one).
       expect(root.children.length).toBeGreaterThanOrEqual(2);
-      // An expanded root implies total(rootPos) ≥ minGames.
+      // An expanded root implies its position (after your first move, if any) has ≥ minGames games.
       expect(root.games).toBeGreaterThanOrEqual(P.minGames);
+    });
+
+    it("root's first move: none when the opponent is to move after the trunk; else present, legal and mainstream", () => {
+      const band = getBand(TREE, bandCfg.id);
+      const first = band.nodes.root.learnerMove;
+      if (turnAfter(cfg.trunk) !== cfg.learner) {
+        expect(first).toBeNull();
+        return;
+      }
+      expect(first, 'the root carries your first move').not.toBeNull();
+      const move = first as NonNullable<TreeNode['learnerMove']>;
+      expect(move.uci).toMatch(UCI_RE);
+      expect(ROOK_CASTLING).not.toContain(move.uci);
+      const chess = new Chess(fenAfter(cfg.trunk));
+      const played = playUci(chess, move.uci, 'root learnerMove');
+      expect(played.color).toBe(cfg.learner[0]);
+      expect(played.san).toBe(move.san);
+      expect(move.games).toBeGreaterThan(0);
+      expect(move.share).toBeGreaterThan(0);
+      expect(move.share).toBeLessThanOrEqual(1);
+      expect(MAINSTREAM_FIRST_MOVES[cfg.id], `${cfg.id} has a mainstream first-move list`).toBeDefined();
+      expect(MAINSTREAM_FIRST_MOVES[cfg.id]).toContain(move.san);
     });
 
     it('only the root lacks a parent or an opponent move', () => {
@@ -179,6 +220,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
         if (n.id === 'root') continue;
         expect(n.parentId, n.id).not.toBeNull();
         expect(n.opponentMove, n.id).not.toBeNull();
+        expect(n.learnerMove ?? {}, `${n.id}: only the root's first move carries a share`).not.toHaveProperty('share');
       }
     });
 
@@ -298,18 +340,19 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
       }
     });
 
-    it("each node's moves are legal from its parent's fen, Black then White, with chess.js SAN; fen and ply follow", () => {
+    it("each node's moves are legal from its parent's fen, opponent then you, with chess.js SAN; fen and ply follow", () => {
       const band = getBand(TREE, bandCfg.id);
+      const you = cfg.learner === 'white' ? 'w' : 'b';
       for (const n of nonRoot(band)) {
         const parent = band.nodes[n.parentId];
         const chess = new Chess(parent.fen);
         const om = n.opponentMove as NonNullable<TreeNode['opponentMove']>;
         const opp = playUci(chess, om.uci, `${n.id} opponentMove`);
-        expect(opp.color, `${n.id} opponent is Black`).toBe('b');
+        expect(opp.color, `${n.id} opponent moves`).not.toBe(you);
         expect(opp.san, n.id).toBe(om.san);
         if (n.learnerMove) {
           const learn = playUci(chess, n.learnerMove.uci, `${n.id} learnerMove`);
-          expect(learn.color, `${n.id} learner is White`).toBe('w');
+          expect(learn.color, `${n.id} you move`).toBe(you);
           expect(learn.san, n.id).toBe(n.learnerMove.san);
           expect(n.learnerMove.games, n.id).toBeGreaterThan(0);
         }
@@ -322,7 +365,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
       const band = getBand(TREE, bandCfg.id);
       for (const n of Object.values(band.nodes)) {
         const line = lineMoves(TREE, band, n.id);
-        const expectedUcis = [...TREE.trunk, ...pathFromRoot(band, n).flatMap(ownUcis)];
+        const expectedUcis = [...bandLine(TREE, band), ...pathFromRoot(band, n).flatMap(ownUcis)];
         expect(line.map((m) => m.uci), n.id).toEqual(expectedUcis);
         expect(line.length, `${n.id} ply`).toBe(n.ply);
         const chess = new Chess();

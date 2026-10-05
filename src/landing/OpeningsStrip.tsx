@@ -4,9 +4,9 @@ import stats from '../data/openings.stats.json'
 import { formatLine, formatPercent, replayUcis, sanLine } from '../tree/format'
 
 const CARD_BOARD_PX = 200
-const LIST = OPENINGS.filter((o) => AVAILABLE.includes(o.id))
+const LIST = OPENINGS.filter((o) => o.learner === 'white' && AVAILABLE.includes(o.id)) // the landing is White-only
 
-/** The openings strip (inventory §2.5): one card per available opening, into its study. */
+/** The openings strip (inventory §2.5): one card per available White opening, into its study. */
 export function OpeningsStrip() {
   return (
     <div className="opening-cards">

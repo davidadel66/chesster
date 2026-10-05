@@ -2,8 +2,22 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync } from 'node:fs';
 import { Chess } from 'chess.js';
-import { AVAILABLE, ITALIAN, LONDON, OPENINGS, QUEENS_GAMBIT, RUY_LOPEZ, SCOTCH, openingById } from './openings';
-import type { OpeningConfig } from './openings';
+import {
+  AVAILABLE,
+  ITALIAN,
+  ITALIAN_BLACK,
+  LONDON,
+  LONDON_BLACK,
+  OPENINGS,
+  QUEENS_GAMBIT,
+  QUEENS_GAMBIT_BLACK,
+  RUY_LOPEZ,
+  RUY_LOPEZ_BLACK,
+  SCOTCH,
+  SCOTCH_BLACK,
+  openingById,
+} from './openings';
+import type { OpeningConfig, Side } from './openings';
 
 // multi-opening spec §4.1 (`src/openings.ts`) and §5 (`openings.test.ts`).
 
@@ -11,14 +25,24 @@ const UCI_RE = /^[a-h][1-8][a-h][1-8][qrbn]?$/;
 /** Lichess's king-takes-rook castling encoding — must never be stored (CLAUDE.md gotcha). */
 const ROOK_CASTLING = ['e1h1', 'e1a1', 'e8h8', 'e8a8'];
 
-/** The spec §1 table: id, export, name, standard-UCI trunk and its SAN. */
-const EXPECTED = [
-  { id: 'italian', cfg: () => ITALIAN, name: 'Italian Game', trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'], san: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'] },
-  { id: 'ruy-lopez', cfg: () => RUY_LOPEZ, name: 'Ruy Lopez', trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5'], san: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'] },
-  { id: 'scotch', cfg: () => SCOTCH, name: 'Scotch Game', trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d4', 'e5d4', 'f3d4'], san: ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4'] },
-  { id: 'london', cfg: () => LONDON, name: 'London System', trunk: ['d2d4', 'd7d5', 'c1f4'], san: ['d4', 'd5', 'Bf4'] },
-  { id: 'queens-gambit', cfg: () => QUEENS_GAMBIT, name: "Queen's Gambit", trunk: ['d2d4', 'd7d5', 'c2c4'], san: ['d4', 'd5', 'c4'] },
+/** The spec §1 table (White) and the black-side spec's catalogue (Black): id, export, name, side, standard-UCI trunk and its SAN. */
+const WHITE = [
+  { id: 'italian', cfg: () => ITALIAN, name: 'Italian Game', learner: 'white', trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'], san: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'] },
+  { id: 'ruy-lopez', cfg: () => RUY_LOPEZ, name: 'Ruy Lopez', learner: 'white', trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1b5'], san: ['e4', 'e5', 'Nf3', 'Nc6', 'Bb5'] },
+  { id: 'scotch', cfg: () => SCOTCH, name: 'Scotch Game', learner: 'white', trunk: ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'd2d4', 'e5d4', 'f3d4'], san: ['e4', 'e5', 'Nf3', 'Nc6', 'd4', 'exd4', 'Nxd4'] },
+  { id: 'london', cfg: () => LONDON, name: 'London System', learner: 'white', trunk: ['d2d4', 'd7d5', 'c1f4'], san: ['d4', 'd5', 'Bf4'] },
+  { id: 'queens-gambit', cfg: () => QUEENS_GAMBIT, name: "Queen's Gambit", learner: 'white', trunk: ['d2d4', 'd7d5', 'c2c4'], san: ['d4', 'd5', 'c4'] },
 ] as const;
+/** Each Black opening has its White twin's name and trunk. */
+const BLACK = [
+  { ...WHITE[0], id: 'italian-black', cfg: () => ITALIAN_BLACK, learner: 'black' },
+  { ...WHITE[1], id: 'ruy-lopez-black', cfg: () => RUY_LOPEZ_BLACK, learner: 'black' },
+  { ...WHITE[2], id: 'scotch-black', cfg: () => SCOTCH_BLACK, learner: 'black' },
+  { ...WHITE[3], id: 'london-black', cfg: () => LONDON_BLACK, learner: 'black' },
+  { ...WHITE[4], id: 'queens-gambit-black', cfg: () => QUEENS_GAMBIT_BLACK, learner: 'black' },
+] as const;
+const EXPECTED = [...WHITE, ...BLACK];
+const SIDES: Side[] = ['white', 'black'];
 
 /** Replays a standard-UCI trunk with chess.js (throws with context on an illegal move). */
 function replay(trunk: readonly string[], ctx: string): { chess: Chess; san: string[]; colors: string[] } {
@@ -40,23 +64,30 @@ function replay(trunk: readonly string[], ctx: string): { chess: Chess; san: str
 const dataFile = (id: string, kind: 'tree' | 'evals' | 'notes'): URL => new URL(`./data/${id}.${kind}.json`, import.meta.url);
 
 // ---------------------------------------------------------------------------
-// The 5 configs
+// The 10 configs: the White five, then the Black five
 // ---------------------------------------------------------------------------
 
 describe('OPENINGS', () => {
-  it('is exactly [ITALIAN, RUY_LOPEZ, SCOTCH, LONDON, QUEENS_GAMBIT], in that order (same objects)', () => {
-    expect(OPENINGS).toHaveLength(5);
-    expect(OPENINGS[0]).toBe(ITALIAN);
-    expect(OPENINGS[1]).toBe(RUY_LOPEZ);
-    expect(OPENINGS[2]).toBe(SCOTCH);
-    expect(OPENINGS[3]).toBe(LONDON);
-    expect(OPENINGS[4]).toBe(QUEENS_GAMBIT);
-    expect(OPENINGS.map((o) => o.id)).toEqual(['italian', 'ruy-lopez', 'scotch', 'london', 'queens-gambit']);
+  it('is the White five then the Black five, in that order (same objects)', () => {
+    expect(OPENINGS).toHaveLength(10);
+    EXPECTED.forEach(({ cfg }, i) => expect(OPENINGS[i]).toBe(cfg()));
+    expect(OPENINGS.map((o) => o.id)).toEqual([
+      'italian',
+      'ruy-lopez',
+      'scotch',
+      'london',
+      'queens-gambit',
+      'italian-black',
+      'ruy-lopez-black',
+      'scotch-black',
+      'london-black',
+      'queens-gambit-black',
+    ]);
   });
 
-  it.each(EXPECTED)('$id: exact id, name, learner and trunk, plus a blurb — and no other fields', ({ id, cfg, name, trunk }) => {
+  it.each(EXPECTED)('$id: exact id, name, learner and trunk, plus a blurb — and no other fields', ({ id, cfg, name, learner, trunk }) => {
     const c = cfg();
-    expect(c).toEqual({ id, name, learner: 'white', trunk: [...trunk], blurb: expect.any(String) });
+    expect(c).toEqual({ id, name, learner, trunk: [...trunk], blurb: expect.any(String) });
     expect(Object.keys(c).sort()).toEqual(['blurb', 'id', 'learner', 'name', 'trunk']);
   });
 
@@ -65,30 +96,37 @@ describe('OPENINGS', () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it('names are unique', () => {
-    const names = OPENINGS.map((o) => o.name);
+  it.each(SIDES)('names are unique among the %s openings', (side) => {
+    const names = OPENINGS.filter((o) => o.learner === side).map((o) => o.name);
+    expect(names.length).toBe(5);
     expect(new Set(names).size).toBe(names.length);
   });
 
-  it('trunks are pairwise distinct', () => {
-    const trunks = OPENINGS.map((o) => o.trunk.join(' '));
+  it.each(SIDES)('trunks are pairwise distinct among the %s openings', (side) => {
+    const trunks = OPENINGS.filter((o) => o.learner === side).map((o) => o.trunk.join(' '));
     expect(new Set(trunks).size).toBe(trunks.length);
   });
 
-  it('every learner is white', () => {
-    for (const o of OPENINGS) expect(o.learner, o.id).toBe('white');
+  it('each Black opening has the name and trunk of the White opening it mirrors', () => {
+    for (const [i, b] of BLACK.entries()) {
+      expect(b.cfg().name, b.id).toBe(WHITE[i].cfg().name);
+      expect(b.cfg().trunk, b.id).toEqual(WHITE[i].cfg().trunk);
+      expect(b.id).toBe(`${WHITE[i].id}-black`);
+    }
+  });
+
+  it('the first five learners are white, the last five black', () => {
+    expect(OPENINGS.map((o) => o.learner)).toEqual([...Array(5).fill('white'), ...Array(5).fill('black')]);
   });
 });
 
 // ---------------------------------------------------------------------------
-// Trunk validation: odd length, legal, ends on White's move
+// Trunk validation: legal, and it branches (the position after it is not game over)
 // ---------------------------------------------------------------------------
 
 describe.each(EXPECTED)('$id trunk', ({ id, cfg, san }) => {
-  it('has odd length (ends on White, so the root has Black to move)', () => {
-    const c = cfg();
-    expect(c.trunk.length, id).toBeGreaterThan(0);
-    expect(c.trunk.length % 2, `${id} trunk length ${c.trunk.length}`).toBe(1);
+  it('is non-empty', () => {
+    expect(cfg().trunk.length, id).toBeGreaterThan(0);
   });
 
   it('is well-formed standard UCI, never king-takes-rook castling', () => {
@@ -101,8 +139,12 @@ describe.each(EXPECTED)('$id trunk', ({ id, cfg, san }) => {
   it('is legal when replayed with chess.js from the initial position, alternating White/Black', () => {
     const r = replay(cfg().trunk, id);
     expect(r.colors).toEqual(cfg().trunk.map((_, i) => (i % 2 === 0 ? 'w' : 'b')));
-    expect(r.chess.turn(), `${id}: root side to move`).toBe('b');
-    expect(r.chess.isGameOver()).toBe(false);
+  });
+
+  it('branches: the position after it is not game over and has more than one legal move', () => {
+    const r = replay(cfg().trunk, id);
+    expect(r.chess.isGameOver(), id).toBe(false);
+    expect(r.chess.moves().length, id).toBeGreaterThan(1);
   });
 
   it(`replays to the spec's SAN`, () => {
@@ -110,12 +152,13 @@ describe.each(EXPECTED)('$id trunk', ({ id, cfg, san }) => {
   });
 });
 
-describe('trunk validation holds for every OPENINGS entry (not just the 5 named exports)', () => {
-  it('odd length and legal', () => {
+describe('trunk validation holds for every OPENINGS entry (not just the 10 named exports)', () => {
+  it('legal, and it branches', () => {
     for (const o of OPENINGS) {
-      expect(o.trunk.length % 2, o.id).toBe(1);
       expect(() => replay(o.trunk, o.id)).not.toThrow();
-      expect(replay(o.trunk, o.id).chess.turn(), o.id).toBe('b');
+      const { chess } = replay(o.trunk, o.id);
+      expect(chess.isGameOver(), o.id).toBe(false);
+      expect(chess.moves().length, o.id).toBeGreaterThan(1);
     }
   });
 });

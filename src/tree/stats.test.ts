@@ -294,6 +294,13 @@ describe('computeOpeningStats — tree shape', () => {
     expect(s.opponentMoves).toBe(3);
   });
 
+  it('a root without a first move (every White band) omits rootLearnerUci / rootLearnerSan, not null', () => {
+    const s = stats(BAND6, ROOT_ONLY_EVALS);
+    expect(s).not.toHaveProperty('rootLearnerUci');
+    expect(s).not.toHaveProperty('rootLearnerSan');
+    expect(Object.keys(JSON.parse(JSON.stringify(s)))).not.toContain('rootLearnerUci');
+  });
+
   it('a root-only band: nodes 1, maxDepth 0, opponentMoves 0, punishable 0, punishRate 0 (not NaN), no topReplies', () => {
     const s = stats(buildBand([], []), ROOT_ONLY_EVALS);
     expect(s.nodes).toBe(1);
@@ -527,6 +534,12 @@ describe('computeOpeningStats — punishable for Black', () => {
       ]);
     expect(sideStats(BLACK_BAND, evals(20, -80), 'black').punishable).toBe(1); // +100 for Black
     expect(sideStats(BLACK_BAND, evals(-60, -80), 'black').punishable).toBe(0); // +20 for Black (+110 vs the root)
+  });
+
+  it('carries your first move at this level as rootLearnerUci / rootLearnerSan', () => {
+    const s = sideStats(BLACK_BAND, evalTable([[ROOT, { cp: 35 }]]), 'black');
+    expect(s.rootLearnerUci).toBe('f8c5');
+    expect(s.rootLearnerSan).toBe('Bc5');
   });
 
   it("evalAtRoot is the root position's eval (after your first move), still in White's view", () => {

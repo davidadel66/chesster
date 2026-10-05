@@ -131,6 +131,18 @@ describe.each(CASES)('openings.stats.json — $id / $bandId', ({ id, bandId }) =
     expect(entry().evalAtRoot).toEqual(loadEvals(id).evals[positionKey(root.fen)]);
   });
 
+  it(`rootLearnerUci / rootLearnerSan are ${id}'s root first move, omitted (not null) when the root has none`, () => {
+    const s = entry();
+    const first = getNode(band(), 'root').learnerMove;
+    if (first) {
+      expect(s.rootLearnerUci).toBe(first.uci);
+      expect(s.rootLearnerSan).toBe(first.san);
+    } else {
+      expect(s).not.toHaveProperty('rootLearnerUci');
+      expect(s).not.toHaveProperty('rootLearnerSan');
+    }
+  });
+
   it(`opening equals the tree root's opening`, () => {
     const s = entry();
     expect(s).toHaveProperty('opening');

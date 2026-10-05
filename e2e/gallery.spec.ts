@@ -21,8 +21,10 @@ const STATS = JSON.parse(
   readFileSync(new URL('../src/data/openings.stats.json', import.meta.url), 'utf8'),
 ) as OpeningsStatsFile;
 
-/** OPENINGS filtered to ids in both AVAILABLE and stats.openings, in OPENINGS order (gallery list rule). */
-const LIST: OpeningConfig[] = OPENINGS.filter((o) => AVAILABLE.includes(o.id) && STATS.openings[o.id] !== undefined);
+/** OPENINGS filtered to White ids in both AVAILABLE and stats.openings, in OPENINGS order (gallery list rule). */
+const LIST: OpeningConfig[] = OPENINGS.filter(
+  (o) => o.learner === 'white' && AVAILABLE.includes(o.id) && STATS.openings[o.id] !== undefined,
+);
 
 function statsOf(id: OpeningId, band: BandId): OpeningBandStats {
   const s = STATS.openings[id]?.[band];

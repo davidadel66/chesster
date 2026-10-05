@@ -37,7 +37,7 @@ npm run build-stats  # gallery stats (reach, W/D/L, shape, punish rate, branches
 - **Never bundle Stockfish.** `stockfish@19.0.0` is a ~195 MB devDependency (GPL engine) used only by `build-evals`; only the numbers are committed. Never import `scripts/stockfish.ts` (or `stockfish`) from `src/`. Game-over positions return `bestmove (none)` (the client throws), so `build-evals` scores them with chess.js as `{ result }` instead.
 - **scripts/e2e import `AVAILABLE` from `src/openings.ts`, never `src/data/registry.ts`** (the registry pulls in React and the per-opening JSON `import()`s; JSON imports in Playwright ESM aren't guaranteed). e2e reads data with `JSON.parse(readFileSync(new URL('../src/data/<id>.tree.json', import.meta.url), 'utf8'))`.
 - **Adding an opening's data:** `AVAILABLE` lists only ids whose tree, evals AND notes files all exist (a unit test enforces it). Making one available = add it to `AVAILABLE`, add its three `<id>.*.d.json.ts` shims and its `loadOpening` case in `registry.ts`, then `npm run build-stats -- <id>`.
-- **Trunks must have odd length** (end on White's move, root has Black to move) and must branch: the data test wants ≥ 2 root children per band, which is why the Scotch trunk runs to 4.Nxd4.
+- **Trunks must be legal and must branch:** the data test wants ≥ 2 root children per band, which is why the Scotch trunk runs to 4.Nxd4. If you're to move after the trunk (every Black opening), the root carries your first move (`learnerMove`, picked per level), its position/ply/games are after it, and its children are the opponent's replies to it; `bandLine` (trunk + that move) is "the moves before the branches".
 
 ## Agent skills
 
