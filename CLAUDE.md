@@ -38,3 +38,17 @@ npm run build-stats  # gallery stats (reach, W/D/L, shape, punish rate, branches
 - **scripts/e2e import `AVAILABLE` from `src/openings.ts`, never `src/data/registry.ts`** (the registry pulls in React and the per-opening JSON `import()`s; JSON imports in Playwright ESM aren't guaranteed). e2e reads data with `JSON.parse(readFileSync(new URL('../src/data/<id>.tree.json', import.meta.url), 'utf8'))`.
 - **Adding an opening's data:** `AVAILABLE` lists only ids whose tree, evals AND notes files all exist (a unit test enforces it). Making one available = add it to `AVAILABLE`, add its three `<id>.*.d.json.ts` shims and its `loadOpening` case in `registry.ts`, then `npm run build-stats -- <id>`.
 - **Trunks must have odd length** (end on White's move, root has Black to move) and must branch: the data test wants ≥ 2 root children per band, which is why the Scotch trunk runs to 4.Nxd4.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as local markdown under `.scratch/<feature>/`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default roles (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`), recorded as a `Status:` line in each issue file. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: `CONTEXT.md` + `docs/adr/` at the repo root, created lazily. See `docs/agents/domain.md`.
