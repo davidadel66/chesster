@@ -6,13 +6,13 @@
 
 **Status:** ready-for-agent
 
-- [ ] **Builds:** `kings-pawn` then `queens-pawn` are built by id.
+- [x] **Builds:** `kings-pawn` then `queens-pawn` are built by id.
   - Report per level: root replies with your answers, node counts and veto lines.
   - Report how deep the Italian, Ruy Lopez, Scotch, London and Queen's Gambit main lines reach.
-- [ ] **Checks:** the drift guard and the 2-reply check pass. Otherwise stop and report.
-- [ ] **Evals and notes:**
+- [x] **Checks:** the drift guard and the 2-reply check pass. Otherwise stop and report.
+- [x] **Evals and notes:**
   - Evals are built.
   - Notes reuse matching keys from the old `<id>-black` notes files (and the White notes) when they pass the role rules. The rest are written by content agents.
   - notes-todo reports 0 missing, and the report says how many notes were reused.
-- [ ] **Availability:** both openings are made available (shims, registry cases) with stats built. Tree and evals are committed together.
-- [ ] **Gates:** `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.
+- [x] **Availability:** both openings are made available (shims, registry cases) with stats built. Tree and evals are committed together.
+- [x] **Gates:** `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.

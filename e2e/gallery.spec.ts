@@ -653,9 +653,9 @@ async function expectBlackScreen(page: Page, o: OpeningConfig, index: number, ba
   await expect(page.getByTestId('gallery-cta'), tag).toHaveText(`Study the ${o.name} as Black →`, { useInnerText: true });
 }
 
-test('B1 side toggle: White / Black after the gallery label, White by default; gallery-side-black goes to #/openings/black and lists the available Black openings, first the Sicilian Defense', async ({ page }) => {
+test('B1 side toggle: White / Black after the gallery label, White by default; gallery-side-black goes to #/openings/black and lists the available Black openings, first the King\'s Pawn Game', async ({ page }) => {
   expect(BLACK_LIST.length, 'at least one AVAILABLE Black opening with stats').toBeGreaterThan(0);
-  expect(BLACK_LIST[0].id, 'the first Black screen is the Sicilian').toBe('sicilian');
+  expect(BLACK_LIST[0].id, "the first Black screen is the King's Pawn Game (1.e4 answers first, by popularity)").toBe('kings-pawn');
   const gallery = galleryEl(page);
   const white = page.getByTestId('gallery-side-white');
   const black = page.getByTestId('gallery-side-black');
@@ -689,7 +689,7 @@ test('B1 side toggle: White / Black after the gallery label, White by default; g
   await expect(page.getByTestId('gallery-next'), 'the last Black screen').toBeDisabled();
 });
 
-test('B2 Black stage: it plays the band line (the Sicilian: the trunk, ending on your c5) on the stageTimeline marks, then the replies of that level\'s Black stats', async ({ page }) => {
+test('B2 Black stage: it plays the band line (the King\'s Pawn Game: the trunk, ending on your e5) on the stageTimeline marks, then the replies of that level\'s Black stats', async ({ page }) => {
   const { stageTimeline } = await stageTimelineModule();
   const o = BLACK_LIST[0];
   const st = statsOf(o.id, DEFAULT_BAND);
@@ -722,16 +722,16 @@ test('B2 Black stage: it plays the band line (the Sicilian: the trunk, ending on
   await expect(replyEls(page)).toHaveText(expectedBlackReplies(o, st));
 });
 
-test('B3 Black CTA: "Study the Sicilian Defense as Black →" opens #/learn/sicilian, and Back returns to the Black list; White\'s CTA is unchanged', async ({ page }) => {
+test('B3 Black CTA: "Study the King\'s Pawn Game as Black →" opens #/learn/kings-pawn, and Back returns to the Black list; White\'s CTA is unchanged', async ({ page }) => {
   const o = BLACK_LIST[0];
   await page.goto('/#/openings/black');
   const cta = page.getByTestId('gallery-cta');
-  await expect(cta).toHaveAttribute('href', '#/learn/sicilian');
-  await expect(cta).toHaveText('Study the Sicilian Defense as Black →', { useInnerText: true });
+  await expect(cta).toHaveAttribute('href', `#/learn/${o.id}`);
+  await expect(cta).toHaveText(`Study the ${o.name} as Black →`, { useInnerText: true });
 
   await cta.click();
-  await expect.poll(() => hashOf(page)).toBe('#/learn/sicilian');
-  await expect(page.locator('h1')).toHaveText('Sicilian Defense');
+  await expect.poll(() => hashOf(page)).toBe(`#/learn/${o.id}`);
+  await expect(page.locator('h1')).toHaveText(o.name);
   await expect(page.getByTestId('side-chip')).toHaveText('as Black');
 
   await page.goBack();

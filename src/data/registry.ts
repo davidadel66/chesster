@@ -47,11 +47,23 @@ function importFiles(id: OpeningId): Promise<JsonModules> {
         import('./caro-kann.evals.json'),
         import('./caro-kann.notes.json'),
       ])
+    case 'kings-pawn':
+      return Promise.all([
+        import('./kings-pawn.tree.json'),
+        import('./kings-pawn.evals.json'),
+        import('./kings-pawn.notes.json'),
+      ])
     case 'scandinavian':
       return Promise.all([
         import('./scandinavian.tree.json'),
         import('./scandinavian.evals.json'),
         import('./scandinavian.notes.json'),
+      ])
+    case 'queens-pawn':
+      return Promise.all([
+        import('./queens-pawn.tree.json'),
+        import('./queens-pawn.evals.json'),
+        import('./queens-pawn.notes.json'),
       ])
     case 'dutch':
       return Promise.all([
