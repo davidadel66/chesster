@@ -1,0 +1,4466 @@
+{
+  "openingId": "queens-gambit-black",
+  "name": "Queen's Gambit",
+  "learner": "black",
+  "trunk": [
+    "d2d4",
+    "d7d5",
+    "c2c4"
+  ],
+  "trunkSan": [
+    "d4",
+    "d5",
+    "c4"
+  ],
+  "speeds": [
+    "blitz",
+    "rapid",
+    "classical"
+  ],
+  "params": {
+    "minShare": 0.05,
+    "maxChildren": 5,
+    "minPathShare": 0.05,
+    "minGames": 300,
+    "maxDepth": 6,
+    "minLearnerScore": 0.45,
+    "minLearnerShare": 0.05,
+    "maxLearnerLoss": 100,
+    "minCandidateShare": 0.02
+  },
+  "generatedAt": "2026-10-05T04:10:32.041Z",
+  "bands": [
+    {
+      "bandId": "u1400",
+      "label": "Under 1400",
+      "ratings": [
+        0,
+        1000,
+        1200
+      ],
+      "rootId": "root",
+      "nodes": {
+        "root": {
+          "id": "root",
+          "parentId": null,
+          "depth": 0,
+          "ply": 4,
+          "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+          "opponentMove": null,
+          "learnerMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "games": 8315561,
+            "share": 0.18936978230639476
+          },
+          "pathShare": 1,
+          "games": 10308465,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "b1c3.g8f6",
+            "g1f3.g8f6",
+            "e2e3.g8f6",
+            "c4d5.e6d5"
+          ]
+        },
+        "b1c3.g8f6": {
+          "id": "b1c3.g8f6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.43973743908525664,
+            "games": 4533018
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 1873732
+          },
+          "pathShare": 0.43973743908525664,
+          "games": 4533018,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": [
+            "b1c3.g8f6.g1f3.f8b4",
+            "b1c3.g8f6.c1g5.f8e7",
+            "b1c3.g8f6.e2e3.f8b4",
+            "b1c3.g8f6.c4d5.e6d5",
+            "b1c3.g8f6.c1f4.f8b4"
+          ]
+        },
+        "b1c3.g8f6.g1f3.f8b4": {
+          "id": "b1c3.g8f6.g1f3.f8b4",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/1bPP4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.27813841515780535,
+            "games": 964480
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 584701
+          },
+          "pathShare": 0.12230787439272525,
+          "games": 964480,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense"
+          },
+          "children": [
+            "b1c3.g8f6.g1f3.f8b4.c1d2.e8g8",
+            "b1c3.g8f6.g1f3.f8b4.c1g5.e8g8",
+            "b1c3.g8f6.g1f3.f8b4.a2a3.b4c3",
+            "b1c3.g8f6.g1f3.f8b4.e2e3.e8g8",
+            "b1c3.g8f6.g1f3.f8b4.d1a4.b8c6"
+          ]
+        },
+        "b1c3.g8f6.g1f3.f8b4.c1d2.e8g8": {
+          "id": "b1c3.g8f6.g1f3.f8b4.c1d2.e8g8",
+          "parentId": "b1c3.g8f6.g1f3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp2ppp/4pn2/3p4/1bPP4/2N2N2/PP1BPPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bd2",
+            "uci": "c1d2",
+            "share": 0.24068065641532668,
+            "games": 161638
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 60837
+          },
+          "pathShare": 0.02943713949360444,
+          "games": 161638,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8b4.c1g5.e8g8": {
+          "id": "b1c3.g8f6.g1f3.f8b4.c1g5.e8g8",
+          "parentId": "b1c3.g8f6.g1f3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp2ppp/4pn2/3p2B1/1bPP4/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.23656056475184897,
+            "games": 158871
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 62858
+          },
+          "pathShare": 0.028933219839941293,
+          "games": 158871,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8b4.a2a3.b4c3": {
+          "id": "b1c3.g8f6.g1f3.f8b4.a2a3.b4c3",
+          "parentId": "b1c3.g8f6.g1f3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/2PP4/P1b2N2/1P2PPPP/R1BQKB1R w KQkq - 0 6",
+          "opponentMove": {
+            "san": "a3",
+            "uci": "a2a3",
+            "share": 0.12915526953321013,
+            "games": 86739
+          },
+          "learnerMove": {
+            "san": "Bxc3+",
+            "uci": "b4c3",
+            "games": 67376
+          },
+          "pathShare": 0.01579670648322644,
+          "games": 86739,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8b4.e2e3.e8g8": {
+          "id": "b1c3.g8f6.g1f3.f8b4.e2e3.e8g8",
+          "parentId": "b1c3.g8f6.g1f3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp2ppp/4pn2/3p4/1bPP4/2N1PN2/PP3PPP/R1BQKB1R w KQ - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.12296694248101885,
+            "games": 82583
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 65605
+          },
+          "pathShare": 0.015039825355425925,
+          "games": 82583,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8b4.d1a4.b8c6": {
+          "id": "b1c3.g8f6.g1f3.f8b4.d1a4.b8c6",
+          "parentId": "b1c3.g8f6.g1f3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "r1bqk2r/ppp2ppp/2n1pn2/3p4/QbPP4/2N2N2/PP2PPPP/R1B1KB1R w KQkq - 6 6",
+          "opponentMove": {
+            "san": "Qa4+",
+            "uci": "d1a4",
+            "share": 0.08076987791604066,
+            "games": 54244
+          },
+          "learnerMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "games": 46975
+          },
+          "pathShare": 0.009878792082870855,
+          "games": 54244,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense, Alekhine Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7": {
+          "id": "b1c3.g8f6.c1g5.f8e7",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p2B1/2PP4/2N5/PP2PPPP/R2QKBNR w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.2757180272613021,
+            "games": 956087
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 427468
+          },
+          "pathShare": 0.12124353921752397,
+          "games": 956087,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8",
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+            "b1c3.g8f6.c1g5.f8e7.g5f6.e7f6",
+            "b1c3.g8f6.c1g5.f8e7.c4d5.e6d5"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p2B1/2PP4/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.40117977047428993,
+            "games": 173493
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 90321
+          },
+          "pathShare": 0.048640455234776836,
+          "games": 173493,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p2B1/2PP4/2N1P3/PP3PPP/R2QKBNR w KQ - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.3096192222579355,
+            "games": 133897
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 48156
+          },
+          "pathShare": 0.03753933031632927,
+          "games": 133897,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.g5f6.e7f6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g5f6.e7f6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/4pb2/3p4/2PP4/2N5/PP2PPPP/R2QKBNR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "Bxf6",
+            "uci": "g5f6",
+            "share": 0.12679410900968188,
+            "games": 54833
+          },
+          "learnerMove": {
+            "san": "Bxf6",
+            "uci": "e7f6",
+            "games": 54230
+          },
+          "pathShare": 0.015372966528266375,
+          "games": 54833,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined: Modern Variation, Heral Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.c4d5.e6d5": {
+          "id": "b1c3.g8f6.c1g5.f8e7.c4d5.e6d5",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp1bppp/5n2/3p2B1/3P4/2N5/PP2PPPP/R2QKBNR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.06932712385277612,
+            "games": 29981
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 17386
+          },
+          "pathShare": 0.008405465859682203,
+          "games": 29981,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.e2e3.f8b4": {
+          "id": "b1c3.g8f6.e2e3.f8b4",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/1bPP4/2N1P3/PP3PPP/R1BQKBNR w KQkq - 1 5",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.1448483775355243,
+            "games": 502280
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 418928
+          },
+          "pathShare": 0.06369525459312587,
+          "games": 502280,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": [
+            "b1c3.g8f6.e2e3.f8b4.c1d2.e8g8",
+            "b1c3.g8f6.e2e3.f8b4.g1f3.e8g8",
+            "b1c3.g8f6.e2e3.f8b4.a2a3.b4c3",
+            "b1c3.g8f6.e2e3.f8b4.d1a4.b8c6"
+          ]
+        },
+        "b1c3.g8f6.e2e3.f8b4.c1d2.e8g8": {
+          "id": "b1c3.g8f6.e2e3.f8b4.c1d2.e8g8",
+          "parentId": "b1c3.g8f6.e2e3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp2ppp/4pn2/3p4/1bPP4/2N1P3/PP1B1PPP/R2QKBNR w KQ - 3 6",
+          "opponentMove": {
+            "san": "Bd2",
+            "uci": "c1d2",
+            "share": 0.40849016422564816,
+            "games": 190856
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 75682
+          },
+          "pathShare": 0.026018885009140458,
+          "games": 190856,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.e2e3.f8b4.g1f3.e8g8": {
+          "id": "b1c3.g8f6.e2e3.f8b4.g1f3.e8g8",
+          "parentId": "b1c3.g8f6.e2e3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp2ppp/4pn2/3p4/1bPP4/2N1PN2/PP3PPP/R1BQKB1R w KQ - 3 6",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.16730768819172,
+            "games": 78170
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 65605
+          },
+          "pathShare": 0.010656705794758926,
+          "games": 78170,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.e2e3.f8b4.a2a3.b4c3": {
+          "id": "b1c3.g8f6.e2e3.f8b4.a2a3.b4c3",
+          "parentId": "b1c3.g8f6.e2e3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/2PP4/P1b1P3/1P3PPP/R1BQKBNR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "a3",
+            "uci": "a2a3",
+            "share": 0.15188036547858302,
+            "games": 70962
+          },
+          "learnerMove": {
+            "san": "Bxc3+",
+            "uci": "b4c3",
+            "games": 54364
+          },
+          "pathShare": 0.009674058546855352,
+          "games": 70962,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.e2e3.f8b4.d1a4.b8c6": {
+          "id": "b1c3.g8f6.e2e3.f8b4.d1a4.b8c6",
+          "parentId": "b1c3.g8f6.e2e3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "r1bqk2r/ppp2ppp/2n1pn2/3p4/QbPP4/2N1P3/PP3PPP/R1B1KBNR w KQkq - 3 6",
+          "opponentMove": {
+            "san": "Qa4+",
+            "uci": "d1a4",
+            "share": 0.07923625335225364,
+            "games": 37021
+          },
+          "learnerMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "games": 31605
+          },
+          "pathShare": 0.0050469733302772185,
+          "games": 37021,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5": {
+          "id": "b1c3.g8f6.c4d5.e6d5",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/2N5/PP2PPPP/R1BQKBNR w KQkq - 0 5",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.10307830198527754,
+            "games": 357437
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 237777
+          },
+          "pathShare": 0.04532738854026267,
+          "games": 357437,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1f4.f8b4": {
+          "id": "b1c3.g8f6.c1f4.f8b4",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/1bPP1B2/2N5/PP2PPPP/R2QKBNR w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.0696513983918681,
+            "games": 241525
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 88168
+          },
+          "pathShare": 0.03062832755754704,
+          "games": 241525,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Harrwitz Attack"
+          },
+          "children": []
+        },
+        "g1f3.g8f6": {
+          "id": "g1f3.g8f6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.15445374262802464,
+            "games": 1592181
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 725290
+          },
+          "pathShare": 0.15445374262802464,
+          "games": 1592181,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "g1f3.g8f6.b1c3.f8b4",
+            "g1f3.g8f6.e2e3.f8b4",
+            "g1f3.g8f6.c1g5.f8e7",
+            "g1f3.g8f6.g2g3.c7c5",
+            "g1f3.g8f6.c4d5.e6d5"
+          ]
+        },
+        "g1f3.g8f6.b1c3.f8b4": {
+          "id": "g1f3.g8f6.b1c3.f8b4",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/1bPP4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.3631657942791118,
+            "games": 500380
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 584701
+          },
+          "pathShare": 0.056092316120888074,
+          "games": 500380,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense"
+          },
+          "children": [
+            "g1f3.g8f6.b1c3.f8b4.c1d2.e8g8",
+            "g1f3.g8f6.b1c3.f8b4.c1g5.e8g8",
+            "g1f3.g8f6.b1c3.f8b4.a2a3.b4c3",
+            "g1f3.g8f6.b1c3.f8b4.e2e3.e8g8",
+            "g1f3.g8f6.b1c3.f8b4.d1a4.b8c6"
+          ]
+        },
+        "g1f3.g8f6.b1c3.f8b4.c1d2.e8g8": {
+          "id": "g1f3.g8f6.b1c3.f8b4.c1d2.e8g8",
+          "parentId": "g1f3.g8f6.b1c3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp2ppp/4pn2/3p4/1bPP4/2N2N2/PP1BPPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bd2",
+            "uci": "c1d2",
+            "share": 0.24068065641532668,
+            "games": 161638
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 60837
+          },
+          "pathShare": 0.013500335463831352,
+          "games": 161638,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.b1c3.f8b4.c1g5.e8g8": {
+          "id": "g1f3.g8f6.b1c3.f8b4.c1g5.e8g8",
+          "parentId": "g1f3.g8f6.b1c3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp2ppp/4pn2/3p2B1/1bPP4/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.23656056475184897,
+            "games": 158871
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 62858
+          },
+          "pathShare": 0.013269229979796526,
+          "games": 158871,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.b1c3.f8b4.a2a3.b4c3": {
+          "id": "g1f3.g8f6.b1c3.f8b4.a2a3.b4c3",
+          "parentId": "g1f3.g8f6.b1c3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/2PP4/P1b2N2/1P2PPPP/R1BQKB1R w KQkq - 0 6",
+          "opponentMove": {
+            "san": "a3",
+            "uci": "a2a3",
+            "share": 0.12915526953321013,
+            "games": 86739
+          },
+          "learnerMove": {
+            "san": "Bxc3+",
+            "uci": "b4c3",
+            "games": 67376
+          },
+          "pathShare": 0.007244618207335327,
+          "games": 86739,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.b1c3.f8b4.e2e3.e8g8": {
+          "id": "g1f3.g8f6.b1c3.f8b4.e2e3.e8g8",
+          "parentId": "g1f3.g8f6.b1c3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp2ppp/4pn2/3p4/1bPP4/2N1PN2/PP3PPP/R1BQKB1R w KQ - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.12296694248101885,
+            "games": 82583
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 65605
+          },
+          "pathShare": 0.00689750061006437,
+          "games": 82583,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.b1c3.f8b4.d1a4.b8c6": {
+          "id": "g1f3.g8f6.b1c3.f8b4.d1a4.b8c6",
+          "parentId": "g1f3.g8f6.b1c3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "r1bqk2r/ppp2ppp/2n1pn2/3p4/QbPP4/2N2N2/PP2PPPP/R1B1KB1R w KQkq - 6 6",
+          "opponentMove": {
+            "san": "Qa4+",
+            "uci": "d1a4",
+            "share": 0.08076987791604066,
+            "games": 54244
+          },
+          "learnerMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "games": 46975
+          },
+          "pathShare": 0.004530569525112089,
+          "games": 54244,
+          "opening": {
+            "eco": "D38",
+            "name": "Queen's Gambit Declined: Ragozin Defense, Alekhine Variation"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.e2e3.f8b4": {
+          "id": "g1f3.g8f6.e2e3.f8b4",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/1bPP4/4PN2/PP3PPP/RNBQKB1R w KQkq - 1 5",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.17479540261919485,
+            "games": 240838
+          },
+          "learnerMove": {
+            "san": "Bb4+",
+            "uci": "f8b4",
+            "games": 188735
+          },
+          "pathShare": 0.026997804128707066,
+          "games": 240838,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.c1g5.f8e7": {
+          "id": "g1f3.g8f6.c1g5.f8e7",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p2B1/2PP4/5N2/PP2PPPP/RN1QKB1R w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.16874167167454865,
+            "games": 232497
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 129236
+          },
+          "pathShare": 0.026062782727443373,
+          "games": 232497,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined: Traditional Variation"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.g2g3.c7c5": {
+          "id": "g1f3.g8f6.g2g3.c7c5",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/pp3ppp/4pn2/2pp4/2PP4/5NP1/PP2PP1P/RNBQKB1R w KQkq - 0 5",
+          "opponentMove": {
+            "san": "g3",
+            "uci": "g2g3",
+            "share": 0.09188882792336925,
+            "games": 126607
+          },
+          "learnerMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "games": 22461
+          },
+          "pathShare": 0.014192573378466918,
+          "games": 126607,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.c4d5.e6d5": {
+          "id": "g1f3.g8f6.c4d5.e6d5",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 5",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.06839750680055856,
+            "games": 94240
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 52459
+          },
+          "pathShare": 0.010564250911772037,
+          "games": 94240,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6": {
+          "id": "e2e3.g8f6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/4P3/PP3PPP/RNBQKBNR w KQkq - 1 4",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.13923188369946446,
+            "games": 1435267
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 776042
+          },
+          "pathShare": 0.13923188369946446,
+          "games": 1435267,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "e2e3.g8f6.b1c3.f8b4",
+            "e2e3.g8f6.g1f3.f8b4",
+            "e2e3.g8f6.c4c5.b7b6",
+            "e2e3.g8f6.c4d5.e6d5"
+          ]
+        },
+        "e2e3.g8f6.b1c3.f8b4": {
+          "id": "e2e3.g8f6.b1c3.f8b4",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/1bPP4/2N1P3/PP3PPP/R1BQKBNR w KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.2919252368843787,
+            "games": 451411
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 418928
+          },
+          "pathShare": 0.04064530063082443,
+          "games": 451411,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6.g1f3.f8b4": {
+          "id": "e2e3.g8f6.g1f3.f8b4",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/1bPP4/4PN2/PP3PPP/RNBQKB1R w KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.2876809775958984,
+            "games": 444848
+          },
+          "learnerMove": {
+            "san": "Bb4+",
+            "uci": "f8b4",
+            "games": 188735
+          },
+          "pathShare": 0.040054364415180364,
+          "games": 444848,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6.c4c5.b7b6": {
+          "id": "e2e3.g8f6.c4c5.b7b6",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/p1p2ppp/1p2pn2/2Pp4/3P4/4P3/PP3PPP/RNBQKBNR w KQkq - 0 5",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c4c5",
+            "share": 0.14009418465987722,
+            "games": 216631
+          },
+          "learnerMove": {
+            "san": "b6",
+            "uci": "b7b6",
+            "games": 74368
+          },
+          "pathShare": 0.019505577225535323,
+          "games": 216631,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6.c4d5.e6d5": {
+          "id": "e2e3.g8f6.c4d5.e6d5",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/4P3/PP3PPP/RNBQKBNR w KQkq - 0 5",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.13272897529883776,
+            "games": 205242
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 104879
+          },
+          "pathShare": 0.018480105252356868,
+          "games": 205242,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5": {
+          "id": "c4d5.e6d5",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkbnr/ppp2ppp/8/3p4/3P4/8/PP2PPPP/RNBQKBNR w KQkq - 0 4",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.13333750466243036,
+            "games": 1374505
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 1015609
+          },
+          "pathShare": 0.13333750466243036,
+          "games": 1374505,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "c4d5.e6d5.b1c3.g8f6",
+            "c4d5.e6d5.g1f3.g8f6",
+            "c4d5.e6d5.e2e3.g8f6",
+            "c4d5.e6d5.c1f4.b8c6"
+          ]
+        },
+        "c4d5.e6d5.b1c3.g8f6": {
+          "id": "c4d5.e6d5.b1c3.g8f6",
+          "parentId": "c4d5.e6d5",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 5",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.5977709830591604,
+            "games": 692272
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 460038
+          },
+          "pathShare": 0.07970529124071637,
+          "games": 692272,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "c4d5.e6d5.b1c3.g8f6.c1g5.f8e7",
+            "c4d5.e6d5.b1c3.g8f6.g1f3.f8b4",
+            "c4d5.e6d5.b1c3.g8f6.e2e3.f8b4",
+            "c4d5.e6d5.b1c3.g8f6.c1f4.f8b4"
+          ]
+        },
+        "c4d5.e6d5.b1c3.g8f6.c1g5.f8e7": {
+          "id": "c4d5.e6d5.b1c3.g8f6.c1g5.f8e7",
+          "parentId": "c4d5.e6d5.b1c3.g8f6",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp1bppp/5n2/3p2B1/3P4/2N5/PP2PPPP/R2QKBNR w KQkq - 4 6",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.35888065422949145,
+            "games": 252774
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 107661
+          },
+          "pathShare": 0.028604687066020446,
+          "games": 252774,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation, Positional Variation"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.b1c3.g8f6.g1f3.f8b4": {
+          "id": "c4d5.e6d5.b1c3.g8f6.g1f3.f8b4",
+          "parentId": "c4d5.e6d5.b1c3.g8f6",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 4 6",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.2864852202061504,
+            "games": 201783
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 96419
+          },
+          "pathShare": 0.022834387912691982,
+          "games": 201783,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.b1c3.g8f6.e2e3.f8b4": {
+          "id": "c4d5.e6d5.b1c3.g8f6.e2e3.f8b4",
+          "parentId": "c4d5.e6d5.b1c3.g8f6",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P4/2N1P3/PP3PPP/R1BQKBNR w KQkq - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.11975040463412556,
+            "games": 84345
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 61861
+          },
+          "pathShare": 0.00954474087755661,
+          "games": 84345,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.b1c3.g8f6.c1f4.f8b4": {
+          "id": "c4d5.e6d5.b1c3.g8f6.c1f4.f8b4",
+          "parentId": "c4d5.e6d5.b1c3.g8f6",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P1B2/2N5/PP2PPPP/R2QKBNR w KQkq - 4 6",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.08080188545304824,
+            "games": 56912
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 18313
+          },
+          "pathShare": 0.006440337812834214,
+          "games": 56912,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.g1f3.g8f6": {
+          "id": "c4d5.e6d5.g1f3.g8f6",
+          "parentId": "c4d5.e6d5",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/5N2/PP2PPPP/RNBQKB1R w KQkq - 2 5",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.14815441645676627,
+            "games": 171576
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 75926
+          },
+          "pathShare": 0.019754540195063723,
+          "games": 171576,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.e2e3.g8f6": {
+          "id": "c4d5.e6d5.e2e3.g8f6",
+          "parentId": "c4d5.e6d5",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/4P3/PP3PPP/RNBQKBNR w KQkq - 1 5",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.10830169356586583,
+            "games": 125423
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 61862
+          },
+          "pathShare": 0.014440677570787739,
+          "games": 125423,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.c1f4.b8c6": {
+          "id": "c4d5.e6d5.c1f4.b8c6",
+          "parentId": "c4d5.e6d5",
+          "depth": 2,
+          "ply": 8,
+          "fen": "r1bqkbnr/ppp2ppp/2n5/3p4/3P1B2/8/PP2PPPP/RN1QKBNR w KQkq - 2 5",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.06475495406657002,
+            "games": 74992
+          },
+          "learnerMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "games": 22259
+          },
+          "pathShare": 0.008634263989766744,
+          "games": 74992,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        }
+      }
+    },
+    {
+      "bandId": "1400-1800",
+      "label": "1400–1800",
+      "ratings": [
+        1400,
+        1600
+      ],
+      "rootId": "root",
+      "nodes": {
+        "root": {
+          "id": "root",
+          "parentId": null,
+          "depth": 0,
+          "ply": 4,
+          "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+          "opponentMove": null,
+          "learnerMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "games": 22705199,
+            "share": 0.25138820598736245
+          },
+          "pathShare": 1,
+          "games": 29429195,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "b1c3.g8f6",
+            "g1f3.g8f6",
+            "e2e3.g8f6",
+            "c4d5.e6d5"
+          ]
+        },
+        "b1c3.g8f6": {
+          "id": "b1c3.g8f6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.5478119941778904,
+            "games": 16121666
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 8624000
+          },
+          "pathShare": 0.5478119941778904,
+          "games": 16121666,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7",
+            "b1c3.g8f6.g1f3.f8e7",
+            "b1c3.g8f6.c4d5.e6d5",
+            "b1c3.g8f6.e2e3.f8b4",
+            "b1c3.g8f6.c1f4.f8b4"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7": {
+          "id": "b1c3.g8f6.c1g5.f8e7",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p2B1/2PP4/2N5/PP2PPPP/R2QKBNR w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.3314721795222985,
+            "games": 4914086
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 2723940
+          },
+          "pathShare": 0.18158443567860202,
+          "games": 4914086,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+            "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8",
+            "b1c3.g8f6.c1g5.f8e7.g5f6.e7f6",
+            "b1c3.g8f6.c1g5.f8e7.c4d5.f6d5"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p2B1/2PP4/2N1P3/PP3PPP/R2QKBNR w KQ - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.406336314880301,
+            "games": 1123205
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 436765
+          },
+          "pathShare": 0.07378435043326219,
+          "games": 1123205,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6",
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.f1d3.h7h6",
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.c4d5.f6d5"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbq1rk1/ppp1bpp1/4pn1p/3p2B1/2PP4/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 7",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.6215636748120301,
+            "games": 275119
+          },
+          "learnerMove": {
+            "san": "h6",
+            "uci": "h7h6",
+            "games": 229099
+          },
+          "pathShare": 0.04586167199891705,
+          "games": 275119,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Modern Variation, Normal Line"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.f1d3.h7h6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.f1d3.h7h6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbq1rk1/ppp1bpp1/4pn1p/3p2B1/2PP4/2NBP3/PP3PPP/R2QK1NR w KQ - 0 7",
+          "opponentMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "share": 0.15821555089647196,
+            "games": 70030
+          },
+          "learnerMove": {
+            "san": "h6",
+            "uci": "h7h6",
+            "games": 19024
+          },
+          "pathShare": 0.011673831651336918,
+          "games": 70030,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.c4d5.f6d5": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.c4d5.f6d5",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbq1rk1/ppp1bppp/4p3/3n2B1/3P4/2N1P3/PP3PPP/R2QKBNR w KQ - 0 7",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.08350202429149797,
+            "games": 36960
+          },
+          "learnerMove": {
+            "san": "Nxd5",
+            "uci": "f6d5",
+            "games": 18737
+          },
+          "pathShare": 0.0061611426222106585,
+          "games": 36960,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p2B1/2PP4/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.3834297135725203,
+            "games": 1059886
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 714979
+          },
+          "pathShare": 0.06962486816147412,
+          "games": 1059886,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6",
+            "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.c4d5.e6d5"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbq1rk1/ppp1bpp1/4pn1p/3p2B1/2PP4/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 7",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.7921330615778256,
+            "games": 578311
+          },
+          "learnerMove": {
+            "san": "h6",
+            "uci": "h7h6",
+            "games": 229099
+          },
+          "pathShare": 0.05515215997870097,
+          "games": 578311,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Neo-Orthodox Variation"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6.g5h4.b7b6",
+            "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6.g5f6.e7f6",
+            "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6.g5f4.c7c5"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6.g5h4.b7b6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6.g5h4.b7b6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/p1p1bpp1/1p2pn1p/3p4/2PP3B/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 8",
+          "opponentMove": {
+            "san": "Bh4",
+            "uci": "g5h4",
+            "share": 0.74606000975202,
+            "games": 171367
+          },
+          "learnerMove": {
+            "san": "b6",
+            "uci": "b7b6",
+            "games": 63027
+          },
+          "pathShare": 0.04114682101155461,
+          "games": 171367,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Neo-Orthodox Variation, Main Line"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6.g5f6.e7f6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6.g5f6.e7f6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/ppp2pp1/4pb1p/3p4/2PP4/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 8",
+          "opponentMove": {
+            "san": "Bxf6",
+            "uci": "g5f6",
+            "share": 0.16064276260796878,
+            "games": 36899
+          },
+          "learnerMove": {
+            "san": "Bxf6",
+            "uci": "e7f6",
+            "games": 37196
+          },
+          "pathShare": 0.008859795342775176,
+          "games": 36899,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Anti-Tartakower Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6.g5f4.c7c5": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6.g5f4.c7c5",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/pp2bpp1/4pn1p/2pp4/2PP1B2/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 8",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "g5f4",
+            "share": 0.07251323488436891,
+            "games": 16656
+          },
+          "learnerMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "games": 5916
+          },
+          "pathShare": 0.0039992615309158335,
+          "games": 16656,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Neo-Orthodox Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.c4d5.e6d5": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.c4d5.e6d5",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbq1rk1/ppp1bppp/5n2/3p2B1/3P4/2N2N2/PP2PPPP/R2QKB1R w KQ - 0 7",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.05747957724485938,
+            "games": 41964
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 21506
+          },
+          "pathShare": 0.004002007987650602,
+          "games": 41964,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.g5f6.e7f6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g5f6.e7f6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/4pb2/3p4/2PP4/2N5/PP2PPPP/R2QKBNR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "Bxf6",
+            "uci": "g5f6",
+            "share": 0.0734491584440485,
+            "games": 203030
+          },
+          "learnerMove": {
+            "san": "Bxf6",
+            "uci": "e7f6",
+            "games": 200462
+          },
+          "pathShare": 0.013337223987130775,
+          "games": 203030,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined: Modern Variation, Heral Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.c4d5.f6d5": {
+          "id": "b1c3.g8f6.c1g5.f8e7.c4d5.f6d5",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp1bppp/4p3/3n2B1/3P4/2N5/PP2PPPP/R2QKBNR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.06708028470909567,
+            "games": 185425
+          },
+          "learnerMove": {
+            "san": "Nxd5",
+            "uci": "f6d5",
+            "games": 94967
+          },
+          "pathShare": 0.012180735644061094,
+          "games": 185425,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7": {
+          "id": "b1c3.g8f6.g1f3.f8e7",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.27656066600323925,
+            "games": 4100021
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 1069818
+          },
+          "pathShare": 0.15150324995439998,
+          "games": 4100021,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": [
+            "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8",
+            "b1c3.g8f6.g1f3.f8e7.c1f4.e8g8",
+            "b1c3.g8f6.g1f3.f8e7.e2e3.e8g8",
+            "b1c3.g8f6.g1f3.f8e7.c4d5.e6d5"
+          ]
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8",
+          "parentId": "b1c3.g8f6.g1f3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p2B1/2PP4/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.3282477737598197,
+            "games": 381698
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 714979
+          },
+          "pathShare": 0.0497306045149093,
+          "games": 381698,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1f4.e8g8": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1f4.e8g8",
+          "parentId": "b1c3.g8f6.g1f3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p4/2PP1B2/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.26914394561567206,
+            "games": 312970
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 201980
+          },
+          "pathShare": 0.0407761824663246,
+          "games": 312970,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Harrwitz Attack"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.e2e3.e8g8": {
+          "id": "b1c3.g8f6.g1f3.f8e7.e2e3.e8g8",
+          "parentId": "b1c3.g8f6.g1f3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p4/2PP4/2N1PN2/PP3PPP/R1BQKB1R w KQ - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.22517640077913031,
+            "games": 261843
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 509963
+          },
+          "pathShare": 0.03411495653107273,
+          "games": 261843,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.c4d5.e6d5": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c4d5.e6d5",
+          "parentId": "b1c3.g8f6.g1f3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp1bppp/5n2/3p4/3P4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 0 6",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.06326778949722016,
+            "games": 73570
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 46630
+          },
+          "pathShare": 0.009585275726259708,
+          "games": 73570,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5": {
+          "id": "b1c3.g8f6.c4d5.e6d5",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/2N5/PP2PPPP/R1BQKBNR w KQkq - 0 5",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.12446893035583799,
+            "games": 1845256
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 1124116
+          },
+          "pathShare": 0.06818557295142057,
+          "games": 1845256,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation"
+          },
+          "children": [
+            "b1c3.g8f6.c4d5.e6d5.c1g5.f8e7",
+            "b1c3.g8f6.c4d5.e6d5.g1f3.f8b4",
+            "b1c3.g8f6.c4d5.e6d5.e2e3.f8b4",
+            "b1c3.g8f6.c4d5.e6d5.c1f4.f8b4",
+            "b1c3.g8f6.c4d5.e6d5.g2g3.f8b4"
+          ]
+        },
+        "b1c3.g8f6.c4d5.e6d5.c1g5.f8e7": {
+          "id": "b1c3.g8f6.c4d5.e6d5.c1g5.f8e7",
+          "parentId": "b1c3.g8f6.c4d5.e6d5",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp1bppp/5n2/3p2B1/3P4/2N5/PP2PPPP/R2QKBNR w KQkq - 2 6",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.45966329223605223,
+            "games": 1100245
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 522971
+          },
+          "pathShare": 0.03134240494585149,
+          "games": 1100245,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation, Positional Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5.g1f3.f8b4": {
+          "id": "b1c3.g8f6.c4d5.e6d5.g1f3.f8b4",
+          "parentId": "b1c3.g8f6.c4d5.e6d5",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 2 6",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.24975340377984692,
+            "games": 597807
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 252413
+          },
+          "pathShare": 0.01702957893329635,
+          "games": 597807,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5.e2e3.f8b4": {
+          "id": "b1c3.g8f6.c4d5.e6d5.e2e3.f8b4",
+          "parentId": "b1c3.g8f6.c4d5.e6d5",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P4/2N1P3/PP3PPP/R1BQKBNR w KQkq - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.08806482650112446,
+            "games": 210791
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 130082
+          },
+          "pathShare": 0.006004750651846617,
+          "games": 210791,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5.c1f4.f8b4": {
+          "id": "b1c3.g8f6.c4d5.e6d5.c1f4.f8b4",
+          "parentId": "b1c3.g8f6.c4d5.e6d5",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P1B2/2N5/PP2PPPP/R2QKBNR w KQkq - 2 6",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.07041643323060058,
+            "games": 168548
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 48016
+          },
+          "pathShare": 0.0048013848450239515,
+          "games": 168548,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5.g2g3.f8b4": {
+          "id": "b1c3.g8f6.c4d5.e6d5.g2g3.f8b4",
+          "parentId": "b1c3.g8f6.c4d5.e6d5",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P4/2N3P1/PP2PP1P/R1BQKBNR w KQkq - 1 6",
+          "opponentMove": {
+            "san": "g3",
+            "uci": "g2g3",
+            "share": 0.06105601254016458,
+            "games": 146143
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 55729
+          },
+          "pathShare": 0.004163139197180241,
+          "games": 146143,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.e2e3.f8b4": {
+          "id": "b1c3.g8f6.e2e3.f8b4",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/1bPP4/2N1P3/PP3PPP/R1BQKBNR w KQkq - 1 5",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.11132879097132532,
+            "games": 1650453
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 1039568
+          },
+          "pathShare": 0.06098724699141524,
+          "games": 1650453,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": [
+            "b1c3.g8f6.e2e3.f8b4.c1d2.e8g8",
+            "b1c3.g8f6.e2e3.f8b4.g1f3.e8g8",
+            "b1c3.g8f6.e2e3.f8b4.a2a3.b4c3",
+            "b1c3.g8f6.e2e3.f8b4.f1d3.c7c5",
+            "b1c3.g8f6.e2e3.f8b4.c4d5.f6d5"
+          ]
+        },
+        "b1c3.g8f6.e2e3.f8b4.c1d2.e8g8": {
+          "id": "b1c3.g8f6.e2e3.f8b4.c1d2.e8g8",
+          "parentId": "b1c3.g8f6.e2e3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp2ppp/4pn2/3p4/1bPP4/2N1P3/PP1B1PPP/R2QKBNR w KQ - 3 6",
+          "opponentMove": {
+            "san": "Bd2",
+            "uci": "c1d2",
+            "share": 0.2889839659712116,
+            "games": 360211
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 170130
+          },
+          "pathShare": 0.017624336509245022,
+          "games": 360211,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.e2e3.f8b4.g1f3.e8g8": {
+          "id": "b1c3.g8f6.e2e3.f8b4.g1f3.e8g8",
+          "parentId": "b1c3.g8f6.e2e3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp2ppp/4pn2/3p4/1bPP4/2N1PN2/PP3PPP/R1BQKB1R w KQ - 3 6",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.26288233850044207,
+            "games": 327676
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 287474
+          },
+          "pathShare": 0.01603247010780729,
+          "games": 327676,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.e2e3.f8b4.a2a3.b4c3": {
+          "id": "b1c3.g8f6.e2e3.f8b4.a2a3.b4c3",
+          "parentId": "b1c3.g8f6.e2e3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/2PP4/P1b1P3/1P3PPP/R1BQKBNR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "a3",
+            "uci": "a2a3",
+            "share": 0.15622146952122548,
+            "games": 194726
+          },
+          "learnerMove": {
+            "san": "Bxc3+",
+            "uci": "b4c3",
+            "games": 159439
+          },
+          "pathShare": 0.009527517347052827,
+          "games": 194726,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.e2e3.f8b4.f1d3.c7c5": {
+          "id": "b1c3.g8f6.e2e3.f8b4.f1d3.c7c5",
+          "parentId": "b1c3.g8f6.e2e3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/pp3ppp/4pn2/2pp4/1bPP4/2NBP3/PP3PPP/R1BQK1NR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "share": 0.07531404586056348,
+            "games": 93877
+          },
+          "learnerMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "games": 8315
+          },
+          "pathShare": 0.00459319631682096,
+          "games": 93877,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.e2e3.f8b4.c4d5.f6d5": {
+          "id": "b1c3.g8f6.e2e3.f8b4.c4d5.f6d5",
+          "parentId": "b1c3.g8f6.e2e3.f8b4",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/4p3/3n4/1b1P4/2N1P3/PP3PPP/R1BQKBNR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.05677856096476942,
+            "games": 70773
+          },
+          "learnerMove": {
+            "san": "Nxd5",
+            "uci": "f6d5",
+            "games": 40165
+          },
+          "pathShare": 0.003462768121375521,
+          "games": 70773,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1f4.f8b4": {
+          "id": "b1c3.g8f6.c1f4.f8b4",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/1bPP1B2/2N5/PP2PPPP/R2QKBNR w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.06475007509258159,
+            "games": 959922
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 291978
+          },
+          "pathShare": 0.03547086775963527,
+          "games": 959922,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Harrwitz Attack"
+          },
+          "children": []
+        },
+        "g1f3.g8f6": {
+          "id": "g1f3.g8f6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.15312787182931778,
+            "games": 4506430
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 2979615
+          },
+          "pathShare": 0.15312787182931778,
+          "games": 4506430,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "g1f3.g8f6.b1c3.f8e7",
+            "g1f3.g8f6.c1g5.f8e7",
+            "g1f3.g8f6.e2e3.c7c5",
+            "g1f3.g8f6.g2g3.f8e7",
+            "g1f3.g8f6.c4d5.e6d5"
+          ]
+        },
+        "g1f3.g8f6.b1c3.f8e7": {
+          "id": "g1f3.g8f6.b1c3.f8e7",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.3950011330326533,
+            "games": 2161462
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 1069818
+          },
+          "pathShare": 0.06048568287145943,
+          "games": 2161462,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": [
+            "g1f3.g8f6.b1c3.f8e7.c1g5.e8g8",
+            "g1f3.g8f6.b1c3.f8e7.c1f4.e8g8",
+            "g1f3.g8f6.b1c3.f8e7.e2e3.e8g8",
+            "g1f3.g8f6.b1c3.f8e7.c4d5.e6d5"
+          ]
+        },
+        "g1f3.g8f6.b1c3.f8e7.c1g5.e8g8": {
+          "id": "g1f3.g8f6.b1c3.f8e7.c1g5.e8g8",
+          "parentId": "g1f3.g8f6.b1c3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p2B1/2PP4/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.3282477737598197,
+            "games": 381698
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 714979
+          },
+          "pathShare": 0.01985429074689902,
+          "games": 381698,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.b1c3.f8e7.c1f4.e8g8": {
+          "id": "g1f3.g8f6.b1c3.f8e7.c1f4.e8g8",
+          "parentId": "g1f3.g8f6.b1c3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p4/2PP1B2/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.26914394561567206,
+            "games": 312970
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 201980
+          },
+          "pathShare": 0.016279355341282865,
+          "games": 312970,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Harrwitz Attack"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.b1c3.f8e7.e2e3.e8g8": {
+          "id": "g1f3.g8f6.b1c3.f8e7.e2e3.e8g8",
+          "parentId": "g1f3.g8f6.b1c3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p4/2PP4/2N1PN2/PP3PPP/R1BQKB1R w KQ - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.22517640077913031,
+            "games": 261843
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 509963
+          },
+          "pathShare": 0.013619948367663127,
+          "games": 261843,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.b1c3.f8e7.c4d5.e6d5": {
+          "id": "g1f3.g8f6.b1c3.f8e7.c4d5.e6d5",
+          "parentId": "g1f3.g8f6.b1c3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp1bppp/5n2/3p4/3P4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 0 6",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.06326778949722016,
+            "games": 73570
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 46630
+          },
+          "pathShare": 0.0038267954515071104,
+          "games": 73570,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.c1g5.f8e7": {
+          "id": "g1f3.g8f6.c1g5.f8e7",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p2B1/2PP4/5N2/PP2PPPP/RN1QKB1R w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.19098361854080015,
+            "games": 1045070
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 692510
+          },
+          "pathShare": 0.029244915061414963,
+          "games": 1045070,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined: Traditional Variation"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.e2e3.c7c5": {
+          "id": "g1f3.g8f6.e2e3.c7c5",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/pp3ppp/4pn2/2pp4/2PP4/4PN2/PP3PPP/RNBQKB1R w KQkq - 0 5",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.13565690309281364,
+            "games": 742320
+          },
+          "learnerMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "games": 652560
+          },
+          "pathShare": 0.02077285286955855,
+          "games": 742320,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.g2g3.f8e7": {
+          "id": "g1f3.g8f6.g2g3.f8e7",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/2PP4/5NP1/PP2PP1P/RNBQKB1R w KQkq - 1 5",
+          "opponentMove": {
+            "san": "g3",
+            "uci": "g2g3",
+            "share": 0.1340324632129882,
+            "games": 733431
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 148846
+          },
+          "pathShare": 0.020524105847846207,
+          "games": 733431,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.c4d5.e6d5": {
+          "id": "g1f3.g8f6.c4d5.e6d5",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/5N2/PP2PPPP/RNBQKB1R w KQkq - 0 5",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.05398809219230854,
+            "games": 295425
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 175066
+          },
+          "pathShare": 0.008267081661533214,
+          "games": 295425,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6": {
+          "id": "e2e3.g8f6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/4P3/PP3PPP/RNBQKBNR w KQkq - 1 4",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.10157240114790772,
+            "games": 2989194
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 2052854
+          },
+          "pathShare": 0.10157240114790772,
+          "games": 2989194,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "e2e3.g8f6.g1f3.c7c5",
+            "e2e3.g8f6.b1c3.f8b4",
+            "e2e3.g8f6.c4d5.e6d5",
+            "e2e3.g8f6.a2a3.c7c5",
+            "e2e3.g8f6.c4c5.b7b6"
+          ]
+        },
+        "e2e3.g8f6.g1f3.c7c5": {
+          "id": "e2e3.g8f6.g1f3.c7c5",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/pp3ppp/4pn2/2pp4/2PP4/4PN2/PP3PPP/RNBQKB1R w KQkq - 0 5",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.3467438427938085,
+            "games": 1273285
+          },
+          "learnerMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "games": 652560
+          },
+          "pathShare": 0.035219604695819764,
+          "games": 1273285,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6.b1c3.f8b4": {
+          "id": "e2e3.g8f6.b1c3.f8b4",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/1bPP4/2N1P3/PP3PPP/R1BQKBNR w KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.28977620557062406,
+            "games": 1064093
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 1039568
+          },
+          "pathShare": 0.029433264995338,
+          "games": 1064093,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6.c4d5.e6d5": {
+          "id": "e2e3.g8f6.c4d5.e6d5",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/4P3/PP3PPP/RNBQKBNR w KQkq - 0 5",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.12112975610818819,
+            "games": 444803
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 234757
+          },
+          "pathShare": 0.012303440178369115,
+          "games": 444803,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6.a2a3.c7c5": {
+          "id": "e2e3.g8f6.a2a3.c7c5",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/pp3ppp/4pn2/2pp4/2PP4/P3P3/1P3PPP/RNBQKBNR w KQkq - 0 5",
+          "opponentMove": {
+            "san": "a3",
+            "uci": "a2a3",
+            "share": 0.09014547454876203,
+            "games": 331025
+          },
+          "learnerMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "games": 139245
+          },
+          "pathShare": 0.009156292302535363,
+          "games": 331025,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6.c4c5.b7b6": {
+          "id": "e2e3.g8f6.c4c5.b7b6",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/p1p2ppp/1p2pn2/2Pp4/3P4/4P3/PP3PPP/RNBQKBNR w KQkq - 0 5",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c4c5",
+            "share": 0.08992625513327451,
+            "games": 330220
+          },
+          "learnerMove": {
+            "san": "b6",
+            "uci": "b7b6",
+            "games": 138573
+          },
+          "pathShare": 0.009134025660126055,
+          "games": 330220,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5": {
+          "id": "c4d5.e6d5",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkbnr/ppp2ppp/8/3p4/3P4/8/PP2PPPP/RNBQKBNR w KQkq - 0 4",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.09581264455245887,
+            "games": 2819689
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 2205614
+          },
+          "pathShare": 0.09581264455245887,
+          "games": 2819689,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "c4d5.e6d5.b1c3.g8f6",
+            "c4d5.e6d5.g1f3.g8f6",
+            "c4d5.e6d5.e2e3.g8f6",
+            "c4d5.e6d5.c1f4.g8f6",
+            "c4d5.e6d5.a2a3.g8f6"
+          ]
+        },
+        "c4d5.e6d5.b1c3.g8f6": {
+          "id": "c4d5.e6d5.b1c3.g8f6",
+          "parentId": "c4d5.e6d5",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 5",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.6481058014550689,
+            "games": 1604732
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 1257231
+          },
+          "pathShare": 0.062096730787201,
+          "games": 1604732,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "c4d5.e6d5.b1c3.g8f6.c1g5.f8e7",
+            "c4d5.e6d5.b1c3.g8f6.g1f3.f8b4",
+            "c4d5.e6d5.b1c3.g8f6.e2e3.f8b4",
+            "c4d5.e6d5.b1c3.g8f6.c1f4.f8b4",
+            "c4d5.e6d5.b1c3.g8f6.g2g3.f8b4"
+          ]
+        },
+        "c4d5.e6d5.b1c3.g8f6.c1g5.f8e7": {
+          "id": "c4d5.e6d5.b1c3.g8f6.c1g5.f8e7",
+          "parentId": "c4d5.e6d5.b1c3.g8f6",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp1bppp/5n2/3p2B1/3P4/2N5/PP2PPPP/R2QKBNR w KQkq - 4 6",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.45966329223605223,
+            "games": 1100245
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 522971
+          },
+          "pathShare": 0.028543587710740635,
+          "games": 1100245,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation, Positional Variation"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.b1c3.g8f6.g1f3.f8b4": {
+          "id": "c4d5.e6d5.b1c3.g8f6.g1f3.f8b4",
+          "parentId": "c4d5.e6d5.b1c3.g8f6",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 4 6",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.24975340377984692,
+            "games": 597807
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 252413
+          },
+          "pathShare": 0.015508869877704263,
+          "games": 597807,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.b1c3.g8f6.e2e3.f8b4": {
+          "id": "c4d5.e6d5.b1c3.g8f6.e2e3.f8b4",
+          "parentId": "c4d5.e6d5.b1c3.g8f6",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P4/2N1P3/PP3PPP/R1BQKBNR w KQkq - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.08806482650112446,
+            "games": 210791
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 130082
+          },
+          "pathShare": 0.00546853782306189,
+          "games": 210791,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.b1c3.g8f6.c1f4.f8b4": {
+          "id": "c4d5.e6d5.b1c3.g8f6.c1f4.f8b4",
+          "parentId": "c4d5.e6d5.b1c3.g8f6",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P1B2/2N5/PP2PPPP/R2QKBNR w KQkq - 4 6",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.07041643323060058,
+            "games": 168548
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 48016
+          },
+          "pathShare": 0.004372630297315519,
+          "games": 168548,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.b1c3.g8f6.g2g3.f8b4": {
+          "id": "c4d5.e6d5.b1c3.g8f6.g2g3.f8b4",
+          "parentId": "c4d5.e6d5.b1c3.g8f6",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/5n2/3p4/1b1P4/2N3P1/PP2PP1P/R1BQKBNR w KQkq - 1 6",
+          "opponentMove": {
+            "san": "g3",
+            "uci": "g2g3",
+            "share": 0.06105601254016458,
+            "games": 146143
+          },
+          "learnerMove": {
+            "san": "Bb4",
+            "uci": "f8b4",
+            "games": 55729
+          },
+          "pathShare": 0.0037913787736465684,
+          "games": 146143,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.g1f3.g8f6": {
+          "id": "c4d5.e6d5.g1f3.g8f6",
+          "parentId": "c4d5.e6d5",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/5N2/PP2PPPP/RNBQKB1R w KQkq - 2 5",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.14057642181003976,
+            "games": 348072
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 222627
+          },
+          "pathShare": 0.013468998735341867,
+          "games": 348072,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.e2e3.g8f6": {
+          "id": "c4d5.e6d5.e2e3.g8f6",
+          "parentId": "c4d5.e6d5",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/4P3/PP3PPP/RNBQKBNR w KQkq - 1 5",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.07277727204069089,
+            "games": 180199
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 123494
+          },
+          "pathShare": 0.006972982897532319,
+          "games": 180199,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.c1f4.g8f6": {
+          "id": "c4d5.e6d5.c1f4.g8f6",
+          "parentId": "c4d5.e6d5",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P1B2/8/PP2PPPP/RN1QKBNR w KQkq - 2 5",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.054951587902266286,
+            "games": 136062
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 52739
+          },
+          "pathShare": 0.005265056959273038,
+          "games": 136062,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.a2a3.g8f6": {
+          "id": "c4d5.e6d5.a2a3.g8f6",
+          "parentId": "c4d5.e6d5",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/P7/1P2PPPP/RNBQKBNR w KQkq - 1 5",
+          "opponentMove": {
+            "san": "a3",
+            "uci": "a2a3",
+            "share": 0.05011885943407885,
+            "games": 124096
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 71619
+          },
+          "pathShare": 0.004802020464332047,
+          "games": 124096,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        }
+      }
+    },
+    {
+      "bandId": "1800plus",
+      "label": "1800+",
+      "ratings": [
+        1800,
+        2000,
+        2200,
+        2500
+      ],
+      "rootId": "root",
+      "nodes": {
+        "root": {
+          "id": "root",
+          "parentId": null,
+          "depth": 0,
+          "ply": 4,
+          "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/2PP4/8/PP2PPPP/RNBQKBNR w KQkq - 0 3",
+          "opponentMove": null,
+          "learnerMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "games": 24079903,
+            "share": 0.3362679768285853
+          },
+          "pathShare": 1,
+          "games": 31984689,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "b1c3.g8f6",
+            "g1f3.g8f6",
+            "c4d5.e6d5",
+            "e2e3.g8f6"
+          ]
+        },
+        "b1c3.g8f6": {
+          "id": "b1c3.g8f6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.6404083841490533,
+            "games": 20483263
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 12726145
+          },
+          "pathShare": 0.6404083841490533,
+          "games": 20483263,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7",
+            "b1c3.g8f6.g1f3.f8e7",
+            "b1c3.g8f6.c4d5.e6d5",
+            "b1c3.g8f6.e2e3.f8e7",
+            "b1c3.g8f6.c1f4.f8d6"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7": {
+          "id": "b1c3.g8f6.c1g5.f8e7",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p2B1/2PP4/2N5/PP2PPPP/R2QKBNR w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.30634681952055487,
+            "games": 6153209
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 3951092
+          },
+          "pathShare": 0.19618707167836022,
+          "games": 6153209,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+            "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8",
+            "b1c3.g8f6.c1g5.f8e7.c4d5.e6d5",
+            "b1c3.g8f6.c1g5.f8e7.g5f6.e7f6"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p2B1/2PP4/2N1P3/PP3PPP/R2QKBNR w KQ - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.5636812698679187,
+            "games": 2256238
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 1078807
+          },
+          "pathShare": 0.11058697769532647,
+          "games": 2256238,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6",
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.f1d3.h7h6",
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.c4d5.e6d5"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbq1rk1/ppp1bpp1/4pn1p/3p2B1/2PP4/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 7",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.7190126820025418,
+            "games": 780187
+          },
+          "learnerMove": {
+            "san": "h6",
+            "uci": "h7h6",
+            "games": 617642
+          },
+          "pathShare": 0.07951343942727195,
+          "games": 780187,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Neo-Orthodox Variation"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6",
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5f6.e7f6",
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5f4.c7c5"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/p1p1bpp1/1p2pn1p/3p4/2PP3B/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 8",
+          "opponentMove": {
+            "san": "Bh4",
+            "uci": "g5h4",
+            "share": 0.7803287908564336,
+            "games": 482830
+          },
+          "learnerMove": {
+            "san": "b6",
+            "uci": "b7b6",
+            "games": 300673
+          },
+          "pathShare": 0.06204662604511939,
+          "games": 482830,
+          "opening": {
+            "eco": "D58",
+            "name": "Queen's Gambit Declined: Tartakower Defense"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.c4d5.f6d5",
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.f1d3.c8b7",
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.a1c1.c8b7",
+            "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.f1e2.c8b7"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.c4d5.f6d5": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.c4d5.f6d5",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6",
+          "depth": 6,
+          "ply": 16,
+          "fen": "rnbq1rk1/p1p1bpp1/1p2p2p/3n4/3P3B/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 9",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.4030703566019551,
+            "games": 122955
+          },
+          "learnerMove": {
+            "san": "Nxd5",
+            "uci": "f6d5",
+            "games": 89662
+          },
+          "pathShare": 0.025009155685954427,
+          "games": 122955,
+          "opening": {
+            "eco": "D58",
+            "name": "Queen's Gambit Declined: Tartakower Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.f1d3.c8b7": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.f1d3.c8b7",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6",
+          "depth": 6,
+          "ply": 16,
+          "fen": "rn1q1rk1/pbp1bpp1/1p2pn1p/3p4/2PP3B/2NBPN2/PP3PPP/R2QK2R w KQ - 2 9",
+          "opponentMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "share": 0.2163739239327839,
+            "games": 66004
+          },
+          "learnerMove": {
+            "san": "Bb7",
+            "uci": "c8b7",
+            "games": 47953
+          },
+          "pathShare": 0.013425271944172552,
+          "games": 66004,
+          "opening": {
+            "eco": "D58",
+            "name": "Queen's Gambit Declined: Tartakower Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.a1c1.c8b7": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.a1c1.c8b7",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6",
+          "depth": 6,
+          "ply": 16,
+          "fen": "rn1q1rk1/pbp1bpp1/1p2pn1p/3p4/2PP3B/2N1PN2/PP3PPP/2RQKB1R w K - 2 9",
+          "opponentMove": {
+            "san": "Rc1",
+            "uci": "a1c1",
+            "share": 0.12416160185676914,
+            "games": 37875
+          },
+          "learnerMove": {
+            "san": "Bb7",
+            "uci": "c8b7",
+            "games": 35342
+          },
+          "pathShare": 0.007703808479569956,
+          "games": 37875,
+          "opening": {
+            "eco": "D58",
+            "name": "Queen's Gambit Declined: Tartakower Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.f1e2.c8b7": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6.f1e2.c8b7",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5h4.b7b6",
+          "depth": 6,
+          "ply": 16,
+          "fen": "rn1q1rk1/pbp1bpp1/1p2pn1p/3p4/2PP3B/2N1PN2/PP2BPPP/R2QK2R w KQ - 2 9",
+          "opponentMove": {
+            "san": "Be2",
+            "uci": "f1e2",
+            "share": 0.09286468270359224,
+            "games": 28328
+          },
+          "learnerMove": {
+            "san": "Bb7",
+            "uci": "c8b7",
+            "games": 21162
+          },
+          "pathShare": 0.005761940240508454,
+          "games": 28328,
+          "opening": {
+            "eco": "D58",
+            "name": "Queen's Gambit Declined: Tartakower Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5f6.e7f6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5f6.e7f6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/ppp2pp1/4pb1p/3p4/2PP4/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 8",
+          "opponentMove": {
+            "san": "Bxf6",
+            "uci": "g5f6",
+            "share": 0.1498419399048407,
+            "games": 92715
+          },
+          "learnerMove": {
+            "san": "Bxf6",
+            "uci": "e7f6",
+            "games": 92623
+          },
+          "pathShare": 0.011914448012288475,
+          "games": 92715,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Anti-Tartakower Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5f4.c7c5": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6.g5f4.c7c5",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.g1f3.h7h6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/pp2bpp1/4pn1p/2pp4/2PP1B2/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 8",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "g5f4",
+            "share": 0.05532103330575093,
+            "games": 34230
+          },
+          "learnerMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "games": 11646
+          },
+          "pathShare": 0.004398765630810921,
+          "games": 34230,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Neo-Orthodox Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.f1d3.h7h6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.f1d3.h7h6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbq1rk1/ppp1bpp1/4pn1p/3p2B1/2PP4/2NBP3/PP3PPP/R2QK1NR w KQ - 0 7",
+          "opponentMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "share": 0.07932587521115936,
+            "games": 86075
+          },
+          "learnerMove": {
+            "san": "h6",
+            "uci": "h7h6",
+            "games": 22219
+          },
+          "pathShare": 0.008772408792638731,
+          "games": 86075,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.c4d5.e6d5": {
+          "id": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8.c4d5.e6d5",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.e2e3.e8g8",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbq1rk1/ppp1bppp/5n2/3p2B1/3P4/2N1P3/PP3PPP/R2QKBNR w KQ - 0 7",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.06135670977558357,
+            "games": 66577
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 39625
+          },
+          "pathShare": 0.00678525309541108,
+          "games": 66577,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p2B1/2PP4/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.26678049029101475,
+            "games": 1067838
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 1727899
+          },
+          "pathShare": 0.05233888317111139,
+          "games": 1067838,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6"
+          ]
+        },
+        "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7.g1f3.e8g8",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbq1rk1/ppp1bpp1/4pn1p/3p2B1/2PP4/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 7",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.8719348373797526,
+            "games": 1522747
+          },
+          "learnerMove": {
+            "san": "h6",
+            "uci": "h7h6",
+            "games": 617642
+          },
+          "pathShare": 0.045636095586440883,
+          "games": 1522747,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Modern Variation, Normal Line"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.c4d5.e6d5": {
+          "id": "b1c3.g8f6.c1g5.f8e7.c4d5.e6d5",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp1bppp/5n2/3p2B1/3P4/2N5/PP2PPPP/R2QKBNR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.06515078382405406,
+            "games": 260778
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 160078
+          },
+          "pathShare": 0.012781741495991046,
+          "games": 260778,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1g5.f8e7.g5f6.e7f6": {
+          "id": "b1c3.g8f6.c1g5.f8e7.g5f6.e7f6",
+          "parentId": "b1c3.g8f6.c1g5.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp2ppp/4pb2/3p4/2PP4/2N5/PP2PPPP/R2QKBNR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "Bxf6",
+            "uci": "g5f6",
+            "share": 0.05066225562647463,
+            "games": 202785
+          },
+          "learnerMove": {
+            "san": "Bxf6",
+            "uci": "e7f6",
+            "games": 200133
+          },
+          "pathShare": 0.009939279575978587,
+          "games": 202785,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined: Modern Variation, Heral Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7": {
+          "id": "b1c3.g8f6.g1f3.f8e7",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.29135147032766145,
+            "games": 5852016
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 3718893
+          },
+          "pathShare": 0.18658392433198853,
+          "games": 5852016,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": [
+            "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8",
+            "b1c3.g8f6.g1f3.f8e7.c1f4.e8g8",
+            "b1c3.g8f6.g1f3.f8e7.e2e3.e8g8",
+            "b1c3.g8f6.g1f3.f8e7.g2g3.e8g8",
+            "b1c3.g8f6.g1f3.f8e7.c4d5.e6d5"
+          ]
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8",
+          "parentId": "b1c3.g8f6.g1f3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p2B1/2PP4/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.41599588298597057,
+            "games": 1685399
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 1727899
+          },
+          "pathShare": 0.07761814435347308,
+          "games": 1685399,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6"
+          ]
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6",
+          "parentId": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbq1rk1/ppp1bpp1/4pn1p/3p2B1/2PP4/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 7",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.8719348373797526,
+            "games": 1522747
+          },
+          "learnerMove": {
+            "san": "h6",
+            "uci": "h7h6",
+            "games": 617642
+          },
+          "pathShare": 0.06767796407456372,
+          "games": 1522747,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Neo-Orthodox Variation"
+          },
+          "children": [
+            "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6",
+            "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5f6.e7f6",
+            "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5f4.c7c5"
+          ]
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6",
+          "parentId": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/p1p1bpp1/1p2pn1p/3p4/2PP3B/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 8",
+          "opponentMove": {
+            "san": "Bh4",
+            "uci": "g5h4",
+            "share": 0.7803287908564336,
+            "games": 482830
+          },
+          "learnerMove": {
+            "san": "b6",
+            "uci": "b7b6",
+            "games": 300673
+          },
+          "pathShare": 0.05281106387392946,
+          "games": 482830,
+          "opening": {
+            "eco": "D58",
+            "name": "Queen's Gambit Declined: Tartakower Defense"
+          },
+          "children": [
+            "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.c4d5.f6d5",
+            "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.f1d3.c8b7",
+            "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.a1c1.c8b7",
+            "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.f1e2.c8b7"
+          ]
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.c4d5.f6d5": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.c4d5.f6d5",
+          "parentId": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6",
+          "depth": 6,
+          "ply": 16,
+          "fen": "rnbq1rk1/p1p1bpp1/1p2p2p/3n4/3P3B/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 9",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.4030703566019551,
+            "games": 122955
+          },
+          "learnerMove": {
+            "san": "Nxd5",
+            "uci": "f6d5",
+            "games": 89662
+          },
+          "pathShare": 0.021286574348193376,
+          "games": 122955,
+          "opening": {
+            "eco": "D58",
+            "name": "Queen's Gambit Declined: Tartakower Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.f1d3.c8b7": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.f1d3.c8b7",
+          "parentId": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6",
+          "depth": 6,
+          "ply": 16,
+          "fen": "rn1q1rk1/pbp1bpp1/1p2pn1p/3p4/2PP3B/2NBPN2/PP3PPP/R2QK2R w KQ - 2 9",
+          "opponentMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "share": 0.2163739239327839,
+            "games": 66004
+          },
+          "learnerMove": {
+            "san": "Bb7",
+            "uci": "c8b7",
+            "games": 47953
+          },
+          "pathShare": 0.011426937117467005,
+          "games": 66004,
+          "opening": {
+            "eco": "D58",
+            "name": "Queen's Gambit Declined: Tartakower Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.a1c1.c8b7": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.a1c1.c8b7",
+          "parentId": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6",
+          "depth": 6,
+          "ply": 16,
+          "fen": "rn1q1rk1/pbp1bpp1/1p2pn1p/3p4/2PP3B/2N1PN2/PP3PPP/2RQKB1R w K - 2 9",
+          "opponentMove": {
+            "san": "Rc1",
+            "uci": "a1c1",
+            "share": 0.12416160185676914,
+            "games": 37875
+          },
+          "learnerMove": {
+            "san": "Bb7",
+            "uci": "c8b7",
+            "games": 35342
+          },
+          "pathShare": 0.006557106286347234,
+          "games": 37875,
+          "opening": {
+            "eco": "D58",
+            "name": "Queen's Gambit Declined: Tartakower Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.f1e2.c8b7": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6.f1e2.c8b7",
+          "parentId": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5h4.b7b6",
+          "depth": 6,
+          "ply": 16,
+          "fen": "rn1q1rk1/pbp1bpp1/1p2pn1p/3p4/2PP3B/2N1PN2/PP2BPPP/R2QK2R w KQ - 2 9",
+          "opponentMove": {
+            "san": "Be2",
+            "uci": "f1e2",
+            "share": 0.09286468270359224,
+            "games": 28328
+          },
+          "learnerMove": {
+            "san": "Bb7",
+            "uci": "c8b7",
+            "games": 21162
+          },
+          "pathShare": 0.0049042826898916024,
+          "games": 28328,
+          "opening": {
+            "eco": "D58",
+            "name": "Queen's Gambit Declined: Tartakower Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5f6.e7f6": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5f6.e7f6",
+          "parentId": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/ppp2pp1/4pb1p/3p4/2PP4/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 8",
+          "opponentMove": {
+            "san": "Bxf6",
+            "uci": "g5f6",
+            "share": 0.1498419399048407,
+            "games": 92715
+          },
+          "learnerMove": {
+            "san": "Bxf6",
+            "uci": "e7f6",
+            "games": 92623
+          },
+          "pathShare": 0.010140997425742745,
+          "games": 92715,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Anti-Tartakower Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5f4.c7c5": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6.g5f4.c7c5",
+          "parentId": "b1c3.g8f6.g1f3.f8e7.c1g5.e8g8.e2e3.h7h6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/pp2bpp1/4pn1p/2pp4/2PP1B2/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 8",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "g5f4",
+            "share": 0.05532103330575093,
+            "games": 34230
+          },
+          "learnerMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "games": 11646
+          },
+          "pathShare": 0.0037440149046343548,
+          "games": 34230,
+          "opening": {
+            "eco": "D55",
+            "name": "Queen's Gambit Declined: Neo-Orthodox Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1f4.e8g8": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1f4.e8g8",
+          "parentId": "b1c3.g8f6.g1f3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p4/2PP1B2/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.28508742484227984,
+            "games": 1155026
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 815774
+          },
+          "pathShare": 0.05319273050477341,
+          "games": 1155026,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Harrwitz Attack"
+          },
+          "children": [
+            "b1c3.g8f6.g1f3.f8e7.c1f4.e8g8.e2e3.b7b6"
+          ]
+        },
+        "b1c3.g8f6.g1f3.f8e7.c1f4.e8g8.e2e3.b7b6": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c1f4.e8g8.e2e3.b7b6",
+          "parentId": "b1c3.g8f6.g1f3.f8e7.c1f4.e8g8",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbq1rk1/p1p1bppp/1p2pn2/3p4/2PP1B2/2N1PN2/PP3PPP/R2QKB1R w KQ - 0 7",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.8628626100639621,
+            "games": 710664
+          },
+          "learnerMove": {
+            "san": "b6",
+            "uci": "b7b6",
+            "games": 195158
+          },
+          "pathShare": 0.04589801827977772,
+          "games": 710664,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Harrwitz Attack"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.e2e3.e8g8": {
+          "id": "b1c3.g8f6.g1f3.f8e7.e2e3.e8g8",
+          "parentId": "b1c3.g8f6.g1f3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p4/2PP4/2N1PN2/PP3PPP/R1BQKB1R w KQ - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.13249528567338356,
+            "games": 536802
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 1020457
+          },
+          "pathShare": 0.024721490356427803,
+          "games": 536802,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.g2g3.e8g8": {
+          "id": "b1c3.g8f6.g1f3.f8e7.g2g3.e8g8",
+          "parentId": "b1c3.g8f6.g1f3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p4/2PP4/2N2NP1/PP2PP1P/R1BQKB1R w KQ - 1 6",
+          "opponentMove": {
+            "san": "g3",
+            "uci": "g2g3",
+            "share": 0.06828911903798118,
+            "games": 276672
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 220764
+          },
+          "pathShare": 0.012741651819280839,
+          "games": 276672,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.g1f3.f8e7.c4d5.e6d5": {
+          "id": "b1c3.g8f6.g1f3.f8e7.c4d5.e6d5",
+          "parentId": "b1c3.g8f6.g1f3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp1bppp/5n2/3p4/3P4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 0 6",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.05872545341455468,
+            "games": 237925
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 194704
+          },
+          "pathShare": 0.010957225556262988,
+          "games": 237925,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5": {
+          "id": "b1c3.g8f6.c4d5.e6d5",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/2N5/PP2PPPP/R1BQKBNR w KQkq - 0 5",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.21188567363716018,
+            "games": 4255885
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 3410595
+          },
+          "pathShare": 0.1356933618783074,
+          "games": 4255885,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation"
+          },
+          "children": [
+            "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6",
+            "b1c3.g8f6.c4d5.e6d5.g1f3.c7c6",
+            "b1c3.g8f6.c4d5.e6d5.c1f4.c7c6"
+          ]
+        },
+        "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6": {
+          "id": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6",
+          "parentId": "b1c3.g8f6.c4d5.e6d5",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqkb1r/pp3ppp/2p2n2/3p2B1/3P4/2N5/PP2PPPP/R2QKBNR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.6617684436198996,
+            "games": 3184306
+          },
+          "learnerMove": {
+            "san": "c6",
+            "uci": "c7c6",
+            "games": 1030838
+          },
+          "pathShare": 0.08979758489975931,
+          "games": 3184306,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation, Positional Variation"
+          },
+          "children": [
+            "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6",
+            "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.d1c2.h7h6",
+            "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.g1f3.f8e7"
+          ]
+        },
+        "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6": {
+          "id": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6",
+          "parentId": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbqk2r/pp3ppp/2pb1n2/3p2B1/3P4/2N1P3/PP3PPP/R2QKBNR w KQkq - 1 7",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.6789907225266187,
+            "games": 749362
+          },
+          "learnerMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "games": 133494
+          },
+          "pathShare": 0.060971727052232964,
+          "games": 749362,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation, Positional Variation"
+          },
+          "children": [
+            "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6.f1d3.e8g8",
+            "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6.g1f3.e8g8",
+            "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6.d1c2.e8g8"
+          ]
+        },
+        "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6.f1d3.e8g8": {
+          "id": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6.f1d3.e8g8",
+          "parentId": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/pp3ppp/2pb1n2/3p2B1/3P4/2NBP3/PP3PPP/R2QK1NR w KQ - 3 8",
+          "opponentMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "share": 0.7777923893633809,
+            "games": 112377
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 70522
+          },
+          "pathShare": 0.04742334526756817,
+          "games": 112377,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation, Positional Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6.g1f3.e8g8": {
+          "id": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6.g1f3.e8g8",
+          "parentId": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/pp3ppp/2pb1n2/3p2B1/3P4/2N1PN2/PP3PPP/R2QKB1R w KQ - 3 8",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.09694633241511054,
+            "games": 14007
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 89263
+          },
+          "pathShare": 0.005910985318729165,
+          "games": 14007,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation, Positional Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6.d1c2.e8g8": {
+          "id": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6.d1c2.e8g8",
+          "parentId": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.e2e3.f8d6",
+          "depth": 5,
+          "ply": 14,
+          "fen": "rnbq1rk1/pp3ppp/2pb1n2/3p2B1/3P4/2N1P3/PPQ2PPP/R3KBNR w KQ - 3 8",
+          "opponentMove": {
+            "san": "Qc2",
+            "uci": "d1c2",
+            "share": 0.09563821098821998,
+            "games": 13818
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 32133
+          },
+          "pathShare": 0.0058312268961376165,
+          "games": 13818,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation, Positional Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.d1c2.h7h6": {
+          "id": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.d1c2.h7h6",
+          "parentId": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbqkb1r/pp3pp1/2p2n1p/3p2B1/3P4/2N5/PPQ1PPPP/R3KBNR w KQkq - 0 7",
+          "opponentMove": {
+            "san": "Qc2",
+            "uci": "d1c2",
+            "share": 0.19922692252281313,
+            "games": 219875
+          },
+          "learnerMove": {
+            "san": "h6",
+            "uci": "h7h6",
+            "games": 28251
+          },
+          "pathShare": 0.01789009648956008,
+          "games": 219875,
+          "opening": {
+            "eco": "D36",
+            "name": "Queen's Gambit Declined: Exchange Variation, Reshevsky Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.g1f3.f8e7": {
+          "id": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6.g1f3.f8e7",
+          "parentId": "b1c3.g8f6.c4d5.e6d5.c1g5.c7c6",
+          "depth": 4,
+          "ply": 12,
+          "fen": "rnbqk2r/pp2bppp/2p2n2/3p2B1/3P4/2N2N2/PP2PPPP/R2QKB1R w KQkq - 2 7",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.07897858089723017,
+            "games": 87164
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 422497
+          },
+          "pathShare": 0.007092085823381535,
+          "games": 87164,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation, Positional Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5.g1f3.c7c6": {
+          "id": "b1c3.g8f6.c4d5.e6d5.g1f3.c7c6",
+          "parentId": "b1c3.g8f6.c4d5.e6d5",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqkb1r/pp3ppp/2p2n2/3p4/3P4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 0 6",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.1678579362913729,
+            "games": 807701
+          },
+          "learnerMove": {
+            "san": "c6",
+            "uci": "c7c6",
+            "games": 435217
+          },
+          "pathShare": 0.022777207693331136,
+          "games": 807701,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c4d5.e6d5.c1f4.c7c6": {
+          "id": "b1c3.g8f6.c4d5.e6d5.c1f4.c7c6",
+          "parentId": "b1c3.g8f6.c4d5.e6d5",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqkb1r/pp3ppp/2p2n2/3p4/3P1B2/2N5/PP2PPPP/R2QKBNR w KQkq - 0 6",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.05133491264103572,
+            "games": 247014
+          },
+          "learnerMove": {
+            "san": "c6",
+            "uci": "c7c6",
+            "games": 88332
+          },
+          "pathShare": 0.006965806877991357,
+          "games": 247014,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Exchange Variation"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.e2e3.f8e7": {
+          "id": "b1c3.g8f6.e2e3.f8e7",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/2PP4/2N1P3/PP3PPP/R1BQKBNR w KQkq - 1 5",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.07731287851129962,
+            "games": 1552888
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 655623
+          },
+          "pathShare": 0.049511815601333456,
+          "games": 1552888,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Normal Defense"
+          },
+          "children": []
+        },
+        "b1c3.g8f6.c1f4.f8d6": {
+          "id": "b1c3.g8f6.c1f4.f8d6",
+          "parentId": "b1c3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp2ppp/3bpn2/3p4/2PP1B2/2N5/PP2PPPP/R2QKBNR w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.05502599577880071,
+            "games": 1105239
+          },
+          "learnerMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "games": 261984
+          },
+          "pathShare": 0.035239109042894394,
+          "games": 1105239,
+          "opening": {
+            "eco": "D35",
+            "name": "Queen's Gambit Declined: Harrwitz Attack"
+          },
+          "children": []
+        },
+        "g1f3.g8f6": {
+          "id": "g1f3.g8f6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/5N2/PP2PPPP/RNBQKB1R w KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.19296467131507827,
+            "games": 6171915
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 5350395
+          },
+          "pathShare": 0.19296467131507827,
+          "games": 6171915,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "g1f3.g8f6.b1c3.f8e7",
+            "g1f3.g8f6.g2g3.d5c4",
+            "g1f3.g8f6.c1g5.f8e7",
+            "g1f3.g8f6.e2e3.f8e7"
+          ]
+        },
+        "g1f3.g8f6.b1c3.f8e7": {
+          "id": "g1f3.g8f6.b1c3.f8e7",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/2PP4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.48599313887678985,
+            "games": 5664789
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 3718893
+          },
+          "pathShare": 0.09377950630474294,
+          "games": 5664789,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": [
+            "g1f3.g8f6.b1c3.f8e7.c1g5.e8g8",
+            "g1f3.g8f6.b1c3.f8e7.c1f4.e8g8",
+            "g1f3.g8f6.b1c3.f8e7.e2e3.e8g8",
+            "g1f3.g8f6.b1c3.f8e7.g2g3.e8g8",
+            "g1f3.g8f6.b1c3.f8e7.c4d5.e6d5"
+          ]
+        },
+        "g1f3.g8f6.b1c3.f8e7.c1g5.e8g8": {
+          "id": "g1f3.g8f6.b1c3.f8e7.c1g5.e8g8",
+          "parentId": "g1f3.g8f6.b1c3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p2B1/2PP4/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.41599588298597057,
+            "games": 1685399
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 1727899
+          },
+          "pathShare": 0.03901188853122993,
+          "games": 1685399,
+          "opening": {
+            "eco": "D53",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.b1c3.f8e7.c1f4.e8g8": {
+          "id": "g1f3.g8f6.b1c3.f8e7.c1f4.e8g8",
+          "parentId": "g1f3.g8f6.b1c3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p4/2PP1B2/2N2N2/PP2PPPP/R2QKB1R w KQ - 6 6",
+          "opponentMove": {
+            "san": "Bf4",
+            "uci": "c1f4",
+            "share": 0.28508742484227984,
+            "games": 1155026
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 815774
+          },
+          "pathShare": 0.02673535795539951,
+          "games": 1155026,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Harrwitz Attack"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.b1c3.f8e7.e2e3.e8g8": {
+          "id": "g1f3.g8f6.b1c3.f8e7.e2e3.e8g8",
+          "parentId": "g1f3.g8f6.b1c3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p4/2PP4/2N1PN2/PP3PPP/R1BQKB1R w KQ - 1 6",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.13249528567338356,
+            "games": 536802
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 1020457
+          },
+          "pathShare": 0.01242534247815579,
+          "games": 536802,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.b1c3.f8e7.g2g3.e8g8": {
+          "id": "g1f3.g8f6.b1c3.f8e7.g2g3.e8g8",
+          "parentId": "g1f3.g8f6.b1c3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbq1rk1/ppp1bppp/4pn2/3p4/2PP4/2N2NP1/PP2PP1P/R1BQKB1R w KQ - 1 6",
+          "opponentMove": {
+            "san": "g3",
+            "uci": "g2g3",
+            "share": 0.06828911903798118,
+            "games": 276672
+          },
+          "learnerMove": {
+            "san": "O-O",
+            "uci": "e8g8",
+            "games": 220764
+          },
+          "pathShare": 0.006404119869367697,
+          "games": 276672,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.b1c3.f8e7.c4d5.e6d5": {
+          "id": "g1f3.g8f6.b1c3.f8e7.c4d5.e6d5",
+          "parentId": "g1f3.g8f6.b1c3.f8e7",
+          "depth": 3,
+          "ply": 10,
+          "fen": "rnbqk2r/ppp1bppp/5n2/3p4/3P4/2N2N2/PP2PPPP/R1BQKB1R w KQkq - 0 6",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.05872545341455468,
+            "games": 237925
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 194704
+          },
+          "pathShare": 0.005507244028739118,
+          "games": 237925,
+          "opening": {
+            "eco": "D37",
+            "name": "Queen's Gambit Declined: Three Knights Variation"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.g2g3.d5c4": {
+          "id": "g1f3.g8f6.g2g3.d5c4",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/8/2pP4/5NP1/PP2PP1P/RNBQKB1R w KQkq - 0 5",
+          "opponentMove": {
+            "san": "g3",
+            "uci": "g2g3",
+            "share": 0.25826868983466095,
+            "games": 3010408
+          },
+          "learnerMove": {
+            "san": "dxc4",
+            "uci": "d5c4",
+            "games": 398237
+          },
+          "pathShare": 0.049836732844921246,
+          "games": 3010408,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.c1g5.f8e7": {
+          "id": "g1f3.g8f6.c1g5.f8e7",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p2B1/2PP4/5N2/PP2PPPP/RN1QKB1R w KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg5",
+            "uci": "c1g5",
+            "share": 0.10755801957582929,
+            "games": 1253708
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 847575
+          },
+          "pathShare": 0.020754897894750653,
+          "games": 1253708,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined: Traditional Variation"
+          },
+          "children": []
+        },
+        "g1f3.g8f6.e2e3.f8e7": {
+          "id": "g1f3.g8f6.e2e3.f8e7",
+          "parentId": "g1f3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/2PP4/4PN2/PP3PPP/RNBQKB1R w KQkq - 1 5",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.07038094787891912,
+            "games": 820368
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 649480
+          },
+          "pathShare": 0.013581036474299283,
+          "games": 820368,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5": {
+          "id": "c4d5.e6d5",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkbnr/ppp2ppp/8/3p4/3P4/8/PP2PPPP/RNBQKBNR w KQkq - 0 4",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.061829927438093894,
+            "games": 1977611
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 1786094
+          },
+          "pathShare": 0.061829927438093894,
+          "games": 1977611,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "c4d5.e6d5.b1c3.g8f6",
+            "c4d5.e6d5.g1f3.g8f6"
+          ]
+        },
+        "c4d5.e6d5.b1c3.g8f6": {
+          "id": "c4d5.e6d5.b1c3.g8f6",
+          "parentId": "c4d5.e6d5",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/2N5/PP2PPPP/R1BQKBNR w KQkq - 2 5",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.7573337186389081,
+            "games": 1520018
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 1384108
+          },
+          "pathShare": 0.0468258888698655,
+          "games": 1520018,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "c4d5.e6d5.g1f3.g8f6": {
+          "id": "c4d5.e6d5.g1f3.g8f6",
+          "parentId": "c4d5.e6d5",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/5N2/PP2PPPP/RNBQKB1R w KQkq - 2 5",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.11683478113563836,
+            "games": 234495
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 203435
+          },
+          "pathShare": 0.007223886039862101,
+          "games": 234495,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6": {
+          "id": "e2e3.g8f6",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 6,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/2PP4/4P3/PP3PPP/RNBQKBNR w KQkq - 1 4",
+          "opponentMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "share": 0.05439171223456323,
+            "games": 1739702
+          },
+          "learnerMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "games": 1359918
+          },
+          "pathShare": 0.05439171223456323,
+          "games": 1739702,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": [
+            "e2e3.g8f6.g1f3.f8e7",
+            "e2e3.g8f6.b1c3.f8e7",
+            "e2e3.g8f6.a2a3.f8e7",
+            "e2e3.g8f6.c4d5.e6d5"
+          ]
+        },
+        "e2e3.g8f6.g1f3.f8e7": {
+          "id": "e2e3.g8f6.g1f3.f8e7",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/2PP4/4PN2/PP3PPP/RNBQKB1R w KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "share": 0.38440510593991256,
+            "games": 838805
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 649480
+          },
+          "pathShare": 0.020908451903780517,
+          "games": 838805,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6.b1c3.f8e7": {
+          "id": "e2e3.g8f6.b1c3.f8e7",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/2PP4/2N1P3/PP3PPP/R1BQKBNR w KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nc3",
+            "uci": "b1c3",
+            "share": 0.3437536375743211,
+            "games": 750100
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 655623
+          },
+          "pathShare": 0.018697348934526816,
+          "games": 750100,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6.a2a3.f8e7": {
+          "id": "e2e3.g8f6.a2a3.f8e7",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/2PP4/P3P3/1P3PPP/RNBQKBNR w KQkq - 1 5",
+          "opponentMove": {
+            "san": "a3",
+            "uci": "a2a3",
+            "share": 0.10021419870710871,
+            "games": 218676
+          },
+          "learnerMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "games": 102297
+          },
+          "pathShare": 0.005450821857894396,
+          "games": 218676,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        },
+        "e2e3.g8f6.c4d5.e6d5": {
+          "id": "e2e3.g8f6.c4d5.e6d5",
+          "parentId": "e2e3.g8f6",
+          "depth": 2,
+          "ply": 8,
+          "fen": "rnbqkb1r/ppp2ppp/5n2/3p4/3P4/4P3/PP3PPP/RNBQKBNR w KQkq - 0 5",
+          "opponentMove": {
+            "san": "cxd5",
+            "uci": "c4d5",
+            "share": 0.08407551306410471,
+            "games": 183460
+          },
+          "learnerMove": {
+            "san": "exd5",
+            "uci": "e6d5",
+            "games": 129320
+          },
+          "pathShare": 0.004573011112556045,
+          "games": 183460,
+          "opening": {
+            "eco": "D30",
+            "name": "Queen's Gambit Declined"
+          },
+          "children": []
+        }
+      }
+    }
+  ]
+}

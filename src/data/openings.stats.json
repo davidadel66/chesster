@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-10-05T03:16:58.035Z",
+  "generatedAt": "2026-10-05T04:22:08.888Z",
   "openings": {
     "italian": {
       "u1400": {
@@ -2473,6 +2473,1347 @@
         ],
         "rootLearnerUci": "f8c5",
         "rootLearnerSan": "Bc5"
+      }
+    },
+    "ruy-lopez-black": {
+      "u1400": {
+        "opening": {
+          "eco": "C65",
+          "name": "Ruy Lopez: Berlin Defense"
+        },
+        "reach": 0.026479384700338133,
+        "games": 37289563,
+        "white": 0.5155950473326812,
+        "draws": 0.04210786809166951,
+        "black": 0.4422970845756492,
+        "evalAtRoot": {
+          "cp": 26
+        },
+        "lines": 46,
+        "maxDepth": 6,
+        "nodes": 63,
+        "opponentMoves": 62,
+        "punishable": 8,
+        "punishRate": 0.12903225806451613,
+        "topReplies": [
+          {
+            "san": "Bxc6",
+            "share": 0.3395028078196568
+          },
+          {
+            "san": "Nc3",
+            "share": 0.20992594243793888
+          },
+          {
+            "san": "O-O",
+            "share": 0.203829955091508
+          },
+          {
+            "san": "d3",
+            "share": 0.19270309994968493
+          }
+        ],
+        "branches": [
+          {
+            "san": "Bxc6",
+            "share": 0.3395028078196568,
+            "reply": "dxc6",
+            "children": [
+              {
+                "san": "Nxe5",
+                "share": 0.46290263278807486
+              },
+              {
+                "san": "d3",
+                "share": 0.22832393540772147
+              },
+              {
+                "san": "Nc3",
+                "share": 0.15475583672298013
+              },
+              {
+                "san": "O-O",
+                "share": 0.09154631185974568
+              }
+            ]
+          },
+          {
+            "san": "Nc3",
+            "share": 0.20992594243793888,
+            "reply": "a6",
+            "children": [
+              {
+                "san": "Bxc6",
+                "share": 0.6921536456701923
+              },
+              {
+                "san": "Ba4",
+                "share": 0.2191399044154155
+              },
+              {
+                "san": "Bc4",
+                "share": 0.06367542453130574
+              }
+            ]
+          },
+          {
+            "san": "O-O",
+            "share": 0.203829955091508,
+            "reply": "Nxe4",
+            "children": [
+              {
+                "san": "Re1",
+                "share": 0.6096110154454564
+              },
+              {
+                "san": "d4",
+                "share": 0.1460197995167975
+              },
+              {
+                "san": "Bxc6",
+                "share": 0.11738776017966228
+              },
+              {
+                "san": "d3",
+                "share": 0.06192750653109061
+              }
+            ]
+          },
+          {
+            "san": "d3",
+            "share": 0.19270309994968493,
+            "reply": "Bc5",
+            "children": [
+              {
+                "san": "O-O",
+                "share": 0.3085585168447762
+              },
+              {
+                "san": "Bxc6",
+                "share": 0.22394106643453782
+              },
+              {
+                "san": "Bg5",
+                "share": 0.13814599423382043
+              },
+              {
+                "san": "h3",
+                "share": 0.12107588020669346
+              },
+              {
+                "san": "c3",
+                "share": 0.05792263194611647
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "g8f6",
+        "rootLearnerSan": "Nf6"
+      },
+      "1400-1800": {
+        "opening": {
+          "eco": "C62",
+          "name": "Ruy Lopez: Steinitz Defense"
+        },
+        "reach": 0.027392136799693545,
+        "games": 55195196,
+        "white": 0.5140471101869083,
+        "draws": 0.04328159284007253,
+        "black": 0.44267129697301916,
+        "evalAtRoot": {
+          "cp": 70
+        },
+        "lines": 33,
+        "maxDepth": 5,
+        "nodes": 45,
+        "opponentMoves": 44,
+        "punishable": 0,
+        "punishRate": 0,
+        "topReplies": [
+          {
+            "san": "Bxc6+",
+            "share": 0.24580318669670612
+          },
+          {
+            "san": "d4",
+            "share": 0.23378390668728896
+          },
+          {
+            "san": "O-O",
+            "share": 0.22695572933807723
+          },
+          {
+            "san": "c3",
+            "share": 0.09525820524284503
+          },
+          {
+            "san": "h3",
+            "share": 0.07351678001556232
+          }
+        ],
+        "branches": [
+          {
+            "san": "Bxc6+",
+            "share": 0.24580318669670612,
+            "reply": "bxc6",
+            "children": [
+              {
+                "san": "d4",
+                "share": 0.3085874347778128
+              },
+              {
+                "san": "O-O",
+                "share": 0.26052719248497785
+              },
+              {
+                "san": "h3",
+                "share": 0.15711736595399042
+              },
+              {
+                "san": "Nc3",
+                "share": 0.11699910530145102
+              },
+              {
+                "san": "d3",
+                "share": 0.10727747576904521
+              }
+            ]
+          },
+          {
+            "san": "d4",
+            "share": 0.23378390668728896,
+            "reply": "exd4",
+            "children": [
+              {
+                "san": "Nxd4",
+                "share": 0.8881423935837134
+              },
+              {
+                "san": "Qxd4",
+                "share": 0.0746825472744554
+              }
+            ]
+          },
+          {
+            "san": "O-O",
+            "share": 0.22695572933807723,
+            "reply": "Bd7",
+            "children": [
+              {
+                "san": "c3",
+                "share": 0.3722665108356769
+              },
+              {
+                "san": "d4",
+                "share": 0.16022524661250212
+              },
+              {
+                "san": "Re1",
+                "share": 0.13631205155703713
+              },
+              {
+                "san": "Nc3",
+                "share": 0.12070349723256116
+              },
+              {
+                "san": "d3",
+                "share": 0.06415544141230689
+              }
+            ]
+          },
+          {
+            "san": "c3",
+            "share": 0.09525820524284503,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "d3",
+                "share": 0.38057712122301296
+              },
+              {
+                "san": "O-O",
+                "share": 0.2570058466920662
+              },
+              {
+                "san": "d4",
+                "share": 0.20256152205688543
+              },
+              {
+                "san": "Bxc6+",
+                "share": 0.0625673927108044
+              }
+            ]
+          },
+          {
+            "san": "h3",
+            "share": 0.07351678001556232,
+            "reply": "Bd7",
+            "children": [
+              {
+                "san": "O-O",
+                "share": 0.3603530703254923
+              },
+              {
+                "san": "c3",
+                "share": 0.23707892912711187
+              },
+              {
+                "san": "Nc3",
+                "share": 0.11915677238744916
+              },
+              {
+                "san": "d3",
+                "share": 0.09261551093750464
+              },
+              {
+                "san": "Bxc6",
+                "share": 0.07736280147677882
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "d7d6",
+        "rootLearnerSan": "d6"
+      },
+      "1800plus": {
+        "opening": {
+          "eco": "C70",
+          "name": "Ruy Lopez: Morphy Defense"
+        },
+        "reach": 0.02163928444705591,
+        "games": 33316174,
+        "white": 0.5077012444466162,
+        "draws": 0.05510815857787272,
+        "black": 0.43719059697551105,
+        "evalAtRoot": {
+          "cp": 28
+        },
+        "lines": 27,
+        "maxDepth": 6,
+        "nodes": 42,
+        "opponentMoves": 41,
+        "punishable": 0,
+        "punishRate": 0,
+        "topReplies": [
+          {
+            "san": "Ba4",
+            "share": 0.758156483721428
+          },
+          {
+            "san": "Bxc6",
+            "share": 0.2363539489088382
+          }
+        ],
+        "branches": [
+          {
+            "san": "Ba4",
+            "share": 0.758156483721428,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "O-O",
+                "share": 0.6741260146052941
+              },
+              {
+                "san": "d3",
+                "share": 0.22482732591629312
+              }
+            ]
+          },
+          {
+            "san": "Bxc6",
+            "share": 0.2363539489088382,
+            "reply": "dxc6",
+            "children": [
+              {
+                "san": "O-O",
+                "share": 0.49177374313979405
+              },
+              {
+                "san": "d4",
+                "share": 0.13782041456345745
+              },
+              {
+                "san": "h3",
+                "share": 0.10513491371336452
+              },
+              {
+                "san": "Nxe5",
+                "share": 0.09307786498938485
+              },
+              {
+                "san": "d3",
+                "share": 0.08191865535558551
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "a7a6",
+        "rootLearnerSan": "a6"
+      }
+    },
+    "scotch-black": {
+      "u1400": {
+        "opening": {
+          "eco": "C45",
+          "name": "Scotch Game: Classical Variation"
+        },
+        "reach": 0.0099429990799467,
+        "games": 14002217,
+        "white": 0.5123554362855539,
+        "draws": 0.04346418856385385,
+        "black": 0.4441803751505922,
+        "evalAtRoot": {
+          "cp": 20
+        },
+        "lines": 30,
+        "maxDepth": 5,
+        "nodes": 42,
+        "opponentMoves": 41,
+        "punishable": 12,
+        "punishRate": 0.2926829268292683,
+        "topReplies": [
+          {
+            "san": "Nxc6",
+            "share": 0.5845099473288786
+          },
+          {
+            "san": "Be3",
+            "share": 0.2557259666834731
+          },
+          {
+            "san": "c3",
+            "share": 0.07805658907158929
+          }
+        ],
+        "branches": [
+          {
+            "san": "Nxc6",
+            "share": 0.5845099473288786,
+            "reply": "bxc6",
+            "children": [
+              {
+                "san": "Nc3",
+                "share": 0.347254156379266
+              },
+              {
+                "san": "Bc4",
+                "share": 0.24179802885994722
+              },
+              {
+                "san": "Be3",
+                "share": 0.10061111537648182
+              },
+              {
+                "san": "Bd3",
+                "share": 0.08373236998813328
+              }
+            ]
+          },
+          {
+            "san": "Be3",
+            "share": 0.2557259666834731,
+            "reply": "Qf6",
+            "children": [
+              {
+                "san": "c3",
+                "share": 0.5700741409595294
+              },
+              {
+                "san": "Nxc6",
+                "share": 0.26758937242370157
+              }
+            ]
+          },
+          {
+            "san": "c3",
+            "share": 0.07805658907158929,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "Nxc6",
+                "share": 0.2327505687941564
+              },
+              {
+                "san": "f3",
+                "share": 0.14977846964435396
+              },
+              {
+                "san": "Bg5",
+                "share": 0.1253622320680158
+              },
+              {
+                "san": "Bd3",
+                "share": 0.1201053766016046
+              },
+              {
+                "san": "Be3",
+                "share": 0.06656687821817746
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "f8c5",
+        "rootLearnerSan": "Bc5"
+      },
+      "1400-1800": {
+        "opening": {
+          "eco": "C45",
+          "name": "Scotch Game: Classical Variation"
+        },
+        "reach": 0.01258055904160622,
+        "games": 25349845,
+        "white": 0.5143205806583827,
+        "draws": 0.0462531822186684,
+        "black": 0.43942623712294887,
+        "evalAtRoot": {
+          "cp": 20
+        },
+        "lines": 35,
+        "maxDepth": 5,
+        "nodes": 50,
+        "opponentMoves": 49,
+        "punishable": 9,
+        "punishRate": 0.1836734693877551,
+        "topReplies": [
+          {
+            "san": "Nxc6",
+            "share": 0.4972809422774029
+          },
+          {
+            "san": "Be3",
+            "share": 0.36549067365180565
+          }
+        ],
+        "branches": [
+          {
+            "san": "Nxc6",
+            "share": 0.4972809422774029,
+            "reply": "bxc6",
+            "children": [
+              {
+                "san": "Nc3",
+                "share": 0.3309428838413316
+              },
+              {
+                "san": "Bc4",
+                "share": 0.2378441802725923
+              },
+              {
+                "san": "Bd3",
+                "share": 0.19492798108123638
+              },
+              {
+                "san": "Qf3",
+                "share": 0.06790553924222126
+              }
+            ]
+          },
+          {
+            "san": "Be3",
+            "share": 0.36549067365180565,
+            "reply": "Qf6",
+            "children": [
+              {
+                "san": "c3",
+                "share": 0.761711616230573
+              },
+              {
+                "san": "Nxc6",
+                "share": 0.14642848791291355
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "f8c5",
+        "rootLearnerSan": "Bc5"
+      },
+      "1800plus": {
+        "opening": {
+          "eco": "C45",
+          "name": "Scotch Game: Classical Variation"
+        },
+        "reach": 0.008248007653148025,
+        "games": 12698759,
+        "white": 0.5039356207957014,
+        "draws": 0.057383323835029865,
+        "black": 0.43868105536926877,
+        "evalAtRoot": {
+          "cp": 20
+        },
+        "lines": 35,
+        "maxDepth": 6,
+        "nodes": 51,
+        "opponentMoves": 50,
+        "punishable": 2,
+        "punishRate": 0.04,
+        "topReplies": [
+          {
+            "san": "Be3",
+            "share": 0.44586811341543614
+          },
+          {
+            "san": "Nxc6",
+            "share": 0.32730777961063107
+          },
+          {
+            "san": "Nb3",
+            "share": 0.15034676852882847
+          }
+        ],
+        "branches": [
+          {
+            "san": "Be3",
+            "share": 0.44586811341543614,
+            "reply": "Qf6",
+            "children": [
+              {
+                "san": "c3",
+                "share": 0.842225454986286
+              },
+              {
+                "san": "Nb5",
+                "share": 0.09742843721113485
+              }
+            ]
+          },
+          {
+            "san": "Nxc6",
+            "share": 0.32730777961063107,
+            "reply": "bxc6",
+            "children": [
+              {
+                "san": "Bd3",
+                "share": 0.3708276339380596
+              },
+              {
+                "san": "Bc4",
+                "share": 0.24654357789415746
+              },
+              {
+                "san": "Nc3",
+                "share": 0.2308922664428689
+              }
+            ]
+          },
+          {
+            "san": "Nb3",
+            "share": 0.15034676852882847,
+            "reply": "Bb6",
+            "children": [
+              {
+                "san": "Nc3",
+                "share": 0.6806956144955795
+              },
+              {
+                "san": "Qe2",
+                "share": 0.10727862077010891
+              },
+              {
+                "san": "Bd3",
+                "share": 0.06903815547167295
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "f8c5",
+        "rootLearnerSan": "Bc5"
+      }
+    },
+    "london-black": {
+      "u1400": {
+        "opening": {
+          "eco": "D00",
+          "name": "Queen's Pawn Game: Accelerated London System"
+        },
+        "reach": 0.02514048284170867,
+        "games": 35404056,
+        "white": 0.5280752295725665,
+        "draws": 0.039999371823386566,
+        "black": 0.43192539860404694,
+        "evalAtRoot": {
+          "cp": 12
+        },
+        "lines": 30,
+        "maxDepth": 5,
+        "nodes": 43,
+        "opponentMoves": 42,
+        "punishable": 0,
+        "punishRate": 0,
+        "topReplies": [
+          {
+            "san": "e3",
+            "share": 0.5651216242779632
+          },
+          {
+            "san": "Nf3",
+            "share": 0.2449903254760884
+          },
+          {
+            "san": "Nc3",
+            "share": 0.11280838285063341
+          }
+        ],
+        "branches": [
+          {
+            "san": "e3",
+            "share": 0.5651216242779632,
+            "reply": "e6",
+            "children": [
+              {
+                "san": "Nf3",
+                "share": 0.4661899745934522
+              },
+              {
+                "san": "Bd3",
+                "share": 0.1894100538829213
+              },
+              {
+                "san": "c3",
+                "share": 0.12064732056823968
+              },
+              {
+                "san": "Nd2",
+                "share": 0.05524688516993095
+              }
+            ]
+          },
+          {
+            "san": "Nf3",
+            "share": 0.2449903254760884,
+            "reply": "e6",
+            "children": [
+              {
+                "san": "e3",
+                "share": 0.7257259653228509
+              },
+              {
+                "san": "Nc3",
+                "share": 0.08316734848213998
+              }
+            ]
+          },
+          {
+            "san": "Nc3",
+            "share": 0.11280838285063341,
+            "reply": "e6",
+            "children": [
+              {
+                "san": "Nb5",
+                "share": 0.4285067721066747
+              },
+              {
+                "san": "e3",
+                "share": 0.289521578780412
+              },
+              {
+                "san": "Nf3",
+                "share": 0.135281121731301
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "g8f6",
+        "rootLearnerSan": "Nf6"
+      },
+      "1400-1800": {
+        "opening": {
+          "eco": "D00",
+          "name": "Queen's Pawn Game: Accelerated London System"
+        },
+        "reach": 0.02315139052010013,
+        "games": 46650086,
+        "white": 0.5153222868656663,
+        "draws": 0.04357916939317111,
+        "black": 0.44109854374116264,
+        "evalAtRoot": {
+          "cp": 12
+        },
+        "lines": 36,
+        "maxDepth": 5,
+        "nodes": 49,
+        "opponentMoves": 48,
+        "punishable": 0,
+        "punishRate": 0,
+        "topReplies": [
+          {
+            "san": "e3",
+            "share": 0.6038159499624846
+          },
+          {
+            "san": "Nf3",
+            "share": 0.25676989550383467
+          },
+          {
+            "san": "Nc3",
+            "share": 0.07574378978211337
+          }
+        ],
+        "branches": [
+          {
+            "san": "e3",
+            "share": 0.6038159499624846,
+            "reply": "e6",
+            "children": [
+              {
+                "san": "Nf3",
+                "share": 0.4843382342385898
+              },
+              {
+                "san": "Bd3",
+                "share": 0.16786254756925179
+              },
+              {
+                "san": "c3",
+                "share": 0.11494776398597588
+              },
+              {
+                "san": "Nd2",
+                "share": 0.06936103327512692
+              }
+            ]
+          },
+          {
+            "san": "Nf3",
+            "share": 0.25676989550383467,
+            "reply": "e6",
+            "children": [
+              {
+                "san": "e3",
+                "share": 0.7609547494190532
+              },
+              {
+                "san": "h3",
+                "share": 0.05999339561791009
+              },
+              {
+                "san": "Nbd2",
+                "share": 0.052090743280315877
+              }
+            ]
+          },
+          {
+            "san": "Nc3",
+            "share": 0.07574378978211337,
+            "reply": "e6",
+            "children": [
+              {
+                "san": "e3",
+                "share": 0.3929567859980764
+              },
+              {
+                "san": "Nb5",
+                "share": 0.25919132930407907
+              },
+              {
+                "san": "Nf3",
+                "share": 0.15296885286195025
+              },
+              {
+                "san": "a3",
+                "share": 0.08938792922893377
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "g8f6",
+        "rootLearnerSan": "Nf6"
+      },
+      "1800plus": {
+        "opening": {
+          "eco": "D00",
+          "name": "Queen's Pawn Game: Accelerated London System"
+        },
+        "reach": 0.015399962954512729,
+        "games": 23710019,
+        "white": 0.5014410152939988,
+        "draws": 0.05852272830317006,
+        "black": 0.4400362564028312,
+        "evalAtRoot": {
+          "cp": 12
+        },
+        "lines": 38,
+        "maxDepth": 6,
+        "nodes": 53,
+        "opponentMoves": 52,
+        "punishable": 0,
+        "punishRate": 0,
+        "topReplies": [
+          {
+            "san": "e3",
+            "share": 0.7094758353274064
+          },
+          {
+            "san": "Nf3",
+            "share": 0.21001807765531938
+          }
+        ],
+        "branches": [
+          {
+            "san": "e3",
+            "share": 0.7094758353274064,
+            "reply": "e6",
+            "children": [
+              {
+                "san": "Nf3",
+                "share": 0.48978636929570046
+              },
+              {
+                "san": "Bd3",
+                "share": 0.15418561426455343
+              },
+              {
+                "san": "Nd2",
+                "share": 0.1531656875783557
+              },
+              {
+                "san": "c3",
+                "share": 0.09182325601830911
+              }
+            ]
+          },
+          {
+            "san": "Nf3",
+            "share": 0.21001807765531938,
+            "reply": "e6",
+            "children": [
+              {
+                "san": "e3",
+                "share": 0.8205255569868881
+              },
+              {
+                "san": "Nbd2",
+                "share": 0.06378691834933117
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "g8f6",
+        "rootLearnerSan": "Nf6"
+      }
+    },
+    "queens-gambit-black": {
+      "u1400": {
+        "opening": {
+          "eco": "D30",
+          "name": "Queen's Gambit Declined"
+        },
+        "reach": 0.031181820643676465,
+        "games": 43911763,
+        "white": 0.535485947125375,
+        "draws": 0.038323102627421265,
+        "black": 0.4261909502472037,
+        "evalAtRoot": {
+          "cp": 21
+        },
+        "lines": 35,
+        "maxDepth": 3,
+        "nodes": 45,
+        "opponentMoves": 44,
+        "punishable": 0,
+        "punishRate": 0,
+        "topReplies": [
+          {
+            "san": "Nc3",
+            "share": 0.43973743908525664
+          },
+          {
+            "san": "Nf3",
+            "share": 0.15445374262802464
+          },
+          {
+            "san": "e3",
+            "share": 0.13923188369946446
+          },
+          {
+            "san": "cxd5",
+            "share": 0.13333750466243036
+          }
+        ],
+        "branches": [
+          {
+            "san": "Nc3",
+            "share": 0.43973743908525664,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "Nf3",
+                "share": 0.27813841515780535
+              },
+              {
+                "san": "Bg5",
+                "share": 0.2757180272613021
+              },
+              {
+                "san": "e3",
+                "share": 0.1448483775355243
+              },
+              {
+                "san": "cxd5",
+                "share": 0.10307830198527754
+              },
+              {
+                "san": "Bf4",
+                "share": 0.0696513983918681
+              }
+            ]
+          },
+          {
+            "san": "Nf3",
+            "share": 0.15445374262802464,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "Nc3",
+                "share": 0.3631657942791118
+              },
+              {
+                "san": "e3",
+                "share": 0.17479540261919485
+              },
+              {
+                "san": "Bg5",
+                "share": 0.16874167167454865
+              },
+              {
+                "san": "g3",
+                "share": 0.09188882792336925
+              },
+              {
+                "san": "cxd5",
+                "share": 0.06839750680055856
+              }
+            ]
+          },
+          {
+            "san": "e3",
+            "share": 0.13923188369946446,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "Nc3",
+                "share": 0.2919252368843787
+              },
+              {
+                "san": "Nf3",
+                "share": 0.2876809775958984
+              },
+              {
+                "san": "c5",
+                "share": 0.14009418465987722
+              },
+              {
+                "san": "cxd5",
+                "share": 0.13272897529883776
+              }
+            ]
+          },
+          {
+            "san": "cxd5",
+            "share": 0.13333750466243036,
+            "reply": "exd5",
+            "children": [
+              {
+                "san": "Nc3",
+                "share": 0.5977709830591604
+              },
+              {
+                "san": "Nf3",
+                "share": 0.14815441645676627
+              },
+              {
+                "san": "e3",
+                "share": 0.10830169356586583
+              },
+              {
+                "san": "Bf4",
+                "share": 0.06475495406657002
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "e7e6",
+        "rootLearnerSan": "e6"
+      },
+      "1400-1800": {
+        "opening": {
+          "eco": "D30",
+          "name": "Queen's Gambit Declined"
+        },
+        "reach": 0.044823425794091216,
+        "games": 90319269,
+        "white": 0.5296090250686152,
+        "draws": 0.041597480156753706,
+        "black": 0.4287934947746311,
+        "evalAtRoot": {
+          "cp": 21
+        },
+        "lines": 46,
+        "maxDepth": 5,
+        "nodes": 60,
+        "opponentMoves": 59,
+        "punishable": 0,
+        "punishRate": 0,
+        "topReplies": [
+          {
+            "san": "Nc3",
+            "share": 0.5478119941778904
+          },
+          {
+            "san": "Nf3",
+            "share": 0.15312787182931778
+          },
+          {
+            "san": "e3",
+            "share": 0.10157240114790772
+          },
+          {
+            "san": "cxd5",
+            "share": 0.09581264455245887
+          }
+        ],
+        "branches": [
+          {
+            "san": "Nc3",
+            "share": 0.5478119941778904,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "Bg5",
+                "share": 0.3314721795222985
+              },
+              {
+                "san": "Nf3",
+                "share": 0.27656066600323925
+              },
+              {
+                "san": "cxd5",
+                "share": 0.12446893035583799
+              },
+              {
+                "san": "e3",
+                "share": 0.11132879097132532
+              },
+              {
+                "san": "Bf4",
+                "share": 0.06475007509258159
+              }
+            ]
+          },
+          {
+            "san": "Nf3",
+            "share": 0.15312787182931778,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "Nc3",
+                "share": 0.3950011330326533
+              },
+              {
+                "san": "Bg5",
+                "share": 0.19098361854080015
+              },
+              {
+                "san": "e3",
+                "share": 0.13565690309281364
+              },
+              {
+                "san": "g3",
+                "share": 0.1340324632129882
+              },
+              {
+                "san": "cxd5",
+                "share": 0.05398809219230854
+              }
+            ]
+          },
+          {
+            "san": "e3",
+            "share": 0.10157240114790772,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "Nf3",
+                "share": 0.3467438427938085
+              },
+              {
+                "san": "Nc3",
+                "share": 0.28977620557062406
+              },
+              {
+                "san": "cxd5",
+                "share": 0.12112975610818819
+              },
+              {
+                "san": "a3",
+                "share": 0.09014547454876203
+              },
+              {
+                "san": "c5",
+                "share": 0.08992625513327451
+              }
+            ]
+          },
+          {
+            "san": "cxd5",
+            "share": 0.09581264455245887,
+            "reply": "exd5",
+            "children": [
+              {
+                "san": "Nc3",
+                "share": 0.6481058014550689
+              },
+              {
+                "san": "Nf3",
+                "share": 0.14057642181003976
+              },
+              {
+                "san": "e3",
+                "share": 0.07277727204069089
+              },
+              {
+                "san": "Bf4",
+                "share": 0.054951587902266286
+              },
+              {
+                "san": "a3",
+                "share": 0.05011885943407885
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "e7e6",
+        "rootLearnerSan": "e6"
+      },
+      "1800plus": {
+        "opening": {
+          "eco": "D30",
+          "name": "Queen's Gambit Declined"
+        },
+        "reach": 0.046511141285877834,
+        "games": 71609266,
+        "white": 0.5133011697117521,
+        "draws": 0.05745731285669092,
+        "black": 0.429241517431557,
+        "evalAtRoot": {
+          "cp": 21
+        },
+        "lines": 44,
+        "maxDepth": 6,
+        "nodes": 63,
+        "opponentMoves": 62,
+        "punishable": 0,
+        "punishRate": 0,
+        "topReplies": [
+          {
+            "san": "Nc3",
+            "share": 0.6404083841490533
+          },
+          {
+            "san": "Nf3",
+            "share": 0.19296467131507827
+          },
+          {
+            "san": "cxd5",
+            "share": 0.061829927438093894
+          },
+          {
+            "san": "e3",
+            "share": 0.05439171223456323
+          }
+        ],
+        "branches": [
+          {
+            "san": "Nc3",
+            "share": 0.6404083841490533,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "Bg5",
+                "share": 0.30634681952055487
+              },
+              {
+                "san": "Nf3",
+                "share": 0.29135147032766145
+              },
+              {
+                "san": "cxd5",
+                "share": 0.21188567363716018
+              },
+              {
+                "san": "e3",
+                "share": 0.07731287851129962
+              },
+              {
+                "san": "Bf4",
+                "share": 0.05502599577880071
+              }
+            ]
+          },
+          {
+            "san": "Nf3",
+            "share": 0.19296467131507827,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "Nc3",
+                "share": 0.48599313887678985
+              },
+              {
+                "san": "g3",
+                "share": 0.25826868983466095
+              },
+              {
+                "san": "Bg5",
+                "share": 0.10755801957582929
+              },
+              {
+                "san": "e3",
+                "share": 0.07038094787891912
+              }
+            ]
+          },
+          {
+            "san": "cxd5",
+            "share": 0.061829927438093894,
+            "reply": "exd5",
+            "children": [
+              {
+                "san": "Nc3",
+                "share": 0.7573337186389081
+              },
+              {
+                "san": "Nf3",
+                "share": 0.11683478113563836
+              }
+            ]
+          },
+          {
+            "san": "e3",
+            "share": 0.05439171223456323,
+            "reply": "Nf6",
+            "children": [
+              {
+                "san": "Nf3",
+                "share": 0.38440510593991256
+              },
+              {
+                "san": "Nc3",
+                "share": 0.3437536375743211
+              },
+              {
+                "san": "a3",
+                "share": 0.10021419870710871
+              },
+              {
+                "san": "cxd5",
+                "share": 0.08407551306410471
+              }
+            ]
+          }
+        ],
+        "rootLearnerUci": "e7e6",
+        "rootLearnerSan": "e6"
       }
     }
   }

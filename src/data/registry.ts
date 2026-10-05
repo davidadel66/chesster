@@ -39,6 +39,30 @@ function importFiles(id: OpeningId): Promise<JsonModules> {
         import('./italian-black.evals.json'),
         import('./italian-black.notes.json'),
       ])
+    case 'ruy-lopez-black':
+      return Promise.all([
+        import('./ruy-lopez-black.tree.json'),
+        import('./ruy-lopez-black.evals.json'),
+        import('./ruy-lopez-black.notes.json'),
+      ])
+    case 'scotch-black':
+      return Promise.all([
+        import('./scotch-black.tree.json'),
+        import('./scotch-black.evals.json'),
+        import('./scotch-black.notes.json'),
+      ])
+    case 'london-black':
+      return Promise.all([
+        import('./london-black.tree.json'),
+        import('./london-black.evals.json'),
+        import('./london-black.notes.json'),
+      ])
+    case 'queens-gambit-black':
+      return Promise.all([
+        import('./queens-gambit-black.tree.json'),
+        import('./queens-gambit-black.evals.json'),
+        import('./queens-gambit-black.notes.json'),
+      ])
     default:
       return Promise.reject(new Error(`No data loader for opening "${id}"`))
   }
