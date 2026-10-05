@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { BandSwitcher } from '../components/BandSwitcher'
 import stats from '../data/openings.stats.json'
-import { AVAILABLE, BANDS, DEFAULT_BAND, OPENINGS } from '../openings'
-import type { BandId } from '../openings'
+import { BANDS, DEFAULT_BAND } from '../openings'
+import type { BandId, OpeningConfig, Side } from '../openings'
+import { openingsHash } from '../route'
 import { GalleryStats } from './GalleryStats'
+import { galleryList } from './screens'
 import { GalleryStage3D } from './stage/GalleryStage3D'
 
-/** Openings the gallery can show: White, AVAILABLE and with stats, in OPENINGS order. */
-const LIST = OPENINGS.filter(
-  (o) => o.learner === 'white' && AVAILABLE.includes(o.id) && stats.openings[o.id] !== undefined,
-)
+/** Each side's screens: its AVAILABLE openings with stats, in OPENINGS order. */
+const LISTS: Record<Side, OpeningConfig[]> = {
+  white: galleryList('white', stats.openings),
+  black: galleryList('black', stats.openings),
+}
+const SIDES: { side: Side; label: string }[] = [
+  { side: 'white', label: 'White' },
+  { side: 'black', label: 'Black' },
+]
 const BAND_OPTIONS = BANDS.map((b) => ({ bandId: b.id, label: b.label }))
 const WHEEL_STEP = 60 // accumulated |deltaY| px per opening
 const WHEEL_LOCK_MS = 900
@@ -18,12 +25,27 @@ const LINE_PX = 40 // deltaMode !== 0 (lines/pages) → px
 /** No wrap; an empty list stays at 0. */
 const clampIndex = (i: number, count: number) => Math.max(0, Math.min(count - 1, i))
 
-/** `#/openings`: one opening per screen; ← / →, the arrows or a scroll step through them (no wrap). */
-export default function Gallery() {
-  const [index, setIndex] = useState(0)
+/**
+ * `#/openings` (White) and `#/openings/black`: the level lives here and survives a side switch; the side's
+ * screens are keyed by side, so switching goes back to its first opening.
+ */
+export default function Gallery({ side }: { side: Side }) {
   const [band, setBand] = useState<BandId>(DEFAULT_BAND)
+  return <GalleryScreens key={side} side={side} band={band} onBandChange={setBand} />
+}
+
+interface GalleryScreensProps {
+  side: Side
+  band: BandId
+  onBandChange: (band: BandId) => void
+}
+
+/** One opening per screen; ← / →, the arrows or a scroll step through them (no wrap). */
+function GalleryScreens({ side, band, onBandChange }: GalleryScreensProps) {
+  const [index, setIndex] = useState(0)
   const mainRef = useRef<HTMLElement>(null)
-  const count = LIST.length
+  const list = LISTS[side]
+  const count = list.length
 
   useEffect(() => {
     const step = (dir: number) => setIndex((i) => clampIndex(i + dir, count))
@@ -55,7 +77,7 @@ export default function Gallery() {
     }
   }, [count])
 
-  const config = LIST[index]
+  const config = list[index]
   const bandStats = config ? stats.openings[config.id]?.[band] : undefined
 
   return (
@@ -66,11 +88,26 @@ export default function Gallery() {
             Chess <em>Tree</em>
           </a>
           <span className="gallery-label">Openings</span>
+          <div className="button-group" role="group" aria-label="Side">
+            {SIDES.map((s) => (
+              <button
+                key={s.side}
+                type="button"
+                data-testid={`gallery-side-${s.side}`}
+                aria-pressed={s.side === side}
+                onClick={() => {
+                  if (s.side !== side) window.location.hash = openingsHash(s.side)
+                }}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
         </div>
-        <BandSwitcher bands={BAND_OPTIONS} active={band} onChange={setBand} />
+        <BandSwitcher bands={BAND_OPTIONS} active={band} onChange={onBandChange} />
         <div className="header-end">
           <div className="g-dots" role="group" aria-label="Openings">
-            {LIST.map((o, i) => (
+            {list.map((o, i) => (
               <button
                 key={o.id}
                 type="button"

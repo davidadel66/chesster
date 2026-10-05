@@ -2436,7 +2436,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
 
   // Hero copy (inventory §2.1, typographic apostrophes per §1) and CTAs.
   const hero = landingSection(page, 'hero');
-  await expect(hero.getByText('Five openings · real games · engine-checked', { exact: true })).toBeVisible();
+  await expect(hero.getByText('Five openings, both sides · real games · engine-checked', { exact: true })).toBeVisible();
   const title = page.getByTestId('landing-title');
   await expect(page.locator('h1[data-testid="landing-title"]')).toHaveCount(1);
   await expect(title).toHaveText('Learn chess openings the way they’re actually played.');
@@ -2594,8 +2594,8 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   const openingsSection = landingSection(page, 'openings');
   await openingsSection.scrollIntoViewIfNeeded();
   await expect(openingsSection).toHaveAttribute('data-active', 'true');
-  await expect(openingsSection.locator('h2')).toHaveText('Five openings, every level.');
-  await expect(openingsSection.locator('h2 em')).toHaveText('every level');
+  await expect(openingsSection.locator('h2')).toHaveText('Five openings, both sides.');
+  await expect(openingsSection.locator('h2 em')).toHaveText('both sides.');
   await expect(
     openingsSection.getByText('Pick your level, from under 1400 to 1800+. The tree adapts to what’s played there.', { exact: true }),
   ).toBeVisible();

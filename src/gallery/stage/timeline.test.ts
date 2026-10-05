@@ -49,6 +49,17 @@ describe('stageTimeline: exact numbers', () => {
     });
   });
 
+  it('a Black band line (5-ply trunk + your first move) plays 6 plies before the branches', () => {
+    // black-side spec "3D stage": the stage plays the band line, then the replies; 700 + 6*760 + 250 = 5510.
+    expect(stageTimeline(6, 5)).toEqual({
+      dropEnd: 814,
+      moveStarts: [700, 1460, 2220, 2980, 3740, 4500],
+      branchesAt: 5510,
+      branchStarts: [5510, 5650, 5790, 5930, 6070],
+      doneAt: 7230,
+    });
+  });
+
   it('an empty trunk: no moves, branchesAt = 700 + 250 = 950', () => {
     expect(stageTimeline(0, 3)).toEqual({
       dropEnd: 814,

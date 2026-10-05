@@ -38,7 +38,7 @@ import {
   stageTimeline,
 } from './timeline'
 
-/** One reply to the trunk's last move, as `openings.stats.json` stores it. */
+/** One reply to the band line's last move, as `openings.stats.json` stores it. */
 export interface StageBranch {
   san: string
   share: number
@@ -46,7 +46,7 @@ export interface StageBranch {
 }
 
 export interface StageInput {
-  trunk: string[] // standard UCI from the initial position
+  trunk: string[] // the band line (the trunk, plus your first move as Black): standard UCI from the initial position
   branches: StageBranch[] // most played first (the "hot" one)
 }
 
@@ -261,7 +261,7 @@ export class Stage {
   }
 
   /**
-   * Plays the trunk from the initial position (the pieces drop in, then each ply slides), then each branch:
+   * Plays the band line from the initial position (the pieces drop in, then each ply slides), then each branch:
    * a ring on its square, a curve that grows up to its card, and the card. Starts at once; the cards join
    * when their fonts and piece images are ready.
    */
@@ -287,7 +287,7 @@ export class Stage {
       })
     }
 
-    // The trunk: each ply slides (knights hop higher); a capture shrinks away; castling moves the rook too.
+    // The band line: each ply slides (knights hop higher); a capture shrinks away; castling moves the rook too.
     input.trunk.forEach((uci, i) => {
       const move = playUci(chess, uci)
       const start = tl.moveStarts[i]

@@ -2263,6 +2263,19 @@ button:disabled {
   letter-spacing: -0.02em;
 }
 
+/* Black screens: "At this level you play 3…Bc5", under the name. */
+.g-first-move {
+  margin: 0;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
+}
+
+.g-first-move strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .g-trunk {
   margin: 0;
   color: var(--accent);

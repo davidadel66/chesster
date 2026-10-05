@@ -1,26 +1,33 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { prefersReducedMotion } from './motion'
+import type { Side } from './openings'
 
-export type Route = { name: 'landing' } | { name: 'openings' } | { name: 'learn'; openingId: string }
+export type Route = { name: 'landing' } | { name: 'openings'; side: Side } | { name: 'learn'; openingId: string }
 
 const LEARN = /^learn\/([a-z-]+)$/
 
 /**
  * Strips one leading `#`, then one leading `/`, then lowercases; exact segments only (a trailing slash is
- * the landing). `#/openings` is the gallery, `#/learn/<id>` the study app (`#/italian` is an alias).
- * Ids aren't validated here — Root renders NotFound for unknown ones.
+ * the landing). `#/openings` is the gallery as White and `#/openings/black` as Black; `#/learn/<id>` is the
+ * study app (`#/italian` is an alias). Ids aren't validated here — Root renders NotFound for unknown ones.
  */
 export function parseRoute(hash: string): Route {
   let rest = hash
   if (rest.startsWith('#')) rest = rest.slice(1)
   if (rest.startsWith('/')) rest = rest.slice(1)
   rest = rest.toLowerCase()
-  if (rest === 'openings') return { name: 'openings' }
+  if (rest === 'openings') return { name: 'openings', side: 'white' }
+  if (rest === 'openings/black') return { name: 'openings', side: 'black' }
   if (rest === 'italian') return { name: 'learn', openingId: 'italian' }
   const learn = LEARN.exec(rest)
   if (learn) return { name: 'learn', openingId: learn[1] }
   return { name: 'landing' }
+}
+
+/** The gallery's hash for a side: `#/openings` (White) or `#/openings/black`. */
+export function openingsHash(side: Side): string {
+  return side === 'black' ? '#/openings/black' : '#/openings'
 }
 
 // The route React renders. It changes only inside the hashchange listener, so during a view transition
@@ -37,8 +44,11 @@ function syncFromLocation(): void {
   current = latest = parseRoute(currentHash)
 }
 
-const sameRoute = (a: Route, b: Route): boolean =>
-  a.name === b.name && (a.name !== 'learn' || (b.name === 'learn' && a.openingId === b.openingId))
+const sameRoute = (a: Route, b: Route): boolean => {
+  if (a.name === 'learn') return b.name === 'learn' && a.openingId === b.openingId
+  if (a.name === 'openings') return b.name === 'openings' && a.side === b.side
+  return a.name === b.name
+}
 
 const notify = () => {
   for (const l of listeners) l()

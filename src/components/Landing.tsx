@@ -35,7 +35,7 @@ export function Landing() {
           {() => (
             <>
               <div className="hero-text reveal">
-                <span className="eyebrow-pill">Five openings · real games · engine-checked</span>
+                <span className="eyebrow-pill">Five openings, both sides · real games · engine-checked</span>
                 <h1 data-testid="landing-title" className="hero-title">
                   Learn chess openings the way they’re <em>actually played</em>.
                 </h1>

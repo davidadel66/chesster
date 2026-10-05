@@ -6,6 +6,7 @@ import { BANDS } from '../../openings'
 import type { BandId, OpeningConfig } from '../../openings'
 import { formatLine, formatPercent, moveLabel, replayUcis, sanLine } from '../../tree/format'
 import type { OpeningBandStats } from '../../tree/stats'
+import { statsBandLine } from '../screens'
 import { Stage, WebGLUnavailableError } from './Stage'
 import { stageTimeline } from './timeline'
 import type { StagePhase } from './timeline'
@@ -28,26 +29,27 @@ interface GalleryStage3DProps {
 }
 
 /**
- * One opening × band on the three.js stage; the gallery remounts it per `${id}:${band}` (§8.8). The wrapper
- * mirrors the WebGL animation in `data-phase` / `data-played` (timers from the same `stageTimeline`), and a
- * visually hidden list carries the replies for screen readers and e2e. Without WebGL it shows a 2D fallback.
+ * One opening × band on the three.js stage; the gallery remounts it per `${id}:${band}` (§8.8). It plays the
+ * band line (the trunk, plus your first move at this level as Black), then the replies. The wrapper mirrors
+ * the WebGL animation in `data-phase` / `data-played` (timers from the same `stageTimeline`), and a visually
+ * hidden list carries the replies for screen readers and e2e. Without WebGL it shows a 2D fallback.
  */
 export function GalleryStage3D({ config, band, stats }: GalleryStage3DProps) {
   const [reduced] = useState(prefersReducedMotion)
   const [noWebGL] = useState(() => !hasWebGL2())
   const [rendererFailed, setRendererFailed] = useState(false) // WebGL2 exists, but this renderer couldn't get a context
   const fallback = noWebGL || rendererFailed
-  const trunk = config.trunk
+  const line = useMemo(() => statsBandLine(config.trunk, stats), [config.trunk, stats])
   const branches = stats.branches
   const [phase, setPhase] = useState<StagePhase>(reduced ? 'done' : 'drop')
-  const [played, setPlayed] = useState(reduced ? trunk.length : 0)
+  const [played, setPlayed] = useState(reduced ? line.length : 0)
 
-  const trunkSan = useMemo(() => sanLine(trunk), [trunk])
-  const trunkEnd = useMemo(() => replayUcis(trunk).at(-1)?.fen, [trunk])
+  const lineSan = useMemo(() => sanLine(line), [line])
+  const lineEnd = useMemo(() => replayUcis(line).at(-1)?.fen, [line])
   const lastMove = useMemo(() => {
-    const uci = trunk.at(-1)
+    const uci = line.at(-1)
     return uci ? ([uci.slice(0, 2), uci.slice(2, 4)] as const) : undefined
-  }, [trunk])
+  }, [line])
 
   // The stage lives as long as its container (a ref callback with cleanup; StrictMode's re-attach included).
   // If the renderer can't get a context after all, this mount switches to the 2D fallback.
@@ -63,16 +65,16 @@ export function GalleryStage3D({ config, band, stats }: GalleryStage3DProps) {
         return
       }
       stage.setReducedMotion(reduced)
-      stage.play({ trunk, branches: branches.map(({ san, share, reply }) => ({ san, share, reply })) })
+      stage.play({ trunk: line, branches: branches.map(({ san, share, reply }) => ({ san, share, reply })) })
       return () => stage.dispose()
     },
-    [reduced, trunk, branches],
+    [reduced, line, branches],
   )
 
   // data-phase / data-played, on the stage's schedule.
   useEffect(() => {
     if (reduced || fallback) return
-    const tl = stageTimeline(trunk.length, branches.length)
+    const tl = stageTimeline(line.length, branches.length)
     const marks: [number, () => void][] = [
       ...tl.moveStarts.map((t, i): [number, () => void] => [
         t,
@@ -86,10 +88,10 @@ export function GalleryStage3D({ config, band, stats }: GalleryStage3DProps) {
     ]
     const ids = marks.map(([t, fn]) => window.setTimeout(fn, t))
     return () => ids.forEach((id) => window.clearTimeout(id))
-  }, [reduced, fallback, trunk.length, branches.length])
+  }, [reduced, fallback, line.length, branches.length])
 
   const bandLabel = BANDS.find((b) => b.id === band)?.label ?? band
-  const plyBefore = trunk.length
+  const plyBefore = line.length
 
   return (
     <section
@@ -98,20 +100,20 @@ export function GalleryStage3D({ config, band, stats }: GalleryStage3DProps) {
       data-opening-id={config.id}
       data-band={band}
       data-phase={fallback ? 'done' : phase}
-      data-played={fallback ? trunk.length : played}
+      data-played={fallback ? line.length : played}
       data-fallback={fallback ? 'true' : undefined}
       aria-label={`${config.name}: most played replies`}
     >
       {fallback ? (
         <div className="g-fallback">
-          <MiniBoard fen={trunkEnd ?? DEFAULT_POSITION} size={320} lastMove={lastMove} />
+          <MiniBoard fen={lineEnd ?? DEFAULT_POSITION} size={320} lastMove={lastMove} />
         </div>
       ) : (
         <div className="g-canvas" ref={mountStage} aria-hidden="true" />
       )}
       <div className="g-overlay g-overlay-top">
         <span className="micro-label">Most played replies · {bandLabel}</span>
-        <span className="g-overlay-trunk">{formatLine(trunkSan)}</span>
+        <span className="g-overlay-trunk">{formatLine(lineSan)}</span>
       </div>
       <ol className={fallback ? 'g-replies' : 'g-replies visually-hidden'} data-testid="gallery-replies">
         {branches.map((b) => (

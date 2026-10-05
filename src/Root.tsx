@@ -25,14 +25,17 @@ function LearnRoute({ id }: { id: OpeningId }) {
 
 const loading = <div data-testid="loading">Loading…</div>
 
-/** Hash routing: `#/learn/<id>` (or `#/italian`) is the study app, `#/openings` the gallery, else the landing. */
+/**
+ * Hash routing: `#/learn/<id>` (or `#/italian`) is the study app, `#/openings` (White) or `#/openings/black`
+ * the gallery, else the landing. Gallery stays mounted across a side switch, so it keeps the level.
+ */
 export function Root() {
   const route = useRoute()
   if (route.name === 'openings')
     return (
       <ErrorBoundary>
         <Suspense fallback={loading}>
-          <Gallery />
+          <Gallery side={route.side} />
         </Suspense>
       </ErrorBoundary>
     )

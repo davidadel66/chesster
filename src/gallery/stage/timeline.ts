@@ -4,7 +4,7 @@
  */
 export interface StageTimeline {
   dropEnd: number // the last of the 32 pieces has dropped in
-  moveStarts: number[] // one per trunk ply
+  moveStarts: number[] // one per band-line ply (the trunk, plus your first move as Black)
   branchesAt: number // the first ring pops
   branchStarts: number[] // one per branch
   doneAt: number // the last card has landed

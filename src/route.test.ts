@@ -1,17 +1,19 @@
 import { describe, it, expect } from 'vitest';
-import { parseRoute } from './route';
+import { openingsHash, parseRoute } from './route';
 import type { Route } from './route';
 
 // multi-opening spec §4.3: strip one leading '#', then one leading '/', then lowercase. Rules in order,
 // exact segments only (so a trailing slash → landing):
 //   ''                → landing
-//   'openings'        → openings
+//   'openings'        → openings, side White
+//   'openings/black'  → openings, side Black (black-side spec "Gallery": the side lives in the URL)
 //   'italian'         → learn italian (alias)
 //   'learn/<[a-z-]+>' → learn <id>
 //   anything else     → landing
 
 const LANDING: Route = { name: 'landing' };
-const OPENINGS: Route = { name: 'openings' };
+const OPENINGS: Route = { name: 'openings', side: 'white' };
+const OPENINGS_BLACK: Route = { name: 'openings', side: 'black' };
 const learn = (openingId: string): Route => ({ name: 'learn', openingId });
 
 describe('parseRoute', () => {
@@ -28,6 +30,30 @@ describe('parseRoute', () => {
         expect(parseRoute(hash)).toStrictEqual(OPENINGS);
       },
     );
+  });
+
+  describe("'openings/black'", () => {
+    it.each([
+      '#/openings/black',
+      '#openings/black',
+      '#/Openings/Black',
+      '#/OPENINGS/BLACK',
+      '/openings/black',
+      'openings/black',
+    ])('parseRoute(%j) → openings as Black', (hash) => {
+      expect(parseRoute(hash)).toStrictEqual(OPENINGS_BLACK);
+    });
+  });
+
+  describe('openingsHash', () => {
+    it('White is #/openings and Black is #/openings/black', () => {
+      expect(openingsHash('white')).toBe('#/openings');
+      expect(openingsHash('black')).toBe('#/openings/black');
+    });
+
+    it.each(['white', 'black'] as const)('parseRoute(openingsHash(%j)) is the gallery on that side', (side) => {
+      expect(parseRoute(openingsHash(side))).toStrictEqual({ name: 'openings', side });
+    });
   });
 
   describe("'italian' alias → learn italian", () => {
@@ -84,6 +110,12 @@ describe('parseRoute', () => {
       '#/learn/italian/extra',
       '#/learn/a/b',
       '#/openings/italian',
+      // the gallery's side: only '/black' (White is plain '#/openings'), exact segments only
+      '#/openings/white',
+      '#/openings/black/',
+      '#/openings/black/italian',
+      '#/openings/blacks',
+      '#//openings/black',
       // only ONE leading '#' and ONE leading '/' are stripped
       '##/italian',
       '#//italian',
@@ -106,7 +138,8 @@ describe('parseRoute', () => {
 
   it('returns only the route fields (no extra keys)', () => {
     expect(Object.keys(parseRoute('#/learn/london')).sort()).toEqual(['name', 'openingId']);
-    expect(Object.keys(parseRoute('#/openings'))).toEqual(['name']);
+    expect(Object.keys(parseRoute('#/openings')).sort()).toEqual(['name', 'side']);
+    expect(Object.keys(parseRoute('#/openings/black')).sort()).toEqual(['name', 'side']);
     expect(Object.keys(parseRoute(''))).toEqual(['name']);
   });
 });
