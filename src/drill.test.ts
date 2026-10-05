@@ -3,6 +3,7 @@ import { Chess } from 'chess.js';
 import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } from './drill';
 import type { DrillState, Rng } from './drill';
 import { SPEEDS, TREE_PARAMS } from './openings';
+import type { Side } from './openings';
 import type { BandTree, OpeningTree, TreeNode } from './tree/types';
 
 // ---------------------------------------------------------------------------
@@ -36,21 +37,23 @@ interface Def {
 }
 
 /**
- * Builds a self-consistent BandTree from post-trunk UCI ids, with every fen/san computed by chess.js.
+ * Builds a self-consistent BandTree from post-band-line UCI ids, with every fen/san computed by chess.js.
  * A def's parent is the already-built node whose `children` lists it; its own moves are the id
  * segments beyond the parent id (1 segment → opponent move only, learnerMove null; 2 → opponent +
- * learner). Defs must be listed parent-first.
+ * learner). Defs must be listed parent-first. `first`: your first move after the trunk (a Black band's
+ * root `learnerMove`), so the band line is the trunk plus it; absent, the band line is the trunk.
  */
-function buildBand(rootChildren: string[], defs: Def[]): BandTree {
+function buildBand(rootChildren: string[], defs: Def[], first?: string): BandTree {
+  const line = first ? [...TRUNK, first] : TRUNK;
   const nodes: Record<string, TreeNode> = {
     root: {
       id: 'root',
       parentId: null,
       depth: 0,
-      ply: TRUNK.length,
-      fen: fenAfter(TRUNK),
+      ply: line.length,
+      fen: fenAfter(line),
       opponentMove: null,
-      learnerMove: null,
+      learnerMove: first ? { san: sanAfter(TRUNK, first), uci: first, games: 10000, share: 0.5 } : null,
       pathShare: 1,
       games: 10000,
       opening: { eco: 'C50', name: 'Italian Game' },
@@ -71,11 +74,11 @@ function buildBand(rootChildren: string[], defs: Def[]): BandTree {
       id: d.id,
       parentId: parent.id,
       depth: parent.depth + 1,
-      ply: TRUNK.length + segs.length,
-      fen: fenAfter([...TRUNK, ...segs]),
-      opponentMove: { san: sanAfter([...TRUNK, ...before], opp), uci: opp, share: d.share, games: d.games },
+      ply: line.length + segs.length,
+      fen: fenAfter([...line, ...segs]),
+      opponentMove: { san: sanAfter([...line, ...before], opp), uci: opp, share: d.share, games: d.games },
       learnerMove: learn
-        ? { san: sanAfter([...TRUNK, ...before, opp], learn), uci: learn, games: Math.round(d.games * 0.6) }
+        ? { san: sanAfter([...line, ...before, opp], learn), uci: learn, games: Math.round(d.games * 0.6) }
         : null,
       pathShare: parent.pathShare * d.share,
       games: d.games,
@@ -86,11 +89,11 @@ function buildBand(rootChildren: string[], defs: Def[]): BandTree {
   return { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes };
 }
 
-function treeOf(band: BandTree): OpeningTree {
+function treeOf(band: BandTree, learner: Side = 'white'): OpeningTree {
   return {
-    openingId: 'italian',
+    openingId: learner === 'white' ? 'italian' : 'italian-black',
     name: 'Italian Game',
-    learner: 'white',
+    learner,
     trunk: TRUNK,
     trunkSan: TRUNK_SAN,
     speeds: SPEEDS,
@@ -128,6 +131,7 @@ const BARE_TREE = treeOf(BARE_BAND);
 function rootState(band: BandTree, over: Partial<DrillState> = {}): DrillState {
   return {
     trunk: [...TRUNK],
+    side: 'white',
     band,
     fen: ROOT_FEN,
     moves: [...TRUNK],
@@ -146,6 +150,7 @@ function yourMoveAt(nodeId: string, over: Partial<DrillState> = {}): DrillState 
   const moves = [...TRUNK, ...learnerSegs];
   return {
     trunk: [...TRUNK],
+    side: 'white',
     band: BAND,
     fen: fenAfter(moves),
     moves,
@@ -800,5 +805,172 @@ describe('startDrill with targetLeafId', () => {
     expect(s.nodeId).toBe(B1);
     expect(band).toEqual(bandSnap);
     expect(tree).toEqual(treeSnap);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Black: the drill generalised by side to move (black-side spec "Drill")
+// ---------------------------------------------------------------------------
+
+/** 3…Bc5, your first move after the trunk: the band line is the trunk plus it. */
+const FIRST = 'f8c5';
+const BAND_LINE = [...TRUNK, FIRST];
+// Ids are paths after the band line. White's replies at the root, each answered by your move (or not).
+const W1 = 'c2c3.g8f6'; //            4.c3 → you 4…Nf6; has one child
+const W1a = 'c2c3.g8f6.d2d4.e5d4'; // 5.d4 → you 5…exd4; childless (your move completes)
+const W2 = 'b2b4.c5b4'; //            4.b4 → you 4…Bxb4; childless (your move completes)
+const W3 = 'd2d3'; //                 4.d3, learnerMove null (completes on White's move)
+
+const BLACK_BAND = buildBand(
+  [W1, W2, W3],
+  [
+    { id: W1, share: 0.25, games: 2500, children: [W1a] },
+    { id: W1a, share: 0.5, games: 1250, children: [] },
+    { id: W2, share: 0.125, games: 1250, children: [] },
+    { id: W3, share: 0.125, games: 1250, children: [] },
+  ],
+  FIRST,
+);
+const BLACK_TREE = treeOf(BLACK_BAND, 'black');
+
+describe('a Black drill', () => {
+  it('starts in the initial position with the opponent to move; its trunk field holds the band line', () => {
+    const s = startDrill(BLACK_TREE, BLACK_BAND);
+    expect(s.side).toBe('black');
+    expect(s.trunk).toEqual(BAND_LINE);
+    expect(s.fen).toBe(START_FEN);
+    expect(s.moves).toEqual([]);
+    expect(s.nodeId).toBeNull();
+    expect(s.status).toBe('opponent-to-move');
+    expect(expectedMove(s)).toBeNull();
+  });
+
+  it('the band line alternates: White plays e4, Nf3, Bc4 without rng; you play e5, Nc6, then your first move', () => {
+    const rng = fixed(0.5);
+    let s = startDrill(BLACK_TREE, BLACK_BAND);
+    const yours: string[] = [];
+    const theirs: string[] = [];
+    for (let i = 0; i < 3; i++) {
+      expect(s.status).toBe('opponent-to-move');
+      s = playOpponentMove(s, rng);
+      theirs.push(s.moves[s.moves.length - 1]);
+      expect(s.fen).toBe(fenAfter(s.moves));
+      expect(s.nodeId).toBeNull();
+      expect(s.status).toBe('your-move');
+      const exp = expectedMove(s)!;
+      yours.push(exp);
+      s = submitMove(s, exp);
+      expect(s.lastResult).toBe('correct');
+      expect(s.fen).toBe(fenAfter(s.moves));
+    }
+    expect(theirs).toEqual(['e2e4', 'g1f3', 'f1c4']);
+    expect(yours).toEqual(['e7e5', 'b8c6', FIRST]);
+    expect(rng).not.toHaveBeenCalled();
+    // After your first move the node is the root, and White's replies come next.
+    expect(s.moves).toEqual(BAND_LINE);
+    expect(s.nodeId).toBe('root');
+    expect(s.status).toBe('opponent-to-move');
+    expect(s.fen).toBe(BLACK_BAND.nodes.root.fen);
+  });
+
+  it('a root leaf (no first move, no replies) completes when White plays the last trunk move', () => {
+    const band = buildBand([], []); // a thin trunk position: the root is the trunk end, with Black to move
+    const tree = treeOf(band, 'black');
+    for (const target of [undefined, 'root']) {
+      const rng = fixed(0);
+      let s = startDrill(tree, band, target);
+      expect(s.trunk).toEqual(TRUNK);
+      s = playOpponentMove(s, rng); // 1.e4
+      s = submitMove(s, 'e7e5');
+      s = playOpponentMove(s, rng); // 2.Nf3
+      s = submitMove(s, 'b8c6');
+      expect(s.status).toBe('opponent-to-move');
+      s = playOpponentMove(s, rng); // 3.Bc4 ends the trunk
+      expect(s.moves).toEqual(TRUNK);
+      expect(s.fen).toBe(ROOT_FEN);
+      expect(s.nodeId).toBe('root');
+      expect(s.status).toBe('complete');
+      expect(expectedMove(s)).toBeNull();
+      expect(rng).not.toHaveBeenCalled();
+    }
+  });
+
+  it('your first move is yours to find: another legal move is wrong, a White move illegal, then 3…Bc5 reaches the root', () => {
+    let s = startDrill(BLACK_TREE, BLACK_BAND);
+    for (const m of ['e7e5', 'b8c6']) s = submitMove(playOpponentMove(s, fixed(0)), m);
+    s = playOpponentMove(s, fixed(0)); // 3.Bc4
+    expect(expectedMove(s)).toBe(FIRST);
+    const wrong = submitMove(s, 'g8f6'); // 3…Nf6: legal, but not this level's first move
+    expect(wrong).toEqual({ ...s, wrongAttempts: 1, lastResult: 'wrong' });
+    const illegal = submitMove(wrong, 'd2d4'); // a White move with Black to move
+    expect(illegal).toEqual({ ...wrong, lastResult: 'illegal' });
+    const ok = submitMove(illegal, FIRST);
+    expect(ok.lastResult).toBe('correct');
+    expect(ok.wrongAttempts).toBe(0);
+    expect(ok.nodeId).toBe('root');
+    expect(ok.status).toBe('opponent-to-move');
+  });
+
+  it.each([W1a, W2, W3])('target %s: White follows the path without rng and the line completes there', (target) => {
+    for (const v of [0, 0.5, 0.999]) {
+      const rng = fixed(v);
+      const { end, visited, statuses } = playOut(startDrill(BLACK_TREE, BLACK_BAND, target), rng);
+      expect(rng).not.toHaveBeenCalled();
+      expect(visited).toEqual(pathTo(BLACK_BAND, target));
+      expect(end.status).toBe('complete');
+      expect(end.nodeId).toBe(target);
+      expect(end.moves).toEqual([...BAND_LINE, ...target.split('.')]);
+      expect(end.fen).toBe(BLACK_BAND.nodes[target].fen);
+      expect(statuses.filter((st) => st === 'complete')).toHaveLength(1);
+    }
+  });
+
+  it('a whole line: you answer each White reply with the node\'s move; the last one completes it', () => {
+    let s = startDrill(BLACK_TREE, BLACK_BAND, W1a);
+    for (const m of ['e7e5', 'b8c6', FIRST]) s = submitMove(playOpponentMove(s, fixed(0)), m);
+    s = playOpponentMove(s, fixed(0)); // 4.c3
+    expect(s.nodeId).toBe(W1);
+    expect(s.status).toBe('your-move');
+    expect(expectedMove(s)).toBe('g8f6');
+    s = playOpponentMove(submitMove(s, 'g8f6'), fixed(0)); // 5.d4
+    expect(s.nodeId).toBe(W1a);
+    expect(expectedMove(s)).toBe('e5d4');
+    s = submitMove(s, 'e5d4');
+    expect(s.status).toBe('complete');
+    expect(s.moves).toEqual([...BAND_LINE, 'c2c3', 'g8f6', 'd2d4', 'e5d4']);
+  });
+
+  it('without a target, White picks its reply at the root by share with one rng call', () => {
+    for (const [v, child] of [[0, W1], [0.5, W2], [0.999, W3]] as const) {
+      const rng = fixed(v);
+      let s = startDrill(BLACK_TREE, BLACK_BAND);
+      for (const m of ['e7e5', 'b8c6', FIRST]) s = submitMove(playOpponentMove(s, rng), m);
+      expect(rng).not.toHaveBeenCalled();
+      s = playOpponentMove(s, rng);
+      expect(rng).toHaveBeenCalledTimes(1);
+      expect(s.nodeId).toBe(child);
+      expect(s.status).toBe(child === W3 ? 'complete' : 'your-move');
+    }
+  });
+});
+
+describe('side defaults to White', () => {
+  it('a White drill records its side', () => {
+    expect(startDrill(TREE, BAND).side).toBe('white');
+  });
+
+  it('a state without `side` drills as White: you play the trunk and reach the root', () => {
+    const { side: _side, ...noSide } = startDrill(TREE, BAND);
+    let s: DrillState = noSide;
+    expect(s.side).toBeUndefined();
+    for (const m of ['e2e4', 'g1f3']) {
+      s = submitMove(s, m);
+      expect(s.status).toBe('opponent-to-move');
+      s = playOpponentMove(s, fixed(0));
+      expect(s.status).toBe('your-move');
+    }
+    s = submitMove(s, 'f1c4');
+    expect(s.nodeId).toBe('root');
+    expect(s.status).toBe('opponent-to-move');
   });
 });

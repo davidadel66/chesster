@@ -1,5 +1,6 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js'
-import { playUci } from './tree/format'
+import type { Side } from './openings'
+import { bandLine, playUci } from './tree/format'
 import type { BandTree, OpeningTree, TreeNode } from './tree/types'
 
 export type Rng = () => number // [0,1)
@@ -17,11 +18,12 @@ export function mulberry32(seed: number): Rng {
 
 export type DrillStatus = 'your-move' | 'opponent-to-move' | 'complete'
 export interface DrillState {
-  trunk: string[]
+  trunk: string[] // the band line (`bandLine`): the trunk, plus your first move when the root carries one
+  side?: Side // the side you play; White when absent
   band: BandTree
   fen: string
   moves: string[] // standard UCI moves played so far from the initial position
-  nodeId: string | null // null while inside the trunk; 'root' once the trunk is complete; then the current node
+  nodeId: string | null // null while inside the band line; 'root' once it is complete; then the current node
   status: DrillStatus
   wrongAttempts: number // wrong legal attempts at the current expected move
   lastResult: 'correct' | 'wrong' | 'illegal' | null
@@ -37,6 +39,20 @@ function fenAfter(fen: string, uci: string): string {
 
 const inTrunk = (state: DrillState) => state.moves.length < state.trunk.length
 
+/** Who is to move after `moves` plies from the initial position (White moves first). */
+const sideToMove = (moves: string[]): Side => (moves.length % 2 === 0 ? 'white' : 'black')
+
+/**
+ * The status once the band-line move that made `moves` is on the board, whoever played it: the root once
+ * the band line is complete (the opponent's replies come next, or none: complete), else the next mover's turn.
+ */
+function afterBandLineMove(state: DrillState, moves: string[]): Pick<DrillState, 'nodeId' | 'status'> {
+  if (moves.length === state.trunk.length) {
+    return { nodeId: 'root', status: state.band.nodes.root.children.length ? 'opponent-to-move' : 'complete' }
+  }
+  return { nodeId: null, status: sideToMove(moves) === (state.side ?? 'white') ? 'your-move' : 'opponent-to-move' }
+}
+
 /**
  * A drill from the initial position. With `targetLeafId` (a childless node of `band`; 'root' only when the
  * root has no children) the opponent plays the line to that leaf; otherwise it picks replies by share.
@@ -46,13 +62,15 @@ export function startDrill(tree: OpeningTree, band: BandTree, targetLeafId?: str
     if (!Object.hasOwn(band.nodes, targetLeafId)) throw new Error(`Unknown target node id: ${targetLeafId}`)
     if (band.nodes[targetLeafId].children.length > 0) throw new Error(`Target ${targetLeafId} is not a leaf`)
   }
+  const side = tree.learner
   return {
-    trunk: tree.trunk,
+    trunk: bandLine(tree, band),
+    side,
     band,
     fen: DEFAULT_POSITION,
     moves: [],
     nodeId: null,
-    status: 'your-move',
+    status: side === 'white' ? 'your-move' : 'opponent-to-move', // White moves first
     wrongAttempts: 0,
     lastResult: null,
     targetLeafId,
@@ -89,12 +107,7 @@ export function submitMove(state: DrillState, uci: string): DrillState {
 
   const moves = [...state.moves, uci]
   const next: DrillState = { ...state, fen, moves, wrongAttempts: 0, lastResult: 'correct' }
-  if (moves.length === state.trunk.length) {
-    return { ...next, nodeId: 'root', status: state.band.nodes.root.children.length ? 'opponent-to-move' : 'complete' }
-  }
-  if (moves.length < state.trunk.length || state.nodeId === null) {
-    return { ...next, status: 'opponent-to-move' }
-  }
+  if (inTrunk(state) || state.nodeId === null) return { ...next, ...afterBandLineMove(state, moves) }
   const node = state.band.nodes[state.nodeId]
   return { ...next, status: node.children.length ? 'opponent-to-move' : 'complete' }
 }
@@ -104,7 +117,8 @@ export function playOpponentMove(state: DrillState, rng: Rng): DrillState {
 
   if (inTrunk(state) || state.nodeId === null) {
     const uci = state.trunk[state.moves.length]
-    return { ...state, fen: fenAfter(state.fen, uci), moves: [...state.moves, uci], status: 'your-move' }
+    const moves = [...state.moves, uci]
+    return { ...state, fen: fenAfter(state.fen, uci), moves, ...afterBandLineMove(state, moves) }
   }
 
   if (state.targetLeafId !== undefined) {

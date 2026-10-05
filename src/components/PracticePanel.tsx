@@ -2,10 +2,11 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
-import type { PieceDropHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
+import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
 import { expectedMove, playOpponentMove, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
+import type { Side } from '../openings'
 import { accuracy, roundSegments } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
 import { formatLine, formatPercent, replayUcis } from '../tree/format'
@@ -24,6 +25,8 @@ const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
 const SELECTED: CSSProperties = { background: 'var(--select)' }
 const WRONG: CSSProperties = { background: 'var(--wrong)' }
 const RING: CSSProperties = { boxShadow: 'inset 0 0 0 4px var(--hint-ring)' }
+
+const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
 
 /** The line just completed: its leaf and how many slips it took (the session has already cleared it). */
 export interface CompletedLine {
@@ -68,6 +71,9 @@ export function PracticePanel({
   onReview,
 }: PracticePanelProps) {
   const { config } = useOpeningData()
+  const side = config.learner // you; the opponent plays the other side
+  const opponent: Side = side === 'white' ? 'black' : 'white'
+  const yours = side === 'white' ? 'w' : 'b' // chess.js colour and react-chessboard pieceType prefix
   const [selected, setSelected] = useState<string | null>(null)
   const [flash, setFlash] = useState<{ square: string; seq: number } | null>(null)
   const [hintPly, setHintPly] = useState<number | null>(null)
@@ -142,13 +148,17 @@ export function PracticePanel({
     return submit(sourceSquare, targetSquare)
   }
 
+  // Only your pieces can be dragged: an opponent piece doesn't move at all, so it's never a slip.
+  const canDragPiece = ({ piece }: PieceHandlerArgs) => piece.pieceType.startsWith(yours)
+
   // Click-to-move. Wired to onSquareClick only: a click on a piece bubbles to its square, so also
-  // wiring onPieceClick would run this twice per click.
+  // wiring onPieceClick would run this twice per click. Only your pieces can be selected; an opponent
+  // piece is only ever a target (a capture).
   const onSquareClick = ({ square }: SquareHandlerArgs) => {
     if (!yourMove) return
-    const isWhitePiece = pieceAt(square)?.color === 'w'
+    const isYourPiece = pieceAt(square)?.color === yours
     if (square === selected) setSelected(null)
-    else if (isWhitePiece) setSelected(square)
+    else if (isYourPiece) setSelected(square)
     else if (selected !== null) submit(selected, square)
   }
 
@@ -193,7 +203,7 @@ export function PracticePanel({
     const tail = slips === 0 ? 'Clean, first try.' : `${slips} ${slips === 1 ? 'slip' : 'slips'}; it will come back sooner.`
     sub = leaf ? `${lineName} · ${formatPercent(leaf.pathShare)} of games. ${tail}` : tail
   } else if (drill.status === 'opponent-to-move') {
-    title = 'Black replies…'
+    title = `${SIDE_NAME[opponent]} replies…`
     sub = `A common reply at ${band.label} is on its way.`
   } else if (wrong) {
     title = 'Not quite'
@@ -201,7 +211,7 @@ export function PracticePanel({
     sub = 'That’s not the book move here. Try again, or take a hint.'
   } else {
     title = 'Your move'
-    sub = 'Play White’s move. The tree is hidden, so it’s all from memory.'
+    sub = `Play ${SIDE_NAME[side]}’s move. The tree is hidden, so it’s all from memory.`
   }
 
   const sans = line.map((m) => m.san)
@@ -212,7 +222,7 @@ export function PracticePanel({
         <div className="practice-column">
           <div className="practice-label-row">
             <span className="practice-side">
-              <span className="side-swatch" data-side="black" aria-hidden="true" />
+              <span className="side-swatch" data-side={opponent} aria-hidden="true" />
               Opponent · typical replies at {band.label}
             </span>
             {drill.status === 'opponent-to-move' && (
@@ -221,7 +231,11 @@ export function PracticePanel({
               </span>
             )}
           </div>
-          <Board fen={drill.fen} options={{ id: 'practice', allowDragging: yourMove, onPieceDrop, onSquareClick, squareStyles }}>
+          <Board
+            fen={drill.fen}
+            orientation={side}
+            options={{ id: 'practice', allowDragging: yourMove, canDragPiece, onPieceDrop, onSquareClick, squareStyles }}
+          >
             {drill.status === 'complete' && (
               <div className="success-chip practice-done-chip" data-testid="practice-done-chip">
                 <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
@@ -234,8 +248,8 @@ export function PracticePanel({
           </Board>
           <div className="practice-label-row">
             <span className="practice-side">
-              <span className="side-swatch" data-side="white" aria-hidden="true" />
-              You · White
+              <span className="side-swatch" data-side={side} aria-hidden="true" />
+              You · {SIDE_NAME[side]}
             </span>
             <span className="practice-how">Click a piece, then its square — or drag it.</span>
           </div>

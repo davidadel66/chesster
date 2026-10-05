@@ -2164,6 +2164,44 @@ test('practice drag: dropping a piece back on its own square is not a move; drag
   await expect(page.locator('[data-square="e2"] [data-piece="wP"]')).toHaveCount(0);
 });
 
+/** A mouse drag of the piece on `from` to `to` (react-chessboard starts a drag after 1px). */
+async function dragPiece(page: Page, from: string, to: string): Promise<void> {
+  const a = await squareCentre(page, from);
+  const b = await squareCentre(page, to);
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move(a.x + 6, a.y - 6, { steps: 4 });
+  await page.mouse.move(b.x, b.y, { steps: 12 });
+  await page.mouse.up();
+}
+
+// black-side ticket 05 (spec "Practice UI"): only your pieces can be clicked or dragged, on both sides.
+test('practice, your pieces only: a black piece can be neither selected nor dragged, which does nothing and counts no slip; the seed-42 line then completes clean', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+
+  // A click on a black piece selects nothing, so a click on its square after it plays nothing.
+  await page.locator('[data-square="e7"]').click();
+  await expect(squareFill(page, 'e7'), 'a black piece is not selected').not.toHaveCSS('background-color', SELECT_BG);
+  await page.locator('[data-square="e5"]').click();
+  // A drag of a black piece doesn't start: no move, no flash, no "Not quite".
+  await dragPiece(page, 'e7', 'e5');
+  await page.waitForTimeout(300);
+  await expect(drillStatus(page), 'dragging a black piece is not a wrong move').toHaveText('Your move');
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expect(page.locator('[data-square="e7"] [data-piece="bP"]')).toHaveCount(1);
+  await expect(page.locator('[data-square="e5"] [data-piece]')).toHaveCount(0);
+  await expect(squareFill(page, 'e5'), 'no wrong flash').not.toHaveCSS('background-color', WRONG_BG);
+
+  // No slip was counted: the line completes clean.
+  await playLine(page, L);
+  await expectCounters(page, 1, '100%');
+  await expect(practicePanel(page)).toContainText(doneSub(L, 0));
+});
+
 test('practice review: at Line complete!, Review this line opens Explore on the completed leaf (ancestors expanded) with its why-note; Practice again starts a fresh session', async ({ page }) => {
   test.setTimeout(60_000);
   const band = bandOf(DEFAULT_BAND);
@@ -3246,6 +3284,100 @@ test("white side chip: #/learn/italian reads 'as White' beside the h1 (outside i
   // Practice keeps the header chip.
   await page.getByTestId('mode-practice').click();
   await expect(page.getByTestId('side-chip')).toHaveText('as White');
+});
+
+// black-side ticket 05 (spec "Drill" and "Practice UI"): Practice as Black, from Black's side.
+test("black-side practice: #/learn/italian-black, seed 42 — White moves first; on a board facing Black you play e5, Nc6, then your first move; only black pieces respond to clicks and drags; the line completes, the counters update, and Review this line opens Explore as Black at that line", async ({ page }) => {
+  test.setTimeout(60_000);
+  const tree = readTreeJson('italian-black');
+  const band = defaultBandOf(tree);
+  const first = band.nodes.root.learnerMove;
+  if (!first) throw new Error(`data: italian-black ${band.bandId} root has no first move`);
+  const L = await seededLine(tree, band, 42);
+  expect(L.steps[0].before, 'White moves first: 1.e4 before your first move').toEqual(['e2e4']);
+  expect(L.steps.slice(0, 3).map((st) => st.uci), 'you play e5, Nc6, then your first move').toEqual(['e7e5', 'b8c6', first.uci]);
+  expect(L.rootChildId, 'data: the default level branches').not.toBeNull();
+  const rc = L.rootChildId!;
+
+  await gotoClocked(page, '/?seed=42#/learn/italian-black');
+  await page.getByTestId('mode-practice').click();
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+
+  // White moves first: "White replies…" over an empty line, and no Hint, until 1.e4 lands 550ms later.
+  await expect(drillStatus(page)).toHaveText('White replies…');
+  await expect(practicePanel(page)).toContainText(`A common reply at ${band.label} is on its way.`);
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expect.poll(() => thinkingShown(page), { message: 'Thinking… while White moves first' }).toBe(true);
+  await expect(page.getByTestId('practice-hint')).toBeDisabled();
+
+  // The board faces Black (h1 top-left, a8 bottom-right); the opponent's label row (White) on top, yours below.
+  await expectSquareAt(page, 'h1', { col: 0, row: 0 });
+  await expectSquareAt(page, 'a8', { col: 7, row: 7 });
+  const [top, bottom] = [page.locator('.practice-side').first(), page.locator('.practice-side').last()];
+  await expect(page.locator('.practice-side')).toHaveCount(2);
+  await expect(top).toHaveText(`Opponent · typical replies at ${band.label}`);
+  await expect(top.locator('.side-swatch')).toHaveAttribute('data-side', 'white');
+  await expect(bottom).toHaveText('You · Black');
+  await expect(bottom.locator('.side-swatch')).toHaveAttribute('data-side', 'black');
+  softly((await top.boundingBox())!.y, "the opponent's label is above the board").toBeLessThan((await practiceBoardBox(page)).y);
+
+  await clockedReply(page, L.steps[0].before);
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(practicePanel(page)).toContainText('Play Black’s move. The tree is hidden, so it’s all from memory.');
+  await expect(roundSegs(page)).toHaveCount(band.nodes.root.children.length);
+  await expect.poll(() => roundStates(page), { message: 'round at the start of Line 1' }).toEqual(expectedRound(band, { [rc]: 'current' }));
+
+  // Only black pieces respond. A white piece: a click selects nothing, a drag doesn't start.
+  await page.locator('[data-square="d2"]').click();
+  await expect(squareFill(page, 'd2'), 'a white piece is not selected').not.toHaveCSS('background-color', SELECT_BG);
+  await page.locator('[data-square="d4"]').click();
+  await dragPiece(page, 'd2', 'd4');
+  await page.clock.runFor(SETTLE_MS);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillStatus(page), 'a white piece is not a wrong move').toHaveText('Your move');
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(['e2e4']));
+  await expect(page.locator('[data-square="d2"] [data-piece="wP"]')).toHaveCount(1);
+  await expect(page.locator('[data-square="d4"] [data-piece]')).toHaveCount(0);
+  await expect(squareFill(page, 'd4'), 'no wrong flash').not.toHaveCSS('background-color', WRONG_BG);
+  // A black piece: a click selects it (a second click lets go), and a drag plays it: 1…e5.
+  await page.locator('[data-square="e7"]').click();
+  await expect(squareFill(page, 'e7'), 'a black piece is selected').toHaveCSS('background-color', SELECT_BG);
+  await page.locator('[data-square="e7"]').click();
+  await expect(squareFill(page, 'e7')).not.toHaveCSS('background-color', SELECT_BG);
+  await dragPiece(page, 'e7', 'e5');
+  await expect(drillLine(page), 'the dragged 1…e5').toHaveAttribute('data-line', lineAttr(['e2e4', 'e7e5']));
+  await expect(drillStatus(page)).toHaveText('White replies…');
+  await clockedReply(page, L.steps[1].before);
+
+  // 2…Nc6, your first move, and the rest of the line by clicks.
+  await playLine(page, L, { from: 1, clocked: true });
+  await expect(doneChip(page)).toHaveText('Line complete! Next line coming up…');
+  await expectCounters(page, 1, '100%');
+  await expect(lineName(page)).toHaveText(L.name);
+  await expect(practicePanel(page)).toContainText(doneSub(L, 0));
+  await expect.poll(() => roundStates(page), { message: 'round at Line complete!' }).toEqual(expectedRound(band, { [rc]: 'done' }));
+
+  // Review this line: Explore on the Italian as Black, at that line's leaf, with its why-note.
+  const moves = lineMoves(tree, band, L.leafId);
+  const last = moves.length - 1;
+  const { moveKey } = await annotations();
+  const note = readDataJson<NoteTable>('italian-black.notes.json').notes[moveKey(moves[last - 1].fen, moves[last].uci)];
+  if (note === undefined) throw new Error(`data: italian-black.notes.json has no note for ${L.leafId}'s last move`);
+  await page.clock.resume(); // the branch replay runs on real timers from here
+  await reviewButton(page).click();
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+  expect(new URL(page.url()).hash).toBe('#/learn/italian-black');
+  await expect(page.getByTestId('side-chip')).toHaveText('as Black');
+  await expect(rfNode(page, L.leafId)).toHaveClass(/is-selected/);
+  for (const a of ancestorsOf(band, L.leafId)) await expect(treeNode(page, a), `ancestor ${a} rendered`).toHaveCount(1);
+  const items = page.getByTestId('line-move');
+  await expect(items).toHaveCount(moves.length);
+  await expect.poll(() => lineMoveLabels(page)).toEqual(moves.map((m, i) => moveLabel(i, m.san)));
+  await expect(noteTitle(page)).toHaveText(titleRe(noteTitleAt(tree, band, L.leafId, last)), { timeout: REPLAY_TOTAL_MS + 2_000 });
+  await expect(noteText(page)).toHaveText(note);
+  await expect(items.last()).toHaveAttribute('aria-current', 'step');
+  await expect(evalBar(page)).toHaveAttribute('data-orientation', 'black');
+  await expectSquareAt(page, 'h1', { col: 0, row: 0 });
 });
 
 // Review fix: a failed opening load shows a retryable error instead of a blank app.
