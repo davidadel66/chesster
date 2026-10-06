@@ -11,13 +11,13 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 (none)
 
 ## Next
-- Bot games: play out a game against a bot after your line ends (research in `.scratch/bot-games/research.md`; progress is designed so game results can feed in)
+- Gamification that makes you better (`.scratch/gamification/spec.md`, tickets 01–05): slips teach, Lichess game import and the Your games report, deviation drills (Punish mode), bot games (absorbs `.scratch/bot-games/research.md`), readiness and full days
+- The coaching harness (`.scratch/harness/spec.md`, tickets 01–06): a `server/` coach (Socratic hint, game debrief, weekly plan, note writer) with OpenRouter + Anthropic adapters, Langfuse tracing, golden sets, a model matrix and gates, online outcomes
 - Band switch keeps your place: preserve the selected line + expanded branches across levels (fall back to the nearest existing ancestor) instead of resetting
 - Hands-on UX pass: tree-node legibility in the 380px sidebar, Practice flow feel
 - Deploy the static `dist/` somewhere shareable
 
 ## Ideas
-- LLM tutor harness: a backend where an LLM coaches, grounded in Stockfish + explorer data (it explains, never calculates)
 - Relabel the level dropdown's "Rating band" to "Level" (CONTEXT.md term)
 - build-tree could refuse to write a tree whose level has < 2 replies (today only the data test catches it)
 - Some taught moves lose ground in the evals without tripping the veto (e.g. Scandinavian 6.Bd2 Nc6, Caro-Kann 5.Ng3 Bg6): consider a lower veto threshold or a wider candidate floor
