@@ -7,11 +7,13 @@ import { useOpeningData } from '../data/registry'
 import { expectedMove, playOpponentMove, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
 import type { Side } from '../openings'
+import { consequence } from '../practice/consequence'
 import { NEW_PER_SESSION, accuracy } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
-import { moveKey } from '../tree/annotations'
-import { formatLine, formatPercent, replayUcis } from '../tree/format'
-import type { BandTree } from '../tree/types'
+import { moveKey, positionKey } from '../tree/annotations'
+import { formatLine, formatPercent, moveLabel, playUci, replayUcis } from '../tree/format'
+import type { BandTree, Evaluation } from '../tree/types'
+import { MoveNote } from './MoveNote'
 import { MoveRows } from './MoveRows'
 import { Board } from './StudyBoard'
 
@@ -64,6 +66,24 @@ interface Counted {
   hint: boolean
 }
 
+/** The last legal wrong attempt at a ply: its SAN and the position after it (for the slip card's consequence). */
+interface Tried {
+  ply: number
+  san: string
+  fenAfter: string
+}
+
+/** SAN and the position after `uci` on `fen`, or null if it's illegal. */
+function tryMove(fen: string, uci: string): { san: string; fenAfter: string } | null {
+  try {
+    const chess = new Chess(fen)
+    const { san } = playUci(chess, uci)
+    return { san, fenAfter: chess.fen() }
+  } catch {
+    return null
+  }
+}
+
 /**
  * Focused Practice (design-v2 §4.3): the board area and the 340px panel, rendered as the page body's two
  * grid children. Remounted (via `key`) for every new line, and when the session stops (its New allowance used
@@ -86,7 +106,7 @@ export function PracticePanel({
   onReviewLine,
   onReview,
 }: PracticePanelProps) {
-  const { config } = useOpeningData()
+  const { config, evals, notes } = useOpeningData()
   const side = config.learner // you; the opponent plays the other side
   const opponent: Side = side === 'white' ? 'black' : 'white'
   const yours = side === 'white' ? 'w' : 'b' // chess.js colour and react-chessboard pieceType prefix
@@ -95,6 +115,7 @@ export function PracticePanel({
   const [hintPly, setHintPly] = useState<number | null>(null)
   const [showPly, setShowPly] = useState<number | null>(null)
   const [counted, setCounted] = useState<Counted>({ ply: 0, wrong: false, hint: false })
+  const [tried, setTried] = useState<Tried | null>(null)
 
   const { stop } = session
   const stopped = stop !== null
@@ -164,6 +185,8 @@ export function PracticePanel({
     // Wrong or illegal: flash the target, keep the selection, count one slip for this move.
     setFlash((f) => ({ square: to, seq: (f?.seq ?? 0) + 1 }))
     slipOnce('wrong')
+    const attempt = next.lastResult === 'wrong' ? tryMove(drill.fen, uci) : null
+    setTried(attempt ? { ply, ...attempt } : null)
     return false
   }
 
@@ -217,6 +240,19 @@ export function PracticePanel({
 
   const leaf = completed ? band.nodes[completed.leafId] : null
   const lineName = leaf ? (leaf.opening?.name ?? config.name) : null
+
+  // The slip card (gamification spec "Slips teach"): after a wrong attempt, the taught move's note and what
+  // the move you tried costs, until the right move is played; a hint or Show move replaces it.
+  const taught = wrong && expected !== null && hintPly !== ply && showPly !== ply ? tryMove(drill.fen, expected) : null
+  const evalAt = (fen: string): Evaluation | undefined => {
+    const key = positionKey(fen)
+    return Object.hasOwn(evals.evals, key) ? evals.evals[key] : undefined
+  }
+  const slipNote = taught && expected !== null ? notes.notes[moveKey(drill.fen, expected)] : undefined
+  const slipCost =
+    taught && tried !== null && tried.ply === ply
+      ? consequence(evalAt(taught.fenAfter), evalAt(tried.fenAfter), side, taught.san, tried.san)
+      : null
 
   let title: ReactNode
   let sub: string
@@ -302,6 +338,16 @@ export function PracticePanel({
           <p data-testid="practice-sub" className="practice-sub">
             {sub}
           </p>
+          {taught && (
+            <div className="slip-card" data-testid="slip-card">
+              <MoveNote label={moveLabel(ply, taught.san)} note={slipNote} className="slip-note" />
+              {slipCost && (
+                <p className="slip-consequence" data-testid="slip-consequence" data-kind={slipCost.kind}>
+                  {slipCost.text}
+                </p>
+              )}
+            </div>
+          )}
           {drill.status === 'complete' && completed && (
             <button type="button" className="btn-secondary practice-review" data-testid="practice-review" onClick={onReviewLine}>
               Review this line

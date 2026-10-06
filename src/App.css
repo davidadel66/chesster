@@ -1329,6 +1329,39 @@ button:disabled {
   line-height: 1.5;
 }
 
+.slip-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-self: stretch;
+  margin-top: 4px;
+}
+
+.slip-card .move-note.slip-note {
+  padding: 12px 14px;
+  box-shadow: none;
+}
+
+.slip-card .slip-note h3 {
+  font-size: 15px;
+}
+
+.slip-card .slip-note p {
+  font-size: 13px;
+}
+
+.slip-consequence {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.slip-consequence[data-kind='playable'] {
+  color: var(--muted);
+}
+
 .btn-secondary.practice-review,
 .btn-primary.practice-stop-action {
   margin-top: 4px;

@@ -1882,6 +1882,10 @@ test('practice wrong move: a wrong target says Not quite, flashes red and keeps 
   await expect(drillStatus(page)).toHaveText('Not quite');
   await expect(drillStatus(page)).toHaveCSS('color', DANGER);
   await expect(practicePanel(page)).toContainText('That’s not the book move here. Try again, or take a hint.');
+  // The slip teaches (gamification 01): the taught move's note; 1.e3 has no eval, so no consequence line.
+  await expect(slipCard(page).getByTestId('move-note-title')).toHaveText('Why 1.e4');
+  await expect(slipCard(page).getByTestId('move-note-text')).toHaveText(await noteOf(DEFAULT_POSITION, 'e2e4'));
+  await expect(slipCard(page).getByTestId('slip-consequence')).toHaveCount(0);
   await expect(squareFill(page, 'e3'), 'the wrong square flashes').toHaveCSS('background-color', WRONG_BG);
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
   await expect(page.locator('[data-square="e2"] [data-piece="wP"]')).toHaveCount(1);
@@ -1890,9 +1894,10 @@ test('practice wrong move: a wrong target says Not quite, flashes red and keeps 
   await expect(squareFill(page, 'e3'), 'the flash ends').not.toHaveCSS('background-color', WRONG_BG);
   await expect(squareFill(page, 'e2'), 'the selection is kept').toHaveCSS('background-color', SELECT_BG);
 
-  // So one click on e4 plays 1.e4.
+  // So one click on e4 plays 1.e4, and the slip card goes.
   await page.locator('[data-square="e4"]').click();
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L.steps[1].before), OPPONENT_WAIT);
+  await expect(slipCard(page)).toHaveCount(0);
   await playLine(page, L, { from: 1 });
 
   await expectCounters(page, 1, '0%');
@@ -1928,6 +1933,66 @@ test('practice illegal move: an illegal attempt also says Not quite; it and a le
   await playLine(page, L, { afterWrong: true });
   await expectCounters(page, 1, '0%');
   await expect(practicePanel(page)).toContainText(doneSub(L, 1));
+});
+
+const slipCard = (page: Page) => page.getByTestId('slip-card');
+
+/** The FEN after `moves` (standard UCI) from the initial position. */
+function fenAfterMoves(moves: string[]): string {
+  const chess = new Chess();
+  for (const uci of moves) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  return chess.fen();
+}
+
+test('practice slip card: a wrong move with an eval in the data shows its consequence beside the note; a hint replaces the card', async ({ page }) => {
+  test.setTimeout(60_000);
+  // Along the seed-42 line, find a move of yours where some other legal move leads to a position the evals
+  // cover (a move taught at another level, typically), so the card can say what it costs.
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  const { positionKey, moveKey } = await annotations();
+  const { consequence } = await import('../src/practice/consequence');
+  let found: { k: number; alt: string; altSan: string; taughtSan: string; text: string } | null = null;
+  for (let k = 0; k < L.steps.length && found === null; k++) {
+    const step = L.steps[k];
+    const before = new Chess(fenAfterMoves(step.before));
+    const taughtSan = before.move({ from: step.uci.slice(0, 2), to: step.uci.slice(2, 4), promotion: step.uci[4] }).san;
+    const taughtEval = evalTable().evals[positionKey(before.fen())];
+    before.undo();
+    for (const m of before.moves({ verbose: true })) {
+      const alt = m.from + m.to + (m.promotion ?? '');
+      const altEval = evalTable().evals[positionKey(m.after)];
+      if (alt === step.uci || altEval === undefined) continue;
+      const c = consequence(taughtEval, altEval, 'white', taughtSan, m.san);
+      if (c === null) continue;
+      found = { k, alt, altSan: m.san, taughtSan, text: c.text };
+      break;
+    }
+  }
+  if (found === null) throw new Error('no move of the seed-42 line has a wrong alternative with an eval');
+  const step = L.steps[found.k];
+  const fenBefore = fenAfterMoves(step.before);
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  for (let k = 0; k < found.k; k++) {
+    await expect(drillLine(page), `before learner move ${k + 1}`).toHaveAttribute('data-line', lineAttr(L.steps[k].before), OPPONENT_WAIT);
+    await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+    await clickMove(page, L.steps[k].uci);
+  }
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(step.before), OPPONENT_WAIT);
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+
+  await clickMove(page, found.alt);
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await expect(slipCard(page).getByTestId('move-note-title')).toHaveText(`Why ${moveLabel(step.before.length, found.taughtSan)}`);
+  await expect(slipCard(page).getByTestId('move-note-text')).toHaveText(noteTable().notes[moveKey(fenBefore, step.uci)] ?? 'No note yet.');
+  await expect(slipCard(page).getByTestId('slip-consequence')).toHaveText(found.text);
+
+  // A hint replaces the card with the ring.
+  await page.getByTestId('practice-hint').click();
+  await expect(slipCard(page)).toHaveCount(0);
+  await expect(squareFill(page, step.uci.slice(0, 2))).toHaveCSS('box-shadow', /inset/);
 });
 
 test("practice hint: Hint rings the expected move's from-square (computed inset 4px --hint-ring box-shadow), only that square; it counts one slip per move however often it's pressed", async ({ page }) => {
