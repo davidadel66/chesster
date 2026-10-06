@@ -60,7 +60,7 @@ async function expectRendered(page: Page, ids: string[]): Promise<void> {
 
 const treeNode = (page: Page, id: string) => page.locator(`[data-testid="tree-node"][data-node-id="${id}"]`);
 const toggleOf = (page: Page, id: string) => treeNode(page, id).getByTestId('node-toggle');
-/** React Flow's node wrapper — the element that carries `is-selected` / `is-on-path` (§4.9, §5.2). */
+/** React Flow's node wrapper — the element that carries `is-selected` (§4.9, §5.2; the line's focus is the card's data-focus). */
 const rfNode = (page: Page, id: string) => page.getByTestId(`rf__node-${id}`);
 
 /** Ids among `ids` whose `tree-node` box is missing or not fully inside the `.react-flow` box. */
@@ -4575,4 +4575,272 @@ test('end of line: a leaf shows End of line and Practise this line (no chips, no
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
   await expect(rfNode(page, leaf)).toHaveClass(/is-selected/);
   await expect(endOfLine(page)).toBeVisible();
+});
+
+// ---------------------------------------------------------------------------------------------
+// Branch picker, ticket 02 (.scratch/branch-picker/spec.md): the tree focuses on your line. Each card carries
+// data-focus — "path" from the root down to the selected node, "option" for its replies, "faded" for the rest —
+// and data-hovered on the reply whose chip is under the pointer. Each edge has a focus-<level> class (its
+// target's level). Path edges are accent and thicker; options sit at 0.75, everything else at 0.35.
+// ---------------------------------------------------------------------------------------------
+
+type TreeFocusLevel = 'path' | 'option' | 'faded';
+const FOCUS_OPACITY: Record<TreeFocusLevel, number> = { path: 1, option: 0.75, faded: 0.35 };
+const ACCENT_RGB = 'rgb(29, 78, 216)'; // --accent #1d4ed8
+const EDGE_RGB = 'rgb(138, 129, 116)'; // --edge #8a8174
+
+/** Every node's focus level with `selected` selected, from the spec's definition and the tree data. */
+function focusLevelsFor(band: BandTree, selected: string): Record<string, TreeFocusLevel> {
+  const path = new Set([selected, ...ancestorsOf(band, selected)]);
+  const level = (id: string): TreeFocusLevel => (path.has(id) ? 'path' : band.nodes[id].parentId === selected ? 'option' : 'faded');
+  return Object.fromEntries(Object.keys(band.nodes).map((id) => [id, level(id)]));
+}
+
+const cssOf = (loc: Locator, prop: string): Promise<string> =>
+  loc.evaluate((el, p) => (globalThis as unknown as ComputedStyleGlobals).getComputedStyle(el).getPropertyValue(p), prop);
+
+/** Every rendered card: its id, data-focus and computed opacity. */
+const cardFocus = (page: Page) =>
+  page.getByTestId('tree-node').evaluateAll((els) =>
+    els.map((el) => ({
+      id: el.getAttribute('data-node-id') ?? '',
+      focus: el.getAttribute('data-focus') ?? '',
+      opacity: Number((globalThis as unknown as ComputedStyleGlobals).getComputedStyle(el).getPropertyValue('opacity')),
+    })),
+  );
+
+/** Every rendered edge: its id, class, computed opacity, and its drawn path's stroke colour and width. */
+const edgeFocus = (page: Page) =>
+  page.locator('.tree-canvas .react-flow__edge').evaluateAll((els) => {
+    const g = globalThis as unknown as ComputedStyleGlobals;
+    return els.map((el) => {
+      const path = (el as unknown as { querySelector(s: string): unknown }).querySelector('.react-flow__edge-path');
+      return {
+        id: el.getAttribute('data-id') ?? '',
+        className: el.getAttribute('class') ?? '',
+        opacity: Number(g.getComputedStyle(el).getPropertyValue('opacity')),
+        stroke: g.getComputedStyle(path).getPropertyValue('stroke'),
+        strokeWidth: g.getComputedStyle(path).getPropertyValue('stroke-width'),
+      };
+    });
+  });
+
+/** Drags the tree's pane from near its bottom-right corner (above React Flow's attribution) to its top-left, so the tree slides off the panel. */
+async function panTreeAway(page: Page): Promise<void> {
+  const canvas = await page.locator('.react-flow').boundingBox();
+  if (!canvas) throw new Error('.react-flow has no box');
+  await page.mouse.move(canvas.x + canvas.width - 8, canvas.y + canvas.height - 60);
+  await page.mouse.down();
+  await page.mouse.move(canvas.x + 8, canvas.y + 8, { steps: 12 });
+  await page.mouse.up();
+}
+
+/** The tree viewport's transform once it reads the same twice 300ms apart (any focus glide settled). */
+async function settledTransform(page: Page): Promise<string> {
+  const read = async () => (await page.locator('.react-flow__viewport').getAttribute('style')) ?? '';
+  let prev = '';
+  await expect
+    .poll(
+      async () => {
+        const t = await read();
+        const same = t === prev;
+        prev = t;
+        return same;
+      },
+      { message: 'the tree viewport settles', intervals: [300], timeout: 10_000 },
+    )
+    .toBe(true);
+  return prev;
+}
+
+test('tree focus: after picking a deep node by chips, its line is in focus — path cards opaque with accent, thicker edges; its replies at 0.75; every other card and edge at 0.35; no opacity transition under reduced motion', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const deep = Object.keys(band.nodes)
+    .filter((id) => band.nodes[id].children.length > 0)
+    .sort((a, b) => band.nodes[b].depth - band.nodes[a].depth)[0];
+  expect(band.nodes[deep].depth, 'data: a node with replies at depth ≥ 3').toBeGreaterThanOrEqual(3);
+  const line = [...ancestorsOf(band, deep).reverse().slice(1), deep]; // root's child … deep
+  const want = focusLevelsFor(band, deep);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#/italian');
+
+  for (const id of line) {
+    await replyChip(page, id).click();
+    await expect(rfNode(page, id)).toHaveClass(/is-selected/);
+  }
+  // Every card on screen, so the faded ones are there too; the selection stays.
+  await page.getByTestId('expand-all').click();
+  await expect(page.getByTestId('tree-node')).toHaveCount(Object.keys(band.nodes).length);
+  await expect(rfNode(page, deep)).toHaveClass(/is-selected/);
+  await expect(page.locator('[data-testid="tree-node"][data-hovered]')).toHaveCount(0);
+
+  // Cards: data-focus as the spec defines it, and the opacity of each level.
+  await expect
+    .poll(async () => Object.fromEntries((await cardFocus(page)).map((c) => [c.id, c.focus])), { message: 'data-focus per card' })
+    .toEqual(want);
+  for (const c of await cardFocus(page)) {
+    expect(c.opacity, `${c.id} (${c.focus}) opacity`).toBeCloseTo(FOCUS_OPACITY[c.focus as TreeFocusLevel], 2);
+  }
+  for (const level of ['path', 'option', 'faded'] as const) {
+    expect(Object.values(want).filter((l) => l === level).length, `data: some ${level} cards`).toBeGreaterThan(0);
+  }
+
+  // Edges: the target's level; path edges accent and thicker than the rest.
+  // React Flow draws an edge once both its cards are measured.
+  await expect(page.locator('.tree-canvas .react-flow__edge'), 'one edge per non-root node').toHaveCount(Object.keys(band.nodes).length - 1);
+  const edges = await edgeFocus(page);
+  for (const e of edges) {
+    const target = e.id.split('->')[1];
+    const level = want[target];
+    expect(e.className, `edge ${e.id}`).toContain(`focus-${level}`);
+    expect(e.opacity, `edge ${e.id} (${level}) opacity`).toBeCloseTo(FOCUS_OPACITY[level], 2);
+    expect(e.stroke, `edge ${e.id} (${level}) stroke`).toBe(level === 'path' ? ACCENT_RGB : EDGE_RGB);
+    if (level === 'path') expect(e.strokeWidth, `edge ${e.id} stroke-width`).toBe('2.5px');
+  }
+
+  // Reduced motion: the cards and edges change opacity without a transition.
+  expect(await cssOf(treeNode(page, deep), 'transition-duration')).toMatch(/^0s(, 0s)*$/);
+  expect(await cssOf(page.getByTestId(`rf__edge-${line.at(-2)}->${deep}`), 'transition-duration')).toMatch(/^0s(, 0s)*$/);
+
+  // …and the view jumps: with the tree panned off the panel, a reply picked by chip is in view at once.
+  const next = band.nodes[deep].children[0];
+  await panTreeAway(page);
+  expect(await idsOutsideCanvas(page, [next]), 'precondition: the reply is off the panel after the pan').toEqual([next]);
+  await replyChip(page, next).click();
+  await expect(rfNode(page, next)).toHaveClass(/is-selected/);
+  await expect.poll(() => idsOutsideCanvas(page, [next]), { ...IMMEDIATE, message: 'the picked reply is in view at once' }).toEqual([]);
+});
+
+test('tree focus: hovering a reply chip rings its card in the tree (accent outline, fully opaque); moving off clears it; keyboard focus does the same; opacity transitions when motion is allowed', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const [first, second] = band.nodes.root.children;
+  await page.goto('/#/italian');
+
+  await expect(treeNode(page, second)).toHaveAttribute('data-focus', 'option');
+  await expect.poll(() => cssOf(treeNode(page, second), 'opacity')).toBe('0.75');
+  expect(await cssOf(treeNode(page, second), 'transition-property')).toContain('opacity');
+
+  await replyChip(page, second).hover();
+  await expect(treeNode(page, second)).toHaveAttribute('data-hovered', 'true');
+  await expect(page.locator('[data-testid="tree-node"][data-hovered]')).toHaveCount(1);
+  await expect.poll(() => cssOf(treeNode(page, second), 'opacity')).toBe('1');
+  expect(await cssOf(treeNode(page, second), 'outline-style')).toBe('solid');
+  expect(await cssOf(treeNode(page, second), 'outline-color')).toBe(ACCENT_RGB);
+  expect(await cssOf(treeNode(page, second), 'outline-width')).toBe('2px');
+
+  await page.getByTestId('move-note').hover();
+  await expect(page.locator('[data-testid="tree-node"][data-hovered]')).toHaveCount(0);
+  await expect.poll(() => cssOf(treeNode(page, second), 'opacity')).toBe('0.75');
+
+  await replyChip(page, first).focus();
+  await expect(treeNode(page, first)).toHaveAttribute('data-hovered', 'true');
+  await replyChip(page, first).blur();
+  await expect(page.locator('[data-testid="tree-node"][data-hovered]')).toHaveCount(0);
+});
+
+test('tree focus: a hovered chip that leaves the row (the cursor stepped back by keyboard, the pointer still) leaves no ring behind in the tree; the new row starts unhovered', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const first = band.nodes.root.children[0];
+  const replies = band.nodes[first].children;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#/italian');
+  await replyChip(page, first).click();
+  await expectChips(page, expectedChips(band, first));
+
+  const last = replies.at(-1)!;
+  await replyChip(page, last).hover();
+  await expect(treeNode(page, last)).toHaveAttribute('data-hovered', 'true');
+
+  // Back to the root's position: the row becomes the root's replies; the pointer hasn't moved.
+  const steps = band.nodes[first].learnerMove ? 2 : 1;
+  for (let k = 0; k < steps; k++) await page.keyboard.press('ArrowLeft');
+  await expectChips(page, expectedChips(band, 'root'));
+  await expect(page.locator('[data-testid="tree-node"][data-hovered]'), 'no stale ring in the tree').toHaveCount(0);
+  await expect(page.locator('[data-testid="reply-option"][data-hovered]')).toHaveCount(0);
+
+  // Forward again: the old chip is back under the pointer, still unhovered until the pointer moves onto it.
+  for (let k = 0; k < steps; k++) await page.keyboard.press('ArrowRight');
+  await expectChips(page, expectedChips(band, first));
+  await expect(page.locator('[data-testid="tree-node"][data-hovered]')).toHaveCount(0);
+  await replyChip(page, replies[0]).hover();
+  await expect(treeNode(page, replies[0])).toHaveAttribute('data-hovered', 'true');
+});
+
+test('tree focus: the selected card is kept in view — a branch picked by chip after the tree was panned away glides into view; a line end already in view leaves the tree still; one panned away glides in', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  // P: a node with 2–4 replies, two of them line ends (leaves) with your move after the reply.
+  const P = Object.keys(band.nodes).find((id) => {
+    const kids = band.nodes[id].children;
+    return id !== 'root' && kids.length <= 4 && kids.filter((k) => band.nodes[k].children.length === 0 && band.nodes[k].learnerMove !== null).length >= 2;
+  });
+  if (!P) throw new Error('data: no node with 2–4 replies, two of them line ends with your move');
+  const [L1, L2] = band.nodes[P].children.filter((k) => band.nodes[k].children.length === 0 && band.nodes[k].learnerMove !== null);
+  const toP = [...ancestorsOf(band, P).reverse().slice(1), P];
+  const far = band.nodes.root.children.find((id) => id !== toP[0])!; // a root reply off P's branch
+  const items = page.getByTestId('line-move');
+  await page.goto('/#/italian');
+  await settledTransform(page);
+
+  // A far branch: the tree panned off the panel, then a root reply picked by chip.
+  await panTreeAway(page);
+  expect(await idsOutsideCanvas(page, [far]), 'precondition: the reply is off the panel after the pan').toEqual([far]);
+  await replyChip(page, far).click();
+  await expect(rfNode(page, far)).toHaveClass(/is-selected/);
+  await expect.poll(() => idsOutsideCanvas(page, [far]), { message: 'the far branch is brought into view' }).toEqual([]);
+
+  // Back to the start (Home: the root's replies), then down P's line.
+  await page.keyboard.press('Home');
+  for (const id of toP) {
+    await replyChip(page, id).click();
+    await expect(rfNode(page, id)).toHaveClass(/is-selected/);
+  }
+  await expect.poll(() => idsOutsideCanvas(page, [P, L1, L2]), { message: "P and its replies in view" }).toEqual([]);
+
+  // A line end already in view: picking it doesn't move the tree.
+  const before = await settledTransform(page);
+  await replyChip(page, L1).click();
+  await expect(rfNode(page, L1)).toHaveClass(/is-selected/);
+  await page.waitForTimeout(600);
+  expect(await page.locator('.react-flow__viewport').getAttribute('style'), 'the tree stays put').toBe(before);
+
+  // Back at P's position (after the replay), the tree panned away, its other line end picked: it glides in.
+  await expect(items.last()).toHaveAttribute('aria-current', 'step', { timeout: REPLAY_TOTAL_MS + 2_000 });
+  await page.getByTestId('step-prev').click();
+  await page.getByTestId('step-prev').click();
+  await panTreeAway(page);
+  expect(await idsOutsideCanvas(page, [L2]), 'precondition: the line end is off the panel after the pan').toEqual([L2]);
+  await replyChip(page, L2).click();
+  await expect(rfNode(page, L2)).toHaveClass(/is-selected/);
+  await expect.poll(() => idsOutsideCanvas(page, [L2]), { message: 'the line end is brought into view' }).toEqual([]);
+});
+
+test("tree focus: a pick while you're zooming the tree leaves your view alone (the focus glide never fights a gesture in progress)", async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const pick = firstRootChildWithChildren(band); // its pick would normally glide the tree to it and its replies
+  await page.goto('/#/italian');
+  await expect(replyChip(page, pick)).toBeVisible();
+  const start = await settledTransform(page);
+
+  // One task: a wheel zoom over the pane (a gesture d3 keeps open for 150ms), then the chip picked.
+  const canvas = await page.locator('.react-flow').boundingBox();
+  if (!canvas) throw new Error('.react-flow has no box');
+  await page.evaluate(
+    ({ x, y, id }) => {
+      type El = { dispatchEvent(e: unknown): boolean; click(): void };
+      const g = globalThis as unknown as {
+        document: { querySelector(s: string): El };
+        WheelEvent: new (type: string, init: Record<string, unknown>) => unknown;
+      };
+      const pane = g.document.querySelector('.react-flow__pane');
+      pane.dispatchEvent(new g.WheelEvent('wheel', { deltaY: -200, clientX: x, clientY: y, bubbles: true, cancelable: true }));
+      g.document.querySelector(`[data-testid="reply-option"][data-node-id="${id}"]`).click();
+    },
+    { x: canvas.x + canvas.width / 2, y: canvas.y + canvas.height / 2, id: pick },
+  );
+  await expect(rfNode(page, pick)).toHaveClass(/is-selected/);
+  const zoomed = await page.locator('.react-flow__viewport').getAttribute('style');
+  expect(zoomed, 'precondition: the wheel zoomed the tree').not.toBe(start);
+  await page.waitForTimeout(800);
+  expect(await page.locator('.react-flow__viewport').getAttribute('style'), 'the view is where the zoom left it').toBe(zoomed);
 });

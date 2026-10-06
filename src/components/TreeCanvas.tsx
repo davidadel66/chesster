@@ -1,7 +1,10 @@
-import { useEffect, useEffectEvent, useMemo } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef } from 'react'
 import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from '@xyflow/react'
+import type { OnMove, Viewport } from '@xyflow/react'
 import { layoutBand } from '../layout'
+import { prefersReducedMotion } from '../motion'
 import type { BandTree } from '../tree/types'
+import { focusLayout } from '../treeFocus'
 import { PositionNode } from './PositionNode'
 import { TreeActionsContext } from './treeActions'
 
@@ -15,16 +18,19 @@ const MAX_ZOOM = 2
 const ZOOM_MS = 200
 const FOCUS_MS = 300
 const FOCUS_PAD = 24 // px around the focused nodes on screen
+const DRAG_PX = 1 // a pan past this is a drag, not a click (React Flow's default paneClickDistance)
 
 export interface CanvasFocus {
   ids: string[]
   seq: number
   overview?: boolean // Expand all: fit every node, however small (the 0.85 floor would show only the middle)
+  reveal?: boolean // only keep the nodes in view: centre them, at the same zoom, if they aren't (near the edges)
 }
 
 interface TreeCanvasProps {
   band: BandTree
   activeNodeId: string
+  hoveredOption: string | null // the reply chip under the pointer: its card is highlighted
   expanded: ReadonlySet<string>
   focus: CanvasFocus
   onSelect?: (nodeId: string) => void // passed only in Explore mode
@@ -88,32 +94,39 @@ function TreeHeader({ onExpandAll, onCollapseAll }: Pick<TreeCanvasProps, 'onExp
   )
 }
 
-function TreeCanvasInner({ band, activeNodeId, expanded, focus, onSelect, onToggle }: TreeCanvasProps) {
-  const { setViewport } = useReactFlow()
+function TreeCanvasInner({ band, activeNodeId, hoveredOption, expanded, focus, onSelect, onToggle }: TreeCanvasProps) {
+  const { getViewport, setCenter, setViewport } = useReactFlow()
   const width = useStore(widthSelector)
   const height = useStore(heightSelector)
   const layout = useMemo(() => layoutBand(band, expanded, 'TB'), [band, expanded])
+  // Your line in focus: the path opaque, its replies a little dimmed, the rest faded (branch picker 02).
+  const { nodes, edges } = useMemo(
+    () => focusLayout(band, layout, activeNodeId, hoveredOption),
+    [band, layout, activeNodeId, hoveredOption],
+  )
 
-  const { nodes, edges } = useMemo(() => {
-    const ancestors = new Set<string>()
-    const pathEdges = new Set<string>()
-    for (let n = band.nodes[activeNodeId]; n?.parentId != null; n = band.nodes[n.parentId]) {
-      ancestors.add(n.parentId)
-      pathEdges.add(`${n.parentId}->${n.id}`)
-    }
-    return {
-      nodes: layout.nodes.map((node) => {
-        const className = node.id === activeNodeId ? 'is-selected' : ancestors.has(node.id) ? 'is-on-path' : undefined
-        return className ? { ...node, className } : node
-      }),
-      edges: layout.edges.map((edge) => (pathEdges.has(edge.id) ? { ...edge, className: 'is-on-path' } : edge)),
-    }
-  }, [layout, band, activeNodeId])
+  // The user's pan or zoom in progress (React Flow passes no event for programmatic moves). It only counts once
+  // the view has moved: a click on a card also starts one, and must still focus.
+  const gesture = useRef<{ from: Viewport; moved: boolean } | null>(null)
+  const onMoveStart: OnMove = (event, from) => {
+    if (event) gesture.current = { from, moved: false }
+  }
+  const onMove: OnMove = (event, vp) => {
+    const g = gesture.current
+    if (!event || !g || g.moved) return
+    g.moved = Math.abs(vp.x - g.from.x) > DRAG_PX || Math.abs(vp.y - g.from.y) > DRAG_PX || vp.zoom !== g.from.zoom
+  }
+  const onMoveEnd: OnMove = (event) => {
+    if (event) gesture.current = null
+  }
 
   // Every viewport move goes through `focus`: like fitView, but the focused nodes hang from the top of the
   // panel (the tree grows downwards) and are centred across it. Layout boxes are known, so no measuring.
+  // A `reveal` focus moves only if its nodes are off screen. Never while the user is panning or zooming.
   const applyFocus = useEffectEvent(() => {
     if (width === 0 || height === 0) return // not measured yet; the effect re-runs once it is
+    if (gesture.current?.moved) return
+    const duration = prefersReducedMotion() ? 0 : FOCUS_MS
     const ids = new Set(focus.ids)
     const boxes = layout.nodes.filter((n) => ids.has(n.id))
     if (boxes.length === 0) return
@@ -121,12 +134,22 @@ function TreeCanvasInner({ band, activeNodeId, expanded, focus, onSelect, onTogg
     const top = Math.min(...boxes.map((n) => n.position.y))
     const right = Math.max(...boxes.map((n) => n.position.x + (n.width ?? 0)))
     const bottom = Math.max(...boxes.map((n) => n.position.y + (n.height ?? 0)))
+    if (focus.reveal) {
+      const vp = getViewport()
+      const inView =
+        left * vp.zoom + vp.x >= FOCUS_PAD &&
+        top * vp.zoom + vp.y >= FOCUS_PAD &&
+        right * vp.zoom + vp.x <= width - FOCUS_PAD &&
+        bottom * vp.zoom + vp.y <= height - FOCUS_PAD
+      if (!inView) void setCenter((left + right) / 2, (top + bottom) / 2, { zoom: vp.zoom, duration })
+      return
+    }
     const fit = Math.min((width - 2 * FOCUS_PAD) / (right - left), (height - 2 * FOCUS_PAD) / (bottom - top))
     const zoom = Math.min(FOCUS_MAX_ZOOM, Math.max(focus.overview ? MIN_ZOOM : FOCUS_MIN_ZOOM, fit))
     const x = width / 2 - ((left + right) / 2) * zoom
     const tall = (bottom - top) * zoom > height - 2 * FOCUS_PAD
     const y = tall ? height / 2 - ((top + bottom) / 2) * zoom : FOCUS_PAD - top * zoom
-    void setViewport({ x, y, zoom }, { duration: FOCUS_MS })
+    void setViewport({ x, y, zoom }, { duration })
   })
   useEffect(() => applyFocus(), [focus.seq, width, height])
 
@@ -146,6 +169,9 @@ function TreeCanvasInner({ band, activeNodeId, expanded, focus, onSelect, onTogg
           nodesConnectable={false}
           elementsSelectable={false}
           onNodeClick={onSelect ? (_, node) => onSelect(node.id) : undefined}
+          onMoveStart={onMoveStart}
+          onMove={onMove}
+          onMoveEnd={onMoveEnd}
         >
           <Background variant={BackgroundVariant.Dots} gap={16} size={1.5} />
         </ReactFlow>

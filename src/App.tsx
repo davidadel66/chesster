@@ -86,7 +86,9 @@ export default function App({ progress, onReview, onPractiseLevel, streak }: App
   const hoveredOption = hover !== null && hover.key === panelKey ? hover.id : null
   const hoverOption = (id: string | null) => setHover(id === null ? null : { key: panelKey, id })
 
-  const focusOn = (ids: string[], overview = false) => setFocus((f) => ({ ids, seq: f.seq + 1, overview }))
+  /** Moves the tree's view to `ids` (see CanvasFocus: `overview` fits them however small, `reveal` only keeps them in view). */
+  const focusOn = (ids: string[], how: Pick<CanvasFocus, 'overview' | 'reveal'> = {}) =>
+    setFocus((f) => ({ ids, seq: f.seq + 1, ...how }))
 
   // Derived, never written back: the selected node is always visible.
   const visibleExpanded = useMemo(() => expandPath(band, expanded, selectedNodeId), [band, expanded, selectedNodeId])
@@ -143,6 +145,8 @@ export default function App({ progress, onReview, onPractiseLevel, streak }: App
     if (children.length > 0) {
       setExpanded((prev) => new Set(prev).add(id))
       focusOn([id, ...children])
+    } else {
+      focusOn([id], { reveal: true }) // the end of a line: pan only if it's out of view (picked by a chip)
     }
   }
 
@@ -164,7 +168,7 @@ export default function App({ progress, onReview, onPractiseLevel, streak }: App
 
   const expandAllNodes = () => {
     setExpanded(expandAll(band))
-    focusOn(Object.keys(band.nodes), true)
+    focusOn(Object.keys(band.nodes), { overview: true })
   }
 
   const collapseAll = () => {
@@ -234,6 +238,7 @@ export default function App({ progress, onReview, onPractiseLevel, streak }: App
               key={bandId}
               band={band}
               activeNodeId={selectedNodeId}
+              hoveredOption={hoveredOption}
               expanded={visibleExpanded}
               focus={focus}
               onSelect={select}

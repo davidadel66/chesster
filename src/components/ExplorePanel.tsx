@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { defaultArrowOptions } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
 import { prefersReducedMotion } from '../motion'
@@ -53,40 +53,47 @@ export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption,
   const [cursor, setCursor] = useState(() => (canReplay ? start : last))
   const [autoplay, setAutoplay] = useState(canReplay)
 
+  /**
+   * Every cursor move. One that changes the chip row also drops the hovered chip: it is gone from under the
+   * pointer, and no pointer event says so (the tree would keep ringing its card).
+   */
+  const moveCursor = (next: number) => {
+    const rowOf = (c: number) => optionsAt(tree, band, nodeId, c).node.id
+    if (hoveredOption !== null && rowOf(next) !== rowOf(cursor)) onHoverOption(null)
+    setCursor(next)
+  }
+
   // One step per timer: the first after REPLAY_START_DELAY_MS, later ones every REPLAY_STEP_MS, until `last`.
+  const advance = useEffectEvent(() => {
+    moveCursor(cursor + 1)
+    if (cursor + 1 >= last) setAutoplay(false)
+  })
   useEffect(() => {
     if (!autoplay) return
-    const timer = setTimeout(
-      () => {
-        setCursor(cursor + 1)
-        if (cursor + 1 >= last) setAutoplay(false)
-      },
-      cursor === start ? REPLAY_START_DELAY_MS : REPLAY_STEP_MS,
-    )
+    const timer = setTimeout(() => advance(), cursor === start ? REPLAY_START_DELAY_MS : REPLAY_STEP_MS)
     return () => clearTimeout(timer)
-  }, [autoplay, cursor, start, last])
+  }, [autoplay, cursor, start])
 
   /** Manual navigation cancels the replay for good, then applies its own cursor change. */
   const navigate = (next: number | ((c: number) => number)) => {
     setAutoplay(false)
-    setCursor(next)
+    moveCursor(typeof next === 'function' ? next(cursor) : next)
   }
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const next: Record<string, (c: number) => number> = {
-        ArrowLeft: (c) => Math.max(-1, c - 1),
-        ArrowRight: (c) => Math.min(last, c + 1),
-        Home: () => -1,
-        End: () => last,
-      }
-      if (!Object.hasOwn(next, e.key)) return
-      setAutoplay(false)
-      setCursor(next[e.key])
+  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    const next: Record<string, (c: number) => number> = {
+      ArrowLeft: (c) => Math.max(-1, c - 1),
+      ArrowRight: (c) => Math.min(last, c + 1),
+      Home: () => -1,
+      End: () => last,
     }
-    window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
-  }, [last])
+    if (Object.hasOwn(next, e.key)) navigate(next[e.key])
+  })
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKeyDown(e)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
 
   // Keep the current move visible in the scrollable move list (a DOM side effect, not state).
   const listRef = useRef<HTMLOListElement>(null)
@@ -97,7 +104,7 @@ export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption,
 
   const replay = () => {
     if (start === null) return
-    setCursor(start)
+    moveCursor(start)
     setAutoplay(true)
   }
 

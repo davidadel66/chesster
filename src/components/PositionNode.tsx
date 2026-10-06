@@ -13,9 +13,12 @@ const BOARD_SIZE = 80
 
 const squaresOf = (uci: string) => [uci.slice(0, 2), uci.slice(2, 4)] as const
 
-/** One study-tree card (top-to-bottom layout): mini board, `{move} {share}`, then `→ {reply}`. */
+/**
+ * One study-tree card (top-to-bottom layout): mini board, `{move} {share}`, then `→ {reply}`. `data-focus` says
+ * how it stands to your line (focusLayout); `data-hovered` marks the reply whose chip is under the pointer.
+ */
 export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
-  const { treeNode: n, expanded } = data
+  const { treeNode: n, expanded, focus, hovered } = data
   const { onToggle } = useContext(TreeActionsContext)
   const { config, tree } = useOpeningData()
   const { opponentMove } = n
@@ -28,6 +31,8 @@ export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
       className="position-node"
       data-testid="tree-node"
       data-node-id={id}
+      data-focus={focus}
+      data-hovered={hovered ? 'true' : undefined}
       title={n.opening?.name ?? ''}
       style={{ width: TB_NODE_WIDTH, height: TB_NODE_HEIGHT }}
     >

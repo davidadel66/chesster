@@ -16,7 +16,15 @@ export const TB_SLOT_GAP = 12 // horizontal gap between leaf slots
 /** 'LR': depth runs left→right (the original layout); 'TB': top→bottom, the axes swapped. */
 export type LayoutDirection = 'LR' | 'TB'
 
-export type PositionNodeData = { treeNode: TreeNode; expanded: boolean }
+/** How a tree card stands to the selected node (see `focusLayout` in treeFocus.ts). */
+export type FocusLevel = 'path' | 'option' | 'faded'
+
+export type PositionNodeData = {
+  treeNode: TreeNode
+  expanded: boolean
+  focus?: FocusLevel // set by focusLayout
+  hovered?: boolean // the reply chip under the pointer is this card's
+}
 export type PositionFlowNode = Node<PositionNodeData, 'position'>
 
 /**

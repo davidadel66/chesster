@@ -6,17 +6,17 @@
 
 **Status:** ready-for-agent
 
-- [ ] **Pure helper,** unit-tested: given the band and the selected node, each visible node's and edge's focus level (path, option or faded).
-- [ ] **Styling:**
+- [x] **Pure helper,** unit-tested: given the band and the selected node, each visible node's and edge's focus level (path, option or faded).
+- [x] **Styling:**
   - path cards are opaque with the accent edge;
   - option cards are slightly dimmed;
   - everything else is at about 35%;
   - tokens only, with transitions off under reduced motion.
   - React Flow `nodeTypes` stays module-scope (CLAUDE.md).
-- [ ] **Hover link:** hovering an option chip highlights its tree card (shared hover state lifted to the Explore panel).
-- [ ] **Auto-pan:** the selected node is kept in view when it changes (smooth; instant under reduced motion), without fighting a user who is dragging or zooming at that moment.
-- [ ] **E2E:**
+- [x] **Hover link:** hovering an option chip highlights its tree card (shared hover state lifted to the Explore panel).
+- [x] **Auto-pan:** the selected node is kept in view when it changes (smooth; instant under reduced motion), without fighting a user who is dragging or zooming at that moment.
+- [x] **E2E:**
   - after selecting a deep node, path cards have the focus marker and off-path cards are faded (assert via data attributes and computed opacity);
   - hovering a chip marks its card;
   - the selected node is inside the tree viewport after picking a far branch.
-- [ ] **Gates:** `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.
+- [x] **Gates:** `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.
