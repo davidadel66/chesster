@@ -34,6 +34,14 @@ _Avoid_: response, branch
 The moves from the start position to the end of one path through the tree.
 _Avoid_: variation, game
 
+**Mistake**:
+An opponent move the tree keeps because the engine punishes it: common at the level, not a reply, and at least a pawn worse for the opponent after your best answer.
+_Avoid_: blunder, error (a blunder is just a big mistake)
+
+**Punish**:
+Your move that exploits a mistake, the engine's best answer. One of your moves: it is New, Learning or Known like any other, and Punish mode in Practice drills it.
+_Avoid_: refutation
+
 **Level**:
 A rating range of Lichess players (under 1400, 1400–1800, 1800+) whose games shape the tree's moves and percentages.
 _Avoid_: band (code name only), rating band

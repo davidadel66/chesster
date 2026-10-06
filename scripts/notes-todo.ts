@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { Chess } from 'chess.js'
-import { formatEval, learnerRepliesTo, moveKey, positionKey, showableMoves } from '../src/tree/annotations'
+import { formatEval, learnerRepliesTo, mistakeMoves, moveKey, positionKey, showableMoves } from '../src/tree/annotations'
 import { formatLine, formatPercent, moveLabel, playUci, replayUcis } from '../src/tree/format'
 import type { OpeningConfig } from '../src/openings'
 import type { EvalTable, NoteTable, OpeningTree, ShowableMove } from '../src/tree/types'
@@ -70,6 +70,9 @@ function report(opening: OpeningConfig): string {
 
   const moves: ShowableMove[] = showableMoves(tree)
   const missing = moves.filter((m) => !Object.hasOwn(notes, m.key))
+  // The mistakes' moves (gamification "Deviation drills"): optional notes, listed apart with kind "punish".
+  const punishes = mistakeMoves(tree)
+  const punishMissing = punishes.filter((m) => !Object.hasOwn(notes, m.key))
 
   if (all) {
     console.log(`## ${opening.name}\n`)
@@ -83,11 +86,12 @@ function report(opening: OpeningConfig): string {
     }
     console.log('')
   } else {
-    for (const m of missing) {
+    for (const m of [...missing, ...punishMissing]) {
       const info = treeMoves.get(m.key)
       console.log(
         JSON.stringify({
           openingId: opening.id,
+          kind: punishMissing.includes(m) ? 'punish' : 'tree',
           key: m.key,
           line: formatLine(m.lineSan),
           move: moveLabel(m.plyBefore, m.san),
@@ -102,7 +106,7 @@ function report(opening: OpeningConfig): string {
       )
     }
   }
-  return `# ${opening.id}: ${missing.length}/${moves.length} notes missing`
+  return `# ${opening.id}: ${missing.length}/${moves.length} notes missing, ${punishMissing.length}/${punishes.length} punish notes missing`
 }
 
 const trailers = selectOpeningsWithTree().map(report)

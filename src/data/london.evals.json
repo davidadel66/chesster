@@ -364,6 +364,12 @@
     },
     "rnb1kbnr/pp2pppp/1qp5/3p4/3P1B2/1P2P3/P1P2PPP/RN1QKBNR b KQkq -": {
       "cp": 25
+    },
+    "r1bqkb1r/ppp2ppp/2n2n2/3pp3/3P1B2/4PN2/PPP2PPP/RN1QKB1R w KQkq -": {
+      "cp": 199
+    },
+    "r1bqkb1r/ppp2ppp/2n2n2/3pP3/5B2/4PN2/PPP2PPP/RN1QKB1R b KQkq -": {
+      "cp": 195
     }
   }
 }

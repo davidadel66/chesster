@@ -34,9 +34,12 @@
     "minLearnerScore": 0.45,
     "minLearnerShare": 0.05,
     "maxLearnerLoss": 100,
-    "minCandidateShare": 0.02
+    "minCandidateShare": 0.02,
+    "minMistakeShare": 0.02,
+    "minMistakeGain": 100,
+    "maxMistakes": 3
   },
-  "generatedAt": "2026-10-05T02:40:36.794Z",
+  "generatedAt": "2026-10-06T23:15:03.957Z",
   "bands": [
     {
       "bandId": "u1400",
@@ -66,6 +69,19 @@
             "c6d4.d1d4",
             "f8c5.d4c6",
             "g8f6.d4c6"
+          ],
+          "mistakes": [
+            {
+              "san": "Ne5",
+              "uci": "c6e5",
+              "share": 0.02418117073889085,
+              "games": 338590,
+              "punish": {
+                "san": "f4",
+                "uci": "f2f4"
+              },
+              "gain": 147
+            }
           ]
         },
         "c6d4.d1d4": {
@@ -97,6 +113,19 @@
             "c6d4.d1d4.c7c5.d4e5",
             "c6d4.d1d4.b7b6.b1c3",
             "c6d4.d1d4.d8f6.d4f6"
+          ],
+          "mistakes": [
+            {
+              "san": "Qe7",
+              "uci": "d8e7",
+              "share": 0.030738062185232642,
+              "games": 267454,
+              "punish": {
+                "san": "Nc3",
+                "uci": "b1c3"
+              },
+              "gain": 109
+            }
           ]
         },
         "c6d4.d1d4.g8f6.e4e5": {
@@ -157,6 +186,30 @@
             "c6d4.d1d4.g8f6.e4e5.f6h5.g2g4.d8h4.c1e3",
             "c6d4.d1d4.g8f6.e4e5.f6h5.g2g4.h5f6.e5f6",
             "c6d4.d1d4.g8f6.e4e5.f6h5.g2g4.d7d6.g4h5"
+          ],
+          "mistakes": [
+            {
+              "san": "Nf4",
+              "uci": "h5f4",
+              "share": 0.03988240002462827,
+              "games": 2591,
+              "punish": {
+                "san": "Bxf4",
+                "uci": "c1f4"
+              },
+              "gain": 116
+            },
+            {
+              "san": "Bc5",
+              "uci": "f8c5",
+              "share": 0.023596958409013945,
+              "games": 1533,
+              "punish": {
+                "san": "Qxc5",
+                "uci": "d4c5"
+              },
+              "gain": 206
+            }
           ]
         },
         "c6d4.d1d4.g8f6.e4e5.f6h5.g2g4.c7c5.d4e4": {
@@ -421,6 +474,19 @@
             "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5.f8e7.e1c1.h7h6.g5h4",
             "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5.f8e7.e1c1.c7c5.d4a4",
             "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5.f8e7.e1c1.c8e6.e4e5"
+          ],
+          "mistakes": [
+            {
+              "san": "Ng4",
+              "uci": "f6g4",
+              "share": 0.024240148528276696,
+              "games": 3486,
+              "punish": {
+                "san": "Bxe7",
+                "uci": "g5e7"
+              },
+              "gain": 522
+            }
           ]
         },
         "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5.f8e7.e1c1.e8g8.e4e5": {
@@ -780,6 +846,30 @@
             "c6d4.d1d4.b7b6.b1c3.c8b7.d4e5",
             "c6d4.d1d4.b7b6.b1c3.g8f6.e4e5",
             "c6d4.d1d4.b7b6.b1c3.c7c5.d4d5"
+          ],
+          "mistakes": [
+            {
+              "san": "f6",
+              "uci": "f7f6",
+              "share": 0.03410628684144132,
+              "games": 8922,
+              "punish": {
+                "san": "Bf4",
+                "uci": "c1f4"
+              },
+              "gain": 182
+            },
+            {
+              "san": "Qf6",
+              "uci": "d8f6",
+              "share": 0.024373647713632575,
+              "games": 6376,
+              "punish": {
+                "san": "e5",
+                "uci": "e4e5"
+              },
+              "gain": 123
+            }
           ]
         },
         "c6d4.d1d4.b7b6.b1c3.f8c5.d4g7": {
@@ -934,6 +1024,19 @@
             "f8c5.d4c6.b7c6.b1c3",
             "f8c5.d4c6.d8f6.c1e3",
             "f8c5.d4c6.d7c6.d1d8"
+          ],
+          "mistakes": [
+            {
+              "san": "Bxf2+",
+              "uci": "c5f2",
+              "share": 0.024612708037507515,
+              "games": 28860,
+              "punish": {
+                "san": "Kxf2",
+                "uci": "e1f2"
+              },
+              "gain": 602
+            }
           ]
         },
         "f8c5.d4c6.b7c6.b1c3": {
@@ -965,6 +1068,19 @@
             "f8c5.d4c6.b7c6.b1c3.d7d6.f1c4",
             "f8c5.d4c6.b7c6.b1c3.d7d5.e4d5",
             "f8c5.d4c6.b7c6.b1c3.g8e7.f1c4"
+          ],
+          "mistakes": [
+            {
+              "san": "Bb4",
+              "uci": "c5b4",
+              "share": 0.028084497233721514,
+              "games": 7259,
+              "punish": {
+                "san": "Qd4",
+                "uci": "d1d4"
+              },
+              "gain": 216
+            }
           ]
         },
         "f8c5.d4c6.b7c6.b1c3.g8f6.c1g5": {
@@ -1197,6 +1313,19 @@
             "g8f6.d4c6.b7c6.e4e5.f6d5.f1c4",
             "g8f6.d4c6.b7c6.e4e5.d8e7.d1e2",
             "g8f6.d4c6.b7c6.e4e5.f6e4.f1d3"
+          ],
+          "mistakes": [
+            {
+              "san": "Ng4",
+              "uci": "f6g4",
+              "share": 0.03881804975904448,
+              "games": 10101,
+              "punish": {
+                "san": "Qxg4",
+                "uci": "d1g4"
+              },
+              "gain": 647
+            }
           ]
         },
         "g8f6.d4c6.b7c6.e4e5.f6d5.f1c4": {
@@ -1460,6 +1589,30 @@
             "f8c5.d4c6",
             "g8f6.d4c6",
             "d8f6.d4c6"
+          ],
+          "mistakes": [
+            {
+              "san": "Ne5",
+              "uci": "c6e5",
+              "share": 0.03246919261242031,
+              "games": 823089,
+              "punish": {
+                "san": "f4",
+                "uci": "f2f4"
+              },
+              "gain": 147
+            },
+            {
+              "san": "Nge7",
+              "uci": "g8e7",
+              "share": 0.02303864185362869,
+              "games": 584026,
+              "punish": {
+                "san": "Nc3",
+                "uci": "b1c3"
+              },
+              "gain": 116
+            }
           ]
         },
         "c6d4.d1d4": {
@@ -1491,6 +1644,19 @@
             "c6d4.d1d4.c7c5.d4e5",
             "c6d4.d1d4.d8f6.e4e5",
             "c6d4.d1d4.b7b6.b1c3"
+          ],
+          "mistakes": [
+            {
+              "san": "Qe7",
+              "uci": "d8e7",
+              "share": 0.023788414006150015,
+              "games": 293823,
+              "punish": {
+                "san": "Nc3",
+                "uci": "b1c3"
+              },
+              "gain": 109
+            }
           ]
         },
         "c6d4.d1d4.d7d6.b1c3": {
@@ -1521,6 +1687,19 @@
             "c6d4.d1d4.d7d6.b1c3.c8e6.f1c4",
             "c6d4.d1d4.d7d6.b1c3.c7c5.d4a4",
             "c6d4.d1d4.d7d6.b1c3.d8f6.d4a4"
+          ],
+          "mistakes": [
+            {
+              "san": "Be7",
+              "uci": "f8e7",
+              "share": 0.04350965009385378,
+              "games": 100344,
+              "punish": {
+                "san": "Qxg7",
+                "uci": "d4g7"
+              },
+              "gain": 225
+            }
           ]
         },
         "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5": {
@@ -1549,6 +1728,19 @@
           "children": [
             "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5.f8e7.e1c1",
             "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5.h7h6.g5h4"
+          ],
+          "mistakes": [
+            {
+              "san": "c5",
+              "uci": "c7c5",
+              "share": 0.03220819218994115,
+              "games": 31624,
+              "punish": {
+                "san": "Qa4+",
+                "uci": "d4a4"
+              },
+              "gain": 173
+            }
           ]
         },
         "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5.f8e7.e1c1": {
@@ -2043,6 +2235,30 @@
             "c6d4.d1d4.d8f6.e4e5.f6e6.f1c4",
             "c6d4.d1d4.d8f6.e4e5.f6g6.b1c3",
             "c6d4.d1d4.d8f6.e4e5.f6c6.b1c3"
+          ],
+          "mistakes": [
+            {
+              "san": "Qf5",
+              "uci": "f6f5",
+              "share": 0.04826660464236155,
+              "games": 24487,
+              "punish": {
+                "san": "Bd3",
+                "uci": "f1d3"
+              },
+              "gain": 177
+            },
+            {
+              "san": "Qe7",
+              "uci": "f6e7",
+              "share": 0.022687492115554434,
+              "games": 11510,
+              "punish": {
+                "san": "Nc3",
+                "uci": "b1c3"
+              },
+              "gain": 122
+            }
           ]
         },
         "c6d4.d1d4.d8f6.e4e5.f6b6.d4b6": {
@@ -2197,6 +2413,19 @@
             "f8c5.d4c6.b7c6.b1c3",
             "f8c5.d4c6.d8f6.d1e2",
             "f8c5.d4c6.d7c6.d1d8"
+          ],
+          "mistakes": [
+            {
+              "san": "Bxf2+",
+              "uci": "c5f2",
+              "share": 0.02117689974768369,
+              "games": 55847,
+              "punish": {
+                "san": "Kxf2",
+                "uci": "e1f2"
+              },
+              "gain": 602
+            }
           ]
         },
         "f8c5.d4c6.b7c6.b1c3": {
@@ -2228,6 +2457,19 @@
             "f8c5.d4c6.b7c6.b1c3.d8f6.d1e2",
             "f8c5.d4c6.b7c6.b1c3.g8e7.f1c4",
             "f8c5.d4c6.b7c6.b1c3.c8b7.f1c4"
+          ],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d7d5",
+              "share": 0.03294485306183473,
+              "games": 18069,
+              "punish": {
+                "san": "exd5",
+                "uci": "e4d5"
+              },
+              "gain": 133
+            }
           ]
         },
         "f8c5.d4c6.b7c6.b1c3.d7d6.f1c4": {
@@ -2541,6 +2783,19 @@
             "g8f6.d4c6.b7c6.b1c3.f8c5.c1g5",
             "g8f6.d4c6.b7c6.b1c3.d7d6.c1g5",
             "g8f6.d4c6.b7c6.b1c3.c8b7.c1g5"
+          ],
+          "mistakes": [
+            {
+              "san": "Be7",
+              "uci": "f8e7",
+              "share": 0.023312022278439877,
+              "games": 10330,
+              "punish": {
+                "san": "e5",
+                "uci": "e4e5"
+              },
+              "gain": 141
+            }
           ]
         },
         "g8f6.d4c6.b7c6.b1c3.f8b4.f1d3": {
@@ -2570,6 +2825,19 @@
             "g8f6.d4c6.b7c6.b1c3.f8b4.f1d3.e8g8.e1g1",
             "g8f6.d4c6.b7c6.b1c3.f8b4.f1d3.d7d5.e4d5",
             "g8f6.d4c6.b7c6.b1c3.f8b4.f1d3.b4c3.b2c3"
+          ],
+          "mistakes": [
+            {
+              "san": "h6",
+              "uci": "h7h6",
+              "share": 0.020074079283587686,
+              "games": 8563,
+              "punish": {
+                "san": "e5",
+                "uci": "e4e5"
+              },
+              "gain": 217
+            }
           ]
         },
         "g8f6.d4c6.b7c6.b1c3.f8b4.f1d3.e8g8.e1g1": {
@@ -2909,6 +3177,19 @@
             "g8f6.d4c6",
             "d7d6.b1c3",
             "d8f6.c1e3"
+          ],
+          "mistakes": [
+            {
+              "san": "Ne5",
+              "uci": "c6e5",
+              "share": 0.02211822430837533,
+              "games": 280874,
+              "punish": {
+                "san": "f4",
+                "uci": "f2f4"
+              },
+              "gain": 147
+            }
           ]
         },
         "f8c5.c1e3": {
@@ -2939,6 +3220,30 @@
             "f8c5.c1e3.c5b6.b1c3",
             "f8c5.c1e3.c6d4.e3d4",
             "f8c5.c1e3.c5d4.e3d4"
+          ],
+          "mistakes": [
+            {
+              "san": "Nf6",
+              "uci": "g8f6",
+              "share": 0.024412995221929423,
+              "games": 46664,
+              "punish": {
+                "san": "Nxc6",
+                "uci": "d4c6"
+              },
+              "gain": 667
+            },
+            {
+              "san": "d6",
+              "uci": "d7d6",
+              "share": 0.02159941112490524,
+              "games": 41286,
+              "punish": {
+                "san": "Nxc6",
+                "uci": "d4c6"
+              },
+              "gain": 296
+            }
           ]
         },
         "f8c5.c1e3.d8f6.c2c3": {
@@ -2967,6 +3272,19 @@
           "children": [
             "f8c5.c1e3.d8f6.c2c3.g8e7.f1c4",
             "f8c5.c1e3.d8f6.c2c3.d7d6.f1c4"
+          ],
+          "mistakes": [
+            {
+              "san": "Nxd4",
+              "uci": "c6d4",
+              "share": 0.04357178322177123,
+              "games": 54672,
+              "punish": {
+                "san": "cxd4",
+                "uci": "c3d4"
+              },
+              "gain": 104
+            }
           ]
         },
         "f8c5.c1e3.d8f6.c2c3.g8e7.f1c4": {
@@ -3028,6 +3346,19 @@
             "f8c5.c1e3.d8f6.c2c3.g8e7.f1c4.e8g8.e1g1.c6e5.c4e2",
             "f8c5.c1e3.d8f6.c2c3.g8e7.f1c4.e8g8.e1g1.a7a6.d4c6",
             "f8c5.c1e3.d8f6.c2c3.g8e7.f1c4.e8g8.e1g1.b7b6.d4c6"
+          ],
+          "mistakes": [
+            {
+              "san": "Bxd4",
+              "uci": "c5d4",
+              "share": 0.027310861868919765,
+              "games": 3672,
+              "punish": {
+                "san": "cxd4",
+                "uci": "c3d4"
+              },
+              "gain": 117
+            }
           ]
         },
         "f8c5.c1e3.d8f6.c2c3.g8e7.f1c4.e8g8.e1g1.d7d6.d4c6": {
@@ -3282,6 +3613,19 @@
             "f8c5.c1e3.c5b6.b1c3.g8e7.f1c4",
             "f8c5.c1e3.c5b6.b1c3.d7d6.f1c4",
             "f8c5.c1e3.c5b6.b1c3.g8f6.d4c6"
+          ],
+          "mistakes": [
+            {
+              "san": "Qf6",
+              "uci": "d8f6",
+              "share": 0.03746567059594715,
+              "games": 3315,
+              "punish": {
+                "san": "Nd5",
+                "uci": "c3d5"
+              },
+              "gain": 221
+            }
           ]
         },
         "f8c5.c1e3.c5b6.b1c3.g8e7.f1c4": {
@@ -3467,6 +3811,30 @@
             "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5",
             "c6d4.d1d4.d7d6.b1c3.c8e6.c1e3",
             "c6d4.d1d4.d7d6.b1c3.d8f6.d4a4"
+          ],
+          "mistakes": [
+            {
+              "san": "c5",
+              "uci": "c7c5",
+              "share": 0.0417280254110186,
+              "games": 30688,
+              "punish": {
+                "san": "Qa4+",
+                "uci": "d4a4"
+              },
+              "gain": 182
+            },
+            {
+              "san": "Be7",
+              "uci": "f8e7",
+              "share": 0.0247080275594245,
+              "games": 18171,
+              "punish": {
+                "san": "Qxg7",
+                "uci": "d4g7"
+              },
+              "gain": 225
+            }
           ]
         },
         "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5": {
@@ -3523,6 +3891,19 @@
             "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5.f8e7.e1c1.e8g8.e4e5",
             "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5.f8e7.e1c1.c8e6.e4e5",
             "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5.f8e7.e1c1.h7h6.g5h4"
+          ],
+          "mistakes": [
+            {
+              "san": "c5",
+              "uci": "c7c5",
+              "share": 0.029987405199206257,
+              "games": 6619,
+              "punish": {
+                "san": "Bb5+",
+                "uci": "f1b5"
+              },
+              "gain": 178
+            }
           ]
         },
         "c6d4.d1d4.d7d6.b1c3.g8f6.c1g5.f8e7.e1c1.e8g8.e4e5": {
@@ -4199,6 +4580,30 @@
             "d7d6.b1c3.c6d4.d1d4",
             "d7d6.b1c3.c8d7.c1e3",
             "d7d6.b1c3.f8e7.c1e3"
+          ],
+          "mistakes": [
+            {
+              "san": "g6",
+              "uci": "g7g6",
+              "share": 0.031079258802538628,
+              "games": 21826,
+              "punish": {
+                "san": "Nd5",
+                "uci": "c3d5"
+              },
+              "gain": 108
+            },
+            {
+              "san": "Ne5",
+              "uci": "c6e5",
+              "share": 0.023340059151123003,
+              "games": 16391,
+              "punish": {
+                "san": "f4",
+                "uci": "f2f4"
+              },
+              "gain": 166
+            }
           ]
         },
         "d7d6.b1c3.g8f6.d4c6": {

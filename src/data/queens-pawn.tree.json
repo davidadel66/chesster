@@ -24,9 +24,12 @@
     "minLearnerScore": 0.45,
     "minLearnerShare": 0.05,
     "maxLearnerLoss": 100,
-    "minCandidateShare": 0.02
+    "minCandidateShare": 0.02,
+    "minMistakeShare": 0.02,
+    "minMistakeGain": 100,
+    "maxMistakes": 3
   },
-  "generatedAt": "2026-10-05T18:49:00.017Z",
+  "generatedAt": "2026-10-06T23:29:24.842Z",
   "bands": [
     {
       "bandId": "u1400",
@@ -2136,6 +2139,19 @@
             "g1f3.b8c6.c1f4.c8f5.c2c3.f7f6",
             "g1f3.b8c6.c1f4.c8f5.b1c3.c6b4",
             "g1f3.b8c6.c1f4.c8f5.a2a3.e7e6"
+          ],
+          "mistakes": [
+            {
+              "san": "Nbd2",
+              "uci": "b1d2",
+              "share": 0.027766002543450616,
+              "games": 51090,
+              "punish": {
+                "san": "Nb4",
+                "uci": "c6b4"
+              },
+              "gain": 102
+            }
           ]
         },
         "g1f3.b8c6.c1f4.c8f5.e2e3.e7e6": {
@@ -2529,6 +2545,30 @@
             "e2e3.b8c6.c2c4.d5c4.f1c4.g8f6.g1f3.e7e6",
             "e2e3.b8c6.c2c4.d5c4.f1c4.g8f6.b1c3.e7e5",
             "e2e3.b8c6.c2c4.d5c4.f1c4.g8f6.d1b3.e7e6"
+          ],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d4d5",
+              "share": 0.042991649618986126,
+              "games": 30031,
+              "punish": {
+                "san": "Ne5",
+                "uci": "c6e5"
+              },
+              "gain": 110
+            },
+            {
+              "san": "Qf3",
+              "uci": "d1f3",
+              "share": 0.03862104903003589,
+              "games": 26978,
+              "punish": {
+                "san": "Bg4",
+                "uci": "c8g4"
+              },
+              "gain": 206
+            }
           ]
         },
         "e2e3.b8c6.c2c4.d5c4.f1c4.g8f6.g1f3.e7e6": {

@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { AVAILABLE } from '../openings';
-import { learnerRepliesTo, showableMoves } from '../tree/annotations';
+import { learnerRepliesTo, mistakeMoves, showableMoves } from '../tree/annotations';
 import { formatLine, moveLabel } from '../tree/format';
 import type { NoteTable, OpeningTree, ShowableMove, TreeNode } from '../tree/types';
 
@@ -276,9 +276,15 @@ describe.each([...AVAILABLE])('%s.notes.json', (id) => {
   // -------------------------------------------------------------------------
 
   describe('coverage', () => {
-    it('every showableMoves(TREE) key has a note, and there are no extra keys', () => {
+    // Notes for the mistakes and their punishes (gamification "Deviation drills") are optional extras: the
+    // tree's own moves must all have one; a mistake's or punish's may.
+    const MISTAKE_KEYS = new Set(mistakeMoves(TREE).map((m) => m.key));
+
+    it('every showableMoves(TREE) key has a note, and there are no extra keys (mistake and punish notes aside)', () => {
       const missing = SHOWABLE_KEYS.filter((k) => !Object.hasOwn(NOTES.notes, k)).map((k) => `MISSING ${label(k)}`);
-      const extra = Object.keys(NOTES.notes).filter((k) => !SHOWABLE_SET.has(k)).map((k) => `EXTRA [key=${k}]`);
+      const extra = Object.keys(NOTES.notes)
+        .filter((k) => !SHOWABLE_SET.has(k) && !MISTAKE_KEYS.has(k))
+        .map((k) => `EXTRA [key=${k}]`);
       expect([...missing, ...extra]).toEqual([]);
     });
 
@@ -286,7 +292,9 @@ describe.each([...AVAILABLE])('%s.notes.json', (id) => {
       const { keys } = deriveFromTree(TREE);
       expect(keys.size).toBeGreaterThan(5);
       const missing = [...keys].filter((k) => !Object.hasOwn(NOTES.notes, k)).map((k) => `MISSING ${label(k)}`);
-      const extra = Object.keys(NOTES.notes).filter((k) => !keys.has(k)).map((k) => `EXTRA [key=${k}]`);
+      const extra = Object.keys(NOTES.notes)
+        .filter((k) => !keys.has(k) && !MISTAKE_KEYS.has(k))
+        .map((k) => `EXTRA [key=${k}]`);
       expect([...missing, ...extra]).toEqual([]);
     });
 

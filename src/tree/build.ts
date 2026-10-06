@@ -7,6 +7,7 @@ import type {
   ExplorerClient,
   ExplorerMove,
   ExplorerPosition,
+  Mistake,
   OpeningTree,
   PositionEvaluator,
   TreeNode,
@@ -88,6 +89,42 @@ export async function buildBandTree(
     return candidates[best]
   }
 
+  /**
+   * The opponent's mistakes from `node.fen` (gamification spec "Deviation drills"): moves played in at least
+   * minMistakeShare of the position's games (and minGames games) that aren't replies, kept (most played first,
+   * at most maxMistakes) when the engine's best answer leaves you at least minMistakeGain better than before
+   * the move. The punishing move is that best answer. Needs an evaluator with `analyseMany`.
+   */
+  async function findMistakes(node: TreeNode, pos: ExplorerPosition, replies: ExplorerMove[], line: string[]): Promise<Mistake[]> {
+    if (!evaluator?.analyseMany) return []
+    const posTotal = total(pos)
+    const candidates = pos.moves
+      .toSorted((a, b) => games(b) - games(a))
+      .filter((m) => !replies.includes(m) && games(m) >= params.minGames && games(m) / posTotal >= params.minMistakeShare)
+    if (candidates.length === 0) return []
+    const played = candidates.map((c) => playSan(node.fen, c.san))
+    const [before, ...after] = await evaluator.analyseMany([node.fen, ...played.map((p) => p.fen)])
+    const base = povScore(before.ev, opening.learner)
+    const mistakes: Mistake[] = []
+    for (let i = 0; i < candidates.length && mistakes.length < params.maxMistakes; i++) {
+      const a = after[i]
+      if (a.best === null) continue // game over: nothing to punish
+      const gain = Math.min(1000, povScore(a.ev, opening.learner) - base)
+      if (!(gain >= params.minMistakeGain)) continue
+      const punish = playSan(played[i].fen, new Chess(played[i].fen).move({ from: a.best.slice(0, 2), to: a.best.slice(2, 4), promotion: a.best[4] }).san)
+      mistakes.push({
+        san: played[i].san,
+        uci: played[i].uci,
+        share: games(candidates[i]) / posTotal,
+        games: games(candidates[i]),
+        punish: { san: punish.san, uci: punish.uci },
+        gain,
+      })
+      log?.(`[mistake] ${band.label} ${formatLine(sanLine(line))}: ${played[i].san}? ${punish.san}! (+${gain})`)
+    }
+    return mistakes
+  }
+
   async function expand(node: TreeNode, nodePath: string[], pos: ExplorerPosition): Promise<void> {
     const posTotal = total(pos)
     if (node.depth >= params.maxDepth || posTotal < params.minGames) return
@@ -98,6 +135,13 @@ export async function buildBandTree(
       .filter((c) => c.share >= params.minShare)
       .slice(0, params.maxChildren)
     const prefix = node.id === 'root' ? '' : node.id + '.'
+    const mistakes = await findMistakes(
+      node,
+      pos,
+      kept.map((k) => k.m),
+      nodePath,
+    )
+    if (mistakes.length > 0) node.mistakes = mistakes
 
     for (const { m, share } of kept) {
       const opp = playSan(node.fen, m.san)

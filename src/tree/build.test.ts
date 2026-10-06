@@ -20,6 +20,9 @@ const BASE: TreeParams = {
   minLearnerShare: 0.05,
   maxLearnerLoss: 100,
   minCandidateShare: 0.02,
+  minMistakeShare: 0.02,
+  minMistakeGain: 100,
+  maxMistakes: 3,
 };
 const params =(over: Partial<TreeParams> = {}): TreeParams => ({ ...BASE, ...over });
 
@@ -1148,6 +1151,9 @@ describe('buildOpeningTree: per-opening tree parameters', () => {
       minLearnerShare: 0.05,
       maxLearnerLoss: 100,
       minCandidateShare: 0.02,
+      minMistakeShare: 0.02,
+      minMistakeGain: 100,
+      maxMistakes: 3,
     });
   });
 });
@@ -1157,7 +1163,7 @@ describe('buildOpeningTree: per-opening tree parameters', () => {
 // ---------------------------------------------------------------------------
 
 /** BASE plus the engine-veto fields: maxLearnerLoss 100 cp, minCandidateShare 0.02. */
-const VBASE: TreeParams = { ...BASE, maxLearnerLoss: 100, minCandidateShare: 0.02 };
+const VBASE: TreeParams = { ...BASE, maxLearnerLoss: 100, minCandidateShare: 0.02, minMistakeShare: 0.02, minMistakeGain: 100, maxMistakes: 3 };
 const vparams = (over: Partial<TreeParams> = {}): TreeParams => ({ ...VBASE, ...over });
 
 /** chess.js FEN after TRUNK + post (standard UCI). */
@@ -1931,5 +1937,119 @@ describe('buildOpeningTree: a Black opening', () => {
       '1800+: first move Bc5',
       '1800+: 3 nodes, 2 leaves, max depth 1',
     ]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Mistakes (gamification spec "Deviation drills")
+// ---------------------------------------------------------------------------
+
+/** Fake evaluator with `analyseMany`: fen → { ev, best }; an unknown fen throws. Records each call's fens. */
+function fakeAnalyser(table: Map<string, { ev: Evaluation; best: string | null }>) {
+  const calls: string[][] = [];
+  const evaluator: PositionEvaluator = {
+    async evaluateMany(fens) {
+      return fens.map((fen) => {
+        const a = table.get(fen);
+        if (!a) throw new Error(`fake analyser: unexpected fen ${fen}`);
+        return structuredClone(a.ev);
+      });
+    },
+    async analyseMany(fens) {
+      calls.push([...fens]);
+      return fens.map((fen) => {
+        const a = table.get(fen);
+        if (!a) throw new Error(`fake analyser: unexpected fen ${fen}`);
+        return structuredClone(a);
+      });
+    },
+  };
+  return { evaluator, calls };
+}
+
+/** Root: Bc5 (60%) and Nf6 (25%) are replies; h6 (10%), d6 (3%), a6 (2%) and f6 (1.5%, below the share) are candidates. */
+function mistakesFixture() {
+  const fx = fixtures(TRUNK);
+  fx.add(
+    [],
+    P(10000, [
+      M('f8c5', 'Bc5', 6000),
+      M('g8f6', 'Nf6', 2500),
+      M('h7h6', 'h6', 1000),
+      M('d7d6', 'd6', 300),
+      M('a7a6', 'a6', 200),
+      M('f7f6', 'f6', 150),
+    ]),
+  );
+  fx.add(['f8c5'], P(6000, [M('c2c3', 'c3', 6000)]));
+  fx.add(['f8c5', 'c2c3'], P(6000, [M('g8f6', 'Nf6', 6000)]));
+  fx.add(['g8f6'], P(2500, [M('d2d3', 'd3', 2500)]));
+  fx.add(['g8f6', 'd2d3'], P(2500, [M('f8c5', 'Bc5', 2500)]));
+  return fx;
+}
+
+const analysisTable = (entries: Array<[string[], Evaluation, string | null]>) =>
+  new Map(entries.map(([post, ev, best]): [string, { ev: Evaluation; best: string | null }] => [fenAt(...post), { ev, best }]));
+
+describe('buildBandTree: mistakes', () => {
+  const params = vparams({ maxDepth: 1, maxChildren: 2, minGames: 150 });
+
+  it('keeps the opponent moves that are common, not replies, and at least minMistakeGain worse after the best answer, with that answer as the punish', async () => {
+    const fake = fakeClient(mistakesFixture().map);
+    const an = fakeAnalyser(
+      analysisTable([
+        [[], { cp: 20 }, 'f8c5'], // the root position: White's view +0.2
+        [['h7h6'], { cp: 160 }, 'd2d4'], // h6: +1.4 after d4 → a mistake (+140)
+        [['d7d6'], { cp: 90 }, 'd2d4'], // d6: +0.7 → not enough
+        [['a7a6'], { mate: 5 }, 'f3e5'], // a6: a forced mate → gain capped at 1000
+        [['f8c5', 'c2c3'], { cp: 0 }, null],
+        [['g8f6', 'd2d3'], { cp: 0 }, null],
+      ]),
+    );
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params, undefined, an.evaluator);
+    expect(band.nodes.root.mistakes).toEqual([
+      { san: 'h6', uci: 'h7h6', share: 0.1, games: 1000, punish: { san: 'd4', uci: 'd2d4' }, gain: 140 },
+      { san: 'a6', uci: 'a7a6', share: 0.02, games: 200, punish: { san: 'Nxe5', uci: 'f3e5' }, gain: 1000 },
+    ]);
+    // One analysis per branching position: the position itself first, then each candidate (f6 is below the share).
+    expect(an.calls[0]).toEqual([fenAt(), fenAt('h7h6'), fenAt('d7d6'), fenAt('a7a6')]);
+    expect(band.nodes.root.children).toEqual(['f8c5.c2c3', 'g8f6.d2d3']);
+  });
+
+  it('caps the mistakes at maxMistakes, most played first, and needs minGames games', async () => {
+    const fake = fakeClient(mistakesFixture().map);
+    const an = fakeAnalyser(
+      analysisTable([
+        [[], { cp: 0 }, 'f8c5'],
+        [['h7h6'], { cp: 300 }, 'd2d4'],
+        [['d7d6'], { cp: 300 }, 'd2d4'],
+        [['a7a6'], { cp: 300 }, 'd2d4'],
+        [['f8c5', 'c2c3'], { cp: 0 }, null],
+        [['g8f6', 'd2d3'], { cp: 0 }, null],
+      ]),
+    );
+    const one = await buildBandTree(ITALIAN, BAND, fake.client, vparams({ maxDepth: 1, maxChildren: 2, maxMistakes: 1 }), undefined, an.evaluator);
+    expect(one.nodes.root.mistakes?.map((m) => m.san)).toEqual(['h6']);
+    const strict = await buildBandTree(ITALIAN, BAND, fake.client, vparams({ maxDepth: 1, maxChildren: 2, minGames: 250 }), undefined, an.evaluator);
+    expect(strict.nodes.root.mistakes?.map((m) => m.san)).toEqual(['h6', 'd6']);
+  });
+
+  it('a mistake that reads as a gain for the opponent, or a game-over position, is never kept; without analyseMany a tree carries no mistakes', async () => {
+    const fake = fakeClient(mistakesFixture().map);
+    const an = fakeAnalyser(
+      analysisTable([
+        [[], { cp: 0 }, 'f8c5'],
+        [['h7h6'], { cp: -200 }, 'd2d4'],
+        [['d7d6'], { cp: 500 }, null],
+        [['a7a6'], { cp: 50 }, 'd2d4'],
+        [['f8c5', 'c2c3'], { cp: 0 }, null],
+        [['g8f6', 'd2d3'], { cp: 0 }, null],
+      ]),
+    );
+    const band = await buildBandTree(ITALIAN, BAND, fake.client, params, undefined, an.evaluator);
+    expect(band.nodes.root.mistakes).toBeUndefined();
+    const plain = fakeEvaluator(evalMap([[['f8c5', 'c2c3'], { cp: 0 }], [['g8f6', 'd2d3'], { cp: 0 }]]));
+    const none = await buildBandTree(ITALIAN, BAND, fakeClient(mistakesFixture().map).client, params, undefined, plain.evaluator);
+    expect(none.nodes.root.mistakes).toBeUndefined();
   });
 });

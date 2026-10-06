@@ -381,6 +381,38 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
       }
     });
 
+    it('mistakes (gamification "Deviation drills"): legal from the node, not a reply, common enough, most played first, at most maxMistakes, each punish legal and the gain at least minMistakeGain', () => {
+      const band = getBand(TREE, bandCfg.id);
+      for (const n of Object.values(band.nodes)) {
+        const mistakes = n.mistakes ?? [];
+        expect(mistakes.length, n.id).toBeLessThanOrEqual(P.maxMistakes);
+        const replies = new Set(n.children.map((id) => band.nodes[id].opponentMove?.uci));
+        let lastGames = Infinity;
+        for (const m of mistakes) {
+          const ctx = `${bandCfg.id}/${n.id} ${m.san}`;
+          expect(UCI_RE.test(m.uci), ctx).toBe(true);
+          expect(ROOK_CASTLING, ctx).not.toContain(m.uci);
+          expect(replies.has(m.uci), `${ctx}: a mistake is never a reply`).toBe(false);
+          expect(m.share, ctx).toBeGreaterThanOrEqual(P.minMistakeShare - EPS);
+          expect(m.games, ctx).toBeGreaterThanOrEqual(P.minGames);
+          expect(m.games, `${ctx}: most played first`).toBeLessThanOrEqual(lastGames);
+          lastGames = m.games;
+          expect(m.gain, ctx).toBeGreaterThanOrEqual(P.minMistakeGain);
+          expect(m.gain, ctx).toBeLessThanOrEqual(1000);
+          const chess = new Chess(n.fen);
+          const played = chess.move({ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), promotion: m.uci[4] });
+          expect(played.san, ctx).toBe(m.san);
+          const punished = chess.move({ from: m.punish.uci.slice(0, 2), to: m.punish.uci.slice(2, 4), promotion: m.punish.uci[4] });
+          expect(punished.san, ctx).toBe(m.punish.san);
+        }
+      }
+    });
+
+    it('at least one level of the opening keeps a mistake (the engine finds punishable moves at every level in practice)', () => {
+      const all = TREE.bands.flatMap((b) => Object.values(b.nodes).flatMap((n) => n.mistakes ?? []));
+      expect(all.length).toBeGreaterThan(0);
+    });
+
     it('opening is null or a non-empty { eco, name }', () => {
       const band = getBand(TREE, bandCfg.id);
       for (const n of Object.values(band.nodes)) {

@@ -182,6 +182,9 @@ export interface TreeParams {
   minLearnerShare: number // your move must be played in at least this share of the position's games (ADR 0001)
   maxLearnerLoss: number // centipawns: veto the usual pick for your move when a candidate scores at least this much better
   minCandidateShare: number // moves below this share of the position's games are never engine candidates for your move
+  minMistakeShare: number // an opponent move this common (and with minGames games), not a reply, is a mistake candidate
+  minMistakeGain: number // centipawns: a candidate is a mistake when your best answer leaves you at least this much better
+  maxMistakes: number // mistakes kept per position, most played first
 }
 export const TREE_PARAMS: TreeParams = {
   minShare: 0.05,
@@ -193,6 +196,9 @@ export const TREE_PARAMS: TreeParams = {
   minLearnerShare: 0.05,
   maxLearnerLoss: 100,
   minCandidateShare: 0.02,
+  minMistakeShare: 0.02,
+  minMistakeGain: 100,
+  maxMistakes: 3,
 }
 
 /** The parameters an opening's tree is built with: the shared TREE_PARAMS plus the opening's own overrides. */

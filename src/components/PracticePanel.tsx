@@ -37,8 +37,14 @@ export interface CompletedLine {
   slips: number
 }
 
+/** What Practice drills: whole lines, or the punishes of the tree's mistakes (gamification "Deviation drills"). */
+export type PracticeKind = 'lines' | 'punish'
+
 interface PracticePanelProps {
   band: BandTree
+  /** Lines or Punish; the toggle in the panel switches, which starts a fresh session. */
+  kind: PracticeKind
+  onKindChange: (kind: PracticeKind) => void
   drill: DrillState
   session: PracticeSession
   /** How many of your moves at this level are due (progress spec "Panel changes"). */
@@ -92,6 +98,8 @@ function tryMove(fen: string, uci: string): { san: string; fenAfter: string } | 
  */
 export function PracticePanel({
   band,
+  kind,
+  onKindChange,
   drill,
   session,
   dueToday,
@@ -238,7 +246,9 @@ export function PracticePanel({
     if (showPly === ply) paint(expected.slice(2, 4), RING)
   }
 
-  const leaf = completed ? band.nodes[completed.leafId] : null
+  // In Punish mode the drill's band is the two-node punish band: its 'm' node is the mistake and the punish.
+  const punish = kind === 'punish' ? (drill.band.nodes.m ?? null) : null
+  const leaf = completed ? (punish ?? band.nodes[completed.leafId]) : null
   const lineName = leaf ? (leaf.opening?.name ?? config.name) : null
 
   // The slip card (gamification spec "Slips teach"): after a wrong attempt, the taught move's note and what
@@ -257,8 +267,9 @@ export function PracticePanel({
   let title: ReactNode
   let sub: string
   let tone: 'ink' | 'danger' | 'success' = 'ink'
+  const what = kind === 'punish' ? 'punishes' : 'moves'
   if (stop === 'cap') {
-    title = `That’s ${session.newAllowance} new moves this session`
+    title = `That’s ${session.newAllowance} new ${what} this session`
     tone = 'success'
     sub = 'Learn more now, or let them settle and come back tomorrow.'
   } else if (stop === 'caught-up') {
@@ -268,23 +279,33 @@ export function PracticePanel({
       </>
     )
     tone = 'success'
-    sub = 'Nothing is due right now. Come back tomorrow, or review anyway.'
+    sub =
+      kind === 'punish' && drill.band.nodes.m === undefined && Object.values(band.nodes).every((n) => !n.mistakes?.length)
+        ? 'This level has no mistakes to punish yet.'
+        : `Nothing is due right now. Come back tomorrow, or review anyway.`
   } else if (drill.status === 'complete') {
-    title = 'Line complete!'
+    title = kind === 'punish' ? 'Punished!' : 'Line complete!'
     tone = 'success'
     const slips = completed?.slips ?? 0
     const tail = slips === 0 ? 'Clean, first try.' : `${slips} ${slips === 1 ? 'slip' : 'slips'}; it will come back sooner.`
-    sub = leaf ? `${lineName} · ${formatPercent(leaf.pathShare)} of games. ${tail}` : tail
+    if (kind === 'punish' && punish?.opponentMove && punish.learnerMove) {
+      sub = `${lineName} · ${punish.opponentMove.san}? ${punish.learnerMove.san}! ${tail}`
+    } else {
+      sub = leaf ? `${lineName} · ${formatPercent(leaf.pathShare)} of games. ${tail}` : tail
+    }
   } else if (opponentToMove) {
-    title = `${SIDE_NAME[opponent]} replies…`
-    sub = `A common reply at ${band.label} is on its way.`
+    title = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
+    sub = kind === 'punish' ? `A common mistake at ${band.label} is on its way.` : `A common reply at ${band.label} is on its way.`
   } else if (wrong) {
     title = 'Not quite'
     tone = 'danger'
-    sub = 'That’s not the book move here. Try again, or take a hint.'
+    sub = kind === 'punish' ? 'That doesn’t punish it. Try again, or take a hint.' : 'That’s not the book move here. Try again, or take a hint.'
   } else {
-    title = 'Your move'
-    sub = `Play ${SIDE_NAME[side]}’s move. The tree is hidden, so it’s all from memory.`
+    title = kind === 'punish' ? 'Punish it' : 'Your move'
+    sub =
+      kind === 'punish'
+        ? 'The opponent just left the book. Find the move that makes it cost.'
+        : `Play ${SIDE_NAME[side]}’s move. The tree is hidden, so it’s all from memory.`
   }
 
   const sans = line.map((m) => m.san)
@@ -331,7 +352,27 @@ export function PracticePanel({
 
       <aside className="practice-panel">
         <div className="practice-status">
-          <div className="micro-label">Practice · {config.name}</div>
+          <div className="practice-status-top">
+            <div className="micro-label">Practice · {config.name}</div>
+            <div className="button-group practice-kind" role="group" aria-label="What to practise">
+              <button
+                type="button"
+                data-testid="practice-kind-lines"
+                aria-pressed={kind === 'lines'}
+                onClick={() => kind !== 'lines' && onKindChange('lines')}
+              >
+                Lines
+              </button>
+              <button
+                type="button"
+                data-testid="practice-kind-punish"
+                aria-pressed={kind === 'punish'}
+                onClick={() => kind !== 'punish' && onKindChange('punish')}
+              >
+                Punish
+              </button>
+            </div>
+          </div>
           <h2 data-testid="drill-status" className="practice-title" data-tone={tone}>
             {title}
           </h2>
@@ -348,7 +389,7 @@ export function PracticePanel({
               )}
             </div>
           )}
-          {drill.status === 'complete' && completed && (
+          {drill.status === 'complete' && completed && kind === 'lines' && (
             <button type="button" className="btn-secondary practice-review" data-testid="practice-review" onClick={onReviewLine}>
               Review this line
             </button>
@@ -385,9 +426,11 @@ export function PracticePanel({
         {!stopped && (
           <div className="practice-list">
             <div className="practice-list-head">
-              <span data-testid="practice-line-no">Line {session.lineNo}</span>
+              <span data-testid="practice-line-no">
+                {kind === 'punish' ? 'Punish' : 'Line'} {session.lineNo}
+              </span>
               <span className="practice-line-name" data-testid="practice-line-name">
-                {lineName ?? 'Hidden until complete'}
+                {lineName ?? (kind === 'punish' ? (punish?.opening?.name ?? config.name) : 'Hidden until complete')}
               </span>
             </div>
             <ol data-testid="drill-line" className="move-rows" data-line={formatLine(sans)}>
@@ -409,7 +452,7 @@ export function PracticePanel({
               <span className="practice-counter-value" data-testid="practice-done">
                 {session.done}
               </span>
-              <span className="practice-counter-caption">lines done</span>
+              <span className="practice-counter-caption">{kind === 'punish' ? 'punishes done' : 'lines done'}</span>
             </div>
             <div className="practice-counter">
               <span className="practice-counter-value" data-testid="practice-accuracy">

@@ -33,7 +33,7 @@ const isAvailable = (id: string): id is OpeningId => (AVAILABLE as string[]).inc
 
 interface ProgressReports {
   onReview: (key: string, clean: boolean) => void
-  onPractiseLevel: (openingId: string, bandId: BandId, keys: string[]) => void
+  onPractiseLevel: (openingId: string, bandId: BandId, keys: string[], punishKeys: string[]) => void
 }
 
 interface LearnRouteProps extends ProgressReports {
@@ -104,7 +104,8 @@ export function Root() {
       const now = Date.now()
       change(recordReview(progress, key, clean, now), now)
     },
-    onPractiseLevel: (openingId, bandId, keys) => change(setLevelIndex(progress, openingId, bandId, keys), Date.now()),
+    onPractiseLevel: (openingId, bandId, keys, punishKeys) =>
+      change(setLevelIndex(progress, openingId, bandId, keys, punishKeys), Date.now()),
   }
   const onGoalChange = (goal: Goal) => {
     const now = Date.now()

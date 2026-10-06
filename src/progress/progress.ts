@@ -71,6 +71,8 @@ export interface Progress {
   moves: Record<string, MoveMemory> // by moveKey
   /** The membership index: per opening id and level, the keys of your moves in that level's tree. */
   index: Record<string, Partial<Record<BandId, string[]>>>
+  /** Per opening id and level, the keys of your punishing moves there (gamification "Deviation drills"); written with the index. */
+  punishIndex: Record<string, Partial<Record<BandId, string[]>>>
   /** Per-day tallies, by local date (YYYY-MM-DD); a day with no review has none. */
   days: Record<string, DayTally>
   /** The daily goal: each new day's tally is judged by it. */
@@ -93,6 +95,7 @@ export function emptyProgress(): Progress {
     version: 1,
     moves: {},
     index: {},
+    punishIndex: {},
     days: {},
     goal: DEFAULT_GOAL,
     celebrated: { goalDay: null, mastered: {} },
@@ -276,15 +279,32 @@ export function hasPractised(p: Progress): boolean {
   return Object.keys(p.index).length > 0 || Object.keys(p.moves).length > 0 || Object.keys(p.days).length > 0
 }
 
-/** Writes (or refreshes) an opening and level's index entry: the keys of your moves in that level's tree. */
-export function setLevelIndex(p: Progress, openingId: string, bandId: BandId, keys: string[]): Progress {
+/**
+ * Writes (or refreshes) an opening and level's index entry: the keys of your moves in that level's tree, and
+ * (when given) of your punishing moves there.
+ */
+export function setLevelIndex(p: Progress, openingId: string, bandId: BandId, keys: string[], punishKeys?: string[]): Progress {
   const levels = Object.hasOwn(p.index, openingId) ? p.index[openingId] : {}
-  return { ...p, index: { ...p.index, [openingId]: { ...levels, [bandId]: [...keys] } } }
+  const next = { ...p, index: { ...p.index, [openingId]: { ...levels, [bandId]: [...keys] } } }
+  if (punishKeys === undefined) return next
+  const punishLevels = Object.hasOwn(p.punishIndex, openingId) ? p.punishIndex[openingId] : {}
+  return { ...next, punishIndex: { ...p.punishIndex, [openingId]: { ...punishLevels, [bandId]: [...punishKeys] } } }
 }
 
 /** The level's keys from the index; [] when it was never practised. */
 function levelKeys(p: Progress, openingId: string, bandId: BandId): string[] {
   return (Object.hasOwn(p.index, openingId) && p.index[openingId][bandId]) || []
+}
+
+/** The level's punish keys from the punish index; [] when it has none or was never practised. */
+function levelPunishKeys(p: Progress, openingId: string, bandId: BandId): string[] {
+  return (Object.hasOwn(p.punishIndex, openingId) && p.punishIndex[openingId][bandId]) || []
+}
+
+/** Your punishing moves at the opening and level: Known out of all, from the punish index (0 of 0 without any). */
+export function punishMastery(p: Progress, openingId: string, bandId: BandId): { known: number; total: number } {
+  const keys = levelPunishKeys(p, openingId, bandId)
+  return { known: keys.filter((k) => moveState(p, k) === 'known').length, total: keys.length }
 }
 
 /** Whether you have practised this opening at this level (it has an index entry). */
@@ -318,9 +338,10 @@ export function stateCounts(p: Progress, openingId: string, bandId: BandId): Rec
   return counts
 }
 
-/** How many of the level's moves are due at `now` (from its index). */
+/** How many of the level's moves, punishes included, are due at `now` (from its indexes). */
 export function dueCount(p: Progress, openingId: string, bandId: BandId, now: number): number {
-  return levelKeys(p, openingId, bandId).filter((k) => isDue(p, k, now)).length
+  const keys = new Set([...levelKeys(p, openingId, bandId), ...levelPunishKeys(p, openingId, bandId)])
+  return [...keys].filter((k) => isDue(p, k, now)).length
 }
 
 /**
@@ -331,7 +352,10 @@ export function dueTotal(p: Progress, now: number, openingId?: string): number {
   const keys = new Set<string>()
   for (const id of Object.keys(p.index)) {
     if (openingId !== undefined && id !== openingId) continue
-    for (const { id: bandId } of BANDS) for (const k of levelKeys(p, id, bandId)) keys.add(k)
+    for (const { id: bandId } of BANDS) {
+      for (const k of levelKeys(p, id, bandId)) keys.add(k)
+      for (const k of levelPunishKeys(p, id, bandId)) keys.add(k)
+    }
   }
   return [...keys].filter((k) => isDue(p, k, now)).length
 }
@@ -436,6 +460,7 @@ export function parseProgress(text: string | null): Progress {
   const {
     moves,
     index,
+    punishIndex = fresh.punishIndex,
     days = fresh.days,
     goal = fresh.goal,
     celebrated = fresh.celebrated,
@@ -444,12 +469,14 @@ export function parseProgress(text: string | null): Progress {
   } = x
   if (!isObject(moves) || !Object.values(moves).every(isMemory)) return fresh
   if (!isObject(index) || !Object.values(index).every(isLevels)) return fresh
+  if (!isObject(punishIndex) || !Object.values(punishIndex).every(isLevels)) return fresh
   if (!isDays(days) || !isGoal(goal) || !isCelebrated(celebrated)) return fresh
   if (!isLichess(lichess) || !isGames(games)) return fresh
   return {
     version: 1,
     moves: moves as Progress['moves'],
     index: index as Progress['index'],
+    punishIndex: punishIndex as Progress['punishIndex'],
     days: days as Progress['days'],
     goal,
     celebrated: { goalDay: celebrated.goalDay ?? null, mastered: celebrated.mastered ?? {} },

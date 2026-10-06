@@ -1538,11 +1538,13 @@ interface NoteTarget {
 
 /** §5.2 test 19: the showable move with the longest note (first in notes order on ties), and the first node — default band first — whose line contains it. */
 async function longestNoteTarget(): Promise<NoteTarget> {
-  const { moveKey } = await annotations();
+  const { moveKey, showableMoves } = await annotations();
+  // The tree's own moves: a mistake's or punish's note (gamification 03) belongs to no node's line.
+  const showable = new Set(showableMoves(TREE).map((m) => m.key));
   let key: string | undefined;
   let note = '';
   for (const [k, v] of Object.entries(noteTable().notes)) {
-    if (key === undefined || v.length > note.length) [key, note] = [k, v];
+    if (showable.has(k) && (key === undefined || v.length > note.length)) [key, note] = [k, v];
   }
   if (key === undefined) throw new Error('italian.notes.json has no notes');
   const bands = [bandOf(DEFAULT_BAND), ...TREE.bands.filter((b) => b.bandId !== DEFAULT_BAND)];
@@ -4423,6 +4425,109 @@ test('your games: an unknown Lichess player and an unreachable Lichess each show
   await stubLichess(page, [], 'nobody', 429);
   await page.getByTestId('lichess-import').click();
   await expect(page.getByTestId('lichess-status')).toHaveText('Lichess didn’t answer, try again in a minute');
+});
+
+// gamification 03 "Deviation drills": Punish mode in Practice, and the Common mistakes row in Explore.
+const punishesIn = (band: BandTree) =>
+  Object.values(band.nodes).flatMap((n) => (n.mistakes ?? []).map((m) => ({ node: n, mistake: m, weight: n.pathShare * m.share })));
+
+test('punish mode: the Punish toggle starts a session on the heaviest New punish — the line is on the board, the opponent plays the mistake, a wrong try says it doesn’t punish, the punish completes it ("Punished!") and records a review that survives a reload; Lines switches back', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const all = punishesIn(band);
+  expect(all.length, 'data: the Italian keeps mistakes at the default level').toBeGreaterThan(0);
+  const top = all.reduce((a, b) => (b.weight > a.weight ? b : a));
+  const line = lineMoves(TREE, band, top.node.id).map((m) => m.uci);
+  await page.clock.install({ time: DAY0 });
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  await page.getByTestId('practice-kind-punish').click();
+  await expect(page.getByTestId('practice-kind-punish')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('practice-line-no')).toHaveText('Punish 1');
+  // The line so far is on the board, then the opponent leaves the book.
+  await expect(drillStatus(page)).toHaveText(/leaves the book/);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr([...line, top.mistake.uci]), OPPONENT_WAIT);
+  await expect(drillStatus(page)).toHaveText('Punish it');
+
+  // A wrong try from the punishing piece's square (another legal target, else an empty square), then the punish.
+  const punish = top.mistake.punish.uci;
+  const from = punish.slice(0, 2);
+  const after = new Chess(fenAfterMoves([...line, top.mistake.uci]));
+  const other = after.moves({ square: from as Square, verbose: true }).find((mv) => mv.to !== punish.slice(2, 4));
+  const empty = after.board().flat().map((sq, i) => ({ sq, i })).find(({ sq }) => sq === null)!;
+  const wrongTo = other?.to ?? `${'abcdefgh'[empty.i % 8]}${8 - Math.floor(empty.i / 8)}`;
+  await page.locator(`[data-square="${from}"]`).click();
+  await page.locator(`[data-square="${wrongTo}"]`).click();
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await expect(practicePanel(page)).toContainText('That doesn’t punish it.');
+  // The selection is kept after a wrong try, so one click on the target plays the punish.
+  await page.locator(`[data-square="${punish.slice(2, 4)}"]`).click();
+  await expect(drillStatus(page)).toHaveText('Punished!');
+  await expect(practicePanel(page)).toContainText(`${top.mistake.san}? ${top.mistake.punish.san}!`);
+  await expect(page.getByTestId('practice-review'), 'no Review this line for a punish').toHaveCount(0);
+  await expect(page.getByTestId('practice-done')).toHaveText('1');
+
+  // The punish is one of your moves: Learning after the slip, and the level's due count counts it.
+  await goHash(page, '#/progress');
+  await page.reload();
+  const card = progressLevel(page, 'italian', DEFAULT_BAND);
+  await expect(card.getByTestId('progress-learning')).toHaveText('Learning 0');
+  await expect(page.getByTestId('progress-opening-due')).toHaveText('1 due');
+
+  // Back in Practice, Punish 2 starts a fresh session; Lines returns to lines.
+  await goHash(page, '#/italian');
+  await enterPractice(page);
+  await page.getByTestId('practice-kind-punish').click();
+  await expect(page.getByTestId('practice-line-no')).toHaveText('Punish 1');
+  await page.getByTestId('practice-kind-lines').click();
+  await expect(page.getByTestId('practice-line-no')).toHaveText('Line 1');
+  await expect(drillStatus(page)).toHaveText('Your move');
+});
+
+test('explore mistakes: a position with mistakes ends the reply row with a dimmed "?" chip; it swaps the row for the mistakes; picking one plays the mistake, then your punish, on the board with the punish’s note title; Replies and stepping go back', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const root = band.nodes.root;
+  const mistakes = root.mistakes ?? [];
+  expect(mistakes.length, 'data: the root keeps a mistake at the default level').toBeGreaterThan(0);
+  const m = mistakes[0];
+  await page.goto('/#/italian');
+  const replies = page.getByTestId('reply-options');
+  await expect(replies).toBeVisible();
+  const toggle = page.getByTestId('mistakes-toggle');
+  await expect(toggle).toHaveAttribute('aria-label', `Common mistakes: ${mistakes.length}`);
+  await expect(toggle).toHaveCSS('opacity', '0.7');
+  const repliesBox = await boxOf(page, '[data-testid="reply-options"]');
+
+  await toggle.click();
+  const row = page.getByTestId('mistake-options');
+  const chips = row.getByTestId('mistake-option');
+  await expect(chips).toHaveCount(mistakes.length);
+  await expect(chips.first().getByTestId('mistake-move')).toHaveText(`${moveLabel(root.ply, m.san)}?`);
+  await expect(chips.first().getByTestId('mistake-punish')).toHaveText(`→ ${moveLabel(root.ply + 1, m.punish.san)}!`);
+  await expect(chips.first()).toHaveCSS('opacity', '0.55');
+  const rowBox = await boxOf(page, '[data-testid="mistake-options"]');
+  expect(rowBox.height, 'the mistakes take the replies’ row: same height').toBe(repliesBox.height);
+
+  await chips.first().click();
+  await expect(chips.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(noteTitle(page)).toHaveText(`${moveLabel(root.ply, m.san)} — ${root.opening?.name ?? 'Italian Game'}`);
+  // Then your punish, after a beat.
+  await expect(noteTitle(page)).toHaveText(`${moveLabel(root.ply + 1, m.punish.san)} — ${root.opening?.name ?? 'Italian Game'}`, { timeout: 3_000 });
+  const to = m.punish.uci.slice(2, 4);
+  await expect(page.locator(`[data-square="${to}"] [data-piece]`)).toHaveCount(1);
+
+  // Replies brings the replies back and drops the peek; stepping away and back does the same.
+  await page.getByTestId('mistakes-back').click();
+  await expect(replies).toBeVisible();
+  await expect(noteTitle(page)).not.toHaveText(/\?/);
+  await toggle.click();
+  await chips.first().click();
+  await page.getByTestId('step-prev').click();
+  await expect(row).toHaveCount(0);
+  await expect(toggle, 'another position: no mistakes there').toHaveCount(0);
+  await page.getByTestId('step-next').click();
+  await expect(toggle).toBeVisible();
 });
 
 test('progress reset: Reset progress asks first — Cancel or Escape keeps everything, stored too; confirming clears the record and saves it: the empty state, also after a reload, and the gallery says "Not started"', async ({ page }) => {

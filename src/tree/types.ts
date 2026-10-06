@@ -36,6 +36,19 @@ export interface LearnerMove {
   games: number
   share?: number // your first move at the root only: its share of the trunk position's games
 }
+/**
+ * An opponent move the tree keeps because the engine punishes it (gamification spec "Deviation drills"): common
+ * enough (share and games), not a reply, and at least `minMistakeGain` worse for the opponent after your best
+ * answer, which is `punish`. `gain` is in centipawns from your side (a forced mate counts as 1000).
+ */
+export interface Mistake {
+  san: string
+  uci: string
+  share: number
+  games: number
+  punish: { san: string; uci: string }
+  gain: number
+}
 export interface TreeNode {
   id: string // 'root', or the standard-UCI path after the band line joined by '.', e.g. 'g8f6.d2d3.f8c5.c2c3'
   parentId: string | null // null only for root
@@ -48,7 +61,11 @@ export interface TreeNode {
   games: number // root: total games in the root position (after your first move, if any); others: opponentMove.games
   opening: Opening | null // most specific name known
   children: string[] // child ids, ordered by opponentMove.games descending
+  mistakes?: Mistake[] // the opponent's common mistakes from `fen` (where it's their move), most played first; absent or [] where the tree doesn't branch (read it via `mistakesOf`)
 }
+/** A node's mistakes, [] when the tree carries none there (older data, or a position that doesn't branch). */
+export const mistakesOf = (node: Pick<TreeNode, 'mistakes'>): Mistake[] => node.mistakes ?? []
+
 export interface BandTree {
   bandId: BandId
   label: string
@@ -91,7 +108,15 @@ export interface ShowableMove {
   lineSan: string[] // SANs from move 1 through this move
 }
 
+/** A position's eval and the engine's best move there (standard UCI; null when the game is over). */
+export interface Analysis {
+  ev: Evaluation
+  best: string | null
+}
+
 /** Evaluates positions for the builder's engine veto; results in the same order, White's point of view. */
 export interface PositionEvaluator {
+  /** With best moves, for the builder's mistakes; without it, trees carry no mistakes. */
+  analyseMany?(fens: string[]): Promise<Analysis[]>
   evaluateMany(fens: string[]): Promise<Evaluation[]>
 }

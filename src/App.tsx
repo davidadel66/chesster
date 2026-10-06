@@ -5,7 +5,7 @@ import { ExplorePanel } from './components/ExplorePanel'
 import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
 import { PracticePanel } from './components/PracticePanel'
-import type { CompletedLine } from './components/PracticePanel'
+import type { CompletedLine, PracticeKind } from './components/PracticePanel'
 import { StreakChip } from './components/StreakChip'
 import { TreeCanvas } from './components/TreeCanvas'
 import type { CanvasFocus } from './components/TreeCanvas'
@@ -27,9 +27,10 @@ import {
   skipLine,
 } from './practice/session'
 import type { PracticeSession } from './practice/session'
+import { pickPunish, punishDrill } from './practice/punish'
 import { dueCount } from './progress/progress'
 import type { Progress } from './progress/progress'
-import { yourMoveKeys } from './tree/annotations'
+import { punishKeys, yourMoveKeys } from './tree/annotations'
 import type { BandTree, OpeningTree } from './tree/types'
 
 function bandOf(tree: OpeningTree, bandId: BandId): BandTree {
@@ -59,8 +60,8 @@ interface AppProps {
   progress: Progress
   /** One review of your move `key` in Practice, clean or a slip; Explore never reports any. */
   onReview: (key: string, clean: boolean) => void
-  /** Practice started on an opening and level: the keys of your moves there (progress's index entry). */
-  onPractiseLevel: (openingId: string, bandId: BandId, keys: string[]) => void
+  /** Practice started on an opening and level: the keys of your moves there, and of your punishes (progress's index entries). */
+  onPractiseLevel: (openingId: string, bandId: BandId, keys: string[], punishKeys: string[]) => void
   /** Your streak, for the header chip. */
   streak: number
   /** Open on this level and node (a hotspot's link from your games); a node the level lacks is ignored. */
@@ -74,6 +75,7 @@ export default function App({ progress, onReview, onPractiseLevel, streak, initi
   const startNode = initialNode !== undefined && Object.hasOwn(bandOf(tree, startBand).nodes, initialNode) ? initialNode : 'root'
   const [bandId, setBandId] = useState<BandId>(startBand)
   const [mode, setMode] = useState<Mode>('explore')
+  const [kind, setKind] = useState<PracticeKind>('lines') // Lines or Punish (gamification "Deviation drills")
   const [selectedNodeId, setSelectedNodeId] = useState(startNode)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['root']))
   const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(bandOf(tree, startBand)), seq: 0 }))
@@ -103,16 +105,22 @@ export default function App({ progress, onReview, onPractiseLevel, streak, initi
    * drill; when the session stops (the New allowance used up, or caught up), the board rests at the start. The only place `rng` and the time are read, and only from event
    * handlers and timer callbacks (§8.4), so StrictMode's double renders never consume them.
    */
-  const startLine = (from: PracticeSession, inBand: BandTree, chosen?: string) => {
+  const startLine = (from: PracticeSession, inBand: BandTree, chosen?: string, inKind: PracticeKind = kind) => {
     const now = Date.now()
+    setPickedAt(now)
+    setCompleted(null)
+    if (inKind === 'punish') {
+      const { session: next, punish } = pickPunish(from, inBand, progress, now, rng)
+      setSession(next)
+      setDrill(punish === null ? startDrill(tree, inBand) : punishDrill(tree, inBand, punish))
+      return
+    }
     const { session: next, leafId } =
       chosen === undefined
         ? pickLine(from, tree, inBand, progress, now, rng)
         : { session: chooseLine(from, chosen), leafId: chosen }
-    setPickedAt(now)
     setSession(next)
     setDrill(startDrill(tree, inBand, leafId ?? undefined))
-    setCompleted(null)
   }
 
   /** One review of your move: progress records it; a New move also counts toward "New this session". */
@@ -122,9 +130,16 @@ export default function App({ progress, onReview, onPractiseLevel, streak, initi
   }
 
   /** A fresh Practice session on `inBand`, from the line to `chosen` if given; writes the level's index entry first (progress spec). */
-  const startSession = (inBand: BandTree, chosen?: string) => {
-    onPractiseLevel(config.id, inBand.bandId, yourMoveKeys(tree, inBand))
-    startLine(newSession(inBand.bandId), inBand, chosen)
+  const startSession = (inBand: BandTree, chosen?: string, inKind: PracticeKind = kind) => {
+    onPractiseLevel(config.id, inBand.bandId, yourMoveKeys(tree, inBand), punishKeys(inBand))
+    startLine(newSession(inBand.bandId), inBand, chosen, inKind)
+  }
+
+  /** Lines ↔ Punish: a fresh session of the other kind. */
+  const changeKind = (next: PracticeKind) => {
+    if (next === kind) return
+    setKind(next)
+    startSession(band, undefined, next)
   }
 
   const changeBand = (next: BandId) => {
@@ -205,7 +220,8 @@ export default function App({ progress, onReview, onPractiseLevel, streak, initi
   /** "Practise this line" (Explore, at the end of a line): a fresh Practice session that starts on that line. */
   const practiseLine = (leafId: string) => {
     setMode('practice')
-    startSession(band, leafId)
+    setKind('lines')
+    startSession(band, leafId, 'lines')
   }
 
   return (
@@ -267,8 +283,10 @@ export default function App({ progress, onReview, onPractiseLevel, streak, initi
         // board area | practice panel, both rendered by PracticePanel; remounted for every line.
         <main className="app-body app-body--practice">
           <PracticePanel
-            key={`${bandId}:${session.lineNo}:${session.stop}`}
+            key={`${bandId}:${kind}:${session.lineNo}:${session.stop}`}
             band={band}
+            kind={kind}
+            onKindChange={changeKind}
             drill={drill}
             session={session}
             dueToday={dueCount(progress, config.id, bandId, pickedAt)}

@@ -3,7 +3,7 @@ import { Chess } from 'chess.js'
 import { createRequire } from 'node:module'
 import { createInterface } from 'node:readline'
 import { positionKey } from '../src/tree/annotations'
-import type { Evaluation } from '../src/tree/types'
+import type { Analysis, Evaluation } from '../src/tree/types'
 
 export interface EngineOptions {
   depth: number
@@ -15,6 +15,8 @@ export interface Engine {
   readonly pid: number
   /** White's point of view. Calls are serialized; rejects on a game-over position or once the process is gone. */
   evaluate(fen: string): Promise<Evaluation>
+  /** The eval and the best move (standard UCI), same rules as `evaluate`. */
+  analyse(fen: string): Promise<Analysis>
   /** Sends `quit`, ends stdin and waits for the process to exit. Idempotent; resolves even if the process already died. */
   close(): Promise<void>
 }
@@ -37,10 +39,16 @@ export function gameOverResult(fen: string): Evaluation | null {
   return { result: '1/2-1/2' }
 }
 
-/** Last non-bound `info … score` line → White's view (UCI scores are from the side to move). */
-function parseScore(lines: string[], fen: string): Evaluation {
+/** Last non-bound `info … score` line → White's view (UCI scores are from the side to move), plus the best move. */
+function parseAnalysis(lines: string[], fen: string): Analysis {
   const bestmove = lines.at(-1) ?? ''
   if (bestmove.startsWith('bestmove (none)')) throw new Error(`No legal moves (game over): ${fen}`)
+  const best = /^bestmove (\S+)/.exec(bestmove)?.[1] ?? null
+  return { ev: parseScore(lines, fen), best }
+}
+
+function parseScore(lines: string[], fen: string): Evaluation {
+  const bestmove = lines.at(-1) ?? ''
 
   const scoreLine = lines.findLast(
     (l) => l.startsWith('info') && l.includes(' score ') && !l.includes('lowerbound') && !l.includes('upperbound'),
@@ -127,17 +135,21 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
   let queue: Promise<unknown> = Promise.resolve()
   let closing: Promise<void> | null = null
 
+  const analyse = (fen: string): Promise<Analysis> => {
+    const run = queue.then(async () => {
+      await send(['ucinewgame', `position fen ${fen}`, 'isready'], isReady, 'readyok')
+      return parseAnalysis(await send([`go depth ${depth}`], (l) => l.startsWith('bestmove'), 'bestmove'), fen)
+    })
+    queue = run.catch(() => {})
+    return run
+  }
+
   return {
     pid: proc.pid as number,
 
-    evaluate(fen) {
-      const run = queue.then(async () => {
-        await send(['ucinewgame', `position fen ${fen}`, 'isready'], isReady, 'readyok')
-        return parseScore(await send([`go depth ${depth}`], (l) => l.startsWith('bestmove'), 'bestmove'), fen)
-      })
-      queue = run.catch(() => {})
-      return run
-    },
+    evaluate: (fen) => analyse(fen).then((a) => a.ev),
+
+    analyse,
 
     close() {
       closing ??= (async () => {
@@ -165,8 +177,21 @@ export async function evaluateAll(
     onResult?: (fen: string, ev: Evaluation, done: number, total: number) => void
   },
 ): Promise<Map<string, Evaluation>> {
+  const { onResult, ...rest } = opts
+  const analyses = await analyseAll(fens, { ...rest, onResult: onResult && ((fen, a, done, total) => onResult(fen, a.ev, done, total)) })
+  return new Map([...analyses].map(([key, a]) => [key, a.ev]))
+}
+
+/** `evaluateAll`, with the best move too. */
+export async function analyseAll(
+  fens: string[],
+  opts: EngineOptions & {
+    workers: number
+    onResult?: (fen: string, a: Analysis, done: number, total: number) => void
+  },
+): Promise<Map<string, Analysis>> {
   const { workers, onResult, ...engineOpts } = opts
-  const results = new Map<string, Evaluation>()
+  const results = new Map<string, Analysis>()
   const engines: Engine[] = []
   const errors: unknown[] = [] // errors[0] is the one rethrown
   let next = 0
@@ -187,10 +212,10 @@ export async function evaluateAll(
         while (errors.length === 0 && next < fens.length) {
           const fen = fens[next++]
           try {
-            const ev = await engine.evaluate(fen)
+            const a = await engine.analyse(fen)
             if (errors.length) return
-            results.set(positionKey(fen), ev)
-            onResult?.(fen, ev, ++done, fens.length)
+            results.set(positionKey(fen), a)
+            onResult?.(fen, a, ++done, fens.length)
           } catch (error) {
             errors.push(error)
           }

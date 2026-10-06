@@ -910,6 +910,72 @@
     },
     "rnbqkb1r/ppp2ppp/4pn2/3P4/8/2N2N2/PPPP1PPP/R1BQKB1R b KQkq -": {
       "cp": -7
+    },
+    "rnbqkbnr/ppp2ppp/4p3/3p4/3PP3/5N2/PPP2PPP/RNBQKB1R b KQkq -": {
+      "cp": -96
+    },
+    "rnbqkbnr/ppp2ppp/4p3/8/3Pp3/5N2/PPP2PPP/RNBQKB1R w KQkq -": {
+      "cp": -89
+    },
+    "r1bqkbnr/pp3ppp/2n1p3/2ppP1B1/3P4/5N2/PPP2PPP/RN1QKB1R b KQkq -": {
+      "cp": -97
+    },
+    "r1b1kbnr/pp3ppp/1qn1p3/2ppP1B1/3P4/5N2/PPP2PPP/RN1QKB1R w KQkq -": {
+      "cp": -73
+    },
+    "rnbqkbnr/ppp2ppp/4p3/4N3/4p3/2N5/PPPP1PPP/R1BQKB1R b KQkq -": {
+      "cp": -71
+    },
+    "rnbqkb1r/ppp2ppp/4pn2/4N3/4p3/2N5/PPPP1PPP/R1BQKB1R w KQkq -": {
+      "cp": -73
+    },
+    "rnbqkb1r/ppp2ppp/4pn2/6N1/8/5N2/PPPP1PPP/R1BQKB1R b KQkq -": {
+      "cp": -129
+    },
+    "rnbqkb1r/ppp2pp1/4pn1p/6N1/8/5N2/PPPP1PPP/R1BQKB1R w KQkq -": {
+      "cp": -130
+    },
+    "rnbqkb1r/ppp2ppp/4pn2/8/8/5NN1/PPPP1PPP/R1BQKB1R b KQkq -": {
+      "cp": -20
+    },
+    "rnbqkb1r/pp3ppp/4pn2/2p5/8/5NN1/PPPP1PPP/R1BQKB1R w KQkq -": {
+      "cp": -20
+    },
+    "rnbqkbnr/ppp2ppp/4p3/6B1/4p3/3P1N2/PPP2PPP/RN1QKB1R b KQkq -": {
+      "cp": -656
+    },
+    "rnbqkbnr/ppp3pp/4pp2/6B1/4p3/3P1N2/PPP2PPP/RN1QKB1R w KQkq -": {
+      "cp": -659
+    },
+    "rnbqkbnr/pp3ppp/4p3/2ppP3/3P4/4B3/PPP2PPP/RN1QKBNR b KQkq -": {
+      "cp": -69
+    },
+    "rnbqkbnr/pp3ppp/4p3/3pP3/3p4/4B3/PPP2PPP/RN1QKBNR w KQkq -": {
+      "cp": -48
+    },
+    "r1bqkbnr/pp3ppp/2n1p3/2PpP3/8/2P5/PP3PPP/RNBQKBNR b KQkq -": {
+      "cp": -83
+    },
+    "r1bqkbnr/pp3ppp/4p3/2Ppn3/8/2P5/PP3PPP/RNBQKBNR w KQkq -": {
+      "cp": -79
+    },
+    "rnbqkb1r/ppp2ppp/4pn2/3p4/3PP3/2N2N2/PPP2PPP/R1BQKB1R b KQkq -": {
+      "cp": -98
+    },
+    "rnbqkb1r/ppp2ppp/4p3/3p4/3Pn3/2N2N2/PPP2PPP/R1BQKB1R w KQkq -": {
+      "cp": -84
+    },
+    "rnbqkbnr/ppp2ppp/8/3p3Q/8/2N5/PPPP1PPP/R1B1KBNR b KQkq -": {
+      "cp": -137
+    },
+    "rnbqkb1r/ppp2ppp/5n2/3p3Q/8/2N5/PPPP1PPP/R1B1KBNR w KQkq -": {
+      "cp": -128
+    },
+    "rnbqkbnr/pp3ppp/4p3/2ppP3/3P2Q1/8/PPP2PPP/RNB1KBNR b KQkq -": {
+      "cp": -98
+    },
+    "r1bqkbnr/pp3ppp/2n1p3/2ppP3/3P2Q1/8/PPP2PPP/RNB1KBNR w KQkq -": {
+      "cp": -115
     }
   }
 }

@@ -1,6 +1,7 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Side } from '../openings'
 import { bandLine, lineMoves, playUci, replayUcis } from './format'
+import { mistakesOf } from './types'
 import type { BandTree, Evaluation, OpeningTree, ShowableMove, TreeNode } from './types'
 
 /** The first 4 FEN fields (placement, side, castling, en passant): the position without its clocks. */
@@ -65,10 +66,50 @@ function* allLines(tree: OpeningTree) {
   }
 }
 
+/**
+ * The mistakes' lines (gamification "Deviation drills"): for each band and node with mistakes, the node's line
+ * plus the mistake and its punish. The Explore row and Punish mode show these positions and moves.
+ */
+function* mistakeLines(tree: OpeningTree) {
+  for (const band of tree.bands) {
+    for (const id of Object.keys(band.nodes)) {
+      const node = band.nodes[id]
+      const mistakes = mistakesOf(node)
+      if (mistakes.length === 0) continue
+      const line = lineMoves(tree, band, id)
+      for (const m of mistakes) {
+        const chess = new Chess(node.fen)
+        const mistake = playUci(chess, m.uci)
+        const afterMistake = chess.fen()
+        const punish = playUci(chess, m.punish.uci)
+        yield [
+          ...line,
+          { san: mistake.san, uci: m.uci, fen: afterMistake },
+          { san: punish.san, uci: m.punish.uci, fen: chess.fen() },
+        ]
+      }
+    }
+  }
+}
+
+/** The key of a mistake's punishing move: played from the position after the mistake. */
+export function punishKey(node: TreeNode, mistake: { uci: string; punish: { uci: string } }): string {
+  const chess = new Chess(node.fen)
+  playUci(chess, mistake.uci)
+  return moveKey(chess.fen(), mistake.punish.uci)
+}
+
+/** The keys of your punishing moves in one level's tree (progress's punish index), deduped, in node order. */
+export function punishKeys(band: BandTree): string[] {
+  const keys = new Set<string>()
+  for (const node of Object.values(band.nodes)) for (const m of mistakesOf(node)) keys.add(punishKey(node, m))
+  return [...keys]
+}
+
 /** Every FEN the app can display: the initial position, then each line's fens; deduped by positionKey, first kept. */
 export function showablePositions(tree: OpeningTree): string[] {
   const byKey = new Map<string, string>([[positionKey(DEFAULT_POSITION), DEFAULT_POSITION]])
-  for (const line of allLines(tree)) {
+  for (const line of [...allLines(tree), ...mistakeLines(tree)]) {
     for (const { fen } of line) {
       const key = positionKey(fen)
       if (!byKey.has(key)) byKey.set(key, fen)
@@ -82,8 +123,21 @@ export function showablePositions(tree: OpeningTree): string[] {
  * deduped by moveKey, first kept.
  */
 export function showableMoves(tree: OpeningTree): ShowableMove[] {
+  return movesOf(tree, allLines(tree))
+}
+
+/**
+ * The mistakes' moves (each mistake, then its punish), deduped by key and without the tree's own moves: the
+ * notes these can carry are optional (`notes-todo` lists them apart), the evals are not (`showablePositions`).
+ */
+export function mistakeMoves(tree: OpeningTree): ShowableMove[] {
+  const own = new Set(showableMoves(tree).map((m) => m.key))
+  return movesOf(tree, mistakeLines(tree)).filter((m) => !own.has(m.key))
+}
+
+function movesOf(tree: OpeningTree, lines: Iterable<{ san: string; uci: string; fen: string }[]>): ShowableMove[] {
   const byKey = new Map<string, ShowableMove>()
-  for (const line of allLines(tree)) {
+  for (const line of lines) {
     line.forEach(({ san, uci, fen }, i) => {
       const fenBefore = i === 0 ? DEFAULT_POSITION : line[i - 1].fen
       const key = moveKey(fenBefore, uci)

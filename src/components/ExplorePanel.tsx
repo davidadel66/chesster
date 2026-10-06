@@ -2,7 +2,9 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { defaultArrowOptions } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
 import { prefersReducedMotion } from '../motion'
-import { formatPercent, lineMoves, moveLabel } from '../tree/format'
+import { Chess } from 'chess.js'
+import { formatPercent, lineMoves, moveLabel, playUci } from '../tree/format'
+import { mistakesOf } from '../tree/types'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
 import { isMainLine, lineView, nodeAtPly, openingNameAt } from './lineView'
 import { MaterialRow } from './MaterialRow'
@@ -16,6 +18,7 @@ import { StudyBoard } from './StudyBoard'
 export const REPLAY_START_DELAY_MS = 500
 export const REPLAY_STEP_MS = 900
 export const BOARD_ANIMATION_MS = 300
+export const PUNISH_STEP_MS = 700 // a peeked mistake, then your punish
 
 /** The replies' arrows: opaque paths (each arrow's colour carries its alpha), a little slimmer than the default. */
 const ARROW_OPTIONS = { ...defaultArrowOptions, opacity: 1, arrowWidthDenominator: 6 }
@@ -52,6 +55,9 @@ export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption,
   const canReplay = start !== null && !reducedMotion
   const [cursor, setCursor] = useState(() => (canReplay ? start : last))
   const [autoplay, setAutoplay] = useState(canReplay)
+  // A mistake being shown from the cursor's position (the Common mistakes row): first the mistake, then your punish.
+  const [peek, setPeek] = useState<{ uci: string; step: 0 | 1 } | null>(null)
+  const [showMistakes, setShowMistakes] = useState(false) // the reply row swapped for the mistakes
 
   /**
    * Every cursor move. One that changes the chip row also drops the hovered chip: it is gone from under the
@@ -60,8 +66,18 @@ export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption,
   const moveCursor = (next: number) => {
     const rowOf = (c: number) => optionsAt(tree, band, nodeId, c).node.id
     if (hoveredOption !== null && rowOf(next) !== rowOf(cursor)) onHoverOption(null)
+    setPeek(null)
+    setShowMistakes(false)
     setCursor(next)
   }
+
+  // The peek's second step: your punish, after a beat (at once under reduced motion).
+  const showPunish = useEffectEvent(() => setPeek((p) => (p === null ? null : { ...p, step: 1 })))
+  useEffect(() => {
+    if (peek === null || peek.step === 1) return
+    const timer = setTimeout(showPunish, reducedMotion ? 0 : PUNISH_STEP_MS)
+    return () => clearTimeout(timer)
+  }, [peek, reducedMotion])
 
   // One step per timer: the first after REPLAY_START_DELAY_MS, later ones every REPLAY_STEP_MS, until `last`.
   const advance = useEffectEvent(() => {
@@ -109,13 +125,36 @@ export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption,
   }
 
   const openingName = node.opening ? node.opening.name : 'Unnamed line'
-  const view = lineView(moves, cursor, evals, notes)
   // The note card names the opening reached at the cursor, and badges the most-played reply.
   const atCursor = nodeAtPly(tree, band, nodeId, cursor)
   // The replies at the cursor: chips under the board, and arrows when the board shows their position.
   const at = optionsAt(tree, band, nodeId, cursor)
   const hovered = at.options.some((o) => o.id === hoveredOption) ? hoveredOption : null
-  const arrows = at.onBoard ? optionArrows(at.options, hovered) : []
+  // The mistakes at the cursor's position, shown only when the board shows that position.
+  const mistakes = at.onBoard ? mistakesOf(at.node) : []
+  const peeked = peek === null ? null : (mistakes.find((m) => m.uci === peek.uci) ?? null)
+  const peekMoves = useMemo(() => {
+    if (peeked === null) return null
+    const chess = new Chess(at.node.fen)
+    const mistake = playUci(chess, peeked.uci)
+    const afterMistake = chess.fen()
+    const punish = playUci(chess, peeked.punish.uci)
+    return [...moves.slice(0, cursor + 1), { san: mistake.san, uci: peeked.uci, fen: afterMistake }, { san: punish.san, uci: peeked.punish.uci, fen: chess.fen() }]
+  }, [peeked, at.node.fen, moves, cursor])
+  const view =
+    peekMoves !== null && peek !== null
+      ? lineView(peekMoves, cursor + 1 + peek.step, evals, notes)
+      : lineView(moves, cursor, evals, notes)
+  const arrows = at.onBoard && peek === null ? optionArrows(at.options, hovered) : []
+  const togglePeek = (uci: string) => {
+    setAutoplay(false)
+    setPeek((p) => (p?.uci === uci ? null : { uci, step: 0 }))
+  }
+  const toggleMistakes = () => {
+    setAutoplay(false)
+    setPeek(null)
+    setShowMistakes((v) => !v)
+  }
   // The board faces your side: the opponent's material row on top, yours at the bottom.
   const you = config.learner
   const opponent = you === 'white' ? 'black' : 'white'
@@ -143,13 +182,19 @@ export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption,
           onHover={onHoverOption}
           onPick={onSelect}
           onPractise={() => onPractise(at.node.id)}
+          mistakes={mistakes}
+          ply={at.node.ply}
+          showMistakes={showMistakes}
+          onToggleMistakes={toggleMistakes}
+          activeUci={peek?.uci ?? null}
+          onPickMistake={togglePeek}
         />
         <MoveNote
           className="note-below"
           label={view.label}
           note={view.note}
-          name={atCursor ? openingNameAt(band, atCursor, config.name) : undefined}
-          mainLine={atCursor !== null && isMainLine(band, atCursor)}
+          name={peek !== null ? (at.node.opening?.name ?? config.name) : atCursor ? openingNameAt(band, atCursor, config.name) : undefined}
+          mainLine={peek === null && atCursor !== null && isMainLine(band, atCursor)}
         />
       </section>
 
