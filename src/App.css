@@ -61,17 +61,17 @@
 
   /* Sizes */
   --header-h: 64px;
-  --tree-w: 380px;
+  --tree-w: 380px; /* the tree column's minimum: in Explore it takes all the width the board column doesn't need */
   --side-w: 260px;
   --eval-w: 24px; /* wide enough for a 10px "+0.3" label (the design's 14px clips it) */
   --board-gap: 12px;
-  --note-w: 648px;
+  --study-pad-x: 16px; /* the Explore board column hugs the board: just this much on each side */
   --note-min-h: 104px;
   /* 620px at 1440×900; smaller windows shrink it so the note still fits under it. */
   --board-size: min(
     620px,
     calc(100vh - var(--header-h) - 28px - 14px - var(--note-min-h) - 16px),
-    calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 48px)
+    calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 2 * var(--study-pad-x))
   );
   /* Practice: 680px at 1440×900, between its two label rows (20px + 12px gap each). */
   --practice-board-size: min(
@@ -343,7 +343,7 @@ button:disabled {
 }
 
 .app-body--explore {
-  grid-template-columns: var(--tree-w) minmax(0, 1fr) var(--side-w);
+  grid-template-columns: minmax(var(--tree-w), 1fr) auto var(--side-w);
 }
 
 .app-body--practice {
@@ -359,7 +359,7 @@ button:disabled {
   gap: 14px;
   box-sizing: border-box;
   min-width: 0;
-  padding: 28px 24px 16px;
+  padding: 28px var(--study-pad-x) 16px;
   overflow-y: auto;
   background: var(--bg);
 }
@@ -380,7 +380,7 @@ button:disabled {
 .note-below {
   flex-shrink: 0;
   box-sizing: border-box;
-  width: min(var(--note-w), 100%);
+  width: calc(var(--eval-w) + var(--board-gap) + var(--board-size)); /* as wide as the eval bar + board */
   min-height: var(--note-min-h);
 }
 

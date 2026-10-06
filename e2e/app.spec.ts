@@ -460,7 +460,7 @@ async function expectEvalBar(page: Page, ev: Evaluation): Promise<void> {
   await expect(evalBar(page)).toHaveAttribute('aria-valuenow', String(Math.round(whiteShare(ev) * 100)));
 }
 
-test('board-first layout: 620 board right of the tree sidebar, eval bar flush left of it, moves panel to its right, 648 note below', async ({ page }) => {
+test('board-first layout: 620 board right of the tree sidebar, eval bar flush left of it, moves panel to its right, the note below as wide as the eval bar + board', async ({ page }) => {
   await page.goto('/#/italian');
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
 
@@ -488,16 +488,13 @@ test('board-first layout: 620 board right of the tree sidebar, eval bar flush le
   const panel = await boxOf(page, '.moves-panel');
   expect(panel.x, 'moves-panel left vs board right edge').toBeGreaterThanOrEqual(board.x + board.width - 0.5);
 
-  // Why-note under the board: 648 wide (design-v2 §4.2), centred under the board — within the eval bar's
-  // offset, since §4.2 centres the board row (bar + board) rather than the board alone.
+  // Why-note under the board row: exactly as wide as the eval bar + gap + board (the column hugs the board),
+  // its edges flush with the bar's left edge and the board's right edge.
   const note = await boxOf(page, '.note-below');
   expect(note.y, '.note-below top vs board bottom').toBeGreaterThanOrEqual(board.y + board.height - 0.5);
-  expect(Math.abs(note.width - 648), `.note-below width ${note.width}, want 648 ±2`).toBeLessThanOrEqual(2);
-  const noteMid = note.x + note.width / 2;
-  const boardMid = board.x + board.width / 2;
-  expect(Math.abs(noteMid - boardMid), `.note-below centre ${noteMid} vs board centre ${boardMid}`).toBeLessThanOrEqual(
-    bar.width / 2 + 12,
-  );
+  const rowWidth = board.x + board.width - bar.x;
+  expect(Math.abs(note.width - rowWidth), `.note-below width ${note.width}, want ${rowWidth} ±2`).toBeLessThanOrEqual(2);
+  expect(Math.abs(note.x - bar.x), `.note-below left ${note.x} vs eval-bar left ${bar.x}`).toBeLessThanOrEqual(1);
 });
 
 test('explore eval and note: bar and why-note follow the cursor; step-start/step-end and Home/End jump', async ({ page }) => {
@@ -1358,7 +1355,7 @@ test('main-line badge: on the root\'s first child line, not on its second child,
   await expect(badge).toHaveCount(0);
 });
 
-test('3-column page grid at 1440×900: tree panel 380 left, study centre with the 620 board, moves panel 260 right (outside section.study), all under the 64px header', async ({ page }) => {
+test('3-column page grid at 1440×900: the study centre hugs the 620 board (16px each side), the tree panel takes the rest on the left (≥ 380), moves panel 260 right (outside section.study), all under the 64px header', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('/#/italian');
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
@@ -1376,12 +1373,13 @@ test('3-column page grid at 1440×900: tree panel 380 left, study centre with th
     softly(Math.abs(actual - want), `${what}: ${actual}, want ${want} ±${tol}`).toBeLessThanOrEqual(tol);
   };
 
-  // Columns: 380px | minmax(0,1fr) | 260px across the 1440px viewport.
+  // Columns: minmax(380px, 1fr) | auto (eval 24 + gap 12 + board 620 + 2 × 16 padding = 688) | 260px.
+  const STUDY_W = 24 + 12 + 620 + 2 * 16;
   near(tree.x, 0, 1, '.tree-panel left');
-  near(tree.width, 380, 2, '.tree-panel width');
+  near(tree.width, 1440 - STUDY_W - 260, 2, '.tree-panel width (the rest of the row)');
   near(panel.width, 260, 2, '.moves-panel width');
   near(panel.x + panel.width, 1440, 1, '.moves-panel right');
-  near(study.width, 1440 - 380 - 260, 2, 'section.study width');
+  near(study.width, STUDY_W, 2, 'section.study width (hugs the board)');
   softly(study.x, 'section.study starts right of .tree-panel').toBeGreaterThanOrEqual(tree.x + tree.width - 0.5);
   softly(study.x + study.width, 'section.study ends left of .moves-panel').toBeLessThanOrEqual(panel.x + 0.5);
 
