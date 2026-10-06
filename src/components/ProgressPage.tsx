@@ -1,20 +1,27 @@
 import { useState } from 'react'
 import { BANDS, OPENINGS } from '../openings'
-import { dueCount, isStarted, mastery, stateCounts } from '../progress/progress'
-import type { Progress } from '../progress/progress'
+import { GOALS, dueCount, isStarted, mastery, stateCounts, streak, todayTally } from '../progress/progress'
+import type { Goal, Progress } from '../progress/progress'
 
 interface ProgressPageProps {
   progress: Progress
   /** False when progress can't be saved in this browser (it lives in memory until the tab closes). */
   persisted: boolean
+  /** The goal picker: a new daily goal, saved in the record. */
+  onGoalChange: (goal: Goal) => void
 }
 
-/** `#/progress`: each opening and level you've practised, with its side, mastery and due count. */
-export function ProgressPage({ progress, persisted }: ProgressPageProps) {
+/**
+ * `#/progress`: today (your reviews against your daily goal, the goal picker and your streak), then each
+ * opening and level you've practised, with its side, mastery and due count.
+ */
+export function ProgressPage({ progress, persisted, onGoalChange }: ProgressPageProps) {
   const [now] = useState(Date.now) // fixed per visit: the page remounts on every route change
   const levels = OPENINGS.flatMap((opening) =>
     BANDS.filter((band) => isStarted(progress, opening.id, band.id)).map((band) => ({ opening, band })),
   )
+  const { reviews, goal, met } = todayTally(progress, now)
+  const streakDays = streak(progress, now)
 
   return (
     <div className="simple-page" data-testid="progress-page">
@@ -34,6 +41,40 @@ export function ProgressPage({ progress, persisted }: ProgressPageProps) {
             you close this tab.
           </p>
         )}
+        <section className="progress-today" data-testid="progress-today" data-met={met} aria-label="Today">
+          <div className="progress-today-head">
+            <p className="progress-tally" data-testid="progress-tally">
+              <span className="progress-tally-count">
+                {reviews} of {goal}
+              </span>{' '}
+              reviews today{met && ' · goal met'}
+            </p>
+            <span className="progress-streak" data-testid="progress-streak" data-streak={streakDays}>
+              {streakDays >= 1 ? `${streakDays}-day streak` : 'No streak yet'}
+            </span>
+          </div>
+          <div className="progress-goal-bar" aria-hidden="true">
+            <span style={{ width: `${Math.min(100, (100 * reviews) / goal)}%` }} />
+          </div>
+          <div className="progress-goal">
+            <span id="progress-goal-label">Daily goal</span>
+            <div className="button-group" role="group" aria-labelledby="progress-goal-label">
+              {GOALS.map((g) => (
+                <button
+                  key={g}
+                  type="button"
+                  data-testid={`goal-${g}`}
+                  aria-pressed={g === goal}
+                  onClick={() => {
+                    if (g !== goal) onGoalChange(g)
+                  }}
+                >
+                  {g}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
         {levels.length === 0 ? (
           <div className="progress-empty" data-testid="progress-empty">
             <p>Practise any opening to start your streak.</p>

@@ -1,7 +1,8 @@
 /**
- * Progress (CONTEXT.md "Progress"): what the app remembers about your moves. The one place the progress rules
- * live; pure, with no React and no storage, and every time is passed in (ms since the epoch). Your moves are
- * keyed by `moveKey` (position key | UCI); a move absent from the record is New.
+ * Progress (CONTEXT.md "Progress"): what the app remembers about your moves and your daily habit. The one place
+ * the progress rules live; pure, with no React and no storage, and every time is passed in (ms since the
+ * epoch). Your moves are keyed by `moveKey` (position key | UCI); a move absent from the record is New. Days
+ * are local calendar dates (YYYY-MM-DD).
  */
 
 import { BANDS } from '../openings'
@@ -18,15 +19,35 @@ export interface MoveMemory {
   last: number // when it was last reviewed (ms since the epoch)
 }
 
+/** CONTEXT.md "Daily goal": the reviews you aim to do each day. */
+export const GOALS = [10, 20, 30, 50] as const
+export type Goal = (typeof GOALS)[number]
+export const DEFAULT_GOAL: Goal = 20
+
+/** One day's tally: the reviews done that day, and that day's goal. */
+export interface DayTally {
+  reviews: number
+  goal: Goal
+}
+
 export interface Progress {
   version: 1
   moves: Record<string, MoveMemory> // by moveKey
   /** The membership index: per opening id and level, the keys of your moves in that level's tree. */
   index: Record<string, Partial<Record<BandId, string[]>>>
+  /** Per-day tallies, by local date (YYYY-MM-DD); a day with no review has none. */
+  days: Record<string, DayTally>
+  /** The daily goal: each new day's tally is judged by it. */
+  goal: Goal
+  /** Celebration flags, so each toast shows once. */
+  celebrated: {
+    /** The last local date the goal toast showed. */
+    goalDay: string | null
+  }
 }
 
 export function emptyProgress(): Progress {
-  return { version: 1, moves: {}, index: {} }
+  return { version: 1, moves: {}, index: {}, days: {}, goal: DEFAULT_GOAL, celebrated: { goalDay: null } }
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -45,6 +66,9 @@ function addDays(date: string, days: number): string {
 
 const memoryOf = (p: Progress, key: string): MoveMemory | undefined =>
   Object.hasOwn(p.moves, key) ? p.moves[key] : undefined
+
+const tallyOf = (p: Progress, date: string): DayTally | undefined =>
+  Object.hasOwn(p.days, date) ? p.days[date] : undefined
 
 export function moveState(p: Progress, key: string): MoveState {
   return memoryOf(p, key)?.state ?? 'new'
@@ -84,7 +108,56 @@ export function recordReview(p: Progress, key: string, clean: boolean, now: numb
     const state = inARow >= KNOWN_AT ? 'known' : 'learning'
     memory = { state, clean: inARow, due: addDays(today, gapAfter(inARow)), last: now }
   }
-  return { ...p, moves: { ...p.moves, [key]: memory } }
+  const tally = tallyOf(p, today) ?? { reviews: 0, goal: p.goal }
+  return {
+    ...p,
+    moves: { ...p.moves, [key]: memory },
+    days: { ...p.days, [today]: { ...tally, reviews: tally.reviews + 1 } },
+  }
+}
+
+/**
+ * Changes the daily goal at `now`: today's tally (if any) is judged by the new goal from now on, and so is
+ * every day ahead; past days keep their own goals.
+ */
+export function setGoal(p: Progress, goal: Goal, now: number): Progress {
+  const date = localDate(now)
+  const tally = tallyOf(p, date)
+  return { ...p, goal, days: tally === undefined ? p.days : { ...p.days, [date]: { ...tally, goal } } }
+}
+
+/** Whether the day's tally reached that day's goal. */
+const isMet = (p: Progress, date: string): boolean => {
+  const tally = tallyOf(p, date)
+  return tally !== undefined && tally.reviews >= tally.goal
+}
+
+/**
+ * CONTEXT.md "Streak": the days in a row you met your goal, each judged by its own goal. It ends today once
+ * today is met, otherwise yesterday, so it stays alive until local midnight.
+ */
+export function streak(p: Progress, now: number): number {
+  const date = localDate(now)
+  let day = isMet(p, date) ? date : addDays(date, -1)
+  let days = 0
+  for (; isMet(p, day); day = addDays(day, -1)) days++
+  return days
+}
+
+/**
+ * The goal toast, once a day: the record with today marked as celebrated when today's goal is met and its
+ * toast hasn't shown yet today; otherwise null (nothing to celebrate).
+ */
+export function celebrateGoal(p: Progress, now: number): Progress | null {
+  const date = localDate(now)
+  if (!isMet(p, date) || p.celebrated.goalDay === date) return null
+  return { ...p, celebrated: { ...p.celebrated, goalDay: date } }
+}
+
+/** Today's reviews (by local date) against today's goal, and whether the goal is met. */
+export function todayTally(p: Progress, now: number): { reviews: number; goal: Goal; met: boolean } {
+  const { reviews, goal } = tallyOf(p, localDate(now)) ?? { reviews: 0, goal: p.goal }
+  return { reviews, goal, met: reviews >= goal }
 }
 
 /** Writes (or refreshes) an opening and level's index entry: the keys of your moves in that level's tree. */
@@ -149,9 +222,26 @@ const isLevels = (x: unknown): boolean =>
     ([level, keys]) => LEVELS.includes(level) && Array.isArray(keys) && keys.every((k) => typeof k === 'string'),
   )
 
+const isGoal = (x: unknown): x is Goal => (GOALS as readonly unknown[]).includes(x)
+
+const isDays = (x: unknown): boolean =>
+  isObject(x) &&
+  Object.entries(x).every(
+    ([date, tally]) =>
+      DATE.test(date) &&
+      isObject(tally) &&
+      Number.isInteger(tally.reviews) &&
+      (tally.reviews as number) >= 0 &&
+      isGoal(tally.goal),
+  )
+
+const isCelebrated = (x: unknown): x is { goalDay?: string | null } =>
+  isObject(x) && (x.goalDay === undefined || x.goalDay === null || (typeof x.goalDay === 'string' && DATE.test(x.goalDay)))
+
 /**
  * The stored record (`null`: nothing stored yet). Anything unreadable, damaged or of an unknown version is
- * ignored, so the app starts fresh (and overwrites it on the next save).
+ * ignored, so the app starts fresh (and overwrites it on the next save). Parts added after a record was saved
+ * (the tallies, the goal and the celebration flags came after the moves and the index) take their defaults.
  */
 export function parseProgress(text: string | null): Progress {
   if (text === null) return emptyProgress()
@@ -162,8 +252,17 @@ export function parseProgress(text: string | null): Progress {
     return emptyProgress()
   }
   if (!isObject(x) || x.version !== 1) return emptyProgress()
-  const { moves, index } = x
-  if (!isObject(moves) || !Object.values(moves).every(isMemory)) return emptyProgress()
-  if (!isObject(index) || !Object.values(index).every(isLevels)) return emptyProgress()
-  return { version: 1, moves: moves as Progress['moves'], index: index as Progress['index'] }
+  const fresh = emptyProgress()
+  const { moves, index, days = fresh.days, goal = fresh.goal, celebrated = fresh.celebrated } = x
+  if (!isObject(moves) || !Object.values(moves).every(isMemory)) return fresh
+  if (!isObject(index) || !Object.values(index).every(isLevels)) return fresh
+  if (!isDays(days) || !isGoal(goal) || !isCelebrated(celebrated)) return fresh
+  return {
+    version: 1,
+    moves: moves as Progress['moves'],
+    index: index as Progress['index'],
+    days: days as Progress['days'],
+    goal,
+    celebrated: { goalDay: celebrated.goalDay ?? null },
+  }
 }

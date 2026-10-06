@@ -1443,6 +1443,130 @@ button:disabled {
   font-weight: 600;
 }
 
+/* Today: your reviews against your daily goal, your streak and the goal picker. */
+.progress-today {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 24px;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.progress-today-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.simple-page-body .progress-tally {
+  margin: 0;
+  font-size: 14px;
+}
+
+.progress-tally-count {
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 30px;
+  font-weight: 400;
+  font-synthesis-weight: none;
+  line-height: 1;
+}
+
+.progress-streak {
+  color: var(--success);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.progress-streak[data-streak='0'] {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.progress-goal-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+
+.progress-goal-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+
+.progress-today[data-met='true'] .progress-goal-bar span {
+  background: var(--success);
+}
+
+.progress-goal {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* ---- Streak chip (study and gallery headers): "N-day streak" from 1 day ---- */
+
+.streak-chip {
+  padding: 3px 8px;
+  border: 1px solid var(--success-border);
+  border-radius: 6px;
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* ---- Toast: a quiet message at the bottom centre; it never takes a click ---- */
+
+.toast-region {
+  position: fixed;
+  right: 0;
+  bottom: 24px;
+  left: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.toast {
+  padding: 9px 16px;
+  border: 1px solid var(--success-border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-chip);
+  color: var(--success);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .toast {
+    animation: toast-in 220ms var(--ease-out) both;
+  }
+}
+
 /* ---- Landing (design-v2 §4.5, inventory §2) ---- */
 
 .landing {

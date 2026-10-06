@@ -3880,3 +3880,194 @@ test('progress New allowance: a fresh seeded session stops at its 10 New moves w
   expect(after, 'the new line introduced New moves').toBeGreaterThan(introduced);
   await expectProgressCounters(page, 0, after, 20);
 });
+
+// ---------------------------------------------------------------------------------------------
+// Progress, ticket 03 (.scratch/progress, spec "Days and streak", "Surfaces"): every review counts toward a
+// daily goal (default 20; 10/20/30/50 on #/progress); met days in a row are your streak, alive until local
+// midnight; the study and gallery headers show a Progress link and, from 1 day, an "N-day streak" chip; the
+// landing nav shows a Progress link; "Daily goal reached · N-day streak" toasts once a day.
+// ---------------------------------------------------------------------------------------------
+
+const DAY_MS = 24 * 3600_000;
+const TOAST_MS = 4_000; // the toast dismisses itself after about 4 s
+const toast = (page: Page) => page.getByTestId('toast');
+const studyHeader = (page: Page) => page.locator('.app-header');
+const progressTally = (page: Page) => page.getByTestId('progress-tally');
+const progressStreak = (page: Page) => page.getByTestId('progress-streak');
+const goalButton = (page: Page, goal: number) => page.getByTestId(`goal-${goal}`);
+
+/** A stored progress record (spec "Record"): no move remembered, only per-day tallies and the goal. */
+const habitRecord = (days: Record<string, { reviews: number; goal: number }>, goal = 20) =>
+  JSON.stringify({ version: 1, moves: {}, index: {}, days, goal });
+
+/** Stores `record` as the progress record, then leaves the app, so the next `goto` is a full load that reads it. */
+async function storeProgress(page: Page, record: string): Promise<void> {
+  await page.goto('/#/progress');
+  await page.evaluate((text) => {
+    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', text);
+  }, record);
+  await page.goto('about:blank');
+}
+
+/** A full load of `hash` (the app reads progress afresh), wherever the page is. */
+async function reloadAt(page: Page, hash: string): Promise<void> {
+  await goHash(page, hash);
+  await page.reload();
+}
+
+/** From the first paint of every load, records the text of each toast that appears (read with `toastsSeen`). */
+async function recordToasts(page: Page): Promise<void> {
+  await page.addInitScript(() => {
+    type Added = { matches?: (selector: string) => boolean; textContent: string | null };
+    const g = globalThis as unknown as {
+      __toasts: string[];
+      document: unknown;
+      MutationObserver: new (cb: (records: { addedNodes: Iterable<Added> }[]) => void) => {
+        observe(target: unknown, options: { childList: boolean; subtree: boolean }): void;
+      };
+    };
+    g.__toasts = [];
+    new g.MutationObserver((records) => {
+      for (const r of records) for (const n of r.addedNodes) if (n.matches?.('[data-testid="toast"]')) g.__toasts.push(n.textContent ?? '');
+    }).observe(g.document, { childList: true, subtree: true });
+  });
+}
+const toastsSeen = (page: Page): Promise<string[]> => page.evaluate(() => (globalThis as unknown as { __toasts: string[] }).__toasts);
+
+test('progress daily goal: a seeded tally one line short of 20, the seed-42 line meets the goal on its last move of yours — "Daily goal reached · 1-day streak" toasts politely, once (not on the next line, nor after a reload), and the study header shows a 1-day streak chip, still there the next day', async ({ page }) => {
+  test.setTimeout(120_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  const n = L.steps.length;
+  const day0 = new Date(2026, 9, 5, 10, 0).getTime();
+  await page.clock.install({ time: day0 });
+  await recordToasts(page);
+  await storeProgress(page, habitRecord({ '2026-10-05': { reviews: 20 - n, goal: 20 } }));
+
+  await page.goto('/?seed=42#/italian');
+  const progressLink = studyHeader(page).getByTestId('nav-progress');
+  await expect(progressLink).toHaveText('Progress');
+  await expect(progressLink).toHaveAttribute('href', '#/progress');
+  await expect(studyHeader(page).getByTestId('streak-chip'), 'no streak yet').toHaveCount(0);
+
+  // Every move of yours but the last: 19 of 20, no toast.
+  await enterPractice(page);
+  for (let k = 0; k < n - 1; k++) {
+    await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L.steps[k].before), OPPONENT_WAIT);
+    await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+    await clickMove(page, L.steps[k].uci);
+  }
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L.steps[n - 1].before), OPPONENT_WAIT);
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+  expect(await toastsSeen(page), '19 of 20: no toast yet').toEqual([]);
+  await expect(studyHeader(page).getByTestId('streak-chip')).toHaveCount(0);
+
+  // The last one meets the goal. The clock is paused so the toast's own timer can't dismiss it mid-check.
+  await page.clock.pauseAt(new Date(2026, 9, 5, 11, 0).getTime());
+  await playLine(page, L, { from: n - 1, clocked: true });
+  await expect(toast(page)).toHaveText('Daily goal reached · 1-day streak');
+  await expect(page.getByTestId('toast-region')).toHaveAttribute('role', 'status');
+  await expect(page.getByTestId('toast-region')).toHaveAttribute('aria-live', 'polite');
+  await expect(studyHeader(page).getByTestId('streak-chip')).toHaveText('1-day streak');
+  await expect(toast(page), 'it rises in (no reduced-motion preference)').toHaveCSS('animation-name', 'toast-in');
+  await page.waitForTimeout(COMMIT_MS); // past the 220ms entrance, which runs on real time
+  await page.screenshot({ path: 'test-results/progress-goal-toast.png' });
+  const sinceToast = L.endsOnLearner ? 0 : OPPONENT_MS + 50; // playLine ran the clock through the last reply
+  await page.clock.runFor(TOAST_MS - 200 - sinceToast);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(toast(page), 'still up just before 4 s').toBeVisible();
+  await page.clock.runFor(400);
+  await expect(toast(page), 'gone after about 4 s').toHaveCount(0);
+  await page.clock.resume();
+
+  // Line 2 (more reviews the same day): no second toast.
+  expect(await nextLineOrStop(page, 2), 'Line 2 follows').toBe(true);
+  await playCurrentLine(page, TREE, band);
+  expect(await toastsSeen(page), 'the toast showed once').toEqual(['Daily goal reached · 1-day streak']);
+
+  // After a reload the same day, still celebrated: another line, no toast; the chip stays.
+  await page.reload();
+  await expect(studyHeader(page).getByTestId('streak-chip')).toHaveText('1-day streak');
+  await enterPractice(page);
+  await playCurrentLine(page, TREE, band);
+  expect(await toastsSeen(page), 'no toast after the reload').toEqual([]);
+
+  // The next day, before practising: the streak is alive until midnight.
+  await page.clock.setSystemTime(day0 + DAY_MS);
+  await page.reload();
+  await expect(studyHeader(page).getByTestId('streak-chip')).toHaveText('1-day streak');
+  expect(await toastsSeen(page)).toEqual([]);
+});
+
+test('progress streak: met on the two days before, today unpractised, the study and gallery headers and #/progress show a 2-day streak; after a whole day skipped it is gone; the landing nav links to #/progress', async ({ page }) => {
+  test.setTimeout(60_000);
+  const day0 = new Date(2026, 9, 5, 10, 0).getTime(); // 5 Oct; met on 3 and 4 Oct
+  await page.clock.install({ time: day0 });
+  await storeProgress(page, habitRecord({ '2026-10-03': { reviews: 20, goal: 20 }, '2026-10-04': { reviews: 26, goal: 20 } }));
+
+  await page.goto('/#/italian');
+  await expect(studyHeader(page).getByTestId('streak-chip'), 'alive until midnight').toHaveText('2-day streak');
+  await goHash(page, '#/openings');
+  const galleryHeader = page.locator('.app-header--gallery');
+  await expect(galleryHeader.getByTestId('streak-chip')).toHaveText('2-day streak');
+  await expect(galleryHeader.getByTestId('nav-progress')).toHaveText('Progress');
+  await galleryHeader.getByTestId('nav-progress').click();
+  await expect.poll(() => hashOf(page)).toBe('#/progress');
+  await expect(progressTally(page)).toHaveText('0 of 20 reviews today');
+  await expect(progressStreak(page)).toHaveText('2-day streak');
+
+  // 6 Oct: 5 Oct was skipped, so the streak is gone everywhere.
+  await page.clock.setSystemTime(day0 + DAY_MS);
+  await reloadAt(page, '#/italian');
+  await expect(studyHeader(page).getByTestId('nav-progress')).toBeVisible();
+  await expect(studyHeader(page).getByTestId('streak-chip')).toHaveCount(0);
+  await goHash(page, '#/openings');
+  await expect(galleryHeader.getByTestId('nav-progress')).toBeVisible();
+  await expect(galleryHeader.getByTestId('streak-chip')).toHaveCount(0);
+  await goHash(page, '#/progress');
+  await expect(progressStreak(page)).toHaveText('No streak yet');
+
+  // The landing nav: Openings, Progress, Start learning.
+  await goHash(page, '#/');
+  const nav = page.getByTestId('landing-nav');
+  await expect(nav.getByTestId('nav-progress')).toHaveText('Progress');
+  await nav.getByTestId('nav-progress').click();
+  await expect.poll(() => hashOf(page)).toBe('#/progress');
+  await expect(page.getByTestId('progress-page')).toBeVisible();
+});
+
+test('progress goal picker: 12 reviews today against the default 20; picking 10 meets it (the goal toast, static under reduced motion; a 1-day streak) and survives a reload; picking 30 raises today\'s target and tomorrow\'s', async ({ page }) => {
+  test.setTimeout(60_000);
+  const day0 = new Date(2026, 9, 5, 10, 0).getTime();
+  await page.clock.install({ time: day0 });
+  await recordToasts(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await storeProgress(page, habitRecord({ '2026-10-05': { reviews: 12, goal: 20 } }));
+
+  await page.goto('/#/progress');
+  await expect(progressTally(page)).toHaveText('12 of 20 reviews today');
+  await expect(progressStreak(page)).toHaveText('No streak yet');
+  for (const g of [10, 20, 30, 50]) await expect(goalButton(page, g), `goal ${g}`).toHaveAttribute('aria-pressed', String(g === 20));
+
+  await goalButton(page, 10).click();
+  await expect(goalButton(page, 10)).toHaveAttribute('aria-pressed', 'true');
+  await expect(goalButton(page, 20)).toHaveAttribute('aria-pressed', 'false');
+  await expect(progressTally(page)).toHaveText('12 of 10 reviews today · goal met');
+  await expect(progressStreak(page)).toHaveText('1-day streak');
+  await expect(toast(page)).toHaveText('Daily goal reached · 1-day streak');
+  await expect(toast(page), 'static under reduced motion').toHaveCSS('animation-name', 'none');
+
+  await page.reload();
+  await expect(goalButton(page, 10), 'saved in the record').toHaveAttribute('aria-pressed', 'true');
+  await expect(progressTally(page)).toHaveText('12 of 10 reviews today · goal met');
+
+  await goalButton(page, 30).click();
+  await expect(progressTally(page)).toHaveText('12 of 30 reviews today');
+  await expect(progressStreak(page)).toHaveText('No streak yet');
+  expect(await toastsSeen(page), 'no toast after the reload').toEqual([]);
+
+  await page.clock.setSystemTime(day0 + DAY_MS);
+  await page.reload();
+  await expect(progressTally(page), 'the next day keeps the goal').toHaveText('0 of 30 reviews today');
+  await expect(goalButton(page, 30)).toHaveAttribute('aria-pressed', 'true');
+});

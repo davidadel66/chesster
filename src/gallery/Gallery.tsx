@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BandSwitcher } from '../components/BandSwitcher'
+import { StreakChip } from '../components/StreakChip'
 import stats from '../data/openings.stats.json'
 import { BANDS, DEFAULT_BAND } from '../openings'
 import type { BandId, OpeningConfig, Side } from '../openings'
@@ -27,21 +28,23 @@ const clampIndex = (i: number, count: number) => Math.max(0, Math.min(count - 1,
 
 /**
  * `#/openings` (White) and `#/openings/black`: the level lives here and survives a side switch; the side's
- * screens are keyed by side, so switching goes back to its first opening.
+ * screens are keyed by side, so switching goes back to its first opening. `streak`: your streak, for the
+ * header chip.
  */
-export default function Gallery({ side }: { side: Side }) {
+export default function Gallery({ side, streak }: { side: Side; streak: number }) {
   const [band, setBand] = useState<BandId>(DEFAULT_BAND)
-  return <GalleryScreens key={side} side={side} band={band} onBandChange={setBand} />
+  return <GalleryScreens key={side} side={side} band={band} onBandChange={setBand} streak={streak} />
 }
 
 interface GalleryScreensProps {
   side: Side
   band: BandId
   onBandChange: (band: BandId) => void
+  streak: number
 }
 
 /** One opening per screen; ← / →, the arrows or a scroll step through them (no wrap). */
-function GalleryScreens({ side, band, onBandChange }: GalleryScreensProps) {
+function GalleryScreens({ side, band, onBandChange, streak }: GalleryScreensProps) {
   const [index, setIndex] = useState(0)
   const mainRef = useRef<HTMLElement>(null)
   const list = LISTS[side]
@@ -103,9 +106,13 @@ function GalleryScreens({ side, band, onBandChange }: GalleryScreensProps) {
               </button>
             ))}
           </div>
+          <a href="#/progress" className="nav-link" data-testid="nav-progress">
+            Progress
+          </a>
         </div>
         <BandSwitcher bands={BAND_OPTIONS} active={band} onChange={onBandChange} />
         <div className="header-end">
+          <StreakChip streak={streak} />
           <div className="g-dots" role="group" aria-label="Openings">
             {list.map((o, i) => (
               <button

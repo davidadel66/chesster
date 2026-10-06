@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  celebrateGoal,
   dueCount,
   emptyProgress,
   isDue,
@@ -9,8 +10,11 @@ import {
   parseProgress,
   recordReview,
   serializeProgress,
+  setGoal,
   setLevelIndex,
   stateCounts,
+  streak,
+  todayTally,
 } from './progress';
 import type { Progress } from './progress';
 
@@ -283,5 +287,214 @@ describe('a stored record', () => {
     const record = JSON.parse(serializeProgress(filled()));
     damage(record);
     expectFresh(parseProgress(JSON.stringify(record)));
+  });
+});
+
+// Ticket 03: per-day tallies by local date, the daily goal, the streak and the goal toast's celebration flag.
+
+/** `n` reviews of one move at `time` (the tally counts reviews, whichever moves they are). */
+const reviews = (p: Progress, n: number, time: number, clean = true): Progress => {
+  for (let i = 0; i < n; i++) p = recordReview(p, E4, clean, time);
+  return p;
+};
+
+describe('today\'s tally (CONTEXT.md "Daily goal")', () => {
+  it('every review, clean or a slip, counts toward it, against the default goal of 20', () => {
+    let p = emptyProgress();
+    expect(todayTally(p, day(0))).toEqual({ reviews: 0, goal: 20, met: false });
+    p = recordReview(p, E4, true, day(0, 9));
+    p = recordReview(p, E4, false, day(0, 10)); // a slip
+    p = recordReview(p, E4, true, day(0, 11)); // an early review: no schedule change, still a review
+    expect(todayTally(p, day(0, 12))).toEqual({ reviews: 3, goal: 20, met: false });
+  });
+
+  it('meets the goal when it reaches it: 19 of 20 is not met, 20 is', () => {
+    let p = reviews(emptyProgress(), 19, day(0));
+    expect(todayTally(p, day(0)).met).toBe(false);
+    p = reviews(p, 1, day(0), false); // a slip counts too
+    expect(todayTally(p, day(0))).toEqual({ reviews: 20, goal: 20, met: true });
+    p = reviews(p, 1, day(0));
+    expect(todayTally(p, day(0))).toEqual({ reviews: 21, goal: 20, met: true });
+  });
+
+  it('belongs to the local calendar date: a review at 23:59 counts on day 0, one at 00:00 on day 1', () => {
+    let p = reviews(emptyProgress(), 5, day(0, 23, 59));
+    p = reviews(p, 2, day(1, 0, 0));
+    expect(todayTally(p, day(0, 23, 59)).reviews).toBe(5);
+    expect(todayTally(p, day(1, 0, 0)).reviews).toBe(2);
+    expect(todayTally(p, day(2, 0, 0)).reviews, 'a new day starts at 0').toBe(0);
+  });
+});
+
+describe('the streak (CONTEXT.md "Streak")', () => {
+  /** The goal (20) met on each of `days`, at noon. */
+  const metOn = (days: number[], p = emptyProgress()): Progress =>
+    days.reduce((acc, d) => reviews(acc, 20, day(d)), p);
+
+  it('is 0 before you have ever met your goal', () => {
+    expect(streak(emptyProgress(), day(0))).toBe(0);
+    expect(streak(reviews(emptyProgress(), 19, day(0)), day(0))).toBe(0);
+  });
+
+  it('counts the days in a row you met your goal, ending today once today is met', () => {
+    const p = metOn([0, 1, 2]);
+    expect(streak(p, day(2))).toBe(3);
+  });
+
+  it('stays alive until midnight: the next day, before you practise, it still ends yesterday', () => {
+    const p = metOn([0, 1, 2]);
+    expect(streak(p, day(3, 0, 0)), 'day 3 at 00:00').toBe(3);
+    expect(streak(p, day(3, 23, 59)), 'day 3 at 23:59').toBe(3);
+    expect(streak(reviews(p, 19, day(3)), day(3)), 'day 3 practised, goal not met yet').toBe(3);
+    expect(streak(metOn([3], p), day(3)), 'day 3 met').toBe(4);
+  });
+
+  it('resets when a whole day is skipped', () => {
+    const p = metOn([0, 1, 2]);
+    expect(streak(p, day(4, 0, 0))).toBe(0);
+    expect(streak(metOn([4], p), day(4)), 'a new streak starts on day 4').toBe(1);
+  });
+
+  it('breaks on a day you practised without meeting the goal', () => {
+    let p = metOn([0, 1]);
+    p = reviews(p, 19, day(2));
+    expect(streak(p, day(3)), 'day 3: day 2 was not met').toBe(0);
+    p = metOn([3], p);
+    expect(streak(p, day(3))).toBe(1);
+  });
+
+  it('follows the local calendar: met at 23:59 on day 0 and at 00:00 on day 1 is a 2-day streak', () => {
+    const p = reviews(reviews(emptyProgress(), 20, day(0, 23, 59)), 20, day(1, 0, 0));
+    expect(streak(p, day(1, 0, 0))).toBe(2);
+  });
+});
+
+describe('changing the daily goal', () => {
+  it('to 10, 30 or 50 sets the target for today', () => {
+    for (const goal of [10, 30, 50] as const) {
+      const p = setGoal(reviews(emptyProgress(), 12, day(0)), goal, day(0));
+      expect(todayTally(p, day(0)), `goal ${goal}`).toEqual({ reviews: 12, goal, met: 12 >= goal });
+    }
+  });
+
+  it('also sets the goal for the days ahead, before any review', () => {
+    const p = setGoal(emptyProgress(), 10, day(0));
+    expect(todayTally(p, day(0))).toEqual({ reviews: 0, goal: 10, met: false });
+    expect(todayTally(p, day(5)).goal).toBe(10);
+    expect(todayTally(reviews(p, 10, day(5)), day(5)).met).toBe(true);
+  });
+
+  it('re-judges today only: lowering it can meet today, raising it can unmeet today', () => {
+    let p = reviews(emptyProgress(), 15, day(0));
+    expect(streak(p, day(0))).toBe(0);
+    p = setGoal(p, 10, day(0));
+    expect(todayTally(p, day(0)).met).toBe(true);
+    expect(streak(p, day(0))).toBe(1);
+    p = setGoal(p, 30, day(0));
+    expect(todayTally(p, day(0)).met).toBe(false);
+    expect(streak(p, day(0))).toBe(0);
+  });
+
+  it('mid-streak, each day is judged by its own goal', () => {
+    let p = reviews(emptyProgress(), 20, day(0)); // 20 of 20: met
+    p = setGoal(p, 10, day(1));
+    p = reviews(p, 10, day(1)); // 10 of 10: met
+    p = setGoal(p, 50, day(2));
+    p = reviews(p, 30, day(2)); // 30 of 50: not met yet
+    expect(todayTally(p, day(2))).toEqual({ reviews: 30, goal: 50, met: false });
+    expect(streak(p, day(2)), 'days 0 and 1, each met by its own goal').toBe(2);
+    p = reviews(p, 20, day(2));
+    expect(streak(p, day(2))).toBe(3);
+    // Raising the goal later never re-judges a past day: day 1's 10 reviews still met its goal of 10.
+    expect(streak(setGoal(p, 50, day(3)), day(3))).toBe(3);
+  });
+});
+
+describe('the goal celebration (the toast shows once a day)', () => {
+  it('is due only once today\'s goal is met', () => {
+    const p = reviews(emptyProgress(), 19, day(0));
+    expect(celebrateGoal(p, day(0))).toBeNull();
+    expect(celebrateGoal(reviews(p, 1, day(0)), day(0))).not.toBeNull();
+  });
+
+  it('once celebrated, not again that day, however many more reviews', () => {
+    let p = celebrateGoal(reviews(emptyProgress(), 20, day(0, 9)), day(0, 9)) as Progress;
+    p = reviews(p, 5, day(0, 18));
+    expect(celebrateGoal(p, day(0, 18))).toBeNull();
+    // Unmet by raising the goal, then met again the same day: still celebrated already.
+    p = reviews(setGoal(p, 30, day(0, 19)), 5, day(0, 20));
+    expect(todayTally(p, day(0, 20)).met).toBe(true);
+    expect(celebrateGoal(p, day(0, 20))).toBeNull();
+  });
+
+  it('comes back the next day, once that day is met', () => {
+    let p = celebrateGoal(reviews(emptyProgress(), 20, day(0)), day(0)) as Progress;
+    expect(celebrateGoal(p, day(1)), 'day 1, nothing done yet').toBeNull();
+    p = reviews(p, 20, day(1));
+    p = celebrateGoal(p, day(1)) as Progress;
+    expect(p).not.toBeNull();
+    expect(celebrateGoal(p, day(1))).toBeNull();
+  });
+
+  it('changes nothing else in the record', () => {
+    const p = reviews(emptyProgress(), 20, day(0));
+    const celebrated = celebrateGoal(p, day(0)) as Progress;
+    expect(todayTally(celebrated, day(0))).toEqual(todayTally(p, day(0)));
+    expect(streak(celebrated, day(0))).toBe(1);
+    expect(moveState(celebrated, E4)).toBe(moveState(p, E4));
+  });
+});
+
+describe('a stored record with tallies, a goal and a celebration', () => {
+  /** Days 0 and 1 met (goal 20, then 10), day 1 celebrated, the goal now 10; one move reviewed. */
+  function habit(): Progress {
+    let p = reviews(emptyProgress(), 20, day(0));
+    p = setGoal(p, 10, day(1));
+    p = reviews(p, 10, day(1));
+    return celebrateGoal(p, day(1)) as Progress;
+  }
+
+  it('reads back its tallies, goal, streak and celebration flag', () => {
+    const p = parseProgress(serializeProgress(habit()));
+    expect(todayTally(p, day(1))).toEqual({ reviews: 10, goal: 10, met: true });
+    expect(streak(p, day(1))).toBe(2);
+    expect(celebrateGoal(p, day(1)), 'day 1 already celebrated').toBeNull();
+    expect(todayTally(p, day(2)).goal, 'the goal itself').toBe(10);
+  });
+
+  it('saved before tallies existed (tickets 01–02: moves and index only), loads with defaults and keeps its moves', () => {
+    const KEY = 'p1|a2a3';
+    const old = JSON.stringify({
+      version: 1,
+      moves: { [KEY]: { state: 'known', clean: 3, due: '2026-10-16', last: day(4) } },
+      index: { italian: { '1400-1800': [KEY] } },
+    });
+    const p = parseProgress(old);
+    expect(moveState(p, KEY)).toBe('known');
+    expect(mastery(p, 'italian', '1400-1800')).toEqual({ known: 1, total: 1 });
+    expect(todayTally(p, day(0))).toEqual({ reviews: 0, goal: 20, met: false });
+    expect(streak(p, day(0))).toBe(0);
+    const next = reviews(p, 20, day(0));
+    expect(celebrateGoal(next, day(0)), 'never celebrated').not.toBeNull();
+  });
+
+  const damaged: [string, (r: Record<string, any>) => void][] = [
+    ['days not an object', (r) => (r.days = [])],
+    ['a day that is not YYYY-MM-DD', (r) => (r.days.yesterday = { reviews: 3, goal: 20 })],
+    ['a day whose tally is not an object', (r) => (r.days['2026-10-05'] = 20)],
+    ['a negative review count', (r) => (r.days['2026-10-05'].reviews = -1)],
+    ['a fractional review count', (r) => (r.days['2026-10-05'].reviews = 2.5)],
+    ["a day's goal that is not 10, 20, 30 or 50", (r) => (r.days['2026-10-05'].goal = 15)],
+    ['a goal that is not 10, 20, 30 or 50', (r) => (r.goal = 25)],
+    ['a goal that is not a number', (r) => (r.goal = '20')],
+    ['celebration flags that are not an object', (r) => (r.celebrated = '2026-10-06')],
+    ['a goal celebration day that is not a date', (r) => (r.celebrated.goalDay = 'today')],
+  ];
+  it.each(damaged)('a damaged record (%s) is ignored: a fresh start', (_label, damage) => {
+    const record = JSON.parse(serializeProgress(habit()));
+    damage(record);
+    const p = parseProgress(JSON.stringify(record));
+    expect(todayTally(p, day(1))).toEqual({ reviews: 0, goal: 20, met: false });
+    expect(moveState(p, E4)).toBe('new');
   });
 });

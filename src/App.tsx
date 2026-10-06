@@ -6,6 +6,7 @@ import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
 import { PracticePanel } from './components/PracticePanel'
 import type { CompletedLine } from './components/PracticePanel'
+import { StreakChip } from './components/StreakChip'
 import { TreeCanvas } from './components/TreeCanvas'
 import type { CanvasFocus } from './components/TreeCanvas'
 import { useOpeningData } from './data/registry'
@@ -59,9 +60,11 @@ interface AppProps {
   onReview: (key: string, clean: boolean) => void
   /** Practice started on an opening and level: the keys of your moves there (progress's index entry). */
   onPractiseLevel: (openingId: string, bandId: BandId, keys: string[]) => void
+  /** Your streak, for the header chip. */
+  streak: number
 }
 
-export default function App({ progress, onReview, onPractiseLevel }: AppProps) {
+export default function App({ progress, onReview, onPractiseLevel, streak }: AppProps) {
   const { config, tree } = useOpeningData()
   const [bandId, setBandId] = useState<BandId>(DEFAULT_BAND)
   const [mode, setMode] = useState<Mode>('explore')
@@ -190,6 +193,9 @@ export default function App({ progress, onReview, onPractiseLevel }: AppProps) {
           <a href="#/openings" className="nav-link" data-testid="nav-openings">
             Openings
           </a>
+          <a href="#/progress" className="nav-link" data-testid="nav-progress">
+            Progress
+          </a>
         </nav>
         <div className="header-centre">
           <h1>{config.name}</h1>
@@ -200,6 +206,7 @@ export default function App({ progress, onReview, onPractiseLevel }: AppProps) {
           <BandMenu bands={tree.bands} active={bandId} onChange={changeBand} />
         </div>
         <div className="header-end">
+          <StreakChip streak={streak} />
           <ModeToggle mode={mode} onChange={changeMode} />
         </div>
       </header>
