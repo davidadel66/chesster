@@ -9,6 +9,7 @@ import type { DrillState, Rng } from '../drill'
 import type { Side } from '../openings'
 import { accuracy, roundSegments } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
+import { moveKey } from '../tree/annotations'
 import { formatLine, formatPercent, replayUcis } from '../tree/format'
 import type { BandTree } from '../tree/types'
 import { MoveRows } from './MoveRows'
@@ -44,7 +45,10 @@ interface PracticePanelProps {
   onSlip: () => void
   onSkip: () => void
   onNextLine: () => void
-  onReview: () => void
+  /** "Review this line": Explore on the completed line. */
+  onReviewLine: () => void
+  /** One review of your move `key` once it's played: clean, or a slip (progress spec "What counts as a review"). */
+  onReview: (key: string, clean: boolean) => void
 }
 
 /** Slips already counted at the current move: a wrong attempt and a hint each count once per move. */
@@ -68,6 +72,7 @@ export function PracticePanel({
   onSlip,
   onSkip,
   onNextLine,
+  onReviewLine,
   onReview,
 }: PracticePanelProps) {
   const { config } = useOpeningData()
@@ -84,6 +89,9 @@ export function PracticePanel({
   const yourMove = drill.status === 'your-move'
   const expected = expectedMove(drill)
   const wrong = yourMove && (drill.lastResult === 'wrong' || drill.lastResult === 'illegal')
+
+  /** Whether the move you're on has slipped: a wrong attempt, a hint or Show move at this ply. */
+  const slipped = (counted.ply === ply && (counted.wrong || counted.hint)) || showPly === ply
 
   /** Counts a wrong attempt or a hint once per move. */
   const slipOnce = (kind: 'wrong' | 'hint') => {
@@ -105,6 +113,7 @@ export function PracticePanel({
     if (expected === null) return
     setSelected(null)
     onDrill(submitMove(drill, expected))
+    onReview(moveKey(drill.fen, expected), false) // a shown move is a slip
   })
   useEffect(() => {
     if (showPly !== ply || !yourMove) return
@@ -130,10 +139,12 @@ export function PracticePanel({
   /** Submits from→to (auto-queening a pawn on the last rank); true if it was the book move. */
   const submit = (from: string, to: string): boolean => {
     const promotes = pieceAt(from)?.type === 'p' && (to[1] === '8' || to[1] === '1')
-    const next = submitMove(drill, from + to + (promotes ? 'q' : ''))
+    const uci = from + to + (promotes ? 'q' : '')
+    const next = submitMove(drill, uci)
     onDrill(next)
     if (next.lastResult === 'correct') {
       setSelected(null)
+      onReview(moveKey(drill.fen, uci), !slipped) // exactly one review per move, once it's played
       return true
     }
     // Wrong or illegal: flash the target, keep the selection, count one slip for this move.
@@ -266,7 +277,7 @@ export function PracticePanel({
             {sub}
           </p>
           {drill.status === 'complete' && completed && (
-            <button type="button" className="btn-secondary practice-review" data-testid="practice-review" onClick={onReview}>
+            <button type="button" className="btn-secondary practice-review" data-testid="practice-review" onClick={onReviewLine}>
               Review this line
             </button>
           )}

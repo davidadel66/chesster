@@ -16,6 +16,7 @@ import { DEFAULT_BAND } from './openings'
 import type { BandId } from './openings'
 import { completeLine, newSession, pickLine, recordSlip, skipLine } from './practice/session'
 import type { PracticeSession } from './practice/session'
+import { yourMoveKeys } from './tree/annotations'
 import type { BandTree, OpeningTree } from './tree/types'
 
 function bandOf(tree: OpeningTree, bandId: BandId): BandTree {
@@ -40,7 +41,14 @@ function isStrictDescendant(band: BandTree, nodeId: string, ancestorId: string):
   return false
 }
 
-export default function App() {
+interface AppProps {
+  /** One review of your move `key` in Practice, clean or a slip; Explore never reports any. */
+  onReview: (key: string, clean: boolean) => void
+  /** Practice started on an opening and level: the keys of your moves there (progress's index entry). */
+  onPractiseLevel: (openingId: string, bandId: BandId, keys: string[]) => void
+}
+
+export default function App({ onReview, onPractiseLevel }: AppProps) {
   const { config, tree } = useOpeningData()
   const [bandId, setBandId] = useState<BandId>(DEFAULT_BAND)
   const [mode, setMode] = useState<Mode>('explore')
@@ -70,6 +78,12 @@ export default function App() {
     setCompleted(null)
   }
 
+  /** A fresh Practice session on `inBand`; writes the level's index entry first (progress spec). */
+  const startSession = (inBand: BandTree) => {
+    onPractiseLevel(config.id, inBand.bandId, yourMoveKeys(tree, inBand))
+    startLine(newSession(inBand.bandId), inBand)
+  }
+
   const changeBand = (next: BandId) => {
     if (next === bandId) return
     const nextBand = bandOf(tree, next)
@@ -77,13 +91,13 @@ export default function App() {
     setSelectedNodeId('root')
     setExpanded(new Set(['root']))
     focusOn(rootAndChildren(nextBand))
-    if (mode === 'practice') startLine(newSession(next), nextBand) // a band change resets the session
+    if (mode === 'practice') startSession(nextBand) // a band change resets the session
   }
 
   const changeMode = (next: Mode) => {
     if (next === mode) return
     setMode(next)
-    if (next === 'practice') startLine(newSession(bandId), band) // every visit is a fresh session
+    if (next === 'practice') startSession(band) // every visit is a fresh session
     else focusOn(rootAndChildren(band))
   }
 
@@ -133,7 +147,7 @@ export default function App() {
   }
 
   /** "Review this line": Explore on the completed leaf, its ancestors expanded, where the why-notes are. */
-  const review = () => {
+  const reviewLine = () => {
     if (completed === null) return
     const { leafId } = completed
     setMode('explore')
@@ -198,7 +212,8 @@ export default function App() {
             onSlip={() => setSession(recordSlip)}
             onSkip={() => startLine(skipLine(session), band)}
             onNextLine={() => startLine(session, band)}
-            onReview={review}
+            onReviewLine={reviewLine}
+            onReview={onReview}
           />
         </main>
       )}

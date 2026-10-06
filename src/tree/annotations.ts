@@ -1,7 +1,7 @@
-import { DEFAULT_POSITION } from 'chess.js'
+import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Side } from '../openings'
-import { bandLine, lineMoves, replayUcis } from './format'
-import type { Evaluation, OpeningTree, ShowableMove } from './types'
+import { bandLine, lineMoves, playUci, replayUcis } from './format'
+import type { BandTree, Evaluation, OpeningTree, ShowableMove } from './types'
 
 /** The first 4 FEN fields (placement, side, castling, en passant): the position without its clocks. */
 export function positionKey(fen: string): string {
@@ -103,6 +103,28 @@ export function showableMoves(tree: OpeningTree): ShowableMove[] {
     })
   }
   return [...byKey.values()]
+}
+
+/**
+ * The keys of your moves in one level's tree (progress's membership index), deduped, first seen first: your
+ * band-line moves (the trunk's, plus the root's first move), then each node's `learnerMove` in `Object.keys`
+ * order. The same set as `showableMoves` on that level alone, filtered to your moves, without replaying
+ * every line from the start.
+ */
+export function yourMoveKeys(tree: OpeningTree, band: BandTree): string[] {
+  const keys = new Set<string>()
+  const line = replayUcis(bandLine(tree, band))
+  const firstYours = tree.learner === 'white' ? 0 : 1
+  for (let i = firstYours; i < line.length; i += 2) {
+    keys.add(moveKey(i === 0 ? DEFAULT_POSITION : line[i - 1].fen, line[i].uci))
+  }
+  for (const node of Object.values(band.nodes)) {
+    if (node.parentId === null || !node.opponentMove || !node.learnerMove) continue
+    const chess = new Chess(band.nodes[node.parentId].fen)
+    playUci(chess, node.opponentMove.uci)
+    keys.add(moveKey(chess.fen(), node.learnerMove.uci))
+  }
+  return [...keys]
 }
 
 /**

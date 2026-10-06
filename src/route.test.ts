@@ -9,11 +9,13 @@ import type { Route } from './route';
 //   'openings/black'  → openings, side Black (black-side spec "Gallery": the side lives in the URL)
 //   'italian'         → learn italian (alias)
 //   'learn/<[a-z-]+>' → learn <id>
+//   'progress'        → progress (progress spec: `#/progress`)
 //   anything else     → landing
 
 const LANDING: Route = { name: 'landing' };
 const OPENINGS: Route = { name: 'openings', side: 'white' };
 const OPENINGS_BLACK: Route = { name: 'openings', side: 'black' };
+const PROGRESS: Route = { name: 'progress' };
 const learn = (openingId: string): Route => ({ name: 'learn', openingId });
 
 describe('parseRoute', () => {
@@ -90,6 +92,15 @@ describe('parseRoute', () => {
     });
   });
 
+  describe("'progress'", () => {
+    it.each(['#/progress', '#progress', '#/Progress', '#/PROGRESS', '/progress', 'progress'])(
+      'parseRoute(%j) → progress',
+      (hash) => {
+        expect(parseRoute(hash)).toStrictEqual(PROGRESS);
+      },
+    );
+  });
+
   describe('anything else → landing', () => {
     it.each([
       // trailing slash: exact segments only
@@ -128,6 +139,11 @@ describe('parseRoute', () => {
       '#/opening',
       '#/learning/italian',
       '#/ruy-lopez',
+      // progress: exact segment only
+      '#/progress/',
+      '#/progresss',
+      '#/progress/italian',
+      '#//progress',
       // surrounding whitespace is not trimmed
       '#/italian ',
       '#/ italian',
@@ -141,5 +157,6 @@ describe('parseRoute', () => {
     expect(Object.keys(parseRoute('#/openings')).sort()).toEqual(['name', 'side']);
     expect(Object.keys(parseRoute('#/openings/black')).sort()).toEqual(['name', 'side']);
     expect(Object.keys(parseRoute(''))).toEqual(['name']);
+    expect(Object.keys(parseRoute('#/progress'))).toEqual(['name']);
   });
 });

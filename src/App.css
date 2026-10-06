@@ -1380,6 +1380,82 @@ button:disabled {
   align-items: center;
 }
 
+/* ---- Progress page (#/progress): the simple page's column, one card per opening and level ---- */
+
+.progress-top {
+  gap: 24px;
+}
+
+.progress-notice {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+
+.simple-page-body .progress-notice {
+  color: var(--text);
+}
+
+.progress-levels {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.progress-level {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.progress-level-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.progress-level-name {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  font-synthesis-weight: none;
+  line-height: 1.1;
+}
+
+.progress-level-band {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.progress-level-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.progress-known {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.progress-due[data-due='some'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
 /* ---- Landing (design-v2 §4.5, inventory §2) ---- */
 
 .landing {

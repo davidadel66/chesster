@@ -3,14 +3,19 @@ import { flushSync } from 'react-dom'
 import { prefersReducedMotion } from './motion'
 import type { Side } from './openings'
 
-export type Route = { name: 'landing' } | { name: 'openings'; side: Side } | { name: 'learn'; openingId: string }
+export type Route =
+  | { name: 'landing' }
+  | { name: 'openings'; side: Side }
+  | { name: 'learn'; openingId: string }
+  | { name: 'progress' }
 
 const LEARN = /^learn\/([a-z-]+)$/
 
 /**
  * Strips one leading `#`, then one leading `/`, then lowercases; exact segments only (a trailing slash is
  * the landing). `#/openings` is the gallery as White and `#/openings/black` as Black; `#/learn/<id>` is the
- * study app (`#/italian` is an alias). Ids aren't validated here — Root renders NotFound for unknown ones.
+ * study app (`#/italian` is an alias); `#/progress` is the progress page. Ids aren't validated here — Root
+ * renders NotFound for unknown ones.
  */
 export function parseRoute(hash: string): Route {
   let rest = hash
@@ -19,6 +24,7 @@ export function parseRoute(hash: string): Route {
   rest = rest.toLowerCase()
   if (rest === 'openings') return { name: 'openings', side: 'white' }
   if (rest === 'openings/black') return { name: 'openings', side: 'black' }
+  if (rest === 'progress') return { name: 'progress' }
   if (rest === 'italian') return { name: 'learn', openingId: 'italian' }
   const learn = LEARN.exec(rest)
   if (learn) return { name: 'learn', openingId: learn[1] }

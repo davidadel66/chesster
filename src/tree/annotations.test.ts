@@ -1,3 +1,4 @@
+/// <reference types="node" />
 import { describe, it, expect } from 'vitest';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import {
@@ -11,8 +12,10 @@ import {
   showablePositions,
   whiteShare,
   winningChances,
+  yourMoveKeys,
 } from './annotations';
-import { SPEEDS, TREE_PARAMS } from '../openings';
+import { readFileSync } from 'node:fs';
+import { AVAILABLE, SPEEDS, TREE_PARAMS } from '../openings';
 import type { BandId, Side } from '../openings';
 import type { BandTree, Evaluation, OpeningTree, ShowableMove, TreeNode } from './types';
 
@@ -676,6 +679,85 @@ describe('showableMoves', () => {
       ['Nf6', 'learner'],
     ]);
     for (const m of got) expect(m.role, m.san).toBe(m.mover === 'black' ? 'learner' : 'opponent');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// yourMoveKeys (progress spec: the membership index of one level)
+// ---------------------------------------------------------------------------
+
+describe('yourMoveKeys', () => {
+  /** The key of your move `uci` at the end of `before` (UCI from the initial position). */
+  const yours = (before: string[], uci: string): string => mk(fenAfter(before), uci);
+  const sorted = (keys: string[]): string[] => [...keys].sort();
+
+  it("a White tree's level: your trunk moves (e4, Nf3, Bc4), then every node's move for you, deduped", () => {
+    expect(sorted(yourMoveKeys(TREE, BAND_X))).toEqual(
+      sorted([
+        yours([], 'e2e4'),
+        yours(TRUNK.slice(0, 2), 'g1f3'),
+        yours(TRUNK.slice(0, 4), 'f1c4'),
+        yours([...TRUNK, 'f8c5'], 'd2d3'), // A: 4.d3
+        yours([...TRUNK, 'g8f6'], 'b1c3'), // B: 4.Nc3
+        yours(path(A1).slice(0, -1), 'b1c3'), // A1: 5.Nc3
+        yours(path(B1).slice(0, -1), 'd2d3'), // B1: 5.d3
+        yours(path(A1a).slice(0, -1), 'e1g1'), // A1a: 6.O-O
+        yours(path(B1a).slice(0, -1), 'c1g5'), // B1a: 6.Bg5 (same position as 6.O-O, another move)
+      ]),
+    );
+  });
+
+  it('only that level: band Y has the trunk, 4.c3 and 4.Nc3; a reply with no move for you adds nothing', () => {
+    expect(sorted(yourMoveKeys(TREE, BAND_Y))).toEqual(
+      sorted([
+        yours([], 'e2e4'),
+        yours(TRUNK.slice(0, 2), 'g1f3'),
+        yours(TRUNK.slice(0, 4), 'f1c4'),
+        yours([...TRUNK, 'f8c5'], 'c2c3'),
+        yours([...TRUNK, 'g8f6'], 'b1c3'),
+      ]),
+    );
+  });
+
+  it("a Black tree's level: your trunk moves, the level's first move, then your answers; never White's moves", () => {
+    expect(sorted(yourMoveKeys(BLACK_TREE, BLACK_Y))).toEqual(
+      sorted([
+        yours(TRUNK.slice(0, 1), 'e7e5'),
+        yours(TRUNK.slice(0, 3), 'b8c6'),
+        yours(TRUNK, 'f8c5'), // 3…Bc5, this level's first move
+        yours([...TRUNK, 'f8c5', 'c2c3'], 'g8f6'),
+        yours([...TRUNK, 'f8c5', 'd2d3'], 'g8f6'),
+        yours(blackPath('f8c5', 'c2c3.g8f6.d2d4'), 'e5d4'),
+      ]),
+    );
+    expect(sorted(yourMoveKeys(BLACK_TREE, BLACK_X))).toEqual(
+      sorted([
+        yours(TRUNK.slice(0, 1), 'e7e5'),
+        yours(TRUNK.slice(0, 3), 'b8c6'),
+        yours(TRUNK, 'g8f6'),
+        yours(blackPath('g8f6', 'd2d3'), 'f8c5'), // 4.Ng5 has no answer
+      ]),
+    );
+  });
+
+  it('a root-only level: just your trunk moves', () => {
+    expect(sorted(yourMoveKeys(ROOT_ONLY_TREE, ROOT_ONLY_TREE.bands[0]))).toEqual(
+      sorted([yours([], 'e2e4'), yours(TRUNK.slice(0, 2), 'g1f3'), yours(TRUNK.slice(0, 4), 'f1c4')]),
+    );
+  });
+
+  it('real data: every level of every opening gives exactly the moves showableMoves calls yours on that level', () => {
+    for (const id of AVAILABLE) {
+      const tree = JSON.parse(readFileSync(new URL(`../data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree;
+      for (const band of tree.bands) {
+        const keys = yourMoveKeys(tree, band);
+        const want = showableMoves({ ...tree, bands: [band] })
+          .filter((m) => m.role === 'learner')
+          .map((m) => m.key);
+        expect(new Set(keys).size, `${id} ${band.bandId}: no duplicates`).toBe(keys.length);
+        expect(sorted(keys), `${id} ${band.bandId}`).toEqual(sorted(want));
+      }
+    }
   });
 });
 

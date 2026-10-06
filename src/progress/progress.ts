@@ -1,0 +1,169 @@
+/**
+ * Progress (CONTEXT.md "Progress"): what the app remembers about your moves. The one place the progress rules
+ * live; pure, with no React and no storage, and every time is passed in (ms since the epoch). Your moves are
+ * keyed by `moveKey` (position key | UCI); a move absent from the record is New.
+ */
+
+import { BANDS } from '../openings'
+import type { BandId } from '../openings'
+
+/** CONTEXT.md "New / Learning / Known". */
+export type MoveState = 'new' | 'learning' | 'known'
+
+/** What progress remembers about one of your moves once it has been reviewed. */
+export interface MoveMemory {
+  state: 'learning' | 'known'
+  clean: number // clean reviews in a row
+  due: string // local date (YYYY-MM-DD) of its next review
+  last: number // when it was last reviewed (ms since the epoch)
+}
+
+export interface Progress {
+  version: 1
+  moves: Record<string, MoveMemory> // by moveKey
+  /** The membership index: per opening id and level, the keys of your moves in that level's tree. */
+  index: Record<string, Partial<Record<BandId, string[]>>>
+}
+
+export function emptyProgress(): Progress {
+  return { version: 1, moves: {}, index: {} }
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+
+/** The local calendar date of `now`, as YYYY-MM-DD (sorts as a string). */
+export function localDate(now: number): string {
+  const d = new Date(now)
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/** `date` plus `days` calendar days (local dates, so a DST change never shifts it). */
+function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split('-').map(Number)
+  return localDate(new Date(y, m - 1, d + days).getTime())
+}
+
+const memoryOf = (p: Progress, key: string): MoveMemory | undefined =>
+  Object.hasOwn(p.moves, key) ? p.moves[key] : undefined
+
+export function moveState(p: Progress, key: string): MoveState {
+  return memoryOf(p, key)?.state ?? 'new'
+}
+
+/** Whether the move's next review has come (by local date); New moves are never due. */
+export function isDue(p: Progress, key: string, now: number): boolean {
+  const memory = memoryOf(p, key)
+  return memory !== undefined && memory.due <= localDate(now)
+}
+
+/** Clean reviews in a row that make a move Known. */
+const KNOWN_AT = 3
+const GAPS = [1, 3, 7, 21] // days until the next review after the 1st, 2nd, 3rd and 4th clean review in a row
+
+/** Days until the next review after `clean` clean reviews in a row: 1, 3, 7, 21, then ×3 each time. */
+const gapAfter = (clean: number): number =>
+  clean <= GAPS.length ? GAPS[clean - 1] : GAPS[GAPS.length - 1] * 3 ** (clean - GAPS.length)
+
+/**
+ * One review of one of your moves at `now` (CONTEXT.md "Review"), clean or a slip; returns a new record.
+ * A slip makes the move Learning with its clean count reset, due now. A clean review of a New or due move
+ * advances it (due today + 1, 3, 7, 21 days, then ×3; Known at 3 in a row); of a move not due yet, it
+ * changes nothing in its schedule.
+ */
+export function recordReview(p: Progress, key: string, clean: boolean, now: number): Progress {
+  const today = localDate(now)
+  const before = memoryOf(p, key)
+  let memory: MoveMemory
+  if (!clean) {
+    memory = { state: 'learning', clean: 0, due: today, last: now }
+  } else if (before !== undefined && before.due > today) {
+    // Not due yet: reviewing early never speeds up the schedule.
+    memory = { ...before, last: now }
+  } else {
+    const inARow = (before?.clean ?? 0) + 1
+    const state = inARow >= KNOWN_AT ? 'known' : 'learning'
+    memory = { state, clean: inARow, due: addDays(today, gapAfter(inARow)), last: now }
+  }
+  return { ...p, moves: { ...p.moves, [key]: memory } }
+}
+
+/** Writes (or refreshes) an opening and level's index entry: the keys of your moves in that level's tree. */
+export function setLevelIndex(p: Progress, openingId: string, bandId: BandId, keys: string[]): Progress {
+  const levels = Object.hasOwn(p.index, openingId) ? p.index[openingId] : {}
+  return { ...p, index: { ...p.index, [openingId]: { ...levels, [bandId]: [...keys] } } }
+}
+
+/** The level's keys from the index; [] when it was never practised. */
+function levelKeys(p: Progress, openingId: string, bandId: BandId): string[] {
+  return (Object.hasOwn(p.index, openingId) && p.index[openingId][bandId]) || []
+}
+
+/** Whether you have practised this opening at this level (it has an index entry). */
+export function isStarted(p: Progress, openingId: string, bandId: BandId): boolean {
+  return Object.hasOwn(p.index, openingId) && p.index[openingId][bandId] !== undefined
+}
+
+/**
+ * CONTEXT.md "Mastery": your Known moves out of all your moves for the opening at this level, from its index.
+ * Remembered moves outside the index (no longer in the tree) never count.
+ */
+export function mastery(p: Progress, openingId: string, bandId: BandId): { known: number; total: number } {
+  const keys = levelKeys(p, openingId, bandId)
+  return { known: keys.filter((k) => moveState(p, k) === 'known').length, total: keys.length }
+}
+
+/** The level's moves (from its index) by state. */
+export function stateCounts(p: Progress, openingId: string, bandId: BandId): Record<MoveState, number> {
+  const counts: Record<MoveState, number> = { new: 0, learning: 0, known: 0 }
+  for (const k of levelKeys(p, openingId, bandId)) counts[moveState(p, k)]++
+  return counts
+}
+
+/** How many of the level's moves are due at `now` (from its index). */
+export function dueCount(p: Progress, openingId: string, bandId: BandId, now: number): number {
+  return levelKeys(p, openingId, bandId).filter((k) => isDue(p, k, now)).length
+}
+
+/** The record as stored: JSON. */
+export function serializeProgress(p: Progress): string {
+  return JSON.stringify(p)
+}
+
+type Json = Record<string, unknown>
+const isObject = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x)
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+const LEVELS: string[] = BANDS.map((b) => b.id)
+
+const isMemory = (x: unknown): x is MoveMemory =>
+  isObject(x) &&
+  (x.state === 'learning' || x.state === 'known') &&
+  Number.isInteger(x.clean) &&
+  (x.clean as number) >= 0 &&
+  typeof x.due === 'string' &&
+  DATE.test(x.due) &&
+  Number.isFinite(x.last)
+
+const isLevels = (x: unknown): boolean =>
+  isObject(x) &&
+  Object.entries(x).every(
+    ([level, keys]) => LEVELS.includes(level) && Array.isArray(keys) && keys.every((k) => typeof k === 'string'),
+  )
+
+/**
+ * The stored record (`null`: nothing stored yet). Anything unreadable, damaged or of an unknown version is
+ * ignored, so the app starts fresh (and overwrites it on the next save).
+ */
+export function parseProgress(text: string | null): Progress {
+  if (text === null) return emptyProgress()
+  let x: unknown
+  try {
+    x = JSON.parse(text)
+  } catch {
+    return emptyProgress()
+  }
+  if (!isObject(x) || x.version !== 1) return emptyProgress()
+  const { moves, index } = x
+  if (!isObject(moves) || !Object.values(moves).every(isMemory)) return emptyProgress()
+  if (!isObject(index) || !Object.values(index).every(isLevels)) return emptyProgress()
+  return { version: 1, moves: moves as Progress['moves'], index: index as Progress['index'] }
+}

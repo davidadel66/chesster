@@ -3511,3 +3511,169 @@ test('failed demo load: with italian.tree aborted the landing still renders its 
   await expect(practiceChip(page)).toHaveCount(0);
   await expect(page.getByTestId('load-error')).toHaveCount(0);
 });
+
+// ---------------------------------------------------------------------------------------------
+// Progress, ticket 01 (.scratch/progress): Practice records one review per move of yours (clean = first
+// attempt, no hint, no Show move), kept in browser storage; `#/progress` lists each practised opening and
+// level with its side, "Known x of y", the Learning moves and the due count.
+// ---------------------------------------------------------------------------------------------
+
+const progressLevels = (page: Page) => page.getByTestId('progress-level');
+const progressLevel = (page: Page, openingId: string, bandId: BandId) =>
+  page.locator(`[data-testid="progress-level"][data-opening="${openingId}"][data-band="${bandId}"]`);
+const storageNotice = (page: Page) => page.getByTestId('progress-storage-notice');
+
+/** A same-document hash change (no reload): the app keeps its state. */
+const goHash = (page: Page, hash: string): Promise<void> =>
+  page.evaluate((h) => {
+    (globalThis as unknown as { location: { hash: string } }).location.hash = h;
+  }, hash);
+
+/** The position-plus-move key of each move (first 4 FEN fields | UCI), derived here from the spec, not the app. */
+const progressKey = (before: string[], uci: string): string =>
+  `${fenAfter(before).split(' ').slice(0, 4).join(' ')}|${uci}`;
+
+/** Every distinct move of yours at a level: on each node's line, the plies of your side. */
+function yourKeysAt(tree: OpeningTree, band: BandTree): Set<string> {
+  const keys = new Set<string>();
+  const yours = tree.learner === 'white' ? 0 : 1;
+  for (const id of Object.keys(band.nodes)) {
+    const ucis = lineMoves(tree, band, id).map((m) => m.uci);
+    ucis.forEach((uci, i) => {
+      if (i % 2 === yours) keys.add(progressKey(ucis.slice(0, i), uci));
+    });
+  }
+  return keys;
+}
+
+/** The distinct moves of yours in a seeded line (each step is one of your moves). */
+const lineKeys = (line: SeededLine): Set<string> => new Set(line.steps.map((s) => progressKey(s.before, s.uci)));
+
+/** One level card: its side, level label, mastery, Learning count and due count. */
+async function expectLevelCard(
+  page: Page,
+  want: { openingId: string; bandId: BandId; side: 'White' | 'Black'; known: number; total: number; learning: number; due: number },
+): Promise<void> {
+  const card = progressLevel(page, want.openingId, want.bandId);
+  const label = `${want.openingId} ${want.bandId}`;
+  await expect(card, label).toHaveCount(1);
+  await expect(card.getByTestId('progress-side'), label).toHaveText(`as ${want.side}`);
+  await expect(card.getByTestId('progress-band'), label).toHaveText(bandLabel(want.bandId));
+  await expect(card.getByTestId('progress-known'), label).toHaveText(`Known ${want.known} of ${want.total}`);
+  await expect(card.getByTestId('progress-learning'), label).toHaveText(`Learning ${want.learning}`);
+  await expect(card.getByTestId('progress-due'), label).toHaveText(`${want.due} due`);
+}
+
+test('progress empty state: browsing in Explore records nothing; #/progress says "Practise any opening to start your streak" and its button opens the openings', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  await page.goto('/#/italian');
+  await treeNode(page, band.nodes.root.children[0]).click();
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+
+  await goHash(page, '#/progress');
+  await expect(page.getByTestId('progress-page')).toBeVisible();
+  await expect(page.getByTestId('progress-page').locator('h1')).toHaveText('Progress');
+  await expect(page.getByTestId('progress-empty')).toContainText('Practise any opening to start your streak');
+  await expect(progressLevels(page)).toHaveCount(0);
+  await expect(storageNotice(page), 'storage works here').toHaveCount(0);
+
+  await page.reload();
+  await expect(page.getByTestId('progress-empty'), 'nothing stored either').toBeVisible();
+  const button = page.getByTestId('progress-openings');
+  await expect(button).toHaveAttribute('href', '#/openings');
+  await button.click();
+  await expect.poll(() => hashOf(page)).toBe('#/openings');
+});
+
+test("progress survives a reload: after a clean seeded Practice line, #/progress lists the Italian Game as White at 1400–1800 — Known 0 of the level's moves, the line's moves Learning, none due until tomorrow", async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  const total = yourKeysAt(TREE, band).size;
+  const played = lineKeys(L).size;
+  expect(played, 'one key per move of yours').toBe(L.steps.length);
+  // Day 0, 10:00 local; the clock then runs normally.
+  const day0 = new Date(2026, 9, 5, 10, 0).getTime();
+  await page.clock.install({ time: day0 });
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  await playLine(page, L);
+  await expectCounters(page, 1, '100%');
+
+  await goHash(page, '#/progress');
+  await page.reload();
+  await expect(page.getByTestId('progress-page')).toBeVisible();
+  await expect(storageNotice(page)).toHaveCount(0);
+  await expect(progressLevels(page), 'only the practised opening and level').toHaveCount(1);
+  // Opponent moves count for nothing; each of your moves is Learning after one clean review, due tomorrow.
+  await expectLevelCard(page, { openingId: 'italian', bandId: DEFAULT_BAND, side: 'White', known: 0, total, learning: played, due: 0 });
+
+  // The next day, the whole line is due.
+  await page.clock.setSystemTime(day0 + 24 * 3600_000);
+  await page.reload();
+  await expectLevelCard(page, { openingId: 'italian', bandId: DEFAULT_BAND, side: 'White', known: 0, total, learning: played, due: played });
+});
+
+test('progress slip: a wrong attempt on 1.e4 leaves that move Learning and due again today, unlike the clean moves, also after a reload', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  expect(L.steps[0].uci, 'the Italian starts 1.e4').toBe('e2e4');
+  const total = yourKeysAt(TREE, band).size;
+  const played = lineKeys(L).size;
+  await page.clock.install({ time: new Date(2026, 9, 5, 10, 0).getTime() });
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  // e2→e3 is a slip on your first move; e4 then plays it.
+  await page.locator('[data-square="e2"]').click();
+  await page.locator('[data-square="e3"]').click();
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await page.locator('[data-square="e4"]').click();
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L.steps[1].before), OPPONENT_WAIT);
+  await playLine(page, L, { from: 1 });
+  await expectCounters(page, 1, '0%');
+
+  await goHash(page, '#/progress');
+  // Every move of the line is Learning; only the slipped 1.e4 is due now.
+  await expectLevelCard(page, { openingId: 'italian', bandId: DEFAULT_BAND, side: 'White', known: 0, total, learning: played, due: 1 });
+  await page.reload();
+  await expectLevelCard(page, { openingId: 'italian', bandId: DEFAULT_BAND, side: 'White', known: 0, total, learning: played, due: 1 });
+});
+
+test('progress with storage blocked: Practice still works, and #/progress shows the storage notice with the line kept in memory', async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on('pageerror', (err) => errors.push(err.message));
+  // Every localStorage access throws, as in a browser with site data blocked.
+  await page.addInitScript(() => {
+    Object.defineProperty(globalThis, 'localStorage', {
+      configurable: true,
+      get() {
+        throw new DOMException('The operation is insecure.', 'SecurityError');
+      },
+    });
+  });
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  await playLine(page, L);
+  await expectCounters(page, 1, '100%');
+
+  await goHash(page, '#/progress');
+  await expect(storageNotice(page)).toBeVisible();
+  await expect(storageNotice(page)).toContainText('Progress can’t be saved in this browser');
+  await expectLevelCard(page, {
+    openingId: 'italian',
+    bandId: DEFAULT_BAND,
+    side: 'White',
+    known: 0,
+    total: yourKeysAt(TREE, band).size,
+    learning: lineKeys(L).size,
+    due: 0,
+  });
+  expect(errors, 'no page errors').toEqual([]);
+});
