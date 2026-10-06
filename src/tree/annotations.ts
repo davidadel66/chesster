@@ -1,7 +1,7 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Side } from '../openings'
 import { bandLine, lineMoves, playUci, replayUcis } from './format'
-import type { BandTree, Evaluation, OpeningTree, ShowableMove } from './types'
+import type { BandTree, Evaluation, OpeningTree, ShowableMove, TreeNode } from './types'
 
 /** The first 4 FEN fields (placement, side, castling, en passant): the position without its clocks. */
 export function positionKey(fen: string): string {
@@ -112,19 +112,30 @@ export function showableMoves(tree: OpeningTree): ShowableMove[] {
  * every line from the start.
  */
 export function yourMoveKeys(tree: OpeningTree, band: BandTree): string[] {
-  const keys = new Set<string>()
-  const line = replayUcis(bandLine(tree, band))
-  const firstYours = tree.learner === 'white' ? 0 : 1
-  for (let i = firstYours; i < line.length; i += 2) {
-    keys.add(moveKey(i === 0 ? DEFAULT_POSITION : line[i - 1].fen, line[i].uci))
-  }
+  const keys = new Set(bandLineKeys(tree, band))
   for (const node of Object.values(band.nodes)) {
-    if (node.parentId === null || !node.opponentMove || !node.learnerMove) continue
-    const chess = new Chess(band.nodes[node.parentId].fen)
-    playUci(chess, node.opponentMove.uci)
-    keys.add(moveKey(chess.fen(), node.learnerMove.uci))
+    const key = learnerMoveKey(band, node)
+    if (key !== null) keys.add(key)
   }
   return [...keys]
+}
+
+/** The keys of your moves in a level's band line (the trunk's, plus the root's first move), in order. */
+export function bandLineKeys(tree: OpeningTree, band: BandTree): string[] {
+  const line = replayUcis(bandLine(tree, band))
+  const keys: string[] = []
+  for (let i = tree.learner === 'white' ? 0 : 1; i < line.length; i += 2) {
+    keys.push(moveKey(i === 0 ? DEFAULT_POSITION : line[i - 1].fen, line[i].uci))
+  }
+  return keys
+}
+
+/** The key of a node's `learnerMove`, played after its opponent move; null for the root or a node without one. */
+export function learnerMoveKey(band: BandTree, node: TreeNode): string | null {
+  if (node.parentId === null || !node.opponentMove || !node.learnerMove) return null
+  const chess = new Chess(band.nodes[node.parentId].fen)
+  playUci(chess, node.opponentMove.uci)
+  return moveKey(chess.fen(), node.learnerMove.uci)
 }
 
 /**

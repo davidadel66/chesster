@@ -1173,6 +1173,11 @@ button:disabled {
   color: var(--success);
 }
 
+/* "All caught up at 1400–1800": the level never breaks at its dash. */
+.practice-title-level {
+  white-space: nowrap;
+}
+
 .practice-sub {
   margin: 0;
   color: var(--muted);
@@ -1180,7 +1185,8 @@ button:disabled {
   line-height: 1.5;
 }
 
-.btn-secondary.practice-review {
+.btn-secondary.practice-review,
+.btn-primary.practice-stop-action {
   margin-top: 4px;
   padding: 7px 12px;
   font-size: 13px;
@@ -1291,36 +1297,17 @@ button:disabled {
 }
 
 .practice-counter-caption,
-.practice-round-row {
+.practice-progress-row {
   color: var(--muted);
   font-size: 12.5px;
 }
 
-.practice-round-row {
+/* "Due today: N" and "New this session: x/10" (progress spec "Panel changes"). */
+.practice-progress-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
-}
-
-.practice-round {
-  display: flex;
-  gap: 6px;
-}
-
-.round-seg {
-  width: 22px;
-  height: 6px;
-  border-radius: 3px;
-  background: var(--border);
-  transition: background-color 250ms;
-}
-
-.round-seg[data-state='done'] {
-  background: var(--success);
-}
-
-.round-seg[data-state='current'] {
-  background: var(--accent);
+  gap: 12px;
 }
 
 /* ---- Brand and landing ---- */

@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
@@ -7,7 +7,7 @@ import { useOpeningData } from '../data/registry'
 import { expectedMove, playOpponentMove, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
 import type { Side } from '../openings'
-import { accuracy, roundSegments } from '../practice/session'
+import { NEW_PER_SESSION, accuracy } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
 import { moveKey } from '../tree/annotations'
 import { formatLine, formatPercent, replayUcis } from '../tree/format'
@@ -39,12 +39,18 @@ interface PracticePanelProps {
   band: BandTree
   drill: DrillState
   session: PracticeSession
+  /** How many of your moves at this level are due (progress spec "Panel changes"). */
+  dueToday: number
   completed: CompletedLine | null
   rng: Rng
   onDrill: (next: DrillState) => void
   onSlip: () => void
   onSkip: () => void
   onNextLine: () => void
+  /** "Learn 10 more": the session's New allowance is used up; it grows by 10 and a line follows. */
+  onLearnMore: () => void
+  /** "Review anyway": the session is caught up, but you go on by weight. */
+  onReviewAnyway: () => void
   /** "Review this line": Explore on the completed line. */
   onReviewLine: () => void
   /** One review of your move `key` once it's played: clean, or a slip (progress spec "What counts as a review"). */
@@ -60,18 +66,23 @@ interface Counted {
 
 /**
  * Focused Practice (design-v2 §4.3): the board area and the 340px panel, rendered as the page body's two
- * grid children. Remounted (via `key`) for every new line, which resets the selection, rings and flags.
+ * grid children. Remounted (via `key`) for every new line, and when the session stops (its New allowance used
+ * up, or caught up), which resets the selection, rings and flags. Stopped, the board rests at the start and
+ * nothing plays on it.
  */
 export function PracticePanel({
   band,
   drill,
   session,
+  dueToday,
   completed,
   rng,
   onDrill,
   onSlip,
   onSkip,
   onNextLine,
+  onLearnMore,
+  onReviewAnyway,
   onReviewLine,
   onReview,
 }: PracticePanelProps) {
@@ -85,8 +96,11 @@ export function PracticePanel({
   const [showPly, setShowPly] = useState<number | null>(null)
   const [counted, setCounted] = useState<Counted>({ ply: 0, wrong: false, hint: false })
 
+  const { stop } = session
+  const stopped = stop !== null
   const ply = drill.moves.length
-  const yourMove = drill.status === 'your-move'
+  const yourMove = !stopped && drill.status === 'your-move'
+  const opponentToMove = !stopped && drill.status === 'opponent-to-move'
   const expected = expectedMove(drill)
   const wrong = yourMove && (drill.lastResult === 'wrong' || drill.lastResult === 'illegal')
 
@@ -104,10 +118,10 @@ export function PracticePanel({
   // Timers call the latest props through effect events; a newer drill state cancels a pending one.
   const reply = useEffectEvent(() => onDrill(playOpponentMove(drill, rng)))
   useEffect(() => {
-    if (drill.status !== 'opponent-to-move') return
+    if (!opponentToMove) return
     const timer = setTimeout(reply, OPPONENT_MS)
     return () => clearTimeout(timer)
-  }, [drill])
+  }, [drill, opponentToMove])
 
   const playShown = useEffectEvent(() => {
     if (expected === null) return
@@ -204,16 +218,28 @@ export function PracticePanel({
   const leaf = completed ? band.nodes[completed.leafId] : null
   const lineName = leaf ? (leaf.opening?.name ?? config.name) : null
 
-  let title: string
+  let title: ReactNode
   let sub: string
   let tone: 'ink' | 'danger' | 'success' = 'ink'
-  if (drill.status === 'complete') {
+  if (stop === 'cap') {
+    title = `That’s ${session.newAllowance} new moves this session`
+    tone = 'success'
+    sub = 'Learn more now, or let them settle and come back tomorrow.'
+  } else if (stop === 'caught-up') {
+    title = (
+      <>
+        All caught up at <span className="practice-title-level">{band.label}</span>
+      </>
+    )
+    tone = 'success'
+    sub = 'Nothing is due right now. Come back tomorrow, or review anyway.'
+  } else if (drill.status === 'complete') {
     title = 'Line complete!'
     tone = 'success'
     const slips = completed?.slips ?? 0
     const tail = slips === 0 ? 'Clean, first try.' : `${slips} ${slips === 1 ? 'slip' : 'slips'}; it will come back sooner.`
     sub = leaf ? `${lineName} · ${formatPercent(leaf.pathShare)} of games. ${tail}` : tail
-  } else if (drill.status === 'opponent-to-move') {
+  } else if (opponentToMove) {
     title = `${SIDE_NAME[opponent]} replies…`
     sub = `A common reply at ${band.label} is on its way.`
   } else if (wrong) {
@@ -236,7 +262,7 @@ export function PracticePanel({
               <span className="side-swatch" data-side={opponent} aria-hidden="true" />
               Opponent · typical replies at {band.label}
             </span>
-            {drill.status === 'opponent-to-move' && (
+            {opponentToMove && (
               <span className="practice-thinking" data-testid="practice-thinking">
                 Thinking…
               </span>
@@ -281,6 +307,21 @@ export function PracticePanel({
               Review this line
             </button>
           )}
+          {stop === 'cap' && (
+            <button type="button" className="btn-primary practice-stop-action" data-testid="practice-learn-more" onClick={onLearnMore}>
+              Learn {NEW_PER_SESSION} more
+            </button>
+          )}
+          {stop === 'caught-up' && (
+            <button
+              type="button"
+              className="btn-primary practice-stop-action"
+              data-testid="practice-review-anyway"
+              onClick={onReviewAnyway}
+            >
+              Review anyway
+            </button>
+          )}
         </div>
 
         <div className="practice-actions">
@@ -290,29 +331,31 @@ export function PracticePanel({
           <button type="button" data-testid="practice-show" disabled={!yourMove || expected === null} onClick={show}>
             Show move
           </button>
-          <button type="button" className="practice-skip" data-testid="practice-skip" onClick={onSkip}>
+          <button type="button" className="practice-skip" data-testid="practice-skip" disabled={stopped} onClick={onSkip}>
             Skip line
           </button>
         </div>
 
-        <div className="practice-list">
-          <div className="practice-list-head">
-            <span data-testid="practice-line-no">Line {session.lineNo}</span>
-            <span className="practice-line-name" data-testid="practice-line-name">
-              {lineName ?? 'Hidden until complete'}
-            </span>
+        {!stopped && (
+          <div className="practice-list">
+            <div className="practice-list-head">
+              <span data-testid="practice-line-no">Line {session.lineNo}</span>
+              <span className="practice-line-name" data-testid="practice-line-name">
+                {lineName ?? 'Hidden until complete'}
+              </span>
+            </div>
+            <ol data-testid="drill-line" className="move-rows" data-line={formatLine(sans)}>
+              <MoveRows
+                sans={sans}
+                renderMove={(i, san) => (
+                  <span className="move-cell" data-testid="drill-move" aria-current={i === sans.length - 1 ? 'step' : undefined}>
+                    {san}
+                  </span>
+                )}
+              />
+            </ol>
           </div>
-          <ol data-testid="drill-line" className="move-rows" data-line={formatLine(sans)}>
-            <MoveRows
-              sans={sans}
-              renderMove={(i, san) => (
-                <span className="move-cell" data-testid="drill-move" aria-current={i === sans.length - 1 ? 'step' : undefined}>
-                  {san}
-                </span>
-              )}
-            />
-          </ol>
-        </div>
+        )}
 
         <div className="practice-counters">
           <div className="practice-counter-grid">
@@ -329,13 +372,11 @@ export function PracticePanel({
               <span className="practice-counter-caption">first-try accuracy</span>
             </div>
           </div>
-          <div className="practice-round-row">
-            <span>This round</span>
-            <div className="practice-round" data-testid="practice-round">
-              {roundSegments(session, band).map((seg) => (
-                <span key={seg.id} className="round-seg" data-testid="round-seg" data-state={seg.state} />
-              ))}
-            </div>
+          <div className="practice-progress-row">
+            <span data-testid="practice-due">Due today: {dueToday}</span>
+            <span data-testid="practice-new">
+              New this session: {session.introduced.length}/{session.newAllowance}
+            </span>
           </div>
         </div>
       </aside>

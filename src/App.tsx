@@ -14,8 +14,19 @@ import type { DrillState, Rng } from './drill'
 import { expandAll, expandPath } from './layout'
 import { DEFAULT_BAND } from './openings'
 import type { BandId } from './openings'
-import { completeLine, newSession, pickLine, recordSlip, skipLine } from './practice/session'
+import {
+  completeLine,
+  learnMore,
+  newSession,
+  noteReview,
+  pickLine,
+  recordSlip,
+  reviewAnyway,
+  skipLine,
+} from './practice/session'
 import type { PracticeSession } from './practice/session'
+import { dueCount } from './progress/progress'
+import type { Progress } from './progress/progress'
 import { yourMoveKeys } from './tree/annotations'
 import type { BandTree, OpeningTree } from './tree/types'
 
@@ -42,13 +53,15 @@ function isStrictDescendant(band: BandTree, nodeId: string, ancestorId: string):
 }
 
 interface AppProps {
+  /** Your progress (read only here): Practice picks lines from it. */
+  progress: Progress
   /** One review of your move `key` in Practice, clean or a slip; Explore never reports any. */
   onReview: (key: string, clean: boolean) => void
   /** Practice started on an opening and level: the keys of your moves there (progress's index entry). */
   onPractiseLevel: (openingId: string, bandId: BandId, keys: string[]) => void
 }
 
-export default function App({ onReview, onPractiseLevel }: AppProps) {
+export default function App({ progress, onReview, onPractiseLevel }: AppProps) {
   const { config, tree } = useOpeningData()
   const [bandId, setBandId] = useState<BandId>(DEFAULT_BAND)
   const [mode, setMode] = useState<Mode>('explore')
@@ -60,6 +73,7 @@ export default function App({ onReview, onPractiseLevel }: AppProps) {
   const [session, setSession] = useState<PracticeSession>(() => newSession(DEFAULT_BAND))
   const [drill, setDrill] = useState<DrillState>(() => startDrill(tree, bandOf(tree, DEFAULT_BAND)))
   const [completed, setCompleted] = useState<CompletedLine | null>(null)
+  const [pickedAt, setPickedAt] = useState(Date.now) // when the last line was picked: "Due today" is as of then
   const band = useMemo(() => bandOf(tree, bandId), [tree, bandId])
 
   const focusOn = (ids: string[], overview = false) => setFocus((f) => ({ ids, seq: f.seq + 1, overview }))
@@ -68,14 +82,23 @@ export default function App({ onReview, onPractiseLevel }: AppProps) {
   const visibleExpanded = useMemo(() => expandPath(band, expanded, selectedNodeId), [band, expanded, selectedNodeId])
 
   /**
-   * Picks the next line of `from` on `inBand` and starts its drill. The only place `rng` is used, and only
-   * from event handlers and timer callbacks (§8.4), so StrictMode's double renders never consume it.
+   * Picks the next line of `from` on `inBand` from your progress and starts its drill; when the session stops
+   * (the New allowance used up, or caught up), the board rests at the start. The only place `rng` and the time are read, and only from event
+   * handlers and timer callbacks (§8.4), so StrictMode's double renders never consume them.
    */
   const startLine = (from: PracticeSession, inBand: BandTree) => {
-    const { session: next, leafId } = pickLine(from, inBand, rng)
+    const now = Date.now()
+    const { session: next, leafId } = pickLine(from, tree, inBand, progress, now, rng)
+    setPickedAt(now)
     setSession(next)
-    setDrill(startDrill(tree, inBand, leafId))
+    setDrill(startDrill(tree, inBand, leafId ?? undefined))
     setCompleted(null)
+  }
+
+  /** One review of your move: progress records it; a New move also counts toward "New this session". */
+  const review = (key: string, clean: boolean) => {
+    setSession((s) => noteReview(s, progress, key))
+    onReview(key, clean)
   }
 
   /** A fresh Practice session on `inBand`; writes the level's index entry first (progress spec). */
@@ -142,7 +165,7 @@ export default function App({ onReview, onPractiseLevel }: AppProps) {
     setDrill(next)
     if (next.status === 'complete' && session.current !== null) {
       setCompleted({ leafId: session.current.leafId, slips: session.current.slips })
-      setSession(completeLine(session, band))
+      setSession(completeLine(session))
     }
   }
 
@@ -202,18 +225,21 @@ export default function App({ onReview, onPractiseLevel }: AppProps) {
         // board area | practice panel, both rendered by PracticePanel; remounted for every line.
         <main className="app-body app-body--practice">
           <PracticePanel
-            key={`${bandId}:${session.lineNo}`}
+            key={`${bandId}:${session.lineNo}:${session.stop}`}
             band={band}
             drill={drill}
             session={session}
+            dueToday={dueCount(progress, config.id, bandId, pickedAt)}
             completed={completed}
             rng={rng}
             onDrill={updateDrill}
             onSlip={() => setSession(recordSlip)}
             onSkip={() => startLine(skipLine(session), band)}
             onNextLine={() => startLine(session, band)}
+            onLearnMore={() => startLine(learnMore(session), band)}
+            onReviewAnyway={() => startLine(reviewAnyway(session), band)}
             onReviewLine={reviewLine}
-            onReview={onReview}
+            onReview={review}
           />
         </main>
       )}

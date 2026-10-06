@@ -3,23 +3,31 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import {
+  NEW_PER_SESSION,
   accuracy,
   completeLine,
-  leavesOf,
+  linesOf,
   newSession,
+  learnMore,
+  noteReview,
   pickLine,
   recordSlip,
-  roundSegments,
+  reviewAnyway,
   skipLine,
 } from './session';
 import type { PracticeSession } from './session';
 import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } from '../drill';
 import type { DrillState, Rng } from '../drill';
+import { SPEEDS, TREE_PARAMS } from '../openings';
 import type { BandId } from '../openings';
+import { emptyProgress, recordReview } from '../progress/progress';
+import type { Progress } from '../progress/progress';
+import { lineMoves } from '../tree/format';
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types';
 
-// design-v2 spec §4.3 "Pure logic" + review resolutions §8.3, §8.4, §8.12. Every expected value below is
-// hand-derived from the spec, never from the module.
+// design-v2 spec §4.3 "Pure logic" + review resolutions §8.3, §8.4, §8.12, and the progress spec's "Practice line
+// picking" (.scratch/progress/spec.md). Every expected value below is hand-derived from the specs, never from the
+// module.
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -93,6 +101,21 @@ function buildBand(rootChildren: string[], defs: Def[], order?: string[]): BandT
   return { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes };
 }
 
+/** The Italian as White around one band (you play e4, Nf3, Bc4 in the trunk). */
+function treeOf(band: BandTree): OpeningTree {
+  return {
+    openingId: 'italian',
+    name: 'Italian Game',
+    learner: 'white',
+    trunk: TRUNK,
+    trunkSan: ['e4', 'e5', 'Nf3', 'Nc6', 'Bc4'],
+    speeds: SPEEDS,
+    params: TREE_PARAMS,
+    generatedAt: '2026-10-05T00:00:00.000Z',
+    bands: [band],
+  };
+}
+
 // Root children in `children` order R1, R2, R3 (which is NOT alphabetical: f8c5… < g8f6… < h7h6).
 const R1 = 'g8f6.d2d3'; //                3…Nf6 4.d3, share .5
 const R1b = 'g8f6.d2d3.f8e7.b1c3'; //     4…Be7 5.Nc3, share .5  → pathShare .25   (R1's first child)
@@ -113,21 +136,64 @@ const DEFS: Def[] = [
 const ORDER = ['root', R3, R2, R2a, R1, R1a, R1b];
 const mkBand = () => buildBand([R1, R2, R3], DEFS, ORDER);
 const BAND = mkBand();
+const TREE = treeOf(BAND);
 
 /** Root with no children: the only "line" is the trunk itself. */
 const BARE = buildBand([], []);
+const BARE_TREE = treeOf(BARE);
 
-// DFS leaves in children order: R1b .25, R1a .125, R2a .125, R3 .125 → S = .625 (≠ 1, so a missing
+/** The progress key of your move `uci` after `before`: the first 4 FEN fields | UCI (progress spec "Keys"). */
+const keyAfter = (before: string[], uci: string): string =>
+  `${replay(before).fen().split(' ').slice(0, 4).join(' ')}|${uci}`;
+
+// Your moves: the trunk's three, then the learner moves of R1, R1b, R1a and R2 (R2a and R3 have none).
+const E4 = keyAfter([], 'e2e4');
+const NF3 = keyAfter(['e2e4', 'e7e5'], 'g1f3');
+const BC4 = keyAfter(['e2e4', 'e7e5', 'g1f3', 'b8c6'], 'f1c4');
+const D3 = keyAfter([...TRUNK, 'g8f6'], 'd2d3'); //                     4.d3 (R1, so R1b and R1a)
+const NC3 = keyAfter([...TRUNK, 'g8f6', 'd2d3', 'f8e7'], 'b1c3'); //    5.Nc3 (R1b only)
+const C3_R1A = keyAfter([...TRUNK, 'g8f6', 'd2d3', 'f8c5'], 'c2c3'); // 5.c3 (R1a only)
+const C3_R2 = keyAfter([...TRUNK, 'f8c5'], 'c2c3'); //                  4.c3 (R2a only)
+const ALL_KEYS = [E4, NF3, BC4, D3, NC3, C3_R1A, C3_R2];
+
+// DFS lines in children order: R1b .25, R1a .125, R2a .125, R3 .125 → S = .625 (≠ 1, so a missing
 // normalisation is detectable). Normalised cumulative: R1b .4, R1a .6, R2a .8, R3 1.0.
-// (BFS would give R3 first; alphabetical would give R2a first.)
-const LEAVES = [
-  { leafId: R1b, rootChildId: R1, weight: 0.25 },
-  { leafId: R1a, rootChildId: R1, weight: 0.125 },
-  { leafId: R2a, rootChildId: R2, weight: 0.125 },
-  { leafId: R3, rootChildId: R3, weight: 0.125 },
+// (BFS would give R3 first; alphabetical would give R2a first.) New moves on a fresh record: 5, 5, 4, 3.
+const LINES = [
+  { leafId: R1b, weight: 0.25, keys: [E4, NF3, BC4, D3, NC3] },
+  { leafId: R1a, weight: 0.125, keys: [E4, NF3, BC4, D3, C3_R1A] },
+  { leafId: R2a, weight: 0.125, keys: [E4, NF3, BC4, C3_R2] },
+  { leafId: R3, weight: 0.125, keys: [E4, NF3, BC4] },
 ];
 
 const BAND_ID: BandId = '1400-1800';
+
+/** "Now" in every pick: 5 Oct 2026, 10:00 local. */
+const NOW = new Date(2026, 9, 5, 10, 0).getTime();
+const TODAY = '2026-10-05';
+const YESTERDAY = '2026-10-04';
+const TOMORROW = '2026-10-06';
+const LATER = '2026-11-01';
+
+/** A record holding `moves` (state Known unless given), each last reviewed a day ago. */
+function progressWith(moves: Record<string, { due: string; state?: 'learning' | 'known' }>): Progress {
+  const p = emptyProgress();
+  for (const [key, { due, state = 'known' }] of Object.entries(moves)) {
+    p.moves[key] = { state, clean: state === 'known' ? 3 : 1, due, last: NOW - 86_400_000 };
+  }
+  return p;
+}
+
+/** Every move of the fixture Known: `dueKeys` due today, the rest not until LATER. */
+const allKnown = (...dueKeys: string[]): Progress =>
+  progressWith(Object.fromEntries(ALL_KEYS.map((k) => [k, { due: dueKeys.includes(k) ? TODAY : LATER }])));
+
+/** `n` keys introduced earlier this session (moves of another level, so in none of the fixture's lines). */
+const introducedElsewhere = (n: number): string[] => Array.from({ length: n }, (_, i) => `elsewhere-${i}`);
+
+/** R1b played clean once: its five moves Learning, due tomorrow. */
+const afterR1b = (): Progress =>
+  progressWith(Object.fromEntries([E4, NF3, BC4, D3, NC3].map((k) => [k, { due: TOMORROW, state: 'learning' as const }])));
 
 const fixed = (v: number) => vi.fn<Rng>(() => v);
 const noRng = () => vi.fn<Rng>(() => 0);
@@ -138,9 +204,13 @@ function session(over: Partial<PracticeSession> = {}): PracticeSession {
     lineNo: 0,
     done: 0,
     clean: 0,
-    roundDone: [],
+    introduced: [],
     retry: [],
     sinceRetry: 0,
+    skipped: [],
+    newAllowance: 10,
+    reviewAnyway: false,
+    stop: null,
     current: null,
     ...over,
   };
@@ -154,22 +224,24 @@ function deepFreeze<T>(o: T): T {
   return o;
 }
 
-const sorted = (xs: readonly string[]) => [...xs].sort();
-
 // ---------------------------------------------------------------------------
 // newSession
 // ---------------------------------------------------------------------------
 
 describe('newSession', () => {
-  it('zero counters, empty round and retry queue, no current line', () => {
+  it('zero counters, nothing introduced of an allowance of 10, empty retry queue and skips, not stopped, no current line', () => {
     const s = newSession('1400-1800');
     expect(s.bandId).toBe('1400-1800');
     expect(s.lineNo).toBe(0);
     expect(s.done).toBe(0);
     expect(s.clean).toBe(0);
-    expect(s.roundDone).toEqual([]);
+    expect(s.introduced).toEqual([]);
+    expect(s.newAllowance).toBe(10);
     expect(s.retry).toEqual([]);
     expect(Number.isFinite(s.sinceRetry)).toBe(true);
+    expect(s.skipped).toEqual([]);
+    expect(s.reviewAnyway).toBe(false);
+    expect(s.stop).toBeNull();
     expect(s.current).toBeNull();
   });
 
@@ -182,48 +254,273 @@ describe('newSession', () => {
     const a = newSession('u1400');
     const b = newSession('u1400');
     expect(a).not.toBe(b);
-    expect(a.roundDone).not.toBe(b.roundDone);
+    expect(a.introduced).not.toBe(b.introduced);
     expect(a.retry).not.toBe(b.retry);
+    expect(a.skipped).not.toBe(b.skipped);
   });
 });
 
 // ---------------------------------------------------------------------------
-// leavesOf
+// linesOf
 // ---------------------------------------------------------------------------
 
-describe('leavesOf', () => {
-  it('every childless node, depth-first in children order, weight = pathShare, rootChildId = depth-1 ancestor', () => {
-    expect(leavesOf(BAND)).toEqual(LEAVES);
+describe('linesOf', () => {
+  it('every childless node, depth-first in children order, weight = pathShare, with the keys of your moves along it (trunk included)', () => {
+    expect(linesOf(TREE, BAND)).toEqual(LINES);
   });
 
-  it('a depth-1 leaf is its own root child', () => {
-    const r3 = leavesOf(BAND).find((l) => l.leafId === R3);
-    expect(r3).toEqual({ leafId: R3, rootChildId: R3, weight: 0.125 });
+  it('does not depend on the key order of band.nodes', () => {
+    const insertionOrdered = buildBand([R1, R2, R3], DEFS); // parent-first insertion
+    expect(linesOf(treeOf(insertionOrdered), insertionOrdered)).toEqual(LINES);
   });
 
   it('never lists the root or an inner node when the root has children', () => {
-    const ids = leavesOf(BAND).map((l) => l.leafId);
+    const ids = linesOf(TREE, BAND).map((l) => l.leafId);
     expect(ids).not.toContain('root');
     expect(ids).not.toContain(R1);
     expect(ids).not.toContain(R2);
   });
 
-  it('does not depend on the key order of band.nodes', () => {
-    const insertionOrdered = buildBand([R1, R2, R3], DEFS); // parent-first insertion
-    expect(leavesOf(insertionOrdered)).toEqual(LEAVES);
+  it("root-only band → one line, 'root', weight 1, the trunk's moves of yours", () => {
+    expect(linesOf(BARE_TREE, BARE)).toEqual([{ leafId: 'root', weight: 1, keys: [E4, NF3, BC4] }]);
   });
 
-  it("root-only band → [{ leafId: 'root', rootChildId: null, weight: 1 }]", () => {
-    expect(leavesOf(BARE)).toEqual([{ leafId: 'root', rootChildId: null, weight: 1 }]);
+  it("a Black tree: your moves are the trunk's odd plies and the learner moves", () => {
+    const black: OpeningTree = { ...treeOf(BAND), learner: 'black', trunk: ['e2e4', 'e7e5'], trunkSan: ['e4', 'e5'] };
+    const blackBand = buildBlackBand();
+    const e5 = keyAfter(['e2e4'], 'e7e5');
+    const nc6 = keyAfter(['e2e4', 'e7e5', 'g1f3'], 'b8c6');
+    expect(linesOf(black, blackBand)).toEqual([
+      { leafId: 'g1f3.b8c6', weight: 0.6, keys: [e5, nc6] },
+      { leafId: 'f1c4', weight: 0.4, keys: [e5] },
+    ]);
   });
 });
 
+/** 1.e4 e5 as Black: 2.Nf3 Nc6 (share .6) or 2.Bc4 with no move of yours (share .4). */
+function buildBlackBand(): BandTree {
+  const rootFen = replay(['e2e4', 'e7e5']).fen();
+  const node = (id: string, moves: string[], share: number, learner: string | null): TreeNode => ({
+    id,
+    parentId: 'root',
+    depth: 1,
+    ply: 2 + moves.length,
+    fen: replay(['e2e4', 'e7e5', ...moves]).fen(),
+    opponentMove: { san: replay(['e2e4', 'e7e5']).move({ from: moves[0].slice(0, 2), to: moves[0].slice(2, 4) }).san, uci: moves[0], share, games: 100 },
+    learnerMove: learner ? { san: learner, uci: moves[1], games: 60 } : null,
+    pathShare: share,
+    games: 100,
+    opening: null,
+    children: [],
+  });
+  return {
+    bandId: '1400-1800',
+    label: '1400–1800',
+    ratings: [1400, 1600],
+    rootId: 'root',
+    nodes: {
+      root: { id: 'root', parentId: null, depth: 0, ply: 2, fen: rootFen, opponentMove: null, learnerMove: null, pathShare: 1, games: 1000, opening: null, children: ['g1f3.b8c6', 'f1c4'] },
+      'g1f3.b8c6': node('g1f3.b8c6', ['g1f3', 'b8c6'], 0.6, 'Nc6'),
+      f1c4: node('f1c4', ['f1c4'], 0.4, null),
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------
-// pickLine
+// pickLine: New moves (progress spec "Practice line picking")
 // ---------------------------------------------------------------------------
 
-describe('pickLine: weighted pick over leaves (one rng() call, cumulative as in drill.ts)', () => {
-  // r = rng() * S; first leaf whose cumulative weight is > r. Normalised cumulative: .4 / .6 / .8 / 1.0.
+/** pickLine on the fixture band at NOW. */
+const pick = (s: PracticeSession, p: Progress, rng: Rng) => pickLine(s, TREE, BAND, p, NOW, rng);
+
+describe('pickLine: New moves when nothing is due', () => {
+  it('a fresh record: the line with the most New moves (R1b and R1a have 5; R1b weighs more), without calling rng', () => {
+    const rng = noRng();
+    const { session: s, leafId } = pick(newSession(BAND_ID), emptyProgress(), rng);
+    expect(leafId).toBe(R1b);
+    expect(rng).not.toHaveBeenCalled();
+    expect(s.current).toEqual({ leafId: R1b, slips: 0 });
+    expect(s.stop).toBeNull();
+  });
+});
+
+describe('pickLine: what a pick changes', () => {
+  it('lineNo + 1 and sinceRetry + 1; done, clean, introduced, retry, skipped and bandId unchanged', () => {
+    const before = session({ lineNo: 4, done: 3, clean: 2, introduced: [E4], retry: [R2a], sinceRetry: 0, skipped: [R3] });
+    const { session: s } = pick(before, emptyProgress(), noRng());
+    expect(s).toEqual({ ...before, lineNo: 5, sinceRetry: 1, current: s.current });
+  });
+
+  it('replaces any previous current line, with slips reset to 0', () => {
+    const before = session({ lineNo: 1, current: { leafId: R3, slips: 4 } });
+    const { session: s, leafId } = pick(before, emptyProgress(), noRng());
+    expect(leafId).toBe(R1b);
+    expect(s.current).toEqual({ leafId: R1b, slips: 0 });
+  });
+
+  it('the returned leafId is always session.current.leafId', () => {
+    for (const p of [emptyProgress(), allKnown(C3_R2), afterR1b()]) {
+      const { session: s, leafId } = pick(newSession(BAND_ID), p, fixed(0.5));
+      expect(s.current?.leafId).toBe(leafId);
+    }
+  });
+});
+
+describe('pickLine: New moves within the allowance (NEW_PER_SESSION = 10)', () => {
+  it('prefers the most New moves that fit the room left: 6 introduced → room 4 → R2a (4), not R1b or R1a (5)', () => {
+    const rng = noRng();
+    const { leafId } = pick(session({ introduced: introducedElsewhere(6) }), emptyProgress(), rng);
+    expect(leafId).toBe(R2a);
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it('room 3 → R3 (3 New), the only line that fits', () => {
+    expect(pick(session({ introduced: introducedElsewhere(7) }), emptyProgress(), noRng()).leafId).toBe(R3);
+  });
+
+  it.each([
+    [0, R1a],
+    [0.49, R1a],
+    [0.5, R2a],
+    [0.999, R2a],
+  ] as const)('equal New moves and weight (R1a, R2a: 1 each, .125) → one rng call picks in line order: rng %s → %s', (v, leaf) => {
+    const rng = fixed(v);
+    const s = session({ lineNo: 1, done: 1, clean: 1, introduced: [E4, NF3, BC4, D3, NC3] });
+    const { leafId } = pick(s, afterR1b(), rng);
+    expect(rng).toHaveBeenCalledTimes(1);
+    expect(leafId).toBe(leaf);
+  });
+
+  it('a line with no New moves is never a New pick (R3 after R1b)', () => {
+    for (let i = 0; i < 20; i++) {
+      const s = session({ introduced: [E4, NF3, BC4, D3, NC3] });
+      expect(pick(s, afterR1b(), fixed(i / 20)).leafId).not.toBe(R3);
+    }
+  });
+
+  it('no line fits the room left (9 introduced → room 1, every line has ≥ 3 New) → the fewest New: R3', () => {
+    const rng = noRng();
+    expect(pick(session({ introduced: introducedElsewhere(9) }), emptyProgress(), rng).leafId).toBe(R3);
+    expect(rng).not.toHaveBeenCalled();
+  });
+});
+
+describe('pickLine: due moves first', () => {
+  it('the line with the most due moves: 4.d3 due today and 5.Nc3 overdue → R1b (2), not R1a (1)', () => {
+    const p = progressWith({ ...Object.fromEntries(ALL_KEYS.map((k) => [k, { due: LATER }])), [D3]: { due: TODAY }, [NC3]: { due: YESTERDAY } });
+    const rng = noRng();
+    const { session: s, leafId } = pick(newSession(BAND_ID), p, rng);
+    expect(leafId).toBe(R1b);
+    expect(rng).not.toHaveBeenCalled();
+    expect(s.current).toEqual({ leafId: R1b, slips: 0 });
+  });
+
+  it('more due moves beat a heavier line: 1.e4 and 4.c3 due → R2a (2), not R1b (1)', () => {
+    expect(pick(newSession(BAND_ID), allKnown(E4, C3_R2), noRng()).leafId).toBe(R2a);
+  });
+
+  it('equal due moves → the heavier line: 5.Nc3 and 4.c3 due → R1b (.25), not R2a (.125), without rng', () => {
+    const rng = noRng();
+    expect(pick(newSession(BAND_ID), allKnown(NC3, C3_R2), rng).leafId).toBe(R1b);
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [0, R1a],
+    [0.999, R2a],
+  ] as const)('equal due moves and weight (5.c3 in R1a, 4.c3 in R2a) → one rng call: rng %s → %s', (v, leaf) => {
+    const rng = fixed(v);
+    expect(pick(newSession(BAND_ID), allKnown(C3_R1A, C3_R2), rng).leafId).toBe(leaf);
+    expect(rng).toHaveBeenCalledTimes(1);
+  });
+
+  it('a due move comes before New moves: only 4.c3 remembered (due), the rest New → R2a, not R1b (5 New)', () => {
+    expect(pick(newSession(BAND_ID), progressWith({ [C3_R2]: { due: TODAY } }), noRng()).leafId).toBe(R2a);
+  });
+
+  it('due moves are served whatever the New allowance: 10 introduced, 4.c3 due → R2a', () => {
+    const s = session({ introduced: introducedElsewhere(10) });
+    expect(pick(s, allKnown(C3_R2), noRng()).leafId).toBe(R2a);
+  });
+
+  it('a move due tomorrow is not due: only 4.c3 due tomorrow, the rest New → a New pick (R1b)', () => {
+    expect(pick(newSession(BAND_ID), progressWith({ [C3_R2]: { due: TOMORROW } }), noRng()).leafId).toBe(R1b);
+  });
+});
+
+describe('pickLine: stopping — caught up, or the New allowance used up', () => {
+  it("every move Known and none due → no line: leafId null, stop 'caught-up', no current line, lineNo and sinceRetry kept, no rng", () => {
+    const rng = noRng();
+    const before = session({ lineNo: 4, done: 4, clean: 3, sinceRetry: 3, current: null });
+    const { session: s, leafId } = pick(before, allKnown(), rng);
+    expect(leafId).toBeNull();
+    expect(rng).not.toHaveBeenCalled();
+    expect(s).toEqual({ ...before, stop: 'caught-up' });
+  });
+
+  it("New moves remain but this session has introduced its 10 and nothing is due → stop 'cap', not caught up", () => {
+    const rng = noRng();
+    const before = session({ lineNo: 2, introduced: introducedElsewhere(10) });
+    const { session: s, leafId } = pick(before, emptyProgress(), rng);
+    expect(leafId).toBeNull();
+    expect(rng).not.toHaveBeenCalled();
+    expect(s).toEqual({ ...before, stop: 'cap' });
+  });
+
+  it("one New move left anywhere is enough for 'cap': only 4.c3 New, the rest Known and not due", () => {
+    const p = progressWith(Object.fromEntries(ALL_KEYS.filter((k) => k !== C3_R2).map((k) => [k, { due: LATER }])));
+    expect(pick(session({ introduced: introducedElsewhere(10) }), p, noRng()).session.stop).toBe('cap');
+    expect(pick(session(), p, noRng()).leafId).toBe(R2a); // with room left it is the New pick
+  });
+
+  it('over the allowance (11 of 10, after a line that went over) is the cap too', () => {
+    expect(pick(session({ introduced: introducedElsewhere(11) }), emptyProgress(), noRng()).session.stop).toBe('cap');
+  });
+
+  it('9 introduced is still under the cap: a New line is picked', () => {
+    expect(pick(session({ introduced: introducedElsewhere(9) }), emptyProgress(), noRng()).leafId).not.toBeNull();
+  });
+
+  it('a pick that finds a line clears stop', () => {
+    for (const stop of ['cap', 'caught-up'] as const) {
+      const { session: s, leafId } = pick(session({ stop }), allKnown(C3_R2), noRng());
+      expect(leafId).toBe(R2a);
+      expect(s.stop).toBeNull();
+    }
+  });
+});
+
+describe('learnMore: "Learn 10 more" raises this session\'s New allowance by 10', () => {
+  it('newAllowance + 10 each time; nothing else changes', () => {
+    const before = session({ lineNo: 2, done: 2, clean: 2, introduced: introducedElsewhere(10), stop: 'cap' });
+    const once = learnMore(before);
+    expect(once).toEqual({ ...before, newAllowance: 20 });
+    expect(learnMore(once).newAllowance).toBe(30);
+  });
+
+  it('after the cap, the next pick introduces New moves again: 10 introduced of 20 → room 10 → R1b (5 New)', () => {
+    const rng = noRng();
+    const capped = session({ introduced: introducedElsewhere(10), stop: 'cap' });
+    const { session: s, leafId } = pick(learnMore(capped), emptyProgress(), rng);
+    expect(leafId).toBe(R1b);
+    expect(s.stop).toBeNull();
+    expect(s.newAllowance).toBe(20);
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it('the room left counts against the raised allowance: 16 of 20 → room 4 → R2a', () => {
+    const s = learnMore(session({ introduced: introducedElsewhere(16) }));
+    expect(pick(s, emptyProgress(), noRng()).leafId).toBe(R2a);
+  });
+});
+
+describe("reviewAnyway: once caught up, today's weighted pick (one rng() call, cumulative as in drill.ts)", () => {
+  it('sets reviewAnyway and changes nothing else', () => {
+    const before = session({ lineNo: 3, done: 3, clean: 2, stop: 'caught-up', introduced: [E4] });
+    expect(reviewAnyway(before)).toEqual({ ...before, reviewAnyway: true });
+  });
+
+  // r = rng() * S; first line whose cumulative weight is > r. Normalised cumulative: .4 / .6 / .8 / 1.0.
   // 0.3 separates weighted (R1b) from uniform and from un-normalised picks (both R1a); 0.5 → R1a
   // (uniform: R2a; un-normalised: R3); 0.78 → R2a (uniform: R3).
   it.each([
@@ -234,108 +531,53 @@ describe('pickLine: weighted pick over leaves (one rng() call, cumulative as in 
     [0.78, R2a],
     [0.9, R3],
     [0.999, R3],
-  ] as const)('rng %s → %s', (v, leaf) => {
+  ] as const)('everything Known, none due: rng %s → %s', (v, leaf) => {
     const rng = fixed(v);
-    const { session: s, leafId } = pickLine(newSession(BAND_ID), BAND, rng);
+    const { session: s, leafId } = pick(reviewAnyway(session({ stop: 'caught-up' })), allKnown(), rng);
     expect(rng).toHaveBeenCalledTimes(1);
     expect(leafId).toBe(leaf);
-    expect(s.current).toEqual({
-      leafId: leaf,
-      rootChildId: LEAVES.find((l) => l.leafId === leaf)!.rootChildId,
-      slips: 0,
-    });
-  });
-
-  it('lineNo + 1 and sinceRetry + 1; done, clean, retry, roundDone and bandId unchanged', () => {
-    const before = session({ lineNo: 4, done: 3, clean: 2, roundDone: [R3], retry: [R2a], sinceRetry: 0 });
-    const { session: s } = pickLine(before, BAND, fixed(0));
-    expect(s.lineNo).toBe(5);
-    expect(s.sinceRetry).toBe(1);
-    expect(s.done).toBe(3);
-    expect(s.clean).toBe(2);
-    expect(s.retry).toEqual([R2a]);
-    expect(s.roundDone).toEqual([R3]);
-    expect(s.bandId).toBe(BAND_ID);
-  });
-
-  it('replaces any previous current line, with slips reset to 0', () => {
-    const before = session({ lineNo: 1, current: { leafId: R3, rootChildId: R3, slips: 4 } });
-    const { session: s, leafId } = pickLine(before, BAND, fixed(0));
-    expect(leafId).toBe(R1b);
-    expect(s.current).toEqual({ leafId: R1b, rootChildId: R1, slips: 0 });
-  });
-
-  it('the returned leafId is always session.current.leafId', () => {
-    for (const v of [0, 0.25, 0.5, 0.75, 0.99]) {
-      const { session: s, leafId } = pickLine(newSession(BAND_ID), BAND, fixed(v));
-      expect(s.current?.leafId).toBe(leafId);
-    }
+    expect(s.current).toEqual({ leafId: leaf, slips: 0 });
+    expect(s.stop).toBeNull();
   });
 
   it('with mulberry32 the frequencies follow the weights (≈ .4 / .2 / .2 / .2)', () => {
     const rng = mulberry32(1234);
     const counts: Record<string, number> = { [R1b]: 0, [R1a]: 0, [R2a]: 0, [R3]: 0 };
     const N = 20000;
-    for (let i = 0; i < N; i++) counts[pickLine(newSession(BAND_ID), BAND, rng).leafId]++;
+    const anyway = reviewAnyway(newSession(BAND_ID));
+    const p = allKnown();
+    for (let i = 0; i < N; i++) counts[pick(anyway, p, rng).leafId!]++;
     expect(counts[R1b] / N).toBeCloseTo(0.4, 1);
     expect(counts[R1a] / N).toBeCloseTo(0.2, 1);
     expect(counts[R2a] / N).toBeCloseTo(0.2, 1);
     expect(counts[R3] / N).toBeCloseTo(0.2, 1);
   });
-});
 
-describe('pickLine: round preference', () => {
-  it('never picks a leaf under a root child already done this round', () => {
-    for (let i = 0; i < 100; i++) {
-      const rng = fixed(i / 100);
-      const { leafId, session: s } = pickLine(session({ roundDone: [R1] }), BAND, rng);
-      expect([R2a, R3]).toContain(leafId);
-      expect(s.current?.rootChildId).not.toBe(R1);
-      expect(rng).toHaveBeenCalledTimes(1);
+  it('it stays on: a later pick that finds nothing due or New is weighted again, never caught up', () => {
+    let s = reviewAnyway(session({ stop: 'caught-up' }));
+    for (let i = 0; i < 3; i++) {
+      const p = pick(s, allKnown(), fixed(0));
+      expect(p.leafId).toBe(R1b);
+      s = { ...p.session, current: null };
     }
   });
 
-  // roundDone [R3] → candidates R1b .25, R1a .125, R2a .125; S = .5; normalised cumulative .5 / .75 / 1.
-  // 0.45 → R1b (uniform: R1a; weighting by the full S = .625 instead of the candidates' .5: R1a).
-  it.each([
-    [0, R1b],
-    [0.45, R1b],
-    [0.6, R1a],
-    [0.8, R2a],
-    [0.999, R2a],
-  ] as const)('weights renormalise over the remaining candidates: rng %s → %s', (v, leaf) => {
-    const rng = fixed(v);
-    const { leafId } = pickLine(session({ roundDone: [R3] }), BAND, rng);
+  it('due moves still come first (no rng): 4.c3 due → R2a', () => {
+    const rng = noRng();
+    expect(pick(reviewAnyway(session()), allKnown(C3_R2), rng).leafId).toBe(R2a);
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it('New moves within the allowance still come before it: a fresh record → R1b by its New moves', () => {
+    const rng = noRng();
+    expect(pick(reviewAnyway(session()), emptyProgress(), rng).leafId).toBe(R1b);
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it('with the allowance used up, it is weighted over every line: 10 introduced, fresh record, rng .9 → R3', () => {
+    const rng = fixed(0.9);
+    expect(pick(reviewAnyway(session({ introduced: introducedElsewhere(10) })), emptyProgress(), rng).leafId).toBe(R3);
     expect(rng).toHaveBeenCalledTimes(1);
-    expect(leafId).toBe(leaf);
-  });
-
-  it('only one root child left → always its leaf', () => {
-    for (let i = 0; i < 100; i++) {
-      const { leafId, session: s } = pickLine(session({ roundDone: [R3, R1] }), BAND, fixed(i / 100));
-      expect(leafId).toBe(R2a);
-      expect(s.current).toEqual({ leafId: R2a, rootChildId: R2, slips: 0 });
-      expect(s.roundDone).toEqual([R3, R1]); // not all done → no reset
-    }
-  });
-
-  it('all root children done → roundDone resets to [] and every leaf is a candidate again', () => {
-    const rng = fixed(0.5);
-    const before = session({ lineNo: 3, done: 3, clean: 3, roundDone: [R3, R1, R2], sinceRetry: 3 });
-    const { session: s, leafId } = pickLine(before, BAND, rng);
-    expect(rng).toHaveBeenCalledTimes(1);
-    expect(s.roundDone).toEqual([]);
-    expect(leafId).toBe(R1a); // rng .5 over all four leaves (see the weighted table)
-    expect(s.current).toEqual({ leafId: R1a, rootChildId: R1, slips: 0 });
-    expect(s.lineNo).toBe(4);
-    expect(s.done).toBe(3);
-    expect(s.clean).toBe(3);
-  });
-
-  it('reset picks by the full weights (rng 0 → first DFS leaf, rng .999 → last)', () => {
-    const all = session({ roundDone: [R1, R2, R3] });
-    expect(pickLine(all, BAND, fixed(0)).leafId).toBe(R1b);
-    expect(pickLine(all, BAND, fixed(0.999)).leafId).toBe(R3);
   });
 });
 
@@ -344,47 +586,146 @@ describe('pickLine: retry queue', () => {
     for (const since of [2, 3, 10]) {
       const rng = noRng();
       const before = session({ lineNo: 6, retry: [R2a, R3], sinceRetry: since });
-      const { session: s, leafId } = pickLine(before, BAND, rng);
+      const { session: s, leafId } = pick(before, emptyProgress(), rng);
       expect(rng).not.toHaveBeenCalled();
       expect(leafId).toBe(R2a);
-      expect(s.current).toEqual({ leafId: R2a, rootChildId: R2, slips: 0 });
+      expect(s.current).toEqual({ leafId: R2a, slips: 0 });
       expect(s.retry).toEqual([R2a, R3]);
       expect(s.lineNo).toBe(7);
       expect(s.sinceRetry).toBe(since + 1);
     }
   });
 
-  it('sinceRetry 0 or 1 → the retry waits; a weighted pick is made (one rng call)', () => {
+  it('sinceRetry 0 or 1 → the retry waits; the pick follows the progress and leaves the queued line to the queue', () => {
     for (const since of [0, 1]) {
-      const rng = fixed(0.999);
-      const { session: s, leafId } = pickLine(session({ retry: [R1b], sinceRetry: since }), BAND, rng);
-      expect(rng).toHaveBeenCalledTimes(1);
-      expect(leafId).toBe(R3);
+      const rng = noRng();
+      // A fresh record: R1b and R1a have the most New moves (5); R1b is queued, so R1a.
+      const { session: s, leafId } = pick(session({ retry: [R1b], sinceRetry: since }), emptyProgress(), rng);
+      expect(rng).not.toHaveBeenCalled();
+      expect(leafId).toBe(R1a);
       expect(s.retry).toEqual([R1b]);
       expect(s.sinceRetry).toBe(since + 1);
     }
   });
 
+  it('a queued line is not a due pick: 4.d3 and 5.Nc3 due, R1b (both) queued → R1a (4.d3)', () => {
+    expect(pick(session({ retry: [R1b], sinceRetry: 1 }), allKnown(D3, NC3), noRng()).leafId).toBe(R1a);
+  });
+
   it('FIFO: the oldest queued leaf is served first', () => {
-    const { leafId } = pickLine(session({ retry: [R3, R1b, R2a], sinceRetry: 2 }), BAND, noRng());
+    const { leafId } = pick(session({ retry: [R3, R1b, R2a], sinceRetry: 2 }), emptyProgress(), noRng());
     expect(leafId).toBe(R3);
   });
 
-  it('a retry is served even when its root child is already done this round (and the round is not reset)', () => {
+  it('a due retry comes before due moves elsewhere', () => {
     const rng = noRng();
-    const before = session({ roundDone: [R1, R2, R3], retry: [R1a], sinceRetry: 2 });
-    const { session: s, leafId } = pickLine(before, BAND, rng);
-    expect(rng).not.toHaveBeenCalled();
+    const { leafId } = pick(session({ retry: [R1a], sinceRetry: 2 }), allKnown(NC3, C3_R2), rng);
     expect(leafId).toBe(R1a);
-    expect(s.current).toEqual({ leafId: R1a, rootChildId: R1, slips: 0 });
-    expect(sorted(s.roundDone)).toEqual(sorted([R1, R2, R3]));
+    expect(rng).not.toHaveBeenCalled();
   });
 
-  it('empty retry queue with a large sinceRetry → weighted pick', () => {
-    const rng = fixed(0);
-    const { leafId } = pickLine(session({ retry: [], sinceRetry: 50 }), BAND, rng);
-    expect(rng).toHaveBeenCalledTimes(1);
+  it('empty retry queue with a large sinceRetry → the progress picks (a fresh record → R1b, no rng)', () => {
+    const rng = noRng();
+    const { leafId } = pick(session({ retry: [], sinceRetry: 50 }), emptyProgress(), rng);
+    expect(rng).not.toHaveBeenCalled();
     expect(leafId).toBe(R1b);
+  });
+
+  it('a waiting retry is served early rather than stopping when nothing else is due or New', () => {
+    const rng = noRng();
+    // 5.Nc3 (slipped, so due) is only in R1b, which is queued; everything else is Known and not due.
+    const { session: s, leafId } = pick(session({ retry: [R1b], sinceRetry: 0 }), allKnown(NC3), rng);
+    expect(leafId).toBe(R1b);
+    expect(s.stop).toBeNull();
+    expect(s.current).toEqual({ leafId: R1b, slips: 0 });
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it('after "Review anyway", the retry still waits its two lines (weighted picks meanwhile)', () => {
+    const rng = fixed(0.999);
+    const { leafId } = pick(reviewAnyway(session({ retry: [R1b], sinceRetry: 1 })), allKnown(), rng);
+    expect(leafId).toBe(R3);
+    expect(rng).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('skipLine: a skipped line goes to the back of the line-up', () => {
+  it('current → null and its leaf at the end of skipped; every counter and the retry queue are unchanged', () => {
+    const before = session({ lineNo: 4, done: 3, clean: 2, introduced: [E4], retry: [R3], sinceRetry: 1, skipped: [R1b],
+      current: { leafId: R2a, slips: 2 } });
+    expect(skipLine(before)).toEqual({ ...before, skipped: [R1b, R2a], current: null });
+  });
+
+  it('skipping a line again moves it to the end', () => {
+    const before = session({ skipped: [R1b, R2a], current: { leafId: R1b, slips: 0 } });
+    expect(skipLine(before).skipped).toEqual([R2a, R1b]);
+  });
+
+  it('no current line → the same state', () => {
+    const s = deepFreeze(session({ lineNo: 2, skipped: [R3] }));
+    expect(skipLine(s)).toBe(s);
+  });
+
+  it('the next pick passes over it: a fresh record, R1b skipped → R1a (also 5 New)', () => {
+    const first = pick(newSession(BAND_ID), emptyProgress(), noRng());
+    expect(first.leafId).toBe(R1b);
+    const again = pick(skipLine(first.session), emptyProgress(), noRng());
+    expect(again.leafId).toBe(R1a);
+    expect(again.session.lineNo).toBe(2);
+  });
+
+  it('skipping every line cycles through them, the oldest skip first', () => {
+    const p = emptyProgress();
+    let s = newSession(BAND_ID);
+    const seen: (string | null)[] = [];
+    for (let i = 0; i < 6; i++) {
+      const next = pick(s, p, noRng());
+      seen.push(next.leafId);
+      s = skipLine(next.session);
+    }
+    expect(seen).toEqual([R1b, R1a, R2a, R3, R1b, R1a]);
+  });
+
+  it('within its tier only: a skipped line with a due move still comes before New lines', () => {
+    const p = progressWith({ [C3_R2]: { due: TODAY } }); // R2a's 4.c3 due, the rest New
+    expect(pick(session({ skipped: [R2a] }), p, noRng()).leafId).toBe(R2a);
+  });
+
+  it('a skipped retry stays queued and is served again by the next pick', () => {
+    let s = session({ retry: [R2a], sinceRetry: 2 });
+    const first = pick(s, emptyProgress(), noRng());
+    expect(first.leafId).toBe(R2a);
+    s = skipLine(first.session);
+    expect(s.retry).toEqual([R2a]);
+    const rng = noRng();
+    const again = pick(s, emptyProgress(), rng);
+    expect(again.leafId).toBe(R2a);
+    expect(rng).not.toHaveBeenCalled();
+    expect(again.session.lineNo).toBe(2);
+    expect(again.session.done).toBe(0);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// noteReview: "New this session"
+// ---------------------------------------------------------------------------
+
+describe('noteReview: a review of a New move counts toward "New this session"', () => {
+  it('NEW_PER_SESSION is 10', () => {
+    expect(NEW_PER_SESSION).toBe(10);
+  });
+
+  it('a New move (absent from the record before the review) is added to introduced, once', () => {
+    const s0 = session({ introduced: [E4] });
+    const s1 = noteReview(s0, emptyProgress(), NF3);
+    expect(s1).toEqual({ ...s0, introduced: [E4, NF3] });
+    expect(noteReview(s1, emptyProgress(), NF3)).toBe(s1);
+  });
+
+  it('a remembered move (Learning or Known) changes nothing', () => {
+    const s = deepFreeze(session({ introduced: [E4] }));
+    expect(noteReview(s, afterR1b(), D3)).toBe(s);
+    expect(noteReview(s, allKnown(), C3_R2)).toBe(s);
   });
 });
 
@@ -394,13 +735,20 @@ describe('pickLine: retry queue', () => {
 
 describe('recordSlip', () => {
   it('current.slips + 1 each call; nothing else changes', () => {
-    const s0 = session({ lineNo: 2, done: 1, clean: 1, roundDone: [R3], retry: [R2a], sinceRetry: 1,
-      current: { leafId: R1b, rootChildId: R1, slips: 0 } });
+    const s0 = session({ lineNo: 2, done: 1, clean: 1, introduced: [E4], retry: [R2a], sinceRetry: 1,
+      current: { leafId: R1b, slips: 0 } });
     const s1 = recordSlip(s0);
-    expect(s1).toEqual({ ...s0, current: { leafId: R1b, rootChildId: R1, slips: 1 } });
+    expect(s1).toEqual({ ...s0, current: { leafId: R1b, slips: 1 } });
     const s2 = recordSlip(s1);
-    expect(s2).toEqual({ ...s0, current: { leafId: R1b, rootChildId: R1, slips: 2 } });
+    expect(s2).toEqual({ ...s0, current: { leafId: R1b, slips: 2 } });
     expect(s0.current?.slips).toBe(0);
+  });
+
+  it('recordSlip with no current line returns the same state', () => {
+    const s = deepFreeze(session({ lineNo: 2, done: 1, clean: 1, retry: [R2a] }));
+    expect(recordSlip(s)).toBe(s);
+    const fresh = newSession(BAND_ID);
+    expect(recordSlip(fresh)).toBe(fresh);
   });
 });
 
@@ -410,98 +758,93 @@ describe('recordSlip', () => {
 
 describe('completeLine', () => {
   const base = (over: Partial<PracticeSession> = {}) =>
-    session({ lineNo: 3, done: 2, clean: 1, roundDone: [R3], retry: [], sinceRetry: 5, ...over });
+    session({ lineNo: 3, done: 2, clean: 1, retry: [], sinceRetry: 5, ...over });
 
-  it('clean line: done + 1, clean + 1, root child added to roundDone, retry and sinceRetry untouched', () => {
-    const s = completeLine(base({ current: { leafId: R1b, rootChildId: R1, slips: 0 } }), BAND);
+  it('clean line: done + 1, clean + 1, retry and sinceRetry untouched, current cleared', () => {
+    const s = completeLine(base({ current: { leafId: R1b, slips: 0 } }));
     expect(s.done).toBe(3);
     expect(s.clean).toBe(2);
-    expect(sorted(s.roundDone)).toEqual(sorted([R3, R1]));
     expect(s.retry).toEqual([]);
     expect(s.sinceRetry).toBe(5);
     expect(s.lineNo).toBe(3);
     expect(s.bandId).toBe(BAND_ID);
-  });
-
-  it('roundDone is deduplicated', () => {
-    const s = completeLine(base({ roundDone: [R1, R3], current: { leafId: R1a, rootChildId: R1, slips: 0 } }), BAND);
-    expect(sorted(s.roundDone)).toEqual(sorted([R1, R3]));
-    expect(s.roundDone).toHaveLength(2);
+    expect(s.current).toBeNull();
   });
 
   it('1 slip: done + 1, clean unchanged, leaf pushed to retry, sinceRetry = 0', () => {
-    const s = completeLine(base({ current: { leafId: R2a, rootChildId: R2, slips: 1 } }), BAND);
+    const s = completeLine(base({ current: { leafId: R2a, slips: 1 } }));
     expect(s.done).toBe(3);
     expect(s.clean).toBe(1);
     expect(s.retry).toEqual([R2a]);
     expect(s.sinceRetry).toBe(0);
-    expect(sorted(s.roundDone)).toEqual(sorted([R3, R2])); // a slipped line still counts for the round
+    expect(s.current).toBeNull();
   });
 
   it('several slips push the leaf once', () => {
-    const s = completeLine(base({ retry: [R3], current: { leafId: R2a, rootChildId: R2, slips: 3 } }), BAND);
+    const s = completeLine(base({ retry: [R3], current: { leafId: R2a, slips: 3 } }));
     expect(s.retry).toEqual([R3, R2a]);
     expect(s.clean).toBe(1);
     expect(s.sinceRetry).toBe(0);
   });
 
   it('completing retry[0] clean shifts it off the queue', () => {
-    const s = completeLine(base({ retry: [R2a, R3], current: { leafId: R2a, rootChildId: R2, slips: 0 } }), BAND);
+    const s = completeLine(base({ retry: [R2a, R3], current: { leafId: R2a, slips: 0 } }));
     expect(s.retry).toEqual([R3]);
     expect(s.clean).toBe(2);
     expect(s.sinceRetry).toBe(5);
   });
 
   it('completing retry[0] with slips shifts it and re-queues it at the back', () => {
-    const s = completeLine(base({ retry: [R2a, R3], current: { leafId: R2a, rootChildId: R2, slips: 1 } }), BAND);
+    const s = completeLine(base({ retry: [R2a, R3], current: { leafId: R2a, slips: 1 } }));
     expect(s.retry).toEqual([R3, R2a]);
     expect(s.sinceRetry).toBe(0);
   });
 
   it('completing a leaf that is queued but not retry[0] leaves the queue alone when clean', () => {
-    const s = completeLine(base({ retry: [R3, R2a], current: { leafId: R2a, rootChildId: R2, slips: 0 } }), BAND);
+    const s = completeLine(base({ retry: [R3, R2a], current: { leafId: R2a, slips: 0 } }));
     expect(s.retry).toEqual([R3, R2a]);
   });
 
-  it("root-only band (rootChildId null): roundDone unchanged, counters still count", () => {
-    const before = session({ lineNo: 1, current: { leafId: 'root', rootChildId: null, slips: 0 } });
-    const s = completeLine(before, BARE);
-    expect(s.roundDone).toEqual([]);
+  it('a slipped leaf already queued (not at retry[0]) is not pushed again', () => {
+    const s = completeLine(
+      session({ lineNo: 5, done: 4, clean: 2, retry: [R3, R2a], sinceRetry: 1, current: { leafId: R2a, slips: 1 } }),
+    );
+    expect(s.retry).toEqual([R3, R2a]);
+    expect(s.done).toBe(5);
+    expect(s.clean).toBe(2);
+  });
+
+  it('a completed line leaves the skipped list (only that one)', () => {
+    const s = completeLine(base({ skipped: [R3, R1b, R2a], current: { leafId: R1b, slips: 0 } }));
+    expect(s.skipped).toEqual([R3, R2a]);
+  });
+
+  it('root-only band: the trunk line counts like any other', () => {
+    const s = completeLine(session({ lineNo: 1, current: { leafId: 'root', slips: 0 } }));
     expect(s.done).toBe(1);
     expect(s.clean).toBe(1);
-
-    const slipped = completeLine(session({ lineNo: 1, current: { leafId: 'root', rootChildId: null, slips: 2 } }), BARE);
-    expect(slipped.roundDone).toEqual([]);
+    const slipped = completeLine(session({ lineNo: 1, current: { leafId: 'root', slips: 2 } }));
     expect(slipped.done).toBe(1);
     expect(slipped.clean).toBe(0);
     expect(slipped.retry).toEqual(['root']);
     expect(slipped.sinceRetry).toBe(0);
   });
-});
 
-// ---------------------------------------------------------------------------
-// skipLine
-// ---------------------------------------------------------------------------
-
-describe('skipLine', () => {
-  it('current → null; every counter, the round and the retry queue are unchanged', () => {
-    const before = session({ lineNo: 4, done: 3, clean: 2, roundDone: [R1], retry: [R3], sinceRetry: 1,
-      current: { leafId: R2a, rootChildId: R2, slips: 2 } });
-    expect(skipLine(before)).toEqual({ ...before, current: null });
+  it('a line slipped again while already queued stays queued once', () => {
+    let s = session({ retry: [R1b], sinceRetry: 0 });
+    // R1b's 5.Nc3 is due again; R1b is queued, so the retry comes early only once nothing else is left.
+    const next = pick(s, allKnown(NC3), noRng());
+    expect(next.leafId).toBe(R1b);
+    s = completeLine(recordSlip(next.session));
+    expect(s.retry.filter((id) => id === R1b)).toHaveLength(1);
   });
 
-  it('a skipped retry stays queued and is served again by the next pick', () => {
-    let s = session({ retry: [R2a], sinceRetry: 2 });
-    const first = pickLine(s, BAND, noRng());
-    expect(first.leafId).toBe(R2a);
-    s = skipLine(first.session);
-    expect(s.retry).toEqual([R2a]);
-    const rng = noRng();
-    const again = pickLine(s, BAND, rng);
-    expect(again.leafId).toBe(R2a);
-    expect(rng).not.toHaveBeenCalled();
-    expect(again.session.lineNo).toBe(2);
-    expect(again.session.done).toBe(0);
+  it('no current line → the same state (counters untouched); a double complete does not count twice', () => {
+    const s = deepFreeze(session({ lineNo: 2, done: 1, clean: 1, retry: [R2a], sinceRetry: 4 }));
+    expect(completeLine(s)).toBe(s);
+    const completed = completeLine(session({ lineNo: 1, current: { leafId: R3, slips: 0 } }));
+    expect(completeLine(completed)).toBe(completed);
+    expect(completed.done).toBe(1);
   });
 });
 
@@ -530,107 +873,82 @@ describe('accuracy', () => {
 });
 
 // ---------------------------------------------------------------------------
-// roundSegments
+// A whole session, function by function, with the record kept by the progress module
 // ---------------------------------------------------------------------------
 
-describe('roundSegments', () => {
-  it('one pending segment per root child, in children order, for a fresh session', () => {
-    expect(roundSegments(newSession(BAND_ID), BAND)).toEqual([
-      { id: R1, state: 'pending' },
-      { id: R2, state: 'pending' },
-      { id: R3, state: 'pending' },
-    ]);
-  });
+/** Plays the current line: one review per move of yours (a slip on `slipOn`), then completes it. */
+function play(s: PracticeSession, p: Progress, keys: string[], slipOn?: string): { s: PracticeSession; p: Progress } {
+  for (const key of keys) {
+    const clean = key !== slipOn;
+    if (!clean) s = recordSlip(s);
+    s = noteReview(s, p, key);
+    p = recordReview(p, key, clean, NOW);
+  }
+  return { s: completeLine(s), p };
+}
+const keysOf = (leafId: string): string[] => LINES.find((l) => l.leafId === leafId)!.keys;
 
-  it('done / current / pending', () => {
-    const s = session({ roundDone: [R2], current: { leafId: R1a, rootChildId: R1, slips: 1 } });
-    expect(roundSegments(s, BAND)).toEqual([
-      { id: R1, state: 'current' },
-      { id: R2, state: 'done' },
-      { id: R3, state: 'pending' },
-    ]);
-  });
-
-  it("the current line's segment is 'current' even if already done this round", () => {
-    const s = session({ roundDone: [R3, R1], current: { leafId: R1b, rootChildId: R1, slips: 0 } });
-    expect(roundSegments(s, BAND)).toEqual([
-      { id: R1, state: 'current' },
-      { id: R2, state: 'pending' },
-      { id: R3, state: 'done' },
-    ]);
-  });
-
-  it('no current line → only done and pending; order follows children, not roundDone', () => {
-    const s = session({ roundDone: [R3, R1] });
-    expect(roundSegments(s, BAND)).toEqual([
-      { id: R1, state: 'done' },
-      { id: R2, state: 'pending' },
-      { id: R3, state: 'done' },
-    ]);
-  });
-
-  it('root-only band → []', () => {
-    expect(roundSegments(newSession(BAND_ID), BARE)).toEqual([]);
-    const s = session({ current: { leafId: 'root', rootChildId: null, slips: 0 } });
-    expect(roundSegments(s, BARE)).toEqual([]);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// A whole session, function by function
-// ---------------------------------------------------------------------------
-
-describe('session flow: a slipped line comes back after 2 other lines', () => {
-  it('pick → slip → complete, two clean lines, then the retry, then a new round', () => {
-    const rng = vi.fn<Rng>(() => 0); // always the first candidate in DFS order
+describe('session flow: New moves to the cap, a slipped line back after 2 others, then caught up', () => {
+  it('pick → slip → complete, two New lines, the retry, caught up, then Review anyway', () => {
+    const rng = vi.fn<Rng>(() => 0); // the first of any exact tie, in line order
     let s = newSession(BAND_ID);
+    let p = emptyProgress();
 
-    // Line 1: R1b, one slip → queued.
-    let p = pickLine(s, BAND, rng);
-    expect(p.leafId).toBe(R1b);
-    s = completeLine(recordSlip(p.session), BAND);
+    // Line 1: the most New moves (R1b, 5); 5.Nc3 slips → queued, due now.
+    let next = pickLine(s, TREE, BAND, p, NOW, rng);
+    expect(next.leafId).toBe(R1b);
+    ({ s, p } = play(next.session, p, keysOf(R1b), NC3));
     expect(s).toMatchObject({ lineNo: 1, done: 1, clean: 0, retry: [R1b], sinceRetry: 0 });
+    expect(s.introduced).toEqual([E4, NF3, BC4, D3, NC3]);
+    expect(rng).not.toHaveBeenCalled();
+
+    // Line 2: 5.Nc3 is due but only R1b has it (queued). New: R1a and R2a have 1 each, same weight → rng.
+    next = pickLine(s, TREE, BAND, p, NOW, rng);
+    expect(next.leafId).toBe(R1a);
     expect(rng).toHaveBeenCalledTimes(1);
-
-    // Line 2: retry waits (sinceRetry 0); R1 is done → R2a.
-    p = pickLine(s, BAND, rng);
-    expect(p.leafId).toBe(R2a);
-    expect(rng).toHaveBeenCalledTimes(2);
-    s = completeLine(p.session, BAND);
+    ({ s, p } = play(next.session, p, keysOf(R1a)));
     expect(s).toMatchObject({ lineNo: 2, done: 2, clean: 1, retry: [R1b], sinceRetry: 1 });
+    expect(s.introduced).toHaveLength(6);
 
-    // Line 3: retry still waits (sinceRetry 1); R1, R2 done → R3.
-    p = pickLine(s, BAND, rng);
-    expect(p.leafId).toBe(R3);
-    expect(rng).toHaveBeenCalledTimes(3);
-    s = completeLine(p.session, BAND);
+    // Line 3: R2a, the last line with a New move.
+    next = pickLine(s, TREE, BAND, p, NOW, rng);
+    expect(next.leafId).toBe(R2a);
+    ({ s, p } = play(next.session, p, keysOf(R2a)));
     expect(s).toMatchObject({ lineNo: 3, done: 3, clean: 2, retry: [R1b], sinceRetry: 2 });
-    expect(sorted(s.roundDone)).toEqual(sorted([R1, R2, R3]));
+    expect(s.introduced).toHaveLength(7);
 
-    // Line 4: sinceRetry 2 → the retry, no rng.
-    p = pickLine(s, BAND, rng);
-    expect(p.leafId).toBe(R1b);
-    expect(rng).toHaveBeenCalledTimes(3);
-    expect(roundSegments(p.session, BAND)).toEqual([
-      { id: R1, state: 'current' },
-      { id: R2, state: 'done' },
-      { id: R3, state: 'done' },
-    ]);
-    s = completeLine(p.session, BAND);
+    // Line 4: two lines since → the retry, no rng; clean this time.
+    next = pickLine(s, TREE, BAND, p, NOW, rng);
+    expect(next.leafId).toBe(R1b);
+    expect(rng).toHaveBeenCalledTimes(1);
+    ({ s, p } = play(next.session, p, keysOf(R1b)));
     expect(s).toMatchObject({ lineNo: 4, done: 4, clean: 3, retry: [] });
     expect(accuracy(s)).toBe('75%');
 
-    // Line 5: every root child done → new round.
-    p = pickLine(s, BAND, rng);
-    expect(rng).toHaveBeenCalledTimes(4);
-    expect(p.leafId).toBe(R1b);
-    expect(p.session.roundDone).toEqual([]);
-    expect(p.session.lineNo).toBe(5);
+    // Nothing due today, nothing New left at this level: caught up.
+    next = pickLine(s, TREE, BAND, p, NOW, rng);
+    expect(next.leafId).toBeNull();
+    expect(next.session.stop).toBe('caught-up');
+    expect(next.session.lineNo).toBe(4);
 
-    // Skip line 5, pick line 6: line number moves, nothing else.
-    s = skipLine(p.session);
-    p = pickLine(s, BAND, rng);
-    expect(p.session).toMatchObject({ lineNo: 6, done: 4, clean: 3, retry: [] });
+    // Review anyway: Line 5 by weight (rng 0 → R1b).
+    next = pickLine(reviewAnyway(next.session), TREE, BAND, p, NOW, rng);
+    expect(next.leafId).toBe(R1b);
+    expect(rng).toHaveBeenCalledTimes(2);
+    expect(next.session).toMatchObject({ lineNo: 5, stop: null, reviewAnyway: true });
+
+    // The next day every move of yours is due: R1b first (most due), then R1a (its 5.c3), then R2a (4.c3).
+    const tomorrow = NOW + 86_400_000;
+    s = newSession(BAND_ID);
+    const order: (string | null)[] = [];
+    for (let i = 0; i < 4; i++) {
+      next = pickLine(s, TREE, BAND, p, tomorrow, rng);
+      order.push(next.leafId);
+      if (next.leafId === null) break;
+      for (const key of keysOf(next.leafId)) p = recordReview(p, key, true, tomorrow);
+      s = completeLine(next.session);
+    }
+    expect(order).toEqual([R1b, R1a, R2a, null]);
   });
 });
 
@@ -639,46 +957,53 @@ describe('session flow: a slipped line comes back after 2 other lines', () => {
 // ---------------------------------------------------------------------------
 
 describe('immutability: deep-frozen inputs are never mutated', () => {
-  it('every function on frozen sessions and a frozen band', () => {
+  it('every function on frozen sessions, a frozen tree and band and a frozen record', () => {
     const band = deepFreeze(mkBand());
+    const tree = deepFreeze(treeOf(band));
     const bandSnap = structuredClone(band);
+    const records = [emptyProgress(), allKnown(), allKnown(C3_R2), afterR1b()].map((p) => deepFreeze(p));
+    const recordSnaps = records.map((p) => structuredClone(p));
     const inputs = [
       session(),
-      session({ roundDone: [R1, R2, R3], sinceRetry: 1 }), // reset path
       session({ retry: [R2a, R3], sinceRetry: 2 }), // retry path
-      session({ roundDone: [R3], retry: [R2a], current: { leafId: R2a, rootChildId: R2, slips: 0 } }), // shift
-      session({ retry: [R3], current: { leafId: R1b, rootChildId: R1, slips: 2 } }), // push
+      session({ retry: [R1b], sinceRetry: 0, skipped: [R1a] }), // queued and skipped lines
+      session({ reviewAnyway: true, stop: 'caught-up' }), // weighted path
+      session({ introduced: introducedElsewhere(10) }), // cap or caught up
+      session({ retry: [R2a], current: { leafId: R2a, slips: 0 } }), // shift
+      session({ retry: [R3], skipped: [R1b], current: { leafId: R1b, slips: 2 } }), // push
     ].map((s) => deepFreeze(s));
     const snaps = inputs.map((s) => structuredClone(s));
 
     for (const s of inputs) {
-      leavesOf(band);
-      const p = pickLine(s, band, () => 0.5);
-      expect(p.session).not.toBe(s);
-      expect(recordSlip(p.session)).not.toBe(p.session);
+      for (const p of records) {
+        linesOf(tree, band);
+        const next = pickLine(s, tree, band, p, NOW, () => 0.5);
+        expect(next.session).not.toBe(s);
+        noteReview(s, p, C3_R2);
+      }
       if (s.current) {
         expect(recordSlip(s)).not.toBe(s);
-        expect(completeLine(s, band)).not.toBe(s);
+        expect(completeLine(s)).not.toBe(s);
+        expect(skipLine(s)).not.toBe(s);
       }
-      skipLine(s);
+      reviewAnyway(s);
+      learnMore(s);
       accuracy(s);
-      roundSegments(s, band);
     }
 
     expect(band).toEqual(bandSnap);
     inputs.forEach((s, i) => expect(s).toEqual(snaps[i]));
+    records.forEach((p, i) => expect(p).toEqual(recordSnaps[i]));
   });
 
-  it('a frozen root-only band', () => {
+  it('a frozen root-only band: its one line is the trunk', () => {
     const bare = deepFreeze(buildBand([], []));
     const snap = structuredClone(bare);
     const s = deepFreeze(session());
-    const p = pickLine(s, bare, () => 0.3);
+    const p = pickLine(s, deepFreeze(treeOf(bare)), bare, deepFreeze(emptyProgress()), NOW, () => 0.3);
     expect(p.leafId).toBe('root');
-    expect(p.session.current).toEqual({ leafId: 'root', rootChildId: null, slips: 0 });
-    completeLine(deepFreeze(recordSlip(p.session)), bare);
-    roundSegments(s, bare);
-    leavesOf(bare);
+    expect(p.session.current).toEqual({ leafId: 'root', slips: 0 });
+    completeLine(deepFreeze(recordSlip(p.session)));
     expect(bare).toEqual(snap);
   });
 });
@@ -692,7 +1017,6 @@ describe('smoke: real Italian 1400–1800 band', () => {
     readFileSync(new URL('../data/italian.tree.json', import.meta.url), 'utf8'),
   ) as OpeningTree;
   const band = tree.bands.find((b) => b.bandId === '1400-1800')!;
-  const root = band.nodes.root;
 
   /** Independent DFS over `children`, collecting childless nodes. */
   const dfsLeaves: string[] = [];
@@ -702,54 +1026,70 @@ describe('smoke: real Italian 1400–1800 band', () => {
     n.children.forEach(dfs);
   })('root');
 
-  const rootChildOf = (id: string): string => {
-    let n = band.nodes[id];
-    while (n.parentId !== 'root') n = band.nodes[n.parentId!];
-    return n.id;
-  };
+  /** Your moves on the line to `leafId` (White: the even plies), keyed as the progress spec says. */
+  const yourKeys = (leafId: string): string[] =>
+    lineMoves(tree, band, leafId).flatMap((m, i, all) => {
+      if (i % 2 !== 0) return [];
+      const before = i === 0 ? new Chess().fen() : all[i - 1].fen;
+      return [`${before.split(' ').slice(0, 4).join(' ')}|${m.uci}`];
+    });
 
   it('fixture sanity: the band has several root replies and leaves', () => {
-    expect(root.children.length).toBeGreaterThanOrEqual(2);
-    expect(dfsLeaves.length).toBeGreaterThan(root.children.length);
+    expect(band.nodes.root.children.length).toBeGreaterThanOrEqual(2);
+    expect(dfsLeaves.length).toBeGreaterThan(band.nodes.root.children.length);
   });
 
-  it('leavesOf = every childless node in DFS order, weight = pathShare, rootChildId = depth-1 ancestor', () => {
-    const leaves = leavesOf(band);
-    expect(leaves.map((l) => l.leafId)).toEqual(dfsLeaves);
-    for (const l of leaves) {
+  it('linesOf = every childless node in DFS order, weight = pathShare, keys = your moves on its line', () => {
+    const lines = linesOf(tree, band);
+    expect(lines.map((l) => l.leafId)).toEqual(dfsLeaves);
+    for (const l of lines) {
       expect(l.weight).toBe(band.nodes[l.leafId].pathShare);
-      expect(l.rootChildId).toBe(rootChildOf(l.leafId));
-      expect(root.children).toContain(l.rootChildId);
+      expect(l.keys).toEqual(yourKeys(l.leafId));
     }
   });
 
-  it('a clean round visits every root reply exactly once, then resets', () => {
+  it('a fresh session introduces New moves (the first line has the most, ≤ 10) until the cap; Learn 10 more goes on to /20', () => {
+    const counts = dfsLeaves.map((id) => yourKeys(id).length);
+    const most = Math.max(...counts.filter((n) => n <= NEW_PER_SESSION));
     const rng = mulberry32(2026);
     let s = newSession('1400-1800');
-    expect(roundSegments(s, band).map((g) => g.id)).toEqual(root.children);
-    expect(roundSegments(s, band).every((g) => g.state === 'pending')).toBe(true);
+    let p = emptyProgress();
+    const picked: string[] = [];
+    /** Picks and plays lines cleanly until the session stops. */
+    const playUntilStop = () => {
+      for (let i = 0; i < 40; i++) {
+        const next = pickLine(s, tree, band, p, NOW, rng);
+        s = next.session;
+        if (next.leafId === null) return;
+        picked.push(next.leafId);
+        const before = s.introduced.length;
+        for (const key of yourKeys(next.leafId)) {
+          s = noteReview(s, p, key);
+          p = recordReview(p, key, true, NOW);
+        }
+        expect(s.introduced.length, `line ${picked.length} introduces New moves`).toBeGreaterThan(before);
+        s = completeLine(s);
+      }
+    };
 
-    const seen: (string | null)[] = [];
-    for (let i = 0; i < root.children.length; i++) {
-      const p = pickLine(s, band, rng);
-      seen.push(p.session.current!.rootChildId);
-      const segs = roundSegments(p.session, band);
-      expect(segs.filter((g) => g.state === 'current')).toHaveLength(1);
-      expect(segs.filter((g) => g.state === 'done')).toHaveLength(i);
-      s = completeLine(p.session, band);
-    }
-    expect(sorted(seen as string[])).toEqual(sorted(root.children));
-    expect(sorted(s.roundDone)).toEqual(sorted(root.children));
-    expect(s.done).toBe(root.children.length);
+    playUntilStop();
+    expect(yourKeys(picked[0])).toHaveLength(most);
+    expect(s.stop, 'New moves remain at this level').toBe('cap');
+    expect(s.introduced.length).toBeGreaterThanOrEqual(10);
+    const firstStop = picked.length;
+    expect(firstStop, 'a beginner is stopped after a few lines').toBeLessThan(5);
+
+    s = learnMore(s);
+    playUntilStop();
+    expect(picked.length).toBeGreaterThan(firstStop);
+    expect(s.stop).toBe('cap');
+    expect(s.introduced.length).toBeGreaterThanOrEqual(20);
+    expect(s.done).toBe(picked.length);
     expect(accuracy(s)).toBe('100%');
-
-    const next = pickLine(s, band, rng);
-    expect(next.session.roundDone).toEqual([]);
-    expect(next.session.lineNo).toBe(root.children.length + 1);
   });
 
-  it('every leaf from leavesOf is a valid drill target that plays out to that leaf without rng', () => {
-    for (const { leafId } of leavesOf(band)) {
+  it('every line from linesOf is a valid drill target that plays out to that leaf without rng', () => {
+    for (const { leafId } of linesOf(tree, band)) {
       const rng = vi.fn<Rng>(() => 0.999);
       let d: DrillState = startDrill(tree, band, leafId);
       for (let step = 0; step < 80 && d.status !== 'complete'; step++) {
@@ -760,63 +1100,5 @@ describe('smoke: real Italian 1400–1800 band', () => {
       expect(d.fen).toBe(band.nodes[leafId].fen);
       expect(rng).not.toHaveBeenCalled();
     }
-  });
-});
-
-// ---------------------------------------------------------------------------
-// Spec §8.17 edge cases
-// ---------------------------------------------------------------------------
-
-describe('§8.17: completeLine clears current; null-current no-ops; retry dedup', () => {
-  it('completeLine sets current to null (clean, slipped, and root-only)', () => {
-    const clean = completeLine(session({ lineNo: 1, current: { leafId: R1b, rootChildId: R1, slips: 0 } }), BAND);
-    expect(clean.current).toBeNull();
-    const slipped = completeLine(session({ lineNo: 1, current: { leafId: R2a, rootChildId: R2, slips: 2 } }), BAND);
-    expect(slipped.current).toBeNull();
-    const bare = completeLine(session({ lineNo: 1, current: { leafId: 'root', rootChildId: null, slips: 0 } }), BARE);
-    expect(bare.current).toBeNull();
-  });
-
-  it("right after completing, the line's segment reads 'done' (no current overrides it)", () => {
-    const p = pickLine(newSession(BAND_ID), BAND, fixed(0.999)); // → R3
-    const s = completeLine(p.session, BAND);
-    expect(roundSegments(s, BAND)).toEqual([
-      { id: R1, state: 'pending' },
-      { id: R2, state: 'pending' },
-      { id: R3, state: 'done' },
-    ]);
-  });
-
-  it('recordSlip with no current line returns the same state', () => {
-    const s = deepFreeze(session({ lineNo: 2, done: 1, clean: 1, roundDone: [R3], retry: [R2a] }));
-    expect(recordSlip(s)).toBe(s);
-    const fresh = newSession(BAND_ID);
-    expect(recordSlip(fresh)).toBe(fresh);
-  });
-
-  it('completeLine with no current line returns the same state (counters untouched)', () => {
-    const s = deepFreeze(session({ lineNo: 2, done: 1, clean: 1, roundDone: [R3], retry: [R2a], sinceRetry: 4 }));
-    expect(completeLine(s, BAND)).toBe(s);
-    const completed = completeLine(session({ lineNo: 1, current: { leafId: R3, rootChildId: R3, slips: 0 } }), BAND);
-    expect(completeLine(completed, BAND)).toBe(completed); // a double complete does not count twice
-    expect(completed.done).toBe(1);
-  });
-
-  it('a slipped leaf already queued (not at retry[0]) is not pushed again', () => {
-    const s = completeLine(
-      session({ lineNo: 5, done: 4, clean: 2, retry: [R3, R2a], sinceRetry: 1,
-        current: { leafId: R2a, rootChildId: R2, slips: 1 } }),
-      BAND,
-    );
-    expect(s.retry).toEqual([R3, R2a]);
-    expect(s.done).toBe(5);
-    expect(s.clean).toBe(2);
-  });
-
-  it('a slipped leaf already queued twice over a session stays queued once', () => {
-    let s = session({ retry: [R1b], sinceRetry: 0 });
-    // R1b picked by weight (retry not yet due) and slipped again → still one entry...
-    s = completeLine(recordSlip(pickLine(s, BAND, fixed(0)).session), BAND);
-    expect(s.retry.filter((id) => id === R1b)).toHaveLength(1);
   });
 });

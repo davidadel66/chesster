@@ -23,11 +23,11 @@ interface ProgressReports {
 }
 
 /** Suspends until the opening's data has loaded, then provides it to the study app. */
-function LearnRoute({ id, onReview, onPractiseLevel }: { id: OpeningId } & ProgressReports) {
+function LearnRoute({ id, progress, onReview, onPractiseLevel }: { id: OpeningId; progress: Progress } & ProgressReports) {
   const data = use(loadOpening(id))
   return (
     <OpeningDataContext.Provider value={data}>
-      <App onReview={onReview} onPractiseLevel={onPractiseLevel} />
+      <App progress={progress} onReview={onReview} onPractiseLevel={onPractiseLevel} />
     </OpeningDataContext.Provider>
   )
 }
@@ -65,7 +65,7 @@ export function Root() {
   return (
     <ErrorBoundary key={id}>
       <Suspense fallback={loading}>
-        <LearnRoute key={id} id={id} {...reports} />
+        <LearnRoute key={id} id={id} progress={progress} {...reports} />
       </Suspense>
     </ErrorBoundary>
   )

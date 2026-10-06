@@ -11,20 +11,20 @@ See the spec: "Practice line picking".
 
 **Status:** ready-for-agent
 
-- [ ] **Picker unit tests (session tests):**
+- [x] **Picker unit tests (session tests):**
   - the line with the most due moves wins, with ties broken by weight and then the random number generator;
   - New moves are introduced only when nothing is due, capped at 10 per session;
   - caught up, and "Review anyway" falling back to today's weighted pick;
   - the retry queue is unchanged.
   - Rounds over root replies are removed: list every existing session test expectation that changes.
-- [ ] **StrictMode:** the random number generator is still only called in handlers and timers (the existing determinism tests pass).
-- [ ] **Practice panel:**
+- [x] **StrictMode:** the random number generator is still only called in handlers and timers (the existing determinism tests pass).
+- [x] **Practice panel:**
   - it shows "Due today: N" and "New this session: x/10" instead of the round bar;
   - the caught-up state shows its message and the "Review anyway" button;
   - lines done and first-try accuracy stay.
-- [ ] **E2E:**
+- [x] **E2E:**
   - after a slip, the next lines bring that move back;
   - the fake clock advanced past due dates makes due lines come first;
   - a level whose moves are all Known and not due shows "All caught up", and "Review anyway" continues;
   - existing Practice e2e tests that assert the round bar are updated (listed in the commit message).
-- [ ] **Gates:** `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.
+- [x] **Gates:** `npm test`, `npm run lint`, `npm run build` and `npm run e2e` all pass.
