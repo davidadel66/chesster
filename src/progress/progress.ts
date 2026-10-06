@@ -6,7 +6,7 @@
  */
 
 import { BANDS } from '../openings'
-import type { BandId } from '../openings'
+import type { BandId, Side } from '../openings'
 
 /** CONTEXT.md "New / Learning / Known". */
 export type MoveState = 'new' | 'learning' | 'known'
@@ -30,6 +30,42 @@ export interface DayTally {
   goal: Goal
 }
 
+/** A game's result from your side. */
+export type GameOutcome = 'win' | 'draw' | 'loss'
+
+/** Who left the book first in a game: you (a move other than the taught one), the opponent (a move the tree doesn't keep), or nobody (the line ended, or the game did, in book). */
+export type LeftFirst = 'you' | 'opponent' | 'line-ended'
+
+/**
+ * One game matched against an opening you study (gamification spec "Your games"): where it sits in the tree
+ * and how it went. Imported games keep the summary only; bot games also keep their moves.
+ */
+/** One of your moves a game passed through: its key and its label ("4.Ng5"). */
+export interface NeededMove {
+  key: string
+  label: string
+}
+
+export interface GameSummary {
+  source: 'lichess' | 'bot'
+  playedAt: number // ms since the epoch
+  openingId: string
+  side: Side
+  bandId: BandId
+  result: GameOutcome
+  inBookPlies: number // half-moves from the initial position that stayed in the tree
+  leftFirst: LeftFirst
+  atKey: string | null // the position key where the book was left (null when nobody left it)
+  atPly: number | null // the ply of that position
+  playedSan: string | null // the move played there
+  taughtSan: string | null // your move the tree teaches there (when you left)
+  nodeId: string | null // the tree node at that position (the Explore link's target)
+  needed: NeededMove[] // your moves the walk passed, in order: the ones this game needed you to know
+  oobLoss?: number // bot games: average centipawn loss over your first moves past book
+  oobBlunders?: number // bot games: moves losing 200 or more among them
+  moves?: string[] // bot games: the whole game, standard UCI
+}
+
 export interface Progress {
   version: 1
   moves: Record<string, MoveMemory> // by moveKey
@@ -46,10 +82,58 @@ export interface Progress {
     /** Per opening id, the levels whose "every move Known" toast has shown. */
     mastered: Record<string, BandId[]>
   }
+  /** The Lichess account whose games are imported, and when they last were; null until you give one. */
+  lichess: { username: string; importedAt: number } | null
+  /** Your games matched against your openings, by game id (a Lichess id, or a bot game's own). */
+  games: Record<string, GameSummary>
 }
 
 export function emptyProgress(): Progress {
-  return { version: 1, moves: {}, index: {}, days: {}, goal: DEFAULT_GOAL, celebrated: { goalDay: null, mastered: {} } }
+  return {
+    version: 1,
+    moves: {},
+    index: {},
+    days: {},
+    goal: DEFAULT_GOAL,
+    celebrated: { goalDay: null, mastered: {} },
+    lichess: null,
+    games: {},
+  }
+}
+
+/** Adds imported or finished games by id; a game already in the record keeps its stored summary. */
+export function addGames(p: Progress, games: Record<string, GameSummary>): Progress {
+  const merged = { ...p.games }
+  for (const [id, game] of Object.entries(games)) if (!Object.hasOwn(merged, id)) merged[id] = game
+  return { ...p, games: merged }
+}
+
+/** Remembers the Lichess account and when its games were imported (now). */
+export function setLichess(p: Progress, username: string, now: number): Progress {
+  return { ...p, lichess: { username, importedAt: now } }
+}
+
+/** Forgets the Lichess account and every imported game; bot games stay. */
+export function forgetLichess(p: Progress): Progress {
+  const games: Record<string, GameSummary> = {}
+  for (const [id, game] of Object.entries(p.games)) if (game.source !== 'lichess') games[id] = game
+  return { ...p, lichess: null, games }
+}
+
+/** The games of one opening as one side, newest first. */
+export function gamesFor(p: Progress, openingId: string, side: Side): GameSummary[] {
+  return Object.values(p.games)
+    .filter((g) => g.openingId === openingId && g.side === side)
+    .sort((a, b) => b.playedAt - a.playedAt)
+}
+
+/** When the newest imported game was played, for the next import's `since`; null with none. */
+export function newestImportedAt(p: Progress): number | null {
+  let newest: number | null = null
+  for (const g of Object.values(p.games)) {
+    if (g.source === 'lichess' && (newest === null || g.playedAt > newest)) newest = g.playedAt
+  }
+  return newest
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -294,6 +378,40 @@ const isMastered = (x: unknown): boolean =>
   isObject(x) &&
   Object.values(x).every((levels) => Array.isArray(levels) && levels.every((level) => LEVELS.includes(level)))
 
+const OUTCOMES: readonly unknown[] = ['win', 'draw', 'loss']
+const LEFT: readonly unknown[] = ['you', 'opponent', 'line-ended']
+const optional = (x: unknown, ok: (v: unknown) => boolean): boolean => x === undefined || ok(x)
+const isStringOrNull = (x: unknown): boolean => x === null || typeof x === 'string'
+const isNumberOrNull = (x: unknown): boolean => x === null || Number.isFinite(x)
+const isStrings = (x: unknown): boolean => Array.isArray(x) && x.every((k) => typeof k === 'string')
+const isNeeded = (x: unknown): boolean =>
+  Array.isArray(x) && x.every((m) => isObject(m) && typeof m.key === 'string' && typeof m.label === 'string')
+
+const isGame = (x: unknown): x is GameSummary =>
+  isObject(x) &&
+  (x.source === 'lichess' || x.source === 'bot') &&
+  Number.isFinite(x.playedAt) &&
+  typeof x.openingId === 'string' &&
+  (x.side === 'white' || x.side === 'black') &&
+  LEVELS.includes(x.bandId as string) &&
+  OUTCOMES.includes(x.result) &&
+  Number.isInteger(x.inBookPlies) &&
+  LEFT.includes(x.leftFirst) &&
+  isStringOrNull(x.atKey) &&
+  isNumberOrNull(x.atPly) &&
+  isStringOrNull(x.playedSan) &&
+  isStringOrNull(x.taughtSan) &&
+  isStringOrNull(x.nodeId) &&
+  isNeeded(x.needed) &&
+  optional(x.oobLoss, Number.isFinite) &&
+  optional(x.oobBlunders, Number.isInteger) &&
+  optional(x.moves, isStrings)
+
+const isGames = (x: unknown): x is Record<string, GameSummary> => isObject(x) && Object.values(x).every(isGame)
+
+const isLichess = (x: unknown): x is Progress['lichess'] =>
+  x === null || (isObject(x) && typeof x.username === 'string' && Number.isFinite(x.importedAt))
+
 const isCelebrated = (x: unknown): x is { goalDay?: string | null; mastered?: Record<string, BandId[]> } =>
   isObject(x) &&
   (x.goalDay === undefined || x.goalDay === null || (typeof x.goalDay === 'string' && DATE.test(x.goalDay))) &&
@@ -315,10 +433,19 @@ export function parseProgress(text: string | null): Progress {
   }
   if (!isObject(x) || x.version !== 1) return emptyProgress()
   const fresh = emptyProgress()
-  const { moves, index, days = fresh.days, goal = fresh.goal, celebrated = fresh.celebrated } = x
+  const {
+    moves,
+    index,
+    days = fresh.days,
+    goal = fresh.goal,
+    celebrated = fresh.celebrated,
+    lichess = fresh.lichess,
+    games = fresh.games,
+  } = x
   if (!isObject(moves) || !Object.values(moves).every(isMemory)) return fresh
   if (!isObject(index) || !Object.values(index).every(isLevels)) return fresh
   if (!isDays(days) || !isGoal(goal) || !isCelebrated(celebrated)) return fresh
+  if (!isLichess(lichess) || !isGames(games)) return fresh
   return {
     version: 1,
     moves: moves as Progress['moves'],
@@ -326,5 +453,7 @@ export function parseProgress(text: string | null): Progress {
     days: days as Progress['days'],
     goal,
     celebrated: { goalDay: celebrated.goalDay ?? null, mastered: celebrated.mastered ?? {} },
+    lichess,
+    games,
   }
 }

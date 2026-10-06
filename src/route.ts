@@ -1,15 +1,17 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { prefersReducedMotion } from './motion'
-import type { Side } from './openings'
+import { BANDS } from './openings'
+import type { BandId, Side } from './openings'
 
 export type Route =
   | { name: 'landing' }
   | { name: 'openings'; side: Side }
-  | { name: 'learn'; openingId: string }
+  | { name: 'learn'; openingId: string; node?: string; band?: BandId }
   | { name: 'progress' }
 
-const LEARN = /^learn\/([a-z-]+)$/
+const LEARN = /^learn\/([a-z-]+)(?:\?(.*))?$/
+const BAND_IDS: string[] = BANDS.map((b) => b.id)
 
 /**
  * Strips one leading `#`, then one leading `/`, then lowercases; exact segments only (a trailing slash is
@@ -27,8 +29,22 @@ export function parseRoute(hash: string): Route {
   if (rest === 'progress') return { name: 'progress' }
   if (rest === 'italian') return { name: 'learn', openingId: 'italian' }
   const learn = LEARN.exec(rest)
-  if (learn) return { name: 'learn', openingId: learn[1] }
+  if (learn) {
+    const route: Route = { name: 'learn', openingId: learn[1] }
+    // `?node=<node id>&band=<level>` opens the study app on that line (a hotspot's link from your games).
+    const params = new URLSearchParams(learn[2] ?? '')
+    const node = params.get('node')
+    const band = params.get('band')
+    if (node) route.node = node
+    if (band && BAND_IDS.includes(band)) route.band = band as BandId
+    return route
+  }
   return { name: 'landing' }
+}
+
+/** The study app's hash for an opening, optionally opened on a node of a level. */
+export function learnHash(openingId: string, at?: { node: string; band: BandId }): string {
+  return at ? `#/learn/${openingId}?node=${at.node}&band=${at.band}` : `#/learn/${openingId}`
 }
 
 /** The gallery's hash for a side: `#/openings` (White) or `#/openings/black`. */
@@ -51,7 +67,7 @@ function syncFromLocation(): void {
 }
 
 const sameRoute = (a: Route, b: Route): boolean => {
-  if (a.name === 'learn') return b.name === 'learn' && a.openingId === b.openingId
+  if (a.name === 'learn') return b.name === 'learn' && a.openingId === b.openingId && a.node === b.node && a.band === b.band
   if (a.name === 'openings') return b.name === 'openings' && a.side === b.side
   return a.name === b.name
 }

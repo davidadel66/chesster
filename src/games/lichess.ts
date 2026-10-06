@@ -1,0 +1,120 @@
+import { Chess } from 'chess.js'
+import type { Side } from '../openings'
+import type { GameOutcome } from '../progress/progress'
+import type { PlayedGame } from './match'
+
+/**
+ * Reading your games from Lichess (gamification spec "Your games"): the public games export, NDJSON, no
+ * token, straight from the browser. One request per import, never on page load.
+ */
+export const LICHESS_GAMES = 'https://lichess.org/api/games/user/'
+
+/** Lichess's game export rows, the fields we read. */
+export interface LichessGameJson {
+  id: string
+  createdAt: number
+  moves?: string // SAN, space-separated (with `moves=true`)
+  winner?: 'white' | 'black'
+  players: { white: LichessPlayer; black: LichessPlayer }
+}
+interface LichessPlayer {
+  user?: { name: string }
+  rating?: number
+}
+
+export type LichessErrorKind = 'not-found' | 'unavailable'
+export class LichessError extends Error {
+  kind: LichessErrorKind
+  constructor(kind: LichessErrorKind) {
+    super(kind === 'not-found' ? 'No such Lichess player' : 'Lichess did not answer')
+    this.kind = kind
+  }
+}
+
+/** The message shown for an import that failed. */
+export function lichessErrorText(kind: LichessErrorKind, username: string): string {
+  return kind === 'not-found' ? `No Lichess player called ${username}` : 'Lichess didn’t answer, try again in a minute'
+}
+
+/** The export URL: the last 100 rated blitz, rapid and classical games with their moves; `since` (ms) on a re-import. */
+export function gamesUrl(username: string, since: number | null): string {
+  const params = new URLSearchParams({
+    max: '100',
+    rated: 'true',
+    perfType: 'blitz,rapid,classical',
+    moves: 'true',
+    opening: 'false',
+  })
+  if (since !== null) params.set('since', String(since + 1))
+  return `${LICHESS_GAMES}${encodeURIComponent(username)}?${params}`
+}
+
+/** NDJSON → rows; blank or unreadable lines are skipped. */
+export function parseNdjson(text: string): LichessGameJson[] {
+  const rows: LichessGameJson[] = []
+  for (const line of text.split('\n')) {
+    if (line.trim() === '') continue
+    try {
+      const row: unknown = JSON.parse(line)
+      if (typeof row === 'object' && row !== null && 'id' in row && 'players' in row) rows.push(row as LichessGameJson)
+    } catch {
+      // a damaged line is skipped
+    }
+  }
+  return rows
+}
+
+/** SAN moves → standard UCI, stopping at the first move chess.js can't play. */
+export function sanToUci(sans: string[]): string[] {
+  const chess = new Chess()
+  const out: string[] = []
+  for (const san of sans) {
+    try {
+      const m = chess.move(san)
+      out.push(m.from + m.to + (m.promotion ?? ''))
+    } catch {
+      break
+    }
+  }
+  return out
+}
+
+/** A row as a game you played; null when you weren't a player in it or it has no moves. */
+export function toPlayedGame(row: LichessGameJson, username: string): PlayedGame | null {
+  const name = username.toLowerCase()
+  let side: Side
+  if (row.players.white.user?.name.toLowerCase() === name) side = 'white'
+  else if (row.players.black.user?.name.toLowerCase() === name) side = 'black'
+  else return null
+  const sans = (row.moves ?? '').split(' ').filter((s) => s !== '')
+  if (sans.length === 0) return null
+  let result: GameOutcome = 'draw'
+  if (row.winner === side) result = 'win'
+  else if (row.winner !== undefined) result = 'loss'
+  return {
+    id: row.id,
+    playedAt: row.createdAt,
+    side,
+    rating: row.players[side].rating ?? null,
+    moves: sanToUci(sans),
+    result,
+  }
+}
+
+/** Fetches and parses your games; throws a LichessError (not-found for a 404, unavailable otherwise). */
+export async function fetchGames(
+  username: string,
+  since: number | null,
+  fetchImpl: typeof fetch = fetch,
+): Promise<PlayedGame[]> {
+  let response: Response
+  try {
+    response = await fetchImpl(gamesUrl(username, since), { headers: { Accept: 'application/x-ndjson' } })
+  } catch {
+    throw new LichessError('unavailable')
+  }
+  if (response.status === 404) throw new LichessError('not-found')
+  if (!response.ok) throw new LichessError('unavailable')
+  const rows = parseNdjson(await response.text())
+  return rows.map((row) => toPlayedGame(row, username)).filter((g): g is PlayedGame => g !== null)
+}

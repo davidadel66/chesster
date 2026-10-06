@@ -1,4 +1,10 @@
 import { useRef, useState } from 'react'
+import type { FormEvent } from 'react'
+import { loadOpening } from '../data/registry'
+import { importGames } from '../games/import'
+import { LichessError, lichessErrorText } from '../games/lichess'
+import { openingReport } from '../games/report'
+import type { Hotspot, OpeningReport } from '../games/report'
 import { BANDS, OPENINGS } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import {
@@ -7,11 +13,14 @@ import {
   hasPractised,
   isStarted,
   mastery,
+  newestImportedAt,
   stateCounts,
   streak,
   todayTally,
 } from '../progress/progress'
-import type { Goal, Progress } from '../progress/progress'
+import type { GameSummary, Goal, Progress } from '../progress/progress'
+import { moveLabel } from '../tree/format'
+import { learnHash } from '../route'
 
 interface ProgressPageProps {
   progress: Progress
@@ -21,6 +30,10 @@ interface ProgressPageProps {
   onGoalChange: (goal: Goal) => void
   /** Reset progress, once confirmed: the record is cleared and saved. */
   onReset: () => void
+  /** Games imported from Lichess for `username`, matched against your openings (gamification 02). */
+  onGamesImported: (username: string, games: Record<string, GameSummary>) => void
+  /** "Forget my games": the account and every imported game go. */
+  onForgetLichess: () => void
 }
 
 const SIDES: { side: Side; label: string }[] = [
@@ -33,7 +46,14 @@ const SIDES: { side: Side; label: string }[] = [
  * then each opening you've practised, grouped by side, with its mastery per level, due count and a Practise
  * link; Reset progress at the end. Until you've practised anything, only the empty state.
  */
-export function ProgressPage({ progress, persisted, onGoalChange, onReset }: ProgressPageProps) {
+export function ProgressPage({
+  progress,
+  persisted,
+  onGoalChange,
+  onReset,
+  onGamesImported,
+  onForgetLichess,
+}: ProgressPageProps) {
   const [now] = useState(Date.now) // fixed per visit: the page remounts on every route change
   const confirmRef = useRef<HTMLDialogElement>(null)
   const groups = SIDES.map(({ side, label }) => ({
@@ -61,13 +81,16 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
           </p>
         )}
         {!hasPractised(progress) ? (
-          <div className="progress-empty" data-testid="progress-empty">
-            <p className="progress-empty-title">Practise any opening to start your streak.</p>
-            <p>Every move you play in Practice is remembered here, with what you know and what’s due.</p>
-            <a href="#/openings" className="btn-primary" data-testid="progress-openings">
-              Browse openings
-            </a>
-          </div>
+          <>
+            <div className="progress-empty" data-testid="progress-empty">
+              <p className="progress-empty-title">Practise any opening to start your streak.</p>
+              <p>Every move you play in Practice is remembered here, with what you know and what’s due.</p>
+              <a href="#/openings" className="btn-primary" data-testid="progress-openings">
+                Browse openings
+              </a>
+            </div>
+            <YourGames progress={progress} onGamesImported={onGamesImported} onForgetLichess={onForgetLichess} />
+          </>
         ) : (
           <>
             <div className="progress-summary">
@@ -93,6 +116,7 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
                 </ul>
               </section>
             ))}
+            <YourGames progress={progress} onGamesImported={onGamesImported} onForgetLichess={onForgetLichess} />
             <div className="progress-reset">
               <button
                 type="button"
@@ -259,6 +283,182 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
           )
         })}
       </ul>
+    </li>
+  )
+}
+
+interface YourGamesProps {
+  progress: Progress
+  onGamesImported: (username: string, games: Record<string, GameSummary>) => void
+  onForgetLichess: () => void
+}
+
+type ImportStatus =
+  | { kind: 'idle' }
+  | { kind: 'loading' }
+  | { kind: 'done'; fetched: number; matched: number }
+  | { kind: 'error'; text: string }
+
+/**
+ * Your games (gamification spec "Your games"): a Lichess username, Import games and Forget my games, then
+ * one report per opening with games: results, book-adherence, depth, your hotspots (with a link into the
+ * study app on that line) and the moves your games needed that you haven't practised.
+ */
+function YourGames({ progress, onGamesImported, onForgetLichess }: YourGamesProps) {
+  const [username, setUsername] = useState(progress.lichess?.username ?? '')
+  const [status, setStatus] = useState<ImportStatus>({ kind: 'idle' })
+  const name = username.trim()
+  const reports = OPENINGS.map((opening) => ({ opening, report: openingReport(progress, opening.id, opening.learner) })).filter(
+    ({ report }) => report.games > 0,
+  )
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    if (name === '' || status.kind === 'loading') return
+    setStatus({ kind: 'loading' })
+    // The same account imports only what's newer than its newest game; a new account imports afresh.
+    const since = progress.lichess?.username.toLowerCase() === name.toLowerCase() ? newestImportedAt(progress) : null
+    try {
+      const result = await importGames(name, since, (id) => loadOpening(id).then((d) => d.tree))
+      onGamesImported(name, result.games)
+      setStatus({ kind: 'done', fetched: result.fetched, matched: result.matched })
+    } catch (err) {
+      const kind = err instanceof LichessError ? err.kind : 'unavailable'
+      setStatus({ kind: 'error', text: lichessErrorText(kind, name) })
+    }
+  }
+
+  let statusText = ''
+  if (status.kind === 'loading') statusText = 'Importing…'
+  else if (status.kind === 'error') statusText = status.text
+  else if (status.kind === 'done') {
+    statusText =
+      status.fetched === 0
+        ? 'No new games since your last import'
+        : `Imported ${status.fetched} ${status.fetched === 1 ? 'game' : 'games'}, ${status.matched} in your openings`
+  }
+
+  return (
+    <section className="progress-games" data-testid="progress-games" aria-labelledby="progress-games-title">
+      <h2 id="progress-games-title" className="progress-group-title">
+        Your games
+      </h2>
+      <p className="progress-games-intro">
+        Give the app your Lichess username and it reads your recent rated games to show where you leave book, what your
+        opponents play, and how you score from each opening. Nothing leaves your browser.
+      </p>
+      <form className="progress-games-form" onSubmit={submit}>
+        <label className="visually-hidden" htmlFor="lichess-username">
+          Lichess username
+        </label>
+        <input
+          id="lichess-username"
+          data-testid="lichess-username"
+          type="text"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="Lichess username"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+        />
+        <button type="submit" className="btn-primary" data-testid="lichess-import" disabled={name === '' || status.kind === 'loading'}>
+          Import games
+        </button>
+        {progress.lichess !== null && (
+          <button
+            type="button"
+            className="btn-secondary"
+            data-testid="lichess-forget"
+            onClick={() => {
+              onForgetLichess()
+              setStatus({ kind: 'idle' })
+            }}
+          >
+            Forget my games
+          </button>
+        )}
+      </form>
+      <p className="progress-games-status" role="status" data-testid="lichess-status" data-kind={status.kind}>
+        {statusText}
+      </p>
+      {reports.length > 0 && (
+        <ul className="progress-games-list">
+          {reports.map(({ opening, report }) => (
+            <GamesReport key={opening.id} opening={opening} report={report} />
+          ))}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+const pct = (x: number) => `${Math.round(100 * x)}%`
+const SIDE_LABEL: Record<Side, string> = { white: 'White', black: 'Black' }
+
+/** One opening's report: the four numbers, the hotspots and the unpractised moves. */
+function GamesReport({ opening, report }: { opening: OpeningConfig; report: OpeningReport }) {
+  const moves = report.avgDepth / 2
+  return (
+    <li className="progress-card progress-games-report" data-testid="games-report" data-opening={opening.id}>
+      <div className="progress-opening-head">
+        <span className="progress-opening-name">
+          {opening.name} as {SIDE_LABEL[opening.learner]}
+        </span>
+        <span className="progress-games-count" data-testid="games-count">
+          {report.games} {report.games === 1 ? 'game' : 'games'}
+        </span>
+      </div>
+      <dl className="progress-games-stats">
+        <div>
+          <dt>Score</dt>
+          <dd data-testid="games-score">{pct(report.score)}</dd>
+        </div>
+        <div>
+          <dt>Stayed in book</dt>
+          <dd data-testid="games-adherence">{pct(report.adherence)}</dd>
+        </div>
+        <div>
+          <dt>Book depth</dt>
+          <dd data-testid="games-depth">{moves.toFixed(1)} moves</dd>
+        </div>
+        <div>
+          <dt>Opponents off-tree</dt>
+          <dd data-testid="games-off-tree">{pct(report.offTree)}</dd>
+        </div>
+      </dl>
+      {report.hotspots.length > 0 && (
+        <div className="progress-games-block">
+          <h3>Where you leave book</h3>
+          <ul className="progress-hotspots">
+            {report.hotspots.map((h) => (
+              <HotspotRow key={h.key} opening={opening} hotspot={h} />
+            ))}
+          </ul>
+        </div>
+      )}
+      {report.unpractised.length > 0 && (
+        <div className="progress-games-block">
+          <h3>Moves these games needed that you haven’t practised</h3>
+          <p className="progress-unpractised" data-testid="games-unpractised">
+            {report.unpractised.map((u) => `${u.label} (${u.count})`).join(' · ')}
+          </p>
+        </div>
+      )}
+    </li>
+  )
+}
+
+function HotspotRow({ opening, hotspot }: { opening: OpeningConfig; hotspot: Hotspot }) {
+  const at = hotspot.nodeId === null ? undefined : { node: hotspot.nodeId, band: hotspot.bandId }
+  return (
+    <li className="progress-hotspot" data-testid="games-hotspot" data-count={hotspot.count}>
+      <span>
+        Instead of <strong>{moveLabel(hotspot.atPly, hotspot.taughtSan)}</strong> you played {hotspot.playedSans.join(', ')} ·{' '}
+        {hotspot.count} {hotspot.count === 1 ? 'game' : 'games'}
+      </span>
+      <a href={learnHash(opening.id, at)} className="btn-secondary progress-practice" data-testid="hotspot-practise">
+        Practise
+      </a>
     </li>
   )
 }

@@ -1,0 +1,86 @@
+import { describe, expect, it } from 'vitest'
+import { LichessError, fetchGames, gamesUrl, lichessErrorText, parseNdjson, sanToUci, toPlayedGame } from './lichess'
+import type { LichessGameJson } from './lichess'
+
+const row = (over: Partial<LichessGameJson> = {}): LichessGameJson => ({
+  id: 'abcd1234',
+  createdAt: 1_700_000_000_000,
+  moves: 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7',
+  winner: 'white',
+  players: { white: { user: { name: 'DavidB' }, rating: 1550 }, black: { user: { name: 'other' }, rating: 1600 } },
+  ...over,
+})
+
+describe('gamesUrl', () => {
+  it('asks for the last 100 rated blitz, rapid and classical games with moves, since the newest + 1 ms', () => {
+    const url = new URL(gamesUrl('DavidB', null))
+    expect(url.origin + url.pathname).toBe('https://lichess.org/api/games/user/DavidB')
+    expect(url.searchParams.get('max')).toBe('100')
+    expect(url.searchParams.get('rated')).toBe('true')
+    expect(url.searchParams.get('perfType')).toBe('blitz,rapid,classical')
+    expect(url.searchParams.get('moves')).toBe('true')
+    expect(url.searchParams.get('opening')).toBe('false')
+    expect(url.searchParams.has('since')).toBe(false)
+    expect(new URL(gamesUrl('DavidB', 1000)).searchParams.get('since')).toBe('1001')
+  })
+})
+
+describe('parseNdjson', () => {
+  it('reads one row per line, skipping blanks and damaged lines', () => {
+    const text = `${JSON.stringify(row())}\n\n{not json\n${JSON.stringify(row({ id: 'second00' }))}\n`
+    expect(parseNdjson(text).map((r) => r.id)).toEqual(['abcd1234', 'second00'])
+  })
+})
+
+describe('sanToUci', () => {
+  it('replays SAN into standard UCI, castling included, stopping at a move that cannot be played', () => {
+    expect(sanToUci(['e4', 'e5', 'Nf3', 'Nc6', 'Bc4', 'Nf6', 'O-O'])).toEqual(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'e1g1'])
+    expect(sanToUci(['e4', 'e5', 'Qh5', 'Ke7', 'Qxe5#'])).toEqual(['e2e4', 'e7e5', 'd1h5', 'e8e7', 'h5e5'])
+    expect(sanToUci(['e4', 'Nf3'])).toEqual(['e2e4'])
+  })
+})
+
+describe('toPlayedGame', () => {
+  it('finds your side by name (case-insensitive), your rating, and the result from your side', () => {
+    const g = toPlayedGame(row(), 'davidb')!
+    expect(g.side).toBe('white')
+    expect(g.rating).toBe(1550)
+    expect(g.result).toBe('win')
+    expect(g.moves.slice(0, 3)).toEqual(['e2e4', 'e7e5', 'g1f3'])
+    expect(toPlayedGame(row({ winner: 'black' }), 'DavidB')!.result).toBe('loss')
+    expect(toPlayedGame(row({ winner: undefined }), 'DavidB')!.result).toBe('draw')
+    expect(toPlayedGame(row(), 'other')!.side).toBe('black')
+    expect(toPlayedGame(row(), 'other')!.result).toBe('loss')
+  })
+
+  it('is null when you were not a player, or the game has no moves', () => {
+    expect(toPlayedGame(row(), 'nobody')).toBeNull()
+    expect(toPlayedGame(row({ moves: '' }), 'DavidB')).toBeNull()
+  })
+})
+
+describe('fetchGames', () => {
+  const ok = (body: string) => Promise.resolve(new Response(body, { status: 200 }))
+  it('sends the NDJSON accept header and returns your games', async () => {
+    let seen: { url: string; accept: string | undefined } | null = null
+    const games = await fetchGames('DavidB', null, (input, init) => {
+      const headers = init?.headers as Record<string, string> | undefined
+      seen = { url: String(input), accept: headers?.Accept }
+      return ok(JSON.stringify(row()))
+    })
+    expect(seen!.accept).toBe('application/x-ndjson')
+    expect(seen!.url).toContain('/api/games/user/DavidB')
+    expect(games).toHaveLength(1)
+  })
+
+  it('maps a 404 to not-found and anything else to unavailable', async () => {
+    await expect(fetchGames('x', null, () => Promise.resolve(new Response('', { status: 404 })))).rejects.toMatchObject({ kind: 'not-found' })
+    await expect(fetchGames('x', null, () => Promise.resolve(new Response('', { status: 429 })))).rejects.toMatchObject({ kind: 'unavailable' })
+    await expect(fetchGames('x', null, () => Promise.reject(new TypeError('offline')))).rejects.toBeInstanceOf(LichessError)
+  })
+
+  it('has the two messages', () => {
+    expect(lichessErrorText('not-found', 'DavidB')).toBe('No Lichess player called DavidB')
+    expect(lichessErrorText('unavailable', 'DavidB')).toBe('Lichess didn’t answer, try again in a minute')
+  })
+})

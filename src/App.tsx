@@ -63,19 +63,24 @@ interface AppProps {
   onPractiseLevel: (openingId: string, bandId: BandId, keys: string[]) => void
   /** Your streak, for the header chip. */
   streak: number
+  /** Open on this level and node (a hotspot's link from your games); a node the level lacks is ignored. */
+  initialBand?: BandId
+  initialNode?: string
 }
 
-export default function App({ progress, onReview, onPractiseLevel, streak }: AppProps) {
+export default function App({ progress, onReview, onPractiseLevel, streak, initialBand, initialNode }: AppProps) {
   const { config, tree } = useOpeningData()
-  const [bandId, setBandId] = useState<BandId>(DEFAULT_BAND)
+  const startBand = initialBand ?? DEFAULT_BAND
+  const startNode = initialNode !== undefined && Object.hasOwn(bandOf(tree, startBand).nodes, initialNode) ? initialNode : 'root'
+  const [bandId, setBandId] = useState<BandId>(startBand)
   const [mode, setMode] = useState<Mode>('explore')
-  const [selectedNodeId, setSelectedNodeId] = useState('root')
+  const [selectedNodeId, setSelectedNodeId] = useState(startNode)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['root']))
-  const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(bandOf(tree, DEFAULT_BAND)), seq: 0 }))
+  const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(bandOf(tree, startBand)), seq: 0 }))
   const [rng] = useState<Rng>(createRng) // created once per mount; band/mode changes keep it
   // Practice (design-v2 §4.3): the session, the line being drilled, and the line just completed.
-  const [session, setSession] = useState<PracticeSession>(() => newSession(DEFAULT_BAND))
-  const [drill, setDrill] = useState<DrillState>(() => startDrill(tree, bandOf(tree, DEFAULT_BAND)))
+  const [session, setSession] = useState<PracticeSession>(() => newSession(startBand))
+  const [drill, setDrill] = useState<DrillState>(() => startDrill(tree, bandOf(tree, startBand)))
   const [completed, setCompleted] = useState<CompletedLine | null>(null)
   const [pickedAt, setPickedAt] = useState(Date.now) // when the last line was picked: "Due today" is as of then
   const band = useMemo(() => bandOf(tree, bandId), [tree, bandId])

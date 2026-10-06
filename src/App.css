@@ -1843,6 +1843,122 @@ button:disabled {
   border-top: 1px solid var(--border);
 }
 
+/* Your games (gamification 02): the Lichess import and one report per opening. */
+.progress-games {
+  margin: 8px 0 28px;
+}
+
+.simple-page-body .progress-games-intro {
+  margin: 0 0 12px;
+  max-width: 60ch;
+}
+
+.progress-games-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.progress-games-form input {
+  min-width: 220px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.progress-games-form .btn-primary,
+.progress-games-form .btn-secondary {
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.simple-page-body .progress-games-status {
+  min-height: 1.5em;
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+
+.progress-games-status[data-kind='error'] {
+  color: var(--danger);
+}
+
+.progress-games-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.progress-games-count {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.progress-games-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 12px;
+  margin: 12px 0 0;
+}
+
+.progress-games-stats dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.progress-games-stats dd {
+  margin: 2px 0 0;
+  font-family: var(--font-serif);
+  font-size: 22px;
+  line-height: 1.1;
+}
+
+.progress-games-block {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.progress-games-block h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.progress-hotspots {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.progress-hotspot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+}
+
+.simple-page-body .progress-unpractised {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+}
+
 .progress-dialog {
   box-sizing: border-box;
   width: min(420px, calc(100vw - 32px));

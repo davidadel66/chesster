@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { openingsHash, parseRoute } from './route';
+import { learnHash, openingsHash, parseRoute } from './route';
 import type { Route } from './route';
 
 // multi-opening spec §4.3: strip one leading '#', then one leading '/', then lowercase. Rules in order,
@@ -68,6 +68,30 @@ describe('parseRoute', () => {
 
     it('the alias and #/learn/italian parse to equal routes', () => {
       expect(parseRoute('#/italian')).toStrictEqual(parseRoute('#/learn/italian'));
+    });
+  });
+
+  describe("'learn/<id>?node=<id>&band=<level>' opens on a line (a hotspot's link)", () => {
+    it('parses the node and the level, and learnHash writes them', () => {
+      expect(parseRoute('#/learn/italian?node=g8f6.f3g5&band=u1400')).toStrictEqual({
+        name: 'learn',
+        openingId: 'italian',
+        node: 'g8f6.f3g5',
+        band: 'u1400',
+      });
+      expect(parseRoute(learnHash('italian', { node: 'g8f6', band: '1800plus' }))).toStrictEqual({
+        name: 'learn',
+        openingId: 'italian',
+        node: 'g8f6',
+        band: '1800plus',
+      });
+      expect(learnHash('sicilian')).toBe('#/learn/sicilian');
+    });
+
+    it('ignores an unknown level and an empty query, keeping the plain route equal to the alias', () => {
+      expect(parseRoute('#/learn/italian?node=root&band=elite')).toStrictEqual({ name: 'learn', openingId: 'italian', node: 'root' });
+      expect(parseRoute('#/learn/italian?')).toStrictEqual(learn('italian'));
+      expect(parseRoute('#/learn/italian?band=u1400')).toStrictEqual({ name: 'learn', openingId: 'italian', band: 'u1400' });
     });
   });
 

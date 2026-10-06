@@ -4307,6 +4307,124 @@ test('progress page, filled: your openings grouped by side (White: Italian Game,
   await expect(page.locator('.app-header h1')).toContainText('Sicilian Defense');
 });
 
+// gamification 02 "Your games": the Lichess games export is stubbed (page.route); the fixture games are built
+// from the Italian tree so the matcher's verdicts are known.
+const LICHESS_GAMES_URL = 'https://lichess.org/api/games/user/**';
+const gamesSection = (page: Page) => page.getByTestId('progress-games');
+const gamesReport = (page: Page, id: string) => page.locator(`[data-testid="games-report"][data-opening="${id}"]`);
+
+interface FixtureGame {
+  id: string;
+  createdAt: number;
+  sans: string[];
+  winner?: 'white' | 'black';
+}
+
+/** One NDJSON row of Lichess's export: you as White, rated 1550 (the 1400–1800 level). */
+const lichessRow = (g: FixtureGame, username: string): string =>
+  JSON.stringify({
+    id: g.id,
+    rated: true,
+    createdAt: g.createdAt,
+    winner: g.winner,
+    players: { white: { user: { name: username }, rating: 1550 }, black: { user: { name: 'someone' }, rating: 1500 } },
+    moves: g.sans.join(' '),
+  });
+
+async function stubLichess(page: Page, games: FixtureGame[], username = 'DavidB', status = 200): Promise<URL[]> {
+  const requests: URL[] = [];
+  await page.route(LICHESS_GAMES_URL, async (route) => {
+    requests.push(new URL(route.request().url()));
+    if (status !== 200) return route.fulfill({ status, body: '' });
+    return route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: games.map((g) => lichessRow(g, username)).join('\n') });
+  });
+  return requests;
+}
+
+test('your games: importing from a stubbed Lichess fills the Italian report (score, in book, hotspot with what you played, unpractised moves); a re-import adds only the new game; the hotspot link opens the study app on that line; Forget clears it all', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const trunk = sanLine(TREE.trunk);
+  const first = band.nodes[band.nodes.root.children[0]];
+  if (!first.opponentMove || !first.learnerMove) throw new Error('data: the first reply has no moves');
+  const leaf = firstRootChildWithChildren(band);
+  const line = lineMoves(TREE, band, leaf).map((m) => m.san);
+  const games: FixtureGame[] = [
+    { id: 'g1inbook', createdAt: 1_700_000_001_000, sans: line, winner: 'white' },
+    { id: 'g2youa3', createdAt: 1_700_000_002_000, sans: [...trunk, first.opponentMove.san, 'a3', 'a6'], winner: 'black' },
+    { id: 'g3youa3', createdAt: 1_700_000_003_000, sans: [...trunk, first.opponentMove.san, 'a3', 'h6'], winner: 'black' },
+    { id: 'g4offtre', createdAt: 1_700_000_004_000, sans: [...trunk, 'a5', 'd4'] },
+  ];
+  const requests = await stubLichess(page, games);
+
+  await page.goto('/#/progress');
+  await expect(gamesSection(page)).toBeVisible();
+  await expect(page.getByTestId('lichess-import'), 'nothing typed: Import is disabled').toBeDisabled();
+  await page.getByTestId('lichess-username').fill('DavidB');
+  await page.getByTestId('lichess-import').click();
+  await expect(page.getByTestId('lichess-status')).toHaveText('Imported 4 games, 4 in your openings');
+  expect(requests).toHaveLength(1);
+  expect(requests[0].pathname).toBe('/api/games/user/DavidB');
+  expect(requests[0].searchParams.get('since')).toBeNull();
+
+  const report = gamesReport(page, 'italian');
+  await expect(report.getByTestId('games-count')).toHaveText('4 games');
+  await expect(report.getByTestId('games-score'), '1 win, 1 draw, 2 losses').toHaveText('38%');
+  await expect(report.getByTestId('games-adherence'), 'you left in 2 of 4').toHaveText('50%');
+  await expect(report.getByTestId('games-off-tree'), 'the opponent left in 1 of 4').toHaveText('25%');
+  const hotspot = report.getByTestId('games-hotspot');
+  await expect(hotspot).toHaveCount(1);
+  await expect(hotspot).toHaveAttribute('data-count', '2');
+  await expect(hotspot).toContainText(`Instead of ${moveLabel(6, first.learnerMove.san)} you played a3 · 2 games`);
+  // Nothing practised yet, so every move the games needed is unpractised, 1.e4 first (all 4 games).
+  await expect(report.getByTestId('games-unpractised')).toContainText('1.e4 (4)');
+
+  // A re-import of the same account asks only for newer games and adds the one new game, no duplicates.
+  await page.unroute(LICHESS_GAMES_URL);
+  const again = await stubLichess(page, [...games, { id: 'g5youh3', createdAt: 1_700_000_005_000, sans: [...trunk, first.opponentMove.san, 'h3', 'a6'], winner: 'black' }]);
+  await page.getByTestId('lichess-import').click();
+  await expect(page.getByTestId('lichess-status')).toHaveText('Imported 5 games, 5 in your openings');
+  expect(again[0].searchParams.get('since')).toBe(String(1_700_000_004_001));
+  await expect(report.getByTestId('games-count')).toHaveText('5 games');
+  await expect(hotspot).toHaveAttribute('data-count', '3');
+  await expect(hotspot).toContainText('you played a3, h3 · 3 games');
+
+  // It survives a reload (the record), with the username kept.
+  await page.reload();
+  await expect(gamesReport(page, 'italian').getByTestId('games-count')).toHaveText('5 games');
+  await expect(page.getByTestId('lichess-username')).toHaveValue('DavidB');
+
+  // The hotspot's Practise opens the study app on that node at that level.
+  await gamesReport(page, 'italian').getByTestId('hotspot-practise').click();
+  await expect.poll(() => hashOf(page)).toBe(`#/learn/italian?node=${first.id}&band=${DEFAULT_BAND}`);
+  await expect(noteTitle(page)).toHaveText(noteTitleAt(TREE, band, first.id, lineMoves(TREE, band, first.id).length - 1));
+  await expect(bandMenu(page)).toContainText(bandLabel(DEFAULT_BAND));
+
+  // Forget my games: the account and the games go, stored too.
+  await goHash(page, '#/progress');
+  await page.getByTestId('lichess-forget').click();
+  await expect(gamesReport(page, 'italian')).toHaveCount(0);
+  await expect(page.getByTestId('lichess-forget')).toHaveCount(0);
+  await page.reload();
+  await expect(gamesReport(page, 'italian')).toHaveCount(0);
+});
+
+test('your games: an unknown Lichess player and an unreachable Lichess each show their message, and the username stays', async ({ page }) => {
+  await stubLichess(page, [], 'nobody', 404);
+  await page.goto('/#/progress');
+  await page.getByTestId('lichess-username').fill('nobody');
+  await page.getByTestId('lichess-import').click();
+  await expect(page.getByTestId('lichess-status')).toHaveText('No Lichess player called nobody');
+  await expect(page.getByTestId('lichess-status')).toHaveAttribute('data-kind', 'error');
+  await expect(page.getByTestId('lichess-username')).toHaveValue('nobody');
+  await expect(gamesSection(page).getByTestId('games-report')).toHaveCount(0);
+
+  await page.unroute(LICHESS_GAMES_URL);
+  await stubLichess(page, [], 'nobody', 429);
+  await page.getByTestId('lichess-import').click();
+  await expect(page.getByTestId('lichess-status')).toHaveText('Lichess didn’t answer, try again in a minute');
+});
+
 test('progress reset: Reset progress asks first — Cancel or Escape keeps everything, stored too; confirming clears the record and saves it: the empty state, also after a reload, and the gallery says "Not started"', async ({ page }) => {
   test.setTimeout(60_000);
   const keys = levelKeys(TREE, DEFAULT_BAND);

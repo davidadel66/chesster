@@ -11,15 +11,18 @@ import { OpeningDataContext, loadOpening } from './data/registry'
 import { AVAILABLE, BANDS, openingById } from './openings'
 import type { BandId, OpeningId } from './openings'
 import {
+  addGames,
   celebrateGoal,
   celebrateMastery,
   emptyProgress,
+  forgetLichess,
   recordReview,
   setGoal,
   setLevelIndex,
+  setLichess,
   streak,
 } from './progress/progress'
-import type { Goal, OpeningLevel, Progress } from './progress/progress'
+import type { GameSummary, Goal, OpeningLevel, Progress } from './progress/progress'
 import { loadProgress, saveProgress } from './progress/storage'
 import { useRoute } from './route'
 
@@ -37,6 +40,9 @@ interface LearnRouteProps extends ProgressReports {
   id: OpeningId
   progress: Progress
   streak: number
+  /** Open on this node of this level (a hotspot's link). */
+  initialBand?: BandId
+  initialNode?: string
 }
 
 /** Suspends until the opening's data has loaded, then provides it to the study app. */
@@ -105,6 +111,12 @@ export function Root() {
     change(setGoal(progress, goal, now), now)
   }
   const onReset = () => change(emptyProgress(), Date.now())
+  /** Games imported from Lichess for `username`: remembered with the account and when (gamification 02). */
+  const onGamesImported = (username: string, games: Record<string, GameSummary>) => {
+    const now = Date.now()
+    change(addGames(setLichess(progress, username, now), games), now)
+  }
+  const onForgetLichess = () => change(forgetLichess(progress), Date.now())
   const streakNow = streak(progress, at)
 
   let page: ReactNode
@@ -118,13 +130,30 @@ export function Root() {
     )
   else if (route.name === 'landing') page = <Landing />
   else if (route.name === 'progress')
-    page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
+    page = (
+      <ProgressPage
+        progress={progress}
+        persisted={persisted}
+        onGoalChange={onGoalChange}
+        onReset={onReset}
+        onGamesImported={onGamesImported}
+        onForgetLichess={onForgetLichess}
+      />
+    )
   else if (!isAvailable(route.openingId)) page = <NotFound />
   else
     page = (
       <ErrorBoundary key={route.openingId}>
         <Suspense fallback={loading}>
-          <LearnRoute key={route.openingId} id={route.openingId} progress={progress} streak={streakNow} {...reports} />
+          <LearnRoute
+            key={`${route.openingId}:${route.band ?? ''}:${route.node ?? ''}`}
+            id={route.openingId}
+            progress={progress}
+            streak={streakNow}
+            initialBand={route.band}
+            initialNode={route.node}
+            {...reports}
+          />
         </Suspense>
       </ErrorBoundary>
     )
