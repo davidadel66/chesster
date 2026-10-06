@@ -9,10 +9,15 @@ interface GalleryStatsProps {
   stats: OpeningBandStats
   index: number
   count: number
+  /** Your mastery at this level, as a whole percentage; null when you've never practised it here. */
+  known: number | null
 }
 
-/** The right column: identity (with your first move as Black), W/D/L, four numbers and the study CTA. */
-export function GalleryStats({ config, stats, index, count }: GalleryStatsProps) {
+/**
+ * The right column: identity (with your first move as Black), W/D/L, four numbers, your mastery at this level
+ * ("Known N%", or "Not started") and the study CTA.
+ */
+export function GalleryStats({ config, stats, index, count, known }: GalleryStatsProps) {
   const { opening, white, draws, black } = stats
   const firstMove = firstMoveLabel(config.trunk, stats)
   const cells = [
@@ -58,6 +63,19 @@ export function GalleryStats({ config, stats, index, count }: GalleryStatsProps)
             <div className="g-caption">{c.caption}</div>
           </div>
         ))}
+      </div>
+      <div className="g-mastery" data-started={known !== null}>
+        <div className="g-mastery-text">
+          <span className="g-mastery-value" data-testid="gallery-mastery">
+            {known === null ? 'Not started' : `Known ${known}%`}
+          </span>
+          <span className="g-mastery-caption">
+            {known === null ? 'You haven’t practised it at this level' : 'of your moves at this level'}
+          </span>
+        </div>
+        <div className="g-mastery-bar" aria-hidden="true">
+          <span style={{ width: `${known ?? 0}%` }} />
+        </div>
       </div>
       <a className="btn-primary btn-large g-cta" data-testid="gallery-cta" href={`#/learn/${config.id}`}>
         {ctaText(config)}

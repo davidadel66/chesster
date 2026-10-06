@@ -4,6 +4,8 @@ import { StreakChip } from '../components/StreakChip'
 import stats from '../data/openings.stats.json'
 import { BANDS, DEFAULT_BAND } from '../openings'
 import type { BandId, OpeningConfig, Side } from '../openings'
+import { knownPercent } from '../progress/progress'
+import type { Progress } from '../progress/progress'
 import { openingsHash } from '../route'
 import { GalleryStats } from './GalleryStats'
 import { galleryList } from './screens'
@@ -26,25 +28,32 @@ const LINE_PX = 40 // deltaMode !== 0 (lines/pages) → px
 /** No wrap; an empty list stays at 0. */
 const clampIndex = (i: number, count: number) => Math.max(0, Math.min(count - 1, i))
 
-/**
- * `#/openings` (White) and `#/openings/black`: the level lives here and survives a side switch; the side's
- * screens are keyed by side, so switching goes back to its first opening. `streak`: your streak, for the
- * header chip.
- */
-export default function Gallery({ side, streak }: { side: Side; streak: number }) {
-  const [band, setBand] = useState<BandId>(DEFAULT_BAND)
-  return <GalleryScreens key={side} side={side} band={band} onBandChange={setBand} streak={streak} />
-}
-
-interface GalleryScreensProps {
+interface GalleryProps {
   side: Side
-  band: BandId
-  onBandChange: (band: BandId) => void
+  /** Your progress (read only): each screen's mastery at the selected level, from its index (no tree loads). */
+  progress: Progress
+  /** Your streak, for the header chip. */
   streak: number
 }
 
+/**
+ * `#/openings` (White) and `#/openings/black`: the level lives here and survives a side switch; the side's
+ * screens are keyed by side, so switching goes back to its first opening.
+ */
+export default function Gallery({ side, progress, streak }: GalleryProps) {
+  const [band, setBand] = useState<BandId>(DEFAULT_BAND)
+  return (
+    <GalleryScreens key={side} side={side} band={band} onBandChange={setBand} progress={progress} streak={streak} />
+  )
+}
+
+interface GalleryScreensProps extends GalleryProps {
+  band: BandId
+  onBandChange: (band: BandId) => void
+}
+
 /** One opening per screen; ← / →, the arrows or a scroll step through them (no wrap). */
-function GalleryScreens({ side, band, onBandChange, streak }: GalleryScreensProps) {
+function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryScreensProps) {
   const [index, setIndex] = useState(0)
   const mainRef = useRef<HTMLElement>(null)
   const list = LISTS[side]
@@ -151,7 +160,13 @@ function GalleryScreens({ side, band, onBandChange, streak }: GalleryScreensProp
       {config && bandStats ? (
         <div className="gallery-body">
           <GalleryStage3D key={`${config.id}:${band}`} config={config} band={band} stats={bandStats} />
-          <GalleryStats config={config} stats={bandStats} index={index} count={count} />
+          <GalleryStats
+            config={config}
+            stats={bandStats}
+            index={index}
+            count={count}
+            known={knownPercent(progress, config.id, band)}
+          />
         </div>
       ) : (
         <p className="gallery-empty" data-testid="gallery-empty">

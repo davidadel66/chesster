@@ -1,4 +1,4 @@
-import { Suspense, lazy, use, useState } from 'react'
+import { Suspense, lazy, use, useCallback, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -8,10 +8,18 @@ import { ProgressPage } from './components/ProgressPage'
 import { Toast } from './components/Toast'
 import type { ToastMessage } from './components/Toast'
 import { OpeningDataContext, loadOpening } from './data/registry'
-import { AVAILABLE } from './openings'
+import { AVAILABLE, BANDS, openingById } from './openings'
 import type { BandId, OpeningId } from './openings'
-import { celebrateGoal, recordReview, setGoal, setLevelIndex, streak } from './progress/progress'
-import type { Goal, Progress } from './progress/progress'
+import {
+  celebrateGoal,
+  celebrateMastery,
+  emptyProgress,
+  recordReview,
+  setGoal,
+  setLevelIndex,
+  streak,
+} from './progress/progress'
+import type { Goal, OpeningLevel, Progress } from './progress/progress'
 import { loadProgress, saveProgress } from './progress/storage'
 import { useRoute } from './route'
 
@@ -43,27 +51,46 @@ function LearnRoute({ id, ...app }: LearnRouteProps) {
 
 const loading = <div data-testid="loading">Loading…</div>
 
+/** The mastery toast's text, "{Opening} · {level}: every move Known"; null for an opening the app no longer has. */
+function masteredText({ openingId, bandId }: OpeningLevel): string | null {
+  const opening = openingById(openingId)
+  const band = BANDS.find((b) => b.id === bandId)
+  return opening && band ? `${opening.name} · ${band.label}: every move Known` : null
+}
+
 /**
  * Hash routing: `#/learn/<id>` (or `#/italian`) is the study app, `#/openings` (White) or `#/openings/black`
  * the gallery, `#/progress` the progress page, else the landing. Gallery stays mounted across a side switch,
  * so it keeps the level. Progress lives here, above every route: read once at startup, saved on every change.
- * The toast sits beside every route, so a route change never cuts one short.
+ * The toasts sit beside every route, so a route change never cuts one short.
  */
 export function Root() {
   const route = useRoute()
   // `at`: when progress was read or last changed; the headers' streak is as of then.
   const [{ progress, persisted, at }, setStored] = useState(() => ({ ...loadProgress(), at: Date.now() }))
-  const [toast, setToast] = useState<ToastMessage | null>(null)
-  const showToast = (text: string) => setToast((t) => ({ id: (t?.id ?? 0) + 1, text }))
+  // The toasts waiting to show, the first one showing; each goes once it has shown for about 4 s.
+  const [toasts, setToasts] = useState<ToastMessage[]>([])
+  const lastToastId = useRef(0) // ids never repeat, so each toast gets its own timer
+  const showToast = (text: string) => {
+    const id = ++lastToastId.current
+    setToasts((q) => [...q, { id, text }])
+  }
+  const dismissToast = useCallback((id: number) => setToasts((q) => q.filter((t) => t.id !== id)), [])
 
   /**
    * Applies a change made at `now` and saves it, as one update; once a save fails, progress stays in memory
-   * for the session. A change that meets today's goal also marks it celebrated and shows the goal toast.
+   * for the session. A change that meets today's goal, or brings an opening and level to 100% Known, also
+   * marks it celebrated and queues its toast (the mastery toast first).
    */
   const change = (next: Progress, now: number) => {
-    const celebrated = celebrateGoal(next, now)
-    if (celebrated !== null) showToast(`Daily goal reached · ${streak(celebrated, now)}-day streak`)
-    const saved = celebrated ?? next
+    const goalMet = celebrateGoal(next, now)
+    const mastered = celebrateMastery(goalMet ?? next)
+    for (const level of mastered?.levels ?? []) {
+      const text = masteredText(level)
+      if (text !== null) showToast(text)
+    }
+    if (goalMet !== null) showToast(`Daily goal reached · ${streak(goalMet, now)}-day streak`)
+    const saved = mastered?.progress ?? goalMet ?? next
     setStored({ progress: saved, persisted: persisted && saveProgress(saved), at: now })
   }
   const reports: ProgressReports = {
@@ -77,6 +104,7 @@ export function Root() {
     const now = Date.now()
     change(setGoal(progress, goal, now), now)
   }
+  const onReset = () => change(emptyProgress(), Date.now())
   const streakNow = streak(progress, at)
 
   let page: ReactNode
@@ -84,13 +112,13 @@ export function Root() {
     page = (
       <ErrorBoundary>
         <Suspense fallback={loading}>
-          <Gallery side={route.side} streak={streakNow} />
+          <Gallery side={route.side} progress={progress} streak={streakNow} />
         </Suspense>
       </ErrorBoundary>
     )
   else if (route.name === 'landing') page = <Landing />
   else if (route.name === 'progress')
-    page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} />
+    page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
   else if (!isAvailable(route.openingId)) page = <NotFound />
   else
     page = (
@@ -103,7 +131,7 @@ export function Root() {
   return (
     <>
       {page}
-      <Toast toast={toast} />
+      <Toast toast={toasts[0] ?? null} onDone={dismissToast} />
     </>
   )
 }

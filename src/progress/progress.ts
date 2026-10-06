@@ -43,11 +43,13 @@ export interface Progress {
   celebrated: {
     /** The last local date the goal toast showed. */
     goalDay: string | null
+    /** Per opening id, the levels whose "every move Known" toast has shown. */
+    mastered: Record<string, BandId[]>
   }
 }
 
 export function emptyProgress(): Progress {
-  return { version: 1, moves: {}, index: {}, days: {}, goal: DEFAULT_GOAL, celebrated: { goalDay: null } }
+  return { version: 1, moves: {}, index: {}, days: {}, goal: DEFAULT_GOAL, celebrated: { goalDay: null, mastered: {} } }
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -154,10 +156,40 @@ export function celebrateGoal(p: Progress, now: number): Progress | null {
   return { ...p, celebrated: { ...p.celebrated, goalDay: date } }
 }
 
+/** An opening at one level. */
+export interface OpeningLevel {
+  openingId: string
+  bandId: BandId
+}
+
+/**
+ * The mastery toast, once per opening and level: the record with every started level that has just reached
+ * 100% Known (and has moves) marked as celebrated, and those levels; otherwise null (nothing to celebrate).
+ */
+export function celebrateMastery(p: Progress): { progress: Progress; levels: OpeningLevel[] } | null {
+  const levels: OpeningLevel[] = []
+  const mastered = { ...p.celebrated.mastered }
+  for (const openingId of Object.keys(p.index)) {
+    for (const { id: bandId } of BANDS) {
+      const { known, total } = mastery(p, openingId, bandId)
+      const done = Object.hasOwn(mastered, openingId) ? mastered[openingId] : []
+      if (total === 0 || known < total || done.includes(bandId)) continue
+      mastered[openingId] = [...done, bandId]
+      levels.push({ openingId, bandId })
+    }
+  }
+  return levels.length === 0 ? null : { progress: { ...p, celebrated: { ...p.celebrated, mastered } }, levels }
+}
+
 /** Today's reviews (by local date) against today's goal, and whether the goal is met. */
 export function todayTally(p: Progress, now: number): { reviews: number; goal: Goal; met: boolean } {
   const { reviews, goal } = tallyOf(p, localDate(now)) ?? { reviews: 0, goal: p.goal }
   return { reviews, goal, met: reviews >= goal }
+}
+
+/** Whether you've ever practised: a level started, a move reviewed or a day tallied (a changed goal alone isn't). */
+export function hasPractised(p: Progress): boolean {
+  return Object.keys(p.index).length > 0 || Object.keys(p.moves).length > 0 || Object.keys(p.days).length > 0
 }
 
 /** Writes (or refreshes) an opening and level's index entry: the keys of your moves in that level's tree. */
@@ -185,6 +217,16 @@ export function mastery(p: Progress, openingId: string, bandId: BandId): { known
   return { known: keys.filter((k) => moveState(p, k) === 'known').length, total: keys.length }
 }
 
+/**
+ * Mastery as a whole percentage, rounded down so 100 means every move is Known; null when the level was never
+ * practised ("Not started").
+ */
+export function knownPercent(p: Progress, openingId: string, bandId: BandId): number | null {
+  if (!isStarted(p, openingId, bandId)) return null
+  const { known, total } = mastery(p, openingId, bandId)
+  return total === 0 ? 0 : Math.floor((100 * known) / total)
+}
+
 /** The level's moves (from its index) by state. */
 export function stateCounts(p: Progress, openingId: string, bandId: BandId): Record<MoveState, number> {
   const counts: Record<MoveState, number> = { new: 0, learning: 0, known: 0 }
@@ -195,6 +237,19 @@ export function stateCounts(p: Progress, openingId: string, bandId: BandId): Rec
 /** How many of the level's moves are due at `now` (from its index). */
 export function dueCount(p: Progress, openingId: string, bandId: BandId, now: number): number {
   return levelKeys(p, openingId, bandId).filter((k) => isDue(p, k, now)).length
+}
+
+/**
+ * How many of your moves are due at `now` across the index: every opening and level, or only `openingId`'s
+ * levels. A move in several openings or levels counts once.
+ */
+export function dueTotal(p: Progress, now: number, openingId?: string): number {
+  const keys = new Set<string>()
+  for (const id of Object.keys(p.index)) {
+    if (openingId !== undefined && id !== openingId) continue
+    for (const { id: bandId } of BANDS) for (const k of levelKeys(p, id, bandId)) keys.add(k)
+  }
+  return [...keys].filter((k) => isDue(p, k, now)).length
 }
 
 /** The record as stored: JSON. */
@@ -235,13 +290,20 @@ const isDays = (x: unknown): boolean =>
       isGoal(tally.goal),
   )
 
-const isCelebrated = (x: unknown): x is { goalDay?: string | null } =>
-  isObject(x) && (x.goalDay === undefined || x.goalDay === null || (typeof x.goalDay === 'string' && DATE.test(x.goalDay)))
+const isMastered = (x: unknown): boolean =>
+  isObject(x) &&
+  Object.values(x).every((levels) => Array.isArray(levels) && levels.every((level) => LEVELS.includes(level)))
+
+const isCelebrated = (x: unknown): x is { goalDay?: string | null; mastered?: Record<string, BandId[]> } =>
+  isObject(x) &&
+  (x.goalDay === undefined || x.goalDay === null || (typeof x.goalDay === 'string' && DATE.test(x.goalDay))) &&
+  (x.mastered === undefined || isMastered(x.mastered))
 
 /**
  * The stored record (`null`: nothing stored yet). Anything unreadable, damaged or of an unknown version is
  * ignored, so the app starts fresh (and overwrites it on the next save). Parts added after a record was saved
- * (the tallies, the goal and the celebration flags came after the moves and the index) take their defaults.
+ * (the tallies, the goal and the celebration flags came after the moves and the index; the mastery
+ * celebrations after the goal's) take their defaults.
  */
 export function parseProgress(text: string | null): Progress {
   if (text === null) return emptyProgress()
@@ -263,6 +325,6 @@ export function parseProgress(text: string | null): Progress {
     index: index as Progress['index'],
     days: days as Progress['days'],
     goal,
-    celebrated: { goalDay: celebrated.goalDay ?? null },
+    celebrated: { goalDay: celebrated.goalDay ?? null, mastered: celebrated.mastered ?? {} },
   }
 }

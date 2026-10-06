@@ -21,6 +21,7 @@
   --success-bg: #ecf4ee; /* "Main line" badge */
   --success-border: #bbd7c3; /* success chip */
   --danger: #b91c1c;
+  --backdrop: rgba(28, 25, 23, 0.36); /* behind a modal dialog (Reset progress) */
   --edge: #8a8174;
   --eval-white: #fff;
   --eval-black: #1c1917;
@@ -148,7 +149,8 @@ button:disabled {
 }
 
 .btn-primary,
-.btn-secondary {
+.btn-secondary,
+.btn-danger {
   display: inline-block;
   box-sizing: border-box;
   padding: 9px 16px;
@@ -170,6 +172,13 @@ button:disabled {
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text);
+}
+
+.btn-danger,
+.btn-danger:hover {
+  border: none;
+  background: var(--danger);
+  color: var(--on-accent);
 }
 
 /* Two classes, so it outranks any single-class padding. */
@@ -220,6 +229,7 @@ button:disabled {
   :is(
       .btn-primary,
       .btn-secondary,
+      .btn-danger,
       .button-group button,
       .step-buttons button,
       .g-nav button,
@@ -236,6 +246,7 @@ button:disabled {
   :is(
       .btn-primary,
       .btn-secondary,
+      .btn-danger,
       .button-group button,
       .step-buttons button,
       .g-nav button,
@@ -249,6 +260,7 @@ button:disabled {
   :is(
       .btn-primary,
       .btn-secondary,
+      .btn-danger,
       .button-group button,
       .step-buttons button,
       .g-nav button,
@@ -1367,7 +1379,11 @@ button:disabled {
   align-items: center;
 }
 
-/* ---- Progress page (#/progress): the simple page's column, one card per opening and level ---- */
+/* ---- Progress page (#/progress): today and the moves due, then one card per practised opening, by side ---- */
+
+.simple-page-body.progress-body {
+  max-width: 720px;
+}
 
 .progress-top {
   gap: 24px;
@@ -1384,63 +1400,49 @@ button:disabled {
   color: var(--text);
 }
 
-.progress-levels {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.progress-level {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 16px 18px;
+.progress-card {
+  box-sizing: border-box;
+  padding: 18px;
   border: 1px solid var(--border);
   border-radius: 12px;
   background: var(--surface);
   box-shadow: var(--shadow-sm);
 }
 
-.progress-level-head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 8px 10px;
+/* Nothing practised yet: one card, in place of everything else. */
+.progress-empty {
+  padding: 28px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  background: var(--surface);
 }
 
-.progress-level-name {
+.simple-page-body .progress-empty-title {
+  margin: 0 0 8px;
+  color: var(--text);
   font-family: var(--font-serif);
-  font-size: 24px;
+  font-size: 28px;
   font-weight: 400;
   font-synthesis-weight: none;
-  line-height: 1.1;
+  line-height: 1.15;
 }
 
-.progress-level-band {
-  color: var(--muted);
-  font-size: 13px;
-  font-weight: 500;
+.simple-page-body .progress-empty p:not(.progress-empty-title) {
+  margin-bottom: 20px;
 }
 
-.progress-level-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 18px;
-  color: var(--muted);
-  font-size: 14px;
+/* Today beside the moves due; stacked when narrow. */
+.progress-summary {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 12px;
+  margin-bottom: 32px;
 }
 
-.progress-known {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.progress-due[data-due='some'] {
-  color: var(--accent);
-  font-weight: 600;
+@media (max-width: 640px) {
+  .progress-summary {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Today: your reviews against your daily goal, your streak and the goal picker. */
@@ -1448,12 +1450,6 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  margin-bottom: 24px;
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
 }
 
 .progress-today-head {
@@ -1469,7 +1465,8 @@ button:disabled {
   font-size: 14px;
 }
 
-.progress-tally-count {
+.progress-tally-count,
+.progress-due-count {
   color: var(--text);
   font-family: var(--font-serif);
   font-size: 30px;
@@ -1509,12 +1506,211 @@ button:disabled {
 
 .progress-goal {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   color: var(--muted);
   font-size: 14px;
   font-weight: 500;
+}
+
+/* Due: the moves due across every opening and level. */
+.progress-due-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+}
+
+.simple-page-body .progress-due-total,
+.simple-page-body .progress-due-caption {
+  margin: 0;
+  font-size: 14px;
+}
+
+.progress-due-card[data-due='some'] .progress-due-count {
+  color: var(--accent);
+}
+
+/* The openings, grouped by side. */
+.progress-group {
+  margin-bottom: 28px;
+}
+
+.progress-group-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.progress-openings,
+.progress-levels {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.progress-openings {
+  gap: 12px;
+}
+
+.progress-opening {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.progress-opening-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.progress-opening-name {
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  font-synthesis-weight: none;
+  line-height: 1.1;
+}
+
+.progress-due {
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.progress-due[data-due='some'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.btn-secondary.progress-practice {
+  margin-left: auto;
+  padding: 6px 14px;
+  font-size: 13px;
+}
+
+/* Mastery at each level: the label, a small bar (Known, then Learning) and the counts. */
+.progress-levels {
+  gap: 8px;
+}
+
+.progress-level {
+  display: grid;
+  grid-template-areas: 'band bar stats';
+  grid-template-columns: 92px minmax(0, 1fr) 196px;
+  align-items: center;
+  gap: 14px;
+  font-size: 13px;
+}
+
+.progress-level-band {
+  grid-area: band;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.progress-level-bar {
+  grid-area: bar;
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+
+.progress-level-known {
+  background: var(--success);
+}
+
+.progress-level-learning {
+  background: var(--success-border);
+}
+
+.progress-level-stats {
+  grid-area: stats;
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.progress-known {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.progress-level[data-started='false'] .progress-known {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+/* Narrow: the label and the counts, then the bar under them. */
+@media (max-width: 640px) {
+  .progress-levels {
+    gap: 12px;
+  }
+
+  .progress-level {
+    grid-template-areas:
+      'band stats'
+      'bar bar';
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 6px 12px;
+  }
+}
+
+/* Reset progress, behind a confirmation dialog. */
+.progress-reset {
+  padding-top: 24px;
+  border-top: 1px solid var(--border);
+}
+
+.progress-dialog {
+  box-sizing: border-box;
+  width: min(420px, calc(100vw - 32px));
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  color: var(--text);
+}
+
+.progress-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.progress-dialog h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 400;
+  font-synthesis-weight: none;
+}
+
+.simple-page-body .progress-dialog p {
+  margin: 0 0 20px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.progress-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
 }
 
 /* ---- Streak chip (study and gallery headers): "N-day streak" from 1 day ---- */
@@ -2543,6 +2739,57 @@ button:disabled {
   color: var(--muted);
   font-size: 13px;
   line-height: 1.35;
+}
+
+/* Your mastery at this level: "Known N%" with a bar, or "Not started" (no bar, so never a wall of 0%). */
+.g-mastery {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.g-mastery-text {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 8px;
+}
+
+.g-mastery-value {
+  color: var(--success);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.g-mastery[data-started='false'] .g-mastery-value {
+  color: var(--text);
+}
+
+.g-mastery-caption {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.g-mastery-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--surface-2);
+}
+
+.g-mastery-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--success);
+}
+
+.g-mastery[data-started='false'] .g-mastery-bar {
+  display: none;
 }
 
 .btn-primary.g-cta {
