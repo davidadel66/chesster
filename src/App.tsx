@@ -16,6 +16,7 @@ import { expandAll, expandPath } from './layout'
 import { DEFAULT_BAND } from './openings'
 import type { BandId } from './openings'
 import {
+  chooseLine,
   completeLine,
   learnMore,
   newSession,
@@ -78,6 +79,12 @@ export default function App({ progress, onReview, onPractiseLevel, streak }: App
   const [completed, setCompleted] = useState<CompletedLine | null>(null)
   const [pickedAt, setPickedAt] = useState(Date.now) // when the last line was picked: "Due today" is as of then
   const band = useMemo(() => bandOf(tree, bandId), [tree, bandId])
+  // The reply chip hovered under the Explore board, for the panel it was hovered in: a new selection or band
+  // (a new panel key) drops it without an effect.
+  const panelKey = `${bandId}:${selectedNodeId}`
+  const [hover, setHover] = useState<{ key: string; id: string } | null>(null)
+  const hoveredOption = hover !== null && hover.key === panelKey ? hover.id : null
+  const hoverOption = (id: string | null) => setHover(id === null ? null : { key: panelKey, id })
 
   const focusOn = (ids: string[], overview = false) => setFocus((f) => ({ ids, seq: f.seq + 1, overview }))
 
@@ -85,13 +92,16 @@ export default function App({ progress, onReview, onPractiseLevel, streak }: App
   const visibleExpanded = useMemo(() => expandPath(band, expanded, selectedNodeId), [band, expanded, selectedNodeId])
 
   /**
-   * Picks the next line of `from` on `inBand` from your progress and starts its drill; when the session stops
-   * (the New allowance used up, or caught up), the board rests at the start. The only place `rng` and the time are read, and only from event
+   * Picks the next line of `from` on `inBand` from your progress (or takes the line to `chosen`) and starts its
+   * drill; when the session stops (the New allowance used up, or caught up), the board rests at the start. The only place `rng` and the time are read, and only from event
    * handlers and timer callbacks (§8.4), so StrictMode's double renders never consume them.
    */
-  const startLine = (from: PracticeSession, inBand: BandTree) => {
+  const startLine = (from: PracticeSession, inBand: BandTree, chosen?: string) => {
     const now = Date.now()
-    const { session: next, leafId } = pickLine(from, tree, inBand, progress, now, rng)
+    const { session: next, leafId } =
+      chosen === undefined
+        ? pickLine(from, tree, inBand, progress, now, rng)
+        : { session: chooseLine(from, chosen), leafId: chosen }
     setPickedAt(now)
     setSession(next)
     setDrill(startDrill(tree, inBand, leafId ?? undefined))
@@ -104,10 +114,10 @@ export default function App({ progress, onReview, onPractiseLevel, streak }: App
     onReview(key, clean)
   }
 
-  /** A fresh Practice session on `inBand`; writes the level's index entry first (progress spec). */
-  const startSession = (inBand: BandTree) => {
+  /** A fresh Practice session on `inBand`, from the line to `chosen` if given; writes the level's index entry first (progress spec). */
+  const startSession = (inBand: BandTree, chosen?: string) => {
     onPractiseLevel(config.id, inBand.bandId, yourMoveKeys(tree, inBand))
-    startLine(newSession(inBand.bandId), inBand)
+    startLine(newSession(inBand.bandId), inBand, chosen)
   }
 
   const changeBand = (next: BandId) => {
@@ -183,6 +193,12 @@ export default function App({ progress, onReview, onPractiseLevel, streak }: App
     focusOn(parentId === null ? [leafId] : [parentId, leafId])
   }
 
+  /** "Practise this line" (Explore, at the end of a line): a fresh Practice session that starts on that line. */
+  const practiseLine = (leafId: string) => {
+    setMode('practice')
+    startSession(band, leafId)
+  }
+
   return (
     <div className="app">
       <header className="app-header">
@@ -226,7 +242,16 @@ export default function App({ progress, onReview, onPractiseLevel, streak }: App
               onCollapseAll={collapseAll}
             />
           </aside>
-          <ExplorePanel key={`${bandId}:${selectedNodeId}`} tree={tree} band={band} nodeId={selectedNodeId} />
+          <ExplorePanel
+            key={panelKey}
+            tree={tree}
+            band={band}
+            nodeId={selectedNodeId}
+            hoveredOption={hoveredOption}
+            onHoverOption={hoverOption}
+            onSelect={select}
+            onPractise={practiseLine}
+          />
         </main>
       ) : (
         // board area | practice panel, both rendered by PracticePanel; remounted for every line.

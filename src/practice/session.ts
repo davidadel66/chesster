@@ -171,14 +171,12 @@ export function pickLine(
     leafId = line?.leafId ?? s.retry[0] ?? null
   }
   if (leafId === null) return { session: { ...s, stop: newLeft ? 'cap' : 'caught-up', current: null }, leafId }
-  const session: PracticeSession = {
-    ...s,
-    lineNo: s.lineNo + 1,
-    sinceRetry: s.sinceRetry + 1,
-    stop: null,
-    current: { leafId, slips: 0 },
-  }
-  return { session, leafId }
+  return { session: chooseLine(s, leafId), leafId }
+}
+
+/** Starts the line to `leafId` with no slips, as a pick does; Explore's "Practise this line" chooses it directly. */
+export function chooseLine(s: PracticeSession, leafId: string): PracticeSession {
+  return { ...s, lineNo: s.lineNo + 1, sinceRetry: s.sinceRetry + 1, stop: null, current: { leafId, slips: 0 } }
 }
 
 /** "Learn 10 more": this session may introduce NEW_PER_SESSION more New moves. */

@@ -1,0 +1,69 @@
+import type { Arrow } from 'react-chessboard'
+import { moveLabel } from '../tree/format'
+import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
+import { nodeAtPly } from './lineView'
+
+/** One reply at the cursor's position (a child of the node there): picking it selects that child. */
+export interface ReplyOption {
+  id: string // the child node
+  replySan: string // `Bc5`
+  reply: string // `3…Bc5`
+  share: number // the reply's share of the games at the position
+  yourMoveSan: string | null // `c3`; null when the tree has no move of yours after the reply
+  yourMove: string | null // `4.c3`
+  from: string // the reply's squares, for its arrow
+  to: string
+}
+
+export interface CursorOptions {
+  node: TreeNode // whose replies these are
+  options: ReplyOption[] // `node.children`, in order
+  onBoard: boolean // the board shows `node`'s position, so the replies' arrows fit it
+}
+
+/** The replies at line index `cursor` of `nodeId`'s line (as `lineMoves` lists it). */
+export function optionsAt(tree: OpeningTree, band: BandTree, nodeId: string, cursor: number): CursorOptions {
+  const node = nodeAtPly(tree, band, nodeId, cursor) ?? band.nodes[band.rootId]
+  const options = node.children.map((id): ReplyOption => {
+    const child = band.nodes[id]
+    const opponentMove = child.opponentMove!
+    const { learnerMove } = child
+    return {
+      id,
+      replySan: opponentMove.san,
+      reply: moveLabel(child.ply - (learnerMove ? 2 : 1), opponentMove.san),
+      share: opponentMove.share,
+      yourMoveSan: learnerMove?.san ?? null,
+      yourMove: learnerMove ? moveLabel(child.ply - 1, learnerMove.san) : null,
+      from: opponentMove.uci.slice(0, 2),
+      to: opponentMove.uci.slice(2, 4),
+    }
+  })
+  return { node, options, onBoard: cursor === node.ply - 1 }
+}
+
+/*
+ * Arrow colours: react-chessboard draws each arrow with SVG `stroke`/`fill` attributes, which can't read CSS
+ * variables, so (like src/gallery/stage/colors.ts) these mirror the App.css tokens named beside them. Its
+ * arrow width is one setting for every arrow, so a reply's popularity shows as its arrow's alpha instead.
+ */
+const INK = '28, 25, 23' // --text #1c1917
+const ACCENT = '29, 78, 216' // --accent #1d4ed8
+const MIN_ALPHA = 0.25 // the least popular reply
+const MAX_ALPHA = 0.7 // the most popular reply
+const HOT_ALPHA = 0.9 // the hovered option
+
+/**
+ * One arrow per option, opacity by share (relative to the most popular), and the `hoveredId` option's arrow
+ * in the accent colour, last so it is drawn on top.
+ */
+export function optionArrows(options: ReplyOption[], hoveredId: string | null): Arrow[] {
+  const top = Math.max(...options.map((o) => o.share))
+  const arrow = (o: ReplyOption): Arrow => {
+    const alpha = MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * (o.share / top)
+    const color = o.id === hoveredId ? `rgba(${ACCENT}, ${HOT_ALPHA})` : `rgba(${INK}, ${alpha.toFixed(2)})`
+    return { startSquare: o.from, endSquare: o.to, color }
+  }
+  const hovered = options.filter((o) => o.id === hoveredId)
+  return [...options.filter((o) => o.id !== hoveredId), ...hovered].map(arrow)
+}

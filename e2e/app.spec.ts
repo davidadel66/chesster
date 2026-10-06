@@ -1589,7 +1589,8 @@ test('fits one screen, Explore: no page scroll, moves panel and note never scrol
 
   const board = await boxOf(page, '.board-wrapper');
   softly(Math.abs(board.width - 620), `board width ${board.width}, want 620 ±2 (design-v2 §4.2)`).toBeLessThanOrEqual(2);
-  await softly.poll(() => oneScreenViolations(page, []), { ...LAYOUT_POLL, message: 'Explore fits one screen' }).toEqual([]);
+  // Branch picker: the reply chips sit between the board and the note; both stay on the 900px screen.
+  await softly.poll(() => oneScreenViolations(page, ['reply-options', 'move-note']), { ...LAYOUT_POLL, message: 'Explore fits one screen' }).toEqual([]);
   await softly.poll(() => stepRowViolations(page), { ...LAYOUT_POLL, message: 'step buttons in one row inside .moves-panel' }).toEqual([]);
 
   // Longest note: select a node whose line contains it, step to it; the note cell shows it all.
@@ -1601,7 +1602,7 @@ test('fits one screen, Explore: no page scroll, moves panel and note never scrol
   await expect(noteText(page)).toHaveText(target.note);
   await softly(page.locator('.note-below[data-testid="move-note"]'), 'MoveNote is itself the .note-below cell').toHaveCount(1, LAYOUT_POLL);
   await softly.poll(() => noteScrollViolations(page), { ...LAYOUT_POLL, message: `longest note (${target.note.length} chars) needs no scroll` }).toEqual([]);
-  await softly.poll(() => oneScreenViolations(page, []), { ...LAYOUT_POLL, message: 'Explore fits one screen with the longest note' }).toEqual([]);
+  await softly.poll(() => oneScreenViolations(page, ['move-note']), { ...LAYOUT_POLL, message: 'Explore fits one screen with the longest note' }).toEqual([]);
 
   // Auto-scroll: the default band's longest line (first on ties; 17 moves in today's data). The tall
   // side panel fits it at 900px, so this sub-check shrinks the viewport to 1440×520 (the full-height
@@ -4340,4 +4341,238 @@ test('progress mastery toast: every move of the Italian Game at 1400–1800 Know
   await expect(galleryMastery(page)).toHaveText('Known 100%');
   await goHash(page, '#/progress');
   await expect(progressLevel(page, 'italian', DEFAULT_BAND).getByTestId('progress-known')).toHaveText(`Known ${keys.length} of ${keys.length}`);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Branch picker, ticket 01 (.scratch/branch-picker/spec.md): the replies at the cursor on the Explore board.
+// Arrows come from react-chessboard 5's `arrows` option: one `path[marker-end]` per reply, the marker id
+// ending `-{from}-{to}`. Every arrow has one width (the library's setting), so popularity is the stroke's
+// alpha; the hovered chip's arrow is the accent colour. Chips sit under the board, above the note.
+// ---------------------------------------------------------------------------------------------
+
+const replyChips = (page: Page) => page.getByTestId('reply-option');
+const replyChip = (page: Page, id: string) => page.locator(`[data-testid="reply-option"][data-node-id="${id}"]`);
+const boardArrows = (page: Page) => page.locator('.board-wrapper svg path[marker-end]');
+const arrowOf = (page: Page, uci: string) =>
+  page.locator(`.board-wrapper svg path[marker-end$="-${uci.slice(0, 2)}-${uci.slice(2, 4)})"]`);
+const endOfLine = (page: Page) => page.getByTestId('end-of-line');
+const practiseLineButton = (page: Page) => page.getByTestId('practise-line');
+const ACCENT_STROKE = /^rgba\(29, 78, 216, [\d.]+\)$/; // --accent #1d4ed8
+const INK_STROKE = /^rgba\(28, 25, 23, [\d.]+\)$/; // --text #1c1917
+
+interface ExpectedChip {
+  id: string;
+  move: string; // the reply's label, e.g. 3…Bc5
+  share: string;
+  yours: string; // `→ {your move}`, '' when the tree has none after the reply
+  uci: string; // the reply, for its arrow
+}
+
+/** The chips for `nodeId`'s replies, from the tree data: the same labels as its children's tree cards. */
+function expectedChips(band: BandTree, nodeId: string): ExpectedChip[] {
+  return band.nodes[nodeId].children.map((id) => {
+    const { opponentMove, learnerMove, ply } = band.nodes[id];
+    if (!opponentMove) throw new Error(`data: ${id} has no opponent move`);
+    return {
+      id,
+      move: moveLabel(ply - (learnerMove ? 2 : 1), opponentMove.san),
+      share: formatPercent(opponentMove.share),
+      yours: learnerMove ? `→ ${moveLabel(ply - 1, learnerMove.san)}` : '',
+      uci: opponentMove.uci,
+    };
+  });
+}
+
+/** The chip row shows exactly `want`, in order. */
+async function expectChips(page: Page, want: ExpectedChip[]): Promise<void> {
+  await expect(replyChips(page)).toHaveCount(want.length);
+  await expect(endOfLine(page)).toHaveCount(0);
+  const ids = await replyChips(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-node-id') ?? ''));
+  expect(ids, 'chip node ids, in order').toEqual(want.map((w) => w.id));
+  await expect(page.getByTestId('option-move')).toHaveText(want.map((w) => w.move));
+  await expect(page.getByTestId('option-share')).toHaveText(want.map((w) => w.share));
+  await expect(page.getByTestId('option-your-move')).toHaveText(want.map((w) => w.yours));
+}
+
+/** The board has one arrow per chip, on its reply's squares, each in ink except `hot` (accent). */
+async function expectArrows(page: Page, want: ExpectedChip[], hot: string | null = null): Promise<void> {
+  await expect(boardArrows(page)).toHaveCount(want.length);
+  for (const w of want) {
+    await expect(arrowOf(page, w.uci), `arrow ${w.uci}`).toHaveAttribute('stroke', w.id === hot ? ACCENT_STROKE : INK_STROKE);
+  }
+}
+
+const strokeAlpha = (stroke: string | null): number => Number(/, ([\d.]+)\)$/.exec(stroke ?? '')?.[1] ?? NaN);
+
+/** Branch replay's case for node `id` (its line, replayStart = the parent's position, the squares its two moves touch). */
+function pickCase(band: BandTree, id: string): ReplayCase {
+  const { opponentMove, learnerMove, parentId } = band.nodes[id];
+  if (!opponentMove || !learnerMove || parentId === null) throw new Error(`data: ${id} needs a parent, a reply and your move`);
+  const moves = lineMoves(TREE, band, id);
+  const last = moves.length - 1;
+  const squares = [...new Set([opponentMove.uci, learnerMove.uci].flatMap((u) => [u.slice(0, 2), u.slice(2, 4)]))];
+  return { band, parent: parentId, id, moves, start: last - 2, last, squares };
+}
+
+test('reply chips at the root: one per root reply — its label, share and your move — under the board and above the note, with one ink arrow each on the board, more opaque the more popular', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const want = expectedChips(band, 'root');
+  expect(want.length, 'data: the root has ≥ 3 replies').toBeGreaterThanOrEqual(3);
+  await page.goto('/#/italian');
+
+  await expectChips(page, want);
+  await expectArrows(page, want);
+
+  // Popularity: children come most-played first, so the arrows' alpha falls along the chips (ties allowed).
+  const alphas: number[] = [];
+  for (const w of want) alphas.push(strokeAlpha(await arrowOf(page, w.uci).getAttribute('stroke')));
+  for (let k = 1; k < alphas.length; k++) expect(alphas[k], `alpha of ${want[k].move} vs ${want[k - 1].move}`).toBeLessThanOrEqual(alphas[k - 1]);
+  expect(alphas[0], 'the most played reply is clearly more opaque than the least').toBeGreaterThan(alphas.at(-1)! + 0.2);
+
+  // The row: under the board, above the note, as wide as the note.
+  const board = await boxOf(page, '.board-wrapper');
+  const row = await boxOf(page, '[data-testid="reply-options"]');
+  const note = await boxOf(page, '.note-below');
+  expect(row.y, 'chip row top vs board bottom').toBeGreaterThanOrEqual(board.y + board.height - 0.5);
+  expect(note.y, 'note top vs chip row bottom').toBeGreaterThanOrEqual(row.y + row.height - 0.5);
+  expect(Math.abs(row.width - note.width), `chip row width ${row.width} vs note width ${note.width}`).toBeLessThanOrEqual(1);
+  expect(Math.abs(row.x - note.x), `chip row left ${row.x} vs note left ${note.x}`).toBeLessThanOrEqual(1);
+});
+
+test('reply chips: hovering one turns its arrow the accent colour (only its); moving off restores ink; keyboard focus does the same', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const want = expectedChips(band, 'root');
+  await page.goto('/#/italian');
+  await expectArrows(page, want);
+
+  await replyChip(page, want[1].id).hover();
+  await expect(replyChip(page, want[1].id)).toHaveAttribute('data-hovered', 'true');
+  await expectArrows(page, want, want[1].id);
+  await page.screenshot({ path: 'test-results/branch-picker-hover.png' });
+
+  await replyChip(page, want[2].id).hover();
+  await expectArrows(page, want, want[2].id);
+
+  await page.getByTestId('move-note').hover();
+  await expectArrows(page, want);
+  await expect(page.locator('[data-testid="reply-option"][data-hovered]')).toHaveCount(0);
+
+  await replyChip(page, want[0].id).focus();
+  await expectArrows(page, want, want[0].id);
+  await replyChip(page, want[0].id).blur();
+  await expectArrows(page, want);
+});
+
+test("reply chips: clicking one selects that child in the tree and the moves panel, replaying only its two moves from the parent's position; its own replies follow", async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const first = band.nodes.root.children[0];
+  const c = pickCase(band, first);
+  expect(c.start, "data: replayStart is the root's position").toBe(bandLine(TREE, band).length - 1);
+  const items = page.getByTestId('line-move');
+  await page.goto('/#/italian');
+  await expect(items.last()).toHaveAttribute('aria-current', 'step');
+
+  await startCursorTrace(page, c.squares);
+  await replyChip(page, first).click();
+  await expect(rfNode(page, first)).toHaveClass(/is-selected/);
+  await expect(items).toHaveCount(c.moves.length);
+  await expect(items.nth(c.last)).toHaveAttribute('aria-current', 'step', { timeout: REPLAY_TOTAL_MS + 2_000 });
+  await page.waitForTimeout(500);
+  await expectReplayRuns(cursorRuns(await readCursorTrace(page), c.moves.length), c, 'chip pick');
+
+  const opening = band.nodes[first].opening;
+  if (!opening) throw new Error(`data: ${first} has no opening name`);
+  await expect(page.getByTestId('panel-opening')).toHaveText(opening.name);
+  const next = expectedChips(band, first);
+  await expectChips(page, next);
+  await expectArrows(page, next);
+
+  // A chip one level down: the same two-move replay, from this node's position.
+  const deeper = band.nodes[first].children.find((id) => band.nodes[id].learnerMove !== null);
+  if (!deeper) throw new Error(`data: no child of ${first} has your move`);
+  const d = pickCase(band, deeper);
+  await startCursorTrace(page, d.squares);
+  await replyChip(page, deeper).click();
+  await expect(rfNode(page, deeper)).toHaveClass(/is-selected/);
+  await expect(items.nth(d.last)).toHaveAttribute('aria-current', 'step', { timeout: REPLAY_TOTAL_MS + 2_000 });
+  await page.waitForTimeout(500);
+  await expectReplayRuns(cursorRuns(await readCursorTrace(page), d.moves.length), d, 'chip pick, one level down');
+});
+
+test('reply chips: keyboard — Enter or Space on a focused chip picks it; under reduced motion the cursor jumps to the end at once', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const second = band.nodes.root.children[1];
+  const c = pickCase(band, second);
+  const items = page.getByTestId('line-move');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/#/italian');
+
+  await replyChip(page, second).focus();
+  await startCursorTrace(page, c.squares);
+  await page.keyboard.press('Enter');
+  await expect(rfNode(page, second)).toHaveClass(/is-selected/);
+  await expect(items).toHaveCount(c.moves.length, IMMEDIATE);
+  await expect(items.nth(c.last)).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+  await page.waitForTimeout(REPLAY_START_DELAY_MS + REPLAY_STEP_MS + 200);
+  expect(cursorRuns(await readCursorTrace(page), c.moves.length).map((r) => r.i), 'cursor indices under reduced motion').toEqual([c.last]);
+
+  const next = expectedChips(band, second);
+  await expectChips(page, next);
+  await replyChip(page, next[0].id).focus();
+  await page.keyboard.press('Space');
+  await expect(rfNode(page, next[0].id)).toHaveClass(/is-selected/);
+  await expect(items).toHaveCount(lineMoves(TREE, band, next[0].id).length, IMMEDIATE);
+  await expect(items.last()).toHaveAttribute('aria-current', 'step', IMMEDIATE);
+});
+
+test('end of line: a leaf shows End of line and Practise this line (no chips, no arrows); stepping back shows the replies there; Practise this line opens Practice on that line, and Review this line brings it back', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  // A leaf that the seed-42 session would not pick first, so Practice can only be on it because it was chosen.
+  const seeded = await seededLine(TREE, band, 42);
+  const leaf = Object.keys(band.nodes)
+    .filter((id) => band.nodes[id].children.length === 0 && id !== seeded.leafId)
+    .sort((a, b) => band.nodes[b].depth - band.nodes[a].depth)[0];
+  const path = [...ancestorsOf(band, leaf).reverse().slice(1), leaf]; // root's child … leaf
+  const L = lineTo(TREE, band, leaf);
+  const items = page.getByTestId('line-move');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/?seed=42#/italian');
+
+  // Down to the leaf by chips.
+  for (const id of path) {
+    await replyChip(page, id).click();
+    await expect(rfNode(page, id)).toHaveClass(/is-selected/);
+  }
+  await expect(items).toHaveCount(lineMoves(TREE, band, leaf).length);
+  await expect(endOfLine(page)).toBeVisible();
+  await expect(endOfLine(page)).toContainText('End of line');
+  await expect(practiseLineButton(page)).toHaveText('Practise this line');
+  await expect(replyChips(page)).toHaveCount(0);
+  await expect(boardArrows(page)).toHaveCount(0);
+  await softly.poll(() => oneScreenViolations(page, ['end-of-line', 'move-note']), { ...LAYOUT_POLL, message: 'Explore fits one screen at the end of a line' }).toEqual([]);
+  await page.screenshot({ path: 'test-results/branch-picker-leaf.png' });
+
+  // Two steps back: the parent's position, with its replies (the leaf among them) and their arrows.
+  const parent = band.nodes[leaf].parentId!;
+  await page.getByTestId('step-prev').click();
+  await page.getByTestId('step-prev').click();
+  const siblings = expectedChips(band, parent);
+  await expectChips(page, siblings);
+  await expectArrows(page, siblings);
+  await page.getByTestId('step-end').click();
+  await expect(endOfLine(page)).toBeVisible();
+
+  // Practise this line: Practice, Line 1, drilling exactly this line.
+  await practiseLineButton(page).click();
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lineNo(page)).toHaveText('Line 1');
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await playLine(page, L);
+  await expect(lineName(page)).toHaveText(L.name);
+
+  await reviewButton(page).click();
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rfNode(page, leaf)).toHaveClass(/is-selected/);
+  await expect(endOfLine(page)).toBeVisible();
 });

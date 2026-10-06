@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { defaultArrowOptions } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
 import { prefersReducedMotion } from '../motion'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
@@ -7,12 +8,17 @@ import { isMainLine, lineView, nodeAtPly, openingNameAt } from './lineView'
 import { MaterialRow } from './MaterialRow'
 import { MoveNote } from './MoveNote'
 import { MoveRows } from './MoveRows'
+import { ReplyChips } from './ReplyChips'
+import { optionArrows, optionsAt } from './replyOptions'
 import { StepIcon } from './StepIcon'
 import { StudyBoard } from './StudyBoard'
 
 export const REPLAY_START_DELAY_MS = 500
 export const REPLAY_STEP_MS = 900
 export const BOARD_ANIMATION_MS = 300
+
+/** The replies' arrows: opaque paths (each arrow's colour carries its alpha), a little slimmer than the default. */
+const ARROW_OPTIONS = { ...defaultArrowOptions, opacity: 1, arrowWidthDenominator: 6 }
 
 /** Cursor of the parent's position (the move before the node's opponent move); null for root (no replay). */
 function replayStart(node: TreeNode, lineLength: number): number | null {
@@ -25,13 +31,18 @@ interface ExplorePanelProps {
   tree: OpeningTree
   band: BandTree
   nodeId: string
+  hoveredOption: string | null // the reply chip under the pointer (or focused): its arrow is highlighted
+  onHoverOption: (id: string | null) => void
+  onSelect: (id: string) => void // a reply chip picks that child node
+  onPractise: (leafId: string) => void // "Practise this line" at the end of a line
 }
 
 /**
  * Remounted (via `key`) whenever the band or selected node changes, which resets the cursor. A branch node
  * replays on mount: the parent's position, then Black's move, then White's reply (unless reduced motion).
+ * Under the board, the replies at the cursor: picking one selects that child, so its two moves replay the same way.
  */
-export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
+export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption, onSelect, onPractise }: ExplorePanelProps) {
   const { config, evals, notes } = useOpeningData()
   const node = band.nodes[nodeId]
   const moves = useMemo(() => lineMoves(tree, band, nodeId), [tree, band, nodeId])
@@ -94,6 +105,10 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
   const view = lineView(moves, cursor, evals, notes)
   // The note card names the opening reached at the cursor, and badges the most-played reply.
   const atCursor = nodeAtPly(tree, band, nodeId, cursor)
+  // The replies at the cursor: chips under the board, and arrows when the board shows their position.
+  const at = optionsAt(tree, band, nodeId, cursor)
+  const hovered = at.options.some((o) => o.id === hoveredOption) ? hoveredOption : null
+  const arrows = at.onBoard ? optionArrows(at.options, hovered) : []
   // The board faces your side: the opponent's material row on top, yours at the bottom.
   const you = config.learner
   const opponent = you === 'white' ? 'black' : 'white'
@@ -111,7 +126,16 @@ export function ExplorePanel({ tree, band, nodeId }: ExplorePanelProps) {
             squareStyles: view.squareStyles,
             showAnimations: true,
             animationDurationInMs: BOARD_ANIMATION_MS,
+            arrows,
+            arrowOptions: ARROW_OPTIONS,
           }}
+        />
+        <ReplyChips
+          options={at.options}
+          hoveredId={hovered}
+          onHover={onHoverOption}
+          onPick={onSelect}
+          onPractise={() => onPractise(at.node.id)}
         />
         <MoveNote
           className="note-below"

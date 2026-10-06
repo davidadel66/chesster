@@ -5,6 +5,7 @@ import { Chess } from 'chess.js';
 import {
   NEW_PER_SESSION,
   accuracy,
+  chooseLine,
   completeLine,
   linesOf,
   newSession,
@@ -363,6 +364,18 @@ describe('pickLine: what a pick changes', () => {
       const { session: s, leafId } = pick(newSession(BAND_ID), p, fixed(0.5));
       expect(s.current?.leafId).toBe(leafId);
     }
+  });
+});
+
+describe('chooseLine (Explore\'s "Practise this line")', () => {
+  it('starts the given line as a pick would: line 1 of a fresh session, no slips, whatever the progress says', () => {
+    const s = chooseLine(newSession(BAND_ID), R3);
+    expect(s).toEqual({ ...newSession(BAND_ID), lineNo: 1, sinceRetry: 1, current: { leafId: R3, slips: 0 } });
+  });
+
+  it('lineNo + 1 and sinceRetry + 1, clears a stop and replaces the current line; everything else unchanged', () => {
+    const before = session({ lineNo: 4, done: 3, clean: 2, introduced: [E4], retry: [R2a], sinceRetry: 0, skipped: [R3], stop: 'cap', current: { leafId: R1b, slips: 2 } });
+    expect(chooseLine(before, R2a)).toEqual({ ...before, lineNo: 5, sinceRetry: 1, stop: null, current: { leafId: R2a, slips: 0 } });
   });
 });
 
