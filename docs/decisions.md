@@ -2,6 +2,10 @@
 
 Cross-feature decisions, newest first: date, what, why — a few lines each. Feature-scoped decisions belong in that feature's `docs/*/<feature>.decisions.md`.
 
+## 2026-10-06 — The engine runs in the browser for bot games only, as a separate worker program (refines "never in the browser" below)
+What: bot games (gamification 04) load Stockfish 19 lite single-threaded from `public/engine/` as a Web Worker speaking UCI (`src/game/engine.ts`), at Skill 0 / 1600 / 2000 Elo per level, only when a game starts; the files are copied from the devDependency by `scripts/prepare-engine.ts` (git-ignored) with `Copying.txt` and `SOURCE.md`, and the game screen shows the licence and a source link. Evals stay precomputed; the study pages never load the engine.
+Why: once learners play past the book, something must answer and score their moves, and the GPL engine must stay a separate program that is never bundled or imported from `src/` (see `.scratch/bot-games/research.md`).
+
 ## 2026-10-04 — Practice is a session of whole lines, with rounds and a retry queue (rounds superseded by docs/adr/0003)
 What: `src/practice/session.ts` picks a whole line (a leaf, weighted by `pathShare`) up front and drills it with `startDrill(tree, band, leafId)`; the opponent then plays toward that leaf without `rng`. A round covers the root replies: leaves under replies already done this round are skipped until all are done. A line finished with any slip is queued and comes back after 2 other lines. Slips are a wrong attempt once per move, a hint once per move, and every Show move. The session lives in `App` and resets on a band, opening or mode change. `rng` is only called in event handlers and timers, never during render (StrictMode).
 Why: David wanted a focused, tree-less Practice that keeps practising lines. Sampling replies per node can't give rounds or retries, and "it will come back sooner" is now true.

@@ -5,7 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "predev": "tsx scripts/prepare-engine.ts",
     "build": "tsc -b && vite build",
+    "prebuild": "tsx scripts/prepare-engine.ts",
     "lint": "oxlint",
     "preview": "vite preview",
     "test": "vitest run",
@@ -13,7 +15,8 @@
     "build-tree": "tsx scripts/build-tree.ts",
     "build-evals": "tsx scripts/build-evals.ts",
     "notes-todo": "tsx scripts/notes-todo.ts",
-    "build-stats": "tsx scripts/build-stats.ts"
+    "build-stats": "tsx scripts/build-stats.ts",
+    "prepare-engine": "tsx scripts/prepare-engine.ts"
   },
   "dependencies": {
     "@fontsource-variable/inter": "5.3.0",

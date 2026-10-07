@@ -4,6 +4,7 @@ import { BandMenu } from './components/BandMenu'
 import { ExplorePanel } from './components/ExplorePanel'
 import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
+import { GamePanel } from './components/GamePanel'
 import { PracticePanel } from './components/PracticePanel'
 import type { CompletedLine, PracticeKind } from './components/PracticePanel'
 import { StreakChip } from './components/StreakChip'
@@ -29,7 +30,7 @@ import {
 import type { PracticeSession } from './practice/session'
 import { pickPunish, punishDrill } from './practice/punish'
 import { dueCount } from './progress/progress'
-import type { Progress } from './progress/progress'
+import type { GameSummary, Progress } from './progress/progress'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
 import type { BandTree, OpeningTree } from './tree/types'
 
@@ -37,6 +38,11 @@ function bandOf(tree: OpeningTree, bandId: BandId): BandTree {
   const band = tree.bands.find((b) => b.bandId === bandId)
   if (!band) throw new Error(`Unknown band ${bandId}`)
   return band
+}
+
+/** `?engine=<url>` points bot games at another engine worker (e2e: a scripted one); otherwise the served Stockfish. */
+function engineUrlParam(): string | undefined {
+  return new URLSearchParams(location.search).get('engine') ?? undefined
 }
 
 /** `?seed=<int>` makes practice deterministic (e2e); otherwise Math.random. */
@@ -62,6 +68,8 @@ interface AppProps {
   onReview: (key: string, clean: boolean) => void
   /** Practice started on an opening and level: the keys of your moves there, and of your punishes (progress's index entries). */
   onPractiseLevel: (openingId: string, bandId: BandId, keys: string[], punishKeys: string[]) => void
+  /** A bot game finished and scored (gamification 04). */
+  onGamePlayed: (game: GameSummary) => void
   /** Your streak, for the header chip. */
   streak: number
   /** Open on this level and node (a hotspot's link from your games); a node the level lacks is ignored. */
@@ -69,13 +77,15 @@ interface AppProps {
   initialNode?: string
 }
 
-export default function App({ progress, onReview, onPractiseLevel, streak, initialBand, initialNode }: AppProps) {
+export default function App({ progress, onReview, onPractiseLevel, onGamePlayed, streak, initialBand, initialNode }: AppProps) {
   const { config, tree } = useOpeningData()
   const startBand = initialBand ?? DEFAULT_BAND
   const startNode = initialNode !== undefined && Object.hasOwn(bandOf(tree, startBand).nodes, initialNode) ? initialNode : 'root'
   const [bandId, setBandId] = useState<BandId>(startBand)
   const [mode, setMode] = useState<Mode>('explore')
   const [kind, setKind] = useState<PracticeKind>('lines') // Lines or Punish (gamification "Deviation drills")
+  // A bot game from the end of a line (gamification "Bot games"): the moves it starts from, and its number (a new key per game).
+  const [game, setGame] = useState<{ startMoves: string[]; seq: number } | null>(null)
   const [selectedNodeId, setSelectedNodeId] = useState(startNode)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['root']))
   const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(bandOf(tree, startBand)), seq: 0 }))
@@ -154,6 +164,7 @@ export default function App({ progress, onReview, onPractiseLevel, streak, initi
 
   const changeMode = (next: Mode) => {
     if (next === mode) return
+    setGame(null)
     setMode(next)
     if (next === 'practice') startSession(band) // every visit is a fresh session
     else focusOn(rootAndChildren(band))
@@ -217,6 +228,9 @@ export default function App({ progress, onReview, onPractiseLevel, streak, initi
     focusOn(parentId === null ? [leafId] : [parentId, leafId])
   }
 
+  /** "Play on": a bot game from the position after `moves` (the end of a line in Practice or Explore). */
+  const playOn = (moves: string[]) => setGame((g) => ({ startMoves: moves, seq: (g?.seq ?? 0) + 1 }))
+
   /** "Practise this line" (Explore, at the end of a line): a fresh Practice session that starts on that line. */
   const practiseLine = (leafId: string) => {
     setMode('practice')
@@ -251,7 +265,19 @@ export default function App({ progress, onReview, onPractiseLevel, streak, initi
           <ModeToggle mode={mode} onChange={changeMode} />
         </div>
       </header>
-      {mode === 'explore' ? (
+      {game !== null ? (
+        <main className="app-body app-body--practice">
+          <GamePanel
+            key={game.seq}
+            band={band}
+            startMoves={game.startMoves}
+            rng={rng}
+            engineUrl={engineUrlParam()}
+            onPlayed={onGamePlayed}
+            onExit={() => setGame(null)}
+          />
+        </main>
+      ) : mode === 'explore' ? (
         // tree | study | moves panel; ExplorePanel renders the last two (design-v2 §8.5).
         <main className="app-body app-body--explore">
           <aside className="tree-panel">
@@ -277,6 +303,7 @@ export default function App({ progress, onReview, onPractiseLevel, streak, initi
             onHoverOption={hoverOption}
             onSelect={select}
             onPractise={practiseLine}
+            onPlayOn={playOn}
           />
         </main>
       ) : (
@@ -300,6 +327,7 @@ export default function App({ progress, onReview, onPractiseLevel, streak, initi
             onReviewAnyway={() => startLine(reviewAnyway(session), band)}
             onReviewLine={reviewLine}
             onReview={review}
+            onPlayOn={() => playOn(drill.moves)}
           />
         </main>
       )}

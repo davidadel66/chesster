@@ -4530,6 +4530,113 @@ test('explore mistakes: a position with mistakes ends the reply row with a dimme
   await expect(toggle).toBeVisible();
 });
 
+// gamification 04 "Bot games": the engine worker is replaced by a scripted one (page.route on its URL), which
+// answers UCI with the bot moves the test computed with chess.js, and fixed scores for the scoring pass.
+const ENGINE_URL = '/engine/stockfish-19-lite-single.js';
+
+/** A worker script speaking just enough UCI: `go movetime` pops the next scripted move; `go depth` scores +0.2 with a fixed best move. */
+const fakeEngine = (botMoves: string[], scoreBest: string): string => `
+  const moves = ${JSON.stringify(botMoves)};
+  const say = (line) => postMessage(line);
+  let side = 'w'; // the last position's side to move: scores are from the side to move, so +0.2 for White is -0.2 for Black
+  self.onmessage = (e) => {
+    const cmd = String(e.data);
+    if (cmd === 'uci') say('uciok');
+    else if (cmd === 'isready') say('readyok');
+    else if (cmd.startsWith('position fen ')) side = cmd.split(' ')[3];
+    else if (cmd.startsWith('go movetime')) { say('info depth 1 score cp 0'); say('bestmove ' + (moves.shift() ?? '(none)')); }
+    else if (cmd.startsWith('go depth')) { say('info depth 12 score cp ' + (side === 'w' ? 20 : -20)); say('bestmove ${scoreBest}'); }
+  };
+`;
+
+async function stubEngine(page: Page, botMoves: string[], scoreBest = '(none)'): Promise<string[]> {
+  const commands: string[] = [];
+  await page.route(`**${ENGINE_URL}`, (route) =>
+    route.fulfill({ status: 200, contentType: 'text/javascript', body: fakeEngine(botMoves, scoreBest) }),
+  );
+  await page.exposeFunction('__engineCommand', (c: string) => commands.push(c));
+  return commands;
+}
+
+/** The first legal move at `fen` as standard UCI. */
+const firstLegal = (fen: string): string => {
+  const m = new Chess(fen).moves({ verbose: true })[0];
+  return m.from + m.to + (m.promotion ?? '');
+};
+
+test('bot game: Play on after a line — the scripted bot answers, you play a move and resign; the game is scored (loss per move, blunders, the costliest move with the better one) and lands on #/progress; the licence line and the Lichess link are there', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  const start = L.finalMoves;
+  // The bot's moves, in order: one at once if the line ends on your move, then one after your reply.
+  const botMoves: string[] = [];
+  let fen = fenAfterMoves(start);
+  if (L.endsOnLearner) {
+    botMoves.push(firstLegal(fen));
+    fen = fenAfterMoves([...start, ...botMoves]);
+  }
+  const yourUci = firstLegal(fen);
+  const afterYours = fenAfterMoves([...start, ...botMoves, yourUci]);
+  botMoves.push(firstLegal(afterYours));
+  const scoreBest = firstLegal(fen) === yourUci ? new Chess(fen).moves({ verbose: true })[1] : null;
+  const better = scoreBest ? scoreBest.from + scoreBest.to + (scoreBest.promotion ?? '') : '(none)';
+  await stubEngine(page, botMoves, better);
+  await page.clock.install({ time: DAY0 });
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  await playLine(page, L);
+  await page.getByTestId('practice-play-on').click();
+  await expect(page.getByTestId('game-status')).toBeVisible();
+  await expect(page.getByTestId('game-licence')).toContainText('Stockfish 19 (GPL-3.0)');
+  await expect(page.getByTestId('game-licence').locator('a')).toHaveAttribute('href', /nmrugg\/stockfish\.js/);
+  await expect(page.getByTestId('game-lichess')).toHaveAttribute('href', /^https:\/\/lichess\.org\/\?fen=.*&color=white#ai$/);
+  await expect(page.getByTestId('game-line')).toHaveAttribute('data-line', lineAttr(start));
+
+  if (L.endsOnLearner) {
+    await expect(page.getByTestId('game-status')).toHaveText('Black thinks…');
+    await page.clock.runFor(1_600);
+    await expect(page.getByTestId('game-line')).toHaveAttribute('data-line', lineAttr([...start, botMoves[0]]), OPPONENT_WAIT);
+  }
+  await expect(page.getByTestId('game-status')).toHaveText(/The book ends here|Your move/);
+  await clickMove(page, yourUci);
+  await expect(page.getByTestId('game-line')).toHaveAttribute('data-line', lineAttr([...start, ...(L.endsOnLearner ? [botMoves[0]] : []), yourUci]));
+  await page.clock.runFor(1_600);
+  await expect(page.getByTestId('game-line')).toHaveAttribute('data-line', lineAttr([...start, ...botMoves.slice(0, L.endsOnLearner ? 1 : 0), yourUci, botMoves.at(-1)!]), OPPONENT_WAIT);
+
+  await page.getByTestId('game-resign').click();
+  await expect(page.getByTestId('game-status')).toHaveText('You resigned');
+  await expect(page.getByTestId('game-score')).toBeVisible();
+  // Every position scores +0.2, so your one move past the book lost nothing: no blunder, no worst move.
+  await expect(page.getByTestId('game-loss')).toHaveText('0.00');
+  await expect(page.getByTestId('game-blunders')).toHaveText('0');
+  await expect(page.getByTestId('game-scored')).toHaveText('Your first 1 move past the book, scored by the engine.');
+  await expect(page.getByTestId('game-worst')).toHaveCount(0);
+  await expect(page.getByTestId('game-exit')).toHaveText('Back');
+
+  // The game is saved: Your games on #/progress shows it as a loss in the Italian.
+  await goHash(page, '#/progress');
+  const report = gamesReport(page, 'italian');
+  await expect(report.getByTestId('games-count')).toHaveText('1 game');
+  await expect(report.getByTestId('games-score')).toHaveText('0%');
+  await page.reload();
+  await expect(gamesReport(page, 'italian').getByTestId('games-count')).toHaveText('1 game');
+});
+
+test('bot game from Explore: "Play on" at the end of a line starts the game from that position; Leave game returns to Explore', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const leaf = Object.values(band.nodes).find((n) => n.children.length === 0 && n.learnerMove)!;
+  await stubEngine(page, []);
+  await page.goto('/#/italian');
+  await selectAfterExpandAll(page, band, leaf.id);
+  await page.getByTestId('play-on').click();
+  await expect(page.getByTestId('game-status')).toBeVisible();
+  await expect(page.getByTestId('game-line')).toHaveAttribute('data-line', lineAttr(lineMoves(TREE, band, leaf.id).map((m) => m.uci)));
+  await page.getByTestId('game-exit').click();
+  await expect(page.getByTestId('reply-options').or(page.getByTestId('end-of-line'))).toBeVisible();
+});
+
 test('progress reset: Reset progress asks first — Cancel or Escape keeps everything, stored too; confirming clears the record and saves it: the empty state, also after a reload, and the gallery says "Not started"', async ({ page }) => {
   test.setTimeout(60_000);
   const keys = levelKeys(TREE, DEFAULT_BAND);

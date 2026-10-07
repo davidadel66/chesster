@@ -1329,6 +1329,68 @@ button:disabled {
   line-height: 1.5;
 }
 
+/* Bot games (gamification 04): the Practice layout, plus the score card. */
+.practice-done-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.game-actions .btn-link {
+  align-self: center;
+  justify-self: center;
+  color: var(--accent);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.game-actions .btn-link:hover {
+  text-decoration: underline;
+}
+
+.game-licence a {
+  color: inherit;
+}
+
+.game-score {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex-shrink: 0;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.game-score-caption {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.game-worst {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.game-worst-text {
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.game-material {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.game-move[data-book='true'] {
+  color: var(--muted);
+}
+
 /* Practice: Lines / Punish toggle beside the micro label. */
 .practice-status-top {
   display: flex;

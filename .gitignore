@@ -29,3 +29,4 @@ scripts/.cache
 test-results
 playwright-report
 design/
+public/engine/

@@ -33,6 +33,8 @@ const isAvailable = (id: string): id is OpeningId => (AVAILABLE as string[]).inc
 
 interface ProgressReports {
   onReview: (key: string, clean: boolean) => void
+  /** A bot game finished and scored (gamification 04): saved under its id. */
+  onGamePlayed: (game: GameSummary) => void
   onPractiseLevel: (openingId: string, bandId: BandId, keys: string[], punishKeys: string[]) => void
 }
 
@@ -106,6 +108,10 @@ export function Root() {
     },
     onPractiseLevel: (openingId, bandId, keys, punishKeys) =>
       change(setLevelIndex(progress, openingId, bandId, keys, punishKeys), Date.now()),
+    onGamePlayed: (game) => {
+      const now = Date.now()
+      change(addGames(progress, { [`bot-${game.playedAt}`]: game }), now)
+    },
   }
   const onGoalChange = (goal: Goal) => {
     const now = Date.now()

@@ -8,6 +8,7 @@ interface ReplyChipsProps {
   onHover: (id: string | null) => void
   onPick: (id: string) => void // select that child node
   onPractise: () => void // Practice on this line (shown only at its end)
+  onPlayOn?: () => void // a bot game from this position (shown only at the end of a line)
   /** The opponent's common mistakes at the board's position (gamification "Deviation drills"); [] when the board shows another position. */
   mistakes?: Mistake[]
   ply?: number // the ply of that position, for the mistakes' labels
@@ -29,6 +30,7 @@ export function ReplyChips({
   onHover,
   onPick,
   onPractise,
+  onPlayOn,
   mistakes = [],
   ply = 0,
   showMistakes = false,
@@ -74,6 +76,11 @@ export function ReplyChips({
         <button type="button" className="btn-primary practise-line" data-testid="practise-line" onClick={onPractise}>
           Practise this line
         </button>
+        {onPlayOn && (
+          <button type="button" className="btn-secondary practise-line" data-testid="play-on" onClick={onPlayOn}>
+            Play on
+          </button>
+        )}
       </div>
     )
   }

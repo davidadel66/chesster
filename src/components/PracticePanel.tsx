@@ -63,6 +63,8 @@ interface PracticePanelProps {
   onReviewLine: () => void
   /** One review of your move `key` once it's played: clean, or a slip (progress spec "What counts as a review"). */
   onReview: (key: string, clean: boolean) => void
+  /** "Play on" at the end of a line: a bot game from this position (gamification "Bot games"). */
+  onPlayOn: () => void
 }
 
 /** Slips already counted at the current move: a wrong attempt and a hint each count once per move. */
@@ -113,6 +115,7 @@ export function PracticePanel({
   onReviewAnyway,
   onReviewLine,
   onReview,
+  onPlayOn,
 }: PracticePanelProps) {
   const { config, evals, notes } = useOpeningData()
   const side = config.learner // you; the opponent plays the other side
@@ -390,9 +393,14 @@ export function PracticePanel({
             </div>
           )}
           {drill.status === 'complete' && completed && kind === 'lines' && (
-            <button type="button" className="btn-secondary practice-review" data-testid="practice-review" onClick={onReviewLine}>
-              Review this line
-            </button>
+            <div className="practice-done-actions">
+              <button type="button" className="btn-secondary practice-review" data-testid="practice-review" onClick={onReviewLine}>
+                Review this line
+              </button>
+              <button type="button" className="btn-primary practice-review" data-testid="practice-play-on" onClick={onPlayOn}>
+                Play on
+              </button>
+            </div>
           )}
           {stop === 'cap' && (
             <button type="button" className="btn-primary practice-stop-action" data-testid="practice-learn-more" onClick={onLearnMore}>
