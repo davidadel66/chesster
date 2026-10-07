@@ -2,6 +2,14 @@
 
 Cross-feature decisions, newest first: date, what, why — a few lines each. Feature-scoped decisions belong in that feature's `docs/*/<feature>.decisions.md`.
 
+## 2026-10-06 — Mistakes live in the tree; punishes are your moves; their notes are optional extras
+What: `build-tree` keeps per branching position up to three opponent moves (share ≥ 2%, ≥ 300 games, not a reply) that Stockfish punishes by ≥ 1.0, with the engine's best move as the punish (`TreeNode.mistakes`, optional in the type so older data loads). A punish's key is `moveKey(after the mistake, punish)`: it enters `recordReview`, the due counts and a separate punish index unchanged. `showableMoves` stays the tree's own moves (notes required); `mistakeMoves` are optional extras that `notes-todo` lists apart and the notes test tolerates.
+Why: punishing a mistake is understanding, not recall, and reusing the move key means no second progress system. Requiring notes for every mistake would have blocked the data (221 mistakes); the Italian's 61 are written by hand and the rest wait for the note writer (harness 05).
+
+## 2026-10-06 — Your games are read from Lichess in the browser; the gallery shows readiness, not Known %
+What: `#/progress` imports your last 100 rated games straight from Lichess's public export (no token, no backend), matches them to the trees by position key, and keeps summaries in the progress record (still version 1). The gallery's "Known N%" became "Ready N": Known share (50) + punish share (25, when any) + out-of-book accuracy over the last five bot games (25, when any), re-weighted.
+Why: the app talking about your own games is the strongest hook, and it needs no server; one number that combines recall, punishing and playing on says more than Known % alone.
+
 ## 2026-10-06 — The engine runs in the browser for bot games only, as a separate worker program (refines "never in the browser" below)
 What: bot games (gamification 04) load Stockfish 19 lite single-threaded from `public/engine/` as a Web Worker speaking UCI (`src/game/engine.ts`), at Skill 0 / 1600 / 2000 Elo per level, only when a game starts; the files are copied from the devDependency by `scripts/prepare-engine.ts` (git-ignored) with `Copying.txt` and `SOURCE.md`, and the game screen shows the licence and a source link. Evals stay precomputed; the study pages never load the engine.
 Why: once learners play past the book, something must answer and score their moves, and the GPL engine must stay a separate program that is never bundled or imported from `src/` (see `.scratch/bot-games/research.md`).
