@@ -4411,6 +4411,88 @@ test('your games: importing from a stubbed Lichess fills the Italian report (sco
   await expect(gamesReport(page, 'italian')).toHaveCount(0);
 });
 
+// gamification 06: Chess.com's archives (page.route): the archives list, then one month of games as PGN.
+const CHESSCOM_ARCHIVES = 'https://api.chess.com/pub/player/*/games/archives';
+const CHESSCOM_MONTH = 'https://api.chess.com/pub/player/*/games/*/*';
+
+const chesscomPgn = (sans: string[], result: string): string =>
+  `[Event "Live Chess"]\n[Site "Chess.com"]\n[White "DavidB"]\n[Black "someone"]\n[Result "${result}"]\n\n${sans
+    .map((san, i) => `${i % 2 === 0 ? `${i / 2 + 1}. ` : ''}${san} {[%clk 0:02:59]}`)
+    .join(' ')} ${result}`;
+
+const chesscomRow = (id: string, sans: string[], youWon: boolean | null, endTime: number) => ({
+  url: `https://www.chess.com/game/live/${id}`,
+  pgn: chesscomPgn(sans, youWon === null ? '1/2-1/2' : youWon ? '1-0' : '0-1'),
+  end_time: endTime,
+  rated: true,
+  rules: 'chess',
+  time_class: 'rapid',
+  white: { username: 'DavidB', rating: 1550, result: youWon === null ? 'agreed' : youWon ? 'win' : 'resigned' },
+  black: { username: 'someone', rating: 1500, result: youWon === null ? 'agreed' : youWon ? 'resigned' : 'win' },
+});
+
+test('your games from Chess.com: the switch changes the field; importing from stubbed archives fills the Italian report with the same matcher; Forget my Chess.com games clears it and leaves the switch', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const trunk = sanLine(TREE.trunk);
+  const first = band.nodes[band.nodes.root.children[0]];
+  if (!first.opponentMove) throw new Error('data: the first reply has no move');
+  const requests: string[] = [];
+  await page.route(CHESSCOM_ARCHIVES, (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({ json: { archives: ['https://api.chess.com/pub/player/DavidB/games/2026/09', 'https://api.chess.com/pub/player/DavidB/games/2026/10'] } });
+  });
+  await page.route(CHESSCOM_MONTH, (route) => {
+    requests.push(route.request().url());
+    const month = route.request().url().endsWith('/10');
+    const games = month
+      ? [
+          chesscomRow('1001', [...trunk, first.opponentMove!.san, 'a3', 'a6'], false, 1_700_000_010),
+          chesscomRow('1002', [...trunk, 'a5', 'd4'], true, 1_700_000_020),
+          { ...chesscomRow('1003', [...trunk, 'a5', 'd4'], true, 1_700_000_030), time_class: 'bullet' },
+        ]
+      : [chesscomRow('0901', [...trunk, first.opponentMove!.san, 'a3', 'h6'], null, 1_600_000_000)];
+    return route.fulfill({ json: { games } });
+  });
+
+  await page.goto('/#/progress');
+  await expect(page.getByTestId('lichess-username')).toHaveAttribute('placeholder', 'Lichess username');
+  await page.getByTestId('games-source-chesscom').click();
+  await expect(page.getByTestId('games-source-chesscom')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lichess-username')).toHaveAttribute('placeholder', 'Chess.com username');
+  await page.getByTestId('lichess-username').fill('DavidB');
+  await page.getByTestId('lichess-import').click();
+  // 3 rated standard games kept (the bullet one dropped), newest month first.
+  await expect(page.getByTestId('lichess-status')).toHaveText('Imported 3 games, 3 in your openings');
+  expect(requests[0]).toContain('/games/archives');
+  expect(requests[1]).toMatch(/\/2026\/10$/);
+  expect(requests[2]).toMatch(/\/2026\/09$/);
+
+  const report = gamesReport(page, 'italian');
+  await expect(report.getByTestId('games-count')).toHaveText('3 games');
+  await expect(report.getByTestId('games-score'), '1 win, 1 draw, 1 loss').toHaveText('50%');
+  const hotspot = report.getByTestId('games-hotspot');
+  await expect(hotspot).toHaveAttribute('data-count', '2');
+  await expect(hotspot).toContainText('you played a3 · 2 games');
+
+  // The account is remembered; a reload keeps it on Chess.com; Forget clears its games.
+  await page.reload();
+  await expect(page.getByTestId('games-source-chesscom')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('lichess-username')).toHaveValue('DavidB');
+  await expect(page.getByTestId('lichess-forget')).toHaveText('Forget my Chess.com games');
+  await page.getByTestId('lichess-forget').click();
+  await expect(gamesReport(page, 'italian')).toHaveCount(0);
+  await expect(page.getByTestId('lichess-forget')).toHaveCount(0);
+});
+
+test('your games from Chess.com: an unknown player shows its message', async ({ page }) => {
+  await page.route(CHESSCOM_ARCHIVES, (route) => route.fulfill({ status: 404, body: '' }));
+  await page.goto('/#/progress');
+  await page.getByTestId('games-source-chesscom').click();
+  await page.getByTestId('lichess-username').fill('nobody');
+  await page.getByTestId('lichess-import').click();
+  await expect(page.getByTestId('lichess-status')).toHaveText('No Chess.com player called nobody');
+});
+
 test('your games: an unknown Lichess player and an unreachable Lichess each show their message, and the username stays', async ({ page }) => {
   await stubLichess(page, [], 'nobody', 404);
   await page.goto('/#/progress');

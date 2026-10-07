@@ -16,15 +16,15 @@ import {
   celebrateGoal,
   celebrateMastery,
   emptyProgress,
-  forgetLichess,
+  forgetAccount,
   recordGame,
   recordReview,
+  setAccount,
   setGoal,
   setLevelIndex,
-  setLichess,
   streak,
 } from './progress/progress'
-import type { GameSummary, Goal, OpeningLevel, Progress, ReviewKind } from './progress/progress'
+import type { GameSummary, Goal, ImportSource, OpeningLevel, Progress, ReviewKind } from './progress/progress'
 import { loadProgress, saveProgress } from './progress/storage'
 import { useRoute } from './route'
 
@@ -123,12 +123,12 @@ export function Root() {
     change(setGoal(progress, goal, now), now)
   }
   const onReset = () => change(emptyProgress(), Date.now())
-  /** Games imported from Lichess for `username`: remembered with the account and when (gamification 02). */
-  const onGamesImported = (username: string, games: Record<string, GameSummary>) => {
+  /** Games imported from an account: remembered with the account and when (gamification 02, 06). */
+  const onGamesImported = (source: ImportSource, username: string, games: Record<string, GameSummary>) => {
     const now = Date.now()
-    change(addGames(setLichess(progress, username, now), games), now)
+    change(addGames(setAccount(progress, source, username, now), games), now)
   }
-  const onForgetLichess = () => change(forgetLichess(progress), Date.now())
+  const onForgetAccount = (source: ImportSource) => change(forgetAccount(progress, source), Date.now())
   const streakNow = streak(progress, at)
 
   let page: ReactNode
@@ -149,7 +149,7 @@ export function Root() {
         onGoalChange={onGoalChange}
         onReset={onReset}
         onGamesImported={onGamesImported}
-        onForgetLichess={onForgetLichess}
+        onForgetAccount={onForgetAccount}
       />
     )
   else if (!isAvailable(route.openingId)) page = <NotFound />

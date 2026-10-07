@@ -1,7 +1,8 @@
 import { AVAILABLE, OPENINGS } from '../openings'
 import type { OpeningId } from '../openings'
-import type { GameSummary } from '../progress/progress'
+import type { GameSummary, ImportSource } from '../progress/progress'
 import type { OpeningTree } from '../tree/types'
+import { fetchChesscomGames } from './chesscom'
 import { fetchGames } from './lichess'
 import { matchGame, openingOf } from './match'
 import type { PlayedGame } from './match'
@@ -44,5 +45,29 @@ export async function importGames(
   fetchImpl: typeof fetch = fetch,
 ): Promise<ImportResult> {
   const played = await fetchGames(username, since, fetchImpl)
-  return matchAll(played, loadTree)
+  return matchAll(played, loadTree, 'lichess')
+}
+
+/** Imports your recent Chess.com games (ids not in `known`) and matches them; throws a ChesscomError on failure. */
+export async function importChesscomGames(
+  username: string,
+  known: ReadonlySet<string>,
+  loadTree: (id: OpeningId) => Promise<OpeningTree>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ImportResult> {
+  const played = await fetchChesscomGames(username, known, fetchImpl)
+  return matchAll(played, loadTree, 'chesscom')
+}
+
+/** The import for a source. */
+export function importFrom(
+  source: ImportSource,
+  username: string,
+  progress: { lichessSince: number | null; knownIds: ReadonlySet<string> },
+  loadTree: (id: OpeningId) => Promise<OpeningTree>,
+  fetchImpl: typeof fetch = fetch,
+): Promise<ImportResult> {
+  return source === 'lichess'
+    ? importGames(username, progress.lichessSince, loadTree, fetchImpl)
+    : importChesscomGames(username, progress.knownIds, loadTree, fetchImpl)
 }

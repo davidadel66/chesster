@@ -2039,6 +2039,10 @@ button:disabled {
   max-width: 60ch;
 }
 
+.progress-games-source {
+  margin-bottom: 10px;
+}
+
 .progress-games-form {
   display: flex;
   flex-wrap: wrap;

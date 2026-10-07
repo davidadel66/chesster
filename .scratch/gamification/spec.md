@@ -92,6 +92,7 @@ No XP, no leaderboards, no badges. The audience is self-improvers, and the two q
 - **Stored in progress** (version 1, new fields with defaults): `lichess: { username, importedAt } | null` and `games: Record<gameId, GameSummary>` where a summary is `{ source: 'lichess' | 'bot', playedAt, openingId, side, bandId, result, inBookPlies, leftFirst, atKey, playedUci, oobLoss?, oobBlunders? }`. Game moves are kept only for bot games (needed for the worst-move mini board); imported games keep the summary only.
 - **Your games section** on `#/progress`, per opening and side: games, score, book-adherence, average depth; hotspots (positions where you left first, grouped by key, count ≥ 2 first, linking to `#/learn/<id>` with the line selected); unpractised replies (opponent replies that are in the tree and New for you, by count); off-tree share.
 - **Errors:** 404 → "No Lichess player called {username}"; network or 429 → "Lichess didn't answer, try again in a minute". The username field keeps its value.
+- **Chess.com too** (ticket 06, added 2026-10-06): a Lichess / Chess.com switch above the field. Chess.com's public monthly archives (`api.chess.com/pub/player/{username}/games/{YYYY}/{MM}`, open CORS, no login) are read newest first until 100 new games or 12 months; rated blitz, rapid and classical standard games; PGN parsed by chess.js; the result from the players' result codes. A re-import skips stored ids. The record keeps a `chesscom` account beside `lichess`; Forget works per account.
 
 **Deviation drills**
 - **Data:** `TreeNode` gains `mistakes: Mistake[]` (default `[]`): `{ san, uci, share, games, punish: { san, uci }, gain }`. `build-tree` collects, at each node that has a taught move, opponent moves with share ≥ 0.02 and games ≥ `minGames` that are not already replies, evaluates the position after each with the existing `PositionEvaluator` (MultiPV 1 is enough: the best move and its score), and keeps up to three whose best answer leaves you ≥ 1.0 pawn better than the node's eval. The punishing move is the engine's best move. A forced mate counts as a gain of 10.
@@ -125,7 +126,6 @@ No XP, no leaderboards, no badges. The audience is self-improvers, and the two q
 ## Out of Scope
 
 - Accounts, sync and the coaching backend (`.scratch/harness/spec.md`).
-- Chess.com import (no public per-user game export without their API's terms review).
 - Human-like bots (Maia) and Lichess OAuth challenges.
 - Changing the taught move rules or the levels.
 - Puzzles outside the openings.

@@ -51,8 +51,13 @@ export interface NeededMove {
   label: string
 }
 
+/** Where a game came from: an import, or a bot game played here. */
+export type GameSource = 'lichess' | 'chesscom' | 'bot'
+/** The accounts games can be imported from. */
+export type ImportSource = 'lichess' | 'chesscom'
+
 export interface GameSummary {
-  source: 'lichess' | 'bot'
+  source: GameSource
   playedAt: number // ms since the epoch
   openingId: string
   side: Side
@@ -93,6 +98,8 @@ export interface Progress {
   }
   /** The Lichess account whose games are imported, and when they last were; null until you give one. */
   lichess: { username: string; importedAt: number } | null
+  /** The Chess.com account, likewise (gamification 06). */
+  chesscom: { username: string; importedAt: number } | null
   /** Your games matched against your openings, by game id (a Lichess id, or a bot game's own). */
   games: Record<string, GameSummary>
 }
@@ -107,6 +114,7 @@ export function emptyProgress(): Progress {
     goal: DEFAULT_GOAL,
     celebrated: { goalDay: null, mastered: {}, fullDay: null },
     lichess: null,
+    chesscom: null,
     games: {},
   }
 }
@@ -118,17 +126,23 @@ export function addGames(p: Progress, games: Record<string, GameSummary>): Progr
   return { ...p, games: merged }
 }
 
-/** Remembers the Lichess account and when its games were imported (now). */
-export function setLichess(p: Progress, username: string, now: number): Progress {
-  return { ...p, lichess: { username, importedAt: now } }
+/** Remembers an account and when its games were imported (now). */
+export function setAccount(p: Progress, source: ImportSource, username: string, now: number): Progress {
+  return { ...p, [source]: { username, importedAt: now } }
 }
 
-/** Forgets the Lichess account and every imported game; bot games stay. */
-export function forgetLichess(p: Progress): Progress {
+/** `setAccount` for Lichess. */
+export const setLichess = (p: Progress, username: string, now: number): Progress => setAccount(p, 'lichess', username, now)
+
+/** Forgets one account and every game imported from it; the other account's games and bot games stay. */
+export function forgetAccount(p: Progress, source: ImportSource): Progress {
   const games: Record<string, GameSummary> = {}
-  for (const [id, game] of Object.entries(p.games)) if (game.source !== 'lichess') games[id] = game
-  return { ...p, lichess: null, games }
+  for (const [id, game] of Object.entries(p.games)) if (game.source !== source) games[id] = game
+  return { ...p, [source]: null, games }
 }
+
+/** `forgetAccount` for Lichess. */
+export const forgetLichess = (p: Progress): Progress => forgetAccount(p, 'lichess')
 
 /** The games of one opening as one side, newest first. */
 export function gamesFor(p: Progress, openingId: string, side: Side): GameSummary[] {
@@ -451,7 +465,7 @@ const isNeeded = (x: unknown): boolean =>
 
 const isGame = (x: unknown): x is GameSummary =>
   isObject(x) &&
-  (x.source === 'lichess' || x.source === 'bot') &&
+  (x.source === 'lichess' || x.source === 'chesscom' || x.source === 'bot') &&
   Number.isFinite(x.playedAt) &&
   typeof x.openingId === 'string' &&
   (x.side === 'white' || x.side === 'black') &&
@@ -505,13 +519,14 @@ export function parseProgress(text: string | null): Progress {
     goal = fresh.goal,
     celebrated = fresh.celebrated,
     lichess = fresh.lichess,
+    chesscom = fresh.chesscom,
     games = fresh.games,
   } = x
   if (!isObject(moves) || !Object.values(moves).every(isMemory)) return fresh
   if (!isObject(index) || !Object.values(index).every(isLevels)) return fresh
   if (!isObject(punishIndex) || !Object.values(punishIndex).every(isLevels)) return fresh
   if (!isDays(days) || !isGoal(goal) || !isCelebrated(celebrated)) return fresh
-  if (!isLichess(lichess) || !isGames(games)) return fresh
+  if (!isLichess(lichess) || !isLichess(chesscom) || !isGames(games)) return fresh
   return {
     version: 1,
     moves: moves as Progress['moves'],
@@ -521,6 +536,7 @@ export function parseProgress(text: string | null): Progress {
     goal,
     celebrated: { goalDay: celebrated.goalDay ?? null, mastered: celebrated.mastered ?? {}, fullDay: celebrated.fullDay ?? null },
     lichess,
+    chesscom,
     games,
   }
 }

@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { loadOpening } from '../data/registry'
-import { importGames } from '../games/import'
+import { ChesscomError, chesscomErrorText } from '../games/chesscom'
+import { importFrom } from '../games/import'
 import { LichessError, lichessErrorText } from '../games/lichess'
 import { openingReport } from '../games/report'
 import type { Hotspot, OpeningReport } from '../games/report'
@@ -21,7 +22,7 @@ import {
   streak,
   todayTally,
 } from '../progress/progress'
-import type { GameSummary, Goal, Progress } from '../progress/progress'
+import type { GameSummary, Goal, ImportSource, Progress } from '../progress/progress'
 import { readiness, readinessParts } from '../progress/readiness'
 import { moveLabel } from '../tree/format'
 import { learnHash } from '../route'
@@ -34,10 +35,10 @@ interface ProgressPageProps {
   onGoalChange: (goal: Goal) => void
   /** Reset progress, once confirmed: the record is cleared and saved. */
   onReset: () => void
-  /** Games imported from Lichess for `username`, matched against your openings (gamification 02). */
-  onGamesImported: (username: string, games: Record<string, GameSummary>) => void
-  /** "Forget my games": the account and every imported game go. */
-  onForgetLichess: () => void
+  /** Games imported from an account for `username`, matched against your openings (gamification 02, 06). */
+  onGamesImported: (source: ImportSource, username: string, games: Record<string, GameSummary>) => void
+  /** "Forget my … games": that account and every game imported from it go. */
+  onForgetAccount: (source: ImportSource) => void
 }
 
 const SIDES: { side: Side; label: string }[] = [
@@ -56,7 +57,7 @@ export function ProgressPage({
   onGoalChange,
   onReset,
   onGamesImported,
-  onForgetLichess,
+  onForgetAccount,
 }: ProgressPageProps) {
   const [now] = useState(Date.now) // fixed per visit: the page remounts on every route change
   const confirmRef = useRef<HTMLDialogElement>(null)
@@ -93,7 +94,7 @@ export function ProgressPage({
                 Browse openings
               </a>
             </div>
-            <YourGames progress={progress} onGamesImported={onGamesImported} onForgetLichess={onForgetLichess} />
+            <YourGames progress={progress} onGamesImported={onGamesImported} onForgetAccount={onForgetAccount} />
           </>
         ) : (
           <>
@@ -120,7 +121,7 @@ export function ProgressPage({
                 </ul>
               </section>
             ))}
-            <YourGames progress={progress} onGamesImported={onGamesImported} onForgetLichess={onForgetLichess} />
+            <YourGames progress={progress} onGamesImported={onGamesImported} onForgetAccount={onForgetAccount} />
             <div className="progress-reset">
               <button
                 type="button"
@@ -344,8 +345,8 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
 
 interface YourGamesProps {
   progress: Progress
-  onGamesImported: (username: string, games: Record<string, GameSummary>) => void
-  onForgetLichess: () => void
+  onGamesImported: (source: ImportSource, username: string, games: Record<string, GameSummary>) => void
+  onForgetAccount: (source: ImportSource) => void
 }
 
 type ImportStatus =
@@ -354,15 +355,28 @@ type ImportStatus =
   | { kind: 'done'; fetched: number; matched: number }
   | { kind: 'error'; text: string }
 
+const SOURCES: { source: ImportSource; label: string }[] = [
+  { source: 'lichess', label: 'Lichess' },
+  { source: 'chesscom', label: 'Chess.com' },
+]
+const sourceLabel = (source: ImportSource) => SOURCES.find((s) => s.source === source)?.label ?? source
+
 /**
- * Your games (gamification spec "Your games"): a Lichess username, Import games and Forget my games, then
- * one report per opening with games: results, book-adherence, depth, your hotspots (with a link into the
- * study app on that line) and the moves your games needed that you haven't practised.
+ * Your games (gamification spec "Your games", ticket 06): a Lichess / Chess.com switch and a username,
+ * Import games and Forget my games per account, then one report per opening with games: results,
+ * book-adherence, depth, your hotspots (with a link into the study app on that line) and the moves your
+ * games needed that you haven't practised.
  */
-function YourGames({ progress, onGamesImported, onForgetLichess }: YourGamesProps) {
-  const [username, setUsername] = useState(progress.lichess?.username ?? '')
+function YourGames({ progress, onGamesImported, onForgetAccount }: YourGamesProps) {
+  const [source, setSource] = useState<ImportSource>(() => (progress.lichess === null && progress.chesscom !== null ? 'chesscom' : 'lichess'))
+  const [names, setNames] = useState<Record<ImportSource, string>>({
+    lichess: progress.lichess?.username ?? '',
+    chesscom: progress.chesscom?.username ?? '',
+  })
   const [status, setStatus] = useState<ImportStatus>({ kind: 'idle' })
+  const username = names[source]
   const name = username.trim()
+  const account = progress[source]
   const reports = OPENINGS.map((opening) => ({ opening, report: openingReport(progress, opening.id, opening.learner) })).filter(
     ({ report }) => report.games > 0,
   )
@@ -371,15 +385,24 @@ function YourGames({ progress, onGamesImported, onForgetLichess }: YourGamesProp
     e.preventDefault()
     if (name === '' || status.kind === 'loading') return
     setStatus({ kind: 'loading' })
-    // The same account imports only what's newer than its newest game; a new account imports afresh.
-    const since = progress.lichess?.username.toLowerCase() === name.toLowerCase() ? newestImportedAt(progress) : null
+    // Lichess: the same account imports only what's newer than its newest game; a new account imports afresh.
+    // Chess.com: the newest months, skipping the games already stored.
+    const sameAccount = account?.username.toLowerCase() === name.toLowerCase()
+    const known = new Set(Object.keys(progress.games))
     try {
-      const result = await importGames(name, since, (id) => loadOpening(id).then((d) => d.tree))
-      onGamesImported(name, result.games)
+      const result = await importFrom(
+        source,
+        name,
+        { lichessSince: sameAccount ? newestImportedAt(progress) : null, knownIds: known },
+        (id) => loadOpening(id).then((d) => d.tree),
+      )
+      onGamesImported(source, name, result.games)
       setStatus({ kind: 'done', fetched: result.fetched, matched: result.matched })
     } catch (err) {
-      const kind = err instanceof LichessError ? err.kind : 'unavailable'
-      setStatus({ kind: 'error', text: lichessErrorText(kind, name) })
+      let text = `${sourceLabel(source)} didn’t answer, try again in a minute`
+      if (err instanceof LichessError) text = lichessErrorText(err.kind, name)
+      else if (err instanceof ChesscomError) text = chesscomErrorText(err.kind, name)
+      setStatus({ kind: 'error', text })
     }
   }
 
@@ -399,12 +422,30 @@ function YourGames({ progress, onGamesImported, onForgetLichess }: YourGamesProp
         Your games
       </h2>
       <p className="progress-games-intro">
-        Give the app your Lichess username and it reads your recent rated games to show where you leave book, what your
-        opponents play, and how you score from each opening. Nothing leaves your browser.
+        Give the app your Lichess or Chess.com username and it reads your recent rated games to show where you leave
+        book, what your opponents play, and how you score from each opening. Nothing leaves your browser.
       </p>
+      <div className="button-group progress-games-source" role="group" aria-label="Where your games are">
+        {SOURCES.map((s) => (
+          <button
+            key={s.source}
+            type="button"
+            data-testid={`games-source-${s.source}`}
+            aria-pressed={s.source === source}
+            onClick={() => {
+              if (s.source !== source) {
+                setSource(s.source)
+                setStatus({ kind: 'idle' })
+              }
+            }}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
       <form className="progress-games-form" onSubmit={submit}>
         <label className="visually-hidden" htmlFor="lichess-username">
-          Lichess username
+          {sourceLabel(source)} username
         </label>
         <input
           id="lichess-username"
@@ -412,24 +453,24 @@ function YourGames({ progress, onGamesImported, onForgetLichess }: YourGamesProp
           type="text"
           autoComplete="off"
           spellCheck={false}
-          placeholder="Lichess username"
+          placeholder={`${sourceLabel(source)} username`}
           value={username}
-          onChange={(e) => setUsername(e.target.value)}
+          onChange={(e) => setNames((n) => ({ ...n, [source]: e.target.value }))}
         />
         <button type="submit" className="btn-primary" data-testid="lichess-import" disabled={name === '' || status.kind === 'loading'}>
           Import games
         </button>
-        {progress.lichess !== null && (
+        {account !== null && (
           <button
             type="button"
             className="btn-secondary"
             data-testid="lichess-forget"
             onClick={() => {
-              onForgetLichess()
+              onForgetAccount(source)
               setStatus({ kind: 'idle' })
             }}
           >
-            Forget my games
+            Forget my {sourceLabel(source)} games
           </button>
         )}
       </form>
