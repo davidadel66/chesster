@@ -110,6 +110,7 @@ export function matchGame(game: PlayedGame, tree: OpeningTree, source: GameSumma
     bandId: band.bandId,
     result: game.result,
     needed,
+    moves: game.moves, // kept for every game, so a hotspot's popup can replay it (gamification 07)
   }
   const stop = (
     ply: number,

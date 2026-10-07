@@ -1,5 +1,5 @@
 import type { BandId, Side } from '../openings'
-import { gamesFor, moveState } from '../progress/progress'
+import { moveState } from '../progress/progress'
 import type { GameSummary, Progress } from '../progress/progress'
 
 /**
@@ -15,6 +15,7 @@ export interface Hotspot {
   taughtSan: string
   playedSans: string[] // what you played there instead, most common first
   count: number
+  gameIds: string[] // the games that left there, newest first (the popup steps through them)
 }
 
 export interface Unpractised {
@@ -39,8 +40,17 @@ export interface OpeningReport {
 
 const byCount = <T extends { count: number }>(a: T, b: T) => b.count - a.count
 
+/** The opening's games as one side with their ids, newest first. */
+export function gamesWithIds(p: Progress, openingId: string, side: Side): { id: string; game: GameSummary }[] {
+  return Object.entries(p.games)
+    .filter(([, g]) => g.openingId === openingId && g.side === side)
+    .map(([id, game]) => ({ id, game }))
+    .sort((a, b) => b.game.playedAt - a.game.playedAt)
+}
+
 export function openingReport(p: Progress, openingId: string, side: Side): OpeningReport {
-  const games = gamesFor(p, openingId, side)
+  const withIds = gamesWithIds(p, openingId, side)
+  const games = withIds.map((x) => x.game)
   const n = games.length
   const wins = games.filter((g) => g.result === 'win').length
   const draws = games.filter((g) => g.result === 'draw').length
@@ -49,7 +59,7 @@ export function openingReport(p: Progress, openingId: string, side: Side): Openi
   const offTree = games.filter((g) => g.leftFirst === 'opponent').length
 
   const spots = new Map<string, Hotspot & { plays: Map<string, number> }>()
-  for (const g of games) {
+  for (const { id, game: g } of withIds) {
     if (g.leftFirst !== 'you' || g.atKey === null || g.atPly === null || g.taughtSan === null) continue
     const spot = spots.get(g.atKey) ?? {
       key: g.atKey,
@@ -59,9 +69,11 @@ export function openingReport(p: Progress, openingId: string, side: Side): Openi
       taughtSan: g.taughtSan,
       playedSans: [],
       count: 0,
+      gameIds: [],
       plays: new Map<string, number>(),
     }
     spot.count++
+    spot.gameIds.push(id)
     if (g.playedSan !== null) spot.plays.set(g.playedSan, (spot.plays.get(g.playedSan) ?? 0) + 1)
     spots.set(g.atKey, spot)
   }

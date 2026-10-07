@@ -4381,6 +4381,30 @@ test('your games: importing from a stubbed Lichess fills the Italian report (sco
   // Nothing practised yet, so every move the games needed is unpractised, 1.e4 first (all 4 games).
   await expect(report.getByTestId('games-unpractised')).toContainText('1.e4 (4)');
 
+  // Show game (gamification 07): the game as it went beside the line as it should have gone.
+  await hotspot.getByTestId('hotspot-review').click();
+  const review = page.getByTestId('game-review');
+  await expect(review).toBeVisible();
+  await expect(review.locator('#review-title')).toHaveText(`Instead of ${moveLabel(6, first.learnerMove.san)} you played a3`);
+  await expect(review.getByTestId('review-game-no')).toHaveText('Game 1 of 2');
+  await expect(review.getByTestId('review-game-caption'), 'the newest game first: g3, a loss').toContainText('you lost');
+  await expect(review.getByTestId('review-game-link')).toHaveAttribute('href', 'https://lichess.org/g3youa3');
+  const played = review.getByTestId('review-game-moves').locator('[data-role="played"]');
+  await expect(played).toHaveText('a3');
+  await expect(played).toHaveAttribute('aria-current', 'step');
+  const taught = review.getByTestId('review-line-moves').locator('[data-role="taught"]');
+  await expect(taught).toHaveText(first.learnerMove.san);
+  await expect(taught).toHaveAttribute('aria-current', 'step');
+  await expect(review.getByTestId('move-note-text')).toHaveText(await noteOf(fenAfterMoves([...TREE.trunk, first.opponentMove.uci]), first.learnerMove.uci));
+  // Stepping a move changes the board; the line runs on past the taught move (its main line to a leaf).
+  const lineMoveCount = await review.getByTestId('review-line-moves').locator('.move-cell').count();
+  expect(lineMoveCount).toBeGreaterThan(7);
+  await review.getByTestId('review-line-moves').locator('.move-cell').nth(0).click();
+  await expect(review.getByTestId('review-line-moves').locator('.move-cell').nth(0)).toHaveAttribute('aria-current', 'step');
+  await expect(review.getByTestId('review-practise')).toHaveAttribute('href', `#/learn/italian?node=${first.id}&band=${DEFAULT_BAND}`);
+  await review.getByTestId('review-close').click();
+  await expect(review).toHaveCount(0);
+
   // A re-import of the same account asks only for newer games and adds the one new game, no duplicates.
   await page.unroute(LICHESS_GAMES_URL);
   const again = await stubLichess(page, [...games, { id: 'g5youh3', createdAt: 1_700_000_005_000, sans: [...trunk, first.opponentMove.san, 'h3', 'a6'], winner: 'black' }]);

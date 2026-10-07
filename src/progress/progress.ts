@@ -43,7 +43,7 @@ export type LeftFirst = 'you' | 'opponent' | 'line-ended'
 
 /**
  * One game matched against an opening you study (gamification spec "Your games"): where it sits in the tree
- * and how it went. Imported games keep the summary only; bot games also keep their moves.
+ * and how it went, with its moves (games imported before ticket 07 have none).
  */
 /** One of your moves a game passed through: its key and its label ("4.Ng5"). */
 export interface NeededMove {
@@ -73,7 +73,7 @@ export interface GameSummary {
   needed: NeededMove[] // your moves the walk passed, in order: the ones this game needed you to know
   oobLoss?: number // bot games: average centipawn loss over your first moves past book
   oobBlunders?: number // bot games: moves losing 200 or more among them
-  moves?: string[] // bot games: the whole game, standard UCI
+  moves?: string[] // the whole game, standard UCI (absent for games imported before ticket 07)
 }
 
 export interface Progress {

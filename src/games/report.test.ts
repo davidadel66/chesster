@@ -75,9 +75,9 @@ describe('openingReport', () => {
       d: { ...youLeft('d4', 4), atKey: 'posY', atPly: 8, taughtSan: 'O-O', nodeId: 'f8c5.d2d3' },
     })
     const r = openingReport(p, 'italian', 'white')
-    expect(r.hotspots.map((h) => [h.key, h.count, h.taughtSan, h.playedSans, h.nodeId, h.atPly])).toEqual([
-      ['posX', 3, 'Ng5', ['a3', 'h3'], 'g8f6', 6],
-      ['posY', 1, 'O-O', ['d4'], 'f8c5.d2d3', 8],
+    expect(r.hotspots.map((h) => [h.key, h.count, h.taughtSan, h.playedSans, h.nodeId, h.atPly, h.gameIds])).toEqual([
+      ['posX', 3, 'Ng5', ['a3', 'h3'], 'g8f6', 6, ['c', 'b', 'a']],
+      ['posY', 1, 'O-O', ['d4'], 'f8c5.d2d3', 8, ['d']],
     ])
   })
 

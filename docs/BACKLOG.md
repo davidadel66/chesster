@@ -3,7 +3,7 @@
 Status board for this project, updated by `/wrap` at session end. One line per story; details live in specs (`.scratch/<feature>/` now; older ones in `docs/done/`).
 
 ## Next session
-- Last session: wrote the gamification and harness specs, then shipped gamification 01–06 (one commit each; 06 = Chess.com import beside Lichess): the slip card in Practice; Lichess import and the Your games report on `#/progress` (hotspots link to `#/learn/<id>?node=…&band=…`); mistakes in every tree (221, build-tree + engine best moves), Punish mode and the Explore "?" row, the Italian's 61 mistake/punish notes; bot games against Stockfish lite in a worker with out-of-book scoring; Ready N in the gallery and per level, day extras and the Full day toast. 2898 unit + 114 e2e green.
+- Last session: wrote the gamification and harness specs, then shipped gamification 01–07 (one commit each; 06 = Chess.com import beside Lichess; 07 = the game review popup and the two-column progress page): the slip card in Practice; Lichess import and the Your games report on `#/progress` (hotspots link to `#/learn/<id>?node=…&band=…`); mistakes in every tree (221, build-tree + engine best moves), Punish mode and the Explore "?" row, the Italian's 61 mistake/punish notes; bot games against Stockfish lite in a worker with out-of-book scoring; Ready N in the gallery and per level, day extras and the Full day toast. 2898 unit + 114 e2e green.
 - Mid-flight: nothing (the other eleven openings' mistake/punish notes are optional extras: `npm run notes-todo` lists them as `kind: punish`)
 - Start with: David plays with it by hand (`npm run dev`: Punish mode, Play on, a Lichess import with his username), then start harness ticket 01 (`.scratch/harness/issues/01-coach-skeleton.md`): the `server/` skeleton, both provider adapters, Langfuse tracing and the hint golden set.
 
@@ -26,7 +26,7 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 
 ## Recently done
 <!-- newest first, max 10; older entries are deleted — git history is the archive -->
-- 2026-10-06 — gamification 01–06: slips teach, Your games (Lichess and Chess.com import, report, hotspot links), deviation drills (mistakes in the trees, Punish mode, the Explore "?" row), bot games (Stockfish lite worker, out-of-book scoring), readiness and full days (`.scratch/gamification/spec.md`)
+- 2026-10-07 — gamification 01–07: slips teach, Your games (Lichess and Chess.com import, report, hotspot links, the game review popup, the two-column progress page), deviation drills (mistakes in the trees, Punish mode, the Explore "?" row), bot games (Stockfish lite worker, out-of-book scoring), readiness and full days (`.scratch/gamification/spec.md`)
 - 2026-10-06 — specs: gamification (`.scratch/gamification/`) and the coaching harness (`.scratch/harness/`: providers, tracing, evals, gates)
 - 2026-10-05 — progress: your moves remembered in the browser (New / Learning / Known, spaced review), due-first Practice with a New allowance, daily goal and streak, mastery in the gallery and on `#/progress`, two toasts (`.scratch/progress/spec.md`)
 - 2026-10-05 — black-openings: the Black menu is seven openings chosen on move 1 (1…e5, Sicilian, French, Caro-Kann, Scandinavian; 1…d5, Dutch), per-opening rarity cutoff (2% for Black), the five openings "as Black" removed (`.scratch/black-openings/spec.md`, ADR 0002)

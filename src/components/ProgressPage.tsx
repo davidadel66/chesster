@@ -4,8 +4,9 @@ import { loadOpening } from '../data/registry'
 import { ChesscomError, chesscomErrorText } from '../games/chesscom'
 import { importFrom } from '../games/import'
 import { LichessError, lichessErrorText } from '../games/lichess'
-import { openingReport } from '../games/report'
+import { gamesWithIds, openingReport } from '../games/report'
 import type { Hotspot, OpeningReport } from '../games/report'
+import { GameReview } from './GameReview'
 import { BANDS, OPENINGS } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import {
@@ -85,90 +86,93 @@ export function ProgressPage({
             you close this tab.
           </p>
         )}
-        {!hasPractised(progress) ? (
-          <>
-            <div className="progress-empty" data-testid="progress-empty">
-              <p className="progress-empty-title">Practise any opening to start your streak.</p>
-              <p>Every move you play in Practice is remembered here, with what you know and what’s due.</p>
-              <a href="#/openings" className="btn-primary" data-testid="progress-openings">
-                Browse openings
-              </a>
-            </div>
-            <YourGames progress={progress} onGamesImported={onGamesImported} onForgetAccount={onForgetAccount} />
-          </>
-        ) : (
-          <>
-            <div className="progress-summary">
-              <Today progress={progress} now={now} onGoalChange={onGoalChange} />
-              <DueTotal due={dueTotal(progress, now)} />
-            </div>
-            {groups.map(({ side, label, openings }) => (
-              <section
-                key={side}
-                className="progress-group"
-                data-testid="progress-group"
-                data-side={side}
-                aria-labelledby={`progress-group-${side}`}
-              >
-                <h2 id={`progress-group-${side}`} className="progress-group-title">
-                  <span className="side-swatch" data-side={side} aria-hidden="true" />
-                  As {label}
-                </h2>
-                <ul className="progress-openings">
-                  {openings.map((opening) => (
-                    <OpeningProgress key={opening.id} opening={opening} progress={progress} now={now} />
-                  ))}
-                </ul>
-              </section>
-            ))}
-            <YourGames progress={progress} onGamesImported={onGamesImported} onForgetAccount={onForgetAccount} />
-            <div className="progress-reset">
-              <button
-                type="button"
-                className="btn-secondary"
-                data-testid="progress-reset"
-                onClick={() => confirmRef.current?.showModal()}
-              >
-                Reset progress
-              </button>
-            </div>
-            <dialog
-              ref={confirmRef}
-              className="progress-dialog"
-              data-testid="progress-reset-dialog"
-              aria-labelledby="progress-reset-title"
-              aria-describedby="progress-reset-text"
-            >
-              <h2 id="progress-reset-title">Reset progress?</h2>
-              <p id="progress-reset-text">
-                This forgets every move you’ve practised, your daily tallies and your streak, and sets your daily goal
-                back to 20. It can’t be undone.
-              </p>
-              <div className="progress-dialog-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  data-testid="progress-reset-cancel"
-                  autoFocus
-                  onClick={() => confirmRef.current?.close()}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="btn-danger"
-                  data-testid="progress-reset-confirm"
-                  onClick={() => {
-                    confirmRef.current?.close()
-                    onReset()
-                  }}
-                >
-                  Reset progress
-                </button>
+        <div className="progress-dashboard">
+          <div className="progress-col">
+            {!hasPractised(progress) ? (
+              <div className="progress-empty" data-testid="progress-empty">
+                <p className="progress-empty-title">Practise any opening to start your streak.</p>
+                <p>Every move you play in Practice is remembered here, with what you know and what’s due.</p>
+                <a href="#/openings" className="btn-primary" data-testid="progress-openings">
+                  Browse openings
+                </a>
               </div>
-            </dialog>
-          </>
-        )}
+            ) : (
+              <>
+                <div className="progress-summary">
+                  <Today progress={progress} now={now} onGoalChange={onGoalChange} />
+                  <DueTotal due={dueTotal(progress, now)} />
+                </div>
+                {groups.map(({ side, label, openings }) => (
+                  <section
+                    key={side}
+                    className="progress-group"
+                    data-testid="progress-group"
+                    data-side={side}
+                    aria-labelledby={`progress-group-${side}`}
+                  >
+                    <h2 id={`progress-group-${side}`} className="progress-group-title">
+                      <span className="side-swatch" data-side={side} aria-hidden="true" />
+                      As {label}
+                    </h2>
+                    <ul className="progress-openings">
+                      {openings.map((opening) => (
+                        <OpeningProgress key={opening.id} opening={opening} progress={progress} now={now} />
+                      ))}
+                    </ul>
+                  </section>
+                ))}
+                <div className="progress-reset">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    data-testid="progress-reset"
+                    onClick={() => confirmRef.current?.showModal()}
+                  >
+                    Reset progress
+                  </button>
+                </div>
+                <dialog
+                  ref={confirmRef}
+                  className="progress-dialog"
+                  data-testid="progress-reset-dialog"
+                  aria-labelledby="progress-reset-title"
+                  aria-describedby="progress-reset-text"
+                >
+                  <h2 id="progress-reset-title">Reset progress?</h2>
+                  <p id="progress-reset-text">
+                    This forgets every move you’ve practised, your daily tallies and your streak, and sets your daily
+                    goal back to 20. It can’t be undone.
+                  </p>
+                  <div className="progress-dialog-actions">
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      data-testid="progress-reset-cancel"
+                      autoFocus
+                      onClick={() => confirmRef.current?.close()}
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-danger"
+                      data-testid="progress-reset-confirm"
+                      onClick={() => {
+                        confirmRef.current?.close()
+                        onReset()
+                      }}
+                    >
+                      Reset progress
+                    </button>
+                  </div>
+                </dialog>
+              </>
+            )}
+          </div>
+          <div className="progress-col">
+            <YourGames progress={progress} onGamesImported={onGamesImported} onForgetAccount={onForgetAccount} />
+          </div>
+        </div>
       </main>
     </div>
   )
@@ -368,6 +372,7 @@ const sourceLabel = (source: ImportSource) => SOURCES.find((s) => s.source === s
  * games needed that you haven't practised.
  */
 function YourGames({ progress, onGamesImported, onForgetAccount }: YourGamesProps) {
+  const [review, setReview] = useState<{ opening: OpeningConfig; hotspot: Hotspot } | null>(null)
   const [source, setSource] = useState<ImportSource>(() => (progress.lichess === null && progress.chesscom !== null ? 'chesscom' : 'lichess'))
   const [names, setNames] = useState<Record<ImportSource, string>>({
     lichess: progress.lichess?.username ?? '',
@@ -480,9 +485,18 @@ function YourGames({ progress, onGamesImported, onForgetAccount }: YourGamesProp
       {reports.length > 0 && (
         <ul className="progress-games-list">
           {reports.map(({ opening, report }) => (
-            <GamesReport key={opening.id} opening={opening} report={report} />
+            <GamesReport key={opening.id} opening={opening} report={report} onReview={(hotspot) => setReview({ opening, hotspot })} />
           ))}
         </ul>
+      )}
+      {review && (
+        <GameReview
+          key={`${review.opening.id}:${review.hotspot.key}`}
+          opening={review.opening}
+          hotspot={review.hotspot}
+          games={gamesWithIds(progress, review.opening.id, review.opening.learner).filter((g) => review.hotspot.gameIds.includes(g.id))}
+          onClose={() => setReview(null)}
+        />
       )}
     </section>
   )
@@ -492,7 +506,7 @@ const pct = (x: number) => `${Math.round(100 * x)}%`
 const SIDE_LABEL: Record<Side, string> = { white: 'White', black: 'Black' }
 
 /** One opening's report: the four numbers, the hotspots and the unpractised moves. */
-function GamesReport({ opening, report }: { opening: OpeningConfig; report: OpeningReport }) {
+function GamesReport({ opening, report, onReview }: { opening: OpeningConfig; report: OpeningReport; onReview: (h: Hotspot) => void }) {
   const moves = report.avgDepth / 2
   return (
     <li className="progress-card progress-games-report" data-testid="games-report" data-opening={opening.id}>
@@ -527,7 +541,7 @@ function GamesReport({ opening, report }: { opening: OpeningConfig; report: Open
           <h3>Where you leave book</h3>
           <ul className="progress-hotspots">
             {report.hotspots.map((h) => (
-              <HotspotRow key={h.key} opening={opening} hotspot={h} />
+              <HotspotRow key={h.key} opening={opening} hotspot={h} onReview={() => onReview(h)} />
             ))}
           </ul>
         </div>
@@ -544,7 +558,7 @@ function GamesReport({ opening, report }: { opening: OpeningConfig; report: Open
   )
 }
 
-function HotspotRow({ opening, hotspot }: { opening: OpeningConfig; hotspot: Hotspot }) {
+function HotspotRow({ opening, hotspot, onReview }: { opening: OpeningConfig; hotspot: Hotspot; onReview: () => void }) {
   const at = hotspot.nodeId === null ? undefined : { node: hotspot.nodeId, band: hotspot.bandId }
   return (
     <li className="progress-hotspot" data-testid="games-hotspot" data-count={hotspot.count}>
@@ -552,9 +566,14 @@ function HotspotRow({ opening, hotspot }: { opening: OpeningConfig; hotspot: Hot
         Instead of <strong>{moveLabel(hotspot.atPly, hotspot.taughtSan)}</strong> you played {hotspot.playedSans.join(', ')} ·{' '}
         {hotspot.count} {hotspot.count === 1 ? 'game' : 'games'}
       </span>
-      <a href={learnHash(opening.id, at)} className="btn-secondary progress-practice" data-testid="hotspot-practise">
-        Practise
-      </a>
+      <span className="progress-hotspot-actions">
+        <button type="button" className="btn-secondary progress-practice" data-testid="hotspot-review" onClick={onReview}>
+          Show game
+        </button>
+        <a href={learnHash(opening.id, at)} className="btn-secondary progress-practice" data-testid="hotspot-practise">
+          Practise
+        </a>
+      </span>
     </li>
   )
 }
