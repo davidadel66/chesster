@@ -4,9 +4,10 @@ import { loadOpening } from '../data/registry'
 import { ChesscomError, chesscomErrorText } from '../games/chesscom'
 import { importFrom } from '../games/import'
 import { LichessError, lichessErrorText } from '../games/lichess'
-import { gamesWithIds, openingReport } from '../games/report'
-import type { Hotspot, OpeningReport } from '../games/report'
+import type { GameEntry } from '../games/dashboard'
+import type { ReviewFocus } from '../games/review'
 import { GameReview } from './GameReview'
+import { GamesDashboard } from './GamesDashboard'
 import { BANDS, OPENINGS } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import {
@@ -25,8 +26,6 @@ import {
 } from '../progress/progress'
 import type { GameSummary, Goal, ImportSource, Progress } from '../progress/progress'
 import { readiness, readinessParts } from '../progress/readiness'
-import { moveLabel } from '../tree/format'
-import { learnHash } from '../route'
 
 interface ProgressPageProps {
   progress: Progress
@@ -372,7 +371,7 @@ const sourceLabel = (source: ImportSource) => SOURCES.find((s) => s.source === s
  * games needed that you haven't practised.
  */
 function YourGames({ progress, onGamesImported, onForgetAccount }: YourGamesProps) {
-  const [review, setReview] = useState<{ opening: OpeningConfig; hotspot: Hotspot } | null>(null)
+  const [review, setReview] = useState<{ opening: OpeningConfig; focus: ReviewFocus; games: GameEntry[] } | null>(null)
   const [source, setSource] = useState<ImportSource>(() => (progress.lichess === null && progress.chesscom !== null ? 'chesscom' : 'lichess'))
   const [names, setNames] = useState<Record<ImportSource, string>>({
     lichess: progress.lichess?.username ?? '',
@@ -382,9 +381,7 @@ function YourGames({ progress, onGamesImported, onForgetAccount }: YourGamesProp
   const username = names[source]
   const name = username.trim()
   const account = progress[source]
-  const reports = OPENINGS.map((opening) => ({ opening, report: openingReport(progress, opening.id, opening.learner) })).filter(
-    ({ report }) => report.games > 0,
-  )
+  const hasGames = Object.keys(progress.games).length > 0
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -482,98 +479,16 @@ function YourGames({ progress, onGamesImported, onForgetAccount }: YourGamesProp
       <p className="progress-games-status" role="status" data-testid="lichess-status" data-kind={status.kind}>
         {statusText}
       </p>
-      {reports.length > 0 && (
-        <ul className="progress-games-list">
-          {reports.map(({ opening, report }) => (
-            <GamesReport key={opening.id} opening={opening} report={report} onReview={(hotspot) => setReview({ opening, hotspot })} />
-          ))}
-        </ul>
-      )}
+      {hasGames && <GamesDashboard progress={progress} onReview={(opening, focus, games) => setReview({ opening, focus, games })} />}
       {review && (
         <GameReview
-          key={`${review.opening.id}:${review.hotspot.key}`}
+          key={`${review.opening.id}:${review.focus.nodeId}:${review.focus.atPly}:${review.games.map((g) => g.id).join(',')}`}
           opening={review.opening}
-          hotspot={review.hotspot}
-          games={gamesWithIds(progress, review.opening.id, review.opening.learner).filter((g) => review.hotspot.gameIds.includes(g.id))}
+          hotspot={review.focus}
+          games={review.games}
           onClose={() => setReview(null)}
         />
       )}
     </section>
-  )
-}
-
-const pct = (x: number) => `${Math.round(100 * x)}%`
-const SIDE_LABEL: Record<Side, string> = { white: 'White', black: 'Black' }
-
-/** One opening's report: the four numbers, the hotspots and the unpractised moves. */
-function GamesReport({ opening, report, onReview }: { opening: OpeningConfig; report: OpeningReport; onReview: (h: Hotspot) => void }) {
-  const moves = report.avgDepth / 2
-  return (
-    <li className="progress-card progress-games-report" data-testid="games-report" data-opening={opening.id}>
-      <div className="progress-opening-head">
-        <span className="progress-opening-name">
-          {opening.name} as {SIDE_LABEL[opening.learner]}
-        </span>
-        <span className="progress-games-count" data-testid="games-count">
-          {report.games} {report.games === 1 ? 'game' : 'games'}
-        </span>
-      </div>
-      <dl className="progress-games-stats">
-        <div>
-          <dt>Score</dt>
-          <dd data-testid="games-score">{pct(report.score)}</dd>
-        </div>
-        <div>
-          <dt>Stayed in book</dt>
-          <dd data-testid="games-adherence">{pct(report.adherence)}</dd>
-        </div>
-        <div>
-          <dt>Book depth</dt>
-          <dd data-testid="games-depth">{moves.toFixed(1)} moves</dd>
-        </div>
-        <div>
-          <dt>Opponents off-tree</dt>
-          <dd data-testid="games-off-tree">{pct(report.offTree)}</dd>
-        </div>
-      </dl>
-      {report.hotspots.length > 0 && (
-        <div className="progress-games-block">
-          <h3>Where you leave book</h3>
-          <ul className="progress-hotspots">
-            {report.hotspots.map((h) => (
-              <HotspotRow key={h.key} opening={opening} hotspot={h} onReview={() => onReview(h)} />
-            ))}
-          </ul>
-        </div>
-      )}
-      {report.unpractised.length > 0 && (
-        <div className="progress-games-block">
-          <h3>Moves these games needed that you haven’t practised</h3>
-          <p className="progress-unpractised" data-testid="games-unpractised">
-            {report.unpractised.map((u) => `${u.label} (${u.count})`).join(' · ')}
-          </p>
-        </div>
-      )}
-    </li>
-  )
-}
-
-function HotspotRow({ opening, hotspot, onReview }: { opening: OpeningConfig; hotspot: Hotspot; onReview: () => void }) {
-  const at = hotspot.nodeId === null ? undefined : { node: hotspot.nodeId, band: hotspot.bandId }
-  return (
-    <li className="progress-hotspot" data-testid="games-hotspot" data-count={hotspot.count}>
-      <span>
-        Instead of <strong>{moveLabel(hotspot.atPly, hotspot.taughtSan)}</strong> you played {hotspot.playedSans.join(', ')} ·{' '}
-        {hotspot.count} {hotspot.count === 1 ? 'game' : 'games'}
-      </span>
-      <span className="progress-hotspot-actions">
-        <button type="button" className="btn-secondary progress-practice" data-testid="hotspot-review" onClick={onReview}>
-          Show game
-        </button>
-        <a href={learnHash(opening.id, at)} className="btn-secondary progress-practice" data-testid="hotspot-practise">
-          Practise
-        </a>
-      </span>
-    </li>
   )
 }

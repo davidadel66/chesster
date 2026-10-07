@@ -4313,7 +4313,8 @@ test('progress page, filled: your openings grouped by side (White: Italian Game,
 // from the Italian tree so the matcher's verdicts are known.
 const LICHESS_GAMES_URL = 'https://lichess.org/api/games/user/**';
 const gamesSection = (page: Page) => page.getByTestId('progress-games');
-const gamesReport = (page: Page, id: string) => page.locator(`[data-testid="games-report"][data-opening="${id}"]`);
+// gamification 08: one report over the selected games (the opening id only narrows via its filter chip).
+const gamesReport = (page: Page, _id: string) => page.getByTestId('games-report');
 
 interface FixtureGame {
   id: string;
@@ -4370,14 +4371,14 @@ test('your games: importing from a stubbed Lichess fills the Italian report (sco
   expect(requests[0].searchParams.get('since')).toBeNull();
 
   const report = gamesReport(page, 'italian');
-  await expect(report.getByTestId('games-count')).toHaveText('4 games');
+  await expect(report.getByTestId('games-count')).toHaveText('4');
   await expect(report.getByTestId('games-score'), '1 win, 1 draw, 2 losses').toHaveText('38%');
   await expect(report.getByTestId('games-adherence'), 'you left in 2 of 4').toHaveText('50%');
   await expect(report.getByTestId('games-off-tree'), 'the opponent left in 1 of 4').toHaveText('25%');
   const hotspot = report.getByTestId('games-hotspot');
   await expect(hotspot).toHaveCount(1);
   await expect(hotspot).toHaveAttribute('data-count', '2');
-  await expect(hotspot).toContainText(`Instead of ${moveLabel(6, first.learnerMove.san)} you played a3 · 2 games`);
+  await expect(hotspot).toContainText(`instead of ${moveLabel(6, first.learnerMove.san)} you played a3 · 2 games`);
   // Nothing practised yet, so every move the games needed is unpractised, 1.e4 first (all 4 games).
   await expect(report.getByTestId('games-unpractised')).toContainText('1.e4 (4)');
 
@@ -4411,13 +4412,13 @@ test('your games: importing from a stubbed Lichess fills the Italian report (sco
   await page.getByTestId('lichess-import').click();
   await expect(page.getByTestId('lichess-status')).toHaveText('Imported 5 games, 5 in your openings');
   expect(again[0].searchParams.get('since')).toBe(String(1_700_000_004_001));
-  await expect(report.getByTestId('games-count')).toHaveText('5 games');
+  await expect(report.getByTestId('games-count')).toHaveText('5');
   await expect(hotspot).toHaveAttribute('data-count', '3');
   await expect(hotspot).toContainText('you played a3, h3 · 3 games');
 
   // It survives a reload (the record), with the username kept.
   await page.reload();
-  await expect(gamesReport(page, 'italian').getByTestId('games-count')).toHaveText('5 games');
+  await expect(gamesReport(page, 'italian').getByTestId('games-count')).toHaveText('5');
   await expect(page.getByTestId('lichess-username')).toHaveValue('DavidB');
 
   // The hotspot's Practise opens the study app on that node at that level.
@@ -4453,6 +4454,79 @@ const chesscomRow = (id: string, sans: string[], youWon: boolean | null, endTime
   time_class: 'rapid',
   white: { username: 'DavidB', rating: 1550, result: youWon === null ? 'agreed' : youWon ? 'win' : 'resigned' },
   black: { username: 'someone', rating: 1500, result: youWon === null ? 'agreed' : youWon ? 'resigned' : 'win' },
+});
+
+test('your games report: filters by opening (with its share) and side narrow the KPIs, the depth chart (one bar per game, coloured by who left) and the list; the top opening is highlighted; the score split compares staying in book with leaving; Show game on a row opens that game', async ({ page }) => {
+  const band = bandOf(DEFAULT_BAND);
+  const trunk = sanLine(TREE.trunk);
+  const first = band.nodes[band.nodes.root.children[0]];
+  if (!first.opponentMove || !first.learnerMove) throw new Error('data: the first reply has no moves');
+  const sicilian = readTreeJson('sicilian');
+  const sicBand = sicilian.bands.find((b) => b.bandId === DEFAULT_BAND)!;
+  const sicFirst = sicBand.nodes[sicBand.nodes.root.children[0]];
+  const games: FixtureGame[] = [
+    { id: 'g1inbook', createdAt: 1_700_000_001_000, sans: lineMoves(TREE, band, firstRootChildWithChildren(band)).map((m) => m.san), winner: 'white' },
+    { id: 'g2youa3', createdAt: 1_700_000_002_000, sans: [...trunk, first.opponentMove.san, 'a3', 'a6'], winner: 'black' },
+    { id: 'g3offtr', createdAt: 1_700_000_003_000, sans: [...trunk, 'a5', 'd4'], winner: 'white' },
+  ];
+  // A Sicilian as Black: you are the black player.
+  const blackRow = JSON.stringify({
+    id: 'g4sicil',
+    rated: true,
+    createdAt: 1_700_000_004_000,
+    winner: 'white',
+    players: { white: { user: { name: 'someone' }, rating: 1500 }, black: { user: { name: 'DavidB' }, rating: 1550 } },
+    moves: ['e4', 'c5', sicFirst.opponentMove!.san, 'a6'].join(' '),
+  });
+  await page.route(LICHESS_GAMES_URL, (route) =>
+    route.fulfill({ status: 200, contentType: 'application/x-ndjson', body: [...games.map((g) => lichessRow(g, 'DavidB')), blackRow].join('\n') }),
+  );
+  await page.goto('/#/progress');
+  await page.getByTestId('lichess-username').fill('DavidB');
+  await page.getByTestId('lichess-import').click();
+  await expect(page.getByTestId('lichess-status')).toHaveText('Imported 4 games, 4 in your openings');
+  const report = gamesReport(page, 'italian');
+
+  // Everything: 4 games; the filter chips carry each opening's share; the chart has a bar per game, coloured by who left.
+  await expect(report.getByTestId('games-count')).toHaveText('4');
+  await expect(report.getByTestId('filter-opening-italian')).toContainText('75%');
+  await expect(report.getByTestId('filter-opening-sicilian')).toContainText('25%');
+  const bars = report.getByTestId('depth-bar');
+  await expect(bars).toHaveCount(4);
+  await expect(bars.nth(0), 'oldest first: the whole line').toHaveAttribute('data-left', 'line-ended');
+  await expect(bars.nth(1)).toHaveAttribute('data-left', 'you');
+  await expect(bars.nth(2)).toHaveAttribute('data-left', 'opponent');
+  await expect(bars.nth(1)).toHaveAttribute('data-plies', '6');
+  await bars.nth(1).hover();
+  await expect(report.getByTestId('depth-tooltip')).toContainText('you left');
+  // The split: stayed in book (g1 won, g3 won) 100%; left first (g2 lost, g4 lost) 0%.
+  await expect(report.getByTestId('split-stayed')).toContainText('100%');
+  await expect(report.getByTestId('split-left')).toContainText('0%');
+  // The top opening and the list.
+  await expect(report.getByTestId('games-top-opening')).toContainText('Italian Game');
+  await expect(report.getByTestId('games-top-stats')).toContainText('3 of 4 games (75%)');
+  await expect(report.getByTestId('games-row')).toHaveCount(4);
+  await expect(report.getByTestId('games-row').first(), 'newest first').toContainText('Sicilian');
+
+  // Filter: the Sicilian only, then Black only (the same game), then clear.
+  await report.getByTestId('filter-opening-sicilian').click();
+  await expect(report.getByTestId('games-count')).toHaveText('1');
+  await expect(bars).toHaveCount(1);
+  await expect(report.getByTestId('games-top-opening')).toContainText('Sicilian Defense');
+  await report.getByTestId('filter-opening-sicilian').click();
+  await report.getByTestId('filter-side-black').click();
+  await expect(report.getByTestId('games-count')).toHaveText('1');
+  await expect(report.getByTestId('games-row')).toHaveCount(1);
+  await report.getByTestId('filter-clear').click();
+  await expect(report.getByTestId('games-count')).toHaveText('4');
+
+  // Show game on the off-tree game: the review says the opponent left, with their move marked.
+  await report.getByTestId('games-row').nth(1).getByTestId('row-review').click();
+  const review = page.getByTestId('game-review');
+  await expect(review.locator('#review-title')).toHaveText('The opponent left the book with 3…a5');
+  await expect(review.getByTestId('review-game-moves').locator('[data-role="left"]')).toHaveText('a5');
+  await expect(review.getByTestId('review-game-no')).toHaveCount(0);
+  await review.getByTestId('review-close').click();
 });
 
 test('your games from Chess.com: the switch changes the field; importing from stubbed archives fills the Italian report with the same matcher; Forget my Chess.com games clears it and leaves the switch', async ({ page }) => {
@@ -4492,7 +4566,7 @@ test('your games from Chess.com: the switch changes the field; importing from st
   expect(requests[2]).toMatch(/\/2026\/09$/);
 
   const report = gamesReport(page, 'italian');
-  await expect(report.getByTestId('games-count')).toHaveText('3 games');
+  await expect(report.getByTestId('games-count')).toHaveText('3');
   await expect(report.getByTestId('games-score'), '1 win, 1 draw, 1 loss').toHaveText('50%');
   const hotspot = report.getByTestId('games-hotspot');
   await expect(hotspot).toHaveAttribute('data-count', '2');
@@ -4724,10 +4798,10 @@ test('bot game: Play on after a line — the scripted bot answers, you play a mo
   // The game is saved: Your games on #/progress shows it as a loss in the Italian.
   await goHash(page, '#/progress');
   const report = gamesReport(page, 'italian');
-  await expect(report.getByTestId('games-count')).toHaveText('1 game');
+  await expect(report.getByTestId('games-count')).toHaveText('1');
   await expect(report.getByTestId('games-score')).toHaveText('0%');
   await page.reload();
-  await expect(gamesReport(page, 'italian').getByTestId('games-count')).toHaveText('1 game');
+  await expect(gamesReport(page, 'italian').getByTestId('games-count')).toHaveText('1');
 });
 
 test('bot game from Explore: "Play on" at the end of a line starts the game from that position; Leave game returns to Explore', async ({ page }) => {

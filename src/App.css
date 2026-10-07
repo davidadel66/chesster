@@ -1681,7 +1681,7 @@ button:disabled {
 /* Two columns (gamification 07): today, the openings and Reset on the left; your games on the right. */
 .progress-dashboard {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
   gap: 32px;
   align-items: start;
 }
@@ -1699,6 +1699,364 @@ button:disabled {
 .progress-hotspot-actions {
   display: flex;
   gap: 6px;
+}
+
+/* The Your games report (gamification 08): filters, KPIs, charts, the top opening, lists. */
+.games-report {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+}
+
+.games-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.games-filter {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 150px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.games-filter[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.games-filter-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.games-filter-side {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.games-filter-share {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.games-filter-meter {
+  display: block;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+
+.games-filter-meter span {
+  display: block;
+  height: 100%;
+  background: var(--text);
+  opacity: 0.55;
+}
+
+.games-filters-sides {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.games-filter--side,
+.games-filter--clear {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.games-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  gap: 10px;
+  margin: 0;
+}
+
+.games-kpi {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.games-kpi dt {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.games-kpi dd {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 2px 0 0;
+  font-family: var(--font-serif);
+  font-size: 24px;
+  line-height: 1.1;
+}
+
+.games-kpi-sub {
+  color: var(--muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+}
+
+.games-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 12px;
+}
+
+@media (max-width: 760px) {
+  .games-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.games-chart h3,
+.games-block h3,
+.games-top-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.games-chart-caption {
+  margin: 2px 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.games-chart-empty {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.depth-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.depth-axis {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.depth-bar {
+  fill: var(--muted);
+}
+
+.depth-bar[data-left='you'],
+.games-swatch[data-left='you'],
+.split-fill[data-left='you'] {
+  fill: var(--danger);
+  background: var(--danger);
+}
+
+.depth-bar[data-left='opponent'],
+.games-swatch[data-left='opponent'],
+.split-fill[data-left='opponent'] {
+  fill: var(--accent);
+  background: var(--accent);
+}
+
+.depth-bar[data-left='line-ended'],
+.games-swatch[data-left='line-ended'],
+.split-fill[data-left='line-ended'] {
+  fill: var(--success);
+  background: var(--success);
+}
+
+.depth-bar:hover {
+  opacity: 0.8;
+}
+
+.depth-max {
+  fill: var(--muted);
+  font-size: 10px;
+}
+
+.depth-tooltip {
+  min-height: 1.4em;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.games-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.games-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.games-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.score-split {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.split-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  grid-template-areas: 'label value' 'track value';
+  gap: 4px 10px;
+  align-items: center;
+  font-size: 13px;
+}
+
+.split-label {
+  grid-area: label;
+}
+
+.split-track {
+  grid-area: track;
+  display: block;
+  height: 10px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+}
+
+.split-fill {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+}
+
+.split-value {
+  grid-area: value;
+  font-family: var(--font-serif);
+  font-size: 20px;
+  text-align: right;
+}
+
+.games-top-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.games-top-name {
+  font-family: var(--font-serif);
+  font-size: 22px;
+  font-weight: 400;
+}
+
+.simple-page-body .games-top-stats {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 13px;
+}
+
+.games-block h3 {
+  margin-bottom: 8px;
+}
+
+.games-scroll {
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.games-hotspot-opening {
+  color: var(--muted);
+}
+
+.games-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.games-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 24px minmax(0, 1.4fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+
+.games-row:first-child {
+  border-top: 0;
+}
+
+.games-row-date,
+.games-row-depth {
+  color: var(--muted);
+}
+
+.games-row-opening {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.games-row-result {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.games-row-result[data-result='win'] {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.games-row-result[data-result='loss'] {
+  color: var(--danger);
 }
 
 /* The game review popup: the game as it went beside the line as it should have gone. */

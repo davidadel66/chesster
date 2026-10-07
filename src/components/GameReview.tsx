@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { loadOpening } from '../data/registry'
 import type { OpeningData } from '../data/registry'
 import { replay } from '../game/score'
-import type { Hotspot } from '../games/report'
+import type { ReviewFocus } from '../games/review'
 import type { OpeningConfig } from '../openings'
 import type { GameSummary } from '../progress/progress'
 import { moveKey } from '../tree/annotations'
@@ -16,8 +16,8 @@ const BOARD = 240
 
 interface GameReviewProps {
   opening: OpeningConfig
-  hotspot: Hotspot
-  games: { id: string; game: GameSummary }[] // the games at this hotspot, newest first
+  hotspot: ReviewFocus
+  games: { id: string; game: GameSummary }[] // the games at this focus, newest first
   onClose: () => void
 }
 
@@ -85,7 +85,13 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
   const lineAt = replay(lineUcis.slice(0, Math.min(lineCursor, lineUcis.length)))
   const lineLast = lineCursor > 0 && line.length > 0 ? lineUcis[Math.min(lineCursor, lineUcis.length) - 1] : null
   const url = current ? gameUrl(current.id, current.game) : null
-  const taughtLabel = moveLabel(hotspot.atPly, hotspot.taughtSan)
+  const lineMoveAt = line[hotspot.atPly]
+  const taughtLabel = hotspot.taughtSan !== null ? moveLabel(hotspot.atPly, hotspot.taughtSan) : lineMoveAt ? moveLabel(hotspot.atPly, lineMoveAt.san) : null
+  const youLeft = hotspot.taughtSan !== null
+  let title: string
+  if (youLeft && taughtLabel) title = `Instead of ${taughtLabel} you played ${hotspot.playedSans.join(', ')}`
+  else if (hotspot.leftFirst === 'opponent') title = `The opponent left the book with ${moveLabel(hotspot.atPly, hotspot.playedSans[0] ?? '…')}`
+  else title = `You stayed in book to move ${Math.floor(hotspot.atPly / 2) + 1}`
   const squares = (uci: string | null): readonly [string, string] | undefined =>
     uci ? ([uci.slice(0, 2), uci.slice(2, 4)] as const) : undefined
 
@@ -94,9 +100,7 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
       <header className="review-head">
         <div>
           <div className="micro-label">{opening.name}</div>
-          <h2 id="review-title">
-            Instead of {taughtLabel} you played {hotspot.playedSans.join(', ')}
-          </h2>
+          <h2 id="review-title">{title}</h2>
         </div>
         <button type="button" className="btn-secondary" data-testid="review-close" onClick={() => ref.current?.close()}>
           Close
@@ -144,7 +148,7 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
                     <button
                       type="button"
                       className="move-cell"
-                      data-role={i === hotspot.atPly ? 'played' : undefined}
+                      data-role={i === hotspot.atPly ? (youLeft ? 'played' : 'left') : undefined}
                       aria-current={i === gameCursor - 1 ? 'step' : undefined}
                       onClick={() => setGameCursor(i + 1)}
                     >
@@ -169,7 +173,9 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
             </a>
           </div>
           <p className="review-caption">
-            The tree teaches {taughtLabel} here; this is its main line on from there.
+            {youLeft && taughtLabel
+              ? `The tree teaches ${taughtLabel} here; this is its main line on from there.`
+              : 'The line as the tree has it, on to the end of its main line.'}
           </p>
           {line.length > 0 ? (
             <>
@@ -182,7 +188,7 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
                     <button
                       type="button"
                       className="move-cell"
-                      data-role={i === hotspot.atPly ? 'taught' : undefined}
+                      data-role={youLeft && i === hotspot.atPly ? 'taught' : undefined}
                       aria-current={i === lineCursor - 1 ? 'step' : undefined}
                       onClick={() => setLineCursor(i + 1)}
                     >
@@ -192,7 +198,7 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
                 />
                 </ol>
               </div>
-              <MoveNote label={taughtLabel} note={note} className="review-note" />
+              {taughtLabel && <MoveNote label={taughtLabel} note={note} className="review-note" />}
             </>
           ) : (
             <p className="review-caption">{data ? 'This line is no longer in the tree.' : 'Loading the line…'}</p>
