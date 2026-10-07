@@ -67,10 +67,10 @@ export function GalleryStats({ config, stats, index, count, known }: GalleryStat
       <div className="g-mastery" data-started={known !== null}>
         <div className="g-mastery-text">
           <span className="g-mastery-value" data-testid="gallery-mastery">
-            {known === null ? 'Not started' : `Known ${known}%`}
+            {known === null ? 'Not started' : `Ready ${known}`}
           </span>
           <span className="g-mastery-caption">
-            {known === null ? 'You haven’t practised it at this level' : 'of your moves at this level'}
+            {known === null ? 'You haven’t practised it at this level' : 'of 100: your moves, punishes and games at this level'}
           </span>
         </div>
         <div className="g-mastery-bar" aria-hidden="true">

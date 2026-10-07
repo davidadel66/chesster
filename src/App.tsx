@@ -30,7 +30,7 @@ import {
 import type { PracticeSession } from './practice/session'
 import { pickPunish, punishDrill } from './practice/punish'
 import { dueCount } from './progress/progress'
-import type { GameSummary, Progress } from './progress/progress'
+import type { GameSummary, Progress, ReviewKind } from './progress/progress'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
 import type { BandTree, OpeningTree } from './tree/types'
 
@@ -64,8 +64,8 @@ function isStrictDescendant(band: BandTree, nodeId: string, ancestorId: string):
 interface AppProps {
   /** Your progress (read only here): Practice picks lines from it. */
   progress: Progress
-  /** One review of your move `key` in Practice, clean or a slip; Explore never reports any. */
-  onReview: (key: string, clean: boolean) => void
+  /** One review of your move `key` in Practice, clean or a slip (a punish's says so); Explore never reports any. */
+  onReview: (key: string, clean: boolean, kind?: ReviewKind) => void
   /** Practice started on an opening and level: the keys of your moves there, and of your punishes (progress's index entries). */
   onPractiseLevel: (openingId: string, bandId: BandId, keys: string[], punishKeys: string[]) => void
   /** A bot game finished and scored (gamification 04). */
@@ -136,7 +136,7 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
   /** One review of your move: progress records it; a New move also counts toward "New this session". */
   const review = (key: string, clean: boolean) => {
     setSession((s) => noteReview(s, progress, key))
-    onReview(key, clean)
+    onReview(key, clean, kind === 'punish' ? 'punish' : 'move')
   }
 
   /** A fresh Practice session on `inBand`, from the line to `chosen` if given; writes the level's index entry first (progress spec). */

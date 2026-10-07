@@ -24,11 +24,16 @@ export const GOALS = [10, 20, 30, 50] as const
 export type Goal = (typeof GOALS)[number]
 export const DEFAULT_GOAL: Goal = 20
 
-/** One day's tally: the reviews done that day, and that day's goal. */
+/** One day's tally: the reviews done that day (punish reviews among them), the bot games played, and that day's goal. */
 export interface DayTally {
   reviews: number
   goal: Goal
+  punishes?: number // reviews of punishes (gamification "a fuller day"); absent = 0
+  games?: number // bot games finished; absent = 0
 }
+
+/** What a review was of: a taught move, or a punish (counted as a day's punish drill too). */
+export type ReviewKind = 'move' | 'punish'
 
 /** A game's result from your side. */
 export type GameOutcome = 'win' | 'draw' | 'loss'
@@ -83,6 +88,8 @@ export interface Progress {
     goalDay: string | null
     /** Per opening id, the levels whose "every move Known" toast has shown. */
     mastered: Record<string, BandId[]>
+    /** The last local date the "Full day" toast showed. */
+    fullDay?: string | null
   }
   /** The Lichess account whose games are imported, and when they last were; null until you give one. */
   lichess: { username: string; importedAt: number } | null
@@ -98,7 +105,7 @@ export function emptyProgress(): Progress {
     punishIndex: {},
     days: {},
     goal: DEFAULT_GOAL,
-    celebrated: { goalDay: null, mastered: {} },
+    celebrated: { goalDay: null, mastered: {}, fullDay: null },
     lichess: null,
     games: {},
   }
@@ -183,7 +190,7 @@ const gapAfter = (clean: number): number =>
  * advances it (due today + 1, 3, 7, 21 days, then ×3; Known at 3 in a row); of a move not due yet, it
  * changes nothing in its schedule.
  */
-export function recordReview(p: Progress, key: string, clean: boolean, now: number): Progress {
+export function recordReview(p: Progress, key: string, clean: boolean, now: number, kind: ReviewKind = 'move'): Progress {
   const today = localDate(now)
   const before = memoryOf(p, key)
   let memory: MoveMemory
@@ -198,11 +205,38 @@ export function recordReview(p: Progress, key: string, clean: boolean, now: numb
     memory = { state, clean: inARow, due: addDays(today, gapAfter(inARow)), last: now }
   }
   const tally = tallyOf(p, today) ?? { reviews: 0, goal: p.goal }
+  const punishes = (tally.punishes ?? 0) + (kind === 'punish' ? 1 : 0)
   return {
     ...p,
     moves: { ...p.moves, [key]: memory },
-    days: { ...p.days, [today]: { ...tally, reviews: tally.reviews + 1 } },
+    days: { ...p.days, [today]: { ...tally, reviews: tally.reviews + 1, ...(punishes > 0 ? { punishes } : {}) } },
   }
+}
+
+/** A bot game finished at `now` (gamification "a fuller day"): one more game in today's tally. */
+export function recordGame(p: Progress, now: number): Progress {
+  const today = localDate(now)
+  const tally = tallyOf(p, today) ?? { reviews: 0, goal: p.goal }
+  return { ...p, days: { ...p.days, [today]: { ...tally, games: (tally.games ?? 0) + 1 } } }
+}
+
+/** The day's extras beside the reviews: punish drills done and bot games played. */
+export function dayExtras(p: Progress, now: number): { punishes: number; games: number } {
+  const tally = tallyOf(p, localDate(now))
+  return { punishes: tally?.punishes ?? 0, games: tally?.games ?? 0 }
+}
+
+/** CONTEXT.md "Full day": the goal met, plus at least one punish drill and one bot game that day. */
+export function isFullDay(p: Progress, now: number): boolean {
+  const { punishes, games } = dayExtras(p, now)
+  return todayTally(p, now).met && punishes >= 1 && games >= 1
+}
+
+/** The "Full day" toast, once a day: the record marked when today is full and it hasn't shown yet; else null. */
+export function celebrateFullDay(p: Progress, now: number): Progress | null {
+  const date = localDate(now)
+  if (!isFullDay(p, now) || p.celebrated.fullDay === date) return null
+  return { ...p, celebrated: { ...p.celebrated, fullDay: date } }
 }
 
 /**
@@ -387,6 +421,8 @@ const isLevels = (x: unknown): boolean =>
 
 const isGoal = (x: unknown): x is Goal => (GOALS as readonly unknown[]).includes(x)
 
+const isCount = (x: unknown): boolean => x === undefined || (Number.isInteger(x) && (x as number) >= 0)
+
 const isDays = (x: unknown): boolean =>
   isObject(x) &&
   Object.entries(x).every(
@@ -395,7 +431,9 @@ const isDays = (x: unknown): boolean =>
       isObject(tally) &&
       Number.isInteger(tally.reviews) &&
       (tally.reviews as number) >= 0 &&
-      isGoal(tally.goal),
+      isGoal(tally.goal) &&
+      isCount(tally.punishes) &&
+      isCount(tally.games),
   )
 
 const isMastered = (x: unknown): boolean =>
@@ -436,10 +474,12 @@ const isGames = (x: unknown): x is Record<string, GameSummary> => isObject(x) &&
 const isLichess = (x: unknown): x is Progress['lichess'] =>
   x === null || (isObject(x) && typeof x.username === 'string' && Number.isFinite(x.importedAt))
 
-const isCelebrated = (x: unknown): x is { goalDay?: string | null; mastered?: Record<string, BandId[]> } =>
-  isObject(x) &&
-  (x.goalDay === undefined || x.goalDay === null || (typeof x.goalDay === 'string' && DATE.test(x.goalDay))) &&
-  (x.mastered === undefined || isMastered(x.mastered))
+const isDateOrNull = (x: unknown): boolean => x === undefined || x === null || (typeof x === 'string' && DATE.test(x))
+
+const isCelebrated = (
+  x: unknown,
+): x is { goalDay?: string | null; mastered?: Record<string, BandId[]>; fullDay?: string | null } =>
+  isObject(x) && isDateOrNull(x.goalDay) && (x.mastered === undefined || isMastered(x.mastered)) && isDateOrNull(x.fullDay)
 
 /**
  * The stored record (`null`: nothing stored yet). Anything unreadable, damaged or of an unknown version is
@@ -479,7 +519,7 @@ export function parseProgress(text: string | null): Progress {
     punishIndex: punishIndex as Progress['punishIndex'],
     days: days as Progress['days'],
     goal,
-    celebrated: { goalDay: celebrated.goalDay ?? null, mastered: celebrated.mastered ?? {} },
+    celebrated: { goalDay: celebrated.goalDay ?? null, mastered: celebrated.mastered ?? {}, fullDay: celebrated.fullDay ?? null },
     lichess,
     games,
   }

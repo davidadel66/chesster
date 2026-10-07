@@ -4187,7 +4187,7 @@ const storedProgress = (page: Page): Promise<string | null> =>
     (globalThis as unknown as { localStorage: { getItem(k: string): string | null } }).localStorage.getItem('chess-tree:progress'),
   );
 
-test('progress in the gallery: "Not started" at every level on a fresh record; after a clean seeded Italian line, "Known 0%" at 1400–1800 only; with 10 of its moves Known, "Known N%" rounded down, on a load that requests no tree', async ({ page }) => {
+test('progress in the gallery: "Not started" at every level on a fresh record; after a clean seeded Italian line, "Ready 0" at 1400–1800 only; with 10 of its moves Known, "Ready N" (the Known share alone, rounded), on a load that requests no tree', async ({ page }) => {
   test.setTimeout(60_000);
   const band = bandOf(DEFAULT_BAND);
   const L = await seededLine(TREE, band, 42);
@@ -4207,7 +4207,7 @@ test('progress in the gallery: "Not started" at every level on a fresh record; a
   await expectCounters(page, 1, '100%');
   await goHash(page, '#/openings');
   await expect(page.getByTestId('gallery-title')).toHaveText('Italian Game');
-  await expect(galleryMastery(page)).toHaveText('Known 0%');
+  await expect(galleryMastery(page)).toHaveText('Ready 0');
   await page.getByTestId('band-u1400').click();
   await expect(galleryMastery(page), 'another level').toHaveText('Not started');
   await page.getByTestId('gallery-next').click();
@@ -4224,7 +4224,7 @@ test('progress in the gallery: "Not started" at every level on a fresh record; a
   });
   await page.goto('/#/openings');
   await expect(page.getByTestId('gallery-title')).toHaveText('Italian Game');
-  await expect(galleryMastery(page)).toHaveText(`Known ${Math.floor((10 * 100) / keys.length)}%`);
+  await expect(galleryMastery(page)).toHaveText(`Ready ${Math.round((10 * 100) / keys.length)}`);
   await page.screenshot({ path: 'test-results/progress-gallery-mastery.png' });
   await page.getByTestId('band-1800plus').click();
   await expect(galleryMastery(page)).toHaveText('Not started');
@@ -4637,6 +4637,63 @@ test('bot game from Explore: "Play on" at the end of a line starts the game from
   await expect(page.getByTestId('reply-options').or(page.getByTestId('end-of-line'))).toBeVisible();
 });
 
+test('full day: a tally one review short of the goal, then a line, a punish and a bot game on one day — the Today card ticks each extra, Ready shows per level with the punish and games parts, and "Full day" toasts once', async ({ page }) => {
+  test.setTimeout(90_000);
+  const band = bandOf(DEFAULT_BAND);
+  const L = await seededLine(TREE, band, 42);
+  const start = L.finalMoves;
+  const botMoves: string[] = [];
+  let fen = fenAfterMoves(start);
+  if (L.endsOnLearner) {
+    botMoves.push(firstLegal(fen));
+    fen = fenAfterMoves([...start, ...botMoves]);
+  }
+  const yourUci = firstLegal(fen);
+  botMoves.push(firstLegal(fenAfterMoves([...start, ...botMoves, yourUci])));
+  await stubEngine(page, botMoves);
+  await page.clock.install({ time: DAY0 });
+  const today = '2026-10-05';
+  await storeProgress(page, progressRecord({}, {}, { [today]: { reviews: 19, goal: 20 } }));
+  await recordToasts(page);
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  await playLine(page, L);
+  await expect.poll(() => toastsSeen(page)).toContain('Daily goal reached · 1-day streak');
+
+  // One bot game from this line's end: resign straight away, then back to Practice.
+  await page.getByTestId('practice-play-on').click();
+  await expect(page.getByTestId('game-status')).toBeVisible();
+  await page.getByTestId('game-resign').click();
+  await expect(page.getByTestId('game-status')).toHaveText('You resigned');
+  await expect(page.getByTestId('game-score')).toBeVisible();
+  await page.getByTestId('game-exit').click();
+  await expect(page.getByTestId('practice-kind-punish')).toBeVisible();
+
+  // One punish: the day is full.
+  await page.getByTestId('practice-kind-punish').click();
+  await expect(drillStatus(page)).toHaveText('Punish it', OPPONENT_WAIT);
+  const top = punishesIn(band).reduce((a, b) => (b.weight > a.weight ? b : a));
+  await clickMove(page, top.mistake.punish.uci);
+  await expect(drillStatus(page)).toHaveText('Punished!');
+  await expect.poll(() => toastsSeen(page)).toContain('Full day · reviews, a punish and a game');
+
+  await goHash(page, '#/progress');
+  await expect(page.getByTestId('progress-today')).toHaveAttribute('data-full', 'true');
+  await expect(page.getByTestId('today-punish')).toHaveAttribute('data-done', 'true');
+  await expect(page.getByTestId('today-game')).toHaveAttribute('data-done', 'true');
+  await expect(page.getByTestId('today-full')).toHaveText('Full day');
+  const card = progressLevel(page, 'italian', DEFAULT_BAND);
+  await expect(card.getByTestId('progress-ready')).toHaveText(/^Ready \d+$/);
+  await expect(card.getByTestId('progress-punish')).toHaveText(/^Punish \d+ of \d+$/);
+  await expect(card.getByTestId('progress-games-accuracy')).toHaveText(/^Games \d+%$/);
+  // Once a day: a reload (a fresh toast log) shows no second toast.
+  await page.reload();
+  await expect(page.getByTestId('progress-today')).toHaveAttribute('data-full', 'true');
+  await page.clock.runFor(1_000);
+  expect(await toastsSeen(page)).toEqual([]);
+});
+
 test('progress reset: Reset progress asks first — Cancel or Escape keeps everything, stored too; confirming clears the record and saves it: the empty state, also after a reload, and the gallery says "Not started"', async ({ page }) => {
   test.setTimeout(60_000);
   const keys = levelKeys(TREE, DEFAULT_BAND);
@@ -4681,7 +4738,7 @@ test('progress reset: Reset progress asks first — Cancel or Escape keeps every
   await expect(galleryMastery(page)).toHaveText('Not started');
 });
 
-test('progress mastery toast: every move of the Italian Game at 1400–1800 Known but 1.e4 (two clean reviews, due today); its clean review in the due-first line completes the level — "Italian Game · 1400–1800: every move Known" toasts, then the goal toast that same review earned; never again (another line, a reload); the gallery reads Known 100%', async ({ page }) => {
+test('progress mastery toast: every move of the Italian Game at 1400–1800 Known but 1.e4 (two clean reviews, due today); its clean review in the due-first line completes the level — "Italian Game · 1400–1800: every move Known" toasts, then the goal toast that same review earned; never again (another line, a reload); the gallery reads Ready', async ({ page }) => {
   test.setTimeout(90_000);
   const MASTERED = 'Italian Game · 1400–1800: every move Known';
   const GOAL = 'Daily goal reached · 1-day streak';
@@ -4733,7 +4790,7 @@ test('progress mastery toast: every move of the Italian Game at 1400–1800 Know
   expect(await toastsSeen(page), 'not after a reload').toEqual([]);
 
   await goHash(page, '#/openings');
-  await expect(galleryMastery(page)).toHaveText('Known 100%');
+  await expect(galleryMastery(page)).toHaveText(/^Ready \d+$/);
   await goHash(page, '#/progress');
   await expect(progressLevel(page, 'italian', DEFAULT_BAND).getByTestId('progress-known')).toHaveText(`Known ${keys.length} of ${keys.length}`);
 });

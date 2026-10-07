@@ -74,3 +74,16 @@ How many reviews you aim to do each day.
 
 **Streak**:
 The number of days in a row you met your daily goal.
+
+**Full day**:
+A day with the goal met, at least one punish drill and at least one bot game. It doesn't change the streak.
+
+**Out-of-book**:
+Your moves after the line ends, in a bot game; the engine scores the first eight.
+
+**Readiness**:
+One score from 0 to 100 per opening and level: your Known share of the taught moves (half), of the punishes (a quarter, when the level has some) and your out-of-book accuracy over the last five bot games (a quarter, when there are any), re-weighted over the parts present.
+_Avoid_: rating, grade
+
+**Hotspot**:
+A position where you left the book in your own games, grouped by how often.

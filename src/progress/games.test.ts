@@ -96,3 +96,30 @@ describe('the punish index', () => {
     expect(parseProgress(JSON.stringify({ version: 1, moves: {}, index: {} })).punishIndex).toEqual({})
   })
 })
+
+describe('a fuller day', () => {
+  it('counts punish reviews and bot games per day, knows a full day, and toasts it once', async () => {
+    const { recordReview, recordGame, dayExtras, isFullDay, celebrateFullDay, setGoal } = await import('./progress')
+    const now = new Date(2026, 9, 6, 12).getTime()
+    let p = setGoal(emptyProgress(), 10, now)
+    for (let i = 0; i < 9; i++) p = recordReview(p, `m${i}|a`, true, now)
+    expect(dayExtras(p, now)).toEqual({ punishes: 0, games: 0 })
+    expect(isFullDay(p, now)).toBe(false)
+    p = recordReview(p, 'x|p', true, now, 'punish') // the 10th review meets the goal; it is a punish too
+    expect(dayExtras(p, now)).toEqual({ punishes: 1, games: 0 })
+    expect(isFullDay(p, now)).toBe(false)
+    expect(celebrateFullDay(p, now)).toBeNull()
+    p = recordGame(p, now)
+    expect(dayExtras(p, now)).toEqual({ punishes: 1, games: 1 })
+    expect(isFullDay(p, now)).toBe(true)
+    const marked = celebrateFullDay(p, now)
+    expect(marked?.celebrated.fullDay).toBe('2026-10-06')
+    expect(celebrateFullDay(marked!, now)).toBeNull()
+    // Another day starts empty, and the record round-trips.
+    expect(dayExtras(marked!, now + 86_400_000)).toEqual({ punishes: 0, games: 0 })
+    expect(parseProgress(serializeProgress(marked!))).toEqual(marked)
+    // An old tally without the extras parses with none.
+    const old = JSON.stringify({ version: 1, moves: {}, index: {}, days: { '2026-10-06': { reviews: 3, goal: 20 } } })
+    expect(dayExtras(parseProgress(old), now)).toEqual({ punishes: 0, games: 0 })
+  })
+})

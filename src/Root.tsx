@@ -12,17 +12,19 @@ import { AVAILABLE, BANDS, openingById } from './openings'
 import type { BandId, OpeningId } from './openings'
 import {
   addGames,
+  celebrateFullDay,
   celebrateGoal,
   celebrateMastery,
   emptyProgress,
   forgetLichess,
+  recordGame,
   recordReview,
   setGoal,
   setLevelIndex,
   setLichess,
   streak,
 } from './progress/progress'
-import type { GameSummary, Goal, OpeningLevel, Progress } from './progress/progress'
+import type { GameSummary, Goal, OpeningLevel, Progress, ReviewKind } from './progress/progress'
 import { loadProgress, saveProgress } from './progress/storage'
 import { useRoute } from './route'
 
@@ -32,7 +34,7 @@ const Gallery = lazy(() => import('./gallery/Gallery'))
 const isAvailable = (id: string): id is OpeningId => (AVAILABLE as string[]).includes(id)
 
 interface ProgressReports {
-  onReview: (key: string, clean: boolean) => void
+  onReview: (key: string, clean: boolean, kind?: ReviewKind) => void
   /** A bot game finished and scored (gamification 04): saved under its id. */
   onGamePlayed: (game: GameSummary) => void
   onPractiseLevel: (openingId: string, bandId: BandId, keys: string[], punishKeys: string[]) => void
@@ -98,19 +100,22 @@ export function Root() {
       if (text !== null) showToast(text)
     }
     if (goalMet !== null) showToast(`Daily goal reached · ${streak(goalMet, now)}-day streak`)
-    const saved = mastered?.progress ?? goalMet ?? next
+    const afterMastery = mastered?.progress ?? goalMet ?? next
+    const fullDay = celebrateFullDay(afterMastery, now)
+    if (fullDay !== null) showToast('Full day · reviews, a punish and a game')
+    const saved = fullDay ?? afterMastery
     setStored({ progress: saved, persisted: persisted && saveProgress(saved), at: now })
   }
   const reports: ProgressReports = {
-    onReview: (key, clean) => {
+    onReview: (key, clean, kind = 'move') => {
       const now = Date.now()
-      change(recordReview(progress, key, clean, now), now)
+      change(recordReview(progress, key, clean, now, kind), now)
     },
     onPractiseLevel: (openingId, bandId, keys, punishKeys) =>
       change(setLevelIndex(progress, openingId, bandId, keys, punishKeys), Date.now()),
     onGamePlayed: (game) => {
       const now = Date.now()
-      change(addGames(progress, { [`bot-${game.playedAt}`]: game }), now)
+      change(recordGame(addGames(progress, { [`bot-${game.playedAt}`]: game }), now), now)
     },
   }
   const onGoalChange = (goal: Goal) => {

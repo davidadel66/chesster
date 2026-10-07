@@ -4,7 +4,7 @@ import { StreakChip } from '../components/StreakChip'
 import stats from '../data/openings.stats.json'
 import { BANDS, DEFAULT_BAND } from '../openings'
 import type { BandId, OpeningConfig, Side } from '../openings'
-import { knownPercent } from '../progress/progress'
+import { readiness } from '../progress/readiness'
 import type { Progress } from '../progress/progress'
 import { openingsHash } from '../route'
 import { GalleryStats } from './GalleryStats'
@@ -165,7 +165,7 @@ function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryS
             stats={bandStats}
             index={index}
             count={count}
-            known={knownPercent(progress, config.id, band)}
+            known={readiness(progress, config.id, band)}
           />
         </div>
       ) : (

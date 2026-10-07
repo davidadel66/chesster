@@ -1901,7 +1901,7 @@ button:disabled {
 .progress-level {
   display: grid;
   grid-template-areas: 'band bar stats';
-  grid-template-columns: 92px minmax(0, 1fr) 196px;
+  grid-template-columns: 92px minmax(0, 1fr) 260px;
   align-items: center;
   gap: 14px;
   font-size: 13px;
@@ -1934,8 +1934,10 @@ button:disabled {
 .progress-level-stats {
   grid-area: stats;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 2px 12px;
+  max-width: 340px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -1969,6 +1971,62 @@ button:disabled {
 .progress-reset {
   padding-top: 24px;
   border-top: 1px solid var(--border);
+}
+
+/* Today's extras (gamification 05): a punish drill and a game beside the reviews; a full day. */
+.progress-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.progress-extras li[data-done='true'] {
+  color: var(--text);
+}
+
+.progress-extra-mark {
+  margin-right: 6px;
+}
+
+.progress-extra-full[data-done='true'] {
+  color: var(--success);
+  font-weight: 600;
+}
+
+.progress-level-bars {
+  grid-area: bar;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.progress-level-bar--sub {
+  height: 4px;
+}
+
+.progress-level-punish {
+  display: block;
+  height: 100%;
+  background: var(--danger);
+  opacity: 0.7;
+}
+
+.progress-level-games {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+  opacity: 0.7;
+}
+
+.progress-ready {
+  color: var(--text);
+  font-weight: 600;
 }
 
 /* Your games (gamification 02): the Lichess import and one report per opening. */

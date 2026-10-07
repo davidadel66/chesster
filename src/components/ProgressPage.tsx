@@ -9,16 +9,20 @@ import { BANDS, OPENINGS } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import {
   GOALS,
+  dayExtras,
   dueTotal,
   hasPractised,
+  isFullDay,
   isStarted,
   mastery,
   newestImportedAt,
+  punishMastery,
   stateCounts,
   streak,
   todayTally,
 } from '../progress/progress'
 import type { GameSummary, Goal, Progress } from '../progress/progress'
+import { readiness, readinessParts } from '../progress/readiness'
 import { moveLabel } from '../tree/format'
 import { learnHash } from '../route'
 
@@ -179,8 +183,16 @@ interface TodayProps {
 function Today({ progress, now, onGoalChange }: TodayProps) {
   const { reviews, goal, met } = todayTally(progress, now)
   const streakDays = streak(progress, now)
+  const extras = dayExtras(progress, now)
+  const full = isFullDay(progress, now)
   return (
-    <section className="progress-today progress-card" data-testid="progress-today" data-met={met} aria-label="Today">
+    <section
+      className="progress-today progress-card"
+      data-testid="progress-today"
+      data-met={met}
+      data-full={full}
+      aria-label="Today"
+    >
       <div className="progress-today-head">
         <p className="progress-tally" data-testid="progress-tally">
           <span className="progress-tally-count">
@@ -195,6 +207,23 @@ function Today({ progress, now, onGoalChange }: TodayProps) {
       <div className="progress-goal-bar" aria-hidden="true">
         <span style={{ width: `${Math.min(100, (100 * reviews) / goal)}%` }} />
       </div>
+      <ul className="progress-extras" aria-label="Today’s extras">
+        <li data-testid="today-punish" data-done={extras.punishes >= 1}>
+          <span className="progress-extra-mark" aria-hidden="true">
+            {extras.punishes >= 1 ? '✓' : '○'}
+          </span>
+          {extras.punishes >= 1 ? `${extras.punishes} punish ${extras.punishes === 1 ? 'drill' : 'drills'}` : 'A punish drill'}
+        </li>
+        <li data-testid="today-game" data-done={extras.games >= 1}>
+          <span className="progress-extra-mark" aria-hidden="true">
+            {extras.games >= 1 ? '✓' : '○'}
+          </span>
+          {extras.games >= 1 ? `${extras.games} ${extras.games === 1 ? 'game' : 'games'} played` : 'A bot game'}
+        </li>
+        <li data-testid="today-full" data-done={full} className="progress-extra-full">
+          {full ? 'Full day' : 'Goal, a punish and a game make a full day'}
+        </li>
+      </ul>
       <div className="progress-goal">
         <span id="progress-goal-label">Daily goal</span>
         <div className="button-group" role="group" aria-labelledby="progress-goal-label">
@@ -256,6 +285,9 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
           const started = isStarted(progress, opening.id, band.id)
           const { known, total } = mastery(progress, opening.id, band.id)
           const { learning } = stateCounts(progress, opening.id, band.id)
+          const punish = punishMastery(progress, opening.id, band.id)
+          const parts = readinessParts(progress, opening.id, band.id)
+          const ready = readiness(progress, opening.id, band.id)
           const share = (n: number) => (total === 0 ? 0 : (100 * n) / total)
           return (
             <li
@@ -269,15 +301,38 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
               <span className="progress-level-band" data-testid="progress-band">
                 {band.label}
               </span>
-              <span className="progress-level-bar" aria-hidden="true">
-                <span className="progress-level-known" style={{ width: `${share(known)}%` }} />
-                <span className="progress-level-learning" style={{ width: `${share(learning)}%` }} />
+              <span className="progress-level-bars">
+                <span className="progress-level-bar" aria-hidden="true" title="Known moves">
+                  <span className="progress-level-known" style={{ width: `${share(known)}%` }} />
+                  <span className="progress-level-learning" style={{ width: `${share(learning)}%` }} />
+                </span>
+                {parts?.punish != null && (
+                  <span className="progress-level-bar progress-level-bar--sub" aria-hidden="true" title="Punishes Known">
+                    <span className="progress-level-punish" style={{ width: `${100 * parts.punish}%` }} />
+                  </span>
+                )}
+                {parts?.games != null && (
+                  <span className="progress-level-bar progress-level-bar--sub" aria-hidden="true" title="Out-of-book accuracy">
+                    <span className="progress-level-games" style={{ width: `${100 * parts.games}%` }} />
+                  </span>
+                )}
               </span>
               <span className="progress-level-stats">
+                {ready !== null && (
+                  <span className="progress-ready" data-testid="progress-ready">
+                    Ready {ready}
+                  </span>
+                )}
                 <span className="progress-known" data-testid="progress-known">
                   {started ? `Known ${known} of ${total}` : 'Not started'}
                 </span>
                 {started && <span data-testid="progress-learning">Learning {learning}</span>}
+                {started && punish.total > 0 && (
+                  <span data-testid="progress-punish">
+                    Punish {punish.known} of {punish.total}
+                  </span>
+                )}
+                {parts?.games != null && <span data-testid="progress-games-accuracy">Games {Math.round(100 * parts.games)}%</span>}
               </span>
             </li>
           )
