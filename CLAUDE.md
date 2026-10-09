@@ -15,6 +15,7 @@ npm run e2e          # Playwright, Chromium, dev server on :5199
 npm run build-tree   # regenerate src/data/<id>.tree.json from the Lichess explorer (needs LICHESS_API_KEY) + Stockfish veto of bad learner moves; then run build-evals and notes-todo
 npm run build-evals  # Stockfish 19 evals (depth 20, 4 workers) → src/data/<id>.evals.json; only evaluates missing positions
 npm run notes-todo   # JSONL (with openingId) of showable moves missing a note in src/data/<id>.notes.json, then `# <id>: n/m notes missing` per opening (`-- --all`: Markdown review tables)
+npm run audit-moves  # Stockfish's best move vs the taught move at every position → .scratch/audit/taught-moves.md (shares the build-tree caches)
 npm run build-stats  # gallery stats (reach, W/D/L, shape, punish rate, branches) → src/data/openings.stats.json; needs LICHESS_API_KEY (explorer calls are cached)
 ```
 
