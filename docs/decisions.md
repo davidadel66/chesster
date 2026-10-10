@@ -2,6 +2,10 @@
 
 Cross-feature decisions, newest first: date, what, why — a few lines each. Feature-scoped decisions belong in that feature's `docs/*/<feature>.decisions.md`.
 
+## 2026-10-09 — Accounts on Supabase; the API as Vercel functions; games synced by the server
+What: Supabase Auth (Google, email link) and Postgres with row-level security hold the account, its progress record (one jsonb, merged on sign-in, written debounced) and its games; Lichess is connected by its own OAuth PKCE flow (verified; the token is discarded), Chess.com by username. Vercel serves the static app and `api/` functions (connect, sync, cron); the hourly sync is Supabase `pg_cron` calling `/api/cron/sync` (Vercel's Hobby crons are daily, kept as a backstop), plus a refresh when the Games page opens after ten minutes. `#/games` holds the report; `#/progress` the openings; the manual import is gone.
+Why: progress in one browser was the single biggest loss risk, and "import games" was a chore nobody repeats. Supabase gives auth and a database with no server of ours to run; functions keep the engine-free parts of the harness on the same stack later. Lichess can't be a Supabase sign-in (OAuth 2, not OIDC), so it is a connection.
+
 ## 2026-10-06 — Mistakes live in the tree; punishes are your moves; their notes are optional extras
 What: `build-tree` keeps per branching position up to three opponent moves (share ≥ 2%, ≥ 300 games, not a reply) that Stockfish punishes by ≥ 1.0, with the engine's best move as the punish (`TreeNode.mistakes`, optional in the type so older data loads). A punish's key is `moveKey(after the mistake, punish)`: it enters `recordReview`, the due counts and a separate punish index unchanged. `showableMoves` stays the tree's own moves (notes required); `mistakeMoves` are optional extras that `notes-todo` lists apart and the notes test tolerates.
 Why: punishing a mistake is understanding, not recall, and reusing the move key means no second progress system. Requiring notes for every mistake would have blocked the data (221 mistakes); the Italian's 61 are written by hand and the rest wait for the note writer (harness 05).

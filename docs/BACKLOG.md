@@ -5,13 +5,13 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 ## Next session
 - Last session: wrote the gamification and harness specs, then shipped gamification 01–07 (one commit each; 06 = Chess.com import beside Lichess; 07 = the game review popup and the two-column progress page; 08 = Your games as a report with filters, two charts, the top opening and the game list): the slip card in Practice; Lichess import and the Your games report on `#/progress` (hotspots link to `#/learn/<id>?node=…&band=…`); mistakes in every tree (221, build-tree + engine best moves), Punish mode and the Explore "?" row, the Italian's 61 mistake/punish notes; bot games against Stockfish lite in a worker with out-of-book scoring; Ready N in the gallery and per level, day extras and the Full day toast. 2898 unit + 114 e2e green.
 - Mid-flight: nothing (the other eleven openings' mistake/punish notes are optional extras: `npm run notes-todo` lists them as `kind: punish`)
-- Start with: David confirms the two adjustments in `.scratch/profiles/spec.md`, then run the profiles tickets 01–04 (01 starts with the setup wizard for the Supabase project and the Google OAuth client).
+- Start with: David runs `bash scripts/setup-account.sh` (creates the Supabase project and the Google client, applies the migrations, fills `.env.local`), then `vercel link` + env + `vercel --prod`, `supabase/cron.sql`, `npm run smoke-account`; then tries sign-in, Connect Lichess and a sync for real. Code-wise next: the simple engine verdict (ticket 09 candidate) or harness 01 on the Vercel stack.
 
 ## In progress
 (none)
 
 ## Next
-- Profiles (`.scratch/profiles/spec.md`, tickets 01–04, needs-triage): Supabase accounts (Google, email link) with the progress record synced and merged; Lichess connected by OAuth and Chess.com by username; hourly server sync + refresh on open; `#/games` for the report, `#/progress` for the openings only; Vercel deploy. Two adjustments for David to confirm: Lichess is a connection not a sign-in; hourly cron via pg_cron (Vercel Hobby crons are daily)
+- Profiles: the human steps (`bash scripts/setup-account.sh`: Supabase project, Google OAuth client, keys; then `vercel link`, env, `vercel --prod`, `supabase/cron.sql`, `npm run smoke-account`), then a hand check of sign-in, a Lichess connection and a sync against the real project
 - The simple engine verdict (ticket 09 candidate, parked by David on 2026-10-09 pending the profiles work): store the engine's best move per taught position, "Engine prefers" in Explore at ≥ 0.3, Practice accepts it, builder veto 0.5 / candidates 1%
 - The coaching harness (`.scratch/harness/spec.md`, tickets 01–06): a `server/` coach (Socratic hint, game debrief, weekly plan, note writer) with OpenRouter + Anthropic adapters, Langfuse tracing, golden sets, a model matrix and gates, online outcomes
 - Band switch keeps your place: preserve the selected line + expanded branches across levels (fall back to the nearest existing ancestor) instead of resetting
@@ -28,6 +28,8 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 
 ## Recently done
 <!-- newest first, max 10; older entries are deleted — git history is the archive -->
+- 2026-10-09 — profiles 01–04: Supabase accounts and the merged synced record, connected sites (Lichess OAuth, Chess.com username), server sync + cron, `#/games`, `#/progress` trimmed, Vercel config and smoke (`.scratch/profiles/spec.md`)
+- 2026-10-09 — audit-moves: the engine's best move against every taught move (`.scratch/audit/taught-moves.md`)
 - 2026-10-07 — gamification 01–08: slips teach, Your games (Lichess and Chess.com import, the report with filters, charts, top opening and game list, the game review popup, the two-column progress page), deviation drills (mistakes in the trees, Punish mode, the Explore "?" row), bot games (Stockfish lite worker, out-of-book scoring), readiness and full days (`.scratch/gamification/spec.md`)
 - 2026-10-06 — specs: gamification (`.scratch/gamification/`) and the coaching harness (`.scratch/harness/`: providers, tracing, evals, gates)
 - 2026-10-05 — progress: your moves remembered in the browser (New / Learning / Known, spaced review), due-first Practice with a New allowance, daily goal and streak, mastery in the gallery and on `#/progress`, two toasts (`.scratch/progress/spec.md`)
@@ -36,5 +38,3 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 - 2026-10-04 — design-v2: light redesign from the Claude Design export (study, focused Practice, three.js gallery, landing) (`docs/done/design-v2.spec.md`)
 - 2026-10-04 — openings-gallery: `#/openings` full-screen gallery (tilted board plays the opening, flattens into a branching tree; stats; ←/→/scroll) (`docs/done/openings-gallery.spec.md`)
 - 2026-10-04 — multi-opening: Ruy Lopez, Scotch, London, Queen's Gambit live with trees, evals, notes and stats; lazy per-opening data, `#/learn/<id>` (`docs/done/multi-opening.spec.md`)
-- 2026-10-03 — side-moves: moves panel beside a 700px board, opening info in the panel, why-note below the board (`docs/done/side-moves.spec.md`)
-- 2026-10-03 — app-shell: Chess Tree landing page with live demo, always-dark theme, two-column layout (644px board), material indicators (`docs/done/app-shell.spec.md`)

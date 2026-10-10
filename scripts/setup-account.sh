@@ -49,6 +49,19 @@ echo " • Site URL: your production URL (https://<app>.vercel.app), and add htt
 read -r -p "Press Enter once Google and the URLs are set… " _
 echo
 
-bold "4. Try it"
+bold "4. Try it locally"
 echo "npm run dev → #/profile → Continue with Google. The chip in the header shows your initial when it worked."
-echo "Done. For Vercel (ticket 04): add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY as environment variables, and the secrets as server-only ones."
+echo "The API functions run under 'vercel dev' (not 'npm run dev'): connecting a site and the sync need them."
+echo
+
+bold "5. Vercel"
+if have CRON_SECRET; then echo "Already set: CRON_SECRET"; else setenv CRON_SECRET "$(openssl rand -hex 24)"; echo "Generated CRON_SECRET"; fi
+echo "Link the project once (vercel link), then push the environment:"
+echo "   vercel env add VITE_SUPABASE_URL production      ← $(getenv VITE_SUPABASE_URL)"
+echo "   vercel env add VITE_SUPABASE_ANON_KEY production ← the anon key"
+echo "   vercel env add SUPABASE_SERVICE_ROLE_KEY production (sensitive)"
+echo "   vercel env add CRON_SECRET production (sensitive)  ← $(getenv CRON_SECRET)"
+echo "Deploy with 'vercel --prod'. Then:"
+echo " • add the production URL to Supabase's Redirect URLs (step 3), and as Site URL;"
+echo " • run supabase/cron.sql in the SQL editor with the production URL and CRON_SECRET filled in (the hourly sync);"
+echo " • npm run smoke-account -- https://<app>.vercel.app"

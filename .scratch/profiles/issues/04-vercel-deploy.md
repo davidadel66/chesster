@@ -6,8 +6,8 @@
 
 **Status:** ready-for-agent
 
-- [ ] `vercel.json`, `tsconfig.api.json` in `npm run build`, the engine files served from `public/engine/` (bot games) on Vercel.
-- [ ] Environment in Vercel (the wizard), `CRON_SECRET`, the cron.
-- [ ] `npm run smoke-account` against the deployed URL.
-- [ ] `CLAUDE.md` (stack, commands, gotchas: secrets, functions never import React), `docs/decisions.md` (accounts on Supabase; Vercel), backlog.
-- [ ] **Gates:** as 01, plus the smoke run.
+- [x] `vercel.json` (Vite, daily backstop cron), `.vercelignore`; `api/` typechecked by `tsconfig.tools.json` inside `npm run build`; the engine files land in `public/engine/` through the prebuild hook, so Vercel serves them.
+- [x] Environment in Vercel and `CRON_SECRET` (the wizard's step 5), the `pg_cron` schedule (`supabase/cron.sql`).
+- [x] `npm run smoke-account -- <url>`: the app, the engine files, the functions' 401s without credentials.
+- [x] `CLAUDE.md`, `docs/decisions.md`, backlog.
+- [x] **Gates:** unit, lint, build, e2e; the smoke run is David's after the first deploy (needs the real project).
