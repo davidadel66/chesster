@@ -1782,6 +1782,84 @@ button:disabled {
   color: var(--danger);
 }
 
+/* The Games page (profiles 03): the prompt, the connection status row. */
+.progress-dashboard--one {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 760px;
+}
+
+.games-prompt .progress-empty-title {
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 24px;
+  font-weight: 400;
+  line-height: 1.2;
+}
+
+.games-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  margin-bottom: 14px;
+  padding: 12px 16px;
+}
+
+.games-status-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+.games-status-list li {
+  display: inline-flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.games-status-list li[data-error='true'] .games-status-when {
+  color: var(--danger);
+}
+
+.games-status-name {
+  font-weight: 600;
+}
+
+.games-status-user,
+.games-status-when,
+.games-status-empty {
+  color: var(--muted);
+}
+
+.simple-page-body .games-status-empty {
+  margin: 0;
+  font-size: 13px;
+}
+
+.games-status-empty a {
+  color: var(--accent);
+}
+
+.games-status-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.games-status-notice {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.simple-page-body .games-empty {
+  color: var(--muted);
+}
+
 /* Connected sites (profiles 02). */
 .profile-connections {
   margin-top: 20px;

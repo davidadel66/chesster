@@ -36,10 +36,10 @@ export function lichessErrorText(kind: LichessErrorKind, username: string): stri
   return kind === 'not-found' ? `No Lichess player called ${username}` : 'Lichess didn’t answer, try again in a minute'
 }
 
-/** The export URL: the last 100 rated blitz, rapid and classical games with their moves; `since` (ms) on a re-import. */
-export function gamesUrl(username: string, since: number | null): string {
+/** The export URL: the last `max` rated blitz, rapid and classical games with their moves; `since` (ms) on a re-import. */
+export function gamesUrl(username: string, since: number | null, max = 100): string {
   const params = new URLSearchParams({
-    max: '100',
+    max: String(max),
     rated: 'true',
     perfType: 'blitz,rapid,classical',
     moves: 'true',
@@ -106,10 +106,11 @@ export async function fetchGames(
   username: string,
   since: number | null,
   fetchImpl: typeof fetch = fetch,
+  max = 100,
 ): Promise<PlayedGame[]> {
   let response: Response
   try {
-    response = await fetchImpl(gamesUrl(username, since), { headers: { Accept: 'application/x-ndjson' } })
+    response = await fetchImpl(gamesUrl(username, since, max), { headers: { Accept: 'application/x-ndjson' } })
   } catch {
     throw new LichessError('unavailable')
   }

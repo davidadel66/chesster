@@ -24,6 +24,9 @@ export function Landing() {
           <a href="#/openings" className="landing-nav-link" data-testid="nav-openings">
             Openings
           </a>
+          <a href="#/games" className="landing-nav-link" data-testid="nav-games">
+            Games
+          </a>
           <a href="#/profile" className="landing-nav-link" data-testid="nav-profile">
             Profile
           </a>

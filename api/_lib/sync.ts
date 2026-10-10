@@ -1,0 +1,98 @@
+import { fetchChesscomGames } from '../../src/games/chesscom'
+import { matchAll } from '../../src/games/import'
+import { fetchGames } from '../../src/games/lichess'
+import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, isStale, lichessPlan, USER_SYNC_THROTTLE_MS } from '../../src/games/sync'
+import type { ChesscomCursor, LichessCursor } from '../../src/games/sync'
+import type { OpeningId } from '../../src/openings'
+import type { OpeningTree } from '../../src/tree/types'
+import { connectionsOf } from './connect'
+import type { Connection } from './connect'
+import type { Deps } from './deps'
+import { HttpError } from './http'
+
+/**
+ * Syncing an account's connected sites (profiles spec, ticket 03): per connection, fetch what is new, match
+ * it with the shared matcher against the trees, insert the summaries, move the cursor; errors land on the
+ * connection and never stop the others. The user-triggered sync is throttled to once a minute.
+ */
+export interface SyncResult {
+  connections: Connection[]
+  added: number
+  skipped: boolean // throttled: nothing was fetched
+}
+
+export async function syncUser(deps: Deps, userId: string, loadTree: (id: OpeningId) => Promise<OpeningTree>, force = false): Promise<SyncResult> {
+  const connections = await connectionsOf(deps, userId)
+  const now = deps.now()
+  const newest = connections.reduce((m, c) => Math.max(m, c.last_synced_at ? Date.parse(c.last_synced_at) : 0), 0)
+  if (!force && newest > 0 && now - newest < USER_SYNC_THROTTLE_MS) return { connections, added: 0, skipped: true }
+
+  let added = 0
+  const out: Connection[] = []
+  for (const c of connections) {
+    out.push(await syncConnection(deps, c, loadTree, (n) => (added += n)))
+  }
+  return { connections: out, added, skipped: false }
+}
+
+async function knownIds(deps: Deps, userId: string, platform: 'lichess' | 'chesscom'): Promise<Set<string>> {
+  const { data } = await deps.supabase.from('games').select('id').eq('user_id', userId).eq('platform', platform)
+  return new Set(((data ?? []) as { id: string }[]).map((g) => g.id))
+}
+
+export async function syncConnection(
+  deps: Deps,
+  c: Connection,
+  loadTree: (id: OpeningId) => Promise<OpeningTree>,
+  count: (n: number) => void,
+): Promise<Connection> {
+  const now = deps.now()
+  try {
+    let cursor: LichessCursor | ChesscomCursor
+    let rows: ReturnType<typeof gameRows>
+    if (c.platform === 'lichess') {
+      const plan = lichessPlan(c.cursor as LichessCursor, now)
+      const played = await fetchGames(c.username, plan.since, deps.fetch, plan.max)
+      const known = await knownIds(deps, c.user_id, 'lichess')
+      const fresh = played.filter((g) => !known.has(g.id))
+      const { games } = await matchAll(fresh, loadTree, 'lichess')
+      rows = gameRows(c.user_id, 'lichess', games)
+      cursor = advanceLichess(c.cursor as LichessCursor, played, now)
+    } else {
+      const plan = chesscomPlan(c.cursor as ChesscomCursor, now)
+      const known = await knownIds(deps, c.user_id, 'chesscom')
+      const played = await fetchChesscomGames(c.username, known, deps.fetch, plan)
+      const { games } = await matchAll(played, loadTree, 'chesscom')
+      rows = gameRows(c.user_id, 'chesscom', games)
+      cursor = advanceChesscom(now)
+    }
+    if (rows.length > 0) {
+      const { error } = await deps.supabase.from('games').upsert(rows, { onConflict: 'user_id,id', ignoreDuplicates: true })
+      if (error) throw new HttpError(500, `could not save the games: ${error.message}`)
+    }
+    count(rows.length)
+    const next: Connection = { ...c, cursor: cursor as Record<string, unknown>, last_synced_at: new Date(now).toISOString(), last_error: null }
+    await deps.supabase.from('connections').upsert(next, { onConflict: 'user_id,platform' })
+    return next
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'sync failed'
+    const next: Connection = { ...c, last_synced_at: new Date(now).toISOString(), last_error: message }
+    await deps.supabase.from('connections').upsert(next, { onConflict: 'user_id,platform' })
+    return next
+  }
+}
+
+/** The cron: every stale connection, by user, in one pass (at most `limit` connections). */
+export async function syncStale(deps: Deps, loadTree: (id: OpeningId) => Promise<OpeningTree>, limit = 50): Promise<{ users: number; added: number }> {
+  const { data, error } = await deps.supabase.from('connections').select('*')
+  if (error) throw new HttpError(500, error.message)
+  const now = deps.now()
+  const stale = ((data ?? []) as Connection[]).filter((c) => isStale(c.last_synced_at, now)).slice(0, limit)
+  const users = [...new Set(stale.map((c) => c.user_id))]
+  let added = 0
+  for (const userId of users) {
+    const r = await syncUser(deps, userId, loadTree, true)
+    added += r.added
+  }
+  return { users: users.length, added }
+}

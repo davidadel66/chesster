@@ -113,18 +113,21 @@ export async function fetchChesscomGames(
   username: string,
   known: ReadonlySet<string>,
   fetchImpl: typeof fetch = fetch,
+  opts: { maxGames?: number; maxMonths?: number; includeMonth?: (archiveUrl: string) => boolean } = {},
 ): Promise<PlayedGame[]> {
+  const maxGames = opts.maxGames ?? MAX_GAMES
+  const maxMonths = opts.maxMonths ?? MAX_MONTHS
   const archives = (await getJson(archivesUrl(username), fetchImpl)) as { archives?: unknown }
   const months = Array.isArray(archives.archives) ? archives.archives.filter((u): u is string => typeof u === 'string') : []
   const out: PlayedGame[] = []
-  for (const month of months.slice().reverse().slice(0, MAX_MONTHS)) {
+  for (const month of months.slice().reverse().filter(opts.includeMonth ?? (() => true)).slice(0, maxMonths)) {
     const body = (await getJson(month, fetchImpl)) as { games?: unknown }
     const rows = Array.isArray(body.games) ? (body.games as ChesscomGameJson[]) : []
     for (const row of rows.slice().reverse()) {
       const game = toPlayedGame(row, username)
       if (game === null || known.has(game.id)) continue
       out.push(game)
-      if (out.length >= MAX_GAMES) return out
+      if (out.length >= maxGames) return out
     }
   }
   return out

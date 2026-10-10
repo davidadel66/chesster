@@ -116,6 +116,9 @@ function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryS
               </button>
             ))}
           </div>
+          <a href="#/games" className="nav-link" data-testid="nav-games">
+            Games
+          </a>
           <a href="#/progress" className="nav-link" data-testid="nav-progress">
             Progress
           </a>

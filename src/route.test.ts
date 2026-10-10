@@ -71,6 +71,12 @@ describe('parseRoute', () => {
     });
   });
 
+  describe("'games' → the games page", () => {
+    it.each(['#/games', '#games', '/games'])('parseRoute(%j)', (hash) => {
+      expect(parseRoute(hash)).toStrictEqual({ name: 'games' });
+    });
+  });
+
   describe("'profile' → the profile page", () => {
     it.each(['#/profile', '#profile', '/profile', '#/Profile'])('parseRoute(%j)', (hash) => {
       expect(parseRoute(hash)).toStrictEqual({ name: 'profile' });

@@ -252,6 +252,9 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
           <a href="#/progress" className="nav-link" data-testid="nav-progress">
             Progress
           </a>
+          <a href="#/games" className="nav-link" data-testid="nav-games">
+            Games
+          </a>
         </nav>
         <div className="header-centre">
           <h1>{config.name}</h1>

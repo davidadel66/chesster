@@ -1,14 +1,5 @@
 import { useRef, useState } from 'react'
-import type { FormEvent } from 'react'
-import { loadOpening } from '../data/registry'
-import { ChesscomError, chesscomErrorText } from '../games/chesscom'
-import { importFrom } from '../games/import'
-import { LichessError, lichessErrorText } from '../games/lichess'
-import type { GameEntry } from '../games/dashboard'
-import type { ReviewFocus } from '../games/review'
 import { AccountChip } from './AccountChip'
-import { GameReview } from './GameReview'
-import { GamesDashboard } from './GamesDashboard'
 import { BANDS, OPENINGS } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import {
@@ -19,13 +10,12 @@ import {
   isFullDay,
   isStarted,
   mastery,
-  newestImportedAt,
   punishMastery,
   stateCounts,
   streak,
   todayTally,
 } from '../progress/progress'
-import type { GameSummary, Goal, ImportSource, Progress } from '../progress/progress'
+import type { Goal, Progress } from '../progress/progress'
 import { readiness, readinessParts } from '../progress/readiness'
 
 interface ProgressPageProps {
@@ -36,10 +26,6 @@ interface ProgressPageProps {
   onGoalChange: (goal: Goal) => void
   /** Reset progress, once confirmed: the record is cleared and saved. */
   onReset: () => void
-  /** Games imported from an account for `username`, matched against your openings (gamification 02, 06). */
-  onGamesImported: (source: ImportSource, username: string, games: Record<string, GameSummary>) => void
-  /** "Forget my … games": that account and every game imported from it go. */
-  onForgetAccount: (source: ImportSource) => void
 }
 
 const SIDES: { side: Side; label: string }[] = [
@@ -52,14 +38,7 @@ const SIDES: { side: Side; label: string }[] = [
  * then each opening you've practised, grouped by side, with its mastery per level, due count and a Practise
  * link; Reset progress at the end. Until you've practised anything, only the empty state.
  */
-export function ProgressPage({
-  progress,
-  persisted,
-  onGoalChange,
-  onReset,
-  onGamesImported,
-  onForgetAccount,
-}: ProgressPageProps) {
+export function ProgressPage({ progress, persisted, onGoalChange, onReset }: ProgressPageProps) {
   const [now] = useState(Date.now) // fixed per visit: the page remounts on every route change
   const confirmRef = useRef<HTMLDialogElement>(null)
   const groups = SIDES.map(({ side, label }) => ({
@@ -77,6 +56,9 @@ export function ProgressPage({
         <a href="#/openings" className="nav-link" data-testid="nav-openings">
           Openings
         </a>
+        <a href="#/games" className="nav-link" data-testid="nav-games">
+          Games
+        </a>
         <span className="header-end">
           <AccountChip />
         </span>
@@ -89,7 +71,7 @@ export function ProgressPage({
             you close this tab.
           </p>
         )}
-        <div className="progress-dashboard">
+        <div className="progress-dashboard progress-dashboard--one">
           <div className="progress-col">
             {!hasPractised(progress) ? (
               <div className="progress-empty" data-testid="progress-empty">
@@ -171,9 +153,6 @@ export function ProgressPage({
                 </dialog>
               </>
             )}
-          </div>
-          <div className="progress-col">
-            <YourGames progress={progress} onGamesImported={onGamesImported} onForgetAccount={onForgetAccount} />
           </div>
         </div>
       </main>
@@ -347,152 +326,5 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
         })}
       </ul>
     </li>
-  )
-}
-
-interface YourGamesProps {
-  progress: Progress
-  onGamesImported: (source: ImportSource, username: string, games: Record<string, GameSummary>) => void
-  onForgetAccount: (source: ImportSource) => void
-}
-
-type ImportStatus =
-  | { kind: 'idle' }
-  | { kind: 'loading' }
-  | { kind: 'done'; fetched: number; matched: number }
-  | { kind: 'error'; text: string }
-
-const SOURCES: { source: ImportSource; label: string }[] = [
-  { source: 'lichess', label: 'Lichess' },
-  { source: 'chesscom', label: 'Chess.com' },
-]
-const sourceLabel = (source: ImportSource) => SOURCES.find((s) => s.source === source)?.label ?? source
-
-/**
- * Your games (gamification spec "Your games", ticket 06): a Lichess / Chess.com switch and a username,
- * Import games and Forget my games per account, then one report per opening with games: results,
- * book-adherence, depth, your hotspots (with a link into the study app on that line) and the moves your
- * games needed that you haven't practised.
- */
-function YourGames({ progress, onGamesImported, onForgetAccount }: YourGamesProps) {
-  const [review, setReview] = useState<{ opening: OpeningConfig; focus: ReviewFocus; games: GameEntry[] } | null>(null)
-  const [source, setSource] = useState<ImportSource>(() => (progress.lichess === null && progress.chesscom !== null ? 'chesscom' : 'lichess'))
-  const [names, setNames] = useState<Record<ImportSource, string>>({
-    lichess: progress.lichess?.username ?? '',
-    chesscom: progress.chesscom?.username ?? '',
-  })
-  const [status, setStatus] = useState<ImportStatus>({ kind: 'idle' })
-  const username = names[source]
-  const name = username.trim()
-  const account = progress[source]
-  const hasGames = Object.keys(progress.games).length > 0
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault()
-    if (name === '' || status.kind === 'loading') return
-    setStatus({ kind: 'loading' })
-    // Lichess: the same account imports only what's newer than its newest game; a new account imports afresh.
-    // Chess.com: the newest months, skipping the games already stored.
-    const sameAccount = account?.username.toLowerCase() === name.toLowerCase()
-    const known = new Set(Object.keys(progress.games))
-    try {
-      const result = await importFrom(
-        source,
-        name,
-        { lichessSince: sameAccount ? newestImportedAt(progress) : null, knownIds: known },
-        (id) => loadOpening(id).then((d) => d.tree),
-      )
-      onGamesImported(source, name, result.games)
-      setStatus({ kind: 'done', fetched: result.fetched, matched: result.matched })
-    } catch (err) {
-      let text = `${sourceLabel(source)} didn’t answer, try again in a minute`
-      if (err instanceof LichessError) text = lichessErrorText(err.kind, name)
-      else if (err instanceof ChesscomError) text = chesscomErrorText(err.kind, name)
-      setStatus({ kind: 'error', text })
-    }
-  }
-
-  let statusText = ''
-  if (status.kind === 'loading') statusText = 'Importing…'
-  else if (status.kind === 'error') statusText = status.text
-  else if (status.kind === 'done') {
-    statusText =
-      status.fetched === 0
-        ? 'No new games since your last import'
-        : `Imported ${status.fetched} ${status.fetched === 1 ? 'game' : 'games'}, ${status.matched} in your openings`
-  }
-
-  return (
-    <section className="progress-games" data-testid="progress-games" aria-labelledby="progress-games-title">
-      <h2 id="progress-games-title" className="progress-group-title">
-        Your games
-      </h2>
-      <p className="progress-games-intro">
-        Give the app your Lichess or Chess.com username and it reads your recent rated games to show where you leave
-        book, what your opponents play, and how you score from each opening. Nothing leaves your browser.
-      </p>
-      <div className="button-group progress-games-source" role="group" aria-label="Where your games are">
-        {SOURCES.map((s) => (
-          <button
-            key={s.source}
-            type="button"
-            data-testid={`games-source-${s.source}`}
-            aria-pressed={s.source === source}
-            onClick={() => {
-              if (s.source !== source) {
-                setSource(s.source)
-                setStatus({ kind: 'idle' })
-              }
-            }}
-          >
-            {s.label}
-          </button>
-        ))}
-      </div>
-      <form className="progress-games-form" onSubmit={submit}>
-        <label className="visually-hidden" htmlFor="lichess-username">
-          {sourceLabel(source)} username
-        </label>
-        <input
-          id="lichess-username"
-          data-testid="lichess-username"
-          type="text"
-          autoComplete="off"
-          spellCheck={false}
-          placeholder={`${sourceLabel(source)} username`}
-          value={username}
-          onChange={(e) => setNames((n) => ({ ...n, [source]: e.target.value }))}
-        />
-        <button type="submit" className="btn-primary" data-testid="lichess-import" disabled={name === '' || status.kind === 'loading'}>
-          Import games
-        </button>
-        {account !== null && (
-          <button
-            type="button"
-            className="btn-secondary"
-            data-testid="lichess-forget"
-            onClick={() => {
-              onForgetAccount(source)
-              setStatus({ kind: 'idle' })
-            }}
-          >
-            Forget my {sourceLabel(source)} games
-          </button>
-        )}
-      </form>
-      <p className="progress-games-status" role="status" data-testid="lichess-status" data-kind={status.kind}>
-        {statusText}
-      </p>
-      {hasGames && <GamesDashboard progress={progress} onReview={(opening, focus, games) => setReview({ opening, focus, games })} />}
-      {review && (
-        <GameReview
-          key={`${review.opening.id}:${review.focus.nodeId}:${review.focus.atPly}:${review.games.map((g) => g.id).join(',')}`}
-          opening={review.opening}
-          hotspot={review.focus}
-          games={review.games}
-          onClose={() => setReview(null)}
-        />
-      )}
-    </section>
   )
 }

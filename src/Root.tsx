@@ -1,11 +1,13 @@
 import { Suspense, lazy, use, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { saveBotGame } from './account/games'
 import { createRemoteSaver, loadRemote, saveRemote } from './account/remote'
 import { useSession } from './account/session'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Landing } from './components/Landing'
 import { NotFound } from './components/NotFound'
+import { GamesPage } from './components/GamesPage'
 import { ProfilePage } from './components/ProfilePage'
 import { ProgressPage } from './components/ProgressPage'
 import { Toast } from './components/Toast'
@@ -19,15 +21,13 @@ import {
   celebrateGoal,
   celebrateMastery,
   emptyProgress,
-  forgetAccount,
   recordGame,
   recordReview,
-  setAccount,
   setGoal,
   setLevelIndex,
   streak,
 } from './progress/progress'
-import type { GameSummary, Goal, ImportSource, OpeningLevel, Progress, ReviewKind } from './progress/progress'
+import type { GameSummary, Goal, OpeningLevel, Progress, ReviewKind } from './progress/progress'
 import { mergeProgress } from './progress/merge'
 import { loadProgress, saveProgress } from './progress/storage'
 import { useRoute } from './route'
@@ -154,7 +154,9 @@ export function Root() {
       change(setLevelIndex(progress, openingId, bandId, keys, punishKeys), Date.now()),
     onGamePlayed: (game) => {
       const now = Date.now()
-      change(recordGame(addGames(progress, { [`bot-${game.playedAt}`]: game }), now), now)
+      const id = `bot-${game.playedAt}`
+      change(recordGame(addGames(progress, { [id]: game }), now), now)
+      if (session.status === 'in') void saveBotGame(session.user.id, id, game)
     },
   }
   const onGoalChange = (goal: Goal) => {
@@ -162,12 +164,6 @@ export function Root() {
     change(setGoal(progress, goal, now), now)
   }
   const onReset = () => change(emptyProgress(), Date.now())
-  /** Games imported from an account: remembered with the account and when (gamification 02, 06). */
-  const onGamesImported = (source: ImportSource, username: string, games: Record<string, GameSummary>) => {
-    const now = Date.now()
-    change(addGames(setAccount(progress, source, username, now), games), now)
-  }
-  const onForgetAccount = (source: ImportSource) => change(forgetAccount(progress, source), Date.now())
   const streakNow = streak(progress, at)
 
   let page: ReactNode
@@ -181,17 +177,9 @@ export function Root() {
     )
   else if (route.name === 'landing') page = <Landing />
   else if (route.name === 'profile') page = <ProfilePage />
+  else if (route.name === 'games') page = <GamesPage progress={progress} />
   else if (route.name === 'progress')
-    page = (
-      <ProgressPage
-        progress={progress}
-        persisted={persisted}
-        onGoalChange={onGoalChange}
-        onReset={onReset}
-        onGamesImported={onGamesImported}
-        onForgetAccount={onForgetAccount}
-      />
-    )
+    page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
   else if (!isAvailable(route.openingId)) page = <NotFound />
   else
     page = (

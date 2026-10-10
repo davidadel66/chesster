@@ -27,6 +27,9 @@ export interface FakeState {
   deleted: boolean;
   progress: Record<string, { record: unknown; updated_at: string }>;
   connections: FakeConnection[];
+  /** The account's games, and the ones the next sync will add. */
+  games: { id: string; platform: string; summary: unknown }[];
+  pendingGames: { id: string; platform: string; summary: unknown }[];
   /** What the fake Lichess and Chess.com say: the Lichess username behind any token; the Chess.com players that exist. */
   lichessUser: string;
   chesscomPlayers: string[];
@@ -55,7 +58,15 @@ export function fakeSession(user: FakeUser) {
 /** Routes the fake; returns its state. `remote` seeds the account's progress record. */
 export async function installFakeSupabase(
   page: Page,
-  opts: { user?: FakeUser; remote?: unknown; connections?: FakeConnection[]; lichessUser?: string; chesscomPlayers?: string[] } = {},
+  opts: {
+    user?: FakeUser;
+    remote?: unknown;
+    connections?: FakeConnection[];
+    games?: { id: string; platform: string; summary: unknown }[];
+    pendingGames?: { id: string; platform: string; summary: unknown }[];
+    lichessUser?: string;
+    chesscomPlayers?: string[];
+  } = {},
 ): Promise<FakeState> {
   const user = opts.user ?? DEFAULT_USER;
   const state: FakeState = {
@@ -64,6 +75,8 @@ export async function installFakeSupabase(
     deleted: false,
     progress: opts.remote === undefined ? {} : { [user.id]: { record: opts.remote, updated_at: '2026-10-05T10:00:00Z' } },
     connections: opts.connections ?? [],
+    games: opts.games ?? [],
+    pendingGames: opts.pendingGames ?? [],
     lichessUser: opts.lichessUser ?? 'DavidOnLichess',
     chesscomPlayers: opts.chesscomPlayers ?? ['davidb'],
     otpSentTo: [],
@@ -111,6 +124,12 @@ export async function installFakeSupabase(
       delete state.progress[user.id];
       return route.fulfill({ status: 204, body: '' });
     }
+    if (path === '/rest/v1/games') {
+      if (req.method() === 'GET') return json(200, state.games.map((g) => ({ id: g.id, summary: g.summary })));
+      const body = req.postDataJSON() as { id: string; platform: string; summary: unknown } | { id: string; platform: string; summary: unknown }[];
+      for (const g of Array.isArray(body) ? body : [body]) if (!state.games.some((x) => x.id === g.id)) state.games.push(g);
+      return route.fulfill({ status: 201, headers: { 'content-type': 'application/json' }, body: '[]' });
+    }
     if (path === '/rest/v1/connections' && req.method() === 'GET') {
       return json(200, state.connections.map((c) => ({ ...c, user_id: user.id })));
     }
@@ -153,6 +172,17 @@ export async function presetSignedIn(page: Page, state: FakeState): Promise<void
 async function installFakeApi(page: Page, state: FakeState): Promise<void> {
   const json = (route: Parameters<Parameters<Page['route']>[1]>[0], status: number, body: unknown) =>
     route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route('**/api/sync', async (route) => {
+    const req = route.request();
+    state.requests.push(`${req.method()} /api/sync`);
+    if (!(req.headers()['authorization'] ?? '').startsWith('Bearer ')) return json(route, 401, { error: 'sign in first' });
+    const added = state.pendingGames.length;
+    state.games.push(...state.pendingGames);
+    state.pendingGames = [];
+    const at = new Date().toISOString();
+    state.connections = state.connections.map((c) => ({ ...c, last_synced_at: at, last_error: null }));
+    return json(route, 200, { connections: state.connections, added, skipped: false });
+  });
   await page.route('**/api/connect/**', async (route) => {
     const req = route.request();
     const path = new URL(req.url()).pathname;

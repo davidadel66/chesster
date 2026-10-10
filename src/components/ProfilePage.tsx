@@ -48,6 +48,9 @@ export function ProfilePage() {
         <a href="#/progress" className="nav-link" data-testid="nav-progress">
           Progress
         </a>
+        <a href="#/games" className="nav-link" data-testid="nav-games">
+          Games
+        </a>
         <span className="header-end">
           <AccountChip />
         </span>
