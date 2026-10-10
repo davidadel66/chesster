@@ -7,6 +7,7 @@ import type { Mode } from './components/ModeToggle'
 import { GamePanel } from './components/GamePanel'
 import { PracticePanel } from './components/PracticePanel'
 import type { CompletedLine, PracticeKind } from './components/PracticePanel'
+import { AccountChip } from './components/AccountChip'
 import { StreakChip } from './components/StreakChip'
 import { TreeCanvas } from './components/TreeCanvas'
 import type { CanvasFocus } from './components/TreeCanvas'
@@ -262,6 +263,7 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
         </div>
         <div className="header-end">
           <StreakChip streak={streak} />
+          <AccountChip />
           <ModeToggle mode={mode} onChange={changeMode} />
         </div>
       </header>

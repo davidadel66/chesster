@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 - [ ] **Schema:** `connections` in `0002_connections.sql`, RLS read-only for the owner.
 - [ ] **Functions:** `api/connect/lichess.ts`, `api/connect/chesscom.ts`, `api/connect/[platform].ts` (DELETE); a shared `api/_lib/` (Supabase service client, JWT check, errors).

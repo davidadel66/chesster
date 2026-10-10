@@ -9,6 +9,7 @@ export type Route =
   | { name: 'openings'; side: Side }
   | { name: 'learn'; openingId: string; node?: string; band?: BandId }
   | { name: 'progress' }
+  | { name: 'profile' }
 
 const LEARN = /^learn\/([a-z-]+)(?:\?(.*))?$/
 const BAND_IDS: string[] = BANDS.map((b) => b.id)
@@ -27,6 +28,7 @@ export function parseRoute(hash: string): Route {
   if (rest === 'openings') return { name: 'openings', side: 'white' }
   if (rest === 'openings/black') return { name: 'openings', side: 'black' }
   if (rest === 'progress') return { name: 'progress' }
+  if (rest === 'profile') return { name: 'profile' }
   if (rest === 'italian') return { name: 'learn', openingId: 'italian' }
   const learn = LEARN.exec(rest)
   if (learn) {

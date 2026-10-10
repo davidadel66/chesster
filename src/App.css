@@ -1701,6 +1701,87 @@ button:disabled {
   gap: 6px;
 }
 
+/* Accounts (profiles 01): the header chip and the profile page. */
+.account-chip--in {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--border-strong);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.progress-top .header-end {
+  margin-left: auto;
+}
+
+.simple-page-body.profile-body {
+  max-width: 560px;
+}
+
+.profile-card {
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.profile-card h2 {
+  margin: 0 0 8px;
+  font-family: var(--font-serif);
+  font-size: 26px;
+  font-weight: 400;
+}
+
+.simple-page-body .profile-card p {
+  margin: 0 0 14px;
+}
+
+.profile-email {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.profile-email input {
+  flex: 1 1 220px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.simple-page-body .profile-email-line {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.profile-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.simple-page-body .profile-notice {
+  margin-top: 14px;
+  color: var(--text);
+}
+
+.profile-notice[data-kind='error'] {
+  color: var(--danger);
+}
+
 /* The Your games report (gamification 08): filters, KPIs, charts, the top opening, lists. */
 .games-report {
   display: flex;

@@ -1,0 +1,92 @@
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { DEFAULT_USER, installFakeSupabase, presetSignedIn } from './fakes/account';
+
+// Profiles spec, ticket 01: sign in (Google by PKCE, email link), the merge on sign-in, saves after changes,
+// a second device, sign out and delete account. Supabase is the fake in e2e/fakes/account.ts.
+
+const PROGRESS_KEY = 'chess-tree:progress';
+const DAY0 = new Date(2026, 9, 6, 10, 0).getTime();
+const KNOWN = { state: 'known', clean: 3, due: '2026-10-26', last: DAY0 - 86_400_000 };
+
+const record = (moves: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+  JSON.stringify({ version: 1, moves, index: { italian: { '1400-1800': Object.keys(moves) } }, days: {}, goal: 20, ...extra });
+
+async function storeLocal(page: Page, text: string): Promise<void> {
+  await page.addInitScript(
+    ({ key, value }) => {
+      const g = globalThis as unknown as { localStorage: { getItem(k: string): string | null; setItem(k: string, v: string): void } };
+      if (g.localStorage.getItem(key) === null) g.localStorage.setItem(key, value);
+    },
+    { key: PROGRESS_KEY, value: text },
+  );
+}
+
+const chip = (page: Page) => page.getByTestId('account-chip');
+const midKnown = (page: Page) => page.locator('[data-testid="progress-level"][data-band="1400-1800"]').getByTestId('progress-known');
+
+test('signed out: the headers say Sign in; the profile offers Google and an email link; the link is requested', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  await page.goto('/#/progress');
+  await expect(chip(page)).toHaveText('Sign in');
+  await chip(page).click();
+  await expect(page.getByTestId('profile-signed-out')).toBeVisible();
+  await page.getByTestId('signin-email').fill('david@example.com');
+  await page.getByTestId('signin-email-send').click();
+  await expect(page.getByTestId('profile-notice')).toHaveText('Check david@example.com for a sign-in link.');
+  expect(fake.otpSentTo).toEqual(['david@example.com']);
+});
+
+test('sign in with Google (PKCE): back on the profile signed in; the browser record and the account record are merged and the merge is saved to the account', async ({ page }) => {
+  const remote = JSON.parse(record({ 'r|1': KNOWN }, { goal: 30 }));
+  const fake = await installFakeSupabase(page, { remote });
+  await storeLocal(page, record({ 'l|1': KNOWN }));
+  await page.goto('/#/profile');
+  await page.getByTestId('signin-google').click();
+  await expect(page.getByTestId('profile-signed-in')).toBeVisible();
+  await expect(page.getByTestId('profile-email')).toHaveText(DEFAULT_USER.email);
+  await expect(chip(page)).toHaveText('D');
+  await expect.poll(() => Object.keys((fake.progress[DEFAULT_USER.id]?.record as { moves?: Record<string, unknown> })?.moves ?? {}).sort()).toEqual(['l|1', 'r|1']);
+  const saved = fake.progress[DEFAULT_USER.id].record as { goal: number; index: Record<string, Record<string, string[]>> };
+  expect(saved.goal, 'the account goal wins').toBe(30);
+  expect(saved.index.italian['1400-1800'].sort()).toEqual(['l|1', 'r|1']);
+  // The merged record is what the app shows: both moves count at the level.
+  await page.goto('/#/progress');
+  await expect(midKnown(page)).toContainText('Known 2 of 2');
+});
+
+test('a second device: signed in with a stored session, the account record comes down and shows; a change is saved to the account within the debounce', async ({ page }) => {
+  const remote = JSON.parse(record({ 'r|1': KNOWN }, { days: { '2026-10-06': { reviews: 5, goal: 20 } } }));
+  const fake = await installFakeSupabase(page, { remote });
+  await presetSignedIn(page, fake);
+  await page.clock.install({ time: DAY0 });
+  await page.goto('/#/progress');
+  await expect(chip(page)).toHaveText('D');
+  await expect(page.getByTestId('progress-tally')).toContainText('5 of 20');
+  await page.getByTestId('goal-30').click();
+  await expect(page.getByTestId('progress-tally')).toContainText('5 of 30');
+  await page.clock.runFor(2_500);
+  await expect.poll(() => (fake.progress[DEFAULT_USER.id]?.record as { goal?: number })?.goal).toBe(30);
+});
+
+test('sign out keeps the browser copy; delete account removes the account and signs out', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: JSON.parse(record({ 'r|1': KNOWN })) });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('profile-signed-in')).toBeVisible();
+  await page.getByTestId('signout').click();
+  await expect(page.getByTestId('profile-signed-out')).toBeVisible();
+  await page.goto('/#/progress');
+  await expect(midKnown(page), 'the browser keeps its copy').toContainText('Known 1 of 1');
+
+  // Back in, then delete.
+  await page.goto('/#/profile');
+  await page.getByTestId('signin-google').click();
+  await expect(page.getByTestId('profile-signed-in')).toBeVisible();
+  await page.getByTestId('delete-account').click();
+  await page.getByTestId('delete-account-confirm').click();
+  await expect(page.getByTestId('profile-notice')).toHaveText('Your account and everything under it are gone.');
+  await expect(page.getByTestId('profile-signed-out')).toBeVisible();
+  expect(fake.deleted).toBe(true);
+  expect(fake.progress[DEFAULT_USER.id]).toBeUndefined();
+});

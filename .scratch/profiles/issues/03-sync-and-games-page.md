@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 - [ ] **Schema:** `games` in `0003_games.sql`; `pg_cron` + `pg_net` schedule (documented, applied by the wizard).
 - [ ] **Sync module** (`src/games/sync.ts`, pure parts): cursor advance per platform, dedupe against seen ids, the first-sync window (a year or 500 games); tests.

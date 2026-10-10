@@ -71,6 +71,12 @@ describe('parseRoute', () => {
     });
   });
 
+  describe("'profile' → the profile page", () => {
+    it.each(['#/profile', '#profile', '/profile', '#/Profile'])('parseRoute(%j)', (hash) => {
+      expect(parseRoute(hash)).toStrictEqual({ name: 'profile' });
+    });
+  });
+
   describe("'learn/<id>?node=<id>&band=<level>' opens on a line (a hotspot's link)", () => {
     it('parses the node and the level, and learnHash writes them', () => {
       expect(parseRoute('#/learn/italian?node=g8f6.f3g5&band=u1400')).toStrictEqual({

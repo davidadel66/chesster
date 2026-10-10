@@ -6,6 +6,7 @@ import { importFrom } from '../games/import'
 import { LichessError, lichessErrorText } from '../games/lichess'
 import type { GameEntry } from '../games/dashboard'
 import type { ReviewFocus } from '../games/review'
+import { AccountChip } from './AccountChip'
 import { GameReview } from './GameReview'
 import { GamesDashboard } from './GamesDashboard'
 import { BANDS, OPENINGS } from '../openings'
@@ -76,6 +77,9 @@ export function ProgressPage({
         <a href="#/openings" className="nav-link" data-testid="nav-openings">
           Openings
         </a>
+        <span className="header-end">
+          <AccountChip />
+        </span>
       </header>
       <main className="simple-page-body progress-body">
         <h1>Progress</h1>

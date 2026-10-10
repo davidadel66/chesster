@@ -1,9 +1,12 @@
-import { Suspense, lazy, use, useCallback, useRef, useState } from 'react'
+import { Suspense, lazy, use, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { createRemoteSaver, loadRemote, saveRemote } from './account/remote'
+import { useSession } from './account/session'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Landing } from './components/Landing'
 import { NotFound } from './components/NotFound'
+import { ProfilePage } from './components/ProfilePage'
 import { ProgressPage } from './components/ProgressPage'
 import { Toast } from './components/Toast'
 import type { ToastMessage } from './components/Toast'
@@ -25,6 +28,7 @@ import {
   streak,
 } from './progress/progress'
 import type { GameSummary, Goal, ImportSource, OpeningLevel, Progress, ReviewKind } from './progress/progress'
+import { mergeProgress } from './progress/merge'
 import { loadProgress, saveProgress } from './progress/storage'
 import { useRoute } from './route'
 
@@ -74,10 +78,39 @@ function masteredText({ openingId, bandId }: OpeningLevel): string | null {
  * so it keeps the level. Progress lives here, above every route: read once at startup, saved on every change.
  * The toasts sit beside every route, so a route change never cuts one short.
  */
+/** One debounced writer of the record to the account for the whole app. */
+const remoteSaver = createRemoteSaver()
+if (typeof window !== 'undefined') window.addEventListener('pagehide', () => remoteSaver.flush())
+
 export function Root() {
   const route = useRoute()
+  const session = useSession()
   // `at`: when progress was read or last changed; the headers' streak is as of then.
   const [{ progress, persisted, at }, setStored] = useState(() => ({ ...loadProgress(), at: Date.now() }))
+  // Signing in merges the browser's record with the account's, once per account (profiles spec).
+  const mergedFor = useRef<string | null>(null)
+  useEffect(() => {
+    if (session.status !== 'in') {
+      if (session.status === 'out') mergedFor.current = null
+      return
+    }
+    const { id } = session.user
+    if (mergedFor.current === id) return
+    mergedFor.current = id
+    let live = true
+    void loadRemote(id).then((remote) => {
+      if (!live) return
+      setStored((s) => {
+        const merged = mergeProgress(s.progress, remote?.record ?? null)
+        const persistedNow = s.persisted && saveProgress(merged)
+        void saveRemote(id, merged)
+        return { progress: merged, persisted: persistedNow, at: Date.now() }
+      })
+    })
+    return () => {
+      live = false
+    }
+  }, [session])
   // The toasts waiting to show, the first one showing; each goes once it has shown for about 4 s.
   const [toasts, setToasts] = useState<ToastMessage[]>([])
   const lastToastId = useRef(0) // ids never repeat, so each toast gets its own timer
@@ -105,6 +138,7 @@ export function Root() {
     if (fullDay !== null) showToast('Full day · reviews, a punish and a game')
     const saved = fullDay ?? afterMastery
     setStored({ progress: saved, persisted: persisted && saveProgress(saved), at: now })
+    if (session.status === 'in') remoteSaver.schedule(session.user.id, saved)
   }
   const reports: ProgressReports = {
     onReview: (key, clean, kind = 'move') => {
@@ -141,6 +175,7 @@ export function Root() {
       </ErrorBoundary>
     )
   else if (route.name === 'landing') page = <Landing />
+  else if (route.name === 'profile') page = <ProfilePage />
   else if (route.name === 'progress')
     page = (
       <ProgressPage

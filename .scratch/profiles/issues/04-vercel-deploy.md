@@ -4,7 +4,7 @@
 
 **Blocked by:** 03
 
-**Status:** needs-triage
+**Status:** ready-for-agent
 
 - [ ] `vercel.json`, `tsconfig.api.json` in `npm run build`, the engine files served from `public/engine/` (bot games) on Vercel.
 - [ ] Environment in Vercel (the wizard), `CRON_SECRET`, the cron.

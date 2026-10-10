@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BandSwitcher } from '../components/BandSwitcher'
+import { AccountChip } from '../components/AccountChip'
 import { StreakChip } from '../components/StreakChip'
 import stats from '../data/openings.stats.json'
 import { BANDS, DEFAULT_BAND } from '../openings'
@@ -122,6 +123,7 @@ function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryS
         <BandSwitcher bands={BAND_OPTIONS} active={band} onChange={onBandChange} />
         <div className="header-end">
           <StreakChip streak={streak} />
+          <AccountChip />
           <div className="g-dots" role="group" aria-label="Openings">
             {list.map((o, i) => (
               <button

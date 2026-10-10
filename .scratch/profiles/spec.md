@@ -1,6 +1,6 @@
 # Spec: Profiles: accounts on Supabase, connected chess sites, synced games, and a Games page
 
-Status: needs-triage (David to confirm the two adjustments under "Decisions David should know about")
+Status: ready-for-agent (David confirmed the two adjustments on 2026-10-09)
 
 Agreed with David on 2026-10-09: sign-in through Lichess and Google, Supabase and Vercel, an hourly sync plus a refresh on open. This spec replaces the "accounts and sync can come later" note in `.scratch/progress/spec.md` and the "Your games" import flow of gamification 02/06/08; the harness (`.scratch/harness/spec.md`) will run on the same stack.
 
