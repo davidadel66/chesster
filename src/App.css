@@ -1782,6 +1782,98 @@ button:disabled {
   color: var(--danger);
 }
 
+/* Connected sites (profiles 02). */
+.profile-connections {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.profile-connections h3 {
+  margin: 0 0 4px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.simple-page-body .profile-connections-intro {
+  font-size: 13px;
+}
+
+.connection-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.connection {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.connection-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+
+.connection-name {
+  font-weight: 600;
+}
+
+.connection-user {
+  color: var(--muted);
+}
+
+.connection-verified {
+  color: var(--success);
+}
+
+.connection-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.connection-status {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.connection-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+}
+
+.connection-form input {
+  flex: 1 1 180px;
+  padding: 7px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.connection .btn-primary,
+.connection .btn-secondary {
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
 /* The Your games report (gamification 08): filters, KPIs, charts, the top opening, lists. */
 .games-report {
   display: flex;

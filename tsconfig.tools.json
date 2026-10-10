@@ -13,5 +13,5 @@
     "verbatimModuleSyntax": true,
     "erasableSyntaxOnly": true
   },
-  "include": ["scripts/**/*.ts", "e2e/**/*.ts", "playwright.config.ts"]
+  "include": ["scripts/**/*.ts", "e2e/**/*.ts", "api/**/*.ts", "playwright.config.ts"]
 }

@@ -13,11 +13,23 @@ export interface FakeUser {
   email: string;
 }
 
+export interface FakeConnection {
+  platform: 'lichess' | 'chesscom';
+  username: string;
+  verified: boolean;
+  last_synced_at: string | null;
+  last_error: string | null;
+}
+
 export interface FakeState {
   user: FakeUser;
   signedIn: boolean;
   deleted: boolean;
   progress: Record<string, { record: unknown; updated_at: string }>;
+  connections: FakeConnection[];
+  /** What the fake Lichess and Chess.com say: the Lichess username behind any token; the Chess.com players that exist. */
+  lichessUser: string;
+  chesscomPlayers: string[];
   otpSentTo: string[];
   requests: string[];
 }
@@ -41,16 +53,23 @@ export function fakeSession(user: FakeUser) {
 }
 
 /** Routes the fake; returns its state. `remote` seeds the account's progress record. */
-export async function installFakeSupabase(page: Page, opts: { user?: FakeUser; remote?: unknown } = {}): Promise<FakeState> {
+export async function installFakeSupabase(
+  page: Page,
+  opts: { user?: FakeUser; remote?: unknown; connections?: FakeConnection[]; lichessUser?: string; chesscomPlayers?: string[] } = {},
+): Promise<FakeState> {
   const user = opts.user ?? DEFAULT_USER;
   const state: FakeState = {
     user,
     signedIn: false,
     deleted: false,
     progress: opts.remote === undefined ? {} : { [user.id]: { record: opts.remote, updated_at: '2026-10-05T10:00:00Z' } },
+    connections: opts.connections ?? [],
+    lichessUser: opts.lichessUser ?? 'DavidOnLichess',
+    chesscomPlayers: opts.chesscomPlayers ?? ['davidb'],
     otpSentTo: [],
     requests: [],
   };
+  await installFakeApi(page, state);
   await page.route(`${FAKE_URL}/**`, async (route) => {
     const req = route.request();
     const url = new URL(req.url());
@@ -92,6 +111,9 @@ export async function installFakeSupabase(page: Page, opts: { user?: FakeUser; r
       delete state.progress[user.id];
       return route.fulfill({ status: 204, body: '' });
     }
+    if (path === '/rest/v1/connections' && req.method() === 'GET') {
+      return json(200, state.connections.map((c) => ({ ...c, user_id: user.id })));
+    }
     if (path === '/rest/v1/progress') {
       if (req.method() === 'GET') {
         const row = state.progress[user.id];
@@ -125,4 +147,50 @@ export async function presetSignedIn(page: Page, state: FakeState): Promise<void
     },
     { key: STORAGE_KEY, value: JSON.stringify(session) },
   );
+}
+
+/** The app's own API (/api/*, the Vercel functions) and Lichess's OAuth endpoints, faked against the same state. */
+async function installFakeApi(page: Page, state: FakeState): Promise<void> {
+  const json = (route: Parameters<Parameters<Page['route']>[1]>[0], status: number, body: unknown) =>
+    route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+  await page.route('**/api/connect/**', async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    state.requests.push(`${req.method()} ${path}`);
+    if (!(req.headers()['authorization'] ?? '').startsWith('Bearer ')) return json(route, 401, { error: 'sign in first' });
+    const set = (c: FakeConnection) => {
+      state.connections = [...state.connections.filter((x) => x.platform !== c.platform), c];
+      return c;
+    };
+    if (req.method() === 'POST' && path.endsWith('/lichess')) {
+      const body = req.postDataJSON() as { accessToken?: string };
+      if (body.accessToken !== 'lip_fake') return json(route, 400, { error: 'Lichess did not accept the sign-in; try again' });
+      return json(route, 200, { connection: set({ platform: 'lichess', username: state.lichessUser, verified: true, last_synced_at: null, last_error: null }) });
+    }
+    if (req.method() === 'POST' && path.endsWith('/chesscom')) {
+      const body = req.postDataJSON() as { username?: string };
+      const name = (body.username ?? '').trim();
+      if (!state.chesscomPlayers.includes(name.toLowerCase())) return json(route, 404, { error: `No Chess.com player called ${name}` });
+      return json(route, 200, { connection: set({ platform: 'chesscom', username: name.toLowerCase(), verified: false, last_synced_at: null, last_error: null }) });
+    }
+    if (req.method() === 'DELETE') {
+      const platform = path.split('/').pop();
+      state.connections = state.connections.filter((c) => c.platform !== platform);
+      return json(route, 200, { ok: true });
+    }
+    return json(route, 404, { error: 'no such route' });
+  });
+  // Lichess: the authorize page sends the user straight back with a code and the state; the token endpoint accepts it.
+  await page.route('https://lichess.org/oauth**', (route) => {
+    const url = new URL(route.request().url());
+    const back = new URL(url.searchParams.get('redirect_uri') ?? 'http://localhost:5199/?connect=lichess');
+    back.searchParams.set('code', 'lichess-code');
+    back.searchParams.set('state', url.searchParams.get('state') ?? '');
+    return route.fulfill({ status: 302, headers: { Location: back.toString() } });
+  });
+  await page.route('https://lichess.org/api/token', (route) => {
+    const body = new URLSearchParams(route.request().postData() ?? '');
+    state.requests.push(`POST lichess token code=${body.get('code')} verifier=${body.get('code_verifier') ? 'yes' : 'no'}`);
+    return json(route, 200, { token_type: 'Bearer', access_token: 'lip_fake', expires_in: 3600 });
+  });
 }

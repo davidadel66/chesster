@@ -78,6 +78,11 @@ function masteredText({ openingId, bandId }: OpeningLevel): string | null {
  * so it keeps the level. Progress lives here, above every route: read once at startup, saved on every change.
  * The toasts sit beside every route, so a route change never cuts one short.
  */
+// Back from Lichess's sign-in (profiles 02): the callback lands on the root with `?connect=lichess`; the profile finishes it.
+if (typeof window !== 'undefined' && new URLSearchParams(location.search).get('connect') === 'lichess' && !location.hash.startsWith('#/profile')) {
+  location.hash = '#/profile'
+}
+
 /** One debounced writer of the record to the account for the whole app. */
 const remoteSaver = createRemoteSaver()
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => remoteSaver.flush())
