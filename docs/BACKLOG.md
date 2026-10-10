@@ -5,12 +5,14 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 ## Next session
 - Last session: wrote the gamification and harness specs, then shipped gamification 01–07 (one commit each; 06 = Chess.com import beside Lichess; 07 = the game review popup and the two-column progress page; 08 = Your games as a report with filters, two charts, the top opening and the game list): the slip card in Practice; Lichess import and the Your games report on `#/progress` (hotspots link to `#/learn/<id>?node=…&band=…`); mistakes in every tree (221, build-tree + engine best moves), Punish mode and the Explore "?" row, the Italian's 61 mistake/punish notes; bot games against Stockfish lite in a worker with out-of-book scoring; Ready N in the gallery and per level, day extras and the Full day toast. 2898 unit + 114 e2e green.
 - Mid-flight: nothing (the other eleven openings' mistake/punish notes are optional extras: `npm run notes-todo` lists them as `kind: punish`)
-- Start with: David plays with it by hand (`npm run dev`: Punish mode, Play on, a Lichess import with his username), then start harness ticket 01 (`.scratch/harness/issues/01-coach-skeleton.md`): the `server/` skeleton, both provider adapters, Langfuse tracing and the hint golden set.
+- Start with: David confirms the two adjustments in `.scratch/profiles/spec.md`, then run the profiles tickets 01–04 (01 starts with the setup wizard for the Supabase project and the Google OAuth client).
 
 ## In progress
 (none)
 
 ## Next
+- Profiles (`.scratch/profiles/spec.md`, tickets 01–04, needs-triage): Supabase accounts (Google, email link) with the progress record synced and merged; Lichess connected by OAuth and Chess.com by username; hourly server sync + refresh on open; `#/games` for the report, `#/progress` for the openings only; Vercel deploy. Two adjustments for David to confirm: Lichess is a connection not a sign-in; hourly cron via pg_cron (Vercel Hobby crons are daily)
+- The simple engine verdict (ticket 09 candidate, parked by David on 2026-10-09 pending the profiles work): store the engine's best move per taught position, "Engine prefers" in Explore at ≥ 0.3, Practice accepts it, builder veto 0.5 / candidates 1%
 - The coaching harness (`.scratch/harness/spec.md`, tickets 01–06): a `server/` coach (Socratic hint, game debrief, weekly plan, note writer) with OpenRouter + Anthropic adapters, Langfuse tracing, golden sets, a model matrix and gates, online outcomes
 - Band switch keeps your place: preserve the selected line + expanded branches across levels (fall back to the nearest existing ancestor) instead of resetting
 - Hands-on UX pass: tree-node legibility in the 380px sidebar, Practice flow feel
