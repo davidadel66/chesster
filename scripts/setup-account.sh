@@ -13,7 +13,7 @@ getenv() { grep "^$1=" "$ENV_FILE" 2>/dev/null | head -1 | cut -d= -f2-; }
 setenv() { if have "$1"; then sed -i '' "s|^$1=.*|$1=$2|" "$ENV_FILE"; else echo "$1=$2" >> "$ENV_FILE"; fi; }
 
 touch "$ENV_FILE"
-bold "Chess Tree · accounts setup"
+bold "e4pawn · accounts setup"
 echo "This writes publishable values and secrets to $ENV_FILE (git-ignored). Secrets never get a VITE_ prefix."
 echo
 

@@ -1,4 +1,4 @@
-# Chess Tree
+# e4pawn
 
 Teaches chess openings as a branching tree of the moves real Lichess players make at your level, with one engine-checked move for you at each turn.
 

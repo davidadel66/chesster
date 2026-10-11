@@ -244,7 +244,7 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
       <header className="app-header">
         <nav className="header-start">
           <a href="#/" className="brand" data-testid="brand-link">
-            Chess <em>Tree</em>
+            e4<em>pawn</em>
           </a>
           <a href="#/openings" className="nav-link" data-testid="nav-openings">
             Openings

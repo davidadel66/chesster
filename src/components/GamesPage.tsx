@@ -81,7 +81,7 @@ export function GamesPage({ progress }: GamesPageProps) {
     <div className="simple-page" data-testid="games-page">
       <header className="simple-page-top progress-top">
         <a href="#/" className="brand" data-testid="brand-link">
-          Chess <em>Tree</em>
+          e4<em>pawn</em>
         </a>
         <a href="#/openings" className="nav-link" data-testid="nav-openings">
           Openings

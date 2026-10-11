@@ -1,7 +1,7 @@
 import { emptyProgress, parseProgress, serializeProgress } from './progress'
 import type { Progress } from './progress'
 
-/** The one browser storage key that holds progress (the record as JSON). */
+/** The one browser storage key that holds progress (the record as JSON). Keeps the pre-rename `chess-tree:` prefix so nobody loses progress. */
 const KEY = 'chess-tree:progress'
 
 export interface LoadedProgress {

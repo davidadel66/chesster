@@ -4,7 +4,7 @@ export function NotFound() {
     <div className="simple-page" data-testid="not-found">
       <header className="simple-page-top">
         <a href="#/" className="brand" data-testid="brand-link">
-          Chess <em>Tree</em>
+          e4<em>pawn</em>
         </a>
       </header>
       <main className="simple-page-body">

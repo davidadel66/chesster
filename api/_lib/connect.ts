@@ -20,7 +20,7 @@ export interface Connection {
   last_error: string | null
 }
 
-const CHESSCOM_UA = 'chess-tree (connect check)'
+const CHESSCOM_UA = 'e4pawn (connect check)'
 
 export async function lichessUsernameOf(deps: Deps, accessToken: string): Promise<string> {
   let res: Response

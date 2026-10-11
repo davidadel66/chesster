@@ -5,7 +5,7 @@ create extension if not exists pg_cron;
 create extension if not exists pg_net;
 
 select cron.schedule(
-  'chess-tree-sync',
+  'e4pawn-sync',
   '7 * * * *',
   $$
   select net.http_post(

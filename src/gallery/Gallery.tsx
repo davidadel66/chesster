@@ -98,7 +98,7 @@ function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryS
       <header className="app-header app-header--gallery">
         <div className="header-start">
           <a href="#/" className="brand" data-testid="brand-link">
-            Chess <em>Tree</em>
+            e4<em>pawn</em>
           </a>
           <span className="gallery-label">Openings</span>
           <div className="button-group" role="group" aria-label="Side">

@@ -18,7 +18,7 @@ export function Landing() {
     <div className="landing" data-testid="landing">
       <header className="landing-nav" data-testid="landing-nav">
         <a href="#/" className="brand" data-testid="brand">
-          Chess <em>Tree</em>
+          e4<em>pawn</em>
         </a>
         <nav className="landing-nav-links">
           <a href="#/openings" className="landing-nav-link" data-testid="nav-openings">

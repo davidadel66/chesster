@@ -2479,7 +2479,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   expect(navBox, 'landing-nav has a box').not.toBeNull();
   softly(navBox!.height, `landing-nav height ${navBox!.height}, want ${HEADER_H} ±1`).toBeGreaterThanOrEqual(HEADER_H - 1);
   softly(navBox!.height, `landing-nav height ${navBox!.height}, want ${HEADER_H} ±1`).toBeLessThanOrEqual(HEADER_H + 1);
-  await expect(nav.getByTestId('brand')).toHaveText('Chess Tree');
+  await expect(nav.getByTestId('brand')).toHaveText('e4pawn');
   await expect(nav.getByTestId('nav-openings')).toHaveText('Openings');
   await expect(nav.getByTestId('nav-openings')).toHaveAttribute('href', '#/openings');
   await expect(nav.getByTestId('nav-start')).toHaveText('Start learning');
@@ -2668,7 +2668,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   expect(navScrolled, 'landing-nav has a box when scrolled').not.toBeNull();
   softly(Math.abs(navScrolled!.y), `landing-nav y ${navScrolled!.y} when scrolled`).toBeLessThanOrEqual(1);
 
-  // Footer: "Chess Tree · Game data from Lichess. Analysis by Stockfish." and "Openings · © 2026" (no About).
+  // Footer: "e4pawn · Game data from Lichess. Analysis by Stockfish." and "Openings · © 2026" (no About).
   await expect(landing.getByText(/Game data from Lichess\. Analysis by Stockfish\./).first()).toBeVisible();
   await expect(landing.getByText(/© 2026/).first()).toBeVisible();
   await expect(landing.getByText('About', { exact: true })).toHaveCount(0);
