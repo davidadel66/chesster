@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import type { PointerEvent } from 'react'
 import { STAGE_LABEL } from '../analysis/aggregate'
 import { GRADE_LABEL, MARKED, moveNumberAt } from '../analysis/oneGame'
 import type { GameDrill, MarkedGrade } from '../analysis/oneGame'
+import { useWidth } from './useWidth'
 
 const HEIGHT = 220
 const PAD = { top: 26, right: 10, bottom: 10, left: 36 }
@@ -10,22 +11,6 @@ const PAD = { top: 26, right: 10, bottom: 10, left: 36 }
 const RADIUS: Record<MarkedGrade, number> = { inaccuracy: 4, error: 5.5, blunder: 7 }
 /** A band narrower than this (px) gets no name above it. */
 const NAME_MIN = 70
-
-/** The element's width, followed as it resizes. */
-function useWidth(fallback: number) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(fallback)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const measure = () => el.clientWidth > 0 && setWidth(el.clientWidth)
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [])
-  return [ref, width] as const
-}
 
 /**
  * One game's winning chances, your view (game-analysis spec "One game"): the line through every position, the

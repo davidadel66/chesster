@@ -20,10 +20,10 @@ import type { FakeGame } from './account';
  */
 
 const DAY = 86_400_000;
-const LONG = sanToUci(LICHESS_GAMES[0].san.split(' ')); // 91 plies: middlegame at 24, endgame at 74
-const SHORT = sanToUci(LICHESS_GAMES[1].san.split(' ')); // middlegame at 14, endgame at 35
+export const LONG = sanToUci(LICHESS_GAMES[0].san.split(' ')); // 91 plies: middlegame at 24, endgame at 74
+export const SHORT = sanToUci(LICHESS_GAMES[1].san.split(' ')); // middlegame at 14, endgame at 35
 
-interface FixtureSpec {
+export interface FixtureSpec {
   id: string;
   moves: string[];
   side: Side;
@@ -39,6 +39,9 @@ interface FixtureSpec {
   blunder?: StageName;
   /** A 0.8-pawn inaccuracy on your first move of this stage (another stage than the blunder's). */
   inaccuracy?: StageName;
+  /** Who left the book (default you) and the tree node where it ended (default none). */
+  leftFirst?: GameSummary['leftFirst'];
+  nodeId?: string;
 }
 
 /**
@@ -69,12 +72,12 @@ function summaryOf(spec: FixtureSpec, now: number): GameSummary {
     bandId: '1400-1800',
     result: spec.result,
     inBookPlies: spec.book,
-    leftFirst: 'you',
+    leftFirst: spec.leftFirst ?? 'you',
     atKey: null,
     atPly: null,
     playedSan: null,
     taughtSan: null,
-    nodeId: null,
+    nodeId: spec.nodeId ?? null,
     needed: [],
     moves: spec.moves,
     speed: spec.speed,

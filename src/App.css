@@ -4360,3 +4360,389 @@ button:disabled {
   margin-top: auto;
   padding: 14px 20px;
 }
+
+/* Book & after book (game-analysis 06): your openings, the chosen one's numbers, its costliest habit, who leaves
+   the book, your first moves on your own, more hotspots and the dumbbell. */
+
+:root {
+  /* Who leaves the book (stacked from the bottom: line ended, opponent, you), validated with the dataviz palette
+     checker; the dumbbell's worse/better pair and the after-book curve's chosen opening reuse them. */
+  --book-exit-ended: #2a78d6;
+  --book-exit-opponent: #178a63;
+  --book-exit-you: #d6453d;
+  --chart-worse: var(--book-exit-you);
+  --chart-better: var(--book-exit-ended);
+  --chart-focus: var(--book-exit-opponent);
+  --chart-other: var(--dot-inactive);
+}
+
+.book-body {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.book-openings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.book-opening {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  text-align: left;
+}
+
+.book-opening[aria-pressed='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.book-opening-name {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.book-muted {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.book-opening-stats {
+  display: flex;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.book-main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+}
+
+.book-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.book-tiles > div {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+
+.book-tiles dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.book-tiles dd {
+  margin: 4px 0 2px;
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+}
+
+.book-tiles .book-muted {
+  font-size: 12px;
+}
+
+.book-card h3,
+.book-habit h3 {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.book-habit {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 24px;
+}
+
+.book-habit h3 {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.book-habit-text {
+  flex: 1 1 260px;
+  min-width: 0;
+}
+
+.simple-page-body .book-habit-move {
+  margin: 0;
+  color: var(--text);
+  font-family: var(--font-serif);
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.simple-page-body .book-habit-meta,
+.simple-page-body .book-hotspot-meta {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.book-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.book-habit .game-board {
+  width: 180px;
+}
+
+.book-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.book-card {
+  min-width: 0;
+}
+
+.book-chart {
+  position: relative;
+  min-width: 0;
+}
+
+.book-chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.book-exit-seg,
+.book-key {
+  fill: var(--kind);
+  background: var(--kind);
+}
+
+[data-kind='lineEnded'] {
+  --kind: var(--book-exit-ended);
+}
+
+[data-kind='opponent'] {
+  --kind: var(--book-exit-opponent);
+}
+
+[data-kind='you'] {
+  --kind: var(--book-exit-you);
+}
+
+.book-key {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.book-curve-line {
+  fill: none;
+  stroke: var(--chart-other);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.book-curve-line[data-focus] {
+  stroke: var(--chart-focus);
+  stroke-width: 2.5;
+}
+
+.book-curve-dot {
+  fill: var(--chart-focus);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.book-value,
+.book-label {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.book-label {
+  font-size: 13px;
+}
+
+.book-key-line {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  vertical-align: middle;
+  background: var(--chart-other);
+}
+
+.book-key-line[data-focus] {
+  height: 3px;
+  background: var(--chart-focus);
+}
+
+.dumbbell-row {
+  cursor: pointer;
+  outline: none;
+  opacity: 0.45;
+}
+
+.dumbbell-row[data-on],
+.dumbbell-row:hover,
+.dumbbell-row:focus-visible {
+  opacity: 1;
+}
+
+.dumbbell-row:focus-visible .book-label {
+  text-decoration: underline;
+}
+
+.dumbbell-bar {
+  stroke: var(--chart-better);
+  stroke-width: 2;
+}
+
+.dumbbell-row[data-worse] .dumbbell-bar {
+  stroke: var(--chart-worse);
+}
+
+.dumbbell-exit {
+  fill: var(--surface);
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
+.dumbbell-middle {
+  fill: var(--chart-better);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.dumbbell-row[data-worse] .dumbbell-middle {
+  fill: var(--chart-worse);
+}
+
+.book-key-ring,
+.book-key-dot {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--chart-better);
+}
+
+.book-key-dot[data-worse] {
+  background: var(--chart-worse);
+}
+
+.book-key-ring {
+  border: 2px solid var(--text);
+  background: var(--surface);
+}
+
+.book-hotspots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 12px;
+}
+
+.book-hotspot {
+  display: flex;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.book-hotspot-board {
+  flex: none;
+  width: 112px;
+}
+
+.book-hotspot-board .board-wrapper {
+  width: 100%;
+  box-shadow: none;
+}
+
+.book-hotspot-text {
+  min-width: 0;
+}
+
+.simple-page-body .book-hotspot-move {
+  margin: 0;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.book-hotspot .book-actions {
+  margin-top: 10px;
+}
+
+.book-hotspot .btn-primary,
+.book-hotspot .btn-secondary {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+/* Phones: the openings as a row of chips, the numbers 2×2, the charts one above the other, the boards stacked. */
+@media (max-width: 760px) {
+  .book-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .book-openings {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+
+  .book-opening {
+    flex: none;
+  }
+
+  .book-tiles,
+  .book-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .book-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .book-tiles dd {
+    font-size: 20px;
+  }
+
+  .simple-page-body .book-habit-move {
+    font-size: 24px;
+  }
+
+  .book-habit .game-board {
+    width: min(100%, 300px);
+  }
+
+  .book-hotspots {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -121,8 +121,8 @@ export function GameDialog({ game: analysed, ply, now, onClose }: GameDialogProp
   )
 }
 
-/** The position after the move played beside the one after the best move. */
-function BoardPair({ move, orientation }: { move: DrillMove; orientation: Side }) {
+/** The position after the move played beside the one after the best move (`idPrefix`: the boards' DOM ids). */
+export function BoardPair({ move, orientation, idPrefix = 'game' }: { move: DrillMove; orientation: Side; idPrefix?: string }) {
   const boards = [{ key: 'played', caption: 'Played', label: move.label, uci: move.uci }]
   if (move.bestUci !== null && move.bestSan !== null && move.bestUci !== move.uci) {
     boards.push({ key: 'best', caption: 'Best', label: moveLabel(move.ply, move.bestSan), uci: move.bestUci })
@@ -138,7 +138,7 @@ function BoardPair({ move, orientation }: { move: DrillMove; orientation: Side }
             <figcaption>
               <span className="game-board-caption">{b.caption}</span> {b.label}
             </figcaption>
-            <Board fen={chess.fen()} orientation={orientation} options={{ id: `game-${b.key}`, allowDragging: false, squareStyles: squares, showNotation: false }} />
+            <Board fen={chess.fen()} orientation={orientation} options={{ id: `${idPrefix}-${b.key}`, allowDragging: false, squareStyles: squares, showNotation: false }} />
           </figure>
         )
       })}

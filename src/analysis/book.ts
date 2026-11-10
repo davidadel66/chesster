@@ -1,0 +1,242 @@
+import { Chess } from 'chess.js'
+import { OPENINGS } from '../openings'
+import type { BandId, Side } from '../openings'
+import { moveKey } from '../tree/annotations'
+import { playUci } from '../tree/format'
+import { formatPawns, headline } from './aggregate'
+import type { AnalysedGame } from './aggregate'
+import { moveCost } from './derive'
+import { moverAt } from './stages'
+import { evalPawns, moveAccuracy, winPercent } from './winning'
+
+/**
+ * The Book & after book body's numbers (game-analysis spec "Aggregations"): your openings, your hotspots, who
+ * leaves the book, your first moves on your own and the eval from the book's end to the middlegame. Pure.
+ */
+
+/** An opening with fewer games than this is listed but has no curve point or dumbbell row. */
+export const MIN_OPENING_GAMES = 3
+/** The after-book curve: your 1st to 8th move after the book. */
+export const CURVE_MOVES = 8
+/** Who leaves the book: moves 1 to 12, the last bin holding 12 and later. */
+export const EXIT_MOVES = 12
+
+// ---- Your openings ----
+
+export interface OpeningRow {
+  openingId: string
+  side: Side
+  games: number
+  score: number // 0–100: wins plus half the draws
+  bookMoves: number // the book's mean length, in moves
+  youLeft: number // 0–100: the share of games where you left the book first
+  exitEval: number // pawns, yours: the mean eval just after the book
+  middlegameEval: number // and at the middlegame's start
+  accuracyAfterBook: number | null // weighed by your moves after the book
+}
+
+/** Per opening (an opening is played from one side), most games first, then in the menu's order. */
+export function openingRows(list: AnalysedGame[]): OpeningRow[] {
+  return OPENINGS.flatMap((o) => {
+    const games = list.filter((g) => g.game.openingId === o.id)
+    if (games.length === 0) return []
+    const h = headline(games)
+    return [
+      {
+        openingId: o.id,
+        side: o.learner,
+        games: games.length,
+        score: h.score!,
+        bookMoves: mean(games.map((g) => g.row.stages.book / 2)),
+        youLeft: (games.filter((g) => g.game.leftFirst === 'you').length / games.length) * 100,
+        exitEval: mean(games.map(exitEval)),
+        middlegameEval: mean(games.map(middlegameEval)),
+        accuracyAfterBook: h.accuracyAfterBook,
+      },
+    ]
+  }).sort((a, b) => b.games - a.games) // stable: ties keep the menu's order
+}
+
+/** Your eval just after the book: after the move that left it, or at the game's end when nobody did. */
+function exitEval({ game, row }: AnalysedGame): number {
+  const { book, plies } = row.stages
+  return evalPawns(row.evals[Math.min(book + 1, plies)], game.side)
+}
+
+/** Your eval where the middlegame starts (the endgame's start when the game skipped it, else the last position). */
+function middlegameEval({ game, row }: AnalysedGame): number {
+  return evalPawns(row.evals[row.stages.middlegame], game.side)
+}
+
+// ---- Hotspots ----
+
+/** Your After-book moves graded inaccuracy or worse, by position + move played. */
+export interface Hotspot {
+  key: string // the move key: position + the move played
+  openingId: string
+  count: number // games
+  cost: number // the mean eval it cost you, in pawns (positive: lost)
+  games: string[] // newest first
+  game: string // the newest
+  ply: number // the move's ply in the newest game
+  moveNumber: number
+  san: string
+  bestSan: string | null // the engine's best move there (the newest game's)
+  exit: { node: string; band: BandId } | null // where the book ended, in the newest game that has the node: Practise's target
+}
+
+const BAD = new Set(['inaccuracy', 'error', 'blunder'])
+
+/** Ranked by count × mean cost, most first. */
+export function hotspots(list: AnalysedGame[]): Hotspot[] {
+  const groups = new Map<string, { games: AnalysedGame[]; plies: number[]; costs: number[] }>()
+  const newestFirst = [...list].sort((a, b) => b.game.playedAt - a.game.playedAt)
+  for (const g of newestFirst) {
+    const { game, row } = g
+    const moves = game.moves ?? []
+    const plies = row.grades.flatMap((grade, ply) =>
+      ply >= row.stages.book && ply < row.stages.middlegame && moverAt(ply) === game.side && BAD.has(grade) ? [ply] : [],
+    )
+    if (plies.length === 0) continue
+    const seen = new Set<string>()
+    const chess = new Chess()
+    for (let ply = 0; ply <= plies.at(-1)!; ply++) {
+      if (plies.includes(ply)) {
+        const key = moveKey(chess.fen(), moves[ply])
+        if (!seen.has(key)) {
+          seen.add(key) // a game counts once in a group
+          const group = groups.get(key) ?? { games: [], plies: [], costs: [] }
+          group.games.push(g)
+          group.plies.push(ply)
+          group.costs.push(moveCost(row.evals, ply, game.side))
+          groups.set(key, group)
+        }
+      }
+      playUci(chess, moves[ply])
+    }
+  }
+  const spots = [...groups.entries()].map(([key, { games, plies, costs }]): Hotspot => {
+    const [newest] = games
+    const ply = plies[0]
+    const { san, bestSan } = movesAt(newest, ply)
+    const withNode = games.find((g) => g.game.nodeId !== null)
+    return {
+      key,
+      openingId: newest.game.openingId,
+      count: games.length,
+      cost: mean(costs),
+      games: games.map((g) => g.id),
+      game: newest.id,
+      ply,
+      moveNumber: Math.floor(ply / 2) + 1,
+      san,
+      bestSan,
+      exit: withNode ? { node: withNode.game.nodeId!, band: withNode.game.bandId } : null,
+    }
+  })
+  return spots.sort((a, b) => b.count * b.cost - a.count * a.cost)
+}
+
+/** The move played at `ply` and the engine's best there, in SAN (no best when it can't be read). */
+function movesAt({ game, row }: AnalysedGame, ply: number): { san: string; bestSan: string | null } {
+  const chess = new Chess()
+  const moves = game.moves ?? []
+  for (const uci of moves.slice(0, ply)) playUci(chess, uci)
+  const best = row.best[ply]
+  let bestSan: string | null = null
+  if (best) {
+    try {
+      bestSan = playUci(new Chess(chess.fen()), best).san
+    } catch {
+      bestSan = null
+    }
+  }
+  return { san: playUci(chess, moves[ply]).san, bestSan }
+}
+
+/** The costliest habit (the top hotspot seen in 2 games or more; none without one) and the next three. */
+export function habitAndMore(ranked: Hotspot[]): { habit: Hotspot | null; more: Hotspot[] } {
+  const habit = ranked.find((h) => h.count >= 2) ?? null
+  return { habit, more: ranked.filter((h) => h !== habit).slice(0, 3) }
+}
+
+/** "Move 7: you play Nxe4 instead of Be7" (no "instead" when the engine's move was the one played). */
+export function hotspotTitle(h: Hotspot): string {
+  const instead = h.bestSan !== null && h.bestSan !== h.san ? ` instead of ${h.bestSan}` : ''
+  return `Move ${h.moveNumber}: you play ${h.san}${instead}`
+}
+
+/** "3 of 12 games · −0.7 each time" (out of the opening's `games`). */
+export function hotspotMeta(h: Hotspot, games: number): string {
+  return `${h.count} of ${games} games · ${formatPawns(-h.cost)}${h.count > 1 ? ' each time' : ''}`
+}
+
+// ---- Who leaves the book ----
+
+export interface BookExitBin {
+  move: number // the move the book ended at; the last bin is that move and later
+  you: number
+  opponent: number
+  lineEnded: number
+}
+
+export function bookExits(list: AnalysedGame[]): BookExitBin[] {
+  const bins = Array.from({ length: EXIT_MOVES }, (_, i): BookExitBin => ({ move: i + 1, you: 0, opponent: 0, lineEnded: 0 }))
+  for (const { game, row } of list) {
+    const bin = bins[Math.min(EXIT_MOVES, Math.floor(row.stages.book / 2) + 1) - 1]
+    if (game.leftFirst === 'you') bin.you++
+    else if (game.leftFirst === 'opponent') bin.opponent++
+    else bin.lineEnded++
+  }
+  return bins
+}
+
+// ---- Your first moves on your own ----
+
+export interface CurveSeries {
+  openingId: string
+  points: (number | null)[] // k = 1..8: the mean accuracy of your k-th move after the book; null under 3 games
+}
+
+/** Per opening with at least one point, in the menu's order. */
+export function afterBookCurve(list: AnalysedGame[]): CurveSeries[] {
+  return OPENINGS.flatMap((o) => {
+    const games = list.filter((g) => g.game.openingId === o.id)
+    const points = Array.from({ length: CURVE_MOVES }, (_, k) => {
+      const accuracies = games.flatMap(({ game, row }) => {
+        const ply = yourKthMoveAfterBook(row.stages.book, game.side, k)
+        if (ply >= row.stages.plies) return []
+        return [moveAccuracy(winPercent(row.evals[ply], game.side), winPercent(row.evals[ply + 1], game.side))]
+      })
+      return accuracies.length >= MIN_OPENING_GAMES ? mean(accuracies) : null
+    })
+    return points.some((p) => p !== null) ? [{ openingId: o.id, points }] : []
+  })
+}
+
+/** The ply of your (k+1)-th move from ply `book` on. */
+function yourKthMoveAfterBook(book: number, side: Side, k: number): number {
+  const first = moverAt(book) === side ? book : book + 1
+  return first + 2 * k
+}
+
+// ---- After the book → middlegame ----
+
+export interface DumbbellRow {
+  openingId: string
+  side: Side
+  games: number
+  exit: number // pawns, yours, just after the book
+  middlegame: number // at the middlegame's start
+}
+
+/** Per opening with at least 3 games, in `openingRows`' order. */
+export function dumbbell(list: AnalysedGame[]): DumbbellRow[] {
+  return openingRows(list)
+    .filter((r) => r.games >= MIN_OPENING_GAMES)
+    .map((r) => ({ openingId: r.openingId, side: r.side, games: r.games, exit: r.exitEval, middlegame: r.middlegameEval }))
+}
+
+function mean(values: number[]): number {
+  return values.reduce((a, b) => a + b, 0) / values.length
+}
