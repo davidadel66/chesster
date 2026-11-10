@@ -6,11 +6,11 @@ import type { PlayedGame } from '../src/games/match';
 import { sanToUci } from '../src/games/lichess';
 import { lineMoves, moveLabel, sanLine } from '../src/tree/format';
 import type { BandTree, OpeningTree } from '../src/tree/types';
-import { DEFAULT_USER, installFakeSupabase, presetSignedIn } from './fakes/account';
+import { DEFAULT_USER, installFakeSupabase, presetSignedIn, syncedAgo } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
 
 // Profiles spec, ticket 03 (and the games-states slice: one state block at a time, paging, 390px): #/games over the account's games (synced by the server, faked here), the
-// connection status with Refresh and the refresh on open, the signed-out prompt, and the progress page
+// connection status with Refresh and the sync on visit (ADR 0004), the signed-out prompt, and the progress page
 // trimmed to the openings. The report itself (gamification 08) is checked here with games the real
 // matcher produced from fixture move lists, as the server would store them.
 
@@ -38,7 +38,10 @@ const played = (id: string, sans: string[], result: PlayedGame['result'], side: 
 const stored = (g: PlayedGame, tree: OpeningTree, platform: 'lichess' | 'chesscom' = 'lichess') => ({ id: g.id, platform, summary: matchGame(g, tree, platform) });
 
 const fresh = (): FakeConnection => ({ platform: 'lichess', username: 'DavidOnLichess', verified: true, last_synced_at: new Date().toISOString(), last_error: null });
-const stale = (): FakeConnection => ({ ...fresh(), last_synced_at: new Date(Date.now() - 30 * 60_000).toISOString() });
+const stale = (): FakeConnection => ({ ...fresh(), last_synced_at: syncedAgo(30) });
+const syncs = (fake: { requests: string[] }) => fake.requests.filter((r) => r === 'POST /api/sync').length;
+/** A route change inside the page (no reload), as the header's links make. */
+const goHash = (page: Page, hash: string) => page.evaluate((h) => ((globalThis as unknown as { location: { hash: string } }).location.hash = h), hash);
 
 const report = (page: Page) => page.getByTestId('games-report');
 /** The page's state blocks: exactly one shows at a time. */
@@ -76,18 +79,18 @@ test('signed out: the prompt with Sign in; the progress page has no games sectio
   await expect(page.getByTestId('games-status')).toHaveCount(0);
 });
 
-test('signed in: the status row, the report over the account’s games with filters, charts, the top opening, the list and the review popup; a stale connection refreshes on open and Refresh pulls the new game', async ({ page }) => {
+test('signed in: the status row, the report over the account’s games with filters, charts, the top opening, the list and the review popup; a stale connection syncs on the visit and Refresh pulls the new game', async ({ page }) => {
   const games = fourGames();
   const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', 1_700_000_005_000), TREE)];
   const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [stale()], games, pendingGames: [] });
   await presetSignedIn(page, fake);
 
   await page.goto('/#/games');
-  // Stale: a refresh on open (one POST /api/sync), then the status reads synced just now.
-  await expect.poll(() => fake.requests.filter((r) => r === 'POST /api/sync').length).toBe(1);
+  // Stale: the visit syncs (one POST /api/sync), quietly; then the status reads synced just now.
+  await expect.poll(() => syncs(fake)).toBe(1);
   await expect(page.getByTestId('status-lichess')).toContainText('DavidOnLichess');
   await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
-  await expect(page.getByTestId('games-notice')).toHaveText('No new games.');
+  await expect(page.getByTestId('games-notice')).toHaveCount(0);
 
   // The report: 4 games, the shares on the filter chips, the chart, the split, the top opening, the list.
   await expect(report(page).getByTestId('games-count')).toHaveText('4');
@@ -138,7 +141,7 @@ test('signed in: the status row, the report over the account’s games with filt
   await expect(review.locator('#review-title')).toHaveText(`Instead of ${moveLabel(6, first.learnerMove!.san)} you played a3`);
 });
 
-test('signed in, connected with no games yet: one message with when it synced and Refresh; no refresh on open while fresh', async ({ page }) => {
+test('signed in, connected with no games yet: one message with when it synced and Refresh; no sync on the visit while fresh', async ({ page }) => {
   const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()] });
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
@@ -157,6 +160,95 @@ test('signed in, connected with no games yet: one message with when it synced an
   await expect(report(page).getByTestId('games-count')).toHaveText('1');
   await expect(page.getByTestId('games-empty')).toHaveCount(0);
   await expect(page.getByTestId('games-notice')).toHaveText('1 new game.');
+});
+
+test('sync on visit: a stale site syncs once in the background; the stored games show meanwhile and the page updates when it lands; moving between pages syncs no more', async ({ page }) => {
+  const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', 1_700_000_005_000), TREE)];
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames(), pendingGames: pending });
+  let release = () => {};
+  fake.syncHold = new Promise<void>((r) => (release = r));
+  await presetSignedIn(page, fake);
+  await page.goto('/#/progress');
+  await expect.poll(() => syncs(fake), 'the visit syncs from any page').toBe(1);
+
+  // On Games while it runs: the stored games, the old synced text, and Syncing… where Refresh is.
+  await goHash(page, '#/games');
+  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 20 min ago');
+  await expect(page.getByTestId('games-refresh')).toHaveText('Syncing…');
+  await expect(page.getByTestId('games-refresh')).toBeDisabled();
+
+  release();
+  await expect(report(page).getByTestId('games-count')).toHaveText('5');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
+  await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
+  await expect(page.getByTestId('games-notice')).toHaveCount(0);
+
+  // Route changes are the same visit: no further sync.
+  await goHash(page, '#/profile');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced just now');
+  await goHash(page, '#/games');
+  await expect(report(page).getByTestId('games-count')).toHaveText('5');
+  await page.waitForTimeout(500);
+  expect(syncs(fake)).toBe(1);
+});
+
+test('sync on visit: a site synced 5 minutes ago triggers none, on any page', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames() });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 5 min ago');
+  await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
+  await goHash(page, '#/profile');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced 5 min ago');
+  await goHash(page, '#/progress');
+  await page.waitForTimeout(500);
+  expect(syncs(fake)).toBe(0);
+});
+
+test('sync on visit: a throttled answer reads as already fresh, with no error', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames() });
+  fake.syncThrottleMs = 60 * 60_000; // the server says it synced recently, whatever the page last read
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect.poll(() => syncs(fake)).toBe(1);
+  await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
+  await expect(page.getByTestId('games-notice')).toHaveCount(0);
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 20 min ago');
+  await expect(page.getByTestId('status-lichess')).toHaveAttribute('data-error', 'false');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+});
+
+test('sync on visit: a failed sync says so beside Refresh, no modal, and Refresh still works', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [stale()], games: fourGames() });
+  fake.syncDown = true;
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(page.getByTestId('games-notice')).toHaveText('The sync failed: the sync is down');
+  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(page.locator('dialog[open]')).toHaveCount(0);
+  fake.syncDown = false;
+  await page.getByTestId('games-refresh').click();
+  await expect(page.getByTestId('games-notice')).toHaveText('No new games.');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
+});
+
+test('a failed read of the connections: the error state with Retry, never “No site connected”; Retry brings the page', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  fake.connectionsDown = true;
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  const error = page.getByTestId('games-error');
+  await expect(error).toBeVisible();
+  await expect(error).toContainText('the database is unavailable');
+  await expect(page.getByTestId('games-no-site')).toHaveCount(0);
+  await expect(states(page), 'one state block').toHaveCount(1);
+  fake.connectionsDown = false;
+  await error.getByTestId('games-retry').click();
+  await expect(page.getByTestId('games-status')).toBeVisible();
+  await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
+  await expect(page.getByTestId('games-error')).toHaveCount(0);
 });
 
 test('signed in with no site connected: one message pointing to the profile, no Refresh, no empty report', async ({ page }) => {

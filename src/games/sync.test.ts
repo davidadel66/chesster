@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, isStale, lichessPlan, monthKey, needsRefresh } from './sync'
+import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, isStale, lichessPlan, monthKey, syncDueOnVisit } from './sync'
 
 const NOW = Date.UTC(2026, 9, 9, 12)
 const DAY = 86_400_000
@@ -27,11 +27,18 @@ describe('sync plans', () => {
     expect(monthKey('https://api.chess.com/pub/player/x/games/2026/10')).toBe('2026/10')
   })
 
+  it('a visit syncs when any connected site is older than 15 minutes or never synced', () => {
+    const ago = (min: number) => ({ last_synced_at: new Date(NOW - min * 60_000).toISOString() })
+    expect(syncDueOnVisit([], NOW), 'nothing connected').toBe(false)
+    expect(syncDueOnVisit([{ last_synced_at: null }], NOW), 'never synced').toBe(true)
+    expect(syncDueOnVisit([ago(5)], NOW), 'synced 5 min ago').toBe(false)
+    expect(syncDueOnVisit([ago(15)], NOW), 'exactly 15 min: still fresh').toBe(false)
+    expect(syncDueOnVisit([ago(16)], NOW)).toBe(true)
+    expect(syncDueOnVisit([ago(2), ago(40)], NOW), 'one site stale is enough').toBe(true)
+    expect(syncDueOnVisit([ago(2), { last_synced_at: null }], NOW), 'a site never synced beside a fresh one').toBe(true)
+  })
+
   it('staleness and rows', () => {
-    expect(needsRefresh([], NOW)).toBe(false)
-    expect(needsRefresh([{ last_synced_at: null }], NOW)).toBe(true)
-    expect(needsRefresh([{ last_synced_at: new Date(NOW - 5 * 60_000).toISOString() }], NOW)).toBe(false)
-    expect(needsRefresh([{ last_synced_at: new Date(NOW - 11 * 60_000).toISOString() }, { last_synced_at: null }], NOW)).toBe(true)
     expect(isStale(null, NOW)).toBe(true)
     expect(isStale(new Date(NOW - 10 * 60_000).toISOString(), NOW)).toBe(false)
     expect(isStale(new Date(NOW - 60 * 60_000).toISOString(), NOW)).toBe(true)

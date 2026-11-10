@@ -24,6 +24,12 @@ describe('gamesView', () => {
     expect(gamesView({ ...signedIn, accountGames: 'error', games: 2 })).toEqual({ state: 'error', dashboard: true })
   })
 
+  it('a failed read of the connections is the error too, never “no site connected”', () => {
+    expect(gamesView({ ...signedIn, connections: 'error', games: 0 })).toEqual({ state: 'error', dashboard: false })
+    expect(gamesView({ ...signedIn, connections: 'error', accountGames: 'loading', games: 0 })).toEqual({ state: 'error', dashboard: false })
+    expect(gamesView({ ...signedIn, connections: 'error', games: 2 })).toEqual({ state: 'error', dashboard: true })
+  })
+
   it('no site connected: the pointer to the profile, with the dashboard if the account still has bot games', () => {
     expect(gamesView({ ...signedIn, connections: 0, games: 0 })).toEqual({ state: 'no-site', dashboard: false })
     expect(gamesView({ ...signedIn, connections: 0, games: 1 })).toEqual({ state: 'no-site', dashboard: true })

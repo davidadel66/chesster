@@ -38,9 +38,11 @@ export interface FakeState {
   connectionsDown: boolean;
   /**
    * POST /api/sync, as the server runs it: waits for `syncHold` when set; skips while any site synced within
-   * `syncThrottleMs` (0: never); a site that fails (`syncSiteError`) still answers 200 with `last_error` set.
+   * `syncThrottleMs` (0: never); a site that fails (`syncSiteError`) still answers 200 with `last_error` set;
+   * while `syncDown` the function itself fails (500).
    */
   syncHold: Promise<void> | null;
+  syncDown: boolean;
   syncThrottleMs: number;
   syncSiteError: string | null;
   /** What the fake Lichess and Chess.com say: the Lichess username behind any token; the Chess.com players that exist. */
@@ -49,6 +51,9 @@ export interface FakeState {
   otpSentTo: string[];
   requests: string[];
 }
+
+/** A `last_synced_at` that many minutes before now (null: never synced), to seed a connection's staleness. */
+export const syncedAgo = (minutes: number | null): string | null => (minutes === null ? null : new Date(Date.now() - minutes * 60_000).toISOString());
 
 export const DEFAULT_USER: FakeUser = { id: '11111111-2222-3333-4444-555555555555', email: 'david@example.com' };
 
@@ -95,6 +100,7 @@ export async function installFakeSupabase(
     connectionsHold: null,
     connectionsDown: false,
     syncHold: null,
+    syncDown: false,
     syncThrottleMs: 0,
     syncSiteError: null,
     lichessUser: opts.lichessUser ?? 'DavidOnLichess',
@@ -218,6 +224,7 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
     state.requests.push(`${req.method()} /api/sync`);
     if (!(req.headers()['authorization'] ?? '').startsWith('Bearer ')) return json(route, 401, { error: 'sign in first' });
     if (state.syncHold) await state.syncHold;
+    if (state.syncDown) return json(route, 500, { error: 'the sync is down' });
     const newest = Math.max(0, ...state.connections.map((c) => (c.last_synced_at ? Date.parse(c.last_synced_at) : 0)));
     if (state.syncThrottleMs > 0 && newest > 0 && Date.now() - newest < state.syncThrottleMs) {
       return json(route, 200, { connections: state.connections, added: 0, skipped: true });

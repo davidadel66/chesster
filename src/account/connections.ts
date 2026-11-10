@@ -27,9 +27,9 @@ export async function loadConnections(userId: string): Promise<Connection[]> {
 /**
  * The account's connections, reloaded on demand (after a connect, a disconnect or a sync). A reload keeps the
  * rows on screen until the new read lands; after a failed read it starts over from loading (the Retry). Only
- * the latest read lands.
+ * the latest read lands. A new `version` (the sync on visit finished) reads again the same way.
  */
-export function useConnections(userId: string | null): { load: ConnectionsLoad; connections: Connection[]; loading: boolean; reload: () => void } {
+export function useConnections(userId: string | null, version = 0): { load: ConnectionsLoad; connections: Connection[]; loading: boolean; reload: () => void } {
   const [state, setState] = useState<{ load: ConnectionsLoad; tick: number }>({
     load: userId === null ? { status: 'done', connections: [] } : { status: 'loading' },
     tick: 0,
@@ -49,7 +49,7 @@ export function useConnections(userId: string | null): { load: ConnectionsLoad; 
     return () => {
       live = false
     }
-  }, [userId, state.tick])
+  }, [userId, state.tick, version])
   const { load } = state
   return { load, connections: load.status === 'done' ? load.connections : [], loading: load.status === 'loading', reload }
 }

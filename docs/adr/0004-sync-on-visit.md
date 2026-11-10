@@ -1,0 +1,5 @@
+# Games sync when you visit, not every hour
+
+A connected site's games are pulled when its owner visits: on any page load (or sign-in), a signed-in visitor with a site last synced more than 15 minutes ago, or never, gets one background sync through the same `/api/sync` call as Games' Refresh. The pages show what is stored straight away, say "Syncing…" while it runs, and read again when it finishes; the server's once-a-minute throttle answers "already fresh", never an error. The hourly `pg_cron` job (`supabase/cron.sql`) is gone; Vercel's daily cron (03:00 UTC, `api/cron/sync`) stays as the backstop for people who don't visit.
+
+The hourly job spent function time and Lichess/Chess.com calls on inactive accounts nobody looks at, capped out at about 1,200 syncs a day (50 per run), and needed a manual SQL step and a secret that could silently stop working. The daily cron also keeps a free Supabase project from pausing. Rejected: a queue service (a new paid dependency, not justified at this scale) and a Supabase Edge Function (a rewrite of the sync for Deno). Decided by David on 2026-11-09; amends the profiles spec's "hourly sync" (`.scratch/profiles/spec.md`).

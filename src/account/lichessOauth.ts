@@ -49,6 +49,19 @@ export function parseCallback(search: string): { code: string; state: string } |
   return code && state ? { code, state } : null
 }
 
+/**
+ * What went wrong, in plain words, when Lichess came back without a code (`?connect=lichess&error=…`): the
+ * user said no, or Lichess refused. Null when the URL is no such return.
+ */
+export function callbackError(search: string): string | null {
+  const q = new URLSearchParams(search)
+  const error = q.get('error')
+  if (q.get('connect') !== 'lichess' || !error) return null
+  if (error === 'access_denied') return 'Lichess sign-in was cancelled.'
+  const description = q.get('error_description')
+  return description ? `Lichess sign-in failed: ${description}` : `Lichess sign-in failed (${error}); try again.`
+}
+
 /** Our redirect URI: this deployment's root with the marker, no fragment (OAuth forbids one). */
 export const redirectUri = (): string => `${location.origin}${location.pathname}?connect=lichess`
 

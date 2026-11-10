@@ -4,7 +4,7 @@ import { HttpError, guarded, json } from '../_lib/http'
 import { syncStale } from '../_lib/sync'
 import { loadTree } from '../_lib/trees'
 
-/** The hourly sync (pg_cron or Vercel's cron): every connection not synced in the last 55 minutes. */
+/** The daily backstop (Vercel's cron, ADR 0004): every connection not synced in the last 55 minutes. Visits sync the rest. */
 export async function handle(req: Request, deps: Deps, secret = process.env.CRON_SECRET): Promise<Response> {
   return guarded(async () => {
     const header = req.headers.get('authorization') ?? ''

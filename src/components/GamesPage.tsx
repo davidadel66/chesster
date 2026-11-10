@@ -6,9 +6,9 @@ import { loadAccountGames } from '../account/games'
 import { useSession } from '../account/session'
 import type { Session } from '../account/session'
 import { syncedText } from '../account/synced'
+import type { VisitSync } from '../account/visitSync'
 import type { GameEntry } from '../games/dashboard'
 import type { ReviewFocus } from '../games/review'
-import { needsRefresh } from '../games/sync'
 import { gamesView } from '../games/view'
 import type { OpeningConfig } from '../openings'
 import type { GameSummary, Progress } from '../progress/progress'
@@ -19,6 +19,8 @@ import { SiteHeader } from './SiteHeader'
 interface GamesPageProps {
   /** The browser's record: its bot games show even signed out; signed in they join the account's games. */
   progress: Progress
+  /** The sync on visit (Root): "Syncing…" while it runs; the page reads again when it finishes. */
+  visitSync: VisitSync
 }
 
 /**
@@ -27,16 +29,16 @@ interface GamesPageProps {
  * account's, synced by the server, plus this browser's bot games). Keyed by the account, so signing out (or in
  * as someone else) starts the page over and the last account's games leave the screen.
  */
-export function GamesPage({ progress }: GamesPageProps) {
+export function GamesPage({ progress, visitSync }: GamesPageProps) {
   const session = useSession()
   const userId = session.status === 'in' ? session.user.id : null
-  return <GamesPageBody key={userId ?? session.status} session={session.status} userId={userId} progress={progress} />
+  return <GamesPageBody key={userId ?? session.status} session={session.status} userId={userId} progress={progress} visitSync={visitSync} />
 }
 
 type AccountGames = { status: 'loading' | 'done'; games: Record<string, GameSummary> } | { status: 'error'; message: string; games: Record<string, GameSummary> }
 
-function GamesPageBody({ session, userId, progress }: { session: Session['status']; userId: string | null; progress: Progress }) {
-  const { connections, loading: loadingConnections, reload: reloadConnections } = useConnections(userId)
+function GamesPageBody({ session, userId, progress, visitSync }: { session: Session['status']; userId: string | null; progress: Progress; visitSync: VisitSync }) {
+  const { load: connectionsLoad, connections, loading: loadingConnections, reload: reloadConnections } = useConnections(userId, visitSync.version)
   const [account, setAccount] = useState<AccountGames>({ status: userId === null ? 'done' : 'loading', games: {} })
   const [refreshing, setRefreshing] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -65,16 +67,23 @@ function GamesPageBody({ session, userId, progress }: { session: Session['status
     )
     return cancel
   }, [userId])
-  useEffect(() => loadGames(), [loadGames])
+  // Read on open, and again when the sync on visit has fetched (its version moves).
+  useEffect(() => loadGames(), [loadGames, visitSync.version])
   const retry = () => {
     setNotice(null)
+    if (connectionsLoad.status === 'error') reloadConnections()
+    if (account.status === 'done') return
     setAccount((a) => ({ status: 'loading', games: a.games }))
     loadGames()
   }
 
+  // A Refresh takes over from the sync on visit's message.
+  const [ownSync, setOwnSync] = useState(false)
+  const syncing = refreshing || visitSync.status === 'syncing'
   const refresh = useCallback(async () => {
-    if (userId === null || refreshing) return
+    if (userId === null || syncing) return
     setRefreshing(true)
+    setOwnSync(true)
     setNotice(null)
     try {
       const result = await syncNow()
@@ -85,34 +94,25 @@ function GamesPageBody({ session, userId, progress }: { session: Session['status
       setNotice(e instanceof Error ? e.message : 'The sync failed.')
     }
     setRefreshing(false)
-  }, [userId, refreshing, reloadConnections, loadGames])
-
-  // On open: a refresh when the last sync is older than ten minutes (once per visit).
-  const autoRefreshed = useRef(false)
-  useEffect(() => {
-    if (userId === null || loadingConnections || autoRefreshed.current) return
-    if (!needsRefresh(connections, Date.now())) return
-    autoRefreshed.current = true
-    const timer = setTimeout(() => void refresh(), 0)
-    return () => clearTimeout(timer)
-  }, [userId, loadingConnections, connections, refresh])
+  }, [userId, syncing, reloadConnections, loadGames])
+  const shownNotice = notice ?? (!ownSync && visitSync.status === 'error' ? `The sync failed: ${visitSync.message}` : null)
 
   const games = { ...progress.games, ...account.games }
   const view: Progress = { ...progress, games }
   const { state, dashboard } = gamesView({
     session,
-    connections: loadingConnections ? 'loading' : connections.length,
+    connections: connectionsLoad.status === 'error' ? 'error' : loadingConnections ? 'loading' : connections.length,
     accountGames: account.status,
     games: Object.keys(games).length,
   })
   const refreshRow = (
     <div className="games-status-actions">
-      <button type="button" className="btn-secondary" data-testid="games-refresh" disabled={refreshing} onClick={() => void refresh()}>
-        {refreshing ? 'Syncing…' : 'Refresh'}
+      <button type="button" className="btn-secondary" data-testid="games-refresh" disabled={syncing} onClick={() => void refresh()}>
+        {syncing ? 'Syncing…' : 'Refresh'}
       </button>
-      {notice && (
+      {shownNotice && (
         <span className="games-status-notice" role="status" data-testid="games-notice">
-          {notice}
+          {shownNotice}
         </span>
       )}
     </div>
@@ -130,16 +130,16 @@ function GamesPageBody({ session, userId, progress }: { session: Session['status
         )}
         {state === 'out' && (
           <StateBlock testId="games-signed-out" title="Connect Lichess or Chess.com to see your games here.">
-            <p>That needs an account: your games are synced to it every hour and whenever you open this page.</p>
+            <p>That needs an account: your games are synced to it whenever you visit, and once a day besides.</p>
             <a href="#/profile" className="btn-primary" data-testid="games-signin">
               Sign in
             </a>
           </StateBlock>
         )}
         {state === 'loading' && <StateBlock testId="games-loading" title="Loading your games…" busy />}
-        {state === 'error' && account.status === 'error' && (
+        {state === 'error' && (
           <StateBlock testId="games-error" title="Your games didn’t load.">
-            <p className="games-state-detail">{account.message}</p>
+            <p className="games-state-detail">{connectionsLoad.status === 'error' ? connectionsLoad.message : account.status === 'error' ? account.message : ''}</p>
             <button type="button" className="btn-primary" data-testid="games-retry" onClick={retry}>
               Retry
             </button>

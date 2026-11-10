@@ -88,7 +88,7 @@ export async function syncConnection(
   }
 }
 
-/** The cron: every stale connection, by user, in one pass (at most `limit` connections). */
+/** The daily backstop cron: every stale connection, by user, in one pass (at most `limit` connections). */
 export async function syncStale(deps: Deps, loadTree: (id: OpeningId) => Promise<OpeningTree>, limit = 50): Promise<{ users: number; added: number }> {
   const all = await fetchAllPages(async (from, to) => {
     const { data, error } = await deps.supabase.from('connections').select('*').order('user_id').order('platform').range(from, to)

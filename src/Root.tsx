@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { saveBotGame } from './account/games'
 import { createRemoteSaver, loadRemote, saveRemote } from './account/remote'
 import { useSession } from './account/session'
+import { useVisitSync } from './account/visitSync'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Landing } from './components/Landing'
@@ -92,6 +93,8 @@ if (typeof window !== 'undefined') window.addEventListener('pagehide', () => rem
 export function Root() {
   const route = useRoute()
   const session = useSession()
+  // A visit syncs stale connected sites in the background, once per page load and sign-in (ADR 0004).
+  const visitSync = useVisitSync(session)
   // `at`: when progress was read or last changed; the headers' streak is as of then.
   const [{ progress, persisted, at }, setStored] = useState(() => ({ ...loadProgress(), at: Date.now() }))
   // Signing in merges the browser's record with the account's, once per account (profiles spec).
@@ -178,8 +181,8 @@ export function Root() {
       </ErrorBoundary>
     )
   else if (route.name === 'landing') page = <Landing progress={progress} />
-  else if (route.name === 'profile') page = <ProfilePage />
-  else if (route.name === 'games') page = <GamesPage progress={progress} />
+  else if (route.name === 'profile') page = <ProfilePage visitSync={visitSync} />
+  else if (route.name === 'games') page = <GamesPage progress={progress} visitSync={visitSync} />
   else if (route.name === 'progress')
     page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
   else if (!isAvailable(route.openingId)) page = <NotFound />

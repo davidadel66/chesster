@@ -5,11 +5,12 @@ import { ApiError } from '../account/api'
 import { PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, syncNow, useConnections } from '../account/connections'
 import type { Connection } from '../account/connections'
 import { countSiteGames } from '../account/games'
-import { finishLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
+import { callbackError, finishLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
 import { DELETE_WORD, canConnect, connectionRow, deleteConfirmed, disconnectText, syncWait } from '../account/profileView'
 import type { RowAction, RowLatest, RowView } from '../account/profileView'
 import { deleteAccount, signInWithEmail, signInWithGoogle, signOut, useSession } from '../account/session'
 import { syncedText } from '../account/synced'
+import type { VisitSync } from '../account/visitSync'
 import { SiteHeader } from './SiteHeader'
 
 type Platform = Connection['platform']
@@ -23,9 +24,10 @@ const errorText = (e: unknown): string => (e instanceof ApiError ? e.message : '
  * `#/profile`, the account hub: one state at a time (accounts off, checking the session, signed out with
  * Sign in, signed in). Signed in: the account with Sign out, the connected sites (one row each, connecting
  * starts a sync), and Delete my account in a danger zone at the bottom. Every notice sits beside the action
- * that caused it. Keyed by the account, so signing in as someone else starts the page over.
+ * that caused it. Keyed by the account, so signing in as someone else starts the page over. `visitSync` (Root):
+ * the connected rows say Syncing while the sync on visit runs, and read again when it finishes.
  */
-export function ProfilePage() {
+export function ProfilePage({ visitSync }: { visitSync: VisitSync }) {
   const session = useSession()
   // Survives the switch to signed out, so "your account is gone" shows on the Sign in block.
   const [farewell, setFarewell] = useState<Notice | null>(null)
@@ -48,7 +50,7 @@ export function ProfilePage() {
           </section>
         )}
         {session.status === 'out' && <SignIn farewell={farewell} />}
-        {session.status === 'in' && <AccountHub key={session.user.id} user={session.user} onDeleted={setFarewell} />}
+        {session.status === 'in' && <AccountHub key={session.user.id} user={session.user} visitSync={visitSync} onDeleted={setFarewell} />}
       </main>
     </div>
   )
@@ -100,7 +102,7 @@ function SignIn({ farewell }: { farewell: Notice | null }) {
   )
 }
 
-function AccountHub({ user, onDeleted }: { user: { id: string; email: string | null }; onDeleted: (n: Notice) => void }) {
+function AccountHub({ user, visitSync, onDeleted }: { user: { id: string; email: string | null }; visitSync: VisitSync; onDeleted: (n: Notice) => void }) {
   return (
     <>
       <section className="profile-card profile-account" data-testid="profile-signed-in" aria-labelledby="profile-account-title">
@@ -117,7 +119,7 @@ function AccountHub({ user, onDeleted }: { user: { id: string; email: string | n
         </div>
         <p>Your progress is saved to this account after every change, and this browser keeps a copy.</p>
       </section>
-      <Connections userId={user.id} />
+      <Connections userId={user.id} visitSync={visitSync} />
       <DangerZone onDeleted={onDeleted} />
     </>
   )
@@ -131,8 +133,8 @@ interface RowStatus {
 const IDLE: RowStatus = { action: 'idle', latest: null, notice: null }
 
 /** The connected sites (profiles 02): Lichess by its own sign-in, Chess.com by username; Disconnect forgets the games. */
-function Connections({ userId }: { userId: string }) {
-  const { load, reload } = useConnections(userId)
+function Connections({ userId, visitSync }: { userId: string; visitSync: VisitSync }) {
+  const { load, reload } = useConnections(userId, visitSync.version)
   const [rows, setRows] = useState<Record<Platform, RowStatus>>({ lichess: IDLE, chesscom: IDLE })
   const [chesscomName, setChesscomName] = useState('')
   const [confirm, setConfirm] = useState<{ platform: Platform; count: number | null } | null>(null)
@@ -166,13 +168,20 @@ function Connections({ userId }: { userId: string }) {
     reload()
   }
 
-  // Back from Lichess: finish the PKCE flow once, then clean the URL.
+  // Back from Lichess: finish the PKCE flow once, then clean the URL. A sign-in the user cancelled (or Lichess
+  // refused) comes back with an error instead of a code: say so on the row.
   const callbackDone = useRef(false)
   useEffect(() => {
+    if (callbackDone.current) return
+    const denied = callbackError(location.search)
     const callback = parseCallback(location.search)
-    if (callback === null || callbackDone.current) return
+    if (denied === null && callback === null) return
     callbackDone.current = true
     history.replaceState(null, '', `${location.pathname}#/profile`)
+    if (denied !== null || callback === null) {
+      setRow('lichess', { ...IDLE, notice: { kind: 'error', text: denied ?? 'Lichess sign-in failed; try again.' } })
+      return
+    }
     setRow('lichess', { action: 'connecting', latest: null, notice: null })
     void (async () => {
       try {
@@ -246,6 +255,7 @@ function Connections({ userId }: { userId: string }) {
           platform="lichess"
           view={lichess}
           status={rows.lichess}
+          visitSync={visitSync}
           onReload={reload}
           onRetrySync={() => void sync('lichess', null, null)}
           onDisconnect={() => void askDisconnect('lichess')}
@@ -265,6 +275,7 @@ function Connections({ userId }: { userId: string }) {
           platform="chesscom"
           view={chesscom}
           status={rows.chesscom}
+          visitSync={visitSync}
           onReload={reload}
           onRetrySync={() => void sync('chesscom', null, null)}
           onDisconnect={() => void askDisconnect('chesscom')}
@@ -320,6 +331,7 @@ interface ConnectionRowProps {
   platform: Platform
   view: RowView
   status: RowStatus
+  visitSync: VisitSync
   /** The site's own way to connect (Lichess's sign-in button, Chess.com's username form). */
   connect: ReactNode
   onReload: () => void
@@ -328,9 +340,12 @@ interface ConnectionRowProps {
 }
 
 /** One connected site: loading, a failed read with Retry, not connected with its Connect, or connected. */
-function ConnectionRow({ platform, view, status, connect, onReload, onRetrySync, onDisconnect }: ConnectionRowProps) {
+function ConnectionRow({ platform, view, status, visitSync, connect, onReload, onRetrySync, onDisconnect }: ConnectionRowProps) {
   const id = `connection-${platform}`
   const busy = status.action !== 'idle'
+  // The sync on visit shows on every connected row the row's own work isn't already speaking for.
+  const syncing = view.state === 'connected' && (view.syncing || (!busy && visitSync.status === 'syncing'))
+  const visitFailed = !busy && status.notice === null && visitSync.status === 'error'
   return (
     <li className="connection" data-testid={id} data-state={view.state} data-connected={view.state === 'connected'} aria-busy={view.state === 'loading' || busy || undefined}>
       <div className="connection-head">
@@ -364,11 +379,11 @@ function ConnectionRow({ platform, view, status, connect, onReload, onRetrySync,
       {view.state === 'not-connected' && <div className="connection-actions">{connect}</div>}
       {view.state === 'connected' && (
         <div className="connection-actions">
-          <span className="connection-status" data-testid={`${id}-status`} data-error={view.connection.last_error !== null}>
-            {view.syncing ? 'Syncing your games…' : syncedText(view.connection)}
+          <span className="connection-status" data-testid={`${id}-status`} data-error={view.connection.last_error !== null || visitFailed}>
+            {syncing ? 'Syncing your games…' : visitFailed ? `The sync failed: ${visitSync.message}` : syncedText(view.connection)}
           </span>
           <span className="connection-buttons">
-            {view.gamesLink && !view.syncing && (
+            {view.gamesLink && !syncing && (
               <a href="#/games" className="connection-games" data-testid={`${id}-games`}>
                 See your games →
               </a>

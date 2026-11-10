@@ -5,13 +5,13 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 ## Next session
 - Last session: wrote the gamification and harness specs, then shipped gamification 01–07 (one commit each; 06 = Chess.com import beside Lichess; 07 = the game review popup and the two-column progress page; 08 = Your games as a report with filters, two charts, the top opening and the game list): the slip card in Practice; Lichess import and the Your games report on `#/progress` (hotspots link to `#/learn/<id>?node=…&band=…`); mistakes in every tree (221, build-tree + engine best moves), Punish mode and the Explore "?" row, the Italian's 61 mistake/punish notes; bot games against Stockfish lite in a worker with out-of-book scoring; Ready N in the gallery and per level, day extras and the Full day toast. 2898 unit + 114 e2e green.
 - Mid-flight: nothing (the other eleven openings' mistake/punish notes are optional extras: `npm run notes-todo` lists them as `kind: punish`)
-- Start with: David runs `bash scripts/setup-account.sh` (creates the Supabase project and the Google client, applies the migrations, fills `.env.local`), then `vercel link` + env + `vercel --prod`, `supabase/cron.sql`, `npm run smoke-account`; then tries sign-in, Connect Lichess and a sync for real. Code-wise next: the simple engine verdict (ticket 09 candidate) or harness 01 on the Vercel stack.
+- Start with: David runs `bash scripts/setup-account.sh` (creates the Supabase project and the Google client, applies the migrations, fills `.env.local`), then `vercel link` + env + `vercel --prod`, `npm run smoke-account`; then tries sign-in, Connect Lichess and a sync for real. Code-wise next: the simple engine verdict (ticket 09 candidate) or harness 01 on the Vercel stack.
 
 ## In progress
 (none)
 
 ## Next
-- Profiles: the human steps (`bash scripts/setup-account.sh`: Supabase project, Google OAuth client, keys; then `vercel link`, env, `vercel --prod`, `supabase/cron.sql`, `npm run smoke-account`), then a hand check of sign-in, a Lichess connection and a sync against the real project
+- Profiles: the human steps (`bash scripts/setup-account.sh`: Supabase project, Google OAuth client, keys; then `vercel link`, env, `vercel --prod`, `npm run smoke-account`), then a hand check of sign-in, a Lichess connection and a sync against the real project
 - The simple engine verdict (ticket 09 candidate, parked by David on 2026-10-09 pending the profiles work): store the engine's best move per taught position, "Engine prefers" in Explore at ≥ 0.3, Practice accepts it, builder veto 0.5 / candidates 1%
 - The coaching harness (`.scratch/harness/spec.md`, tickets 01–06): a `server/` coach (Socratic hint, game debrief, weekly plan, note writer) with OpenRouter + Anthropic adapters, Langfuse tracing, golden sets, a model matrix and gates, online outcomes
 - Band switch keeps your place: preserve the selected line + expanded branches across levels (fall back to the nearest existing ancestor) instead of resetting

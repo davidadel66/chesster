@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { installFakeSupabase, presetSignedIn } from './fakes/account';
+import { installFakeSupabase, presetSignedIn, syncedAgo } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
 
 // The Profile page as the account hub: one row per connected site with explicit states (loading, a failed
@@ -144,6 +144,31 @@ test('connecting a second site within the minute another one synced waits the th
   await expect(page.getByTestId('connection-chesscom-games')).toBeVisible();
   expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(2);
   expect(fake.games).toHaveLength(1);
+});
+
+test('the sync on visit: a stale row says Syncing… until it lands, then its synced text; it syncs once', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { connections: [{ ...lichess(), last_synced_at: syncedAgo(40) }] });
+  let release = () => {};
+  fake.syncHold = new Promise<void>((r) => (release = r));
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('Syncing your games…');
+  await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-state', 'not-connected');
+  release();
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced just now');
+  expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(1);
+});
+
+test('a cancelled Lichess sign-in: a notice on the Lichess row, and the URL is clean', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  await presetSignedIn(page, fake);
+  await page.goto('/?connect=lichess&error=access_denied&error_description=user+cancelled+authorization');
+  await expect(page.getByTestId('connection-lichess-notice')).toHaveText('Lichess sign-in was cancelled.');
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'not-connected');
+  await expect(page.getByTestId('connect-lichess')).toBeEnabled();
+  await expect(page).toHaveURL(/\/#\/profile$/);
+  expect(new URL(page.url()).search).toBe('');
+  expect(fake.requests.some((r) => r.startsWith('POST lichess token'))).toBe(false);
 });
 
 test('Delete my account sits in the danger zone, apart from Sign out, and needs “delete” typed', async ({ page }) => {

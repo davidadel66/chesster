@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { webcrypto } from 'node:crypto'
-import { authorizeUrl, base64url, challengeOf, parseCallback, verifierFrom } from './lichessOauth'
+import { authorizeUrl, base64url, callbackError, challengeOf, parseCallback, verifierFrom } from './lichessOauth'
 
 describe('lichess oauth (pure parts)', () => {
   it('a verifier is 64 unreserved characters from the bytes', () => {
@@ -30,5 +30,14 @@ describe('lichess oauth (pure parts)', () => {
     expect(parseCallback('?connect=lichess&code=abc&state=s')).toEqual({ code: 'abc', state: 's' })
     expect(parseCallback('?code=abc')).toBeNull()
     expect(parseCallback('?connect=lichess&code=abc')).toBeNull()
+  })
+
+  it('a denied or failed sign-in reads as a plain message; anything else is not one', () => {
+    expect(callbackError('?connect=lichess&error=access_denied&error_description=user+cancelled')).toBe('Lichess sign-in was cancelled.')
+    expect(callbackError('?connect=lichess&error=server_error&error_description=Something+broke')).toBe('Lichess sign-in failed: Something broke')
+    expect(callbackError('?connect=lichess&error=invalid_request')).toBe('Lichess sign-in failed (invalid_request); try again.')
+    expect(callbackError('?connect=lichess&code=abc&state=s')).toBeNull()
+    expect(callbackError('?error=access_denied')).toBeNull()
+    expect(callbackError('')).toBeNull()
   })
 })

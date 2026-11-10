@@ -3,13 +3,13 @@ import type { GameSummary } from '../progress/progress'
 /**
  * The server sync's pure parts (profiles spec, ticket 03): what to ask each site for, given the connection's
  * cursor, and how the cursor moves on. The first sync of a connection reaches back a year or 500 games; later
- * ones only what is new. Shared by the functions and their tests; the browser never syncs.
+ * ones only what is new. Shared by the functions and their tests; the browser only asks the server to sync.
  */
 export const FIRST_SYNC_DAYS = 365
 export const FIRST_SYNC_GAMES = 500
 export const LATER_SYNC_GAMES = 100
-export const STALE_AFTER_MS = 55 * 60_000 // the cron's threshold
-export const REFRESH_AFTER_MS = 10 * 60_000 // the Games page's threshold
+export const STALE_AFTER_MS = 55 * 60_000 // the daily backstop cron's threshold
+export const VISIT_SYNC_AFTER_MS = 15 * 60_000 // a visit syncs a site older than this (ADR 0004)
 export const USER_SYNC_THROTTLE_MS = 60_000
 
 /** What a connection remembers between syncs. */
@@ -69,9 +69,9 @@ export function gameRows(userId: string, platform: 'lichess' | 'chesscom', games
   }))
 }
 
-/** Whether the Games page should refresh on open: a connection exists and none was synced within REFRESH_AFTER_MS. */
-export function needsRefresh(connections: { last_synced_at: string | null }[], now: number): boolean {
-  if (connections.length === 0) return false
-  const newest = connections.reduce((m, c) => Math.max(m, c.last_synced_at ? Date.parse(c.last_synced_at) : 0), 0)
-  return newest === 0 || now - newest > REFRESH_AFTER_MS
-}
+/**
+ * Whether a visit should start a sync (ADR 0004): some connected site was never synced, or not within
+ * VISIT_SYNC_AFTER_MS. Nothing connected: no.
+ */
+export const syncDueOnVisit = (connections: { last_synced_at: string | null }[], now: number): boolean =>
+  connections.some((c) => isStale(c.last_synced_at, now, VISIT_SYNC_AFTER_MS))
