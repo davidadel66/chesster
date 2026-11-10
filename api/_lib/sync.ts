@@ -1,3 +1,4 @@
+import { fetchAllPages } from '../../src/account/paging'
 import { fetchChesscomGames } from '../../src/games/chesscom'
 import { matchAll } from '../../src/games/import'
 import { fetchGames } from '../../src/games/lichess'
@@ -35,9 +36,14 @@ export async function syncUser(deps: Deps, userId: string, loadTree: (id: Openin
   return { connections: out, added, skipped: false }
 }
 
+/** Every stored id, paged past the project's row cap (ordered by the key, so pages neither overlap nor skip). */
 async function knownIds(deps: Deps, userId: string, platform: 'lichess' | 'chesscom'): Promise<Set<string>> {
-  const { data } = await deps.supabase.from('games').select('id').eq('user_id', userId).eq('platform', platform)
-  return new Set(((data ?? []) as { id: string }[]).map((g) => g.id))
+  const rows = await fetchAllPages(async (from, to) => {
+    const { data, error } = await deps.supabase.from('games').select('id').eq('user_id', userId).eq('platform', platform).order('id').range(from, to)
+    if (error) throw new HttpError(500, `could not read the stored games: ${error.message}`)
+    return (data ?? []) as { id: string }[]
+  })
+  return new Set(rows.map((g) => g.id))
 }
 
 export async function syncConnection(
@@ -84,10 +90,13 @@ export async function syncConnection(
 
 /** The cron: every stale connection, by user, in one pass (at most `limit` connections). */
 export async function syncStale(deps: Deps, loadTree: (id: OpeningId) => Promise<OpeningTree>, limit = 50): Promise<{ users: number; added: number }> {
-  const { data, error } = await deps.supabase.from('connections').select('*')
-  if (error) throw new HttpError(500, error.message)
+  const all = await fetchAllPages(async (from, to) => {
+    const { data, error } = await deps.supabase.from('connections').select('*').order('user_id').order('platform').range(from, to)
+    if (error) throw new HttpError(500, error.message)
+    return (data ?? []) as Connection[]
+  })
   const now = deps.now()
-  const stale = ((data ?? []) as Connection[]).filter((c) => isStale(c.last_synced_at, now)).slice(0, limit)
+  const stale = all.filter((c) => isStale(c.last_synced_at, now)).slice(0, limit)
   const users = [...new Set(stale.map((c) => c.user_id))]
   let added = 0
   for (const userId of users) {
