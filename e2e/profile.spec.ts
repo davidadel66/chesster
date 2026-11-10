@@ -1,0 +1,197 @@
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { installFakeSupabase, presetSignedIn } from './fakes/account';
+import type { FakeConnection } from './fakes/account';
+
+// The Profile page as the account hub: one row per connected site with explicit states (loading, a failed
+// read with Retry, not connected, connected), Disconnect behind a confirmation that counts the games,
+// connecting syncs straight away, Delete my account in a danger zone behind a typed "delete", and 390px.
+// Supabase and the API are the fake in e2e/fakes/account.ts.
+
+const lichess = (): FakeConnection => ({ platform: 'lichess', username: 'DavidOnLichess', verified: true, last_synced_at: new Date().toISOString(), last_error: null });
+const games = (platform: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `${platform}-${i}`, platform, summary: {} }));
+
+const sideways = (page: Page) =>
+  page.evaluate(() => {
+    const el = (globalThis as unknown as { document: { documentElement: { scrollWidth: number; clientWidth: number } } }).document.documentElement;
+    return el.scrollWidth - el.clientWidth;
+  });
+
+test('connections: each row says Checking… with its controls disabled while they load, then shows its state', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { connections: [lichess()] });
+  let release = () => {};
+  fake.connectionsHold = new Promise<void>((r) => (release = r));
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  for (const site of ['lichess', 'chesscom']) {
+    await expect(page.getByTestId(`connection-${site}`)).toHaveAttribute('data-state', 'loading');
+    await expect(page.getByTestId(`connection-${site}`)).not.toContainText('not connected');
+  }
+  await expect(page.getByTestId('connect-lichess')).toBeDisabled();
+  await expect(page.getByTestId('chesscom-username')).toBeDisabled();
+  await expect(page.getByTestId('connect-chesscom')).toBeDisabled();
+  release();
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
+  await expect(page.getByTestId('connection-lichess-user')).toContainText('DavidOnLichess');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced just now');
+  await expect(page.getByTestId('connection-lichess-games')).toHaveAttribute('href', '#/games');
+  await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-state', 'not-connected');
+  await expect(page.getByTestId('chesscom-username')).toBeEnabled();
+});
+
+test('connections: a failed read shows on each row with Retry, and Retry loads them', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { connections: [lichess()] });
+  fake.connectionsDown = true;
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'error');
+  await expect(page.getByTestId('connection-lichess-error')).toContainText('the database is unavailable');
+  await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-state', 'error');
+  await expect(page.getByTestId('profile-connections')).not.toContainText('not connected');
+  fake.connectionsDown = false;
+  await page.getByTestId('connection-lichess-retry').click();
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
+  await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-state', 'not-connected');
+});
+
+test('Disconnect asks first with the site’s game count: Cancel keeps the connection, Disconnect removes it and its games', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { connections: [lichess()], games: [...games('lichess', 3), ...games('chesscom', 2)] });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await page.getByTestId('disconnect-lichess').click();
+  await expect(page.getByTestId('disconnect-dialog')).toBeVisible();
+  await expect(page.getByTestId('disconnect-text')).toHaveText('This removes Lichess’s 3 games from e4pawn.');
+  await page.getByTestId('disconnect-cancel').click();
+  await expect(page.getByTestId('disconnect-dialog')).toBeHidden();
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
+  expect(fake.requests.some((r) => r.startsWith('DELETE /api/connect'))).toBe(false);
+  expect(fake.connections.map((c) => c.platform)).toEqual(['lichess']);
+
+  await page.getByTestId('disconnect-lichess').click();
+  await page.getByTestId('disconnect-confirm').click();
+  await expect(page.getByTestId('connection-lichess-notice')).toHaveText('Lichess disconnected; its games are forgotten.');
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'not-connected');
+  expect(fake.connections).toEqual([]);
+  expect(fake.games.map((g) => g.platform)).toEqual(['chesscom', 'chesscom']);
+});
+
+test('Disconnect says “all of” the site’s games when they can’t be counted', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { connections: [lichess()] });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
+  fake.gamesDown = true;
+  await page.getByTestId('disconnect-lichess').click();
+  await expect(page.getByTestId('disconnect-text')).toHaveText('This removes all of Lichess’s games from e4pawn.');
+});
+
+test('connecting Chess.com syncs straight away: Syncing…, then the synced text and See your games →; a failed sync shows on the row with Retry', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { pendingGames: games('chesscom', 2) });
+  await presetSignedIn(page, fake);
+  fake.syncDown = true;
+  await page.goto('/#/profile');
+  await page.getByTestId('chesscom-username').fill('davidb');
+  await page.getByTestId('connect-chesscom').click();
+  await expect(page.getByTestId('connection-chesscom-notice')).toHaveText('The sync failed: Chess.com did not answer');
+  await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-state', 'connected');
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('not synced yet');
+  await expect(page.getByTestId('connection-chesscom-games')).toHaveCount(0);
+
+  fake.syncDown = false;
+  let release = () => {};
+  fake.syncHold = new Promise<void>((r) => (release = r));
+  await page.getByTestId('connection-chesscom-sync-retry').click();
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('Syncing your games…');
+  await expect(page.getByTestId('disconnect-chesscom')).toBeDisabled();
+  release();
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced just now');
+  await expect(page.getByTestId('connection-chesscom-games')).toHaveText('See your games →');
+  expect(fake.games).toHaveLength(2);
+  await page.getByTestId('connection-chesscom-games').click();
+  await expect(page).toHaveURL(/#\/games$/);
+});
+
+test('connecting Chess.com shows Syncing… while the first sync runs', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  await presetSignedIn(page, fake);
+  let release = () => {};
+  fake.syncHold = new Promise<void>((r) => (release = r));
+  await page.goto('/#/profile');
+  await page.getByTestId('chesscom-username').fill('davidb');
+  await page.getByTestId('connect-chesscom').click();
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('Syncing your games…');
+  await expect(page.getByTestId('connection-chesscom-notice')).toHaveText('Chess.com connected as davidb.');
+  release();
+  await expect(page.getByTestId('connection-chesscom-games')).toBeVisible();
+  expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(1);
+});
+
+test('Delete my account sits in the danger zone, apart from Sign out, and needs “delete” typed', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('profile-signed-in').getByTestId('signout')).toBeVisible();
+  await expect(page.getByTestId('profile-signed-in').getByTestId('delete-account')).toHaveCount(0);
+  const danger = page.getByTestId('profile-danger');
+  await expect(danger.getByTestId('delete-account')).toBeVisible();
+  const order = await page.locator('[data-testid="profile-signed-in"], [data-testid="profile-connections"], [data-testid="profile-danger"]').evaluateAll((els) =>
+    els.map((e) => (e as unknown as { dataset: { testid: string } }).dataset.testid),
+  );
+  expect(order, 'the danger zone comes last').toEqual(['profile-signed-in', 'profile-connections', 'profile-danger']);
+
+  await danger.getByTestId('delete-account').click();
+  const confirm = page.getByTestId('delete-account-confirm');
+  await expect(confirm).toBeDisabled();
+  await page.getByTestId('delete-account-type').fill('delet');
+  await expect(confirm).toBeDisabled();
+  await page.getByTestId('delete-account-type').press('Enter');
+  expect(fake.deleted, 'Enter with the wrong word does nothing').toBe(false);
+  await page.getByTestId('delete-account-cancel').click();
+  expect(fake.deleted).toBe(false);
+
+  await danger.getByTestId('delete-account').click();
+  await expect(page.getByTestId('delete-account-type'), 'the typed word is cleared on reopen').toHaveValue('');
+  await page.getByTestId('delete-account-type').fill('DELETE');
+  await confirm.click();
+  await expect(page.getByTestId('profile-signed-out')).toBeVisible();
+  await expect(page.getByTestId('profile-notice')).toHaveText('Your account and everything under it are gone.');
+  expect(fake.deleted).toBe(true);
+});
+
+test('signed out: one block with Sign in, and no account sections', async ({ page }) => {
+  await installFakeSupabase(page);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('profile-signed-out')).toBeVisible();
+  await expect(page.getByTestId('signin-google')).toBeVisible();
+  await expect(page.getByTestId('profile-connections')).toHaveCount(0);
+  await expect(page.getByTestId('profile-danger')).toHaveCount(0);
+});
+
+test('390px wide: neither the signed-in nor the signed-out page scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fake = await installFakeSupabase(page, {
+    user: { id: '11111111-2222-3333-4444-555555555555', email: 'a.very.long.address.for.testing@example-domain.com' },
+    connections: [lichess(), { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: null, last_error: 'Chess.com did not answer in time; it will be tried again within the hour' }],
+  });
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('profile-signed-out')).toBeVisible();
+  expect(await sideways(page)).toBe(0);
+
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await page.reload();
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
+  await expect(page.getByTestId('connection-chesscom-status')).toContainText('last sync failed');
+  expect(await sideways(page)).toBe(0);
+  await page.screenshot({ path: 'test-results/profile-390-signed-in.png', fullPage: true });
+});
+
+test('1440 wide: the signed-in page (screenshot)', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  const fake = await installFakeSupabase(page, { connections: [lichess()] });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
+  expect(await sideways(page)).toBe(0);
+  await page.screenshot({ path: 'test-results/profile-1440-signed-in.png', fullPage: true });
+});

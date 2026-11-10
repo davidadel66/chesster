@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 import { supabase } from './supabase'
+import type { ConnectionsLoad } from './profileView'
 
 /** A connected chess site as the account has it (the `connections` table, readable by its owner). */
 export interface Connection {
@@ -13,29 +14,47 @@ export interface Connection {
 
 export const PLATFORM_LABEL = { lichess: 'Lichess', chesscom: 'Chess.com' } as const
 
+/** The account's connections; rejects when the read fails (the page shows it, with Retry). */
 export async function loadConnections(userId: string): Promise<Connection[]> {
   if (!supabase) return []
-  const { data } = await supabase.from('connections').select('platform, username, verified, last_synced_at, last_error').eq('user_id', userId)
+  const { data, error } = await supabase.from('connections').select('platform, username, verified, last_synced_at, last_error').eq('user_id', userId)
+  if (error) throw new Error(error.message)
   return (data ?? []) as Connection[]
 }
 
-/** The account's connections, reloaded on demand (after a connect or disconnect). */
-export function useConnections(userId: string | null): { connections: Connection[]; loading: boolean; reload: () => void } {
-  const [state, setState] = useState<{ connections: Connection[]; loading: boolean; tick: number }>({ connections: [], loading: userId !== null, tick: 0 })
-  const reload = useCallback(() => setState((s) => ({ ...s, tick: s.tick + 1 })), [])
+/**
+ * The account's connections, reloaded on demand (after a connect, a disconnect or a sync). A reload keeps the
+ * rows on screen until the new read lands; after a failed read it starts over from loading (the Retry). Only
+ * the latest read lands.
+ */
+export function useConnections(userId: string | null): { load: ConnectionsLoad; connections: Connection[]; loading: boolean; reload: () => void } {
+  const [state, setState] = useState<{ load: ConnectionsLoad; tick: number }>({
+    load: userId === null ? { status: 'done', connections: [] } : { status: 'loading' },
+    tick: 0,
+  })
+  const reload = useCallback(() => setState((s) => ({ load: s.load.status === 'error' ? { status: 'loading' } : s.load, tick: s.tick + 1 })), [])
   useEffect(() => {
     if (userId === null) return
     let live = true
-    void loadConnections(userId).then((connections) => {
-      if (live) setState((s) => ({ ...s, connections, loading: false }))
-    })
+    loadConnections(userId).then(
+      (connections) => {
+        if (live) setState((s) => ({ ...s, load: { status: 'done', connections } }))
+      },
+      (e: unknown) => {
+        if (live) setState((s) => ({ ...s, load: { status: 'error', message: e instanceof Error ? e.message : String(e) } }))
+      },
+    )
     return () => {
       live = false
     }
   }, [userId, state.tick])
-  return { connections: state.connections, loading: state.loading, reload }
+  const { load } = state
+  return { load, connections: load.status === 'done' ? load.connections : [], loading: load.status === 'loading', reload }
 }
 
 export const connectLichess = (accessToken: string) => api<{ connection: Connection }>('/api/connect/lichess', { body: { accessToken } })
 export const connectChesscom = (username: string) => api<{ connection: Connection }>('/api/connect/chesscom', { body: { username } })
 export const disconnect = (platform: Connection['platform']) => api<{ ok: true }>(`/api/connect/${platform}`, { method: 'DELETE' })
+
+/** Pulls new games for every connected site now (the server throttles it to once a minute). */
+export const syncNow = () => api<{ connections: Connection[]; added: number; skipped: boolean }>('/api/sync')

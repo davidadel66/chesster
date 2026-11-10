@@ -19,6 +19,13 @@ export async function loadAccountGames(userId: string): Promise<Record<string, G
   return out
 }
 
+/** How many of the account's games came from a site (the Disconnect confirmation); null when it can't be read. */
+export async function countSiteGames(userId: string, platform: 'lichess' | 'chesscom'): Promise<number | null> {
+  if (!supabase) return null
+  const { count, error } = await supabase.from('games').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('platform', platform)
+  return error || count === null ? null : count
+}
+
 export async function saveBotGame(userId: string, id: string, game: GameSummary): Promise<boolean> {
   if (!supabase) return false
   const { error } = await supabase

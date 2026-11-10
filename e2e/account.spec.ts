@@ -84,6 +84,7 @@ test('sign out keeps the browser copy; delete account removes the account and si
   await page.getByTestId('signin-google').click();
   await expect(page.getByTestId('profile-signed-in')).toBeVisible();
   await page.getByTestId('delete-account').click();
+  await page.getByTestId('delete-account-type').fill('delete');
   await page.getByTestId('delete-account-confirm').click();
   await expect(page.getByTestId('profile-notice')).toHaveText('Your account and everything under it are gone.');
   await expect(page.getByTestId('profile-signed-out')).toBeVisible();
@@ -101,26 +102,27 @@ test('connections: Chess.com by username (an unknown one shows the server’s me
   // Chess.com: unknown, then known.
   await page.getByTestId('chesscom-username').fill('nobody');
   await page.getByTestId('connect-chesscom').click();
-  await expect(page.getByTestId('profile-notice')).toHaveText('No Chess.com player called nobody');
+  await expect(page.getByTestId('connection-chesscom-notice')).toHaveText('No Chess.com player called nobody');
   await page.getByTestId('chesscom-username').fill('DavidB');
   await page.getByTestId('connect-chesscom').click();
-  await expect(page.getByTestId('profile-notice')).toHaveText('Chess.com connected as davidb.');
+  await expect(page.getByTestId('connection-chesscom-notice')).toHaveText('Chess.com connected as davidb.');
   await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-connected', 'true');
   await expect(page.getByTestId('connection-chesscom-user')).toHaveText('davidb');
-  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('not synced yet');
+  await expect(page.getByTestId('connection-chesscom-status'), 'connecting synced straight away').toHaveText('synced just now');
 
   // Lichess: off to lichess.org and back with a code; the token is exchanged with the verifier and verified by the server.
   await page.getByTestId('connect-lichess').click();
-  await expect(page.getByTestId('profile-notice')).toHaveText('Lichess connected as DavidOnLichess.');
+  await expect(page.getByTestId('connection-lichess-notice')).toHaveText('Lichess connected as DavidOnLichess.');
   expect(fake.requests.some((r) => r.startsWith('POST lichess token code=lichess-code verifier=yes'))).toBe(true);
   await expect(page.getByTestId('connection-lichess-user')).toContainText('DavidOnLichess');
   await expect(page.getByTestId('connection-lichess-user')).toContainText('verified');
   await expect.poll(() => new URL(page.url()).search, 'the callback params are cleaned off the URL').toBe('');
   expect(new URL(page.url()).hash).toBe('#/profile');
 
-  // Disconnect Lichess: the row returns to Connect.
+  // Disconnect Lichess (confirmed): the row returns to Connect.
   await page.getByTestId('disconnect-lichess').click();
-  await expect(page.getByTestId('profile-notice')).toHaveText('Lichess disconnected; its games are forgotten.');
+  await page.getByTestId('disconnect-confirm').click();
+  await expect(page.getByTestId('connection-lichess-notice')).toHaveText('Lichess disconnected; its games are forgotten.');
   await expect(page.getByTestId('connect-lichess')).toBeVisible();
   expect(fake.connections.map((c) => c.platform)).toEqual(['chesscom']);
 });

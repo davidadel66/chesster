@@ -33,6 +33,12 @@ export interface FakeState {
   /** Reading the games: each GET waits for `gamesHold` when set, and answers 500 while `gamesDown`. */
   gamesHold: Promise<void> | null;
   gamesDown: boolean;
+  /** Reading the connections: each GET waits for `connectionsHold` when set, and answers 500 while `connectionsDown`. */
+  connectionsHold: Promise<void> | null;
+  connectionsDown: boolean;
+  /** POST /api/sync: waits for `syncHold` when set, and answers 502 while `syncDown`. */
+  syncHold: Promise<void> | null;
+  syncDown: boolean;
   /** What the fake Lichess and Chess.com say: the Lichess username behind any token; the Chess.com players that exist. */
   lichessUser: string;
   chesscomPlayers: string[];
@@ -82,6 +88,10 @@ export async function installFakeSupabase(
     pendingGames: opts.pendingGames ?? [],
     gamesHold: null,
     gamesDown: false,
+    connectionsHold: null,
+    connectionsDown: false,
+    syncHold: null,
+    syncDown: false,
     lichessUser: opts.lichessUser ?? 'DavidOnLichess',
     chesscomPlayers: opts.chesscomPlayers ?? ['davidb'],
     otpSentTo: [],
@@ -130,6 +140,13 @@ export async function installFakeSupabase(
       return route.fulfill({ status: 204, body: '' });
     }
     if (path === '/rest/v1/games') {
+      if (req.method() === 'HEAD') {
+        // `select('id', { count: 'exact', head: true })` filtered by platform: the count rides in Content-Range.
+        if (state.gamesDown) return route.fulfill({ status: 500, body: '' });
+        const platform = url.searchParams.get('platform')?.replace(/^eq\./, '');
+        const n = state.games.filter((g) => platform === undefined || g.platform === platform).length;
+        return route.fulfill({ status: 200, headers: { 'content-range': `*/${n}`, 'access-control-expose-headers': 'content-range' }, body: '' });
+      }
       if (req.method() === 'GET') {
         if (state.gamesHold) await state.gamesHold;
         if (state.gamesDown) {
@@ -146,6 +163,10 @@ export async function installFakeSupabase(
       return route.fulfill({ status: 201, headers: { 'content-type': 'application/json' }, body: '[]' });
     }
     if (path === '/rest/v1/connections' && req.method() === 'GET') {
+      if (state.connectionsHold) await state.connectionsHold;
+      if (state.connectionsDown) {
+        return json(500, { code: 'XX000', details: null, hint: null, message: 'the database is unavailable' });
+      }
       return json(200, state.connections.map((c) => ({ ...c, user_id: user.id })));
     }
     if (path === '/rest/v1/progress') {
@@ -191,6 +212,8 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
     const req = route.request();
     state.requests.push(`${req.method()} /api/sync`);
     if (!(req.headers()['authorization'] ?? '').startsWith('Bearer ')) return json(route, 401, { error: 'sign in first' });
+    if (state.syncHold) await state.syncHold;
+    if (state.syncDown) return json(route, 502, { error: 'Chess.com did not answer' });
     const added = state.pendingGames.length;
     state.games.push(...state.pendingGames);
     state.pendingGames = [];
@@ -221,6 +244,7 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
     if (req.method() === 'DELETE') {
       const platform = path.split('/').pop();
       state.connections = state.connections.filter((c) => c.platform !== platform);
+      state.games = state.games.filter((g) => g.platform !== platform);
       return json(route, 200, { ok: true });
     }
     return json(route, 404, { error: 'no such route' });

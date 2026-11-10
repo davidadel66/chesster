@@ -1737,7 +1737,80 @@ button:disabled {
 /* Accounts (profiles 01): the profile page (the header's chip is a nav link). */
 
 .simple-page-body.profile-body {
-  max-width: 560px;
+  max-width: 600px;
+}
+
+/* One section per card, stacked: the account, the connected sites, the danger zone. */
+.profile-card + .profile-card {
+  margin-top: 16px;
+}
+
+.profile-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.profile-identity {
+  margin-bottom: 14px;
+}
+
+.profile-identity > div {
+  min-width: 0;
+}
+
+.simple-page-body .profile-identity .profile-email-line {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Delete my account sits apart at the bottom, behind a typed confirmation. */
+.profile-card.profile-danger {
+  margin-top: 40px;
+  border-color: var(--danger);
+  box-shadow: none;
+}
+
+.profile-danger h2 {
+  color: var(--danger);
+  font-size: 22px;
+}
+
+.btn-danger-quiet {
+  display: inline-block;
+  box-sizing: border-box;
+  padding: 9px 16px;
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--danger);
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.btn-danger-quiet:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.profile-confirm-label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 14px;
+}
+
+.profile-confirm-input {
+  box-sizing: border-box;
+  width: 100%;
+  margin-bottom: 20px;
+  padding: 8px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
 }
 
 .profile-card {
@@ -1885,17 +1958,6 @@ button:disabled {
 }
 
 /* Connected sites (profiles 02). */
-.profile-connections {
-  margin-top: 20px;
-  padding-top: 16px;
-  border-top: 1px solid var(--border);
-}
-
-.profile-connections h3 {
-  margin: 0 0 4px;
-  font-size: 15px;
-  font-weight: 600;
-}
 
 .simple-page-body .profile-connections-intro {
   font-size: 13px;
@@ -1948,8 +2010,41 @@ button:disabled {
 }
 
 .connection-status {
+  min-width: 0;
   color: var(--muted);
   font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.connection-status.connection-error,
+.connection-status[data-error='true'] {
+  color: var(--danger);
+}
+
+.connection-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.connection-games {
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.connection-notice-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.simple-page-body .connection-notice-row .profile-notice {
+  flex: 1 1 200px;
+  margin: 0;
+  font-size: 13px;
+  overflow-wrap: anywhere;
 }
 
 .connection-form {
@@ -1961,6 +2056,7 @@ button:disabled {
 
 .connection-form input {
   flex: 1 1 180px;
+  min-width: 0;
   padding: 7px 10px;
   border: 1px solid var(--border-strong);
   border-radius: 8px;

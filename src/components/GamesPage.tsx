@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { api } from '../account/api'
-import { PLATFORM_LABEL, useConnections } from '../account/connections'
+import { PLATFORM_LABEL, syncNow, useConnections } from '../account/connections'
 import type { Connection } from '../account/connections'
 import { loadAccountGames } from '../account/games'
 import { useSession } from '../account/session'
@@ -78,7 +77,7 @@ function GamesPageBody({ session, userId, progress }: { session: Session['status
     setRefreshing(true)
     setNotice(null)
     try {
-      const result = await api<{ added: number; skipped: boolean }>('/api/sync')
+      const result = await syncNow()
       setNotice(result.skipped ? 'Synced less than a minute ago.' : result.added === 0 ? 'No new games.' : `${result.added} new ${result.added === 1 ? 'game' : 'games'}.`)
       reloadConnections()
       loadGames()

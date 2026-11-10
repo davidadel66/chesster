@@ -1,23 +1,62 @@
 import { useEffect, useRef, useState } from 'react'
-import type { FormEvent } from 'react'
+import type { FormEvent, ReactNode } from 'react'
 import { ApiError } from '../account/api'
-import { PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, useConnections } from '../account/connections'
+import { PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, syncNow, useConnections } from '../account/connections'
 import type { Connection } from '../account/connections'
+import { countSiteGames } from '../account/games'
 import { finishLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
+import { DELETE_WORD, connectionRow, deleteConfirmed, disconnectText } from '../account/profileView'
+import type { RowAction, RowView } from '../account/profileView'
 import { deleteAccount, signInWithEmail, signInWithGoogle, signOut, useSession } from '../account/session'
 import { syncedText } from '../account/synced'
 import { SiteHeader } from './SiteHeader'
 
+type Platform = Connection['platform']
+type Notice = { kind: 'info' | 'error'; text: string }
+/** A row's notice; `retry` puts a Retry (of the sync) beside it. */
+type RowNotice = Notice & { retry?: boolean }
+
+const errorText = (e: unknown): string => (e instanceof ApiError || e instanceof Error ? e.message : 'Something went wrong; try again.')
+
 /**
- * `#/profile` (profiles spec, ticket 01): sign in with Google or an email link; signed in, the account, sign
- * out and delete account. The connections arrive in ticket 02.
+ * `#/profile`, the account hub: one state at a time (accounts off, checking the session, signed out with
+ * Sign in, signed in). Signed in: the account with Sign out, the connected sites (one row each, connecting
+ * starts a sync), and Delete my account in a danger zone at the bottom. Every notice sits beside the action
+ * that caused it. Keyed by the account, so signing in as someone else starts the page over.
  */
 export function ProfilePage() {
   const session = useSession()
+  // Survives the switch to signed out, so "your account is gone" shows on the Sign in block.
+  const [farewell, setFarewell] = useState<Notice | null>(null)
+
+  return (
+    <div className="simple-page" data-testid="profile-page">
+      <SiteHeader current="profile" />
+      <main className="simple-page-body profile-body">
+        <h1>Profile</h1>
+        {session.status === 'off' && (
+          <section className="profile-card" data-testid="profile-off">
+            <p>Accounts aren’t set up on this deployment, so progress stays in this browser.</p>
+          </section>
+        )}
+        {session.status === 'loading' && (
+          <section className="profile-card" data-testid="profile-loading" aria-busy="true">
+            <p role="status">Checking your session…</p>
+          </section>
+        )}
+        {session.status === 'out' && <SignIn farewell={farewell} />}
+        {session.status === 'in' && <AccountHub key={session.user.id} user={session.user} onDeleted={setFarewell} />}
+      </main>
+    </div>
+  )
+}
+
+/** Signed out: one block with Sign in. `farewell` is the account just deleted, until the next notice here. */
+function SignIn({ farewell }: { farewell: Notice | null }) {
   const [email, setEmail] = useState('')
-  const [notice, setNotice] = useState<{ kind: 'info' | 'error'; text: string } | null>(null)
+  const [own, setNotice] = useState<Notice | null>(null)
+  const notice = own ?? farewell
   const [busy, setBusy] = useState(false)
-  const confirmRef = useRef<HTMLDialogElement>(null)
 
   const sendLink = async (e: FormEvent) => {
     e.preventDefault()
@@ -29,100 +68,88 @@ export function ProfilePage() {
     setNotice(error ? { kind: 'error', text: error } : { kind: 'info', text: `Check ${address} for a sign-in link.` })
   }
 
-  const remove = async () => {
-    confirmRef.current?.close()
-    setBusy(true)
-    const error = await deleteAccount()
-    setBusy(false)
-    setNotice(error ? { kind: 'error', text: error } : { kind: 'info', text: 'Your account and everything under it are gone.' })
-  }
-
   return (
-    <div className="simple-page" data-testid="profile-page">
-      <SiteHeader current="profile" />
-      <main className="simple-page-body profile-body">
-        <h1>Profile</h1>
-        {session.status === 'off' && (
-          <p data-testid="profile-off">Accounts aren’t set up on this deployment, so progress stays in this browser.</p>
-        )}
-        {session.status === 'loading' && <p data-testid="profile-loading">Checking your session…</p>}
-        {session.status === 'out' && (
-          <section className="profile-card" data-testid="profile-signed-out" aria-labelledby="profile-signin-title">
-            <h2 id="profile-signin-title">Sign in</h2>
-            <p>Your progress follows you to any device, and you can connect your Lichess and Chess.com games.</p>
-            <button type="button" className="btn-primary" data-testid="signin-google" onClick={() => void signInWithGoogle()}>
-              Continue with Google
-            </button>
-            <form className="profile-email" onSubmit={sendLink}>
-              <label className="visually-hidden" htmlFor="profile-email">
-                Email
-              </label>
-              <input
-                id="profile-email"
-                data-testid="signin-email"
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-              <button type="submit" className="btn-secondary" data-testid="signin-email-send" disabled={busy || email.trim() === ''}>
-                Email me a link
-              </button>
-            </form>
-          </section>
-        )}
-        {session.status === 'in' && (
-          <section className="profile-card" data-testid="profile-signed-in" aria-labelledby="profile-account-title">
-            <h2 id="profile-account-title">Your account</h2>
-            <p className="profile-email-line" data-testid="profile-email">
-              {session.user.email ?? 'Signed in'}
-            </p>
-            <p>Your progress is saved to this account after every change, and this browser keeps a copy.</p>
-            <div className="profile-actions">
-              <button type="button" className="btn-secondary" data-testid="signout" onClick={() => void signOut()}>
-                Sign out
-              </button>
-              <button type="button" className="btn-danger" data-testid="delete-account" onClick={() => confirmRef.current?.showModal()}>
-                Delete my account
-              </button>
-            </div>
-            <Connections userId={session.user.id} onNotice={setNotice} />
-            <dialog ref={confirmRef} className="progress-dialog" data-testid="delete-account-dialog" aria-labelledby="delete-account-title">
-              <h2 id="delete-account-title">Delete your account?</h2>
-              <p>This removes your account, your progress and your connected games from the server. This browser keeps its own copy until you reset it. It can’t be undone.</p>
-              <div className="progress-dialog-actions">
-                <button type="button" className="btn-secondary" data-testid="delete-account-cancel" autoFocus onClick={() => confirmRef.current?.close()}>
-                  Cancel
-                </button>
-                <button type="button" className="btn-danger" data-testid="delete-account-confirm" onClick={() => void remove()}>
-                  Delete
-                </button>
-              </div>
-            </dialog>
-          </section>
-        )}
-        {notice && (
-          <p className="profile-notice" role="status" data-testid="profile-notice" data-kind={notice.kind}>
-            {notice.text}
-          </p>
-        )}
-      </main>
-    </div>
+    <section className="profile-card" data-testid="profile-signed-out" aria-labelledby="profile-signin-title">
+      <h2 id="profile-signin-title">Sign in</h2>
+      <p>Your progress follows you to any device, and you can connect your Lichess and Chess.com games.</p>
+      <button type="button" className="btn-primary" data-testid="signin-google" onClick={() => void signInWithGoogle()}>
+        Continue with Google
+      </button>
+      <form className="profile-email" onSubmit={sendLink}>
+        <label className="visually-hidden" htmlFor="profile-email">
+          Email
+        </label>
+        <input
+          id="profile-email"
+          data-testid="signin-email"
+          type="email"
+          autoComplete="email"
+          placeholder="you@example.com"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+        />
+        <button type="submit" className="btn-secondary" data-testid="signin-email-send" disabled={busy || email.trim() === ''}>
+          Email me a link
+        </button>
+      </form>
+      {notice && <NoticeLine testId="profile-notice" notice={notice} />}
+    </section>
   )
 }
 
-type Notice = { kind: 'info' | 'error'; text: string } | null
+function AccountHub({ user, onDeleted }: { user: { id: string; email: string | null }; onDeleted: (n: Notice) => void }) {
+  return (
+    <>
+      <section className="profile-card profile-account" data-testid="profile-signed-in" aria-labelledby="profile-account-title">
+        <div className="profile-identity">
+          <div>
+            <h2 id="profile-account-title">Your account</h2>
+            <p className="profile-email-line" data-testid="profile-email">
+              {user.email ?? 'Signed in'}
+            </p>
+          </div>
+          <button type="button" className="btn-secondary" data-testid="signout" onClick={() => void signOut()}>
+            Sign out
+          </button>
+        </div>
+        <p>Your progress is saved to this account after every change, and this browser keeps a copy.</p>
+      </section>
+      <Connections userId={user.id} />
+      <DangerZone onDeleted={onDeleted} />
+    </>
+  )
+}
 
-const errorText = (e: unknown): string => (e instanceof ApiError ? e.message : 'Something went wrong; try again.')
+interface RowStatus {
+  action: RowAction
+  fresh: Connection | null
+  notice: RowNotice | null
+}
+const IDLE: RowStatus = { action: 'idle', fresh: null, notice: null }
 
 /** The connected sites (profiles 02): Lichess by its own sign-in, Chess.com by username; Disconnect forgets the games. */
-function Connections({ userId, onNotice }: { userId: string; onNotice: (n: Notice) => void }) {
-  const { connections, loading, reload } = useConnections(userId)
+function Connections({ userId }: { userId: string }) {
+  const { load, reload } = useConnections(userId)
+  const [rows, setRows] = useState<Record<Platform, RowStatus>>({ lichess: IDLE, chesscom: IDLE })
   const [chesscomName, setChesscomName] = useState('')
-  const [busy, setBusy] = useState<string | null>(null)
-  const lichess = connections.find((c) => c.platform === 'lichess') ?? null
-  const chesscom = connections.find((c) => c.platform === 'chesscom') ?? null
+  const [confirm, setConfirm] = useState<{ platform: Platform; count: number | null } | null>(null)
+  const [counting, setCounting] = useState<Platform | null>(null)
+  const confirmRef = useRef<HTMLDialogElement>(null)
+  const setRow = (platform: Platform, next: Partial<RowStatus>) => setRows((r) => ({ ...r, [platform]: { ...r[platform], ...next } }))
+
+  // The first sync of a site just connected (or its Retry): the row says so, then shows the synced text.
+  const sync = async (platform: Platform, fresh: Connection | null, connected: string | null) => {
+    setRow(platform, { action: 'syncing', fresh, notice: connected === null ? null : { kind: 'info', text: connected } })
+    try {
+      const result = await syncNow()
+      const synced = result.connections.find((c) => c.platform === platform) ?? fresh
+      const text = result.skipped ? 'A sync ran less than a minute ago; Retry in a minute.' : (connected ?? 'Synced.')
+      setRow(platform, { action: 'idle', fresh: synced, notice: { kind: 'info', text, retry: result.skipped } })
+    } catch (e) {
+      setRow(platform, { action: 'idle', notice: { kind: 'error', text: `The sync failed: ${errorText(e)}`, retry: true } })
+    }
+    reload()
+  }
 
   // Back from Lichess: finish the PKCE flow once, then clean the URL.
   const callbackDone = useRef(false)
@@ -131,132 +158,293 @@ function Connections({ userId, onNotice }: { userId: string; onNotice: (n: Notic
     if (callback === null || callbackDone.current) return
     callbackDone.current = true
     history.replaceState(null, '', `${location.pathname}#/profile`)
-    setBusy('lichess')
+    setRows((r) => ({ ...r, lichess: { action: 'connecting', fresh: null, notice: null } }))
     void (async () => {
       const result = await finishLichessConnect(callback)
       if ('error' in result) {
-        onNotice({ kind: 'error', text: result.error })
-      } else {
-        try {
-          const { connection } = await connectLichess(result.token)
-          onNotice({ kind: 'info', text: `Lichess connected as ${connection.username}.` })
-          reload()
-        } catch (e) {
-          onNotice({ kind: 'error', text: errorText(e) })
-        }
+        setRows((r) => ({ ...r, lichess: { ...IDLE, notice: { kind: 'error', text: result.error } } }))
+        return
       }
-      setBusy(null)
+      try {
+        const { connection } = await connectLichess(result.token)
+        await sync('lichess', connection, `Lichess connected as ${connection.username}.`)
+      } catch (e) {
+        setRows((r) => ({ ...r, lichess: { ...IDLE, notice: { kind: 'error', text: errorText(e) } } }))
+      }
     })()
-  }, [onNotice, reload])
+    // Once per visit, on the first render with the account: the callback is in the URL only then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const addChesscom = async (e: FormEvent) => {
     e.preventDefault()
     const name = chesscomName.trim()
-    if (name === '' || busy) return
-    setBusy('chesscom')
+    if (name === '' || rows.chesscom.action !== 'idle') return
+    setRow('chesscom', { action: 'connecting', fresh: null, notice: null })
     try {
       const { connection } = await connectChesscom(name)
-      onNotice({ kind: 'info', text: `Chess.com connected as ${connection.username}.` })
       setChesscomName('')
-      reload()
+      await sync('chesscom', connection, `Chess.com connected as ${connection.username}.`)
     } catch (err) {
-      onNotice({ kind: 'error', text: errorText(err) })
+      setRow('chesscom', { action: 'idle', notice: { kind: 'error', text: errorText(err) } })
     }
-    setBusy(null)
   }
 
-  const remove = async (platform: Connection['platform']) => {
-    setBusy(platform)
+  // Disconnect asks first, with the number of games it removes (null when the count can't be read).
+  const askDisconnect = async (platform: Platform) => {
+    setCounting(platform)
+    const count = await countSiteGames(userId, platform)
+    setCounting(null)
+    setConfirm({ platform, count })
+    confirmRef.current?.showModal()
+  }
+
+  const remove = async () => {
+    confirmRef.current?.close()
+    if (confirm === null) return
+    const { platform } = confirm
+    setRow(platform, { action: 'connecting', notice: null })
     try {
       await disconnect(platform)
-      onNotice({ kind: 'info', text: `${PLATFORM_LABEL[platform]} disconnected; its games are forgotten.` })
+      setRow(platform, { action: 'idle', fresh: null, notice: { kind: 'info', text: `${PLATFORM_LABEL[platform]} disconnected; its games are forgotten.` } })
       reload()
     } catch (err) {
-      onNotice({ kind: 'error', text: errorText(err) })
+      setRow(platform, { action: 'idle', notice: { kind: 'error', text: errorText(err) } })
     }
-    setBusy(null)
   }
 
+  const row = (platform: Platform): RowView => connectionRow(load, platform, rows[platform].action, rows[platform].fresh)
+  const lichess = row('lichess')
+  const chesscom = row('chesscom')
+
   return (
-    <section className="profile-connections" data-testid="profile-connections" aria-labelledby="connections-title">
-      <h3 id="connections-title">Connected sites</h3>
+    <section className="profile-card profile-connections" data-testid="profile-connections" aria-labelledby="connections-title">
+      <h2 id="connections-title">Connected sites</h2>
       <p className="profile-connections-intro">
         Your rated blitz, rapid and classical games are read from the sites’ public data and matched against your openings. Nothing is ever posted.
       </p>
       <ul className="connection-list">
-        <li className="connection" data-testid="connection-lichess" data-connected={lichess !== null}>
-          <div className="connection-head">
-            <span className="connection-name">Lichess</span>
-            {lichess ? (
-              <span className="connection-user" data-testid="connection-lichess-user">
-                {lichess.username}
-                {lichess.verified && <span className="connection-verified"> · verified</span>}
-              </span>
-            ) : (
-              <span className="connection-user">not connected</span>
-            )}
-          </div>
-          <div className="connection-actions">
-            {lichess ? (
-              <>
-                <span className="connection-status" data-testid="connection-lichess-status">
-                  {syncedText(lichess)}
-                </span>
-                <button type="button" className="btn-secondary" data-testid="disconnect-lichess" disabled={busy !== null} onClick={() => void remove('lichess')}>
-                  Disconnect
-                </button>
-              </>
-            ) : (
-              <button type="button" className="btn-primary" data-testid="connect-lichess" disabled={busy !== null || loading} onClick={() => void startLichessConnect()}>
-                {busy === 'lichess' ? 'Connecting…' : 'Connect Lichess'}
+        <ConnectionRow
+          platform="lichess"
+          view={lichess}
+          status={rows.lichess}
+          counting={counting === 'lichess'}
+          onReload={reload}
+          onRetrySync={() => void sync('lichess', rows.lichess.fresh, null)}
+          onDisconnect={() => void askDisconnect('lichess')}
+          connect={
+            <button
+              type="button"
+              className="btn-primary"
+              data-testid="connect-lichess"
+              disabled={lichess.state !== 'not-connected' || lichess.connecting}
+              onClick={() => void startLichessConnect()}
+            >
+              {lichess.state === 'not-connected' && lichess.connecting ? 'Connecting…' : 'Connect Lichess'}
+            </button>
+          }
+        />
+        <ConnectionRow
+          platform="chesscom"
+          view={chesscom}
+          status={rows.chesscom}
+          counting={counting === 'chesscom'}
+          onReload={reload}
+          onRetrySync={() => void sync('chesscom', rows.chesscom.fresh, null)}
+          onDisconnect={() => void askDisconnect('chesscom')}
+          connect={
+            <form className="connection-form" onSubmit={addChesscom}>
+              <label className="visually-hidden" htmlFor="chesscom-username">
+                Chess.com username
+              </label>
+              <input
+                id="chesscom-username"
+                data-testid="chesscom-username"
+                type="text"
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="Chess.com username"
+                disabled={chesscom.state !== 'not-connected' || chesscom.connecting}
+                value={chesscomName}
+                onChange={(e) => setChesscomName(e.target.value)}
+              />
+              <button
+                type="submit"
+                className="btn-primary"
+                data-testid="connect-chesscom"
+                disabled={chesscom.state !== 'not-connected' || chesscom.connecting || chesscomName.trim() === ''}
+              >
+                {chesscom.state === 'not-connected' && chesscom.connecting ? 'Connecting…' : 'Connect'}
               </button>
-            )}
-          </div>
-        </li>
-        <li className="connection" data-testid="connection-chesscom" data-connected={chesscom !== null}>
-          <div className="connection-head">
-            <span className="connection-name">Chess.com</span>
-            {chesscom ? (
-              <span className="connection-user" data-testid="connection-chesscom-user">
-                {chesscom.username}
-              </span>
-            ) : (
-              <span className="connection-user">not connected</span>
-            )}
-          </div>
-          <div className="connection-actions">
-            {chesscom ? (
-              <>
-                <span className="connection-status" data-testid="connection-chesscom-status">
-                  {syncedText(chesscom)}
-                </span>
-                <button type="button" className="btn-secondary" data-testid="disconnect-chesscom" disabled={busy !== null} onClick={() => void remove('chesscom')}>
-                  Disconnect
-                </button>
-              </>
-            ) : (
-              <form className="connection-form" onSubmit={addChesscom}>
-                <label className="visually-hidden" htmlFor="chesscom-username">
-                  Chess.com username
-                </label>
-                <input
-                  id="chesscom-username"
-                  data-testid="chesscom-username"
-                  type="text"
-                  autoComplete="off"
-                  spellCheck={false}
-                  placeholder="Chess.com username"
-                  value={chesscomName}
-                  onChange={(e) => setChesscomName(e.target.value)}
-                />
-                <button type="submit" className="btn-primary" data-testid="connect-chesscom" disabled={busy !== null || chesscomName.trim() === ''}>
-                  {busy === 'chesscom' ? 'Connecting…' : 'Connect'}
-                </button>
-              </form>
-            )}
-          </div>
-        </li>
+            </form>
+          }
+        />
       </ul>
+      <dialog ref={confirmRef} className="progress-dialog" data-testid="disconnect-dialog" aria-labelledby="disconnect-title" onClose={() => setConfirm(null)}>
+        {confirm && (
+          <>
+            <h2 id="disconnect-title">Disconnect {PLATFORM_LABEL[confirm.platform]}?</h2>
+            <p data-testid="disconnect-text">{disconnectText(confirm.platform, confirm.count)}</p>
+            <div className="progress-dialog-actions">
+              <button type="button" className="btn-secondary" data-testid="disconnect-cancel" autoFocus onClick={() => confirmRef.current?.close()}>
+                Cancel
+              </button>
+              <button type="button" className="btn-danger" data-testid="disconnect-confirm" onClick={() => void remove()}>
+                Disconnect
+              </button>
+            </div>
+          </>
+        )}
+      </dialog>
     </section>
+  )
+}
+
+interface ConnectionRowProps {
+  platform: Platform
+  view: RowView
+  status: RowStatus
+  /** Counting the site's games before the Disconnect confirmation opens. */
+  counting: boolean
+  /** The site's own way to connect (Lichess's sign-in button, Chess.com's username form). */
+  connect: ReactNode
+  onReload: () => void
+  onRetrySync: () => void
+  onDisconnect: () => void
+}
+
+/** One connected site: loading, a failed read with Retry, not connected with its Connect, or connected. */
+function ConnectionRow({ platform, view, status, counting, connect, onReload, onRetrySync, onDisconnect }: ConnectionRowProps) {
+  const id = `connection-${platform}`
+  const busy = status.action !== 'idle' || counting
+  return (
+    <li className="connection" data-testid={id} data-state={view.state} data-connected={view.state === 'connected'} aria-busy={view.state === 'loading' || busy || undefined}>
+      <div className="connection-head">
+        <span className="connection-name">{PLATFORM_LABEL[platform]}</span>
+        {view.state === 'connected' && (
+          <span className="connection-user" data-testid={`${id}-user`}>
+            {view.connection.username}
+            {view.connection.verified && <span className="connection-verified"> · verified</span>}
+          </span>
+        )}
+        {view.state === 'not-connected' && <span className="connection-user">not connected</span>}
+      </div>
+      {view.state === 'loading' && (
+        <div className="connection-actions">
+          <span className="connection-status" data-testid={`${id}-loading`}>
+            Checking…
+          </span>
+          {connect}
+        </div>
+      )}
+      {view.state === 'error' && (
+        <div className="connection-actions">
+          <span className="connection-status connection-error" data-testid={`${id}-error`}>
+            Your connections didn’t load: {view.message}
+          </span>
+          <button type="button" className="btn-secondary" data-testid={`${id}-retry`} onClick={onReload}>
+            Retry
+          </button>
+        </div>
+      )}
+      {view.state === 'not-connected' && <div className="connection-actions">{connect}</div>}
+      {view.state === 'connected' && (
+        <div className="connection-actions">
+          <span className="connection-status" data-testid={`${id}-status`} data-error={view.connection.last_error !== null}>
+            {view.syncing ? 'Syncing your games…' : syncedText(view.connection)}
+          </span>
+          <span className="connection-buttons">
+            {view.gamesLink && !view.syncing && (
+              <a href="#/games" className="connection-games" data-testid={`${id}-games`}>
+                See your games →
+              </a>
+            )}
+            <button type="button" className="btn-secondary" data-testid={`disconnect-${platform}`} disabled={busy} onClick={onDisconnect}>
+              Disconnect
+            </button>
+          </span>
+        </div>
+      )}
+      {status.notice && (
+        <div className="connection-notice-row">
+          <NoticeLine testId={`${id}-notice`} notice={status.notice} />
+          {status.notice.retry && (
+            <button type="button" className="btn-secondary" data-testid={`${id}-sync-retry`} disabled={busy} onClick={onRetrySync}>
+              Retry
+            </button>
+          )}
+        </div>
+      )}
+    </li>
+  )
+}
+
+/** Delete my account, at the bottom: the dialog wants the word "delete" typed before it deletes. */
+function DangerZone({ onDeleted }: { onDeleted: (n: Notice) => void }) {
+  const [typed, setTyped] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<Notice | null>(null)
+  const dialogRef = useRef<HTMLDialogElement>(null)
+
+  const remove = async (e: FormEvent) => {
+    e.preventDefault()
+    if (!deleteConfirmed(typed) || busy) return
+    dialogRef.current?.close()
+    setBusy(true)
+    setNotice(null)
+    const error = await deleteAccount()
+    setBusy(false)
+    if (error) setNotice({ kind: 'error', text: error })
+    else onDeleted({ kind: 'info', text: 'Your account and everything under it are gone.' })
+  }
+
+  return (
+    <section className="profile-card profile-danger" data-testid="profile-danger" aria-labelledby="profile-danger-title">
+      <h2 id="profile-danger-title">Delete account</h2>
+      <p>Removes your account, your progress and your connected games from the server. This browser keeps its own copy.</p>
+      <button type="button" className="btn-danger-quiet" data-testid="delete-account" disabled={busy} onClick={() => dialogRef.current?.showModal()}>
+        {busy ? 'Deleting…' : 'Delete my account'}
+      </button>
+      {notice && <NoticeLine testId="danger-notice" notice={notice} />}
+      <dialog ref={dialogRef} className="progress-dialog" data-testid="delete-account-dialog" aria-labelledby="delete-account-title" onClose={() => setTyped('')}>
+        <form onSubmit={remove}>
+          <h2 id="delete-account-title">Delete your account?</h2>
+          <p>
+            This removes your account, your progress and your connected games from the server. This browser keeps its own copy until you reset it. It can’t be
+            undone.
+          </p>
+          <label className="profile-confirm-label" htmlFor="delete-account-type">
+            Type <strong>{DELETE_WORD}</strong> to confirm
+          </label>
+          <input
+            id="delete-account-type"
+            className="profile-confirm-input"
+            data-testid="delete-account-type"
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            autoFocus
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+          />
+          <div className="progress-dialog-actions">
+            <button type="button" className="btn-secondary" data-testid="delete-account-cancel" onClick={() => dialogRef.current?.close()}>
+              Cancel
+            </button>
+            <button type="submit" className="btn-danger" data-testid="delete-account-confirm" disabled={!deleteConfirmed(typed)}>
+              Delete
+            </button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+  )
+}
+
+function NoticeLine({ testId, notice }: { testId: string; notice: Notice }) {
+  return (
+    <p className="profile-notice" role={notice.kind === 'error' ? 'alert' : 'status'} data-testid={testId} data-kind={notice.kind}>
+      {notice.text}
+    </p>
   )
 }
