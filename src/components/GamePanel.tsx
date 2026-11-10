@@ -38,6 +38,8 @@ interface GamePanelProps {
   engineUrl?: string // Playwright hands in a scripted worker
   /** The finished, scored game (once). */
   onPlayed: (summary: GameSummary) => void
+  /** The engine is busy with this game (playing or scoring) or no longer: the analysis queue waits meanwhile. */
+  onBusy?: (busy: boolean) => void
   /** Back to where the game started from. */
   onExit: () => void
 }
@@ -47,7 +49,7 @@ interface GamePanelProps {
  * against Stockfish 19 lite in a Web Worker at the level's strength; the engine loads only here. When the game
  * ends (mate, draw or Resign) your first eight moves past the book are scored and the game is saved.
  */
-export function GamePanel({ band, startMoves, rng, engineUrl, onPlayed, onExit }: GamePanelProps) {
+export function GamePanel({ band, startMoves, rng, engineUrl, onPlayed, onBusy, onExit }: GamePanelProps) {
   const { config, tree } = useOpeningData()
   const side = config.learner
   const opponent: Side = side === 'white' ? 'black' : 'white'
@@ -90,6 +92,15 @@ export function GamePanel({ band, startMoves, rng, engineUrl, onPlayed, onExit }
       engineRef.current = null
     }
   }, [supported, engineUrl, strength])
+
+  // The analysis queue holds while the bot plays or scores (game-analysis spec), so the bot doesn't slow down.
+  const busy = status === 'playing' || status === 'scoring'
+  const reportBusy = useEffectEvent((b: boolean) => onBusy?.(b))
+  useEffect(() => {
+    if (!busy) return
+    reportBusy(true)
+    return () => reportBusy(false)
+  }, [busy])
 
   // Game over: score your out-of-book moves (the engine, at SCORE_DEPTH), save the game once.
   const scoreGame = async (finalMoves: string[], finalOutcome: GameSummary['result']) => {

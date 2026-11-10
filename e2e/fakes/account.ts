@@ -133,6 +133,9 @@ export async function installFakeSupabase(
     requests: [],
   };
   await installFakeApi(page, state);
+  // Real Stockfish never loads in e2e: signed in with games, the analysis queue finds no engine (tests that
+  // want one serve the fake through `?engine=`, e2e/fakes/engine.ts).
+  await page.route('**/engine/stockfish-19-lite-single.*', (route) => route.fulfill({ status: 404, body: '' }));
   await page.route(`${FAKE_URL}/**`, async (route) => {
     const req = route.request();
     const url = new URL(req.url());

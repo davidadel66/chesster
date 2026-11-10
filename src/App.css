@@ -1949,6 +1949,13 @@ button:disabled {
   gap: 10px;
 }
 
+.games-analysis {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
 .games-status-notice {
   color: var(--muted);
   font-size: 13px;

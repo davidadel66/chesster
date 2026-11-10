@@ -16,9 +16,10 @@ export interface VisitSync {
   message: string | null // the failure, when status is 'error'
   failedAt: number | null // when it failed (a later sync of any site spends the message: `visitFailure`)
   version: number // moves each time a visit sync finished and fetched
+  settled: boolean // this account's first check (and its sync, if one was due) has finished: the analysis queue may start
 }
 
-export const VISIT_IDLE: VisitSync = { status: 'idle', message: null, failedAt: null, version: 0 }
+export const VISIT_IDLE: VisitSync = { status: 'idle', message: null, failedAt: null, version: 0, settled: false }
 
 // Back from Lichess's sign-in, the Profile page connects the site and syncs it itself; a visit sync beside it
 // would only make that first sync wait out the server's minute. Read once, before Profile cleans the URL.
@@ -53,7 +54,7 @@ export function useVisitSync(session: Session): VisitSync {
       }
       // Each run starts from idle, so a run cut off by a sign-out never leaves its Syncing (or failure) behind.
       const settle = (next: Partial<VisitSync>) => {
-        if (current()) setState((s) => ({ ...s, userId: id, status: 'idle', message: null, failedAt: null, ...next }))
+        if (current()) setState((s) => ({ ...s, userId: id, status: 'idle', message: null, failedAt: null, ...next, settled: (s.userId === id && s.settled) || next.status !== 'syncing' }))
       }
       void (async () => {
         try {
@@ -74,7 +75,7 @@ export function useVisitSync(session: Session): VisitSync {
           settle({ status: 'syncing' })
           try {
             const result = await syncNow()
-            if (current()) setState((s) => ({ ...s, userId: id, status: 'done', message: null, failedAt: null, version: result.skipped ? s.version : s.version + 1 }))
+            if (current()) setState((s) => ({ ...s, userId: id, status: 'done', message: null, failedAt: null, settled: true, version: result.skipped ? s.version : s.version + 1 }))
           } catch (e) {
             settle({ status: 'error', message: e instanceof Error ? e.message : 'something went wrong', failedAt: Date.now() })
           }
@@ -90,8 +91,13 @@ export function useVisitSync(session: Session): VisitSync {
       startedFor.current = id
       known.current = null
       // Back from Lichess, Profile's connect syncs instead: it counts as this tab's sync.
-      if (first && lichessReturn) known.current = { syncedAt: [], checkedAt: Date.now() }
-      else check(false)
+      if (first && lichessReturn) {
+        known.current = { syncedAt: [], checkedAt: Date.now() }
+        setState((s) => ({ ...s, userId: id, settled: true }))
+      } else {
+        setState((s) => (s.settled ? { ...s, settled: false } : s)) // signed in again: the queue waits for this check
+        check(false)
+      }
     }
     // A tab coming back into view is a visit too, when what it knows says a site has gone stale since.
     const onVisible = () => {
@@ -103,5 +109,5 @@ export function useVisitSync(session: Session): VisitSync {
   }, [session])
   const userId = session.status === 'in' ? session.user.id : null
   if (userId === null || state.userId !== userId) return VISIT_IDLE
-  return { status: state.status, message: state.message, failedAt: state.failedAt, version: state.version }
+  return { status: state.status, message: state.message, failedAt: state.failedAt, version: state.version, settled: state.settled }
 }

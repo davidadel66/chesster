@@ -1,13 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { ANALYSIS_VERSION } from '../src/analysis/derive';
+import { ANALYSIS_ENGINE, analysisRow } from '../src/analysis/queue';
 import { matchGame } from '../src/games/match';
 import type { PlayedGame } from '../src/games/match';
 import { sanToUci } from '../src/games/lichess';
+import type { GameSummary } from '../src/progress/progress';
 import { lineMoves, moveLabel, sanLine } from '../src/tree/format';
 import type { BandTree, OpeningTree } from '../src/tree/types';
 import { DEFAULT_USER, installFakeSupabase, presetSignedIn, syncedAgo } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
+import { FAKE_ENGINE_URL, fakeEvals, installFakeEngine } from './fakes/engine';
 
 // Profiles spec, ticket 03 (and the games-states slice: one state block at a time, paging, 390px): #/games over the account's games (synced by the server, faked here), the
 // connection status with Refresh and the sync on visit (ADR 0004), the signed-out prompt, and the progress page
@@ -528,4 +532,94 @@ test('390px wide: no state of the page scrolls sideways', async ({ page }) => {
     await expect(page.getByTestId(c.ready), c.name).toBeVisible();
     expect(await pageOverflow(page), `${c.name}: sideways overflow`).toBeLessThanOrEqual(0);
   }
+});
+
+// ---- The analysis queue (game-analysis 03): the fake engine worker (e2e/fakes/engine.ts) through `?engine=`.
+
+const movesOf = (g: { summary: unknown }) => (g.summary as GameSummary).moves!;
+const analysisWrites = (fake: { requests: string[] }) => fake.requests.filter((r) => r.startsWith('POST /rest/v1/game_analysis')).length;
+/** Hides or shows the tab, as the browser would: `visibilityState` and the `visibilitychange` event. */
+const setHidden = (page: Page, hidden: boolean) =>
+  page.evaluate((h) => {
+    const doc = (globalThis as unknown as { document: { dispatchEvent(e: unknown): void } }).document;
+    Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => (h ? 'hidden' : 'visible') });
+    doc.dispatchEvent(new (globalThis as unknown as { Event: new (t: string) => unknown }).Event('visibilitychange'));
+  }, hidden);
+
+test('analysis queue: a route-served fake worker analyses every game, newest first, at 100,000 nodes a position; one row each; the count moves, then hides; a reload analyses nothing again', async ({ page }) => {
+  const games = fourGames();
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games });
+  await installFakeEngine(page, games.map(movesOf), { delayMs: 60 });
+  await presetSignedIn(page, fake);
+  await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games`);
+  const count = page.getByTestId('games-analysis');
+  await expect(count).toHaveText(/^Analysed [0-3] of 4$/);
+  await expect(count).toHaveText(/^Analysed [1-3] of 4$/);
+  await expect(count, 'hidden once every game is analysed').toHaveCount(0);
+
+  expect(fake.analysis.map((r) => r.id), 'newest first').toEqual(['g4sicil', 'g3offtr', 'g2youa3', 'g1inbook']);
+  expect(analysisWrites(fake), 'one write a game').toBe(4);
+  for (const g of games) {
+    const row = fake.analysis.find((r) => r.id === g.id)!;
+    expect(row.engine).toBe(ANALYSIS_ENGINE);
+    expect(row.version).toBe(ANALYSIS_VERSION);
+    expect(row.analysed_at).toBeTruthy();
+    // The fake answers only `go nodes 100000`: these evals prove the node limit.
+    expect(row.evals, g.id).toEqual(fakeEvals(movesOf(g)));
+    expect((row.grades as unknown[]).length).toBe(movesOf(g).length);
+  }
+
+  // A reload reads the rows and finds nothing to do.
+  const reads = fake.requests.filter((r) => r.startsWith('GET /rest/v1/game_analysis')).length;
+  await page.reload();
+  await expect(report(page)).toBeVisible();
+  await expect.poll(() => fake.requests.filter((r) => r.startsWith('GET /rest/v1/game_analysis')).length).toBeGreaterThan(reads);
+  await page.waitForTimeout(800);
+  await expect(count).toHaveCount(0);
+  expect(analysisWrites(fake), 'nothing analysed again').toBe(4);
+});
+
+test('analysis queue: pauses while the tab is hidden and carries on when it is shown', async ({ page }) => {
+  const games = fourGames();
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games });
+  await installFakeEngine(page, games.map(movesOf), { delayMs: 120 });
+  await presetSignedIn(page, fake);
+  await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games`);
+  await expect.poll(() => fake.analysis.length).toBeGreaterThanOrEqual(1);
+  await setHidden(page, true);
+  await page.waitForTimeout(300); // the position under way finishes
+  const paused = fake.analysis.length;
+  expect(paused).toBeLessThan(4);
+  await page.waitForTimeout(2_000);
+  expect(fake.analysis.length, 'no game finishes while hidden').toBe(paused);
+  await expect(page.getByTestId('games-analysis')).toHaveText(`Analysed ${paused} of 4`);
+
+  await setHidden(page, false);
+  await expect(page.getByTestId('games-analysis')).toHaveCount(0);
+  expect(fake.analysis.map((r) => r.id)).toEqual(['g4sicil', 'g3offtr', 'g2youa3', 'g1inbook']);
+  expect(analysisWrites(fake)).toBe(4);
+});
+
+test('analysis queue: an engine that can’t load says so; nothing is written', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games'); // no `?engine=`: the real script, which the fake answers with a 404
+  await expect(page.getByTestId('games-analysis')).toHaveText('Analysis isn’t available in this browser');
+  expect(analysisWrites(fake)).toBe(0);
+});
+
+test('analysis queue: a row of an older derivation version is recomputed from its evals, without the engine', async ({ page }) => {
+  const games = fourGames();
+  const rowOf = (g: (typeof games)[number], version: number) => {
+    const moves = movesOf(g);
+    return { ...analysisRow(g.id, g.summary as GameSummary, fakeEvals(moves), [...moves, null], Date.UTC(2026, 10, 1)), version };
+  };
+  const analysis = games.map((g, i) => rowOf(g, i === 0 ? ANALYSIS_VERSION - 1 : ANALYSIS_VERSION));
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games, analysis });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games'); // the real engine is a 404: a recompute never needs it
+  await expect.poll(() => fake.analysis.find((r) => r.id === games[0].id)!.version).toBe(ANALYSIS_VERSION);
+  expect(analysisWrites(fake)).toBe(1);
+  await expect(report(page)).toBeVisible();
+  await expect(page.getByTestId('games-analysis'), 'all current, no engine loaded').toHaveCount(0);
 });

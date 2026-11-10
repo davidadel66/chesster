@@ -14,6 +14,7 @@ import type { CanvasFocus } from './components/TreeCanvas'
 import { useOpeningData } from './data/registry'
 import { mulberry32, startDrill } from './drill'
 import type { DrillState, Rng } from './drill'
+import { engineUrlParam } from './game/engine'
 import { expandAll, expandPath } from './layout'
 import { DEFAULT_BAND } from './openings'
 import type { BandId } from './openings'
@@ -41,11 +42,6 @@ function bandOf(tree: OpeningTree, bandId: BandId): BandTree {
   return band
 }
 
-/** `?engine=<url>` points bot games at another engine worker (e2e: a scripted one); otherwise the served Stockfish. */
-function engineUrlParam(): string | undefined {
-  return new URLSearchParams(location.search).get('engine') ?? undefined
-}
-
 /** `?seed=<int>` makes practice deterministic (e2e); otherwise Math.random. */
 function createRng(): Rng {
   const seed = Number.parseInt(new URLSearchParams(location.search).get('seed') ?? '', 10)
@@ -71,6 +67,8 @@ interface AppProps {
   onPractiseLevel: (openingId: string, bandId: BandId, keys: string[], punishKeys: string[]) => void
   /** A bot game finished and scored (gamification 04). */
   onGamePlayed: (game: GameSummary) => void
+  /** A bot game's engine is busy (playing or scoring), or no longer: the analysis queue waits meanwhile. */
+  onBotGameBusy?: (busy: boolean) => void
   /** Your streak, for the header chip. */
   streak: number
   /** Open on this level and node (a hotspot's link from your games); a node the level lacks is ignored. */
@@ -80,7 +78,7 @@ interface AppProps {
   initialMode?: Mode
 }
 
-export default function App({ progress, onReview, onPractiseLevel, onGamePlayed, streak, initialBand, initialNode, initialMode }: AppProps) {
+export default function App({ progress, onReview, onPractiseLevel, onGamePlayed, onBotGameBusy, streak, initialBand, initialNode, initialMode }: AppProps) {
   const { config, tree } = useOpeningData()
   const startBand = initialBand ?? DEFAULT_BAND
   const startNode = initialNode !== undefined && Object.hasOwn(bandOf(tree, startBand).nodes, initialNode) ? initialNode : 'root'
@@ -291,6 +289,7 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
             rng={rng}
             engineUrl={engineUrlParam()}
             onPlayed={onGamePlayed}
+            onBusy={onBotGameBusy}
             onExit={() => setGame(null)}
           />
         </main>

@@ -32,3 +32,12 @@ Spec: [spec.md](spec.md). ADR: `docs/adr/0005-game-analysis-in-the-browser.md`.
 - **Bot games are not analysed and not on the page.** Rejected: analysing them (games against a weakened bot skew the stats). They still count for readiness and full days.
 - **The test seams: Vitest for the pure modules; Playwright with the fake Supabase and a fake engine worker served through the existing `?engine=` seam and `page.route`; page fixtures built in Node by the real `deriveAnalysis`.** Rejected: loading real Stockfish in e2e (slow, nondeterministic across machines).
 - **Ticket order: the games list and one-game view come before the stage bodies** (both stage bodies open games from it), so the split is seven tickets, not six.
+
+## Decided while building (two-way doors; agent)
+
+- **2026-11-10 — `ANALYSIS_NODES` stays 100,000 (ticket 03's benchmark).** Chromium on an M3 Pro: 0.05 / 0.10 / 0.20 s a position at 50k / 100k / 200k, so about 10 s a game at 100k (table in `issues/03-analysis-queue.md`). Rejected: 50k (half the time, a weaker yardstick for no need) and 200k (twice the time for grades of players under 2000). Phones not measured (CPU throttling doesn't reach workers); estimated 30–45 s a game, so they analyse too unless David says otherwise.
+- **2026-11-10 — The queue lets go of the Web Lock while paused**, and reads the rows again whenever it takes the lock after waiting or after a pause. Rejected: holding the lock while hidden (a hidden tab would block a visible one). Waiting tabs show the count from their own first read.
+- **2026-11-10 — The queue starts on the visit sync's `settled` (its first check, and the sync if one was due, finished) and starts over when the sync's `version` moves** (new games), from the rows. A game started over loses at most its own few seconds.
+- **2026-11-10 — Recomputes run before analyses, and need no engine.** A row whose evals don't fit the game's moves (the moves changed) is re-analysed with the other-engine rows. A row with a newer `version` than this app's is left as current.
+- **2026-11-10 — A bot game holds the queue while its engine is busy (playing or scoring)**: `GamePanel` reports it up through `App` to `Root` (`onBotGameBusy`), not through a module-level store.
+- **2026-11-10 — The count sits in the connection status card**: "Analysed N of M" while games wait, nothing when all are done, "Analysis isn’t available in this browser" when the worker can't load (or answer `uciok` within 60 s). Ticket 04 moves it beside the filters.

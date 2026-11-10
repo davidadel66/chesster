@@ -1,15 +1,32 @@
 import type { BandId } from '../openings'
 import type { Analysis } from '../tree/types'
+import { finishedEval } from './finished'
 import { parseBestMove, parseScore } from './uci'
 
 /**
  * The browser engine for bot games (gamification spec "Bot games"): Stockfish 19 lite as a Web Worker served
  * from `public/engine/` (a separate GPL program; never imported), speaking UCI over postMessage, loaded only
- * when a game starts. `BotEngine` is the seam Playwright fakes with a scripted worker (via `engineUrl`).
+ * when a game starts. The analysis queue (game-analysis spec) runs the same worker, node-limited. `BotEngine` is
+ * the seam Playwright fakes with a scripted worker (via `?engine=`, `engineUrlParam`).
  */
 export const ENGINE_URL = '/engine/stockfish-19-lite-single.js'
 export const ENGINE_LABEL = 'Stockfish 19 (GPL-3.0)'
 export const ENGINE_SOURCE_URL = 'https://github.com/nmrugg/stockfish.js/tree/v19.0.0'
+
+/** `?engine=<url>` points bot games and the analysis at another engine worker (e2e: a scripted one); otherwise the served Stockfish. */
+export function engineUrlParam(): string | undefined {
+  return new URLSearchParams(location.search).get('engine') ?? undefined
+}
+
+/** How long one position may take before the analysis gives up on its game for this visit. */
+export const ANALYSIS_TIMEOUT_MS = 60_000
+
+/** The engine never answered `uciok`: its worker failed to load or start (or timed out before it did). */
+export class EngineLoadError extends Error {
+  constructor() {
+    super('The engine failed to load')
+  }
+}
 
 /** How the bot is weakened: Stockfish's Skill Level, or its UCI_Elo limit (which can't go below about 1320). */
 export type Strength = { kind: 'skill'; level: number; label: string } | { kind: 'elo'; elo: number; label: string }
@@ -35,6 +52,12 @@ export interface BotEngine {
   bestMove(fen: string): Promise<string>
   /** The eval (White's view) and best move at `depth`, for scoring. */
   analyse(fen: string, depth: number): Promise<Analysis>
+  /**
+   * The eval (White's view) and best move after `nodes` nodes, from a fresh `ucinewgame`, so the answer depends
+   * only on the position and the limit. A finished position is scored by `finishedEval` and never sent. Past
+   * `timeoutMs` the engine is closed and the call rejects (an `EngineLoadError` if it never started).
+   */
+  analyseNodes(fen: string, nodes: number, timeoutMs?: number): Promise<Analysis>
   dispose(): void
 }
 
@@ -43,6 +66,7 @@ const MOVE_TIME_MS = 400
 export function createEngine(url: string = ENGINE_URL): BotEngine {
   const worker = new Worker(url)
   let gone: Error | null = null
+  let loaded = false // `uciok` came back
   let waiter: { lines: string[]; stop: (line: string) => boolean; resolve: (lines: string[]) => void; reject: (e: Error) => void } | null = null
   worker.onmessage = (e: MessageEvent) => {
     const line = typeof e.data === 'string' ? e.data : String(e.data)
@@ -54,11 +78,13 @@ export function createEngine(url: string = ENGINE_URL): BotEngine {
       resolve(lines)
     }
   }
-  worker.onerror = () => {
-    gone ??= new Error('The engine failed to load')
+  const fail = (e: Error) => {
+    gone ??= e
     waiter?.reject(gone)
     waiter = null
+    worker.terminate()
   }
+  worker.onerror = () => fail(loaded ? new Error('The engine stopped') : new EngineLoadError())
   const send = (cmds: string[], stop: (line: string) => boolean): Promise<string[]> => {
     if (gone) return Promise.reject(gone)
     return new Promise((resolve, reject) => {
@@ -74,6 +100,7 @@ export function createEngine(url: string = ENGINE_URL): BotEngine {
   }
   const ready = run(async () => {
     await send(['uci'], (l) => l === 'uciok')
+    loaded = true
     await send(['isready'], (l) => l === 'readyok')
   })
   const go = (fen: string, goCmd: string) =>
@@ -103,6 +130,23 @@ export function createEngine(url: string = ENGINE_URL): BotEngine {
         const lines = await go(fen, `go depth ${depth}`)
         return { ev: parseScore(lines, fen) ?? { cp: 0 }, best: parseBestMove(lines.at(-1) ?? '') }
       }),
+    analyseNodes: (fen, nodes, timeoutMs = ANALYSIS_TIMEOUT_MS) => {
+      const over = finishedEval(fen)
+      if (over) return Promise.resolve({ ev: over, best: null })
+      return run(async () => {
+        const timer = setTimeout(() => fail(loaded ? new Error(`No answer in ${timeoutMs / 1000} s`) : new EngineLoadError()), timeoutMs)
+        try {
+          await ready
+          const lines = await go(fen, `go nodes ${nodes}`)
+          const ev = parseScore(lines, fen)
+          const best = parseBestMove(lines.at(-1) ?? '')
+          if (ev === null || best === null) throw new Error(`No analysis for ${fen}`)
+          return { ev, best }
+        } finally {
+          clearTimeout(timer)
+        }
+      })
+    },
     dispose: () => {
       gone ??= new Error('The engine is closed')
       worker.terminate()

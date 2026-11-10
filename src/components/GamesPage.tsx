@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { AnalysisQueue } from '../account/analysisQueue'
 import { PLATFORM_LABEL, syncNow, useConnections } from '../account/connections'
 import type { Connection } from '../account/connections'
 import { loadAccountGames } from '../account/games'
@@ -21,6 +22,8 @@ interface GamesPageProps {
   progress: Progress
   /** The sync on visit (Root): "Syncing…" while it runs; the page reads again when it finishes. */
   visitSync: VisitSync
+  /** The analysis queue (Root): "Analysed N of M" while games wait. */
+  analysis: AnalysisQueue
 }
 
 /**
@@ -29,15 +32,27 @@ interface GamesPageProps {
  * account's, synced by the server, plus this browser's bot games). Keyed by the account, so signing out (or in
  * as someone else) starts the page over and the last account's games leave the screen.
  */
-export function GamesPage({ progress, visitSync }: GamesPageProps) {
+export function GamesPage({ progress, visitSync, analysis }: GamesPageProps) {
   const session = useSession()
   const userId = session.status === 'in' ? session.user.id : null
-  return <GamesPageBody key={userId ?? session.status} session={session.status} userId={userId} progress={progress} visitSync={visitSync} />
+  return <GamesPageBody key={userId ?? session.status} session={session.status} userId={userId} progress={progress} visitSync={visitSync} analysis={analysis} />
 }
 
 type AccountGames = { status: 'loading' | 'done'; games: Record<string, GameSummary> } | { status: 'error'; message: string; games: Record<string, GameSummary> }
 
-function GamesPageBody({ session, userId, progress, visitSync }: { session: Session['status']; userId: string | null; progress: Progress; visitSync: VisitSync }) {
+function GamesPageBody({
+  session,
+  userId,
+  progress,
+  visitSync,
+  analysis,
+}: {
+  session: Session['status']
+  userId: string | null
+  progress: Progress
+  visitSync: VisitSync
+  analysis: AnalysisQueue
+}) {
   const { load: connectionsLoad, connections, loading: loadingConnections, reload: reloadConnections } = useConnections(userId, visitSync.version)
   const [account, setAccount] = useState<AccountGames>({ status: userId === null ? 'done' : 'loading', games: {} })
   const [refreshing, setRefreshing] = useState(false)
@@ -162,6 +177,7 @@ function GamesPageBody({ session, userId, progress, visitSync }: { session: Sess
           <section className="games-card games-status" data-testid="games-status" data-games-state="" aria-label="Connected sites">
             <StatusList connections={connections} />
             {refreshRow}
+            <AnalysisCount analysis={analysis} />
           </section>
         )}
         {dashboard && <GamesDashboard progress={view} onReview={(opening, focus, entries) => setReview({ opening, focus, games: entries })} />}
@@ -188,6 +204,22 @@ function StateBlock({ testId, title, busy, children }: { testId: string; title: 
       </p>
       {children}
     </section>
+  )
+}
+
+/** "Analysed N of M" while games wait for the engine; nothing once all are; the engine's absence, said once. */
+function AnalysisCount({ analysis }: { analysis: AnalysisQueue }) {
+  const text =
+    analysis.status === 'unavailable'
+      ? 'Analysis isn’t available in this browser'
+      : analysis.total > analysis.done
+        ? `Analysed ${analysis.done} of ${analysis.total}`
+        : null
+  if (text === null) return null
+  return (
+    <p className="games-analysis" role="status" data-testid="games-analysis">
+      {text}
+    </p>
   )
 }
 

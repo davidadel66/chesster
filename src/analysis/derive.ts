@@ -125,8 +125,8 @@ export function winChanceDrop(evals: Evaluation[], ply: number, side: Side): num
   return chances(evals[ply]) - chances(evals[ply + 1])
 }
 
-/** The FENs after 0, 1, …, n plies (the Divider's positions). */
-function fensAlong(moves: string[]): string[] {
+/** The FENs after 0, 1, …, n plies (the Divider's positions, and the ones the queue analyses). */
+export function fensAlong(moves: string[]): string[] {
   const chess = new Chess()
   const fens = [chess.fen()]
   for (const uci of moves) {

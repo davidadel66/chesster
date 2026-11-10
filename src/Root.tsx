@@ -1,5 +1,6 @@
 import { Suspense, lazy, use, useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useAnalysisQueue } from './account/analysisQueue'
 import { saveBotGame } from './account/games'
 import { createRemoteSaver, loadRemote, saveRemote } from './account/remote'
 import { useSession } from './account/session'
@@ -54,6 +55,7 @@ interface LearnRouteProps extends ProgressReports {
   initialNode?: string
   /** Start in Practice (a Practise link). */
   initialMode?: 'practice'
+  onBotGameBusy: (busy: boolean) => void
 }
 
 /** Suspends until the opening's data has loaded, then provides it to the study app. */
@@ -95,6 +97,9 @@ export function Root() {
   const session = useSession()
   // A visit syncs stale connected sites in the background, on each page load, sign-in and return to a stale tab (ADR 0004).
   const visitSync = useVisitSync(session)
+  // Then your games are analysed in the background, while no bot game is busy (game-analysis spec, ADR 0005).
+  const [botGameBusy, setBotGameBusy] = useState(false)
+  const analysis = useAnalysisQueue(session, visitSync, botGameBusy)
   // `at`: when progress was read or last changed; the headers' streak is as of then.
   const [{ progress, persisted, at }, setStored] = useState(() => ({ ...loadProgress(), at: Date.now() }))
   // Signing in merges the browser's record with the account's, once per account (profiles spec).
@@ -182,7 +187,7 @@ export function Root() {
     )
   else if (route.name === 'landing') page = <Landing progress={progress} />
   else if (route.name === 'profile') page = <ProfilePage visitSync={visitSync} />
-  else if (route.name === 'games') page = <GamesPage progress={progress} visitSync={visitSync} />
+  else if (route.name === 'games') page = <GamesPage progress={progress} visitSync={visitSync} analysis={analysis} />
   else if (route.name === 'progress')
     page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
   else if (!isAvailable(route.openingId)) page = <NotFound />
@@ -198,6 +203,7 @@ export function Root() {
             initialBand={route.band}
             initialNode={route.node}
             initialMode={route.mode}
+            onBotGameBusy={setBotGameBusy}
             {...reports}
           />
         </Suspense>
