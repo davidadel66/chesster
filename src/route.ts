@@ -10,9 +10,10 @@ export type Route =
   | { name: 'learn'; openingId: string; node?: string; band?: BandId; mode?: 'practice' }
   | { name: 'progress' }
   | { name: 'profile' }
-  | { name: 'games' }
+  | { name: 'games'; query: string }
 
 const LEARN = /^learn\/([a-z-]+)(?:\?(.*))?$/
+const GAMES = /^games(?:\?(.*))?$/
 const BAND_IDS: string[] = BANDS.map((b) => b.id)
 
 /**
@@ -30,7 +31,9 @@ export function parseRoute(hash: string): Route {
   if (rest === 'openings/black') return { name: 'openings', side: 'black' }
   if (rest === 'progress') return { name: 'progress' }
   if (rest === 'profile') return { name: 'profile' }
-  if (rest === 'games') return { name: 'games' }
+  // `#/games?range=1y&side=black…`: the Games page's filters (parsed by the page, `parseFilters`).
+  const games = GAMES.exec(rest)
+  if (games) return { name: 'games', query: games[1] ?? '' }
   if (rest === 'italian') return { name: 'learn', openingId: 'italian' }
   const learn = LEARN.exec(rest)
   if (learn) {
@@ -52,6 +55,11 @@ export function parseRoute(hash: string): Route {
 export function learnHash(openingId: string, at?: { node: string; band: BandId }, mode?: 'practice'): string {
   const query = [...(at ? [`node=${at.node}`, `band=${at.band}`] : []), ...(mode ? [`mode=${mode}`] : [])]
   return query.length > 0 ? `#/learn/${openingId}?${query.join('&')}` : `#/learn/${openingId}`
+}
+
+/** The Games page's hash with its filters' query ('' for the defaults). */
+export function gamesHash(query: string): string {
+  return query ? `#/games?${query}` : '#/games'
 }
 
 /** The gallery's hash for a side: `#/openings` (White) or `#/openings/black`. */
@@ -76,6 +84,7 @@ function syncFromLocation(): void {
 const sameRoute = (a: Route, b: Route): boolean => {
   if (a.name === 'learn') return b.name === 'learn' && a.openingId === b.openingId && a.node === b.node && a.band === b.band && a.mode === b.mode
   if (a.name === 'openings') return b.name === 'openings' && a.side === b.side
+  if (a.name === 'games') return b.name === 'games' && a.query === b.query
   return a.name === b.name
 }
 
@@ -91,7 +100,15 @@ function onHashChange(): void {
     currentHash = hash // e.g. #/italian ↔ #/learn/italian: the same page, so no transition and no scroll
     return
   }
+  // A filter changed on the Games page already shown (no transition pending): the same page, so no transition and no scroll.
+  const filterChange = next.name === 'games' && latest.name === 'games' && current === latest
   latest = next
+  if (filterChange) {
+    currentHash = hash
+    current = next
+    notify()
+    return
+  }
   const commit = () => {
     currentHash = hash
     current = next

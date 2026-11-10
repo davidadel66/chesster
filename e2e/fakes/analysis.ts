@@ -1,0 +1,127 @@
+import { Chess } from 'chess.js';
+import { analysisRow } from '../../src/analysis/queue';
+import type { AnalysisRow } from '../../src/analysis/queue';
+import { stageRange } from '../../src/analysis/stages';
+import type { StageName } from '../../src/analysis/stages';
+import { LICHESS_GAMES } from '../../src/analysis/__fixtures__/lichessGames';
+import { finishedEval } from '../../src/game/finished';
+import { fensAlong } from '../../src/analysis/derive';
+import { sanToUci } from '../../src/games/lichess';
+import type { Side } from '../../src/openings';
+import type { GameSpeed, GameSummary } from '../../src/progress/progress';
+import type { Evaluation } from '../../src/tree/types';
+import type { FakeGame } from './account';
+
+/**
+ * Seeded games with their analysis rows for the Games page (game-analysis spec "Fixtures"): real moves (two Lichess
+ * games, whole or cut short, so the Divider finds a middlegame and an endgame, or not), scripted evals, and each row
+ * built in Node by the real derivation (`analysisRow` → `deriveAnalysis`). Tests assert the page against the pure
+ * aggregations over these same games, never against numbers written twice.
+ */
+
+const DAY = 86_400_000;
+const LONG = sanToUci(LICHESS_GAMES[0].san.split(' ')); // 91 plies: middlegame at 24, endgame at 74
+const SHORT = sanToUci(LICHESS_GAMES[1].san.split(' ')); // middlegame at 14, endgame at 35
+
+interface FixtureSpec {
+  id: string;
+  moves: string[];
+  side: Side;
+  openingId: string;
+  site: 'lichess' | 'chesscom';
+  speed: GameSpeed;
+  result: GameSummary['result'];
+  daysAgo: number;
+  book: number;
+  /** Your eval's drift across each stage after the book, in pawns. */
+  drift: [number, number, number];
+  /** A 3-pawn blunder on your first move of this stage. */
+  blunder?: StageName;
+}
+
+/**
+ * Twelve games: ten in the last 3 months (four of them reach an endgame, so its numbers show "–" by default), two
+ * more within the year (with them, six endgames). Both sides, both sites, three speeds, wins, draws and losses.
+ */
+export const FIXTURES: FixtureSpec[] = [
+  { id: 'fa', moves: LONG, side: 'white', openingId: 'queens-gambit', site: 'lichess', speed: 'blitz', result: 'win', daysAgo: 3, book: 10, drift: [-0.3, 0.4, 0.2] },
+  { id: 'fb', moves: SHORT, side: 'black', openingId: 'kings-pawn', site: 'chesscom', speed: 'rapid', result: 'loss', daysAgo: 6, book: 6, drift: [-0.2, -0.4, 0.1], blunder: 'middlegame' },
+  { id: 'fc', moves: LONG.slice(0, 60), side: 'white', openingId: 'queens-gambit', site: 'lichess', speed: 'rapid', result: 'loss', daysAgo: 9, book: 8, drift: [-0.5, 0.2, 0], blunder: 'afterBook' },
+  { id: 'fd', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', site: 'lichess', speed: 'blitz', result: 'draw', daysAgo: 14, book: 8, drift: [-0.6, 0.3, 0] },
+  { id: 'fe', moves: LONG, side: 'black', openingId: 'queens-pawn', site: 'chesscom', speed: 'blitz', result: 'loss', daysAgo: 20, book: 10, drift: [-0.1, 0.2, -0.3], blunder: 'endgame' },
+  { id: 'ff', moves: SHORT.slice(0, 12), side: 'black', openingId: 'kings-pawn', site: 'lichess', speed: 'blitz', result: 'win', daysAgo: 25, book: 6, drift: [0.3, 0, 0] },
+  { id: 'fg', moves: LONG.slice(0, 60), side: 'black', openingId: 'queens-pawn', site: 'lichess', speed: 'classical', result: 'win', daysAgo: 40, book: 12, drift: [-0.2, 0.5, 0] },
+  { id: 'fh', moves: SHORT, side: 'black', openingId: 'kings-pawn', site: 'lichess', speed: 'blitz', result: 'loss', daysAgo: 55, book: 8, drift: [-0.4, -0.6, 0.2], blunder: 'middlegame' },
+  { id: 'fi', moves: LONG.slice(0, 60), side: 'white', openingId: 'queens-gambit', site: 'chesscom', speed: 'rapid', result: 'win', daysAgo: 70, book: 10, drift: [-0.2, 0.6, 0] },
+  { id: 'fj', moves: LONG.slice(0, 60), side: 'white', openingId: 'italian', site: 'lichess', speed: 'blitz', result: 'draw', daysAgo: 80, book: 8, drift: [-0.3, 0.1, -0.2] },
+  { id: 'fk', moves: LONG, side: 'white', openingId: 'queens-gambit', site: 'lichess', speed: 'blitz', result: 'loss', daysAgo: 120, book: 10, drift: [-0.2, 0.1, -0.5], blunder: 'endgame' },
+  { id: 'fl', moves: SHORT, side: 'black', openingId: 'kings-pawn', site: 'lichess', speed: 'rapid', result: 'draw', daysAgo: 200, book: 6, drift: [-0.1, 0.2, -0.4] },
+];
+
+function summaryOf(spec: FixtureSpec, now: number): GameSummary {
+  return {
+    source: spec.site,
+    playedAt: now - spec.daysAgo * DAY,
+    openingId: spec.openingId,
+    side: spec.side,
+    bandId: '1400-1800',
+    result: spec.result,
+    inBookPlies: spec.book,
+    leftFirst: 'you',
+    atKey: null,
+    atPly: null,
+    playedSan: null,
+    taughtSan: null,
+    nodeId: null,
+    needed: [],
+    moves: spec.moves,
+    speed: spec.speed,
+    clock: spec.speed === 'blitz' ? '180+2' : spec.speed === 'rapid' ? '600+0' : '1800+0',
+    ratings: { white: 1500, black: 1520 },
+  };
+}
+
+/** The scripted evals (White's view): 0.2 pawns for you through the book, then each stage's drift, and the blunder's 3-pawn step. */
+function scripted(spec: FixtureSpec, summary: GameSummary): { evals: Evaluation[]; best: (string | null)[] } {
+  // The stage split needs the Divider: derive it once with flat evals, then script the evals along it.
+  const flat = analysisRow(spec.id, summary, spec.moves.map(() => ({ cp: 0 })).concat({ cp: 0 }), [...spec.moves, null], 0).stages;
+  const fens = fensAlong(spec.moves);
+  const yours = spec.side === 'white' ? 1 : -1;
+  const later: StageName[] = ['afterBook', 'middlegame', 'endgame'];
+  const evals: Evaluation[] = [];
+  const best: (string | null)[] = [...spec.moves, null]; // every move the engine's, but the blunder
+  let blunderPly = -1;
+  if (spec.blunder) {
+    const [start] = stageRange(flat, spec.blunder);
+    blunderPly = spec.side === 'white' ? start + (start % 2) : start + ((start + 1) % 2); // your first move there
+    best[blunderPly] = new Chess(fens[blunderPly]).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? '')).find((uci) => uci !== spec.moves[blunderPly])!;
+  }
+  for (let pos = 0; pos <= spec.moves.length; pos++) {
+    let pawns = 0.2;
+    later.forEach((stage, i) => {
+      const [start, end] = stageRange(flat, stage);
+      if (end > start && pos > start) pawns += (spec.drift[i] * (Math.min(pos, end) - start)) / (end - start);
+    });
+    if (blunderPly >= 0 && pos > blunderPly) pawns -= 3;
+    evals.push(finishedEval(fens[pos]) ?? { cp: Math.round(yours * pawns * 100) });
+  }
+  return { evals, best };
+}
+
+/** The fixtures as the fake Supabase stores them: the games and their analysis rows. */
+export function analysedFixtures(now = Date.now(), specs: FixtureSpec[] = FIXTURES): { games: FakeGame[]; analysis: AnalysisRow[]; summaries: Record<string, GameSummary>; rows: Record<string, AnalysisRow> } {
+  const games: FakeGame[] = [];
+  const analysis: AnalysisRow[] = [];
+  const summaries: Record<string, GameSummary> = {};
+  const rows: Record<string, AnalysisRow> = {};
+  for (const spec of specs) {
+    const summary = summaryOf(spec, now);
+    const { evals, best } = scripted(spec, summary);
+    const row = analysisRow(spec.id, summary, evals, best, now);
+    games.push({ id: spec.id, platform: spec.site, summary });
+    analysis.push(row);
+    summaries[spec.id] = summary;
+    rows[spec.id] = row;
+  }
+  return { games, analysis, summaries, rows };
+}

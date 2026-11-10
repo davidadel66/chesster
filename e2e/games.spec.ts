@@ -7,16 +7,20 @@ import { matchGame } from '../src/games/match';
 import type { PlayedGame } from '../src/games/match';
 import { sanToUci } from '../src/games/lichess';
 import type { GameSummary } from '../src/progress/progress';
-import { lineMoves, moveLabel, sanLine } from '../src/tree/format';
+import { lineMoves, sanLine } from '../src/tree/format';
 import type { BandTree, OpeningTree } from '../src/tree/types';
+import { DEFAULT_FILTERS, analysedGames, filterGames, formatPercent, headline, stageMeta, stageRows, stageValue } from '../src/analysis/aggregate';
+import type { GamesFilters, StageRow } from '../src/analysis/aggregate';
 import { DEFAULT_USER, installFakeSupabase, presetSignedIn, syncedAgo } from './fakes/account';
+import { FIXTURES, analysedFixtures } from './fakes/analysis';
 import type { FakeConnection } from './fakes/account';
 import { FAKE_ENGINE_URL, fakeEvals, installFakeEngine } from './fakes/engine';
 
 // Profiles spec, ticket 03 (and the games-states slice: one state block at a time, paging, 390px): #/games over the account's games (synced by the server, faked here), the
 // connection status with Refresh and the sync on visit (ADR 0004), the signed-out prompt, and the progress page
-// trimmed to the openings. The report itself (gamification 08) is checked here with games the real
-// matcher produced from fixture move lists, as the server would store them.
+// trimmed to the openings. The games are the real matcher's summaries of fixture move lists, as the server would
+// store them, each with an analysis row (game-analysis 04's page counts analysed games); the stage-first page
+// itself is checked at the end over e2e/fakes/analysis.ts.
 
 const TREE = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
 const SICILIAN = JSON.parse(readFileSync(new URL('../src/data/sicilian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
@@ -30,7 +34,9 @@ const firstLeaf = (() => {
   return id;
 })();
 
-const played = (id: string, sans: string[], result: PlayedGame['result'], side: 'white' | 'black' = 'white', playedAt = 1_700_000_000_000): PlayedGame => ({
+/** A day ago, give or take: inside the page's default 3 months. */
+const RECENT = Date.now() - 86_400_000;
+const played = (id: string, sans: string[], result: PlayedGame['result'], side: 'white' | 'black' = 'white', playedAt = RECENT): PlayedGame => ({
   id,
   playedAt,
   side,
@@ -47,7 +53,13 @@ const syncs = (fake: { requests: string[] }) => fake.requests.filter((r) => r ==
 /** A route change inside the page (no reload), as the header's links make. */
 const goHash = (page: Page, hash: string) => page.evaluate((h) => ((globalThis as unknown as { location: { hash: string } }).location.hash = h), hash);
 
-const report = (page: Page) => page.getByTestId('games-report');
+/** The page's analysis (the headline over the analysed games) and its game count. */
+const report = (page: Page) => page.getByTestId('games-headline');
+const gameCount = (page: Page) => page.getByTestId('headline-games');
+const movesOfGame = (g: { summary: unknown }) => (g.summary as GameSummary).moves!;
+/** Each game's analysis row, as the queue would write it with the fake engine's evals. */
+const rowsFor = (games: { id: string; summary: unknown }[]) =>
+  games.map((g) => analysisRow(g.id, g.summary as GameSummary, fakeEvals(movesOfGame(g)), [...movesOfGame(g), null], Date.now()));
 /** The page's state blocks: exactly one shows at a time. */
 const states = (page: Page) => page.locator('[data-games-state]');
 /** How far an element's content runs past its box sideways (> 0: it scrolls or is cut). */
@@ -64,12 +76,15 @@ function fourGames() {
   const sicBand = bandOf(SICILIAN, '1400-1800');
   const sicFirst = sicBand.nodes[sicBand.nodes.root.children[0]];
   return [
-    stored(played('g1inbook', lineMoves(TREE, band, firstLeaf).map((m) => m.san), 'win', 'white', 1_700_000_001_000), TREE),
-    stored(played('g2youa3', [...trunk, first.opponentMove!.san, 'a3', 'a6'], 'loss', 'white', 1_700_000_002_000), TREE),
-    stored(played('g3offtr', [...trunk, 'a5', 'd4'], 'win', 'white', 1_700_000_003_000), TREE),
-    stored(played('g4sicil', ['e4', 'c5', sicFirst.opponentMove!.san, 'a6'], 'loss', 'black', 1_700_000_004_000), SICILIAN),
+    stored(played('g1inbook', lineMoves(TREE, band, firstLeaf).map((m) => m.san), 'win', 'white', RECENT + 1_000), TREE),
+    stored(played('g2youa3', [...trunk, first.opponentMove!.san, 'a3', 'a6'], 'loss', 'white', RECENT + 2_000), TREE),
+    stored(played('g3offtr', [...trunk, 'a5', 'd4'], 'win', 'white', RECENT + 3_000), TREE),
+    stored(played('g4sicil', ['e4', 'c5', sicFirst.opponentMove!.san, 'a6'], 'loss', 'black', RECENT + 4_000), SICILIAN),
   ];
 }
+
+/** The four games' rows and the late game's (g5late, which a sync adds in some tests): every game analysed. */
+const allRows = () => rowsFor([...fourGames(), stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)]);
 
 test('signed out: the prompt with Sign in; the progress page has no games section, the headers link to Games', async ({ page }) => {
   await installFakeSupabase(page);
@@ -83,10 +98,10 @@ test('signed out: the prompt with Sign in; the progress page has no games sectio
   await expect(page.getByTestId('games-status')).toHaveCount(0);
 });
 
-test('signed in: the status row, the report over the account’s games with filters, charts, the top opening, the list and the review popup; a stale connection syncs on the visit and Refresh pulls the new game', async ({ page }) => {
+test('signed in: the status row and the analysis over the account’s games; a stale connection syncs on the visit and Refresh pulls the new game', async ({ page }) => {
   const games = fourGames();
-  const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', 1_700_000_005_000), TREE)];
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [stale()], games, pendingGames: [] });
+  const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)];
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [stale()], games, pendingGames: [], analysis: rowsFor([...games, ...pending]) });
   await presetSignedIn(page, fake);
 
   await page.goto('/#/games');
@@ -95,58 +110,18 @@ test('signed in: the status row, the report over the account’s games with filt
   await expect(page.getByTestId('status-lichess')).toContainText('DavidOnLichess');
   await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
   await expect(page.getByTestId('games-notice')).toHaveCount(0);
+  await expect(gameCount(page)).toHaveText('4');
+  await expect(page.getByTestId('games-analysis'), 'every game analysed: no count').toHaveCount(0);
 
-  // The report: 4 games, the shares on the filter chips, the chart, the split, the top opening, the list.
-  await expect(report(page).getByTestId('games-count')).toHaveText('4');
-  await expect(report(page).getByTestId('filter-opening-italian')).toContainText('75%');
-  await expect(report(page).getByTestId('filter-opening-sicilian')).toContainText('25%');
-  const bars = report(page).getByTestId('depth-bar');
-  await expect(bars).toHaveCount(4);
-  await expect(bars.nth(0)).toHaveAttribute('data-left', 'line-ended');
-  await expect(bars.nth(1)).toHaveAttribute('data-left', 'you');
-  await expect(bars.nth(2)).toHaveAttribute('data-left', 'opponent');
-  await expect(report(page).getByTestId('split-stayed')).toContainText('100%');
-  await expect(report(page).getByTestId('split-left')).toContainText('0%');
-  await expect(report(page).getByTestId('games-top-opening')).toContainText('Italian Game');
-  await expect(report(page).getByTestId('games-row')).toHaveCount(4);
-  // Two hotspots with one game each: the Sicilian's (earlier ply) sorts first; take the Italian's by its text.
-  await expect(report(page).getByTestId('games-hotspot')).toHaveCount(2);
-  const hotspot = report(page).getByTestId('games-hotspot').filter({ hasText: 'Italian Game' });
-  await expect(hotspot).toContainText(`instead of ${moveLabel(6, first.learnerMove!.san)} you played a3`);
-
-  // Filter to the Sicilian, then clear.
-  await report(page).getByTestId('filter-opening-sicilian').click();
-  await expect(report(page).getByTestId('games-count')).toHaveText('1');
-  await report(page).getByTestId('filter-clear').click();
-  await expect(report(page).getByTestId('games-count')).toHaveText('4');
-
-  // Show game on the hotspot: the popup with the game and the taught line.
-  await hotspot.getByTestId('hotspot-review').click();
-  const review = page.getByTestId('game-review');
-  await expect(review.locator('#review-title')).toHaveText(`Instead of ${moveLabel(6, first.learnerMove!.san)} you played a3`);
-  await expect(review.getByTestId('review-game-moves').locator('[data-role="played"]')).toHaveText('a3');
-  await expect(review.getByTestId('review-line-moves').locator('[data-role="taught"]')).toHaveText(first.learnerMove!.san);
-  await expect(review.getByTestId('review-game-link')).toHaveAttribute('href', 'https://lichess.org/g2youa3');
-  await review.getByTestId('review-close').click();
-
-  // Refresh: the server has a new game; it joins the report.
+  // Refresh: the server has a new game; it joins the page.
   fake.pendingGames = pending;
   await page.getByTestId('games-refresh').click();
   await expect(page.getByTestId('games-notice')).toHaveText('1 new game.');
-  await expect(report(page).getByTestId('games-count')).toHaveText('5');
-  const twoGames = report(page).getByTestId('games-hotspot').first();
-  await expect(twoGames, 'two games now: the Italian hotspot leads').toContainText(/you played (a3, h3|h3, a3) · 2 games/);
-
-  // The popup over the hotspot's two games: its title is the game shown (newest first), not both moves.
-  await twoGames.getByTestId('hotspot-review').click();
-  await expect(review.getByTestId('review-game-no')).toHaveText('Game 1 of 2');
-  await expect(review.locator('#review-title')).toHaveText(`Instead of ${moveLabel(6, first.learnerMove!.san)} you played h3`);
-  await review.getByRole('button', { name: 'Next game' }).click();
-  await expect(review.locator('#review-title')).toHaveText(`Instead of ${moveLabel(6, first.learnerMove!.san)} you played a3`);
+  await expect(gameCount(page)).toHaveText('5');
 });
 
 test('signed in, connected with no games yet: one message with when it synced and Refresh; no sync on the visit while fresh', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()] });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], analysis: allRows() });
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
   const empty = page.getByTestId('games-empty');
@@ -158,17 +133,17 @@ test('signed in, connected with no games yet: one message with when it synced an
   await page.waitForTimeout(500);
   expect(fake.requests.filter((r) => r === 'POST /api/sync')).toEqual([]);
 
-  // Refresh brings the first game: the empty message gives way to the status row and the report.
+  // Refresh brings the first game: the empty message gives way to the status row and the analysis.
   fake.pendingGames = [stored(played('g1inbook', lineMoves(TREE, band, firstLeaf).map((m) => m.san), 'win'), TREE)];
   await empty.getByTestId('games-refresh').click();
-  await expect(report(page).getByTestId('games-count')).toHaveText('1');
+  await expect(gameCount(page)).toHaveText('1');
   await expect(page.getByTestId('games-empty')).toHaveCount(0);
   await expect(page.getByTestId('games-notice')).toHaveText('1 new game.');
 });
 
 test('sync on visit: a stale site syncs once in the background; the stored games show meanwhile and the page updates when it lands; moving between pages syncs no more', async ({ page }) => {
-  const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', 1_700_000_005_000), TREE)];
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames(), pendingGames: pending });
+  const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)];
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames(), pendingGames: pending, analysis: allRows() });
   let release = () => {};
   fake.syncHold = new Promise<void>((r) => (release = r));
   await presetSignedIn(page, fake);
@@ -177,13 +152,13 @@ test('sync on visit: a stale site syncs once in the background; the stored games
 
   // On Games while it runs: the stored games, the old synced text, and Syncing… where Refresh is.
   await goHash(page, '#/games');
-  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(gameCount(page)).toHaveText('4');
   await expect(page.getByTestId('status-lichess')).toContainText('synced 20 min ago');
   await expect(page.getByTestId('games-refresh')).toHaveText('Syncing…');
   await expect(page.getByTestId('games-refresh')).toBeDisabled();
 
   release();
-  await expect(report(page).getByTestId('games-count')).toHaveText('5');
+  await expect(gameCount(page)).toHaveText('5');
   await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
   await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
   await expect(page.getByTestId('games-notice')).toHaveCount(0);
@@ -192,13 +167,13 @@ test('sync on visit: a stale site syncs once in the background; the stored games
   await goHash(page, '#/profile');
   await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced just now');
   await goHash(page, '#/games');
-  await expect(report(page).getByTestId('games-count')).toHaveText('5');
+  await expect(gameCount(page)).toHaveText('5');
   await page.waitForTimeout(500);
   expect(syncs(fake)).toBe(1);
 });
 
 test('sync on visit: a site synced 5 minutes ago triggers none, on any page', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames(), analysis: allRows() });
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
   await expect(page.getByTestId('status-lichess')).toContainText('synced 5 min ago');
@@ -226,14 +201,14 @@ const setVisible = (page: Page, visible: boolean) => page.evaluate((v) => (globa
 const siteReads = (fake: { requests: string[] }) => fake.requests.filter((r) => r.startsWith('GET /rest/v1/connections')).length;
 
 test('sync on return: a tab shown again after 15 minutes syncs once and the page updates; shown again within 15 minutes, nothing, not even a read', async ({ page }) => {
-  const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', 1_700_000_005_000), TREE)];
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames(), pendingGames: pending });
+  const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)];
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames(), pendingGames: pending, analysis: allRows() });
   await stubVisibility(page);
   await page.clock.install();
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
   await expect(page.getByTestId('status-lichess')).toContainText('synced 5 min ago');
-  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(gameCount(page)).toHaveText('4');
 
   // Hidden, then shown 5 minutes later: the site is 10 minutes old, so the tab does nothing, without asking the server.
   const reads = siteReads(fake);
@@ -249,7 +224,7 @@ test('sync on return: a tab shown again after 15 minutes syncs once and the page
   await page.clock.fastForward('15:00');
   await setVisible(page, true);
   await expect.poll(() => syncs(fake)).toBe(1);
-  await expect(report(page).getByTestId('games-count')).toHaveText('5');
+  await expect(gameCount(page)).toHaveText('5');
   await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
 
   // Hidden and shown again within 15 minutes of that sync: nothing.
@@ -261,7 +236,7 @@ test('sync on return: a tab shown again after 15 minutes syncs once and the page
 });
 
 test('sync on return: showing the tab while the visit sync still runs starts no second one', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames(), analysis: allRows() });
   let release = () => {};
   fake.syncHold = new Promise<void>((r) => (release = r));
   await stubVisibility(page);
@@ -282,7 +257,7 @@ test('sync on return: showing the tab while the visit sync still runs starts no 
 });
 
 test('sync on return: showing the tab while a Refresh still runs starts no second sync', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames(), analysis: allRows() });
   await stubVisibility(page);
   await page.clock.install();
   await presetSignedIn(page, fake);
@@ -302,7 +277,7 @@ test('sync on return: showing the tab while a Refresh still runs starts no secon
 });
 
 test('sync on visit: a throttled answer reads as already fresh, with no error', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames(), analysis: allRows() });
   fake.syncThrottleMs = 60 * 60_000; // the server says it synced recently, whatever the page last read
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
@@ -316,12 +291,12 @@ test('sync on visit: a throttled answer reads as already fresh, with no error', 
 });
 
 test('sync on visit: a failed sync says so beside Refresh, no modal, and Refresh still works', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [stale()], games: fourGames() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [stale()], games: fourGames(), analysis: allRows() });
   fake.syncDown = true;
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
   await expect(page.getByTestId('games-notice')).toHaveText('The sync failed: the sync is down');
-  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(gameCount(page)).toHaveText('4');
   await expect(page.locator('dialog[open]')).toHaveCount(0);
   fake.syncDown = false;
   await page.getByTestId('games-refresh').click();
@@ -334,7 +309,7 @@ test('sync on visit: a failed sync says so beside Refresh, no modal, and Refresh
 });
 
 test('a failed read of the connections: the error state with Retry, never “No site connected”; Retry brings the page', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
   fake.connectionsDown = true;
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
@@ -364,7 +339,7 @@ test('signed in with no site connected: one message pointing to the profile, no 
 });
 
 test('loading: a loading state until the games arrive, never a flash of “No games yet”', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
   let release = () => {};
   fake.gamesHold = new Promise<void>((r) => (release = r));
   await presetSignedIn(page, fake);
@@ -375,13 +350,13 @@ test('loading: a loading state until the games arrive, never a flash of “No ga
   await expect(report(page)).toHaveCount(0);
   await expect(states(page)).toHaveCount(1);
   release();
-  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(gameCount(page)).toHaveText('4');
   await expect(page.getByTestId('games-loading')).toHaveCount(0);
   await expect(page.getByTestId('games-status')).toBeVisible();
 });
 
 test('a failed load: the message with Retry, and Retry brings the games', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
   fake.gamesDown = true;
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
@@ -392,38 +367,39 @@ test('a failed load: the message with Retry, and Retry brings the games', async 
   await expect(report(page)).toHaveCount(0);
   fake.gamesDown = false;
   await error.getByTestId('games-retry').click();
-  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(gameCount(page)).toHaveText('4');
   await expect(page.getByTestId('games-error')).toHaveCount(0);
 });
 
 test('a reload that fails after a Refresh keeps the games on screen and says so', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
-  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(gameCount(page)).toHaveText('4');
   fake.gamesDown = true;
   await page.getByTestId('games-refresh').click();
   await expect(page.getByTestId('games-notice')).toContainText('Your games didn’t reload');
-  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(gameCount(page)).toHaveText('4');
   await expect(page.getByTestId('games-error')).toHaveCount(0);
 });
 
 test('more games than one page: every game is read', async ({ page }) => {
   const g = fourGames()[0];
   const many = Array.from({ length: 1001 }, (_, i) => ({ ...g, id: `g${String(i).padStart(4, '0')}` }));
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: many });
+  const row = rowsFor([g])[0]; // one derivation, copied: the games are copies too
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: many, analysis: many.map((m) => ({ ...row, id: m.id })) });
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
-  await expect(report(page).getByTestId('games-count')).toHaveText('1001');
+  await expect(gameCount(page)).toHaveText('1001');
   const reads = fake.requests.filter((r) => r.startsWith('GET /rest/v1/games'));
   expect(reads.some((r) => r.includes('offset=1000')), 'a second page after the first thousand').toBe(true);
 });
 
 test('signing out on another tab clears the games from this one', async ({ page, context }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
-  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(gameCount(page)).toHaveText('4');
 
   const other = await context.newPage();
   await installFakeSupabase(other, { remote: EMPTY_RECORD, connections: [fresh()] }).then((s) => (s.signedIn = true));
@@ -433,61 +409,6 @@ test('signing out on another tab clears the games from this one', async ({ page,
   await expect(page.getByTestId('games-signed-out')).toBeVisible();
   await expect(report(page)).toHaveCount(0);
   await expect(page.getByTestId('games-status')).toHaveCount(0);
-});
-
-test('the depth chart’s tooltip opens on keyboard focus and on a tap, not only on hover', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
-  await presetSignedIn(page, fake);
-  await page.goto('/#/games');
-  const bars = report(page).getByTestId('depth-bar');
-  const tip = report(page).getByTestId('depth-tooltip');
-  await expect(bars).toHaveCount(4);
-  // One tab stop for the chart; ←/→ step along the bars.
-  expect(await bars.evaluateAll((els) => els.map((e) => (e as unknown as { tabIndex: number }).tabIndex))).toEqual([0, -1, -1, -1]);
-  await bars.nth(0).focus();
-  await expect(tip).toContainText('stayed in book');
-  await page.keyboard.press('ArrowRight');
-  await expect(bars.nth(1)).toBeFocused();
-  await expect(tip).toContainText('you left');
-  await bars.nth(1).blur();
-  await expect(tip).toContainText('Hover, tap or tab to a bar');
-  // A tap (a click without hovering first) shows the bar's game.
-  await bars.nth(2).dispatchEvent('click');
-  await expect(tip).toContainText('the opponent left');
-});
-
-test('390px wide: the populated page and the review popup fit the screen; rows read in full; the popup’s board fills the width with the moves below', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
-  await presetSignedIn(page, fake);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/#/games');
-  await expect(report(page).getByTestId('games-count')).toHaveText('4');
-  expect(await pageOverflow(page), 'populated: sideways overflow').toBeLessThanOrEqual(0);
-  // Each row: the opening's name is not cut, and its depth line is one line or two, not a word per line.
-  for (const row of await report(page).getByTestId('games-row').all()) {
-    const name = row.locator('.games-row-opening');
-    expect(await overflowOf(name), 'the opening’s name is not cut').toBeLessThanOrEqual(0);
-    const depth = await row.locator('.games-row-depth').boundingBox();
-    expect(depth!.height, 'the depth reads in at most two lines').toBeLessThan(40);
-  }
-  await page.getByTestId('games-list').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: 'test-results/games-390-populated.png', fullPage: true });
-
-  await report(page).getByTestId('row-review').first().click();
-  const review = page.getByTestId('game-review');
-  await expect(review.getByTestId('review-game-moves')).toBeVisible();
-  const dialog = (await review.boundingBox())!;
-  expect(dialog.x, 'popup: full width').toBeLessThanOrEqual(1);
-  expect(dialog.width, 'popup: full width').toBeGreaterThanOrEqual(388);
-  const board = (await review.locator('.mini-board').first().boundingBox())!;
-  expect(board.width, 'the board is sized to the screen').toBeGreaterThanOrEqual(320);
-  expect(board.x + board.width).toBeLessThanOrEqual(390);
-  const moves = (await review.getByTestId('review-game-moves').boundingBox())!;
-  expect(moves.y, 'the moves sit below the board').toBeGreaterThanOrEqual(board.y + board.height - 1);
-  expect(moves.width, 'the moves read across the width').toBeGreaterThanOrEqual(300);
-  expect(await overflowOf(review), 'popup: sideways overflow').toBeLessThanOrEqual(0);
-  expect(await pageOverflow(page), 'with the popup: sideways overflow').toBeLessThanOrEqual(0);
-  await page.screenshot({ path: 'test-results/games-390-review.png' });
 });
 
 test('390px wide: no state of the page scrolls sideways', async ({ page }) => {
@@ -623,4 +544,156 @@ test('analysis queue: a row of an older derivation version is recomputed from it
   expect(analysisWrites(fake)).toBe(1);
   await expect(report(page)).toBeVisible();
   await expect(page.getByTestId('games-analysis'), 'all current, no engine loaded').toHaveCount(0);
+});
+
+// ---- The stage-first page (game-analysis 04): seeded games and rows (e2e/fakes/analysis.ts), numbers from the pure aggregations.
+
+/** What the page should show for these filters, from the same fixtures through the pure modules. */
+function expected(fixtures: ReturnType<typeof analysedFixtures>, f: Partial<GamesFilters> = {}) {
+  const list = filterGames(analysedGames(fixtures.summaries, fixtures.rows), { ...DEFAULT_FILTERS, ...f }, Date.now());
+  return { headline: headline(list), stages: stageRows(list) };
+}
+
+async function expectPage(page: Page, want: ReturnType<typeof expected>) {
+  const h = want.headline;
+  await expect(page.getByTestId('headline-games')).toHaveText(String(h.games));
+  await expect(page.getByTestId('headline-accuracy')).toHaveText(formatPercent(h.accuracyAfterBook));
+  await expect(page.getByTestId('headline-score')).toHaveText(formatPercent(h.score));
+  await expect(page.getByTestId('headline-wdl')).toHaveText(`${h.wins}–${h.draws}–${h.losses}`);
+  await expect(page.getByTestId('headline-insight')).toHaveText(h.insight);
+  for (const r of want.stages) await expectStage(page, r);
+}
+
+async function expectStage(page: Page, r: StageRow) {
+  const seg = page.getByTestId(`stage-${r.stage}`);
+  await expect(seg.getByTestId('stage-value')).toHaveText(stageValue(r));
+  await expect(seg.getByTestId('stage-meta')).toHaveText(stageMeta(r));
+}
+
+const selectedStages = (page: Page) =>
+  page.getByRole('tab', { selected: true }).evaluateAll((els) => els.map((e) => (e as unknown as { dataset: { stage: string } }).dataset.stage));
+
+async function seededPage(page: Page, opts: { analysed?: number; engine?: boolean; path?: string } = {}) {
+  const fixtures = analysedFixtures();
+  const analysis = fixtures.analysis.slice(0, opts.analysed ?? fixtures.analysis.length);
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fixtures.games, analysis });
+  // A slow fake engine: games still waiting stay waiting through the test.
+  if (opts.engine) await installFakeEngine(page, FIXTURES.map((f) => f.moves), { delayMs: 30_000 });
+  await presetSignedIn(page, fake);
+  await page.goto(`/${opts.engine ? `?engine=${FAKE_ENGINE_URL}` : ''}#/games${opts.path ?? ''}`);
+  return { fixtures, fake };
+}
+
+test('the stage-first page: the headline and the strip over the analysed games, by the aggregations; the filters change them and live in the URL through a reload', async ({ page }) => {
+  const { fixtures } = await seededPage(page);
+  await expect(page.getByTestId('games-filters')).toBeVisible();
+  await expect(page.getByTestId('filter-range-3m')).toHaveAttribute('aria-pressed', 'true');
+  const byDefault = expected(fixtures);
+  expect(byDefault.headline.games, 'ten games in 3 months').toBe(10);
+  await expectPage(page, byDefault);
+  await expect(page.getByTestId('games-analysis'), 'all analysed: no count').toHaveCount(0);
+
+  // Filters: each changes the numbers and the hash.
+  await page.getByTestId('filter-range-30d').click();
+  await expect(page).toHaveURL(/#\/games\?range=30d$/);
+  await expectPage(page, expected(fixtures, { range: '30d' }));
+  await page.getByTestId('filter-range-1y').click();
+  await page.getByTestId('filter-side-black').click();
+  await expect(page.getByTestId('filter-opening').locator('option')).toHaveText(['All openings', "King's Pawn Game as Black", "Queen's Pawn Game as Black"]);
+  await page.getByTestId('filter-opening').selectOption('kings-pawn');
+  await page.getByTestId('filter-site-lichess').click();
+  await page.getByTestId('filter-speed-blitz').click();
+  const narrow: Partial<GamesFilters> = { range: '1y', side: 'black', opening: 'kings-pawn', site: 'lichess', speed: 'blitz' };
+  await expect(page).toHaveURL(/#\/games\?range=1y&side=black&opening=kings-pawn&site=lichess&speed=blitz$/);
+  await expectPage(page, expected(fixtures, narrow));
+
+  // A reload keeps them.
+  await page.reload();
+  await expect(page.getByTestId('filter-speed-blitz')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('filter-opening')).toHaveValue('kings-pawn');
+  await expectPage(page, expected(fixtures, narrow));
+
+  // Another side clears an opening it doesn't play.
+  await page.getByTestId('filter-side-white').click();
+  await expect(page).toHaveURL(/#\/games\?range=1y&side=white&site=lichess&speed=blitz$/);
+});
+
+test('the strip: Book + After book focused by default; Middlegame and Endgame each select themselves, After book both; the arrow keys move along', async ({ page }) => {
+  await seededPage(page);
+  const panel = page.getByTestId('stage-panel');
+  await expect(panel).toBeVisible();
+  expect(await selectedStages(page)).toEqual(['book', 'afterBook']);
+  await expect(panel.getByRole('heading')).toHaveText('Book & after book');
+  await page.getByTestId('stage-middlegame').click();
+  expect(await selectedStages(page)).toEqual(['middlegame']);
+  await expect(panel.getByRole('heading')).toHaveText('Middlegame');
+  await page.getByTestId('stage-afterBook').click();
+  expect(await selectedStages(page)).toEqual(['book', 'afterBook']);
+  await page.getByTestId('stage-afterBook').press('ArrowRight');
+  await expect(page.getByTestId('stage-middlegame')).toBeFocused();
+  expect(await selectedStages(page)).toEqual(['middlegame']);
+
+  // No description line under any title: each heading is followed by no paragraph, and the only prose is the insight.
+  const afterHeadings = await page
+    .getByTestId('games-page')
+    .locator('main :is(h1, h2, h3)')
+    .evaluateAll((els) => els.map((e) => (e as unknown as { nextElementSibling: { tagName: string } | null }).nextElementSibling?.tagName ?? null));
+  expect(afterHeadings.filter((t) => t === 'P')).toEqual([]);
+  await expect(page.getByTestId('games-page').locator('main p:not([data-testid])')).toHaveCount(0);
+});
+
+test('too few: an Endgame reached by 4 games shows “–” and its count, and its view says so; a year brings its numbers', async ({ page }) => {
+  const { fixtures } = await seededPage(page);
+  const endgame = expected(fixtures).stages[3];
+  expect(endgame).toMatchObject({ games: 4, enough: false });
+  const seg = page.getByTestId('stage-endgame');
+  await expect(seg.getByTestId('stage-value')).toHaveText('–');
+  await expect(seg.getByTestId('stage-meta')).toHaveText('4 games');
+  await seg.click();
+  await expect(page.getByTestId('stage-panel').getByRole('heading')).toHaveText('Endgame');
+  await expect(page.getByTestId('stage-panel').getByText('Not enough games yet')).toBeVisible();
+  await page.getByTestId('filter-range-1y').click();
+  const year = expected(fixtures, { range: '1y' }).stages[3];
+  expect(year.enough).toBe(true);
+  await expectStage(page, year);
+  await expect(page.getByTestId('stage-panel').getByText('Not enough games yet')).toHaveCount(0);
+});
+
+test('nothing analysed yet: the filters and “Analysing your games · 0 of 12”, no headline or strip', async ({ page }) => {
+  await seededPage(page, { analysed: 0, engine: true });
+  await expect(page.getByTestId('games-filters')).toBeVisible();
+  await expect(page.getByTestId('games-analysis')).toHaveText('Analysing your games · 0 of 12');
+  await expect(page.getByTestId('games-headline')).toHaveCount(0);
+  await expect(page.getByTestId('stage-strip')).toHaveCount(0);
+});
+
+test('partly analysed: “Analysed 10 of 12” beside the filters, the numbers over the analysed games', async ({ page }) => {
+  const { fixtures } = await seededPage(page, { analysed: 10, engine: true, path: '?range=1y' });
+  await expect(page.getByTestId('games-filters').getByTestId('games-analysis')).toHaveText('Analysed 10 of 12');
+  const analysed = { ...fixtures, rows: Object.fromEntries(fixtures.analysis.slice(0, 10).map((r) => [r.id, r])) };
+  await expectPage(page, expected(analysed, { range: '1y' }));
+});
+
+test('engine unavailable with games analysed: the page over them, and the engine’s absence beside the filters', async ({ page }) => {
+  await seededPage(page, { analysed: 11 });
+  await expect(page.getByTestId('games-filters').getByTestId('games-analysis')).toHaveText('Analysis isn’t available in this browser');
+  await expect(page.getByTestId('games-headline')).toBeVisible();
+});
+
+test('390px wide: one column, the strip a 2×2 grid of tabs, no sideways scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seededPage(page);
+  await expect(page.getByTestId('headline-games')).toHaveText('10');
+  expect(await pageOverflow(page), 'sideways overflow').toBeLessThanOrEqual(0);
+  const boxes = await Promise.all(['book', 'afterBook', 'middlegame', 'endgame'].map(async (s) => (await page.getByTestId(`stage-${s}`).boundingBox())!));
+  const [book, after, middle, end] = boxes;
+  expect(Math.abs(book.y - after.y), 'Book and After book on the first row').toBeLessThan(2);
+  expect(Math.abs(middle.y - end.y), 'Middlegame and Endgame on the second').toBeLessThan(2);
+  expect(middle.y).toBeGreaterThan(book.y + book.height - 1);
+  expect(Math.abs(book.width - end.width), 'equal tiles').toBeLessThan(2);
+  for (const b of boxes) expect(b.x + b.width).toBeLessThanOrEqual(390);
+  await page.screenshot({ path: 'test-results/games-390-stage-first.png', fullPage: true });
+  const select = (await page.getByTestId('filter-opening').boundingBox())!;
+  const bar = (await page.getByTestId('games-filters').boundingBox())!;
+  expect(select.width, 'the opening select full width').toBeGreaterThanOrEqual(bar.width - 1);
 });

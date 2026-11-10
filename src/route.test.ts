@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { learnHash, openingsHash, parseRoute } from './route';
+import { gamesHash, learnHash, openingsHash, parseRoute } from './route';
 import type { Route } from './route';
 
 // multi-opening spec §4.3: strip one leading '#', then one leading '/', then lowercase. Rules in order,
@@ -73,7 +73,13 @@ describe('parseRoute', () => {
 
   describe("'games' → the games page", () => {
     it.each(['#/games', '#games', '/games'])('parseRoute(%j)', (hash) => {
-      expect(parseRoute(hash)).toStrictEqual({ name: 'games' });
+      expect(parseRoute(hash)).toStrictEqual({ name: 'games', query: '' });
+    });
+
+    it('keeps the filters\' query, and gamesHash writes it', () => {
+      expect(parseRoute('#/games?range=1y&side=black')).toStrictEqual({ name: 'games', query: 'range=1y&side=black' });
+      expect(gamesHash('range=1y')).toBe('#/games?range=1y');
+      expect(gamesHash('')).toBe('#/games');
     });
   });
 

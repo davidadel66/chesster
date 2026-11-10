@@ -187,7 +187,7 @@ export function Root() {
     )
   else if (route.name === 'landing') page = <Landing progress={progress} />
   else if (route.name === 'profile') page = <ProfilePage visitSync={visitSync} />
-  else if (route.name === 'games') page = <GamesPage progress={progress} visitSync={visitSync} analysis={analysis} />
+  else if (route.name === 'games') page = <GamesPage query={route.query} visitSync={visitSync} analysis={analysis} />
   else if (route.name === 'progress')
     page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
   else if (!isAvailable(route.openingId)) page = <NotFound />
