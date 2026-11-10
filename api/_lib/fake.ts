@@ -3,11 +3,13 @@ import type { Deps } from './deps'
 
 /**
  * A fake of the slice of Supabase the functions use, for Vitest: tables as arrays of rows, the chainable
- * query builder for select/eq/upsert/delete/maybeSingle, and auth.getUser by a token→user map.
+ * query builder for select/eq/order/range/upsert/delete/maybeSingle, and auth.getUser by a token→user map.
+ * `maxRows`, when set, caps every select the way a project's "Max rows" does: silently, after `range`.
  */
 export interface FakeDb {
   tables: Record<string, Record<string, unknown>[]>
   users: Record<string, { id: string; email: string | null }>
+  maxRows?: number
 }
 
 function builder(db: FakeDb, table: string) {
@@ -17,8 +19,18 @@ function builder(db: FakeDb, table: string) {
   let payload: Record<string, unknown>[] = []
   let conflict: string[] = []
   let single = false
+  const orders: string[] = []
+  let window: [number, number] | null = null
   const run = () => {
     const matches = rows().filter((r) => filters.every((f) => f(r)))
+    const byOrder = (a: Record<string, unknown>, b: Record<string, unknown>) => {
+      for (const col of orders) {
+        const x = String(a[col])
+        const y = String(b[col])
+        if (x !== y) return x < y ? -1 : 1
+      }
+      return 0
+    }
     if (op === 'delete') {
       db.tables[table] = rows().filter((r) => !matches.includes(r))
       return { data: null, error: null }
@@ -32,7 +44,9 @@ function builder(db: FakeDb, table: string) {
       return { data: null, error: null }
     }
     if (single) return { data: matches[0] ?? null, error: null }
-    return { data: matches, error: null }
+    const sorted = orders.length ? matches.slice().sort(byOrder) : matches
+    const ranged = window ? sorted.slice(window[0], window[1] + 1) : sorted
+    return { data: db.maxRows === undefined ? ranged : ranged.slice(0, db.maxRows), error: null }
   }
   const api = {
     select: () => api,
@@ -54,7 +68,12 @@ function builder(db: FakeDb, table: string) {
     limit() {
       return api
     },
-    order() {
+    order(col: string) {
+      orders.push(col)
+      return api
+    },
+    range(from: number, to: number) {
+      window = [from, to]
       return api
     },
     maybeSingle() {
