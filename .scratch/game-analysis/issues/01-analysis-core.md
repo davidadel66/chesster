@@ -1,6 +1,6 @@
 # 01: The analysis core: Divider, winning chances, accuracy, grades, stages
 
-Status: ready-for-agent
+Status: done 2026-11-10 (branch `ga/01-analysis-core`)
 
 Blocked by: none (can start immediately)
 
@@ -14,13 +14,13 @@ The pure heart of game analysis, with no engine and no UI: given a game's moves,
 
 ## Acceptance criteria
 
-- [ ] Divider: each trigger (≤ 10 pieces other than kings and pawns, a back rank under 4, mixedness > 150) starts the middlegame; the endgame (≤ 6) is looked for only after a middlegame; a middlegame not before the endgame is dropped; one full game's division equals Lichess's for that game (record the game id and Lichess's numbers in the test).
-- [ ] Winning chances and move accuracy match hand calculations and Lichess's examples; cp clamped ±1000, mate as ±1000; a move that doesn't lower Win% scores 100.
-- [ ] Game accuracy matches Lichess's for the recorded game within 1 point (from the same evals, entered as fixtures); stage accuracy uses whole-game windows.
-- [ ] Grades: each threshold (0.1 / 0.2 / 0.3 drop on the −1..1 scale) and each mate rule (created from −700 / −999, lost above +700 / +999) has a test; best when the move is the engine's best, else good.
-- [ ] Stage split: book longer than the Divider's middlegame; no middlegame; no endgame; empty After book; Book and After book always present, Middlegame/Endgame reached only when non-empty.
-- [ ] Eval change and move cost clamp at ±6 pawns, from your side; turning point only in games you didn't win and only on an error or blunder.
-- [ ] `npm run lint && npm run build && npm test` green.
+- [x] Divider: each trigger (≤ 10 pieces other than kings and pawns, a back rank under 4, mixedness > 150) starts the middlegame; the endgame (≤ 6) is looked for only after a middlegame; a middlegame not before the endgame is dropped; one full game's division equals Lichess's for that game (record the game id and Lichess's numbers in the test).
+- [x] Winning chances and move accuracy match hand calculations and Lichess's examples; cp clamped ±1000, mate as ±1000; a move that doesn't lower Win% scores 100.
+- [x] Game accuracy matches Lichess's for the recorded game within 1 point (from the same evals, entered as fixtures); stage accuracy uses whole-game windows.
+- [x] Grades: each threshold (0.1 / 0.2 / 0.3 drop on the −1..1 scale) and each mate rule (created from −700 / −999, lost above +700 / +999) has a test; best when the move is the engine's best, else good.
+- [x] Stage split: book longer than the Divider's middlegame; no middlegame; no endgame; empty After book; Book and After book always present, Middlegame/Endgame reached only when non-empty.
+- [x] Eval change and move cost clamp at ±6 pawns, from your side; turning point only in games you didn't win and only on an error or blunder.
+- [x] `npm run lint && npm run build && npm test` green.
 
 ## Files likely touched
 
@@ -29,3 +29,14 @@ New `src/analysis/` (divider, winning chances/accuracy, grades, stages, derive) 
 ## Tests
 
 Vitest only (node env). No UI.
+
+## Comments
+
+**2026-11-10, built** (`src/analysis/`: `winning`, `divider`, `accuracy`, `grades`, `stages`, `derive`; fixture `src/analysis/__fixtures__/lichessGames.ts`).
+
+- Checked against two real Lichess games with Lichess's own analysis (https://lichess.org/HqjDTU4A, https://lichess.org/kAdOQKeh, fetched 2026-11-10 from the public API): the division (24/74, 14/35) is equal; both sides' game accuracy rounds to Lichess's exactly (84/79, 89/93; the criterion was within 1); every ply's grade equals Lichess's judgment.
+- Two-way doors, both to match Lichess's source over the spec's wording:
+  - The engine's best move is always graded **best**, before the cp and mate rules: Lichess gives advice only where its analysis has a better line (`info.hasVariation` in `Analysis.infoAdvices`), so a move that is the engine's own choice is never an inaccuracy even if the eval after it is lower (eval noise at a fixed node limit).
+  - The grades' cp rule uses winning chances on the **raw** cp, as `CpAdvice` calls `WinPercent.winningChances` without the ±1000 ceiling; Win%, accuracy and the turning point's drop use the clamped cp, as `WinPercent.fromCentiPawns` does.
+- A finished position (`{ result }`) counts as a mate for the winner (Lichess's `MateGiven` / `Score.mated`) and a draw as 0 cp.
+- `deriveAnalysis` also takes `side` and `result` (yours): the per-stage totals and the turning point need them.
