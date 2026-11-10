@@ -55,7 +55,12 @@ test('connections: a failed read shows on each row with Retry, and Retry loads t
 });
 
 test('Disconnect asks first with the site’s game count: Cancel keeps the connection, Disconnect removes it and its games', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { connections: [lichess()], games: [...games('lichess', 3), ...games('chesscom', 2)] });
+  const analysed = (id: string) => ({ id, engine: 'sf19-lite/n100000', version: 1, evals: [], best: [], grades: [], stages: {}, summary: {} });
+  const fake = await installFakeSupabase(page, {
+    connections: [lichess()],
+    games: [...games('lichess', 3), ...games('chesscom', 2)],
+    analysis: [analysed('lichess-0'), analysed('chesscom-1')],
+  });
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
   await page.getByTestId('disconnect-lichess').click();
@@ -75,6 +80,7 @@ test('Disconnect asks first with the site’s game count: Cancel keeps the conne
   await expect(page.getByTestId('disconnect-lichess')).toHaveCount(0);
   expect(fake.connections).toEqual([]);
   expect(fake.games.map((g) => g.platform)).toEqual(['chesscom', 'chesscom']);
+  expect(fake.analysis.map((a) => a.id), 'a game’s analysis goes with it').toEqual(['chesscom-1']);
 });
 
 test('Disconnect says “all of” the site’s games when they can’t be counted', async ({ page }) => {

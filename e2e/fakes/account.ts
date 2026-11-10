@@ -21,6 +21,26 @@ export interface FakeConnection {
   last_error: string | null;
 }
 
+/** A stored game: its summary is the app's GameSummary (with speed, clock and ratings since game analysis). */
+export interface FakeGame {
+  id: string;
+  platform: string;
+  summary: unknown;
+}
+
+/** A `game_analysis` row (supabase/migrations/0004_game_analysis.sql), keyed by the game's id. */
+export interface FakeAnalysis {
+  id: string;
+  engine: string;
+  version: number;
+  analysed_at?: string;
+  evals: unknown;
+  best: unknown;
+  grades: unknown;
+  stages: unknown;
+  summary: unknown;
+}
+
 export interface FakeState {
   user: FakeUser;
   signedIn: boolean;
@@ -28,8 +48,10 @@ export interface FakeState {
   progress: Record<string, { record: unknown; updated_at: string }>;
   connections: FakeConnection[];
   /** The account's games, and the ones the next sync will add. */
-  games: { id: string; platform: string; summary: unknown }[];
-  pendingGames: { id: string; platform: string; summary: unknown }[];
+  games: FakeGame[];
+  pendingGames: FakeGame[];
+  /** The account's game analyses: one row per game, gone with its game (as the foreign key cascades). */
+  analysis: FakeAnalysis[];
   /** Reading the games: each GET waits for `gamesHold` when set, and answers 500 while `gamesDown`. */
   gamesHold: Promise<void> | null;
   gamesDown: boolean;
@@ -80,8 +102,9 @@ export async function installFakeSupabase(
     user?: FakeUser;
     remote?: unknown;
     connections?: FakeConnection[];
-    games?: { id: string; platform: string; summary: unknown }[];
-    pendingGames?: { id: string; platform: string; summary: unknown }[];
+    games?: FakeGame[];
+    pendingGames?: FakeGame[];
+    analysis?: FakeAnalysis[];
     lichessUser?: string;
     chesscomPlayers?: string[];
   } = {},
@@ -95,6 +118,7 @@ export async function installFakeSupabase(
     connections: opts.connections ?? [],
     games: opts.games ?? [],
     pendingGames: opts.pendingGames ?? [],
+    analysis: opts.analysis ?? [],
     gamesHold: null,
     gamesDown: false,
     connectionsHold: null,
@@ -148,6 +172,8 @@ export async function installFakeSupabase(
       state.deleted = true;
       state.signedIn = false;
       delete state.progress[user.id];
+      state.games = [];
+      state.analysis = [];
       return route.fulfill({ status: 204, body: '' });
     }
     if (path === '/rest/v1/games') {
@@ -163,15 +189,31 @@ export async function installFakeSupabase(
         if (state.gamesDown) {
           return json(500, { code: 'XX000', details: null, hint: null, message: 'the database is unavailable' });
         }
-        // `.range(from, to)` arrives as offset and limit; the rows come back in id order, as `.order('id')` asks.
-        const offset = Number(url.searchParams.get('offset') ?? 0);
-        const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : Infinity;
-        const rows = [...state.games].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(offset, offset + limit);
-        return json(200, rows.map((g) => ({ id: g.id, summary: g.summary })));
+        return json(200, pageById(state.games, url).map((g) => ({ id: g.id, summary: g.summary })));
       }
-      const body = req.postDataJSON() as { id: string; platform: string; summary: unknown } | { id: string; platform: string; summary: unknown }[];
+      const body = req.postDataJSON() as FakeGame | FakeGame[];
       for (const g of Array.isArray(body) ? body : [body]) if (!state.games.some((x) => x.id === g.id)) state.games.push(g);
       return route.fulfill({ status: 201, headers: { 'content-type': 'application/json' }, body: '[]' });
+    }
+    if (path === '/rest/v1/game_analysis') {
+      if (req.method() === 'GET') {
+        return json(200, pageById(state.analysis, url).map((r) => ({ ...r, user_id: user.id })));
+      }
+      if (req.method() === 'POST') {
+        // An upsert on (user_id, id); RLS lets a row in only for a game of the account's.
+        const body = req.postDataJSON() as (FakeAnalysis & { user_id?: string }) | (FakeAnalysis & { user_id?: string })[];
+        const rows = Array.isArray(body) ? body : [body];
+        if (rows.some((r) => r.user_id !== user.id || !state.games.some((g) => g.id === r.id))) {
+          return json(403, { code: '42501', details: null, hint: null, message: 'new row violates row-level security policy for table "game_analysis"' });
+        }
+        for (const { user_id: owner, ...r } of rows) {
+          void owner; // checked above; the state keeps rows without it
+          const i = state.analysis.findIndex((x) => x.id === r.id);
+          if (i >= 0) state.analysis[i] = { ...state.analysis[i], ...r };
+          else state.analysis.push(r);
+        }
+        return route.fulfill({ status: 201, headers: { 'content-type': 'application/json' }, body: '[]' });
+      }
     }
     if (path === '/rest/v1/connections' && req.method() === 'GET') {
       if (state.connectionsHold) await state.connectionsHold;
@@ -201,6 +243,13 @@ export async function installFakeSupabase(
     return json(404, { message: `fake supabase: no route for ${req.method()} ${path}` });
   });
   return state;
+}
+
+/** `.order('id').range(from, to)` as PostgREST receives it (offset and limit): the rows in id order, that page of them. */
+function pageById<T extends { id: string }>(rows: T[], url: URL): T[] {
+  const offset = Number(url.searchParams.get('offset') ?? 0);
+  const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : Infinity;
+  return [...rows].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(offset, offset + limit);
 }
 
 /** Makes the next page load start signed in: the session is in storage before the app runs. */
@@ -264,6 +313,7 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
       const platform = path.split('/').pop();
       state.connections = state.connections.filter((c) => c.platform !== platform);
       state.games = state.games.filter((g) => g.platform !== platform);
+      state.analysis = state.analysis.filter((a) => state.games.some((g) => g.id === a.id)); // the cascade
       return json(route, 200, { ok: true });
     }
     return json(route, 404, { error: 'no such route' });

@@ -1,6 +1,6 @@
 # 02: The `game_analysis` table, time control and ratings on games, and the one re-import
 
-Status: ready-for-agent
+Status: ready-for-human (built on `ga/02-schema-reimport`; left for a human: merge, and apply `0004_game_analysis.sql` to the real project with `supabase db push`)
 
 Blocked by: none (can start immediately)
 
@@ -14,11 +14,11 @@ Games carry what the analysis page filters and shows, and the database has a pla
 
 ## Acceptance criteria
 
-- [ ] Lichess and Chess.com parsers read speed, clock and both ratings; `PlayedGame` and `matchGame` carry them into `GameSummary` as optional fields; bot games set them null; old records still load (record version 1).
-- [ ] A connection with no `summaryVersion` re-reads the first-sync window and upserts with overwrite; sets `summaryVersion: 2`; a failed site keeps it unset and retries next sync; new connections start at 2. Tests in `api/sync.test.ts` with the fake.
-- [ ] Migration `0004_game_analysis.sql`: the table, PK `(user_id, id)`, FK to `games` on delete cascade, RLS policies (owner select/insert/update/delete; insert/update require the game row to be the owner's); applied by the existing setup steps.
-- [ ] The Playwright fake Supabase knows `game_analysis` (paged GET, upsert, cascade with game deletes) and stored games may carry the new fields.
-- [ ] The Games page still works unchanged on the new summaries; full check green.
+- [x] Lichess and Chess.com parsers read speed, clock and both ratings; `PlayedGame` and `matchGame` carry them into `GameSummary` as optional fields; bot games set them null; old records still load (record version 1).
+- [x] A connection with no `summaryVersion` re-reads the first-sync window and upserts with overwrite; sets `summaryVersion: 2`; a failed site keeps it unset and retries next sync; new connections start at 2. Tests in `api/sync.test.ts` with the fake.
+- [x] Migration `0004_game_analysis.sql`: the table, PK `(user_id, id)`, FK to `games` on delete cascade, RLS policies (owner select/insert/update/delete; insert/update require the game row to be the owner's); applied by the existing setup steps.
+- [x] The Playwright fake Supabase knows `game_analysis` (paged GET, upsert, cascade with game deletes) and stored games may carry the new fields.
+- [x] The Games page still works unchanged on the new summaries; full check green.
 
 ## Files likely touched
 

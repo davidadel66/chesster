@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import type { Side } from '../openings'
+import { isGameSpeed } from '../progress/progress'
 import type { GameOutcome } from '../progress/progress'
 import type { PlayedGame } from './match'
 
@@ -15,6 +16,8 @@ export interface LichessGameJson {
   createdAt: number
   moves?: string // SAN, space-separated (with `moves=true`)
   winner?: 'white' | 'black'
+  speed?: string // 'blitz', 'rapid', 'classical', …
+  clock?: { initial: number; increment: number } // seconds
   players: { white: LichessPlayer; black: LichessPlayer }
 }
 interface LichessPlayer {
@@ -98,6 +101,9 @@ export function toPlayedGame(row: LichessGameJson, username: string): PlayedGame
     rating: row.players[side].rating ?? null,
     moves: sanToUci(sans),
     result,
+    speed: isGameSpeed(row.speed) ? row.speed : null,
+    clock: row.clock ? `${row.clock.initial}+${row.clock.increment}` : null,
+    ratings: { white: row.players.white.rating ?? null, black: row.players.black.rating ?? null },
   }
 }
 

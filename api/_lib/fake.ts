@@ -18,6 +18,7 @@ function builder(db: FakeDb, table: string) {
   let op: 'select' | 'delete' | 'upsert' | 'insert' = 'select'
   let payload: Record<string, unknown>[] = []
   let conflict: string[] = []
+  let ignoreDuplicates = false
   let single = false
   const orders: string[] = []
   let window: [number, number] | null = null
@@ -38,6 +39,7 @@ function builder(db: FakeDb, table: string) {
     if (op === 'upsert' || op === 'insert') {
       for (const p of payload) {
         const i = conflict.length ? rows().findIndex((r) => conflict.every((k) => r[k] === p[k])) : -1
+        if (i >= 0 && ignoreDuplicates) continue // ON CONFLICT DO NOTHING
         if (i >= 0) rows()[i] = { ...rows()[i], ...p }
         else rows().push({ ...p })
       }
@@ -84,8 +86,9 @@ function builder(db: FakeDb, table: string) {
       op = 'delete'
       return api
     },
-    upsert(p: Record<string, unknown> | Record<string, unknown>[], o?: { onConflict?: string }) {
+    upsert(p: Record<string, unknown> | Record<string, unknown>[], o?: { onConflict?: string; ignoreDuplicates?: boolean }) {
       op = 'upsert'
+      ignoreDuplicates = o?.ignoreDuplicates ?? false
       payload = Array.isArray(p) ? p : [p]
       conflict = (o?.onConflict ?? '').split(',').filter(Boolean)
       return api

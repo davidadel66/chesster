@@ -21,7 +21,21 @@ describe('connect lichess', () => {
     })
     const res = await lichess(req('POST', '/api/connect/lichess', { accessToken: 'lip_x' }), deps)
     expect(res.status).toBe(200)
-    expect(d.tables.connections).toEqual([{ user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor: {}, last_synced_at: null, last_error: null }])
+    expect(d.tables.connections).toEqual([{ user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor: { summaryVersion: 2 }, last_synced_at: null, last_error: null }])
+  })
+
+  it('connecting again over a connection still owed its re-import keeps it owed, so its stored games are still rewritten', async () => {
+    const before = (cursor: Record<string, unknown>): FakeDb => ({
+      tables: { connections: [{ user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor, last_synced_at: null, last_error: null }] },
+      users: { 'tok-u1': USER },
+    })
+    const deps = (d: FakeDb) => fakeDeps(d, () => ok({ username: 'DavidB' }))
+    const owed = before({ since: 5 })
+    await lichess(req('POST', '/api/connect/lichess', { accessToken: 'lip_x' }), deps(owed))
+    expect(owed.tables.connections[0].cursor).toEqual({})
+    const done = before({ since: 5, summaryVersion: 2 })
+    await lichess(req('POST', '/api/connect/lichess', { accessToken: 'lip_x' }), deps(done))
+    expect(done.tables.connections[0].cursor).toEqual({ summaryVersion: 2 })
   })
 
   it('needs a signed-in user and a token; a rejected token is a 400', async () => {
@@ -43,7 +57,7 @@ describe('connect chesscom', () => {
     })
     const res = await chesscom(req('POST', '/api/connect/chesscom', { username: ' DavidB ' }), deps)
     expect(res.status).toBe(200)
-    expect(d.tables.connections[0]).toMatchObject({ platform: 'chesscom', username: 'davidb', verified: false })
+    expect(d.tables.connections[0]).toMatchObject({ platform: 'chesscom', username: 'davidb', verified: false, cursor: { summaryVersion: 2 } })
   })
 
   it('an unknown player is a 404 with the message; a malformed name a 400', async () => {
