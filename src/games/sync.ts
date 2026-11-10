@@ -75,3 +75,23 @@ export function gameRows(userId: string, platform: 'lichess' | 'chesscom', games
  */
 export const syncDueOnVisit = (connections: { last_synced_at: string | null }[], now: number): boolean =>
   connections.some((c) => isStale(c.last_synced_at, now, VISIT_SYNC_AFTER_MS))
+
+/**
+ * What a tab last learned of its sites, as of `checkedAt`: their `last_synced_at` from its visit check, or none
+ * (nothing connected; or the tab's own sync just finished or failed, timed by its finish on the tab's clock).
+ */
+export interface KnownSync {
+  syncedAt: (string | null)[]
+  checkedAt: number
+}
+
+/**
+ * Whether a tab coming back into view should run the visit check again (ADR 0004), decided from what it
+ * already knows, with no read: some site it knows of is over VISIT_SYNC_AFTER_MS old (or never synced); with no
+ * site times, VISIT_SYNC_AFTER_MS passed since `checkedAt`. Never checked (`null`): yes.
+ */
+export const checkDueOnReturn = (known: KnownSync | null, now: number): boolean => {
+  if (known === null) return true
+  if (known.syncedAt.length === 0) return now - known.checkedAt > VISIT_SYNC_AFTER_MS
+  return syncDueOnVisit(known.syncedAt.map((last_synced_at) => ({ last_synced_at })), now)
+}

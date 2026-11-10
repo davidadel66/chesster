@@ -206,6 +206,77 @@ test('sync on visit: a site synced 5 minutes ago triggers none, on any page', as
   expect(syncs(fake)).toBe(0);
 });
 
+/** Lets a test hide and show the tab: `document.visibilityState` follows `setVisible`, which fires `visibilitychange`. */
+const stubVisibility = (page: Page) =>
+  page.addInitScript(() => {
+    const doc = (globalThis as unknown as { document: { dispatchEvent: (e: unknown) => boolean } }).document;
+    let state = 'visible';
+    Object.defineProperty(doc, 'visibilityState', { configurable: true, get: () => state });
+    Object.defineProperty(doc, 'hidden', { configurable: true, get: () => state === 'hidden' });
+    (globalThis as unknown as { __setVisible: (v: boolean) => void }).__setVisible = (v) => {
+      state = v ? 'visible' : 'hidden';
+      doc.dispatchEvent(new Event('visibilitychange'));
+    };
+  });
+const setVisible = (page: Page, visible: boolean) => page.evaluate((v) => (globalThis as unknown as { __setVisible: (v: boolean) => void }).__setVisible(v), visible);
+const siteReads = (fake: { requests: string[] }) => fake.requests.filter((r) => r.startsWith('GET /rest/v1/connections')).length;
+
+test('sync on return: a tab shown again after 15 minutes syncs once and the page updates; shown again within 15 minutes, nothing, not even a read', async ({ page }) => {
+  const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', 1_700_000_005_000), TREE)];
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames(), pendingGames: pending });
+  await stubVisibility(page);
+  await page.clock.install();
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 5 min ago');
+  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+
+  // Hidden, then shown 5 minutes later: the site is 10 minutes old, so the tab does nothing, without asking the server.
+  const reads = siteReads(fake);
+  await setVisible(page, false);
+  await page.clock.fastForward('05:00');
+  await setVisible(page, true);
+  await page.waitForTimeout(500);
+  expect(syncs(fake)).toBe(0);
+  expect(siteReads(fake)).toBe(reads);
+
+  // Hidden past the 15 minutes: showing it syncs once in the background, and the page reads again.
+  await setVisible(page, false);
+  await page.clock.fastForward('15:00');
+  await setVisible(page, true);
+  await expect.poll(() => syncs(fake)).toBe(1);
+  await expect(report(page).getByTestId('games-count')).toHaveText('5');
+  await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
+
+  // Hidden and shown again within 15 minutes of that sync: nothing.
+  await setVisible(page, false);
+  await page.clock.fastForward('10:00');
+  await setVisible(page, true);
+  await page.waitForTimeout(500);
+  expect(syncs(fake)).toBe(1);
+});
+
+test('sync on return: showing the tab while the visit sync still runs starts no second one', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames() });
+  let release = () => {};
+  fake.syncHold = new Promise<void>((r) => (release = r));
+  await stubVisibility(page);
+  await page.clock.install();
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect.poll(() => syncs(fake)).toBe(1);
+  await expect(page.getByTestId('games-refresh')).toHaveText('Syncing…');
+  await setVisible(page, false);
+  await page.clock.fastForward('20:00');
+  await setVisible(page, true);
+  await page.waitForTimeout(500);
+  expect(syncs(fake), 'none while one runs').toBe(1);
+  release();
+  await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
+  await page.waitForTimeout(300);
+  expect(syncs(fake)).toBe(1);
+});
+
 test('sync on visit: a throttled answer reads as already fresh, with no error', async ({ page }) => {
   const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames() });
   fake.syncThrottleMs = 60 * 60_000; // the server says it synced recently, whatever the page last read

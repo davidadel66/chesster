@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, isStale, lichessPlan, monthKey, syncDueOnVisit } from './sync'
+import { advanceChesscom, advanceLichess, checkDueOnReturn, chesscomPlan, gameRows, isStale, lichessPlan, monthKey, syncDueOnVisit } from './sync'
 
 const NOW = Date.UTC(2026, 9, 9, 12)
 const DAY = 86_400_000
@@ -36,6 +36,20 @@ describe('sync plans', () => {
     expect(syncDueOnVisit([ago(16)], NOW)).toBe(true)
     expect(syncDueOnVisit([ago(2), ago(40)], NOW), 'one site stale is enough').toBe(true)
     expect(syncDueOnVisit([ago(2), { last_synced_at: null }], NOW), 'a site never synced beside a fresh one').toBe(true)
+  })
+
+  it('a tab coming back checks again only once the oldest site it knows of is over 15 minutes old', () => {
+    const at = (min: number) => new Date(NOW - min * 60_000).toISOString()
+    const MIN = 60_000
+    expect(checkDueOnReturn(null, NOW), 'never checked (a failed read, or back from Lichess)').toBe(true)
+    expect(checkDueOnReturn({ syncedAt: [at(5)], checkedAt: NOW - 5 * MIN }, NOW), 'synced 5 min ago').toBe(false)
+    expect(checkDueOnReturn({ syncedAt: [at(15)], checkedAt: NOW - MIN }, NOW), 'exactly 15 min: still fresh').toBe(false)
+    expect(checkDueOnReturn({ syncedAt: [at(16)], checkedAt: NOW - MIN }, NOW), 'stale since the last check').toBe(true)
+    expect(checkDueOnReturn({ syncedAt: [at(2), at(20)], checkedAt: NOW - MIN }, NOW), 'one site stale is enough').toBe(true)
+    expect(checkDueOnReturn({ syncedAt: [null], checkedAt: NOW - MIN }, NOW), 'a site never synced').toBe(true)
+    // No site times (nothing connected, or after the tab's own sync, timed by its finish): 15 minutes after that.
+    expect(checkDueOnReturn({ syncedAt: [], checkedAt: NOW - 10 * MIN }, NOW)).toBe(false)
+    expect(checkDueOnReturn({ syncedAt: [], checkedAt: NOW - 16 * MIN }, NOW)).toBe(true)
   })
 
   it('staleness and rows', () => {
