@@ -1,0 +1,34 @@
+# Game analysis decisions
+
+Spec: [spec.md](spec.md). ADR: `docs/adr/0005-game-analysis-in-the-browser.md`.
+
+## Approved by David (2026-11-10, after the analytics prototype, branch `prototype/analytics` at 2b0747e)
+
+- **2026-11-10 — The Games page is stage-first (prototype variant B), plus variant A's dumbbell.** David chose variant B over A (opening-first) and kept A's "eval just after the book → eval at the middlegame" dumbbell per opening. The average-eval-through-the-game line and the weekly endgame trend failed in the prototype and are not built. Replaces the profiles spec's report (`GamesDashboard`, `GameReview`).
+- **2026-11-10 — The headline metric is eval lost per stage, with accuracy beside it.** David.
+- **2026-11-10 — Minimal text.** David, a firm preference: short plain titles, no description line under sections or charts, no explanatory paragraphs; the one-sentence headline insight stays.
+- **2026-11-10 — Stage names Book · After book · Middlegame · Endgame; grades inaccuracy / error / blunder (+ best / good).** David. "Opening" stays the course and "mistake" stays the opponent's punishable move, so Lichess's "mistake" grade is our "error"; added to CONTEXT.md.
+- **2026-11-10 — Analysis runs in the browser on the shipped Stockfish 19 lite worker, at one fixed strength, in the background, one engine for every game; no site evals.** David. A server engine is a possible future paid tier. ADR 0005.
+- **2026-11-10 — Stages: Book from the tree; After book / Middlegame / Endgame by Lichess's Divider, ported. Accuracy, winning chances and grades by Lichess's formulas.** David, with the sources linked in the spec.
+- **2026-11-10 — A `game_analysis` table, one row per game keyed `(user_id, id)`, with an analysis version; time control and both ratings on each game; old games without moves re-imported once.** David.
+
+## Decided while writing the spec (two-way doors; agent, 2026-11-10)
+
+- **The browser writes `game_analysis` rows under RLS**, not through an API function. Rejected: a `POST /api/analysis` function. The rows are the owner's own derived data; RLS pins them to the owner's games; a function would add a hop without adding trust, since the evals come from the browser either way. Same pattern as `progress` and bot games.
+- **Node limit 100,000 per position to start**, benchmarked in ticket 03 (50k/100k/200k, desktop and phone) before any row is written. Rejected: a time limit (results would differ by device) and a depth limit (time per position varies wildly).
+- **Row layout: jsonb arrays per game (evals, best, grades, stages, summary), `engine` text + `version` smallint.** Rejected: one row per move (tens of thousands of rows, always read whole). A new engine re-analyses; a new `version` only recomputes from stored evals.
+- **Time control and ratings live in `GameSummary` (optional fields), not new columns.** Rejected: columns on `games`. The page filters in memory; the summary already holds the matcher's per-game facts.
+- **The re-import is driven by `summaryVersion` on the connection's cursor**: the next sync re-reads the first-sync window (a year or 500 games) and overwrites the summaries. Rejected: a one-off script (needs the service key on a laptop and misses accounts created later) and a per-game flag (no way to fetch single games cheaply from Chess.com).
+- **The queue runs app-wide in `Root` while signed in and the tab is visible**, not only on `#/games`. Rejected: Games-page only (a history would take hours of staring at one page).
+- **Newest first; pause when hidden, during a bot game and signed out; resume from the stored rows** (no local queue state). Rejected: oldest first; a persisted queue (the rows already say what is done).
+- **One tab analyses, by a Web Lock.** Rejected: a BroadcastChannel leader election (more code for the same result).
+- **The page re-aggregates at most every 3 games or 10 s while analysis runs.** Rejected: on every row (charts jitter).
+- **Incomplete analysis: the page shows everything over the analysed games, with "Analysed N of M"; none analysed: the filters and "Analysing your games · N of M", no charts.** Rejected: hiding the page until done.
+- **Too few: a stage reached by fewer than 5 games shows "–" and its count; its view says "Not enough games yet". An opening under 3 games has no curve or dumbbell row.** Rejected: showing noisy numbers with a warning line (against minimal text).
+- **Phone (≤ 760px): one column; the strip as a 2×2 grid of equal tiles; opening chips in a row; board pairs stacked; games as cards; the game view full screen.** Rejected: a horizontally scrolling strip (the prototype's 390px shot clips the Endgame).
+- **The after-book curve: your 1st–8th move after the book, mean move accuracy, the chosen opening against each of your other openings, points under 3 games left out.**
+- **Hotspots: your After-book moves graded inaccuracy or worse, grouped by position + move, ranked by count × mean cost; the costliest habit needs count ≥ 2.** Rejected: book exits only (misses the habits one move later) and count alone (frequent but cheap habits on top).
+- **Filters: 30 days / 3 months / 1 year (default 3 months), side, opening, site, time control (All / Blitz / Rapid / Classical), kept in the URL.**
+- **Bot games are not analysed and not on the page.** Rejected: analysing them (games against a weakened bot skew the stats). They still count for readiness and full days.
+- **The test seams: Vitest for the pure modules; Playwright with the fake Supabase and a fake engine worker served through the existing `?engine=` seam and `page.route`; page fixtures built in Node by the real `deriveAnalysis`.** Rejected: loading real Stockfish in e2e (slow, nondeterministic across machines).
+- **Ticket order: the games list and one-game view come before the stage bodies** (both stage bodies open games from it), so the split is seven tickets, not six.

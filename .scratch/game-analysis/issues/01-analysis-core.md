@@ -1,0 +1,31 @@
+# 01: The analysis core: Divider, winning chances, accuracy, grades, stages
+
+Status: ready-for-agent
+
+Blocked by: none (can start immediately)
+
+## Spec
+
+`.scratch/game-analysis/spec.md` ("Analysis core"), the source of truth; ADR 0005.
+
+## What to build
+
+The pure heart of game analysis, with no engine and no UI: given a game's moves, the evals of its positions (White's view), the best move at each and its book plies, `deriveAnalysis` returns every move's grade, the four stage boundaries, your per-stage totals (moves, accuracy, eval change, inaccuracies, errors, blunders), both sides' game accuracy and the turning point. Ported from Lichess so the numbers match Lichess: the Divider (scalachess `Divider.scala`, the mixedness table verbatim), winning chances and move accuracy (`WinPercent`, `AccuracyPercent.scala` with full-precision constants), game accuracy (volatility-weighted mean + harmonic mean, the windows padded as Lichess does), grades (`Advice.scala`, cp thresholds and mate rules; Lichess's "mistake" is our error). Demoable as a green test file that reproduces a real Lichess game's division and accuracies.
+
+## Acceptance criteria
+
+- [ ] Divider: each trigger (≤ 10 pieces other than kings and pawns, a back rank under 4, mixedness > 150) starts the middlegame; the endgame (≤ 6) is looked for only after a middlegame; a middlegame not before the endgame is dropped; one full game's division equals Lichess's for that game (record the game id and Lichess's numbers in the test).
+- [ ] Winning chances and move accuracy match hand calculations and Lichess's examples; cp clamped ±1000, mate as ±1000; a move that doesn't lower Win% scores 100.
+- [ ] Game accuracy matches Lichess's for the recorded game within 1 point (from the same evals, entered as fixtures); stage accuracy uses whole-game windows.
+- [ ] Grades: each threshold (0.1 / 0.2 / 0.3 drop on the −1..1 scale) and each mate rule (created from −700 / −999, lost above +700 / +999) has a test; best when the move is the engine's best, else good.
+- [ ] Stage split: book longer than the Divider's middlegame; no middlegame; no endgame; empty After book; Book and After book always present, Middlegame/Endgame reached only when non-empty.
+- [ ] Eval change and move cost clamp at ±6 pawns, from your side; turning point only in games you didn't win and only on an error or blunder.
+- [ ] `npm run lint && npm run build && npm test` green.
+
+## Files likely touched
+
+New `src/analysis/` (divider, winning chances/accuracy, grades, stages, derive) with colocated `*.test.ts`; types beside `Evaluation` in `src/tree/types.ts` reused, not copied.
+
+## Tests
+
+Vitest only (node env). No UI.
