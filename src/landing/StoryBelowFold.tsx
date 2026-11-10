@@ -95,8 +95,8 @@ export default function StoryBelowFold() {
             </div>
             <div className="reveal reveal-visual story-openings-body">
               <OpeningsStrip />
-              <a href="#/openings" className="btn-primary btn-large cta-openings" data-testid="cta-openings">
-                Explore all openings →
+              <a href="#/openings" className="cta-openings" data-testid="cta-openings">
+                See all openings →
               </a>
             </div>
           </>

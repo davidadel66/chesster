@@ -328,6 +328,29 @@ export function hasPractised(p: Progress): boolean {
 }
 
 /**
+ * The opening you practised last, out of `openingIds`: the one whose indexed moves (any level) hold the latest
+ * review. A move two openings share (1.e4) counts for both, and the earlier in `openingIds` wins the tie.
+ * Null when none of them has a reviewed move.
+ */
+export function lastPractisedOpening(p: Progress, openingIds: readonly string[]): string | null {
+  let best: string | null = null
+  let latest = -Infinity
+  for (const id of openingIds) {
+    if (!Object.hasOwn(p.index, id)) continue
+    for (const keys of Object.values(p.index[id])) {
+      for (const key of keys) {
+        const last = memoryOf(p, key)?.last
+        if (last !== undefined && last > latest) {
+          latest = last
+          best = id
+        }
+      }
+    }
+  }
+  return best
+}
+
+/**
  * Writes (or refreshes) an opening and level's index entry: the keys of your moves in that level's tree, and
  * (when given) of your punishing moves there.
  */

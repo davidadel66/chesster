@@ -7,7 +7,7 @@ import type { BandId, Side } from './openings'
 export type Route =
   | { name: 'landing' }
   | { name: 'openings'; side: Side }
-  | { name: 'learn'; openingId: string; node?: string; band?: BandId }
+  | { name: 'learn'; openingId: string; node?: string; band?: BandId; mode?: 'practice' }
   | { name: 'progress' }
   | { name: 'profile' }
   | { name: 'games' }
@@ -41,14 +41,17 @@ export function parseRoute(hash: string): Route {
     const band = params.get('band')
     if (node) route.node = node
     if (band && BAND_IDS.includes(band)) route.band = band as BandId
+    // `?mode=practice` starts the study app in Practice (a Practise link); without it, Explore as ever.
+    if (params.get('mode') === 'practice') route.mode = 'practice'
     return route
   }
   return { name: 'landing' }
 }
 
-/** The study app's hash for an opening, optionally opened on a node of a level. */
-export function learnHash(openingId: string, at?: { node: string; band: BandId }): string {
-  return at ? `#/learn/${openingId}?node=${at.node}&band=${at.band}` : `#/learn/${openingId}`
+/** The study app's hash for an opening, optionally opened on a node of a level, and in Practice (`mode`). */
+export function learnHash(openingId: string, at?: { node: string; band: BandId }, mode?: 'practice'): string {
+  const query = [...(at ? [`node=${at.node}`, `band=${at.band}`] : []), ...(mode ? [`mode=${mode}`] : [])]
+  return query.length > 0 ? `#/learn/${openingId}?${query.join('&')}` : `#/learn/${openingId}`
 }
 
 /** The gallery's hash for a side: `#/openings` (White) or `#/openings/black`. */
@@ -71,7 +74,7 @@ function syncFromLocation(): void {
 }
 
 const sameRoute = (a: Route, b: Route): boolean => {
-  if (a.name === 'learn') return b.name === 'learn' && a.openingId === b.openingId && a.node === b.node && a.band === b.band
+  if (a.name === 'learn') return b.name === 'learn' && a.openingId === b.openingId && a.node === b.node && a.band === b.band && a.mode === b.mode
   if (a.name === 'openings') return b.name === 'openings' && a.side === b.side
   return a.name === b.name
 }

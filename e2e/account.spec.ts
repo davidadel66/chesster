@@ -45,7 +45,7 @@ test('sign in with Google (PKCE): back on the profile signed in; the browser rec
   await page.getByTestId('signin-google').click();
   await expect(page.getByTestId('profile-signed-in')).toBeVisible();
   await expect(page.getByTestId('profile-email')).toHaveText(DEFAULT_USER.email);
-  await expect(chip(page)).toHaveText('D');
+  await expect(chip(page)).toHaveText('Profile');
   await expect.poll(() => Object.keys((fake.progress[DEFAULT_USER.id]?.record as { moves?: Record<string, unknown> })?.moves ?? {}).sort()).toEqual(['l|1', 'r|1']);
   const saved = fake.progress[DEFAULT_USER.id].record as { goal: number; index: Record<string, Record<string, string[]>> };
   expect(saved.goal, 'the account goal wins').toBe(30);
@@ -61,7 +61,7 @@ test('a second device: signed in with a stored session, the account record comes
   await presetSignedIn(page, fake);
   await page.clock.install({ time: DAY0 });
   await page.goto('/#/progress');
-  await expect(chip(page)).toHaveText('D');
+  await expect(chip(page)).toHaveText('Profile');
   await expect(page.getByTestId('progress-tally')).toContainText('5 of 20');
   await page.getByTestId('goal-30').click();
   await expect(page.getByTestId('progress-tally')).toContainText('5 of 30');

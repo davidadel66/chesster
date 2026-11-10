@@ -1,0 +1,194 @@
+import { readFileSync } from 'node:fs';
+import { test, expect } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import type { OpeningTree } from '../src/tree/types';
+import { installFakeSupabase, presetSignedIn } from './fakes/account';
+
+// The site header (SiteHeader): the same brand and three links in the same order on every page, the current
+// page marked, the account chip ("Sign in" / "Profile"); the landing's one call to action; Practise links
+// that open Practice (`?mode=practice`); and phone width. Supabase is the fake in e2e/fakes/account.ts.
+
+const PROGRESS_KEY = 'chess-tree:progress';
+const ITALIAN = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
+const MID = '1400-1800';
+const italianMid = ITALIAN.bands.find((b) => b.bandId === MID)!;
+
+/** The pages that carry the header, with the link that is the current page on each (null: none). */
+const SURFACES: { name: string; hash: string; ready: string; current: string | null }[] = [
+  { name: 'landing', hash: '#/', ready: 'landing', current: null },
+  { name: 'gallery (White)', hash: '#/openings', ready: 'gallery', current: 'Openings' },
+  { name: 'gallery (Black)', hash: '#/openings/black', ready: 'gallery', current: 'Openings' },
+  { name: 'study', hash: '#/learn/italian', ready: 'mode-explore', current: 'Openings' },
+  { name: 'progress', hash: '#/progress', ready: 'progress-page', current: 'Progress' },
+  { name: 'games', hash: '#/games', ready: 'games-page', current: 'Games' },
+  { name: 'profile', hash: '#/profile', ready: 'profile-page', current: null },
+];
+
+const header = (page: Page) => page.locator('header.app-header');
+const chip = (page: Page) => header(page).getByTestId('account-chip');
+const hashOf = (page: Page) => page.evaluate(() => (globalThis as unknown as { location: { hash: string } }).location.hash);
+
+/** A full load of `hash`, wherever the page is (a hash-only `goto` would not reload the app). */
+async function open(page: Page, hash: string, ready: string): Promise<void> {
+  await page.goto('about:blank');
+  await page.goto(`/${hash}`);
+  await expect(page.getByTestId(ready).first()).toBeVisible();
+}
+
+/** Stores `record` as the progress record before the app first loads. */
+async function storeProgress(page: Page, record: unknown): Promise<void> {
+  await page.addInitScript(
+    ({ key, value }) => {
+      const g = globalThis as unknown as { localStorage: { getItem(k: string): string | null; setItem(k: string, v: string): void } };
+      if (g.localStorage.getItem(key) === null) g.localStorage.setItem(key, value);
+    },
+    { key: PROGRESS_KEY, value: JSON.stringify(record) },
+  );
+}
+
+const learning = (last: number) => ({ state: 'learning', clean: 1, due: '2026-10-07', last });
+const DAY = new Date(2026, 9, 6, 10, 0).getTime();
+/** The Italian reviewed first, the Sicilian after it: the Sicilian is the opening practised last. */
+const SICILIAN_LAST = {
+  version: 1,
+  moves: { 'it|1': learning(DAY), 'sic|1': learning(DAY + 60_000) },
+  index: { italian: { [MID]: ['it|1'] }, sicilian: { [MID]: ['sic|1'] } },
+  days: {},
+  goal: 20,
+};
+
+test('every page has the one header: brand, Openings, Progress, Games in that order, its own link marked as the current page, then the account chip', async ({ page }) => {
+  await installFakeSupabase(page);
+  for (const s of SURFACES) {
+    await open(page, s.hash, s.ready);
+    await expect(header(page), s.name).toHaveCount(1);
+    const links = header(page).locator('nav a');
+    await expect(links, s.name).toHaveText(['e4pawn', 'Openings', 'Progress', 'Games']);
+    expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute('href'))), s.name).toEqual(['#/', '#/openings', '#/progress', '#/games']);
+    const current = header(page).locator('nav a[aria-current="page"]');
+    if (s.current === null) await expect(current, s.name).toHaveCount(0);
+    else await expect(current, s.name).toHaveText([s.current]);
+    // Signed out, the chip reads "Sign in" and comes after the links.
+    await expect(chip(page), s.name).toHaveText('Sign in');
+    await expect(chip(page), s.name).toHaveAttribute('href', '#/profile');
+    await expect(header(page).locator('a.nav-link'), s.name).toHaveText(['Openings', 'Progress', 'Games', 'Sign in']);
+    await expect(page.getByTestId('nav-profile'), `${s.name}: no separate Profile link`).toHaveCount(0);
+  }
+  // The current page's link looks different from the others (the accent underline).
+  await open(page, '#/progress', 'progress-page');
+  const decoration = (id: string) => page.getByTestId(id).evaluate((a) => (globalThis as unknown as { getComputedStyle(e: unknown): { textDecorationLine: string } }).getComputedStyle(a).textDecorationLine);
+  expect(await decoration('nav-progress')).toBe('underline');
+  expect(await decoration('nav-games')).toBe('none');
+});
+
+test('signed in, the account chip reads "Profile" on every page and is the current page on the profile', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  await presetSignedIn(page, fake);
+  for (const s of SURFACES) {
+    await open(page, s.hash, s.ready);
+    await expect(chip(page), s.name).toHaveText('Profile');
+    await expect(chip(page), s.name).toHaveAttribute('href', '#/profile');
+    if (s.name === 'profile') await expect(chip(page)).toHaveAttribute('aria-current', 'page');
+    else await expect(chip(page), s.name).not.toHaveAttribute('aria-current', 'page');
+  }
+});
+
+test('landing: "Start learning" is the one button; a fresh visitor goes straight into the Italian, in Explore', async ({ page }) => {
+  await installFakeSupabase(page);
+  await open(page, '#/', 'landing');
+  await expect(page.getByTestId('nav-start')).toHaveText('Start learning');
+  await expect(page.getByTestId('nav-start')).toHaveAttribute('href', '#/learn/italian');
+  await expect(page.getByTestId('cta-start')).toHaveText('Start learning');
+  await expect(page.getByTestId('cta-start')).toHaveAttribute('href', '#/learn/italian');
+  await expect(page.getByTestId('cta-italian')).toHaveCount(0);
+  // Every button-styled link on the landing is "Start learning"; the links to the gallery are plain text.
+  await page.getByTestId('cta-openings').scrollIntoViewIfNeeded();
+  await expect(page.getByTestId('cta-openings')).toHaveAttribute('href', '#/openings');
+  await expect(page.locator('.landing a.btn-primary, .landing a.btn-secondary')).toHaveText(['Start learning', 'Start learning']);
+  await page.getByTestId('nav-start').click();
+  await expect.poll(() => hashOf(page)).toBe('#/learn/italian');
+  await expect(page.locator('.app-header h1')).toContainText('Italian Game');
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('landing: with progress, "Start learning" opens the opening practised last', async ({ page }) => {
+  await installFakeSupabase(page);
+  await storeProgress(page, SICILIAN_LAST);
+  await open(page, '#/', 'landing');
+  await expect(page.getByTestId('nav-start')).toHaveAttribute('href', '#/learn/sicilian');
+  await expect(page.getByTestId('cta-start')).toHaveAttribute('href', '#/learn/sicilian');
+  await page.getByTestId('cta-start').click();
+  await expect.poll(() => hashOf(page)).toBe('#/learn/sicilian');
+  await expect(page.locator('.app-header h1')).toContainText('Sicilian Defense');
+});
+
+test('a Practise link opens Practice; the same opening without ?mode=practice opens Explore as before', async ({ page }) => {
+  await installFakeSupabase(page);
+  await storeProgress(page, SICILIAN_LAST);
+  await open(page, '#/progress', 'progress-page');
+  const practise = page.locator('[data-testid="progress-opening"][data-opening="sicilian"]').getByTestId('progress-practice');
+  await expect(practise).toHaveAttribute('href', '#/learn/sicilian?mode=practice');
+  await practise.click();
+  await expect.poll(() => hashOf(page)).toBe('#/learn/sicilian?mode=practice');
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('practice-line-no')).toBeVisible();
+  await expect(page.locator('.tree-panel')).toHaveCount(0);
+
+  // No param: Explore, with the tree.
+  await open(page, '#/learn/sicilian', 'mode-explore');
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.tree-panel')).toHaveCount(1);
+});
+
+test('a node link opens Explore on that node; with ?mode=practice it opens Practice on the line through it', async ({ page }) => {
+  await installFakeSupabase(page);
+  const node = italianMid.nodes.root.children[1];
+  await open(page, `#/learn/italian?node=${node}&band=${MID}`, 'mode-explore');
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.tree-panel')).toHaveCount(1);
+
+  await open(page, `#/learn/italian?node=${node}&band=${MID}&mode=practice`, 'mode-practice');
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('practice-line-no')).toBeVisible();
+});
+
+test('390px wide: the header fits the screen on the landing (with "Start learning" in view), and the profile, progress and games pages do not scroll sideways', async ({ page }) => {
+  await installFakeSupabase(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const overflow = () =>
+    page.evaluate(() => {
+      const d = (globalThis as unknown as { document: { documentElement: { scrollWidth: number; clientWidth: number } } }).document.documentElement;
+      return d.scrollWidth - d.clientWidth;
+    });
+  /** Every link and control in the header lies inside the viewport. */
+  const headerFits = async (name: string) => {
+    const box = await header(page).boundingBox();
+    expect(box, `${name}: header box`).not.toBeNull();
+    expect(box!.x, `${name}: header left`).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width, `${name}: header right`).toBeLessThanOrEqual(390);
+    for (const a of await header(page).locator('a').all()) {
+      const b = await a.boundingBox();
+      expect(b, `${name}: link box`).not.toBeNull();
+      expect(b!.x, `${name}: ${await a.textContent()} left`).toBeGreaterThanOrEqual(0);
+      expect(b!.x + b!.width, `${name}: ${await a.textContent()} right`).toBeLessThanOrEqual(390);
+    }
+  };
+
+  await open(page, '#/', 'landing');
+  await headerFits('landing');
+  await expect(page.getByTestId('nav-start')).toBeInViewport({ ratio: 1 });
+  // The landing's sections below the nav are not laid out for phones yet (they overflow on their own), so the
+  // whole-page check is the profile's; here the header itself must not be wider than the screen.
+  expect(await header(page).evaluate((h) => (h as unknown as { scrollWidth: number }).scrollWidth), 'landing: header content width').toBeLessThanOrEqual(390);
+  await page.screenshot({ path: 'test-results/header-390-landing.png' });
+
+  await open(page, '#/profile', 'profile-page');
+  await headerFits('profile');
+  expect(await overflow(), 'profile: sideways overflow').toBeLessThanOrEqual(0);
+  await page.screenshot({ path: 'test-results/header-390-profile.png' });
+  for (const s of SURFACES.filter((x) => x.name === 'progress' || x.name === 'games')) {
+    await open(page, s.hash, s.ready);
+    await headerFits(s.name);
+    expect(await overflow(), `${s.name}: sideways overflow`).toBeLessThanOrEqual(0);
+  }
+});

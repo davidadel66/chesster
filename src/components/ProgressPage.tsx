@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react'
-import { AccountChip } from './AccountChip'
 import { BANDS, OPENINGS } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import {
@@ -17,6 +16,8 @@ import {
 } from '../progress/progress'
 import type { Goal, Progress } from '../progress/progress'
 import { readiness, readinessParts } from '../progress/readiness'
+import { learnHash } from '../route'
+import { SiteHeader } from './SiteHeader'
 
 interface ProgressPageProps {
   progress: Progress
@@ -49,20 +50,7 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
 
   return (
     <div className="simple-page" data-testid="progress-page">
-      <header className="simple-page-top progress-top">
-        <a href="#/" className="brand" data-testid="brand-link">
-          e4<em>pawn</em>
-        </a>
-        <a href="#/openings" className="nav-link" data-testid="nav-openings">
-          Openings
-        </a>
-        <a href="#/games" className="nav-link" data-testid="nav-games">
-          Games
-        </a>
-        <span className="header-end">
-          <AccountChip />
-        </span>
-      </header>
+      <SiteHeader current="progress" variant="plain" />
       <main className="simple-page-body progress-body">
         <h1>Progress</h1>
         {!persisted && (
@@ -263,7 +251,7 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
         <span className="progress-due" data-testid="progress-opening-due" data-due={due > 0 ? 'some' : 'none'}>
           {due} due
         </span>
-        <a href={`#/learn/${opening.id}`} className="btn-secondary progress-practice" data-testid="progress-practice">
+        <a href={learnHash(opening.id, undefined, 'practice')} className="btn-secondary progress-practice" data-testid="progress-practice">
           Practise
         </a>
       </div>

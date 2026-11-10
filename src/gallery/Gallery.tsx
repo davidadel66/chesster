@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { BandSwitcher } from '../components/BandSwitcher'
-import { AccountChip } from '../components/AccountChip'
+import { SiteHeader } from '../components/SiteHeader'
 import { StreakChip } from '../components/StreakChip'
 import stats from '../data/openings.stats.json'
 import { BANDS, DEFAULT_BAND } from '../openings'
@@ -95,38 +95,12 @@ function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryS
 
   return (
     <main className="gallery" data-testid="gallery" data-index={index} data-count={count} ref={mainRef}>
-      <header className="app-header app-header--gallery">
-        <div className="header-start">
-          <a href="#/" className="brand" data-testid="brand-link">
-            e4<em>pawn</em>
-          </a>
-          <span className="gallery-label">Openings</span>
-          <div className="button-group" role="group" aria-label="Side">
-            {SIDES.map((s) => (
-              <button
-                key={s.side}
-                type="button"
-                data-testid={`gallery-side-${s.side}`}
-                aria-pressed={s.side === side}
-                onClick={() => {
-                  if (s.side !== side) window.location.hash = openingsHash(s.side)
-                }}
-              >
-                {s.label}
-              </button>
-            ))}
-          </div>
-          <a href="#/games" className="nav-link" data-testid="nav-games">
-            Games
-          </a>
-          <a href="#/progress" className="nav-link" data-testid="nav-progress">
-            Progress
-          </a>
-        </div>
-        <BandSwitcher bands={BAND_OPTIONS} active={band} onChange={onBandChange} />
-        <div className="header-end">
-          <StreakChip streak={streak} />
-          <AccountChip />
+      <SiteHeader
+        current="openings"
+        variant="gallery"
+        end={
+          <>
+            <StreakChip streak={streak} />
           <div className="g-dots" role="group" aria-label="Openings">
             {list.map((o, i) => (
               <button
@@ -160,8 +134,26 @@ function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryS
               →
             </button>
           </div>
+          </>
+        }
+      >
+        <div className="button-group" role="group" aria-label="Side" data-testid="gallery-side">
+          {SIDES.map((s) => (
+            <button
+              key={s.side}
+              type="button"
+              data-testid={`gallery-side-${s.side}`}
+              aria-pressed={s.side === side}
+              onClick={() => {
+                if (s.side !== side) window.location.hash = openingsHash(s.side)
+              }}
+            >
+              {s.label}
+            </button>
+          ))}
         </div>
-      </header>
+        <BandSwitcher bands={BAND_OPTIONS} active={band} onChange={onBandChange} />
+      </SiteHeader>
       {config && bandStats ? (
         <div className="gallery-body">
           <GalleryStage3D key={`${config.id}:${band}`} config={config} band={band} stats={bandStats} />

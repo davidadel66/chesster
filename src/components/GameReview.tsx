@@ -168,7 +168,7 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
         <section className="review-col" aria-label="How it should go">
           <div className="review-col-head">
             <h3>How it should go</h3>
-            <a href={learnHash(opening.id, hotspot.nodeId === null ? undefined : { node: hotspot.nodeId, band: hotspot.bandId })} className="btn-primary review-practise" data-testid="review-practise">
+            <a href={learnHash(opening.id, hotspot.nodeId === null ? undefined : { node: hotspot.nodeId, band: hotspot.bandId }, 'practice')} className="btn-primary review-practise" data-testid="review-practise">
               Practise this line
             </a>
           </div>

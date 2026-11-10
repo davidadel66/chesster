@@ -904,30 +904,30 @@ test('branch replay: reduced motion — cursor at the end at once, no autoplay, 
 
 const hashOf = (page: Page): string => new URL(page.url()).hash;
 
-// design-v2 §4.5 / §1 "Landing nav": cta-start and nav-start go to the gallery (#/openings); cta-italian is
-// the direct study path (#/learn/italian).
-test('navigation: cta-start and nav-start open the gallery, back returns to the landing, cta-italian opens the Italian study, brand-link goes home', async ({ page }) => {
+// Site header: the nav's Openings is the one link to the gallery; cta-start and nav-start ("Start learning") go
+// straight into study, the Italian for a fresh visitor (e2e/header.spec.ts covers the rest).
+test('navigation: nav-openings opens the gallery, back returns to the landing, nav-start and cta-start open the Italian study, brand-link goes home', async ({ page }) => {
   const band = bandOf(DEFAULT_BAND);
   await page.goto('/');
   await expect(page.getByTestId('landing')).toBeVisible();
 
-  // Landing → gallery via the hero CTA; browser back → landing.
-  await page.getByTestId('cta-start').click();
+  // Landing → gallery via the nav's Openings; browser back → landing.
+  await page.getByTestId('nav-openings').click();
   await expect.poll(() => hashOf(page)).toBe('#/openings');
   await expect(page.getByTestId('gallery')).toBeVisible();
   await expect(page.getByTestId('landing')).toHaveCount(0);
   await page.goBack();
   await expect(page.getByTestId('landing')).toBeVisible();
 
-  // The nav's "Start learning" → gallery too; back again.
+  // The nav's "Start learning" → the Italian study; back again.
   await page.getByTestId('nav-start').click();
-  await expect.poll(() => hashOf(page)).toBe('#/openings');
-  await expect(page.getByTestId('gallery')).toBeVisible();
+  await expect.poll(() => hashOf(page)).toBe('#/learn/italian');
+  await expect(studyH1(page)).toHaveText('Italian Game');
   await page.goBack();
   await expect(page.getByTestId('landing')).toBeVisible();
 
-  // "Start with the Italian" → the Italian study, then the study header's brand link → landing.
-  await page.getByTestId('cta-italian').click();
+  // The hero's "Start learning" → the Italian study, then the study header's brand link → landing.
+  await page.getByTestId('cta-start').click();
   await expect.poll(() => hashOf(page)).toBe('#/learn/italian');
   await expect(studyH1(page)).toHaveText('Italian Game');
   await expect(page.getByTestId('tree-node').first()).toBeVisible();
@@ -2471,7 +2471,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   const landing = page.getByTestId('landing');
   await runClockUntil(page, () => heroBoard(page).isVisible(), 'the hero board renders (eager)', { maxMs: 30_000 });
 
-  // Sticky 64px nav: brand, Openings, Start learning (→ the gallery, §1 decisions).
+  // Sticky 64px nav: brand, Openings, Progress, Games, Start learning (→ study: the Italian for a fresh visitor).
   const nav = page.getByTestId('landing-nav');
   await expect(nav).toBeVisible();
   await expect(nav).toHaveCSS('position', 'sticky');
@@ -2479,11 +2479,11 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   expect(navBox, 'landing-nav has a box').not.toBeNull();
   softly(navBox!.height, `landing-nav height ${navBox!.height}, want ${HEADER_H} ±1`).toBeGreaterThanOrEqual(HEADER_H - 1);
   softly(navBox!.height, `landing-nav height ${navBox!.height}, want ${HEADER_H} ±1`).toBeLessThanOrEqual(HEADER_H + 1);
-  await expect(nav.getByTestId('brand')).toHaveText('e4pawn');
+  await expect(nav.getByTestId('brand-link')).toHaveText('e4pawn');
   await expect(nav.getByTestId('nav-openings')).toHaveText('Openings');
   await expect(nav.getByTestId('nav-openings')).toHaveAttribute('href', '#/openings');
   await expect(nav.getByTestId('nav-start')).toHaveText('Start learning');
-  await expect(nav.getByTestId('nav-start')).toHaveAttribute('href', '#/openings');
+  await expect(nav.getByTestId('nav-start')).toHaveAttribute('href', '#/learn/italian');
 
   // Hero copy (inventory §2.1, typographic apostrophes per §1) and CTAs.
   const hero = landingSection(page, 'hero');
@@ -2497,10 +2497,9 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
       exact: true,
     }),
   ).toBeVisible();
-  await expect(page.getByTestId('cta-start')).toHaveText('Explore openings →');
-  await expect(page.getByTestId('cta-start')).toHaveAttribute('href', '#/openings');
-  await expect(page.getByTestId('cta-italian')).toHaveText('Start with the Italian');
-  await expect(page.getByTestId('cta-italian')).toHaveAttribute('href', '#/learn/italian');
+  await expect(page.getByTestId('cta-start')).toHaveText('Start learning');
+  await expect(page.getByTestId('cta-start')).toHaveAttribute('href', '#/learn/italian');
+  await expect(page.getByTestId('cta-italian'), 'folded into Start learning').toHaveCount(0);
   // The chip "{moveLabel(last)} · Italian Game" (inventory §1.6: a "3.Bc4" badge, then the name).
   const lastLabel = moveLabel(n - 1, trunkSan[n - 1]);
   await expect(hero).toContainText(new RegExp(`${escapeRe(lastLabel)}\\s*(?:·\\s*)?Italian Game`));
@@ -2661,7 +2660,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
     await expect(card.locator('.mini-board'), `${o.id}: one mini board`).toHaveCount(1);
   }
   const ctaOpenings = page.getByTestId('cta-openings');
-  await expect(ctaOpenings).toHaveText('Explore all openings →');
+  await expect(ctaOpenings).toHaveText('See all openings →');
   await expect(ctaOpenings).toHaveAttribute('href', '#/openings');
   // The nav stays pinned at the top while scrolled (sticky).
   const navScrolled = await nav.boundingBox();
@@ -3029,7 +3028,7 @@ test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings
 
   // NotFound's Openings link goes to the gallery (openings-gallery §5: openings-placeholder → gallery).
   await page.goto('/#/learn/nope');
-  await page.getByTestId('not-found').getByRole('link', { name: 'Openings', exact: true }).click();
+  await page.getByTestId('not-found').getByRole('main').getByRole('link', { name: 'Openings', exact: true }).click();
   await expect.poll(() => hashOf(page)).toBe('#/openings');
   await expect(page.getByTestId('gallery')).toBeVisible();
 
@@ -4285,7 +4284,7 @@ test('progress page, filled: your openings grouped by side (White: Italian Game,
     const card = progressOpening(page, o.id);
     await expect(card.getByTestId('progress-opening-due'), o.id).toHaveText(`${o.due} due`);
     await expect(card.getByTestId('progress-practice'), o.id).toHaveText('Practise');
-    await expect(card.getByTestId('progress-practice'), o.id).toHaveAttribute('href', `#/learn/${o.id}`);
+    await expect(card.getByTestId('progress-practice'), o.id).toHaveAttribute('href', `#/learn/${o.id}?mode=practice`);
     await expect(card.getByTestId('progress-band'), o.id).toHaveText(BANDS.map((b) => b.label));
     for (const b of BANDS) {
       const row = progressLevel(page, o.id, b.id);
@@ -4303,9 +4302,10 @@ test('progress page, filled: your openings grouped by side (White: Italian Game,
   await expect(progressLevels(page), 'four levels practised').toHaveCount(4);
   await page.screenshot({ path: 'test-results/progress-page-filled.png', fullPage: true });
 
-  // Practise opens that opening's study app.
+  // Practise opens that opening's study app, in Practice.
   await progressOpening(page, 'sicilian').getByTestId('progress-practice').click();
-  await expect.poll(() => hashOf(page)).toBe('#/learn/sicilian');
+  await expect.poll(() => hashOf(page)).toBe('#/learn/sicilian?mode=practice');
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.app-header h1')).toContainText('Sicilian Defense');
 });
 

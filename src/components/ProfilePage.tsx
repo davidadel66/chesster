@@ -5,7 +5,7 @@ import { PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, useConnect
 import type { Connection } from '../account/connections'
 import { finishLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
 import { deleteAccount, signInWithEmail, signInWithGoogle, signOut, useSession } from '../account/session'
-import { AccountChip } from './AccountChip'
+import { SiteHeader } from './SiteHeader'
 
 /**
  * `#/profile` (profiles spec, ticket 01): sign in with Google or an email link; signed in, the account, sign
@@ -38,23 +38,7 @@ export function ProfilePage() {
 
   return (
     <div className="simple-page" data-testid="profile-page">
-      <header className="simple-page-top progress-top">
-        <a href="#/" className="brand" data-testid="brand-link">
-          e4<em>pawn</em>
-        </a>
-        <a href="#/openings" className="nav-link" data-testid="nav-openings">
-          Openings
-        </a>
-        <a href="#/progress" className="nav-link" data-testid="nav-progress">
-          Progress
-        </a>
-        <a href="#/games" className="nav-link" data-testid="nav-games">
-          Games
-        </a>
-        <span className="header-end">
-          <AccountChip />
-        </span>
-      </header>
+      <SiteHeader current="profile" variant="plain" />
       <main className="simple-page-body profile-body">
         <h1>Profile</h1>
         {session.status === 'off' && (

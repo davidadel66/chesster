@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { BandMenu } from './components/BandMenu'
 import { ExplorePanel } from './components/ExplorePanel'
@@ -7,7 +7,7 @@ import type { Mode } from './components/ModeToggle'
 import { GamePanel } from './components/GamePanel'
 import { PracticePanel } from './components/PracticePanel'
 import type { CompletedLine, PracticeKind } from './components/PracticePanel'
-import { AccountChip } from './components/AccountChip'
+import { SiteHeader } from './components/SiteHeader'
 import { StreakChip } from './components/StreakChip'
 import { TreeCanvas } from './components/TreeCanvas'
 import type { CanvasFocus } from './components/TreeCanvas'
@@ -76,14 +76,16 @@ interface AppProps {
   /** Open on this level and node (a hotspot's link from your games); a node the level lacks is ignored. */
   initialBand?: BandId
   initialNode?: string
+  /** Start in Practice (a Practise link, `?mode=practice`): on the line through `initialNode` if there is one. */
+  initialMode?: Mode
 }
 
-export default function App({ progress, onReview, onPractiseLevel, onGamePlayed, streak, initialBand, initialNode }: AppProps) {
+export default function App({ progress, onReview, onPractiseLevel, onGamePlayed, streak, initialBand, initialNode, initialMode }: AppProps) {
   const { config, tree } = useOpeningData()
   const startBand = initialBand ?? DEFAULT_BAND
   const startNode = initialNode !== undefined && Object.hasOwn(bandOf(tree, startBand).nodes, initialNode) ? initialNode : 'root'
   const [bandId, setBandId] = useState<BandId>(startBand)
-  const [mode, setMode] = useState<Mode>('explore')
+  const [mode, setMode] = useState<Mode>(initialMode ?? 'explore')
   const [kind, setKind] = useState<PracticeKind>('lines') // Lines or Punish (gamification "Deviation drills")
   // A bot game from the end of a line (gamification "Bot games"): the moves it starts from, and its number (a new key per game).
   const [game, setGame] = useState<{ startMoves: string[]; seq: number } | null>(null)
@@ -92,10 +94,33 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
   const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(bandOf(tree, startBand)), seq: 0 }))
   const [rng] = useState<Rng>(createRng) // created once per mount; band/mode changes keep it
   // Practice (design-v2 §4.3): the session, the line being drilled, and the line just completed.
-  const [session, setSession] = useState<PracticeSession>(() => newSession(startBand))
-  const [drill, setDrill] = useState<DrillState>(() => startDrill(tree, bandOf(tree, startBand)))
+  // A Practise link (`?mode=practice`) starts its session with the app, as pressing Practice would: on the line
+  // through the link's node and on down its main line, else a line picked from your progress.
+  const [linked] = useState(() => {
+    if (initialMode !== 'practice') return null
+    const inBand = bandOf(tree, startBand)
+    const now = Date.now()
+    let chosen: string | undefined
+    if (startNode !== 'root') {
+      chosen = startNode
+      while (inBand.nodes[chosen].children.length > 0) chosen = inBand.nodes[chosen].children[0]
+    }
+    const first = newSession(startBand)
+    const { session, leafId } =
+      chosen === undefined ? pickLine(first, tree, inBand, progress, now, rng) : { session: chooseLine(first, chosen), leafId: chosen }
+    return { session, drill: startDrill(tree, inBand, leafId ?? undefined), now }
+  })
+  const [session, setSession] = useState<PracticeSession>(() => linked?.session ?? newSession(startBand))
+  const [drill, setDrill] = useState<DrillState>(() => linked?.drill ?? startDrill(tree, bandOf(tree, startBand)))
   const [completed, setCompleted] = useState<CompletedLine | null>(null)
-  const [pickedAt, setPickedAt] = useState(Date.now) // when the last line was picked: "Due today" is as of then
+  const [pickedAt, setPickedAt] = useState(() => linked?.now ?? Date.now()) // when the last line was picked: "Due today" is as of then
+  // …and reports the level to progress once mounted (its index entry), which a render may not do.
+  const reportLevel = useRef(onPractiseLevel)
+  useEffect(() => {
+    if (initialMode !== 'practice') return
+    const inBand = bandOf(tree, startBand)
+    reportLevel.current(config.id, startBand, yourMoveKeys(tree, inBand), punishKeys(inBand))
+  }, [initialMode, config.id, startBand, tree])
   const band = useMemo(() => bandOf(tree, bandId), [tree, bandId])
   // The reply chip hovered under the Explore board, for the panel it was hovered in: a new selection or band
   // (a new panel key) drops it without an effect.
@@ -241,35 +266,22 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
 
   return (
     <div className="app">
-      <header className="app-header">
-        <nav className="header-start">
-          <a href="#/" className="brand" data-testid="brand-link">
-            e4<em>pawn</em>
-          </a>
-          <a href="#/openings" className="nav-link" data-testid="nav-openings">
-            Openings
-          </a>
-          <a href="#/progress" className="nav-link" data-testid="nav-progress">
-            Progress
-          </a>
-          <a href="#/games" className="nav-link" data-testid="nav-games">
-            Games
-          </a>
-        </nav>
-        <div className="header-centre">
-          <h1>{config.name}</h1>
-          <span className="side-chip" data-testid="side-chip">
-            <span className="side-swatch" data-side={config.learner} aria-hidden="true" />
-            as {config.learner === 'white' ? 'White' : 'Black'}
-          </span>
-          <BandMenu bands={tree.bands} active={bandId} onChange={changeBand} />
-        </div>
-        <div className="header-end">
-          <StreakChip streak={streak} />
-          <AccountChip />
-          <ModeToggle mode={mode} onChange={changeMode} />
-        </div>
-      </header>
+      <SiteHeader
+        current="openings"
+        end={
+          <>
+            <StreakChip streak={streak} />
+            <ModeToggle mode={mode} onChange={changeMode} />
+          </>
+        }
+      >
+        <h1>{config.name}</h1>
+        <span className="side-chip" data-testid="side-chip">
+          <span className="side-swatch" data-side={config.learner} aria-hidden="true" />
+          as {config.learner === 'white' ? 'White' : 'Black'}
+        </span>
+        <BandMenu bands={tree.bands} active={bandId} onChange={changeBand} />
+      </SiteHeader>
       {game !== null ? (
         <main className="app-body app-body--practice">
           <GamePanel

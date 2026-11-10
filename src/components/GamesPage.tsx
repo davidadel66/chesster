@@ -9,9 +9,9 @@ import type { ReviewFocus } from '../games/review'
 import { needsRefresh } from '../games/sync'
 import type { OpeningConfig } from '../openings'
 import type { GameSummary, Progress } from '../progress/progress'
-import { AccountChip } from './AccountChip'
 import { GameReview } from './GameReview'
 import { GamesDashboard } from './GamesDashboard'
+import { SiteHeader } from './SiteHeader'
 
 interface GamesPageProps {
   /** The browser's record: its bot games show even signed out; signed in they join the account's games. */
@@ -79,20 +79,7 @@ export function GamesPage({ progress }: GamesPageProps) {
 
   return (
     <div className="simple-page" data-testid="games-page">
-      <header className="simple-page-top progress-top">
-        <a href="#/" className="brand" data-testid="brand-link">
-          e4<em>pawn</em>
-        </a>
-        <a href="#/openings" className="nav-link" data-testid="nav-openings">
-          Openings
-        </a>
-        <a href="#/progress" className="nav-link" data-testid="nav-progress">
-          Progress
-        </a>
-        <span className="header-end">
-          <AccountChip />
-        </span>
-      </header>
+      <SiteHeader current="games" variant="plain" />
       <main className="simple-page-body progress-body">
         <h1>Games</h1>
         {session.status !== 'in' && session.status !== 'loading' && (

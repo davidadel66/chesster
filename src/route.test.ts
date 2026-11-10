@@ -107,6 +107,27 @@ describe('parseRoute', () => {
     });
   });
 
+  describe("'learn/<id>?mode=practice' opens the study app in Practice (a Practise link)", () => {
+    it('parses the mode alone and beside a node and level, and learnHash writes it', () => {
+      expect(parseRoute('#/learn/sicilian?mode=practice')).toStrictEqual({ name: 'learn', openingId: 'sicilian', mode: 'practice' });
+      expect(learnHash('sicilian', undefined, 'practice')).toBe('#/learn/sicilian?mode=practice');
+      expect(parseRoute(learnHash('italian', { node: 'g8f6', band: 'u1400' }, 'practice'))).toStrictEqual({
+        name: 'learn',
+        openingId: 'italian',
+        node: 'g8f6',
+        band: 'u1400',
+        mode: 'practice',
+      });
+    });
+
+    it('ignores any other mode, so URLs without it parse exactly as before', () => {
+      expect(parseRoute('#/learn/italian?mode=explore')).toStrictEqual(learn('italian'));
+      expect(parseRoute('#/learn/italian?mode=')).toStrictEqual(learn('italian'));
+      expect(parseRoute('#/learn/italian?node=root&band=u1400')).toStrictEqual({ name: 'learn', openingId: 'italian', node: 'root', band: 'u1400' });
+      expect(learnHash('italian', { node: 'root', band: 'u1400' })).toBe('#/learn/italian?node=root&band=u1400');
+    });
+  });
+
   describe("'learn/<id>' with <id> matching [a-z-]+", () => {
     it.each([
       ['#/learn/italian', 'italian'],

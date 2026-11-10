@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  lastPractisedOpening,
   celebrateGoal,
   celebrateMastery,
   dueCount,
@@ -656,5 +657,39 @@ describe('whether you have practised at all (the progress page\'s empty state)',
     expect(hasPractised(recordReview(emptyProgress(), E4, true, day(0)))).toBe(true);
     const tallyOnly = parseProgress(JSON.stringify({ version: 1, moves: {}, index: {}, days: { '2026-10-04': { reviews: 20, goal: 20 } } }));
     expect(hasPractised(tallyOnly)).toBe(true);
+  });
+});
+
+describe('the opening you practised last (the landing\'s Start learning)', () => {
+  const A = 'pos-a w - -|a2a3';
+  const B = 'pos-b w - -|b2b3';
+  const indexed = (): Progress =>
+    setLevelIndex(setLevelIndex(setLevelIndex(emptyProgress(), 'italian', 'u1400', [E4, A]), 'scotch', 'u1400', [E4, B]), 'london', 'u1400', []);
+  const ALL = ['italian', 'scotch', 'london'];
+
+  it('is null on a fresh record, and when levels were started but no move was reviewed', () => {
+    expect(lastPractisedOpening(emptyProgress(), ALL)).toBeNull();
+    expect(lastPractisedOpening(indexed(), ALL)).toBeNull();
+  });
+
+  it('is the opening whose indexed moves hold the latest review, clean or a slip', () => {
+    let p = recordReview(indexed(), A, true, day(0));
+    expect(lastPractisedOpening(p, ALL)).toBe('italian');
+    p = recordReview(p, B, false, day(1));
+    expect(lastPractisedOpening(p, ALL)).toBe('scotch');
+    p = recordReview(p, A, true, day(2));
+    expect(lastPractisedOpening(p, ALL)).toBe('italian');
+  });
+
+  it('a move two openings share goes to the first of them in the order given', () => {
+    const p = recordReview(indexed(), E4, true, day(0));
+    expect(lastPractisedOpening(p, ALL)).toBe('italian');
+    expect(lastPractisedOpening(p, ['scotch', 'italian'])).toBe('scotch');
+  });
+
+  it('only answers with an opening it was offered', () => {
+    const p = recordReview(recordReview(indexed(), A, true, day(0)), B, true, day(1));
+    expect(lastPractisedOpening(p, ['italian', 'london'])).toBe('italian');
+    expect(lastPractisedOpening(p, ['london'])).toBeNull();
   });
 });

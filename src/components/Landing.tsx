@@ -2,42 +2,38 @@ import { Suspense, lazy } from 'react'
 import { loadOpening } from '../data/registry'
 import { HeroBoard } from '../landing/HeroBoard'
 import { StorySection } from '../landing/StorySection'
-import { OPENINGS } from '../openings'
+import { AVAILABLE, OPENINGS } from '../openings'
 import type { OpeningConfig } from '../openings'
+import { lastPractisedOpening } from '../progress/progress'
+import type { Progress } from '../progress/progress'
+import { learnHash } from '../route'
 import { ErrorBoundary } from './ErrorBoundary'
+import { SiteHeader } from './SiteHeader'
 
 // §01 → footer: one lazy chunk, so the hero paints first (design-v2 §4.5).
 const StoryBelowFold = lazy(() => import('../landing/StoryBelowFold'))
 
 const ITALIAN = OPENINGS.find((o) => o.id === 'italian') as OpeningConfig
 
-/** Landing page (`#/`): the sticky nav, the hero with its looping board, then the story sections. */
-export function Landing() {
+/**
+ * Landing page (`#/`): the sticky nav, the hero with its looping board, then the story sections. Its one
+ * call to action, "Start learning", opens the study app on the opening you practised last, else the Italian.
+ */
+export function Landing({ progress }: { progress: Progress }) {
+  const startHref = learnHash(lastPractisedOpening(progress, AVAILABLE) ?? 'italian')
   void loadOpening('italian') // start the §02/§03 data load now (cached, so re-renders reuse it)
   return (
     <div className="landing" data-testid="landing">
-      <header className="landing-nav" data-testid="landing-nav">
-        <a href="#/" className="brand" data-testid="brand">
-          e4<em>pawn</em>
-        </a>
-        <nav className="landing-nav-links">
-          <a href="#/openings" className="landing-nav-link" data-testid="nav-openings">
-            Openings
-          </a>
-          <a href="#/games" className="landing-nav-link" data-testid="nav-games">
-            Games
-          </a>
-          <a href="#/profile" className="landing-nav-link" data-testid="nav-profile">
-            Profile
-          </a>
-          <a href="#/progress" className="landing-nav-link" data-testid="nav-progress">
-            Progress
-          </a>
-          <a href="#/openings" className="btn-primary" data-testid="nav-start">
+      <SiteHeader
+        current={null}
+        variant="landing"
+        testId="landing-nav"
+        end={
+          <a href={startHref} className="btn-primary" data-testid="nav-start">
             Start learning
           </a>
-        </nav>
-      </header>
+        }
+      />
 
       <main>
         <StorySection name="hero" className="hero">
@@ -53,11 +49,8 @@ export function Landing() {
                   until it’s automatic.
                 </p>
                 <div className="hero-ctas">
-                  <a href="#/openings" className="btn-primary btn-large btn-hero" data-testid="cta-start">
-                    Explore openings →
-                  </a>
-                  <a href="#/learn/italian" className="btn-secondary btn-large" data-testid="cta-italian">
-                    Start with the Italian
+                  <a href={startHref} className="btn-primary btn-large btn-hero" data-testid="cta-start">
+                    Start learning
                   </a>
                 </div>
               </div>

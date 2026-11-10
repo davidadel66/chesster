@@ -51,6 +51,8 @@ interface LearnRouteProps extends ProgressReports {
   /** Open on this node of this level (a hotspot's link). */
   initialBand?: BandId
   initialNode?: string
+  /** Start in Practice (a Practise link). */
+  initialMode?: 'practice'
 }
 
 /** Suspends until the opening's data has loaded, then provides it to the study app. */
@@ -175,7 +177,7 @@ export function Root() {
         </Suspense>
       </ErrorBoundary>
     )
-  else if (route.name === 'landing') page = <Landing />
+  else if (route.name === 'landing') page = <Landing progress={progress} />
   else if (route.name === 'profile') page = <ProfilePage />
   else if (route.name === 'games') page = <GamesPage progress={progress} />
   else if (route.name === 'progress')
@@ -186,12 +188,13 @@ export function Root() {
       <ErrorBoundary key={route.openingId}>
         <Suspense fallback={loading}>
           <LearnRoute
-            key={`${route.openingId}:${route.band ?? ''}:${route.node ?? ''}`}
+            key={`${route.openingId}:${route.band ?? ''}:${route.node ?? ''}:${route.mode ?? ''}`}
             id={route.openingId}
             progress={progress}
             streak={streakNow}
             initialBand={route.band}
             initialNode={route.node}
+            initialMode={route.mode}
             {...reports}
           />
         </Suspense>

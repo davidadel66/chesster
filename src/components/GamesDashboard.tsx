@@ -159,7 +159,7 @@ export function GamesDashboard({ progress, onReview }: GamesDashboardProps) {
                 {nameOf(top.openingId)} <span className="games-filter-side">as {SIDE_LABEL[top.side]}</span>
               </h3>
             </div>
-            <a href={learnHash(top.openingId)} className="btn-primary progress-practice" data-testid="top-practise">
+            <a href={learnHash(top.openingId, undefined, 'practice')} className="btn-primary progress-practice" data-testid="top-practise">
               Practise
             </a>
           </div>
@@ -185,7 +185,7 @@ export function GamesDashboard({ progress, onReview }: GamesDashboardProps) {
                     Show game
                   </button>
                   <a
-                    href={learnHash(h.openingId, h.nodeId === null ? undefined : { node: h.nodeId, band: h.bandId })}
+                    href={learnHash(h.openingId, h.nodeId === null ? undefined : { node: h.nodeId, band: h.bandId }, 'practice')}
                     className="btn-secondary progress-practice"
                     data-testid="hotspot-practise"
                   >

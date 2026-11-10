@@ -187,15 +187,10 @@ button:disabled {
 }
 
 /* Two classes, so it outranks any single-class padding. */
-.btn-primary.btn-large,
-.btn-secondary.btn-large {
+.btn-primary.btn-large {
   padding: 13px 20px;
   border-radius: 9px;
   font-size: 15px;
-}
-
-.btn-secondary.btn-large {
-  padding: 12px 20px;
 }
 
 /* ---- Motion ---- */
@@ -327,7 +322,7 @@ button:disabled {
 .header-start {
   display: flex;
   align-items: center;
-  gap: 32px;
+  gap: 28px;
   min-width: 0;
 }
 
@@ -1628,6 +1623,63 @@ button:disabled {
   color: var(--text);
 }
 
+/* The page you're on (SiteHeader): the text colour and an accent underline. */
+.nav-link[aria-current='page'] {
+  color: var(--text);
+  text-decoration: underline;
+  text-decoration-color: var(--accent-strong);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
+}
+
+/* A simple page's header (progress, games, profile, not-found): a plain row, no bar. */
+.app-header--plain {
+  height: auto;
+  padding: 0;
+  border-bottom: 0;
+  background: none;
+}
+
+/* Narrow screens: the header wraps instead of pushing the page sideways. */
+@media (max-width: 720px) {
+  .app-header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    height: auto;
+    min-height: var(--header-h);
+    padding: 10px 16px;
+  }
+
+  .app-header--plain {
+    min-height: 0;
+    padding: 0;
+  }
+
+  .header-start {
+    flex-wrap: wrap;
+    gap: 8px 16px;
+  }
+
+  .header-centre {
+    flex-wrap: wrap;
+    white-space: normal;
+  }
+
+  .header-centre:empty {
+    display: none;
+  }
+
+  .header-end {
+    flex-wrap: wrap;
+    margin-left: auto;
+  }
+
+  .simple-page {
+    padding: 16px 16px 24px;
+  }
+}
+
 /* A failed opening load (ErrorBoundary's default fallback). */
 .load-error {
   padding: 32px;
@@ -1667,11 +1719,6 @@ button:disabled {
   color: var(--muted);
 }
 
-.simple-page-top {
-  display: flex;
-  align-items: center;
-}
-
 /* ---- Progress page (#/progress): today and the moves due, then one card per practised opening, by side ---- */
 
 .simple-page-body.progress-body {
@@ -1701,25 +1748,7 @@ button:disabled {
   gap: 6px;
 }
 
-/* Accounts (profiles 01): the header chip and the profile page. */
-.account-chip--in {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border: 1px solid var(--border-strong);
-  border-radius: 50%;
-  background: var(--surface);
-  color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.progress-top .header-end {
-  margin-left: auto;
-}
+/* Accounts (profiles 01): the profile page (the header's chip is a nav link). */
 
 .simple-page-body.profile-body {
   max-width: 560px;
@@ -2447,10 +2476,6 @@ button:disabled {
 }
 
 
-.progress-top {
-  gap: 24px;
-}
-
 .progress-notice {
   padding: 12px 14px;
   border: 1px solid var(--border);
@@ -3011,36 +3036,34 @@ button:disabled {
 }
 
 /* Sticky, translucent, border always on (inventory §1.9). */
-.landing-nav {
+.app-header--landing {
   position: sticky;
   top: 0;
   z-index: 10;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: var(--header-h);
-  box-sizing: border-box;
   padding: 0 120px;
-  border-bottom: 1px solid var(--nav-border);
+  border-bottom-color: var(--nav-border);
   background: var(--nav-bg);
   backdrop-filter: blur(14px);
 }
 
-.landing-nav .brand {
+.app-header--landing .brand {
   letter-spacing: -0.01em;
 }
 
-.landing-nav-links {
-  display: flex;
-  align-items: center;
-  gap: 28px;
+.app-header--landing .header-end {
+  gap: 20px;
 }
 
-.landing-nav-link,
-.landing-nav-link:hover {
-  color: var(--text);
-  font-size: 14px;
-  font-weight: 500;
+@media (max-width: 960px) {
+  .app-header--landing {
+    padding: 0 32px;
+  }
+}
+
+@media (max-width: 720px) {
+  .app-header--landing {
+    padding: 10px 16px;
+  }
 }
 
 .story-section {
@@ -3628,8 +3651,10 @@ button:disabled {
   color: var(--muted);
 }
 
-.btn-primary.cta-openings {
-  padding: 13px 22px;
+/* A plain link to the gallery: the landing's one button is "Start learning". */
+.cta-openings {
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .landing-footer {
@@ -3682,11 +3707,6 @@ button:disabled {
   gap: 20px;
 }
 
-/* The current page, so plain text. */
-.gallery-label {
-  font-size: 14px;
-  font-weight: 500;
-}
 
 .g-dots {
   display: flex;
