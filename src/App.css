@@ -1734,11 +1734,6 @@ button:disabled {
   }
 }
 
-.progress-hotspot-actions {
-  display: flex;
-  gap: 6px;
-}
-
 /* Accounts (profiles 01): the profile page (the header's chip is a nav link). */
 
 .simple-page-body.profile-body {
@@ -1802,18 +1797,50 @@ button:disabled {
   color: var(--danger);
 }
 
-/* The Games page (profiles 03): the prompt, the connection status row. */
+/* A one-column Progress dashboard. */
 .progress-dashboard--one {
   grid-template-columns: minmax(0, 1fr);
   max-width: 760px;
 }
 
-.games-prompt .progress-empty-title {
+/* The Games page (profiles 03): one state block at a time (or the connection status row), then the report. */
+.simple-page-body.games-body {
+  max-width: 1180px;
+}
+
+.games-card {
+  box-sizing: border-box;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.games-state {
+  margin-bottom: 14px;
+}
+
+.simple-page-body .games-state-title {
+  margin: 0 0 8px;
   color: var(--text);
   font-family: var(--font-serif);
   font-size: 24px;
   font-weight: 400;
+  font-synthesis-weight: none;
   line-height: 1.2;
+}
+
+.simple-page-body .games-state p:not(.games-state-title) {
+  margin-bottom: 16px;
+}
+
+.simple-page-body .games-state .games-state-detail {
+  font-size: 13px;
+}
+
+.games-state .games-status-list {
+  margin-bottom: 16px;
 }
 
 .games-status {
@@ -1851,18 +1878,8 @@ button:disabled {
 }
 
 .games-status-user,
-.games-status-when,
-.games-status-empty {
+.games-status-when {
   color: var(--muted);
-}
-
-.simple-page-body .games-status-empty {
-  margin: 0;
-  font-size: 13px;
-}
-
-.games-status-empty a {
-  color: var(--accent);
 }
 
 .games-status-actions {
@@ -1874,10 +1891,6 @@ button:disabled {
 .games-status-notice {
   color: var(--muted);
   font-size: 13px;
-}
-
-.simple-page-body .games-empty {
-  color: var(--muted);
 }
 
 /* Connected sites (profiles 02). */
@@ -2164,6 +2177,15 @@ button:disabled {
   opacity: 0.8;
 }
 
+.depth-bar:focus {
+  outline: none;
+}
+
+.depth-bar:focus-visible {
+  stroke: var(--text);
+  stroke-width: 2;
+}
+
 .depth-max {
   fill: var(--muted);
   font-size: 10px;
@@ -2330,6 +2352,38 @@ button:disabled {
   color: var(--danger);
 }
 
+/* Phones: two lines per game, the opening and result (and Show game) over the date and the depth. */
+@media (max-width: 640px) {
+  .games-row {
+    grid-template-areas:
+      'opening opening result review'
+      'date depth depth depth';
+    grid-template-columns: 48px minmax(0, 1fr) 24px auto;
+    gap: 2px 10px;
+    padding: 8px 0;
+  }
+
+  .games-row-opening {
+    grid-area: opening;
+  }
+
+  .games-row-result {
+    grid-area: result;
+  }
+
+  .games-row .btn-secondary.games-action {
+    grid-area: review;
+  }
+
+  .games-row-date {
+    grid-area: date;
+  }
+
+  .games-row-depth {
+    grid-area: depth;
+  }
+}
+
 /* The game review popup: the game as it went beside the line as it should have gone. */
 .review-dialog {
   box-sizing: border-box;
@@ -2372,6 +2426,22 @@ button:disabled {
 @media (max-width: 760px) {
   .review-columns {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Phones: the popup fills the screen; the board takes its width (GameReview's useBoardSize) with the moves below. */
+  .review-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 16px;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .review-head h2 {
+    font-size: 22px;
   }
 }
 
@@ -2464,6 +2534,16 @@ button:disabled {
 
 .move-note.review-note p {
   font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .review-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .review-moves {
+    max-height: none;
+  }
 }
 
 
@@ -2672,7 +2752,8 @@ button:disabled {
   font-weight: 600;
 }
 
-.btn-secondary.progress-practice {
+.btn-secondary.progress-practice,
+.btn-secondary.games-action {
   margin-left: auto;
   padding: 6px 14px;
   font-size: 13px;
@@ -2910,7 +2991,7 @@ button:disabled {
   font-weight: 600;
 }
 
-.progress-hotspots {
+.games-hotspots {
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -2919,7 +3000,7 @@ button:disabled {
   list-style: none;
 }
 
-.progress-hotspot {
+.games-hotspot {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 12px;
@@ -2928,7 +3009,12 @@ button:disabled {
   font-size: 14px;
 }
 
-.simple-page-body .progress-unpractised {
+.games-hotspot-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.simple-page-body .games-unpractised {
   margin: 0;
   color: var(--text);
   font-size: 14px;

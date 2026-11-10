@@ -10,8 +10,7 @@ import {
   topOpening,
   unpractisedOf,
 } from '../games/dashboard'
-import type { DepthPoint, GameEntry, Selection } from '../games/dashboard'
-import type { Hotspot } from '../games/report'
+import type { DepthPoint, GameEntry, Hotspot, Selection } from '../games/dashboard'
 import { openingById } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import type { LeftFirst, Progress } from '../progress/progress'
@@ -67,7 +66,7 @@ export function GamesDashboard({ progress, onReview }: GamesDashboardProps) {
     const opening = openingById(entry.game.openingId)
     if (opening) onReview(opening, focusOfGame(entry.game), [entry])
   }
-  const reviewHotspot = (spot: Hotspot & { openingId: string }) => {
+  const reviewHotspot = (spot: Hotspot) => {
     const opening = openingById(spot.openingId)
     if (opening) onReview(opening, { ...spot, leftFirst: 'you' }, entries.filter((e) => spot.gameIds.includes(e.id)))
   }
@@ -124,7 +123,7 @@ export function GamesDashboard({ progress, onReview }: GamesDashboardProps) {
       </dl>
 
       <div className="games-charts">
-        <section className="progress-card games-chart" aria-labelledby="depth-chart-title">
+        <section className="games-card games-chart" aria-labelledby="depth-chart-title">
           <h3 id="depth-chart-title">Where the book ended</h3>
           <p className="games-chart-caption">One bar per game, oldest first: how many moves stayed in book, and who left it.</p>
           <DepthChart points={series} />
@@ -140,7 +139,7 @@ export function GamesDashboard({ progress, onReview }: GamesDashboardProps) {
             </li>
           </ul>
         </section>
-        <section className="progress-card games-chart" aria-labelledby="split-chart-title">
+        <section className="games-card games-chart" aria-labelledby="split-chart-title">
           <h3 id="split-chart-title">Does staying in book pay?</h3>
           <p className="games-chart-caption">Your score when you stayed in the book against when you left it first.</p>
           <div className="score-split" data-testid="score-split">
@@ -151,7 +150,7 @@ export function GamesDashboard({ progress, onReview }: GamesDashboardProps) {
       </div>
 
       {top && (
-        <section className="progress-card games-top" data-testid="games-top-opening" aria-label="Your most played opening">
+        <section className="games-card games-top" data-testid="games-top-opening" aria-label="Your most played opening">
           <div className="games-top-head">
             <div>
               <div className="micro-label">Most played</div>
@@ -159,7 +158,7 @@ export function GamesDashboard({ progress, onReview }: GamesDashboardProps) {
                 {nameOf(top.openingId)} <span className="games-filter-side">as {SIDE_LABEL[top.side]}</span>
               </h3>
             </div>
-            <a href={learnHash(top.openingId, undefined, 'practice')} className="btn-primary progress-practice" data-testid="top-practise">
+            <a href={learnHash(top.openingId, undefined, 'practice')} className="btn-primary" data-testid="top-practise">
               Practise
             </a>
           </div>
@@ -171,22 +170,22 @@ export function GamesDashboard({ progress, onReview }: GamesDashboardProps) {
       )}
 
       {spots.length > 0 && (
-        <section className="progress-card games-block" aria-labelledby="hotspots-title">
+        <section className="games-card games-block" aria-labelledby="hotspots-title">
           <h3 id="hotspots-title">Where you leave book</h3>
-          <ul className="progress-hotspots games-scroll">
+          <ul className="games-hotspots games-scroll">
             {spots.map((h) => (
-              <li key={`${h.openingId}|${h.key}`} className="progress-hotspot" data-testid="games-hotspot" data-count={h.count}>
+              <li key={`${h.openingId}|${h.key}`} className="games-hotspot" data-testid="games-hotspot" data-count={h.count}>
                 <span>
                   <span className="games-hotspot-opening">{nameOf(h.openingId)}</span> · instead of <strong>{moveLabel(h.atPly, h.taughtSan)}</strong> you played{' '}
                   {h.playedSans.join(', ')} · {h.count} {h.count === 1 ? 'game' : 'games'}
                 </span>
-                <span className="progress-hotspot-actions">
-                  <button type="button" className="btn-secondary progress-practice" data-testid="hotspot-review" onClick={() => reviewHotspot(h)}>
+                <span className="games-hotspot-actions">
+                  <button type="button" className="btn-secondary games-action" data-testid="hotspot-review" onClick={() => reviewHotspot(h)}>
                     Show game
                   </button>
                   <a
                     href={learnHash(h.openingId, h.nodeId === null ? undefined : { node: h.nodeId, band: h.bandId }, 'practice')}
-                    className="btn-secondary progress-practice"
+                    className="btn-secondary games-action"
                     data-testid="hotspot-practise"
                   >
                     Practise
@@ -199,15 +198,15 @@ export function GamesDashboard({ progress, onReview }: GamesDashboardProps) {
       )}
 
       {unpractised.length > 0 && (
-        <section className="progress-card games-block" aria-labelledby="unpractised-title">
+        <section className="games-card games-block" aria-labelledby="unpractised-title">
           <h3 id="unpractised-title">Moves these games needed that you haven’t practised</h3>
-          <p className="progress-unpractised" data-testid="games-unpractised">
+          <p className="games-unpractised" data-testid="games-unpractised">
             {unpractised.map((u) => `${u.label} (${u.count})`).join(' · ')}
           </p>
         </section>
       )}
 
-      <section className="progress-card games-block" aria-labelledby="games-list-title">
+      <section className="games-card games-block" aria-labelledby="games-list-title">
         <h3 id="games-list-title">
           Games <span className="games-filter-side">{selected.length}</span>
         </h3>
@@ -226,7 +225,7 @@ export function GamesDashboard({ progress, onReview }: GamesDashboardProps) {
                 book to move {Math.max(1, Math.ceil(entry.game.inBookPlies / 2))} · {LEFT_LABEL[entry.game.leftFirst]}
                 {entry.game.playedSan && entry.game.leftFirst !== 'line-ended' ? ` (${entry.game.playedSan})` : ''}
               </span>
-              <button type="button" className="btn-secondary progress-practice" data-testid="row-review" onClick={() => reviewGame(entry)}>
+              <button type="button" className="btn-secondary games-action" data-testid="row-review" onClick={() => reviewGame(entry)}>
                 Show game
               </button>
             </li>
@@ -255,9 +254,15 @@ const PAD_TOP = 14
 const MAX_BAR = 24
 const GAP = 2
 
-/** One column per game: height = plies in book, colour = who left; a tooltip on hover. */
+const tipText = (p: DepthPoint) => `${dateOf(p.playedAt)} · ${nameOf(p.openingId)} · ${Math.ceil(p.plies / 2)} moves in book · ${LEFT_LABEL[p.leftFirst]}`
+
+/**
+ * One column per game: height = plies in book, colour = who left; the tooltip on hover, keyboard focus or a
+ * tap. The bars are one tab stop (the last one focused), ←/→ step between them.
+ */
 function DepthChart({ points }: { points: DepthPoint[] }) {
   const [hover, setHover] = useState<number | null>(null)
+  const [stop, setStop] = useState(0)
   const n = points.length
   if (n === 0) {
     return (
@@ -274,7 +279,7 @@ function DepthChart({ points }: { points: DepthPoint[] }) {
   const tip = hover === null ? null : points[hover]
   return (
     <div className="depth-chart-wrap">
-      <svg className="depth-chart" viewBox={`0 0 ${CHART_W} ${CHART_H}`} role="img" aria-label="Plies in book per game" data-testid="depth-chart">
+      <svg className="depth-chart" viewBox={`0 0 ${CHART_W} ${CHART_H}`} role="group" aria-label="Plies in book per game" data-testid="depth-chart">
         <line className="depth-axis" x1="0" x2={CHART_W} y1={CHART_H - 0.5} y2={CHART_H - 0.5} />
         {points.map((p, i) => {
           const x = i * slot + (slot - bar) / 2
@@ -291,10 +296,26 @@ function DepthChart({ points }: { points: DepthPoint[] }) {
               width={bar}
               height={height}
               rx={Math.min(4, bar / 2)}
+              tabIndex={i === Math.min(stop, n - 1) ? 0 : -1}
+              role="img"
+              aria-label={tipText(p)}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
+              onFocus={() => {
+                setHover(i)
+                setStop(i)
+              }}
+              onKeyDown={(e) => {
+                const next = e.key === 'ArrowRight' ? e.currentTarget.nextElementSibling : e.key === 'ArrowLeft' ? e.currentTarget.previousElementSibling : null
+                if (next instanceof SVGRectElement) {
+                  e.preventDefault()
+                  next.focus()
+                }
+              }}
+              onBlur={() => setHover(null)}
+              onClick={() => setHover(i)}
             >
-              <title>{`${dateOf(p.playedAt)} · ${nameOf(p.openingId)} · ${Math.ceil(p.plies / 2)} moves in book · ${LEFT_LABEL[p.leftFirst]}`}</title>
+              <title>{tipText(p)}</title>
             </rect>
           )
         })}
@@ -303,9 +324,7 @@ function DepthChart({ points }: { points: DepthPoint[] }) {
         </text>
       </svg>
       <div className="depth-tooltip" data-testid="depth-tooltip" aria-live="polite">
-        {tip
-          ? `${dateOf(tip.playedAt)} · ${nameOf(tip.openingId)} · ${Math.ceil(tip.plies / 2)} moves in book · ${LEFT_LABEL[tip.leftFirst]} · ${tip.result}`
-          : 'Hover a bar for the game'}
+        {tip ? `${tipText(tip)} · ${tip.result}` : 'Hover, tap or tab to a bar for the game'}
       </div>
     </div>
   )

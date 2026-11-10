@@ -30,6 +30,9 @@ export interface FakeState {
   /** The account's games, and the ones the next sync will add. */
   games: { id: string; platform: string; summary: unknown }[];
   pendingGames: { id: string; platform: string; summary: unknown }[];
+  /** Reading the games: each GET waits for `gamesHold` when set, and answers 500 while `gamesDown`. */
+  gamesHold: Promise<void> | null;
+  gamesDown: boolean;
   /** What the fake Lichess and Chess.com say: the Lichess username behind any token; the Chess.com players that exist. */
   lichessUser: string;
   chesscomPlayers: string[];
@@ -77,6 +80,8 @@ export async function installFakeSupabase(
     connections: opts.connections ?? [],
     games: opts.games ?? [],
     pendingGames: opts.pendingGames ?? [],
+    gamesHold: null,
+    gamesDown: false,
     lichessUser: opts.lichessUser ?? 'DavidOnLichess',
     chesscomPlayers: opts.chesscomPlayers ?? ['davidb'],
     otpSentTo: [],
@@ -125,7 +130,17 @@ export async function installFakeSupabase(
       return route.fulfill({ status: 204, body: '' });
     }
     if (path === '/rest/v1/games') {
-      if (req.method() === 'GET') return json(200, state.games.map((g) => ({ id: g.id, summary: g.summary })));
+      if (req.method() === 'GET') {
+        if (state.gamesHold) await state.gamesHold;
+        if (state.gamesDown) {
+          return json(500, { code: 'XX000', details: null, hint: null, message: 'the database is unavailable' });
+        }
+        // `.range(from, to)` arrives as offset and limit; the rows come back in id order, as `.order('id')` asks.
+        const offset = Number(url.searchParams.get('offset') ?? 0);
+        const limit = url.searchParams.has('limit') ? Number(url.searchParams.get('limit')) : Infinity;
+        const rows = [...state.games].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)).slice(offset, offset + limit);
+        return json(200, rows.map((g) => ({ id: g.id, summary: g.summary })));
+      }
       const body = req.postDataJSON() as { id: string; platform: string; summary: unknown } | { id: string; platform: string; summary: unknown }[];
       for (const g of Array.isArray(body) ? body : [body]) if (!state.games.some((x) => x.id === g.id)) state.games.push(g);
       return route.fulfill({ status: 201, headers: { 'content-type': 'application/json' }, body: '[]' });

@@ -83,4 +83,34 @@ describe('dashboard', () => {
     ])
     expect(unpractisedOf(recordReview(p, 'k1', true, 5), all)).toEqual([{ key: 'k2', label: '2…Nc6', count: 1 }])
   })
+
+  it('groups the positions where you left into hotspots by count, then earliest, with what you played there most first and the games newest first', () => {
+    const left = (playedSan: string, playedAt: number) =>
+      g({ playedAt, result: 'loss', inBookPlies: 6, leftFirst: 'you', atKey: 'posX', atPly: 6, playedSan, taughtSan: 'Ng5', nodeId: 'g8f6' })
+    const q = addGames(emptyProgress(), {
+      a: left('a3', 1),
+      b: left('h3', 2),
+      c: left('a3', 3),
+      d: g({ playedAt: 4, leftFirst: 'you', atKey: 'posY', atPly: 8, playedSan: 'd4', taughtSan: 'O-O', nodeId: 'f8c5.d2d3' }),
+      e: g({ playedAt: 5, leftFirst: 'you', atKey: 'posZ', atPly: 4, playedSan: 'c3', taughtSan: 'Bc4', nodeId: 'b8c6' }),
+      f: g({ playedAt: 6, leftFirst: 'opponent', atKey: 'posO', atPly: 3, playedSan: 'a5', nodeId: 'root' }),
+    })
+    expect(hotspotsOf(entriesOf(q)).map((h) => [h.key, h.count, h.taughtSan, h.playedSans, h.nodeId, h.atPly, h.gameIds])).toEqual([
+      ['posX', 3, 'Ng5', ['a3', 'h3'], 'g8f6', 6, ['c', 'b', 'a']],
+      ['posZ', 1, 'Bc4', ['c3'], 'b8c6', 4, ['e']],
+      ['posY', 1, 'O-O', ['d4'], 'f8c5.d2d3', 8, ['d']],
+    ])
+    expect(hotspotsOf([])).toEqual([])
+  })
+
+  it('keeps the same position in two openings as two hotspots', () => {
+    const q = addGames(emptyProgress(), {
+      a: g({ leftFirst: 'you', atKey: 'same', atPly: 2, playedSan: 'a3', taughtSan: 'Nf3', nodeId: 'n' }),
+      b: g({ openingId: 'london', leftFirst: 'you', atKey: 'same', atPly: 2, playedSan: 'a3', taughtSan: 'Nf3', nodeId: 'n' }),
+    })
+    expect(hotspotsOf(entriesOf(q)).map((h) => [h.openingId, h.count])).toEqual([
+      ['italian', 1],
+      ['london', 1],
+    ])
+  })
 })

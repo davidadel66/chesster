@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { loadOpening } from '../data/registry'
 import type { OpeningData } from '../data/registry'
 import { replay } from '../game/score'
@@ -13,6 +13,19 @@ import { MoveNote } from './MoveNote'
 import { MoveRows } from './MoveRows'
 
 const BOARD = 240
+/** At or below this width (App.css's phone breakpoint for the popup) it fills the screen, the board its width. */
+const PHONE = 760
+const PHONE_PAD = 16 // the popup's side padding on a phone (App.css)
+
+const subscribeResize = (l: () => void) => {
+  addEventListener('resize', l)
+  return () => removeEventListener('resize', l)
+}
+/** The mini boards' size: 240 beside the moves, or the screen's width (in whole squares) with the moves below. */
+function useBoardSize(): number {
+  const width = useSyncExternalStore(subscribeResize, () => document.documentElement.clientWidth)
+  return width > PHONE ? BOARD : Math.max(BOARD, Math.min(480, Math.floor((width - 2 * PHONE_PAD) / 8) * 8))
+}
 
 interface GameReviewProps {
   opening: OpeningConfig
@@ -43,6 +56,7 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
   const [gameCursor, setGameCursor] = useState(hotspot.atPly + 1) // plies on the board: after the move you played
   const [lineCursor, setLineCursor] = useState(hotspot.atPly + 1) // after the taught move
   const current = games[Math.min(gameIndex, games.length - 1)] ?? null
+  const board = useBoardSize()
 
   useEffect(() => {
     const dialog = ref.current
@@ -89,8 +103,10 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
   const taughtLabel = hotspot.taughtSan !== null ? moveLabel(hotspot.atPly, hotspot.taughtSan) : lineMoveAt ? moveLabel(hotspot.atPly, lineMoveAt.san) : null
   const youLeft = hotspot.taughtSan !== null
   let title: string
-  if (youLeft && taughtLabel) title = `Instead of ${taughtLabel} you played ${hotspot.playedSans.join(', ')}`
-  else if (hotspot.leftFirst === 'opponent') title = `The opponent left the book with ${moveLabel(hotspot.atPly, hotspot.playedSans[0] ?? '…')}`
+  // The game shown, not the hotspot's games together: what was played in it (the focus's move when it has none).
+  const playedHere = current?.game.playedSan ?? hotspot.playedSans[0] ?? '…'
+  if (youLeft && taughtLabel) title = `Instead of ${taughtLabel} you played ${playedHere}`
+  else if (hotspot.leftFirst === 'opponent') title = `The opponent left the book with ${moveLabel(hotspot.atPly, playedHere)}`
   else title = `You stayed in book to move ${Math.floor(hotspot.atPly / 2) + 1}`
   const squares = (uci: string | null): readonly [string, string] | undefined =>
     uci ? ([uci.slice(0, 2), uci.slice(2, 4)] as const) : undefined
@@ -140,7 +156,7 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
           {game ? (
             <>
               <div className="review-body">
-                <MiniBoard fen={game.fen} size={BOARD} orientation={opening.learner} lastMove={squares(gameLast)} />
+                <MiniBoard fen={game.fen} size={board} orientation={opening.learner} lastMove={squares(gameLast)} />
                 <ol className="move-rows review-moves" data-testid="review-game-moves">
                 <MoveRows
                   sans={gameSans}
@@ -180,7 +196,7 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
           {line.length > 0 ? (
             <>
               <div className="review-body">
-                <MiniBoard fen={lineAt.fen} size={BOARD} orientation={opening.learner} lastMove={squares(lineLast)} />
+                <MiniBoard fen={lineAt.fen} size={board} orientation={opening.learner} lastMove={squares(lineLast)} />
                 <ol className="move-rows review-moves" data-testid="review-line-moves">
                 <MoveRows
                   sans={line.map((m) => m.san)}

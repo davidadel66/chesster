@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { api } from '../account/api'
 import { PLATFORM_LABEL, useConnections } from '../account/connections'
 import type { Connection } from '../account/connections'
 import { loadAccountGames } from '../account/games'
 import { useSession } from '../account/session'
+import { syncedText } from '../account/synced'
 import type { GameEntry } from '../games/dashboard'
 import type { ReviewFocus } from '../games/review'
 import { needsRefresh } from '../games/sync'
+import { gamesView } from '../games/view'
 import type { OpeningConfig } from '../openings'
 import type { GameSummary, Progress } from '../progress/progress'
 import { GameReview } from './GameReview'
@@ -18,35 +21,51 @@ interface GamesPageProps {
   progress: Progress
 }
 
-/** When a connection was last synced, in words. */
-function syncedText(c: Connection): string {
-  if (c.last_error) return `last sync failed: ${c.last_error}`
-  if (!c.last_synced_at) return 'not synced yet'
-  const mins = Math.max(0, Math.round((Date.now() - Date.parse(c.last_synced_at)) / 60_000))
-  return mins < 1 ? 'synced just now' : mins < 60 ? `synced ${mins} min ago` : `synced ${Math.round(mins / 60)} h ago`
-}
-
 /**
- * `#/games` (profiles spec, ticket 03): the connection status row with Refresh, then the report over your
- * games (the account's, synced by the server, plus this browser's bot games). Signed out: the prompt, and
- * the report over the browser's bot games if there are any.
+ * `#/games` (profiles spec, ticket 03): one state block (accounts off, signed out, loading, a failed load, no
+ * site connected, no games yet, or the connection status with Refresh), then the report over your games (the
+ * account's, synced by the server, plus this browser's bot games). Keyed by the account, so signing out (or in
+ * as someone else) starts the page over and the last account's games leave the screen.
  */
 export function GamesPage({ progress }: GamesPageProps) {
   const session = useSession()
   const userId = session.status === 'in' ? session.user.id : null
+  return <GamesPageBody key={userId ?? session.status} session={session.status} userId={userId} progress={progress} />
+}
+
+type AccountGames = { status: 'loading' | 'done'; games: Record<string, GameSummary> } | { status: 'error'; message: string; games: Record<string, GameSummary> }
+
+function GamesPageBody({ session, userId, progress }: { session: 'off' | 'loading' | 'out' | 'in'; userId: string | null; progress: Progress }) {
   const { connections, loading: loadingConnections, reload: reloadConnections } = useConnections(userId)
-  const [accountGames, setAccountGames] = useState<Record<string, GameSummary>>({})
+  const [account, setAccount] = useState<AccountGames>({ status: userId === null ? 'done' : 'loading', games: {} })
   const [refreshing, setRefreshing] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [review, setReview] = useState<{ opening: OpeningConfig; focus: ReviewFocus; games: GameEntry[] } | null>(null)
 
-  const loadGames = useCallback(() => {
-    if (userId === null) return
-    void loadAccountGames(userId).then(setAccountGames)
+  // Only the latest load lands (a Retry or a Refresh can overlap the one before); the returned cancel drops
+  // the open load's result (the page's effect calls it on unmount).
+  const latest = useRef(0)
+  const loadGames = useCallback((): (() => void) => {
+    const ticket = ++latest.current
+    const cancel = () => {
+      if (latest.current === ticket) latest.current++
+    }
+    if (userId === null) return cancel
+    loadAccountGames(userId).then(
+      (games) => {
+        if (latest.current === ticket) setAccount({ status: 'done', games })
+      },
+      (e: unknown) => {
+        if (latest.current === ticket) setAccount((a) => ({ status: 'error', message: e instanceof Error ? e.message : String(e), games: a.games }))
+      },
+    )
+    return cancel
   }, [userId])
-  useEffect(() => {
+  useEffect(() => loadGames(), [loadGames])
+  const retry = () => {
+    setAccount((a) => ({ status: 'loading', games: a.games }))
     loadGames()
-  }, [loadGames])
+  }
 
   const refresh = useCallback(async () => {
     if (userId === null || refreshing) return
@@ -73,72 +92,76 @@ export function GamesPage({ progress }: GamesPageProps) {
     return () => clearTimeout(timer)
   }, [userId, loadingConnections, connections, refresh])
 
-  const games = { ...progress.games, ...accountGames }
+  const games = { ...progress.games, ...account.games }
   const view: Progress = { ...progress, games }
-  const hasGames = Object.keys(games).length > 0
+  const { state, dashboard } = gamesView({
+    session,
+    connections: loadingConnections ? 'loading' : connections.length,
+    accountGames: account.status,
+    games: Object.keys(games).length,
+  })
+  const refreshRow = (
+    <div className="games-status-actions">
+      <button type="button" className="btn-secondary" data-testid="games-refresh" disabled={refreshing} onClick={() => void refresh()}>
+        {refreshing ? 'Syncing…' : 'Refresh'}
+      </button>
+      {notice && (
+        <span className="games-status-notice" role="status" data-testid="games-notice">
+          {notice}
+        </span>
+      )}
+    </div>
+  )
 
   return (
     <div className="simple-page" data-testid="games-page">
       <SiteHeader current="games" />
-      <main className="simple-page-body progress-body">
+      <main className="simple-page-body games-body">
         <h1>Games</h1>
-        {session.status !== 'in' && session.status !== 'loading' && (
-          <section className="progress-card games-prompt" data-testid="games-signed-out">
-            <p className="progress-empty-title">Connect Lichess or Chess.com to see your games here.</p>
-            <p>
-              {session.status === 'off'
-                ? 'Accounts aren’t set up on this deployment. Bot games you play here still show below.'
-                : 'That needs an account: your games are synced to it every hour and whenever you open this page.'}
-            </p>
-            {session.status === 'out' && (
-              <a href="#/profile" className="btn-primary" data-testid="games-signin">
-                Sign in
-              </a>
-            )}
+        {state === 'off' && (
+          <StateBlock testId="games-accounts-off" title="Your games from Lichess and Chess.com need accounts.">
+            <p>Accounts aren’t set up on this deployment. Bot games you play here still show below.</p>
+          </StateBlock>
+        )}
+        {state === 'out' && (
+          <StateBlock testId="games-signed-out" title="Connect Lichess or Chess.com to see your games here.">
+            <p>That needs an account: your games are synced to it every hour and whenever you open this page.</p>
+            <a href="#/profile" className="btn-primary" data-testid="games-signin">
+              Sign in
+            </a>
+          </StateBlock>
+        )}
+        {state === 'loading' && <StateBlock testId="games-loading" title="Loading your games…" busy />}
+        {state === 'error' && account.status === 'error' && (
+          <StateBlock testId="games-error" title="Your games didn’t load.">
+            <p className="games-state-detail">{account.message}</p>
+            <button type="button" className="btn-primary" data-testid="games-retry" onClick={retry}>
+              Retry
+            </button>
+          </StateBlock>
+        )}
+        {state === 'no-site' && (
+          <StateBlock testId="games-no-site" title="No site connected yet.">
+            <p>Connect Lichess or Chess.com on your profile, and your rated blitz, rapid and classical games in your openings show here.</p>
+            <a href="#/profile" className="btn-primary" data-testid="games-connect">
+              Connect a site
+            </a>
+          </StateBlock>
+        )}
+        {state === 'empty' && (
+          <StateBlock testId="games-empty" title="No games yet.">
+            <p>Your rated blitz, rapid and classical games in your openings show here once they’re synced.</p>
+            <StatusList connections={connections} />
+            {refreshRow}
+          </StateBlock>
+        )}
+        {state === 'populated' && (
+          <section className="games-card games-status" data-testid="games-status" data-games-state="" aria-label="Connected sites">
+            <StatusList connections={connections} />
+            {refreshRow}
           </section>
         )}
-        {userId !== null && (
-          <section className="progress-card games-status" data-testid="games-status" aria-label="Connected sites">
-            {connections.length === 0 && !loadingConnections ? (
-              <p className="games-status-empty">
-                No site connected yet.{' '}
-                <a href="#/profile" data-testid="games-connect">
-                  Connect Lichess or Chess.com
-                </a>{' '}
-                on your profile.
-              </p>
-            ) : (
-              <ul className="games-status-list">
-                {connections.map((c) => (
-                  <li key={c.platform} data-testid={`status-${c.platform}`} data-error={c.last_error !== null}>
-                    <span className="games-status-name">{PLATFORM_LABEL[c.platform]}</span>
-                    <span className="games-status-user">{c.username}</span>
-                    <span className="games-status-when">{syncedText(c)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-            <div className="games-status-actions">
-              <button type="button" className="btn-secondary" data-testid="games-refresh" disabled={refreshing || connections.length === 0} onClick={() => void refresh()}>
-                {refreshing ? 'Syncing…' : 'Refresh'}
-              </button>
-              {notice && (
-                <span className="games-status-notice" role="status" data-testid="games-notice">
-                  {notice}
-                </span>
-              )}
-            </div>
-          </section>
-        )}
-        {hasGames ? (
-          <GamesDashboard progress={view} onReview={(opening, focus, entries) => setReview({ opening, focus, games: entries })} />
-        ) : (
-          userId !== null && (
-            <p className="games-empty" data-testid="games-empty">
-              No games yet. Once a site is connected and synced, your rated blitz, rapid and classical games in your openings show here.
-            </p>
-          )
-        )}
+        {dashboard && <GamesDashboard progress={view} onReview={(opening, focus, entries) => setReview({ opening, focus, games: entries })} />}
         {review && (
           <GameReview
             key={`${review.opening.id}:${review.focus.nodeId}:${review.focus.atPly}:${review.games.map((g) => g.id).join(',')}`}
@@ -150,5 +173,31 @@ export function GamesPage({ progress }: GamesPageProps) {
         )}
       </main>
     </div>
+  )
+}
+
+/** The page's one state: a title, a line or two and its one action. */
+function StateBlock({ testId, title, busy, children }: { testId: string; title: string; busy?: boolean; children?: ReactNode }) {
+  return (
+    <section className="games-card games-state" data-testid={testId} data-games-state="" aria-busy={busy || undefined}>
+      <p className="games-state-title" role={busy ? 'status' : undefined}>
+        {title}
+      </p>
+      {children}
+    </section>
+  )
+}
+
+function StatusList({ connections }: { connections: Connection[] }) {
+  return (
+    <ul className="games-status-list">
+      {connections.map((c) => (
+        <li key={c.platform} data-testid={`status-${c.platform}`} data-error={c.last_error !== null}>
+          <span className="games-status-name">{PLATFORM_LABEL[c.platform]}</span>
+          <span className="games-status-user">{c.username}</span>
+          <span className="games-status-when">{syncedText(c)}</span>
+        </li>
+      ))}
+    </ul>
   )
 }

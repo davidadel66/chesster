@@ -5,6 +5,7 @@ import { PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, useConnect
 import type { Connection } from '../account/connections'
 import { finishLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
 import { deleteAccount, signInWithEmail, signInWithGoogle, signOut, useSession } from '../account/session'
+import { syncedText } from '../account/synced'
 import { SiteHeader } from './SiteHeader'
 
 /**
@@ -114,12 +115,6 @@ export function ProfilePage() {
 type Notice = { kind: 'info' | 'error'; text: string } | null
 
 const errorText = (e: unknown): string => (e instanceof ApiError ? e.message : 'Something went wrong; try again.')
-const syncedText = (c: Connection): string => {
-  if (c.last_error) return `last sync failed: ${c.last_error}`
-  if (!c.last_synced_at) return 'not synced yet'
-  const mins = Math.max(0, Math.round((Date.now() - Date.parse(c.last_synced_at)) / 60_000))
-  return mins < 1 ? 'synced just now' : mins < 60 ? `synced ${mins} min ago` : `synced ${Math.round(mins / 60)} h ago`
-}
 
 /** The connected sites (profiles 02): Lichess by its own sign-in, Chess.com by username; Disconnect forgets the games. */
 function Connections({ userId, onNotice }: { userId: string; onNotice: (n: Notice) => void }) {

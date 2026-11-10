@@ -9,7 +9,7 @@ import type { BandTree, OpeningTree } from '../src/tree/types';
 import { DEFAULT_USER, installFakeSupabase, presetSignedIn } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
 
-// Profiles spec, ticket 03: #/games over the account's games (synced by the server, faked here), the
+// Profiles spec, ticket 03 (and the games-states slice: one state block at a time, paging, 390px): #/games over the account's games (synced by the server, faked here), the
 // connection status with Refresh and the refresh on open, the signed-out prompt, and the progress page
 // trimmed to the openings. The report itself (gamification 08) is checked here with games the real
 // matcher produced from fixture move lists, as the server would store them.
@@ -41,6 +41,21 @@ const fresh = (): FakeConnection => ({ platform: 'lichess', username: 'DavidOnLi
 const stale = (): FakeConnection => ({ ...fresh(), last_synced_at: new Date(Date.now() - 30 * 60_000).toISOString() });
 
 const report = (page: Page) => page.getByTestId('games-report');
+/** The page's state blocks: exactly one shows at a time. */
+const states = (page: Page) => page.locator('[data-games-state]');
+const EMPTY_RECORD = { version: 1, moves: {}, index: {}, days: {}, goal: 20 };
+
+/** Four games as the server stores them: in book to the end, you left at move 6 (a3), the opponent left, a Sicilian. */
+function fourGames() {
+  const sicBand = bandOf(SICILIAN, '1400-1800');
+  const sicFirst = sicBand.nodes[sicBand.nodes.root.children[0]];
+  return [
+    stored(played('g1inbook', lineMoves(TREE, band, firstLeaf).map((m) => m.san), 'win', 'white', 1_700_000_001_000), TREE),
+    stored(played('g2youa3', [...trunk, first.opponentMove!.san, 'a3', 'a6'], 'loss', 'white', 1_700_000_002_000), TREE),
+    stored(played('g3offtr', [...trunk, 'a5', 'd4'], 'win', 'white', 1_700_000_003_000), TREE),
+    stored(played('g4sicil', ['e4', 'c5', sicFirst.opponentMove!.san, 'a6'], 'loss', 'black', 1_700_000_004_000), SICILIAN),
+  ];
+}
 
 test('signed out: the prompt with Sign in; the progress page has no games section, the headers link to Games', async ({ page }) => {
   await installFakeSupabase(page);
@@ -50,19 +65,14 @@ test('signed out: the prompt with Sign in; the progress page has no games sectio
   await expect(page.getByTestId('games-signed-out')).toBeVisible();
   await expect(page.getByTestId('games-signin')).toHaveAttribute('href', '#/profile');
   await expect(report(page)).toHaveCount(0);
+  await expect(states(page), 'one state block').toHaveCount(1);
+  await expect(page.getByTestId('games-status')).toHaveCount(0);
 });
 
 test('signed in: the status row, the report over the account’s games with filters, charts, the top opening, the list and the review popup; a stale connection refreshes on open and Refresh pulls the new game', async ({ page }) => {
-  const sicBand = bandOf(SICILIAN, '1400-1800');
-  const sicFirst = sicBand.nodes[sicBand.nodes.root.children[0]];
-  const games = [
-    stored(played('g1inbook', lineMoves(TREE, band, firstLeaf).map((m) => m.san), 'win', 'white', 1_700_000_001_000), TREE),
-    stored(played('g2youa3', [...trunk, first.opponentMove!.san, 'a3', 'a6'], 'loss', 'white', 1_700_000_002_000), TREE),
-    stored(played('g3offtr', [...trunk, 'a5', 'd4'], 'win', 'white', 1_700_000_003_000), TREE),
-    stored(played('g4sicil', ['e4', 'c5', sicFirst.opponentMove!.san, 'a6'], 'loss', 'black', 1_700_000_004_000), SICILIAN),
-  ];
+  const games = fourGames();
   const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', 1_700_000_005_000), TREE)];
-  const fake = await installFakeSupabase(page, { remote: { version: 1, moves: {}, index: {}, days: {}, goal: 20 }, connections: [stale()], games, pendingGames: [] });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [stale()], games, pendingGames: [] });
   await presetSignedIn(page, fake);
 
   await page.goto('/#/games');
@@ -110,21 +120,167 @@ test('signed in: the status row, the report over the account’s games with filt
   await page.getByTestId('games-refresh').click();
   await expect(page.getByTestId('games-notice')).toHaveText('1 new game.');
   await expect(report(page).getByTestId('games-count')).toHaveText('5');
-  await expect(report(page).getByTestId('games-hotspot').first(), 'two games now: the Italian hotspot leads').toContainText(/you played (a3, h3|h3, a3) · 2 games/);
+  const twoGames = report(page).getByTestId('games-hotspot').first();
+  await expect(twoGames, 'two games now: the Italian hotspot leads').toContainText(/you played (a3, h3|h3, a3) · 2 games/);
+
+  // The popup over the hotspot's two games: its title is the game shown (newest first), not both moves.
+  await twoGames.getByTestId('hotspot-review').click();
+  await expect(review.getByTestId('review-game-no')).toHaveText('Game 1 of 2');
+  await expect(review.locator('#review-title')).toHaveText(`Instead of ${moveLabel(6, first.learnerMove!.san)} you played h3`);
+  await review.getByRole('button', { name: 'Next game' }).click();
+  await expect(review.locator('#review-title')).toHaveText(`Instead of ${moveLabel(6, first.learnerMove!.san)} you played a3`);
 });
 
-test('signed in with a fresh connection: no refresh on open; with no connection the status points to the profile and the report is empty', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: { version: 1, moves: {}, index: {}, days: {}, goal: 20 }, connections: [fresh()] });
+test('signed in, connected with no games yet: one message with when it synced and Refresh; no refresh on open while fresh', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()] });
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
-  await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
-  await expect(page.getByTestId('games-empty')).toBeVisible();
+  const empty = page.getByTestId('games-empty');
+  await expect(empty).toBeVisible();
+  await expect(empty.getByTestId('status-lichess')).toContainText('synced just now');
+  await expect(empty.getByTestId('games-refresh')).toBeEnabled();
+  await expect(states(page), 'one state block').toHaveCount(1);
+  await expect(report(page)).toHaveCount(0);
   await page.waitForTimeout(500);
   expect(fake.requests.filter((r) => r === 'POST /api/sync')).toEqual([]);
 
-  fake.connections = [];
-  await page.reload();
-  await expect(page.getByTestId('games-connect')).toHaveAttribute('href', '#/profile');
-  await expect(page.getByTestId('games-refresh')).toBeDisabled();
+  // Refresh brings the first game: the empty message gives way to the status row and the report.
+  fake.pendingGames = [stored(played('g1inbook', lineMoves(TREE, band, firstLeaf).map((m) => m.san), 'win'), TREE)];
+  await empty.getByTestId('games-refresh').click();
+  await expect(report(page).getByTestId('games-count')).toHaveText('1');
+  await expect(page.getByTestId('games-empty')).toHaveCount(0);
+  await expect(page.getByTestId('games-notice')).toHaveText('1 new game.');
+});
+
+test('signed in with no site connected: one message pointing to the profile, no Refresh, no empty report', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [] });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  const block = page.getByTestId('games-no-site');
+  await expect(block).toBeVisible();
+  await expect(block.getByTestId('games-connect')).toHaveAttribute('href', '#/profile');
+  await expect(states(page), 'one state block').toHaveCount(1);
+  await expect(page.getByTestId('games-refresh')).toHaveCount(0);
+  await expect(page.getByTestId('games-empty')).toHaveCount(0);
   expect(DEFAULT_USER.id).toBeTruthy();
+});
+
+test('loading: a loading state until the games arrive, never a flash of “No games yet”', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  let release = () => {};
+  fake.gamesHold = new Promise<void>((r) => (release = r));
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(page.getByTestId('games-loading')).toBeVisible();
+  await page.waitForTimeout(300);
+  await expect(page.getByTestId('games-empty')).toHaveCount(0);
+  await expect(report(page)).toHaveCount(0);
+  await expect(states(page)).toHaveCount(1);
+  release();
+  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(page.getByTestId('games-loading')).toHaveCount(0);
+  await expect(page.getByTestId('games-status')).toBeVisible();
+});
+
+test('a failed load: the message with Retry, and Retry brings the games', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  fake.gamesDown = true;
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  const error = page.getByTestId('games-error');
+  await expect(error).toBeVisible();
+  await expect(error).toContainText('Your games didn’t load');
+  await expect(page.getByTestId('games-empty')).toHaveCount(0);
+  await expect(report(page)).toHaveCount(0);
+  fake.gamesDown = false;
+  await error.getByTestId('games-retry').click();
+  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(page.getByTestId('games-error')).toHaveCount(0);
+});
+
+test('more games than one page: every game is read', async ({ page }) => {
+  const g = fourGames()[0];
+  const many = Array.from({ length: 1001 }, (_, i) => ({ ...g, id: `g${String(i).padStart(4, '0')}` }));
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: many });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(report(page).getByTestId('games-count')).toHaveText('1001');
+  const reads = fake.requests.filter((r) => r.startsWith('GET /rest/v1/games'));
+  expect(reads.some((r) => r.includes('offset=1000')), 'a second page after the first thousand').toBe(true);
+});
+
+test('signing out on another tab clears the games from this one', async ({ page, context }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+
+  const other = await context.newPage();
+  await installFakeSupabase(other, { remote: EMPTY_RECORD, connections: [fresh()] }).then((s) => (s.signedIn = true));
+  await other.goto('/#/profile');
+  await other.getByTestId('signout').click();
+
+  await expect(page.getByTestId('games-signed-out')).toBeVisible();
+  await expect(report(page)).toHaveCount(0);
+  await expect(page.getByTestId('games-status')).toHaveCount(0);
+});
+
+test('the depth chart’s tooltip opens on keyboard focus and on a tap, not only on hover', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  const bars = report(page).getByTestId('depth-bar');
+  const tip = report(page).getByTestId('depth-tooltip');
+  await expect(bars).toHaveCount(4);
+  // One tab stop for the chart; ←/→ step along the bars.
+  expect(await bars.evaluateAll((els) => els.map((e) => (e as unknown as { tabIndex: number }).tabIndex))).toEqual([0, -1, -1, -1]);
+  await bars.nth(0).focus();
+  await expect(tip).toContainText('stayed in book');
+  await page.keyboard.press('ArrowRight');
+  await expect(bars.nth(1)).toBeFocused();
+  await expect(tip).toContainText('you left');
+  await bars.nth(1).blur();
+  await expect(tip).toContainText('Hover, tap or tab to a bar');
+  // A tap (a click without hovering first) shows the bar's game.
+  await bars.nth(2).dispatchEvent('click');
+  await expect(tip).toContainText('the opponent left');
+});
+
+test('390px wide: the populated page and the review popup fit the screen; rows read in full; the popup’s board fills the width with the moves below', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  await presetSignedIn(page, fake);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/#/games');
+  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  const overflow = () =>
+    page.evaluate(() => {
+      const d = (globalThis as unknown as { document: { documentElement: { scrollWidth: number; clientWidth: number } } }).document.documentElement;
+      return d.scrollWidth - d.clientWidth;
+    });
+  expect(await overflow(), 'populated: sideways overflow').toBeLessThanOrEqual(0);
+  // Each row: the opening's name is not cut, and its depth line is one line or two, not a word per line.
+  for (const row of await report(page).getByTestId('games-row').all()) {
+    const name = row.locator('.games-row-opening');
+    expect(await name.evaluate((e) => (e as unknown as { scrollWidth: number; clientWidth: number }).scrollWidth - (e as unknown as { clientWidth: number }).clientWidth)).toBeLessThanOrEqual(0);
+    const depth = await row.locator('.games-row-depth').boundingBox();
+    expect(depth!.height, 'the depth reads in at most two lines').toBeLessThan(40);
+  }
+  await page.getByTestId('games-list').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/games-390-populated.png', fullPage: true });
+
+  await report(page).getByTestId('row-review').first().click();
+  const review = page.getByTestId('game-review');
+  await expect(review.getByTestId('review-game-moves')).toBeVisible();
+  const dialog = (await review.boundingBox())!;
+  expect(dialog.x, 'popup: full width').toBeLessThanOrEqual(1);
+  expect(dialog.width, 'popup: full width').toBeGreaterThanOrEqual(388);
+  const board = (await review.locator('.mini-board').first().boundingBox())!;
+  expect(board.width, 'the board is sized to the screen').toBeGreaterThanOrEqual(320);
+  expect(board.x + board.width).toBeLessThanOrEqual(390);
+  const moves = (await review.getByTestId('review-game-moves').boundingBox())!;
+  expect(moves.y, 'the moves sit below the board').toBeGreaterThanOrEqual(board.y + board.height - 1);
+  expect(moves.width, 'the moves read across the width').toBeGreaterThanOrEqual(300);
+  expect(await review.evaluate((e) => (e as unknown as { scrollWidth: number; clientWidth: number }).scrollWidth - (e as unknown as { clientWidth: number }).clientWidth), 'popup: sideways overflow').toBeLessThanOrEqual(0);
+  expect(await overflow(), 'with the popup: sideways overflow').toBeLessThanOrEqual(0);
+  await page.screenshot({ path: 'test-results/games-390-review.png' });
 });

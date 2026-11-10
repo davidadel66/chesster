@@ -1,7 +1,6 @@
-import type { Side } from '../openings'
+import type { BandId, Side } from '../openings'
 import { moveState } from '../progress/progress'
 import type { GameSummary, LeftFirst, Progress } from '../progress/progress'
-import type { Hotspot, Unpractised } from './report'
 
 /**
  * The Your games report (gamification ticket 08): one set of numbers, series and lists over the games you
@@ -117,9 +116,29 @@ export function topOpening(entries: GameEntry[]): (MixEntry & Kpis) | null {
 
 const byCount = <T extends { count: number }>(a: T, b: T) => b.count - a.count
 
-/** Hotspots over the selection (as `openingReport` builds them, with the opening on each). */
-export function hotspotsOf(entries: GameEntry[]): (Hotspot & { openingId: string })[] {
-  const spots = new Map<string, Hotspot & { openingId: string; plays: Map<string, number> }>()
+/** A position where you left the book, across the games that left there (gamification "Your games section"). */
+export interface Hotspot {
+  key: string
+  openingId: string
+  nodeId: string | null
+  bandId: BandId
+  atPly: number
+  taughtSan: string
+  playedSans: string[] // what you played there instead, most common first
+  count: number
+  gameIds: string[] // the games that left there, in the entries' order (newest first; the popup steps through them)
+}
+
+/** A move your games needed that you haven't practised (still New), with how many games needed it. */
+export interface Unpractised {
+  key: string
+  label: string
+  count: number
+}
+
+/** Hotspots over the selection, per opening and position: by count, then earliest. */
+export function hotspotsOf(entries: GameEntry[]): Hotspot[] {
+  const spots = new Map<string, Hotspot & { plays: Map<string, number> }>()
   for (const { id, game: g } of entries) {
     if (g.leftFirst !== 'you' || g.atKey === null || g.atPly === null || g.taughtSan === null) continue
     const k = `${g.openingId}|${g.atKey}`
