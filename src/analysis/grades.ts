@@ -1,6 +1,6 @@
 import type { Side } from '../openings'
 import type { Evaluation } from '../tree/types'
-import { povScore, winningChances } from './winning'
+import { scoreFor, cpWinningChances } from './winning'
 import type { PovScore } from './winning'
 
 /** The verdict on one move (CONTEXT.md "Grade"); Lichess's "Mistake" is our error. */
@@ -20,14 +20,14 @@ export type Grade = 'best' | 'good' | 'inaccuracy' | 'error' | 'blunder'
  */
 export function gradeMove(before: Evaluation, after: Evaluation, mover: Side, played: string, best: string | null): Grade {
   if (played === best) return 'best'
-  const prev = povScore(before, mover)
-  const next = povScore(after, mover)
+  const prev = scoreFor(before, mover)
+  const next = scoreFor(after, mover)
   return cpAdvice(prev, next) ?? mateAdvice(prev, next) ?? 'good'
 }
 
 function cpAdvice(prev: PovScore, next: PovScore): Grade | null {
   if (!('cp' in prev) || !('cp' in next)) return null
-  const delta = winningChances(prev.cp) - winningChances(next.cp)
+  const delta = cpWinningChances(prev.cp) - cpWinningChances(next.cp)
   if (delta >= 0.3) return 'blunder'
   if (delta >= 0.2) return 'error'
   if (delta >= 0.1) return 'inaccuracy'

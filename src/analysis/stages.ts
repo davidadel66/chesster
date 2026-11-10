@@ -1,3 +1,4 @@
+import type { Side } from '../openings'
 import type { Division } from './divider'
 
 /** The four consecutive parts of a game (CONTEXT.md "Stage"). */
@@ -53,4 +54,9 @@ export function reached(bounds: StageBounds, stage: StageName): boolean {
   if (stage === 'book' || stage === 'afterBook') return true
   const [start, end] = stageRange(bounds, stage)
   return end > start
+}
+
+/** The side that plays the move at `ply` (games from the initial position). */
+export function moverAt(ply: number): Side {
+  return ply % 2 === 0 ? 'white' : 'black'
 }

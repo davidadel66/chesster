@@ -8,9 +8,9 @@ import type { SideAccuracy } from './accuracy'
 import { divide } from './divider'
 import { gradeMove } from './grades'
 import type { Grade } from './grades'
-import { STAGES, stageBounds, stageOf, stageRange } from './stages'
+import { STAGES, moverAt, stageBounds, stageOf, stageRange } from './stages'
 import type { StageBounds, StageName } from './stages'
-import { evalPawns, winPercent } from './winning'
+import { cpWinningChances, evalPawns, scoreFor } from './winning'
 
 /** The derivation's version, stored with each analysis row: a change here recomputes rows from their evals. */
 export const ANALYSIS_VERSION = 1
@@ -43,6 +43,7 @@ export interface TurningPoint {
 export interface AnalysisSummary {
   stages: Record<StageName, StageTotals>
   accuracy: SideAccuracy // both sides', the whole game
+  accuracyAfterBook: number | null // yours over After book + Middlegame + Endgame (null without a move there)
   turningPoint: TurningPoint | null
 }
 
@@ -83,23 +84,28 @@ export function deriveAnalysis(input: AnalysisInput): DerivedAnalysis {
 
   let turningPoint: TurningPoint | null = null
   if (result !== 'win') {
-    let worst = 0
-    grades.forEach((grade, ply) => {
-      if (moverAt(ply) !== side || (grade !== 'error' && grade !== 'blunder')) return
+    let worst = -Infinity
+    for (let ply = 0; ply < n; ply++) {
+      if (moverAt(ply) !== side || (grades[ply] !== 'error' && grades[ply] !== 'blunder')) continue
       const drop = winChanceDrop(evals, ply, side)
-      if (turningPoint === null || drop > worst) {
+      if (drop > worst) {
         worst = drop
         turningPoint = { ply, stage: stageOf(stages, ply) }
       }
-    })
+    }
   }
 
-  return { grades, stages, summary: { stages: totals, accuracy: gameAccuracy(evals), turningPoint } }
-}
-
-/** The side that plays the move at `ply` (games from the initial position). */
-export function moverAt(ply: number): Side {
-  return ply % 2 === 0 ? 'white' : 'black'
+  const afterBook = (ply: number) => ply >= stages.book && moverAt(ply) === side
+  return {
+    grades,
+    stages,
+    summary: {
+      stages: totals,
+      accuracy: gameAccuracy(evals),
+      accuracyAfterBook: gameAccuracy(evals, afterBook)[side],
+      turningPoint,
+    },
+  }
 }
 
 /** What the move at `ply` cost `side`: its eval before minus after, in pawns, each clamped ±6. */
@@ -107,9 +113,16 @@ export function moveCost(evals: Evaluation[], ply: number, side: Side): number {
   return evalPawns(evals[ply], side) - evalPawns(evals[ply + 1], side)
 }
 
-/** The winning chances (−1..1, cp clamped ±1000) the move at `ply` gave away, from `side`. */
+/**
+ * The winning chances (−1..1) the move at `ply` gave away, from `side`: on the raw cp, as the grades
+ * measure it, so two moves graded in the won zone above +1000 still rank; a forced mate counts as ±1.
+ */
 export function winChanceDrop(evals: Evaluation[], ply: number, side: Side): number {
-  return (winPercent(evals[ply], side) - winPercent(evals[ply + 1], side)) / 50
+  const chances = (ev: Evaluation) => {
+    const score = scoreFor(ev, side)
+    return 'mate' in score ? Math.sign(score.mate) : cpWinningChances(score.cp)
+  }
+  return chances(evals[ply]) - chances(evals[ply + 1])
 }
 
 /** The FENs after 0, 1, …, n plies (the Divider's positions). */

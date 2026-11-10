@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { evalPawns, moveAccuracy, winningChances, winPercent } from './winning'
+import { evalPawns, moveAccuracy, cpWinningChances, winPercent } from './winning'
 
 describe('winning chances', () => {
   it('turn centipawns into −1..1 by Lichess’s logistic curve', () => {
-    expect(winningChances(0)).toBe(0)
-    expect(winningChances(100)).toBeCloseTo(0.1820518, 6)
-    expect(winningChances(-100)).toBeCloseTo(-0.1820518, 6)
-    expect(winningChances(300)).toBeCloseTo(0.502251, 6)
-    expect(winningChances(-300)).toBeCloseTo(-0.502251, 6)
+    expect(cpWinningChances(0)).toBe(0)
+    expect(cpWinningChances(100)).toBeCloseTo(0.1820518, 6)
+    expect(cpWinningChances(-100)).toBeCloseTo(-0.1820518, 6)
+    expect(cpWinningChances(300)).toBeCloseTo(0.502251, 6)
+    expect(cpWinningChances(-300)).toBeCloseTo(-0.502251, 6)
   })
 
   it('Win% is from the side asked for, cp clamped at ±1000 and a mate counted as ±1000', () => {

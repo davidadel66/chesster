@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import type { Evaluation } from '../tree/types'
 import { LICHESS_GAMES } from './__fixtures__/lichessGames'
-import { deriveAnalysis, moveCost } from './derive'
+import { deriveAnalysis, moveCost, winChanceDrop } from './derive'
 import type { AnalysisInput } from './derive'
 
 /** https://lichess.org/HqjDTU4A as an analysis input: its moves, Lichess's evals, its better moves. */
@@ -62,6 +62,14 @@ describe('deriveAnalysis of a real game', () => {
     expect(black.summary.turningPoint).toEqual({ ply: 69, stage: 'middlegame' })
     expect(white.summary.turningPoint).toBeNull() // White won
   })
+
+  it('has your accuracy after the book, over After book, Middlegame and Endgame together', () => {
+    const { accuracyAfterBook, stages } = white.summary
+    const parts = [stages.afterBook.accuracy!, stages.middlegame.accuracy!, stages.endgame.accuracy!]
+    expect(accuracyAfterBook).toBeGreaterThan(Math.min(...parts))
+    expect(accuracyAfterBook).toBeLessThan(Math.max(...parts))
+    expect(deriveAnalysis(lichessInput({ bookPlies: 0 })).summary.accuracyAfterBook).toBeCloseTo(white.summary.accuracy.white!, 9)
+  })
 })
 
 describe('deriveAnalysis', () => {
@@ -102,5 +110,14 @@ describe('move cost', () => {
     expect(moveCost(evals, 0, 'white')).toBeCloseTo(1.5, 6)
     expect(moveCost(evals, 1, 'black')).toBeCloseTo(-5, 6) // Black gained: −1 → +6 (clamped)
     expect(moveCost(evals, 2, 'white')).toBe(-12) // −6 → +6
+  })
+})
+
+describe('the winning-chance drop the turning point ranks by', () => {
+  it('is on the raw cp, as the grades measure it, with a forced mate as ±1', () => {
+    expect(winChanceDrop([{ cp: 0 }, { cp: -111 }], 0, 'white')).toBeCloseTo(0.20156, 4)
+    expect(winChanceDrop([{ cp: 1500 }, { cp: 1100 }], 0, 'white')).toBeCloseTo(0.0263, 3) // not 0, as both clamp to +1000
+    expect(winChanceDrop([{ mate: 2 }, { cp: 800 }], 0, 'white')).toBeCloseTo(0.1001, 3)
+    expect(winChanceDrop([{ cp: 0 }, { mate: 3 }], 0, 'black')).toBe(1)
   })
 })

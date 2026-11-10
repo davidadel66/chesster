@@ -11,7 +11,7 @@ import type { Evaluation } from '../tree/types'
  */
 
 /** `Eval.Cp.CEILING`: Win% clamps centipawns here, and a mate counts as this many. */
-export const CP_CEILING = 1000
+const CP_CEILING = 1000
 /** `WinPercent.winningChances`'s multiplier (lila PR 11148). */
 const MULTIPLIER = -0.00368208
 
@@ -22,7 +22,7 @@ export type PovScore = { cp: number } | { mate: number }
  * The score from `side`'s view. A finished game counts as a mate for the winner (Lichess's `MateGiven` /
  * `Score.mated`, which its Win% and mate rules treat as a positive / negative mate) and a draw as 0 cp.
  */
-export function povScore(ev: Evaluation, side: Side): PovScore {
+export function scoreFor(ev: Evaluation, side: Side): PovScore {
   const sign = side === 'white' ? 1 : -1
   if ('cp' in ev) return { cp: sign * ev.cp }
   if ('mate' in ev) return { mate: sign * ev.mate }
@@ -31,7 +31,7 @@ export function povScore(ev: Evaluation, side: Side): PovScore {
 }
 
 /** `WinPercent.winningChances`: −1..1 from centipawns, not clamped (Lichess's grades use it on the raw cp). */
-export function winningChances(cp: number): number {
+export function cpWinningChances(cp: number): number {
   return Math.min(1, Math.max(-1, 2 / (1 + Math.exp(MULTIPLIER * cp)) - 1))
 }
 
@@ -43,7 +43,7 @@ function ceiledCp(score: PovScore): number {
 
 /** Win% (0–100) of `side`: `WinPercent.fromScore`, `50 + 50 · winningChances(ceiled cp)`. */
 export function winPercent(ev: Evaluation, side: Side): number {
-  return 50 + 50 * winningChances(ceiledCp(povScore(ev, side)))
+  return 50 + 50 * cpWinningChances(ceiledCp(scoreFor(ev, side)))
 }
 
 /**
@@ -57,11 +57,11 @@ export function moveAccuracy(before: number, after: number): number {
 }
 
 /** Eval changes and move costs are clamped here, in pawns (spec "Eval change"). */
-export const PAWN_CLAMP = 6
+const PAWN_CLAMP = 6
 
 /** `side`'s eval in pawns, clamped to ±6, a mate (or a finished game won or lost) as ±6. */
 export function evalPawns(ev: Evaluation, side: Side): number {
-  const score = povScore(ev, side)
+  const score = scoreFor(ev, side)
   if ('mate' in score) return score.mate > 0 ? PAWN_CLAMP : -PAWN_CLAMP
   return Math.min(PAWN_CLAMP, Math.max(-PAWN_CLAMP, score.cp / 100)) + 0 // + 0: never −0
 }

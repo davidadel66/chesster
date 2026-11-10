@@ -1,11 +1,18 @@
 import type { Side } from '../openings'
 import type { Evaluation } from '../tree/types'
+import { moverAt } from './stages'
 import { moveAccuracy, winPercent } from './winning'
 
 /** Each side's accuracy (0–100); null for a side with no move counted. */
 export interface SideAccuracy {
   white: number | null
   black: number | null
+}
+
+/** One move's accuracy and its weight (its window's volatility). */
+interface WeightedMove {
+  accuracy: number
+  weight: number
 }
 
 /**
@@ -24,12 +31,12 @@ export function gameAccuracy(evals: Evaluation[], counts: (ply: number) => boole
   const wins = evals.map((ev) => winPercent(ev, 'white'))
   const size = Math.min(8, Math.max(2, Math.floor((evals.length - 1) / 10)))
   const window = Math.min(size, wins.length)
-  const moves: Record<Side, { accuracy: number; weight: number }[]> = { white: [], black: [] }
+  const moves: Record<Side, WeightedMove[]> = { white: [], black: [] }
   for (let ply = 0; ply + 1 < wins.length; ply++) {
     if (!counts(ply)) continue
     const start = Math.max(0, ply - (window - 2))
     const weight = Math.min(12, Math.max(0.5, standardDeviation(wins.slice(start, start + window))))
-    const side: Side = ply % 2 === 0 ? 'white' : 'black'
+    const side = moverAt(ply)
     // lila's `color.fold(p, n), color.fold(n, p)`: Black's drop is White's rise
     const [prev, next] = [wins[ply], wins[ply + 1]]
     const accuracy = side === 'white' ? moveAccuracy(prev, next) : moveAccuracy(next, prev)
@@ -38,7 +45,7 @@ export function gameAccuracy(evals: Evaluation[], counts: (ply: number) => boole
   return { white: sideAccuracy(moves.white), black: sideAccuracy(moves.black) }
 }
 
-function sideAccuracy(moves: { accuracy: number; weight: number }[]): number | null {
+function sideAccuracy(moves: WeightedMove[]): number | null {
   if (moves.length === 0) return null
   const totalWeight = moves.reduce((sum, m) => sum + m.weight, 0)
   const weighted = moves.reduce((sum, m) => sum + m.accuracy * m.weight, 0) / totalWeight

@@ -32,6 +32,9 @@ describe('grades by the drop in winning chances (−1..1)', () => {
 
   it('never grade the engine’s best move down, as Lichess gives no advice without a better line', () => {
     expect(gradeMove({ cp: 0 }, { cp: -300 }, 'white', BEST, BEST)).toBe('best')
+    // https://lichess.org/HqjDTU4A, 28…e4: −1.11 → −0.24 is a 0.157 drop for Black, unjudged by Lichess
+    expect(gradeMove({ cp: -111 }, { cp: -24 }, 'black', PLAYED, BEST)).toBe('inaccuracy')
+    expect(gradeMove({ cp: -111 }, { cp: -24 }, 'black', BEST, BEST)).toBe('best')
   })
 })
 
@@ -74,6 +77,7 @@ describe('grades of a real game', () => {
         const played = move.from + move.to + (move.promotion ?? '')
         const advice = game.advice[i + 1]
         const side = i % 2 === 0 ? 'white' : 'black'
+        // where Lichess gave no better move, the move played was its engine's choice
         const grade = gradeMove(evals[i], evals[i + 1], side, played, advice?.best ?? played)
         expect(grade, `${game.id} ply ${i + 1}`).toBe(advice ? word[advice.judgment] : 'best')
       })
