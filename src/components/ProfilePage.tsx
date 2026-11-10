@@ -38,7 +38,7 @@ export function ProfilePage() {
 
   return (
     <div className="simple-page" data-testid="profile-page">
-      <SiteHeader current="profile" variant="plain" />
+      <SiteHeader current="profile" />
       <main className="simple-page-body profile-body">
         <h1>Profile</h1>
         {session.status === 'off' && (

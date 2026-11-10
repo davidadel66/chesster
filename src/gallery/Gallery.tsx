@@ -97,7 +97,7 @@ function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryS
     <main className="gallery" data-testid="gallery" data-index={index} data-count={count} ref={mainRef}>
       <SiteHeader
         current="openings"
-        variant="gallery"
+        testId="gallery-header"
         end={
           <>
             <StreakChip streak={streak} />

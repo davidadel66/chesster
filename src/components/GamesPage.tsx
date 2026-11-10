@@ -79,7 +79,7 @@ export function GamesPage({ progress }: GamesPageProps) {
 
   return (
     <div className="simple-page" data-testid="games-page">
-      <SiteHeader current="games" variant="plain" />
+      <SiteHeader current="games" />
       <main className="simple-page-body progress-body">
         <h1>Games</h1>
         {session.status !== 'in' && session.status !== 'loading' && (

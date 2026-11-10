@@ -4,7 +4,7 @@ import { SiteHeader } from './SiteHeader'
 export function NotFound() {
   return (
     <div className="simple-page" data-testid="not-found">
-      <SiteHeader current={null} variant="plain" />
+      <SiteHeader current={null} />
       <main className="simple-page-body">
         <h1>Opening not found</h1>
         <p>That opening isn't here yet.</p>

@@ -50,7 +50,7 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
 
   return (
     <div className="simple-page" data-testid="progress-page">
-      <SiteHeader current="progress" variant="plain" />
+      <SiteHeader current="progress" />
       <main className="simple-page-body progress-body">
         <h1>Progress</h1>
         {!persisted && (

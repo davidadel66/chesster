@@ -112,11 +112,17 @@ export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption,
     return () => window.removeEventListener('keydown', listener)
   }, [])
 
-  // Keep the current move visible in the scrollable move list (a DOM side effect, not state).
+  // Keep the current move visible in the scrollable move list (a DOM side effect, not state). Only the list
+  // scrolls: scrollIntoView would also scroll the window sideways on a narrow screen, shifting the header.
   const listRef = useRef<HTMLOListElement>(null)
   useEffect(() => {
-    if (cursor < 0) return
-    listRef.current?.querySelector('[aria-current="step"]')?.scrollIntoView({ block: 'nearest' })
+    const list = listRef.current
+    const step = cursor < 0 ? null : list?.querySelector('[aria-current="step"]')
+    if (!list || !step) return
+    const l = list.getBoundingClientRect()
+    const s = step.getBoundingClientRect()
+    if (s.top < l.top) list.scrollTop += s.top - l.top
+    else if (s.bottom > l.bottom) list.scrollTop += s.bottom - l.bottom
   }, [cursor])
 
   const replay = () => {

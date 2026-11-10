@@ -4086,7 +4086,7 @@ test('progress streak: met on the two days before, today unpractised, the study 
   await page.goto('/#/italian');
   await expect(studyHeader(page).getByTestId('streak-chip'), 'alive until midnight').toHaveText('2-day streak');
   await goHash(page, '#/openings');
-  const galleryHeader = page.locator('.app-header--gallery');
+  const galleryHeader = page.getByTestId('gallery-header');
   await expect(galleryHeader.getByTestId('streak-chip')).toHaveText('2-day streak');
   await expect(galleryHeader.getByTestId('nav-progress')).toHaveText('Progress');
   await galleryHeader.getByTestId('nav-progress').click();

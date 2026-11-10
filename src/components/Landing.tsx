@@ -26,7 +26,6 @@ export function Landing({ progress }: { progress: Progress }) {
     <div className="landing" data-testid="landing">
       <SiteHeader
         current={null}
-        variant="landing"
         testId="landing-nav"
         end={
           <a href={startHref} className="btn-primary" data-testid="nav-start">

@@ -192,3 +192,39 @@ test('390px wide: the header fits the screen on the landing (with "Start learnin
     expect(await overflow(), `${s.name}: sideways overflow`).toBeLessThanOrEqual(0);
   }
 });
+
+/** The boxes of the brand and the three links, rounded to whole pixels, and the header's own box. */
+async function headerGeometry(page: Page) {
+  const box = async (id: string) => {
+    const b = await header(page).getByTestId(id).boundingBox();
+    expect(b, `${id} has a box`).not.toBeNull();
+    return [b!.x, b!.y, b!.width, b!.height];
+  };
+  const h = await header(page).boundingBox();
+  return {
+    header: [h!.x, h!.y, h!.width],
+    marks: { brand: await box('brand-link'), openings: await box('nav-openings'), progress: await box('nav-progress'), games: await box('nav-games') },
+  };
+}
+
+for (const width of [1440, 390]) {
+  test(`${width}px wide: the header sits in the same place on every page, with the brand and the three links at the same x, y, width and height`, async ({ page }) => {
+    // The gallery's three.js stage renders under SwiftShader, which is slow.
+    test.setTimeout(120_000);
+    await installFakeSupabase(page);
+    await page.setViewportSize({ width, height: 900 });
+    const [first, ...rest] = SURFACES;
+    await open(page, first.hash, first.ready);
+    const want = await headerGeometry(page);
+    expect(want.header, `${first.name}: the header spans the screen from the top`).toEqual([0, 0, width]);
+    for (const s of rest) {
+      await open(page, s.hash, s.ready);
+      const got = await headerGeometry(page);
+      expect(got.header, `${s.name}: header`).toEqual(want.header);
+      for (const [name, b] of Object.entries(got.marks)) {
+        const w = want.marks[name as keyof typeof want.marks];
+        b.forEach((v, i) => expect(Math.abs(v - w[i]), `${s.name}: ${name} [x, y, w, h] ${b} vs ${first.name} ${w}`).toBeLessThanOrEqual(1));
+      }
+    }
+  });
+}
