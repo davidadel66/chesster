@@ -5,7 +5,10 @@ import type { AnalysisRow } from '../analysis/queue'
 import { OPENINGS } from '../openings'
 import type { GameSummary } from '../progress/progress'
 import { gamesHash } from '../route'
+import { gameDrill, openPly } from '../analysis/oneGame'
+import { GameDialog } from './GameDialog'
 import { GamesFilterBar } from './GamesFilterBar'
+import { GamesList } from './GamesList'
 import { StageStrip } from './StageStrip'
 
 interface GamesAnalysisProps {
@@ -31,6 +34,9 @@ const PANEL_TITLE: Record<StageFocus, string> = { opening: 'Book & after book', 
 export function GamesAnalysis({ games, rows, count, unavailable, query }: GamesAnalysisProps) {
   const filters = useMemo(() => parseFilters(query), [query])
   const [focus, setFocus] = useState<StageFocus>('opening')
+  // The one game open, at a move: the list opens it at your first graded move in the focused stage; the stage
+  // bodies' Show game (tickets 06, 07) open it at their move through `showGame`.
+  const [open, setOpen] = useState<{ id: string; ply: number | null } | null>(null)
   const all = useMemo(() => analysedGames(games, rows), [games, rows])
   const [now] = useState(() => Date.now()) // the time range runs back from when the page opened
   const selected = useMemo(() => filterGames(all, filters, now), [all, filters, now])
@@ -56,6 +62,8 @@ export function GamesAnalysis({ games, rows, count, unavailable, query }: GamesA
     )
   }
 
+  const showGame = (id: string, ply: number | null) => setOpen({ id, ply })
+  const openGame = open === null ? undefined : all.find((g) => g.id === open.id)
   const stages = stageRows(selected)
   const h = headline(selected, stages)
   const focused = stages.filter((r) => focusOf(r.stage) === focus)
@@ -95,6 +103,8 @@ export function GamesAnalysis({ games, rows, count, unavailable, query }: GamesA
         <h2>{PANEL_TITLE[focus]}</h2>
         {!focused.some((r) => r.enough) && <p className="games-stage-few">Not enough games yet</p>}
       </section>
+      <GamesList key={query} games={selected} now={now} onOpen={(g) => showGame(g.id, openPly(gameDrill(g), focus))} />
+      {open && openGame && <GameDialog key={`${open.id}:${open.ply}`} game={openGame} ply={open.ply} now={now} onClose={() => setOpen(null)} />}
     </div>
   )
 }

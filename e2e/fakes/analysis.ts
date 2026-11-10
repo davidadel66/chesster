@@ -37,6 +37,8 @@ interface FixtureSpec {
   drift: [number, number, number];
   /** A 3-pawn blunder on your first move of this stage. */
   blunder?: StageName;
+  /** A 0.8-pawn inaccuracy on your first move of this stage (another stage than the blunder's). */
+  inaccuracy?: StageName;
 }
 
 /**
@@ -45,7 +47,7 @@ interface FixtureSpec {
  */
 export const FIXTURES: FixtureSpec[] = [
   { id: 'fa', moves: LONG, side: 'white', openingId: 'queens-gambit', site: 'lichess', speed: 'blitz', result: 'win', daysAgo: 3, book: 10, drift: [-0.3, 0.4, 0.2] },
-  { id: 'fb', moves: SHORT, side: 'black', openingId: 'kings-pawn', site: 'chesscom', speed: 'rapid', result: 'loss', daysAgo: 6, book: 6, drift: [-0.2, -0.4, 0.1], blunder: 'middlegame' },
+  { id: 'fb', moves: SHORT, side: 'black', openingId: 'kings-pawn', site: 'chesscom', speed: 'rapid', result: 'loss', daysAgo: 6, book: 6, drift: [-0.2, -0.4, 0.1], blunder: 'middlegame', inaccuracy: 'afterBook' },
   { id: 'fc', moves: LONG.slice(0, 60), side: 'white', openingId: 'queens-gambit', site: 'lichess', speed: 'rapid', result: 'loss', daysAgo: 9, book: 8, drift: [-0.5, 0.2, 0], blunder: 'afterBook' },
   { id: 'fd', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', site: 'lichess', speed: 'blitz', result: 'draw', daysAgo: 14, book: 8, drift: [-0.6, 0.3, 0] },
   { id: 'fe', moves: LONG, side: 'black', openingId: 'queens-pawn', site: 'chesscom', speed: 'blitz', result: 'loss', daysAgo: 20, book: 10, drift: [-0.1, 0.2, -0.3], blunder: 'endgame' },
@@ -81,7 +83,7 @@ function summaryOf(spec: FixtureSpec, now: number): GameSummary {
   };
 }
 
-/** The scripted evals (White's view): 0.2 pawns for you through the book, then each stage's drift, and the blunder's 3-pawn step. */
+/** The scripted evals (White's view): 0.2 pawns for you through the book, then each stage's drift, the blunder's 3-pawn step and the inaccuracy's 0.8. */
 function scripted(spec: FixtureSpec, summary: GameSummary): { evals: Evaluation[]; best: (string | null)[] } {
   // The stage split needs the Divider: derive it once with flat evals, then script the evals along it.
   const flat = analysisRow(spec.id, summary, spec.moves.map(() => ({ cp: 0 })).concat({ cp: 0 }), [...spec.moves, null], 0).stages;
@@ -90,12 +92,16 @@ function scripted(spec: FixtureSpec, summary: GameSummary): { evals: Evaluation[
   const later: StageName[] = ['afterBook', 'middlegame', 'endgame'];
   const evals: Evaluation[] = [];
   const best: (string | null)[] = [...spec.moves, null]; // every move the engine's, but the blunder
-  let blunderPly = -1;
-  if (spec.blunder) {
-    const [start] = stageRange(flat, spec.blunder);
-    blunderPly = spec.side === 'white' ? start + (start % 2) : start + ((start + 1) % 2); // your first move there
-    best[blunderPly] = new Chess(fens[blunderPly]).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? '')).find((uci) => uci !== spec.moves[blunderPly])!;
-  }
+  // Your first move in a stage, made a mistake: the engine's best is another legal move there.
+  const mistakeAt = (stage: StageName | undefined): number => {
+    if (!stage) return -1;
+    const [start] = stageRange(flat, stage);
+    const ply = spec.side === 'white' ? start + (start % 2) : start + ((start + 1) % 2);
+    best[ply] = new Chess(fens[ply]).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? '')).find((uci) => uci !== spec.moves[ply])!;
+    return ply;
+  };
+  const blunderPly = mistakeAt(spec.blunder);
+  const inaccuracyPly = mistakeAt(spec.inaccuracy);
   for (let pos = 0; pos <= spec.moves.length; pos++) {
     let pawns = 0.2;
     later.forEach((stage, i) => {
@@ -103,6 +109,7 @@ function scripted(spec: FixtureSpec, summary: GameSummary): { evals: Evaluation[
       if (end > start && pos > start) pawns += (spec.drift[i] * (Math.min(pos, end) - start)) / (end - start);
     });
     if (blunderPly >= 0 && pos > blunderPly) pawns -= 3;
+    if (inaccuracyPly >= 0 && pos > inaccuracyPly) pawns -= 0.8;
     evals.push(finishedEval(fens[pos]) ?? { cp: Math.round(yours * pawns * 100) });
   }
   return { evals, best };

@@ -213,6 +213,8 @@ export const focusOf = (stage: StageName): StageFocus => (stage === 'book' || st
 // ---- Formatting ----
 
 export const STAGE_LABEL: Record<StageName, string> = { book: 'Book', afterBook: 'After book', middlegame: 'Middlegame', endgame: 'Endgame' }
+export const SPEED_LABEL: Record<GameSpeed, string> = { blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical' }
+export const RESULT_LABEL: Record<GameSummary['result'], string> = { win: 'Won', draw: 'Drew', loss: 'Lost' }
 
 /** "{Opening} as {Side}" for an opening id. */
 export function openingLabel(id: string): string {

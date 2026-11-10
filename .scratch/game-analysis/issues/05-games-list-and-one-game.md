@@ -1,6 +1,6 @@
 # 05: The games list and one game: stage bars, winning chances, error dots
 
-Status: ready-for-agent
+Status: ready-for-human (built on `ga/05-games-list`; left for a human: merge, and a look at the list and one game on real analysed data)
 
 Blocked by: 04
 
@@ -14,11 +14,22 @@ Under the focused stage, the Games list: date · site · speed, opening as side,
 
 ## Acceptance criteria
 
-- [ ] `gameRow` and `gameDrill` pure with tests (stage bar shares, turning point label, dot list, the ply to open at).
-- [ ] E2E over seeded rows: the list's columns and stage bars; Show all; opening a game lands on the right ply; clicking a dot changes the boards and the text; ←/→ step; the site link; Escape and Close close it.
-- [ ] 390px: games as cards, the dialog full screen, no horizontal scroll.
-- [ ] Minimal text; tokens for grade colours; full check green.
+- [x] `gameRow` and `gameDrill` pure with tests (stage bar shares, turning point label, dot list, the ply to open at).
+- [x] E2E over seeded rows: the list's columns and stage bars; Show all; opening a game lands on the right ply; clicking a dot changes the boards and the text; ←/→ step; the site link; Escape and Close close it.
+- [x] 390px: games as cards, the dialog full screen, no horizontal scroll.
+- [x] Minimal text; tokens for grade colours; full check green.
 
 ## Files likely touched
 
 `src/analysis/aggregate.ts`, new games list and game dialog components (board pairs on react-chessboard, sized by a wrapper div), `src/App.css`, `e2e/games.spec.ts`, `e2e/fakes/analysis.ts`.
+
+## Comments
+
+### As built (2026-11-10, agent)
+
+- `src/analysis/oneGame.ts` (+ test, pure; beside `aggregate.ts` rather than inside it, which is already long): `gameRow` (the stage bar's shares, the turning point "8…f6 · Middlegame", your game accuracy), `gameDrill` (your Win% at every position, the stage bands, the book exit, every move with SAN, best SAN and FEN, the dots on your inaccuracies / errors / blunders, the stage accuracies), `openPly` (your first graded move in the focused stage, else your first), `stepDot`, `moveSentence`, `gameUrl`, `gameDate`, `SITE_LABEL`.
+- `GamesList` (under the focused stage: eight rows, then "Show all {n} games"; reset when the filters change), `GameDialog` (a native modal: header, stage accuracies, `WinChart`, the picked move's grade, sentence, ← / → buttons and keys, the played / best boards on react-chessboard through `Board`), `WinChart` (hand-written SVG: stage bands, 0/50/100 grid, the line and its area, the book exit, grade dots sized by grade, a crosshair with the move under the pointer).
+- **Show game (tickets 06, 07):** `GamesAnalysis` holds `open: { id, ply }`; its `showGame(id, ply)` opens any analysed game (filtered or not) at a ply; pass it down to the stage bodies. A ply that isn't a dot still shows its move; ←/→ go on from it to the graded moves around it.
+- Grade colours: `--grade-inaccuracy` / `--grade-error` / `--grade-blunder` on `:root` (validated with the dataviz checker; the yellow is under 3:1 on white, so dots also grow with the grade and the grade is always named). `data-stage` / `data-grade` set `--seg` / `--grade` anywhere.
+- The list's accuracy column is your whole-game accuracy (Lichess's number); the turning point is the summary's. On a phone (≤ 760px) each row is a card and the dialog fills the screen with the boards stacked (played above best).
+- `e2e/fakes/analysis.ts`: fixture `fb` gains an inaccuracy after the book (`inaccuracy: StageName`), so one game has two dots to step between.

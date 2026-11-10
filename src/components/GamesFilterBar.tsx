@@ -1,11 +1,9 @@
 import type { ReactNode } from 'react'
-import { RANGES, openingLabel, openingOnSide } from '../analysis/aggregate'
+import { RANGES, SPEED_LABEL, openingLabel, openingOnSide } from '../analysis/aggregate'
 import type { GamesFilters, RangeId } from '../analysis/aggregate'
 import { GAME_SPEEDS } from '../progress/progress'
-import type { GameSpeed } from '../progress/progress'
 
 const RANGE_LABEL: Record<RangeId, string> = { '30d': '30 days', '3m': '3 months', '1y': '1 year' }
-const SPEED_LABEL: Record<GameSpeed, string> = { blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical' }
 
 interface GamesFilterBarProps {
   filters: GamesFilters

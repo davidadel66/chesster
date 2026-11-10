@@ -1,0 +1,167 @@
+import { Chess } from 'chess.js'
+import type { Side } from '../openings'
+import type { GameOutcome, GameSource, GameSpeed, GameSummary } from '../progress/progress'
+import { moveLabel, playUci } from '../tree/format'
+import { STAGE_LABEL, focusOf } from './aggregate'
+import type { AnalysedGame, StageFocus } from './aggregate'
+import type { Grade } from './grades'
+import { STAGES, moverAt, stageOf, stageRange } from './stages'
+import type { StageName } from './stages'
+import { winPercent } from './winning'
+
+/**
+ * The games list and one game (game-analysis spec "Games and one game"): a row per game with its stage bar and
+ * turning point, and one game's drill: your winning chances through it, its stage bands, the book exit and your
+ * graded moves. Pure.
+ */
+
+// ---- The games list ----
+
+export interface GameRow {
+  id: string
+  playedAt: number
+  site: GameSource
+  speed: GameSpeed | null
+  openingId: string
+  side: Side
+  result: GameOutcome
+  accuracy: number | null // yours, the whole game
+  stages: { stage: StageName; share: number }[] // the stage bar: the non-empty stages, by their share of the plies
+  turningPoint: string | null // "17…Rc6 · Middlegame"; none in a game you won or without an error
+}
+
+export function gameRow({ id, game, row }: AnalysedGame): GameRow {
+  const tp = row.summary.turningPoint
+  let turningPoint: string | null = null
+  if (tp !== null && game.moves) {
+    const chess = new Chess()
+    for (const uci of game.moves.slice(0, tp.ply)) playUci(chess, uci)
+    turningPoint = `${moveLabel(tp.ply, playUci(chess, game.moves[tp.ply]).san)} · ${STAGE_LABEL[tp.stage]}`
+  }
+  return {
+    id,
+    playedAt: game.playedAt,
+    site: game.source,
+    speed: game.speed ?? null,
+    openingId: game.openingId,
+    side: game.side,
+    result: game.result,
+    accuracy: row.summary.accuracy[game.side],
+    stages: bands(row.stages).map((b) => ({ stage: b.stage, share: (b.end - b.start) / row.stages.plies })),
+    turningPoint,
+  }
+}
+
+// ---- One game ----
+
+/** One move of the game, as the drill shows it. */
+export interface DrillMove {
+  ply: number
+  moveNumber: number
+  label: string // "28.Nd2", "17…Rc6"
+  stage: StageName
+  grade: Grade
+  uci: string
+  san: string
+  bestUci: string | null
+  bestSan: string | null // the engine's best move there (null at a finished position or when it is unreadable)
+  fenBefore: string
+  before: number // your winning chances (0–100) before the move
+  after: number // and after it
+}
+
+export interface GameDrill {
+  points: number[] // your winning chances (0–100) at each of the n + 1 positions
+  bands: { stage: StageName; start: number; end: number }[] // the non-empty stages, in plies
+  bookExit: number | null // the position where the book ended; null when the game never left it
+  moves: DrillMove[] // every move, both sides'
+  dots: DrillMove[] // your inaccuracies, errors and blunders, in order
+  stageAccuracy: Record<StageName, number | null> // yours; null without a move of yours there
+}
+
+const MARKED: readonly Grade[] = ['inaccuracy', 'error', 'blunder']
+
+export function gameDrill({ game, row }: AnalysedGame): GameDrill {
+  const side = game.side
+  const ucis = game.moves ?? []
+  const points = row.evals.map((ev) => winPercent(ev, side))
+  const chess = new Chess()
+  const moves: DrillMove[] = ucis.map((uci, ply) => {
+    const fenBefore = chess.fen()
+    const best = row.best[ply]
+    let bestSan: string | null = null
+    if (best) {
+      try {
+        bestSan = playUci(new Chess(fenBefore), best).san
+      } catch {
+        bestSan = null
+      }
+    }
+    const san = playUci(chess, uci).san
+    return {
+      ply,
+      moveNumber: Math.floor(ply / 2) + 1,
+      label: moveLabel(ply, san),
+      stage: stageOf(row.stages, ply),
+      grade: row.grades[ply],
+      uci,
+      san,
+      bestUci: bestSan === null ? null : best,
+      bestSan,
+      fenBefore,
+      before: points[ply],
+      after: points[ply + 1],
+    }
+  })
+  const stageAccuracy = {} as Record<StageName, number | null>
+  for (const s of STAGES) stageAccuracy[s] = row.summary.stages[s].moves > 0 ? row.summary.stages[s].accuracy : null
+  return {
+    points,
+    bands: bands(row.stages),
+    bookExit: row.stages.book < row.stages.plies ? row.stages.book : null,
+    moves,
+    dots: moves.filter((m) => moverAt(m.ply) === side && MARKED.includes(m.grade)),
+    stageAccuracy,
+  }
+}
+
+/** "{Stage}, move {n}. You played {SAN} · best was {SAN} · winning chances {a}% → {b}%" (no best when it was yours). */
+export function moveSentence(m: DrillMove): string {
+  const best = m.bestSan !== null && m.bestSan !== m.san ? ` · best was ${m.bestSan}` : ''
+  return `${STAGE_LABEL[m.stage]}, move ${m.moveNumber}. You played ${m.san}${best} · winning chances ${Math.round(m.before)}% → ${Math.round(m.after)}%`
+}
+
+/** Where a game opens from the list: your first graded move in the focused stage, else your first at all. */
+export function openPly(drill: Pick<GameDrill, 'dots'>, focus: StageFocus): number | null {
+  return (drill.dots.find((m) => focusOf(m.stage) === focus) ?? drill.dots[0])?.ply ?? null
+}
+
+/** The next (1) or previous (−1) graded move from `ply` (from nothing: the first); null past the ends. */
+export function stepDot(dots: DrillMove[], ply: number | null, dir: 1 | -1): number | null {
+  if (ply === null) return dots[0]?.ply ?? null
+  const next = dir === 1 ? dots.find((m) => m.ply > ply) : dots.findLast((m) => m.ply < ply)
+  return next?.ply ?? null
+}
+
+export const SITE_LABEL: Record<GameSource, string> = { lichess: 'Lichess', chesscom: 'Chess.com', bot: 'Bot' }
+
+/** "8 Nov" (local), with the year when it isn't `now`'s. */
+export function gameDate(ms: number, now: number): string {
+  const d = new Date(ms)
+  const year = d.getFullYear() === new Date(now).getFullYear() ? undefined : 'numeric'
+  return d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year })
+}
+
+/** The game on its site: Lichess by its id, Chess.com by the number in ours; bot games have no page. */
+export function gameUrl(id: string, game: Pick<GameSummary, 'source'>): string | null {
+  if (game.source === 'lichess') return `https://lichess.org/${id}`
+  if (game.source === 'chesscom') return `https://www.chess.com/game/live/${id.replace(/^chesscom-/, '')}`
+  return null
+}
+
+function bands(bounds: AnalysedGame['row']['stages']): { stage: StageName; start: number; end: number }[] {
+  return STAGES.map((stage) => {
+    const [start, end] = stageRange(bounds, stage)
+    return { stage, start, end }
+  }).filter((b) => b.end > b.start)
+}

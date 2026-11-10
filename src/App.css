@@ -43,6 +43,11 @@
   --stage-after-book: #1baf7a;
   --stage-middlegame: #6250d6;
   --stage-endgame: #eda100;
+  /* Your graded moves (inaccuracy, error, blunder: ordered, validated with the dataviz palette checker; the
+     inaccuracy yellow falls under 3:1 on white, so dots also grow with the grade and every grade is named). */
+  --grade-inaccuracy: #e0aa00;
+  --grade-error: #e4560e;
+  --grade-blunder: #a3162a;
 
   /* Shadows */
   --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06), 0 1px 1px rgba(28, 25, 23, 0.04);
@@ -2116,20 +2121,34 @@ button:disabled {
   background: var(--hover);
 }
 
-.stage-seg[data-stage='book'] {
+/* A stage's colour, wherever a stage is drawn (the strip, the games' bars, the game's bands): `--seg`. */
+[data-stage='book'] {
   --seg: var(--stage-book);
 }
 
-.stage-seg[data-stage='afterBook'] {
+[data-stage='afterBook'] {
   --seg: var(--stage-after-book);
 }
 
-.stage-seg[data-stage='middlegame'] {
+[data-stage='middlegame'] {
   --seg: var(--stage-middlegame);
 }
 
-.stage-seg[data-stage='endgame'] {
+[data-stage='endgame'] {
   --seg: var(--stage-endgame);
+}
+
+/* A grade's colour (the game's dots, its legend and badge): `--grade`. */
+[data-grade='inaccuracy'] {
+  --grade: var(--grade-inaccuracy);
+}
+
+[data-grade='error'] {
+  --grade: var(--grade-error);
+}
+
+[data-grade='blunder'] {
+  --grade: var(--grade-blunder);
 }
 
 .stage-seg-bar {
@@ -2184,6 +2203,375 @@ button:disabled {
   }
 }
 
+/* The games list (game-analysis 05): a row per game, its stages as a bar; on a phone, cards. */
+.games-list-section h2 {
+  margin: 8px 0 14px;
+  font-family: var(--font-serif);
+  font-size: 34px;
+  font-weight: 400;
+  font-synthesis-weight: none;
+}
+
+.games-list {
+  --game-cols: 180px minmax(160px, 1.4fr) 56px minmax(140px, 1.6fr) 72px minmax(120px, 1fr);
+  padding: 8px 18px 18px;
+}
+
+.games-list-head,
+.game-row {
+  display: grid;
+  grid-template-columns: var(--game-cols);
+  align-items: center;
+  gap: 16px;
+}
+
+.games-list-head {
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.games-list-rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.games-list-rows li {
+  border-bottom: 1px solid var(--border);
+}
+
+.game-row {
+  width: 100%;
+  padding: 10px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.game-row:hover {
+  background: var(--surface-2);
+}
+
+.game-row-date,
+.game-row-muted,
+.game-row-turn {
+  color: var(--muted);
+}
+
+.game-row-result {
+  font-weight: 600;
+}
+
+.game-row-result[data-result='win'] {
+  color: var(--success);
+}
+
+.game-row-result[data-result='loss'] {
+  color: var(--danger);
+}
+
+.game-row-accuracy {
+  font-variant-numeric: tabular-nums;
+}
+
+.game-stage-bar {
+  display: flex;
+  gap: 2px;
+  height: 8px;
+}
+
+.game-stage-bar span {
+  flex: 0 1 0;
+  min-width: 2px;
+  border-radius: 4px;
+  background: var(--seg);
+}
+
+.games-list-more {
+  margin-top: 14px;
+}
+
+/* One game (game-analysis 05): a modal dialog; full screen on a phone. */
+.game-dialog {
+  box-sizing: border-box;
+  width: min(1100px, 94vw);
+  max-height: 92vh;
+  padding: 24px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-card);
+}
+
+.game-dialog::backdrop {
+  background: var(--backdrop);
+}
+
+.game-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.game-dialog-meta {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.game-dialog-head h2 {
+  margin: 4px 0 0;
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 400;
+  font-synthesis-weight: none;
+  line-height: 1.15;
+}
+
+.game-dialog-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 8px;
+}
+
+.game-dialog-acc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 16px 0 12px;
+}
+
+.game-dialog-acc dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.game-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--seg);
+}
+
+.game-dialog-acc dd {
+  margin: 2px 0 0;
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.win-chart {
+  position: relative;
+  min-width: 0;
+}
+
+.win-chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.win-band-fill {
+  fill: var(--seg);
+  opacity: 0.08;
+}
+
+.win-band-bar {
+  fill: var(--seg);
+}
+
+.win-axis {
+  fill: var(--muted);
+  font-size: 11px;
+}
+
+.win-grid {
+  stroke: var(--border);
+}
+
+.win-mid {
+  stroke: var(--border-strong);
+}
+
+.win-area {
+  fill: var(--accent);
+  opacity: 0.1;
+}
+
+.win-line {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2;
+  stroke-linejoin: round;
+}
+
+.win-exit {
+  stroke: var(--text);
+}
+
+.win-cross {
+  stroke: var(--edge);
+  stroke-dasharray: 3 3;
+  pointer-events: none;
+}
+
+.win-dot {
+  cursor: pointer;
+  outline: none;
+}
+
+.win-dot-hit {
+  fill: transparent;
+}
+
+.win-dot-mark {
+  fill: var(--grade);
+  stroke: var(--surface);
+  stroke-width: 2;
+}
+
+.win-dot-mark[data-on] {
+  stroke: var(--text);
+}
+
+.win-dot:focus-visible .win-dot-mark {
+  stroke: var(--accent-strong);
+}
+
+.win-tip {
+  position: absolute;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.win-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.win-legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.win-key-line {
+  width: 14px;
+  height: 2px;
+  background: var(--accent);
+}
+
+.win-key-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--grade);
+}
+
+.game-move {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px 24px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.game-move-text {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.game-move-nav {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.game-grade {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-right: auto;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.game-grade::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--grade, var(--success));
+}
+
+.game-step {
+  min-width: 36px;
+  padding: 4px 10px;
+}
+
+.simple-page-body .game-move-line {
+  margin: 10px 0 0;
+  color: var(--text);
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.game-boards {
+  display: flex;
+  gap: 16px;
+}
+
+.game-board {
+  width: 200px;
+  margin: 0;
+}
+
+.game-board figcaption {
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.game-board-caption {
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.game-board .board-wrapper {
+  width: 100%;
+  box-shadow: none;
+}
+
 /* Phones: one column; the filters as rows (the opening full width); the strip a 2×2 grid of equal tiles. */
 @media (max-width: 760px) {
   .games-filterbar .games-select {
@@ -2220,8 +2608,94 @@ button:disabled {
     min-width: 0;
   }
 
-  .games-stage-panel h2 {
+  .games-stage-panel h2,
+  .games-list-section h2 {
     font-size: 28px;
+  }
+
+  /* The games list: a card per game (date · site, opening, result, accuracy, stage bar, turning point). */
+  .games-list {
+    padding: 4px 12px 14px;
+  }
+
+  .games-list-head {
+    display: none;
+  }
+
+  .game-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'date date'
+      'opening result'
+      'accuracy accuracy'
+      'stages stages'
+      'turn turn';
+    gap: 4px 12px;
+    padding: 12px 4px;
+  }
+
+  .game-row-date {
+    grid-area: date;
+    font-size: 12px;
+  }
+
+  .game-row-opening {
+    grid-area: opening;
+  }
+
+  .game-row-result {
+    grid-area: result;
+  }
+
+  .game-row-accuracy {
+    grid-area: accuracy;
+  }
+
+  .game-stage-bar {
+    grid-area: stages;
+  }
+
+  .game-row-turn {
+    grid-area: turn;
+    font-size: 12px;
+  }
+
+  /* One game: the whole screen; the boards stacked, played above best. */
+  .game-dialog {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100dvh;
+    max-height: 100dvh;
+    margin: 0;
+    padding: 16px;
+    border: 0;
+    border-radius: 0;
+  }
+
+  .game-dialog-head {
+    flex-direction: column-reverse;
+    gap: 10px;
+  }
+
+  .game-dialog-head h2 {
+    font-size: 22px;
+  }
+
+  .game-dialog-acc {
+    gap: 8px 18px;
+  }
+
+  .game-dialog-acc dd {
+    font-size: 18px;
+  }
+
+  .game-boards {
+    flex-direction: column;
+    width: 100%;
+  }
+
+  .game-board {
+    width: min(100%, 300px);
   }
 }
 

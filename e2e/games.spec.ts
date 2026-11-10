@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { Chess } from 'chess.js';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { ANALYSIS_VERSION } from '../src/analysis/derive';
@@ -9,8 +10,10 @@ import { sanToUci } from '../src/games/lichess';
 import type { GameSummary } from '../src/progress/progress';
 import { lineMoves, sanLine } from '../src/tree/format';
 import type { BandTree, OpeningTree } from '../src/tree/types';
-import { DEFAULT_FILTERS, analysedGames, filterGames, formatPercent, headline, stageMeta, stageRows, stageValue } from '../src/analysis/aggregate';
-import type { GamesFilters, StageRow } from '../src/analysis/aggregate';
+import { DEFAULT_FILTERS, RESULT_LABEL, SPEED_LABEL, analysedGames, filterGames, formatPercent, headline, stageMeta, stageRows, stageValue } from '../src/analysis/aggregate';
+import type { AnalysedGame, GamesFilters, StageRow } from '../src/analysis/aggregate';
+import { SITE_LABEL, gameDate, gameDrill, gameRow, moveSentence, openPly } from '../src/analysis/oneGame';
+import { openingById } from '../src/openings';
 import { DEFAULT_USER, installFakeSupabase, presetSignedIn, syncedAgo } from './fakes/account';
 import { FIXTURES, analysedFixtures } from './fakes/analysis';
 import type { FakeConnection } from './fakes/account';
@@ -696,4 +699,133 @@ test('390px wide: one column, the strip a 2×2 grid of tabs, no sideways scroll'
   const select = (await page.getByTestId('filter-opening').boundingBox())!;
   const bar = (await page.getByTestId('games-filters').boundingBox())!;
   expect(select.width, 'the opening select full width').toBeGreaterThanOrEqual(bar.width - 1);
+});
+
+// ---- The games list and one game (game-analysis 05) ----
+
+/** The selection's games as the page lists them, newest first, with their rows and drills from the pure modules. */
+function listed(fixtures: ReturnType<typeof analysedFixtures>, f: Partial<GamesFilters> = {}) {
+  return filterGames(analysedGames(fixtures.summaries, fixtures.rows), { ...DEFAULT_FILTERS, ...f }, Date.now());
+}
+
+test('the games list: eight rows of the selection, newest first, each with its date, site, speed, opening, result, accuracy, stage bar and turning point; Show all brings the rest', async ({ page }) => {
+  const { fixtures } = await seededPage(page);
+  const games = listed(fixtures);
+  expect(games.length, 'ten games in 3 months').toBe(10);
+  const list = page.getByTestId('games-list');
+  await expect(list.getByRole('heading')).toHaveText('Games');
+  const rows = list.getByTestId('game-row');
+  await expect(rows).toHaveCount(8);
+  for (const [i, g] of games.slice(0, 8).entries()) {
+    const r = gameRow(g);
+    const row = rows.nth(i);
+    await expect(row).toHaveAttribute('data-id', g.id);
+    await expect(row.getByTestId('game-row-date')).toHaveText(`${gameDate(r.playedAt, Date.now())} · ${SITE_LABEL[r.site]} · ${SPEED_LABEL[r.speed!]}`);
+    await expect(row.getByTestId('game-row-opening')).toHaveText(`${openingById(r.openingId)!.name} as ${r.side === 'white' ? 'White' : 'Black'}`);
+    await expect(row.getByTestId('game-row-result')).toHaveText(RESULT_LABEL[r.result]);
+    await expect(row.getByTestId('game-row-accuracy')).toHaveText(formatPercent(r.accuracy));
+    await expect(row.getByTestId('game-row-turn')).toHaveText(r.turningPoint ?? '–');
+    const segs = row.getByTestId('game-row-stages').locator('span');
+    expect(await segs.evaluateAll((els) => els.map((e) => (e as unknown as { dataset: { stage: string } }).dataset.stage))).toEqual(r.stages.map((s) => s.stage));
+    const grows = await segs.evaluateAll((els) => els.map((e) => Number((e as unknown as { style: { flexGrow: string } }).style.flexGrow)));
+    grows.forEach((v, k) => expect(v).toBeCloseTo(r.stages[k].share, 5));
+  }
+  expect(games.filter((g) => gameRow(g).turningPoint !== null).length, 'some games have a turning point').toBeGreaterThan(1);
+
+  await page.getByTestId('games-show-all').click();
+  await expect(rows).toHaveCount(10);
+  await expect(page.getByTestId('games-show-all')).toHaveCount(0);
+  // A filter narrows the list with the rest of the page.
+  await page.getByTestId('filter-side-black').click();
+  await expect(rows).toHaveCount(listed(fixtures, { side: 'black' }).length);
+});
+
+/** The dialog's picked move: its dot's ply, the sentence and the boards' positions. */
+async function expectPicked(page: Page, g: AnalysedGame, ply: number) {
+  const drill = gameDrill(g);
+  const move = drill.moves[ply];
+  const dialog = page.getByTestId('game-dialog');
+  await expect(dialog.locator('[data-testid="win-dot"][aria-pressed="true"]')).toHaveAttribute('data-ply', String(ply));
+  await expect(dialog.getByTestId('game-move-grade')).toHaveText(move.grade[0].toUpperCase() + move.grade.slice(1));
+  await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(move));
+  await expect(dialog.getByTestId('game-board-played')).toHaveAttribute('data-fen', fenAfter(move.fenBefore, move.uci));
+  await expect(dialog.getByTestId('game-board-best')).toHaveAttribute('data-fen', fenAfter(move.fenBefore, move.bestUci!));
+}
+const fenAfter = (fen: string, uci: string) => {
+  const chess = new Chess(fen);
+  chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  return chess.fen();
+};
+
+test('one game: a row opens it at your first graded move in the focused stage; a dot shows its move and boards; ←/→ step; the site link; Escape and Close close it', async ({ page }) => {
+  const { fixtures } = await seededPage(page);
+  const games = listed(fixtures);
+  const fb = games.find((g) => g.id === 'fb')!;
+  const drill = gameDrill(fb);
+  expect(drill.dots.map((m) => m.grade), 'an inaccuracy after the book, then a blunder in the middlegame').toEqual(['inaccuracy', 'blunder']);
+  const [inacc, blunder] = drill.dots.map((m) => m.ply);
+  expect(openPly(drill, 'opening')).toBe(inacc);
+  expect(openPly(drill, 'middlegame')).toBe(blunder);
+
+  // Book & after book focused: it opens at the inaccuracy after the book.
+  await page.locator('[data-testid="game-row"][data-id="fb"]').click();
+  const dialog = page.getByTestId('game-dialog');
+  await expect(dialog).toBeVisible();
+  const r = gameRow(fb);
+  await expect(dialog.getByTestId('game-dialog-meta')).toHaveText(`${gameDate(r.playedAt, Date.now())} · Chess.com · Rapid · You 1520 v 1500`);
+  await expect(dialog.getByTestId('game-dialog-heading')).toHaveText("King's Pawn Game as Black · Lost");
+  await expect(dialog.getByTestId('win-band')).toHaveCount(drill.bands.length);
+  await expect(dialog.getByTestId('win-book-exit')).toContainText(`left book · move ${Math.floor(drill.bookExit! / 2) + 1}`);
+  await expect(dialog.getByTestId('win-dot')).toHaveCount(2);
+  await expectPicked(page, fb, inacc);
+  await expect(dialog.getByTestId('game-dialog-site')).toHaveAttribute('href', 'https://www.chess.com/game/live/fb');
+
+  // A click on the other dot shows it; ← and → step between them.
+  await dialog.locator(`[data-testid="win-dot"][data-ply="${blunder}"]`).click();
+  await expectPicked(page, fb, blunder);
+  await page.keyboard.press('ArrowLeft');
+  await expectPicked(page, fb, inacc);
+  await page.keyboard.press('ArrowRight');
+  await expectPicked(page, fb, blunder);
+  await expect(dialog.getByTestId('game-next')).toBeDisabled();
+  await dialog.getByTestId('game-prev').click();
+  await expectPicked(page, fb, inacc);
+
+  // Escape closes it; Close does too.
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.getByTestId('stage-middlegame').click();
+  await page.locator('[data-testid="game-row"][data-id="fb"]').click();
+  await expectPicked(page, fb, blunder); // the middlegame focused: it opens at the blunder
+  await dialog.getByTestId('game-dialog-close').click();
+  await expect(dialog).toHaveCount(0);
+
+  // A Lichess game links to Lichess.
+  await page.locator('[data-testid="game-row"][data-id="fa"]').click();
+  await expect(dialog.getByTestId('game-dialog-site')).toHaveAttribute('href', 'https://lichess.org/fa');
+  await expect(dialog.getByTestId('game-move'), 'no graded move: nothing picked').toHaveCount(0);
+});
+
+test('390px wide: the games as cards, the game full screen, no sideways scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seededPage(page);
+  const rows = page.getByTestId('game-row');
+  await expect(rows).toHaveCount(8);
+  await expect(page.locator('.games-list-head')).toBeHidden();
+  const row = (await rows.first().boundingBox())!;
+  expect(row.height, 'a card, its parts on several lines').toBeGreaterThan(80);
+  expect(await pageOverflow(page), 'sideways overflow').toBeLessThanOrEqual(0);
+  await page.getByTestId('games-list').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: 'test-results/games-390-list.png', fullPage: true });
+
+  await page.locator('[data-testid="game-row"][data-id="fb"]').click();
+  const dialog = page.getByTestId('game-dialog');
+  await expect(dialog.getByTestId('game-board-best')).toBeVisible();
+  const box = (await dialog.boundingBox())!;
+  expect(box).toMatchObject({ x: 0, y: 0, width: 390, height: 844 });
+  expect(await overflowOf(dialog), 'the dialog scrolls sideways').toBeLessThanOrEqual(0);
+  const played = (await dialog.getByTestId('game-board-played').boundingBox())!;
+  const best = (await dialog.getByTestId('game-board-best').boundingBox())!;
+  expect(best.y, 'played above best').toBeGreaterThan(played.y + played.height - 1);
+  await page.screenshot({ path: 'test-results/games-390-game.png' });
 });
