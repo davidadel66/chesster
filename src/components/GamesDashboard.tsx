@@ -126,7 +126,8 @@ export function GamesDashboard({ progress, onReview }: GamesDashboardProps) {
         <section className="games-card games-chart" aria-labelledby="depth-chart-title">
           <h3 id="depth-chart-title">Where the book ended</h3>
           <p className="games-chart-caption">One bar per game, oldest first: how many moves stayed in book, and who left it.</p>
-          <DepthChart points={series} />
+          {/* A new selection is a new chart: the tooltip and the tab stop start over. */}
+          <DepthChart key={[...sel.openings, '|', ...sel.sides].join(',')} points={series} />
           <ul className="games-legend" aria-label="Legend">
             <li>
               <span className="games-swatch" data-left="you" /> You left
@@ -262,7 +263,7 @@ const tipText = (p: DepthPoint) => `${dateOf(p.playedAt)} · ${nameOf(p.openingI
  */
 function DepthChart({ points }: { points: DepthPoint[] }) {
   const [hover, setHover] = useState<number | null>(null)
-  const [stop, setStop] = useState(0)
+  const [tabStop, setTabStop] = useState(0)
   const n = points.length
   if (n === 0) {
     return (
@@ -296,14 +297,14 @@ function DepthChart({ points }: { points: DepthPoint[] }) {
               width={bar}
               height={height}
               rx={Math.min(4, bar / 2)}
-              tabIndex={i === Math.min(stop, n - 1) ? 0 : -1}
+              tabIndex={i === Math.min(tabStop, n - 1) ? 0 : -1}
               role="img"
               aria-label={tipText(p)}
               onMouseEnter={() => setHover(i)}
               onMouseLeave={() => setHover(null)}
               onFocus={() => {
                 setHover(i)
-                setStop(i)
+                setTabStop(i)
               }}
               onKeyDown={(e) => {
                 const next = e.key === 'ArrowRight' ? e.currentTarget.nextElementSibling : e.key === 'ArrowLeft' ? e.currentTarget.previousElementSibling : null

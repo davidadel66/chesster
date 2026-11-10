@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import type { RefObject } from 'react'
 import { loadOpening } from '../data/registry'
 import type { OpeningData } from '../data/registry'
 import { replay } from '../game/score'
@@ -13,18 +14,30 @@ import { MoveNote } from './MoveNote'
 import { MoveRows } from './MoveRows'
 
 const BOARD = 240
-/** At or below this width (App.css's phone breakpoint for the popup) it fills the screen, the board its width. */
-const PHONE = 760
-const PHONE_PAD = 16 // the popup's side padding on a phone (App.css)
+/** App.css's breakpoint for the popup: at or below it the popup fills the screen and stacks the moves under the board. */
+const PHONE = '(max-width: 760px)'
 
-const subscribeResize = (l: () => void) => {
-  addEventListener('resize', l)
-  return () => removeEventListener('resize', l)
+const subscribePhone = (l: () => void) => {
+  const mq = matchMedia(PHONE)
+  mq.addEventListener('change', l)
+  return () => mq.removeEventListener('change', l)
 }
-/** The mini boards' size: 240 beside the moves, or the screen's width (in whole squares) with the moves below. */
-function useBoardSize(): number {
-  const width = useSyncExternalStore(subscribeResize, () => document.documentElement.clientWidth)
-  return width > PHONE ? BOARD : Math.max(BOARD, Math.min(480, Math.floor((width - 2 * PHONE_PAD) / 8) * 8))
+/**
+ * The mini boards' size: 240 beside the moves; on a phone, the width of the column it sits in (measured, so
+ * the popup's padding and scrollbar are already out of it), in whole squares, between 160 and 480.
+ */
+function useBoardSize(column: RefObject<HTMLElement | null>): number {
+  const phone = useSyncExternalStore(subscribePhone, () => matchMedia(PHONE).matches)
+  const [width, setWidth] = useState<number | null>(null)
+  useEffect(() => {
+    const el = column.current
+    if (!el) return
+    const observer = new ResizeObserver(() => setWidth(el.clientWidth))
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [column])
+  if (!phone || width === null) return BOARD
+  return Math.max(160, Math.min(480, Math.floor(width / 8) * 8))
 }
 
 interface GameReviewProps {
@@ -56,7 +69,8 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
   const [gameCursor, setGameCursor] = useState(hotspot.atPly + 1) // plies on the board: after the move you played
   const [lineCursor, setLineCursor] = useState(hotspot.atPly + 1) // after the taught move
   const current = games[Math.min(gameIndex, games.length - 1)] ?? null
-  const board = useBoardSize()
+  const columns = useRef<HTMLDivElement>(null)
+  const board = useBoardSize(columns)
 
   useEffect(() => {
     const dialog = ref.current
@@ -122,7 +136,7 @@ export function GameReview({ opening, hotspot, games, onClose }: GameReviewProps
           Close
         </button>
       </header>
-      <div className="review-columns">
+      <div className="review-columns" ref={columns}>
         <section className="review-col" aria-label="What happened">
           <div className="review-col-head">
             <h3>What happened</h3>

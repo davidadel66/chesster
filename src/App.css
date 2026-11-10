@@ -1808,15 +1808,6 @@ button:disabled {
   max-width: 1180px;
 }
 
-.games-card {
-  box-sizing: border-box;
-  padding: 18px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
 .games-state {
   margin-bottom: 14px;
 }
@@ -2558,7 +2549,8 @@ button:disabled {
   color: var(--text);
 }
 
-.progress-card {
+.progress-card,
+.games-card {
   box-sizing: border-box;
   padding: 18px;
   border: 1px solid var(--border);

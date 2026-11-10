@@ -5,6 +5,7 @@ import { PLATFORM_LABEL, useConnections } from '../account/connections'
 import type { Connection } from '../account/connections'
 import { loadAccountGames } from '../account/games'
 import { useSession } from '../account/session'
+import type { Session } from '../account/session'
 import { syncedText } from '../account/synced'
 import type { GameEntry } from '../games/dashboard'
 import type { ReviewFocus } from '../games/review'
@@ -35,7 +36,7 @@ export function GamesPage({ progress }: GamesPageProps) {
 
 type AccountGames = { status: 'loading' | 'done'; games: Record<string, GameSummary> } | { status: 'error'; message: string; games: Record<string, GameSummary> }
 
-function GamesPageBody({ session, userId, progress }: { session: 'off' | 'loading' | 'out' | 'in'; userId: string | null; progress: Progress }) {
+function GamesPageBody({ session, userId, progress }: { session: Session['status']; userId: string | null; progress: Progress }) {
   const { connections, loading: loadingConnections, reload: reloadConnections } = useConnections(userId)
   const [account, setAccount] = useState<AccountGames>({ status: userId === null ? 'done' : 'loading', games: {} })
   const [refreshing, setRefreshing] = useState(false)
@@ -43,12 +44,13 @@ function GamesPageBody({ session, userId, progress }: { session: 'off' | 'loadin
   const [review, setReview] = useState<{ opening: OpeningConfig; focus: ReviewFocus; games: GameEntry[] } | null>(null)
 
   // Only the latest load lands (a Retry or a Refresh can overlap the one before); the returned cancel drops
-  // the open load's result (the page's effect calls it on unmount).
+  // whatever load is still open (the page's effect calls it on unmount). A reload that fails after games
+  // have landed keeps them on screen and says so; a first load that fails is the error state.
   const latest = useRef(0)
   const loadGames = useCallback((): (() => void) => {
     const ticket = ++latest.current
     const cancel = () => {
-      if (latest.current === ticket) latest.current++
+      latest.current++
     }
     if (userId === null) return cancel
     loadAccountGames(userId).then(
@@ -56,13 +58,17 @@ function GamesPageBody({ session, userId, progress }: { session: 'off' | 'loadin
         if (latest.current === ticket) setAccount({ status: 'done', games })
       },
       (e: unknown) => {
-        if (latest.current === ticket) setAccount((a) => ({ status: 'error', message: e instanceof Error ? e.message : String(e), games: a.games }))
+        if (latest.current !== ticket) return
+        const message = e instanceof Error ? e.message : String(e)
+        setAccount((a) => (a.status === 'done' ? a : { status: 'error', message, games: a.games }))
+        setNotice(`Your games didn’t reload: ${message}`)
       },
     )
     return cancel
   }, [userId])
   useEffect(() => loadGames(), [loadGames])
   const retry = () => {
+    setNotice(null)
     setAccount((a) => ({ status: 'loading', games: a.games }))
     loadGames()
   }
@@ -119,7 +125,7 @@ function GamesPageBody({ session, userId, progress }: { session: 'off' | 'loadin
       <main className="simple-page-body games-body">
         <h1>Games</h1>
         {state === 'off' && (
-          <StateBlock testId="games-accounts-off" title="Your games from Lichess and Chess.com need accounts.">
+          <StateBlock testId="games-accounts-off" title="Connect Lichess or Chess.com to see your games here.">
             <p>Accounts aren’t set up on this deployment. Bot games you play here still show below.</p>
           </StateBlock>
         )}

@@ -18,9 +18,10 @@ describe('gamesView', () => {
     expect(gamesView({ ...signedIn, accountGames: 'loading' })).toEqual({ state: 'loading', dashboard: false })
   })
 
-  it('a failed load is the error, whatever else is known', () => {
-    expect(gamesView({ ...signedIn, accountGames: 'error' })).toEqual({ state: 'error', dashboard: false })
-    expect(gamesView({ ...signedIn, connections: 0, accountGames: 'error' })).toEqual({ state: 'error', dashboard: false })
+  it('a failed load is the error, whatever else is known, with the dashboard only over the games this browser still has', () => {
+    expect(gamesView({ ...signedIn, accountGames: 'error', games: 0 })).toEqual({ state: 'error', dashboard: false })
+    expect(gamesView({ ...signedIn, connections: 0, accountGames: 'error', games: 0 })).toEqual({ state: 'error', dashboard: false })
+    expect(gamesView({ ...signedIn, accountGames: 'error', games: 2 })).toEqual({ state: 'error', dashboard: true })
   })
 
   it('no site connected: the pointer to the profile, with the dashboard if the account still has bot games', () => {

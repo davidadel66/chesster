@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { matchGame } from '../src/games/match';
 import type { PlayedGame } from '../src/games/match';
 import { sanToUci } from '../src/games/lichess';
@@ -43,6 +43,13 @@ const stale = (): FakeConnection => ({ ...fresh(), last_synced_at: new Date(Date
 const report = (page: Page) => page.getByTestId('games-report');
 /** The page's state blocks: exactly one shows at a time. */
 const states = (page: Page) => page.locator('[data-games-state]');
+/** How far an element's content runs past its box sideways (> 0: it scrolls or is cut). */
+const overflowOf = (l: Locator) =>
+  l.evaluate((e) => {
+    const el = e as unknown as { scrollWidth: number; clientWidth: number };
+    return el.scrollWidth - el.clientWidth;
+  });
+const pageOverflow = (page: Page) => overflowOf(page.locator('html'));
 const EMPTY_RECORD = { version: 1, moves: {}, index: {}, days: {}, goal: 20 };
 
 /** Four games as the server stores them: in book to the end, you left at move 6 (a3), the opponent left, a Sicilian. */
@@ -198,6 +205,18 @@ test('a failed load: the message with Retry, and Retry brings the games', async 
   await expect(page.getByTestId('games-error')).toHaveCount(0);
 });
 
+test('a reload that fails after a Refresh keeps the games on screen and says so', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames() });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  fake.gamesDown = true;
+  await page.getByTestId('games-refresh').click();
+  await expect(page.getByTestId('games-notice')).toContainText('Your games didn’t reload');
+  await expect(report(page).getByTestId('games-count')).toHaveText('4');
+  await expect(page.getByTestId('games-error')).toHaveCount(0);
+});
+
 test('more games than one page: every game is read', async ({ page }) => {
   const g = fourGames()[0];
   const many = Array.from({ length: 1001 }, (_, i) => ({ ...g, id: `g${String(i).padStart(4, '0')}` }));
@@ -252,16 +271,11 @@ test('390px wide: the populated page and the review popup fit the screen; rows r
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/#/games');
   await expect(report(page).getByTestId('games-count')).toHaveText('4');
-  const overflow = () =>
-    page.evaluate(() => {
-      const d = (globalThis as unknown as { document: { documentElement: { scrollWidth: number; clientWidth: number } } }).document.documentElement;
-      return d.scrollWidth - d.clientWidth;
-    });
-  expect(await overflow(), 'populated: sideways overflow').toBeLessThanOrEqual(0);
+  expect(await pageOverflow(page), 'populated: sideways overflow').toBeLessThanOrEqual(0);
   // Each row: the opening's name is not cut, and its depth line is one line or two, not a word per line.
   for (const row of await report(page).getByTestId('games-row').all()) {
     const name = row.locator('.games-row-opening');
-    expect(await name.evaluate((e) => (e as unknown as { scrollWidth: number; clientWidth: number }).scrollWidth - (e as unknown as { clientWidth: number }).clientWidth)).toBeLessThanOrEqual(0);
+    expect(await overflowOf(name), 'the opening’s name is not cut').toBeLessThanOrEqual(0);
     const depth = await row.locator('.games-row-depth').boundingBox();
     expect(depth!.height, 'the depth reads in at most two lines').toBeLessThan(40);
   }
@@ -280,7 +294,51 @@ test('390px wide: the populated page and the review popup fit the screen; rows r
   const moves = (await review.getByTestId('review-game-moves').boundingBox())!;
   expect(moves.y, 'the moves sit below the board').toBeGreaterThanOrEqual(board.y + board.height - 1);
   expect(moves.width, 'the moves read across the width').toBeGreaterThanOrEqual(300);
-  expect(await review.evaluate((e) => (e as unknown as { scrollWidth: number; clientWidth: number }).scrollWidth - (e as unknown as { clientWidth: number }).clientWidth), 'popup: sideways overflow').toBeLessThanOrEqual(0);
-  expect(await overflow(), 'with the popup: sideways overflow').toBeLessThanOrEqual(0);
+  expect(await overflowOf(review), 'popup: sideways overflow').toBeLessThanOrEqual(0);
+  expect(await pageOverflow(page), 'with the popup: sideways overflow').toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/games-390-review.png' });
+});
+
+test('390px wide: no state of the page scrolls sideways', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const longError: FakeConnection = { ...fresh(), last_error: 'Lichess answered 429 Too Many Requests; the next sync tries again within the hour' };
+  const cases: { name: string; ready: string; setup: () => Promise<void> }[] = [
+    { name: 'signed out', ready: 'games-signed-out', setup: async () => void (await installFakeSupabase(page)) },
+    {
+      name: 'no site',
+      ready: 'games-no-site',
+      setup: async () => presetSignedIn(page, await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [] })),
+    },
+    {
+      name: 'loading',
+      ready: 'games-loading',
+      setup: async () => {
+        const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()] });
+        fake.gamesHold = new Promise<void>(() => {});
+        await presetSignedIn(page, fake);
+      },
+    },
+    {
+      name: 'error',
+      ready: 'games-error',
+      setup: async () => {
+        const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()] });
+        fake.gamesDown = true;
+        await presetSignedIn(page, fake);
+      },
+    },
+    {
+      name: 'empty with a long sync error',
+      ready: 'games-empty',
+      setup: async () => presetSignedIn(page, await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [longError] })),
+    },
+  ];
+  for (const c of cases) {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await c.setup();
+    await page.goto('/#/games');
+    await page.reload();
+    await expect(page.getByTestId(c.ready), c.name).toBeVisible();
+    expect(await pageOverflow(page), `${c.name}: sideways overflow`).toBeLessThanOrEqual(0);
+  }
 });
