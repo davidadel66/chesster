@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { checkDueOnReturn, syncDueOnVisit } from '../games/sync'
 import type { KnownSync } from '../games/sync'
-import { loadConnections, syncNow } from './connections'
+import { loadConnections, syncInFlight, syncNow } from './connections'
 import type { Session } from './session'
 
 /**
- * The sync on visit (ADR 0004): once per page load and sign-in, and again when the tab comes back into view
- * after a site went stale, a signed-in visitor whose connected sites are stale gets one background sync. Root holds it and passes it down; the Games and Profile pages show
- * "Syncing…" while it runs and reload their reads when `version` moves (a sync that fetched). A throttled
+ * The sync on visit (ADR 0004): on each page load and sign-in, and when the tab is shown again after a site
+ * went stale, a signed-in visitor whose connected sites are stale gets one background sync. Root holds it and
+ * passes it down; the Games and Profile pages show "Syncing…" while it runs and reload their reads when
+ * `version` moves (a sync that fetched). A throttled
  * answer (the server synced under a minute ago) counts as fresh; a failure is a message, shown in place.
  */
 export interface VisitSync {
@@ -41,7 +42,9 @@ export function useVisitSync(session: Session): VisitSync {
       return
     }
     const { id } = session.user
-    const check = () => {
+    // On a return, the state is only touched once a sync starts: a check that finds nothing due (or a failed read)
+    // leaves an earlier failure on show.
+    const check = (onReturn: boolean) => {
       const run = ++runs.current
       busy.current = run
       const current = () => runs.current === run
@@ -58,24 +61,25 @@ export function useVisitSync(session: Session): VisitSync {
           try {
             connections = await loadConnections(id)
           } catch {
-            settle({}) // the pages show the failed read, with their Retry
+            learn({ syncedAt: [], checkedAt: Date.now() }) // a return tries again in 15 minutes, not on every switch
+            if (!onReturn) settle({}) // the pages show the failed read, with their Retry
             return
           }
           const now = Date.now()
           learn({ syncedAt: connections.map((c) => c.last_synced_at), checkedAt: now })
           if (!syncDueOnVisit(connections, now)) {
-            settle({})
+            if (!onReturn) settle({})
             return
           }
           settle({ status: 'syncing' })
           try {
             const result = await syncNow()
-            learn({ syncedAt: [], checkedAt: Date.now() })
             if (current()) setState((s) => ({ ...s, userId: id, status: 'done', message: null, failedAt: null, version: result.skipped ? s.version : s.version + 1 }))
           } catch (e) {
-            learn({ syncedAt: [], checkedAt: Date.now() })
             settle({ status: 'error', message: e instanceof Error ? e.message : 'something went wrong', failedAt: Date.now() })
           }
+          // Timed by its finish on this tab's clock, not the server's times: a skewed clock can't make every return due.
+          learn({ syncedAt: [], checkedAt: Date.now() })
         } finally {
           if (busy.current === run) busy.current = null
         }
@@ -85,11 +89,14 @@ export function useVisitSync(session: Session): VisitSync {
       const first = startedFor.current === null && runs.current === 0
       startedFor.current = id
       known.current = null
-      if (!(first && lichessReturn)) check()
+      // Back from Lichess, Profile's connect syncs instead: it counts as this tab's sync.
+      if (first && lichessReturn) known.current = { syncedAt: [], checkedAt: Date.now() }
+      else check(false)
     }
     // A tab coming back into view is a visit too, when what it knows says a site has gone stale since.
     const onVisible = () => {
-      if (document.visibilityState === 'visible' && busy.current === null && checkDueOnReturn(known.current, Date.now())) check()
+      if (document.visibilityState !== 'visible' || busy.current !== null || syncInFlight()) return
+      if (checkDueOnReturn(known.current, Date.now())) check(true)
     }
     document.addEventListener('visibilitychange', onVisible)
     return () => document.removeEventListener('visibilitychange', onVisible)

@@ -93,7 +93,7 @@ if (typeof window !== 'undefined') window.addEventListener('pagehide', () => rem
 export function Root() {
   const route = useRoute()
   const session = useSession()
-  // A visit syncs stale connected sites in the background, once per page load and sign-in (ADR 0004).
+  // A visit syncs stale connected sites in the background, on each page load, sign-in and return to a stale tab (ADR 0004).
   const visitSync = useVisitSync(session)
   // `at`: when progress was read or last changed; the headers' streak is as of then.
   const [{ progress, persisted, at }, setStored] = useState(() => ({ ...loadProgress(), at: Date.now() }))

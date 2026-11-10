@@ -277,6 +277,26 @@ test('sync on return: showing the tab while the visit sync still runs starts no 
   expect(syncs(fake)).toBe(1);
 });
 
+test('sync on return: showing the tab while a Refresh still runs starts no second sync', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames() });
+  await stubVisibility(page);
+  await page.clock.install();
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 5 min ago');
+  let release = () => {};
+  fake.syncHold = new Promise<void>((r) => (release = r));
+  await page.getByTestId('games-refresh').click();
+  await expect.poll(() => syncs(fake)).toBe(1);
+  await setVisible(page, false);
+  await page.clock.fastForward('20:00');
+  await setVisible(page, true);
+  await page.waitForTimeout(500);
+  expect(syncs(fake), 'none beside the Refresh').toBe(1);
+  release();
+  await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
+});
+
 test('sync on visit: a throttled answer reads as already fresh, with no error', async ({ page }) => {
   const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames() });
   fake.syncThrottleMs = 60 * 60_000; // the server says it synced recently, whatever the page last read

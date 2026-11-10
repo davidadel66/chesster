@@ -78,7 +78,7 @@ export const syncDueOnVisit = (connections: { last_synced_at: string | null }[],
 
 /**
  * What a tab last learned of its sites, as of `checkedAt`: their `last_synced_at` from its visit check, or none
- * (nothing connected; or the tab's own sync just finished or failed, timed by its finish on the tab's clock).
+ * (nothing connected; a failed read; or the tab's own sync, or Profile's after Lichess, timed on the tab's clock).
  */
 export interface KnownSync {
   syncedAt: (string | null)[]
@@ -93,5 +93,5 @@ export interface KnownSync {
 export const checkDueOnReturn = (known: KnownSync | null, now: number): boolean => {
   if (known === null) return true
   if (known.syncedAt.length === 0) return now - known.checkedAt > VISIT_SYNC_AFTER_MS
-  return syncDueOnVisit(known.syncedAt.map((last_synced_at) => ({ last_synced_at })), now)
+  return known.syncedAt.some((at) => isStale(at, now, VISIT_SYNC_AFTER_MS))
 }
