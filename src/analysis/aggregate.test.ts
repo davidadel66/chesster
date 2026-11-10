@@ -181,7 +181,19 @@ describe('insight', () => {
 
   it('names the stage after the book that loses the most eval a game', () => {
     const list = many(5, { stages: { afterBook: { evalChange: -0.2 }, middlegame: { evalChange: -0.6 }, endgame: { evalChange: 0.4 } } })
-    expect(insight(list)).toBe('You lose most in the middlegame (−0.6 a game).')
+    expect(insight(list)).toBe('You lose most in the middlegame: −0.6 a game.')
+  })
+
+  it('says “only” when one stage loses eval', () => {
+    const list = many(5, { stages: { afterBook: { evalChange: 0.2 }, middlegame: { evalChange: -0.6 }, endgame: { evalChange: 0.4 } } })
+    expect(insight(list)).toBe('You lose eval only in the middlegame: −0.6 a game.')
+  })
+
+  it('names every stage that ties for the most at one decimal', () => {
+    const two = many(5, { stages: { afterBook: { evalChange: -0.52 }, middlegame: { evalChange: -0.48 }, endgame: { evalChange: 0.4 } } })
+    expect(insight(two)).toBe('You lose most after the book and in the middlegame: −0.5 a game each.')
+    const three = many(5, { stages: { afterBook: { evalChange: -0.5 }, middlegame: { evalChange: -0.5 }, endgame: { evalChange: -0.5 } } })
+    expect(insight(three)).toBe('You lose most after the book, in the middlegame and in the endgame: −0.5 a game each.')
   })
 
   it('leaves out a stage reached by fewer than 5 games, and the book', () => {
@@ -189,19 +201,32 @@ describe('insight', () => {
       ...many(5, { bounds: { book: 8, middlegame: 30, endgame: 30, plies: 30 }, stages: { book: { evalChange: -3 }, afterBook: { evalChange: -0.3 } } }),
       game({ stages: { afterBook: { evalChange: -0.3 }, endgame: { evalChange: -4 } } }),
     ]
-    expect(insight(list)).toBe('You lose most after the book (−0.3 a game).')
+    expect(insight(list)).toBe('You lose eval only after the book: −0.3 a game.')
   })
 
-  it('adds the games you didn’t win that turned in that stage, from 3 such games', () => {
-    const lost = { result: 'loss' as const, stages: { endgame: { evalChange: -1 } } }
+  it('adds how many of your losses and draws turned there, from 3 such games', () => {
+    const lost = { result: 'loss' as const, stages: { middlegame: { evalChange: -0.2 }, endgame: { evalChange: -1 } } }
     const list = [
       ...many(2, { ...lost, turningPoint: { ply: 70, stage: 'endgame' } }),
       game({ ...lost, turningPoint: { ply: 30, stage: 'middlegame' } }),
-      ...many(2, { result: 'win', stages: { endgame: { evalChange: -1 } } }),
+      ...many(2, { result: 'win', stages: { middlegame: { evalChange: -0.2 }, endgame: { evalChange: -1 } } }),
     ]
-    expect(insight(list)).toBe('You lose most in the endgame (−1.0 a game), and 2 of your 3 games you didn’t win turned in the endgame.')
-    const twoNotWon = [...list.slice(1), game({ result: 'win', stages: { endgame: { evalChange: -1 } } })]
-    expect(insight(twoNotWon)).toBe('You lose most in the endgame (−1.0 a game).') // 2 not won: too few
+    expect(insight(list)).toBe('You lose most in the endgame: −1.0 a game, and 2 of your 3 losses turned there.')
+    const withDraw = [...list.slice(0, 4), game({ result: 'draw', turningPoint: { ply: 70, stage: 'endgame' }, stages: lost.stages })]
+    expect(insight(withDraw)).toBe('You lose most in the endgame: −1.0 a game, and 3 of your 4 losses and draws turned there.')
+    const twoNotWon = [...list.slice(1), game({ result: 'win', stages: lost.stages })]
+    expect(insight(twoNotWon)).toBe('You lose most in the endgame: −1.0 a game.') // 2 not won: too few
+  })
+
+  it('on a tie, counts the games that turned in any of the tied stages', () => {
+    const lost = { result: 'loss' as const, stages: { afterBook: { evalChange: -0.5 }, middlegame: { evalChange: -0.5 } } }
+    const list = [
+      game({ ...lost, turningPoint: { ply: 10, stage: 'afterBook' } }),
+      game({ ...lost, turningPoint: { ply: 30, stage: 'middlegame' } }),
+      game({ ...lost, turningPoint: { ply: 70, stage: 'endgame' } }),
+      ...many(2, { ...lost, result: 'win' }),
+    ]
+    expect(insight(list)).toBe('You lose most after the book and in the middlegame: −0.5 a game each, and 2 of your 3 losses turned there.')
   })
 
   it('gains everywhere after the book', () => {
