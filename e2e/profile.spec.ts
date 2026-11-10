@@ -68,9 +68,11 @@ test('Disconnect asks first with the site’s game count: Cancel keeps the conne
   expect(fake.connections.map((c) => c.platform)).toEqual(['lichess']);
 
   await page.getByTestId('disconnect-lichess').click();
+  await expect(page.getByTestId('disconnect-cancel'), 'the dialog opens with its content, focus on Cancel').toBeFocused();
   await page.getByTestId('disconnect-confirm').click();
   await expect(page.getByTestId('connection-lichess-notice')).toHaveText('Lichess disconnected; its games are forgotten.');
   await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'not-connected');
+  await expect(page.getByTestId('disconnect-lichess')).toHaveCount(0);
   expect(fake.connections).toEqual([]);
   expect(fake.games.map((g) => g.platform)).toEqual(['chesscom', 'chesscom']);
 });
@@ -88,16 +90,16 @@ test('Disconnect says “all of” the site’s games when they can’t be count
 test('connecting Chess.com syncs straight away: Syncing…, then the synced text and See your games →; a failed sync shows on the row with Retry', async ({ page }) => {
   const fake = await installFakeSupabase(page, { pendingGames: games('chesscom', 2) });
   await presetSignedIn(page, fake);
-  fake.syncDown = true;
+  fake.syncSiteError = 'Chess.com did not answer';
   await page.goto('/#/profile');
   await page.getByTestId('chesscom-username').fill('davidb');
   await page.getByTestId('connect-chesscom').click();
-  await expect(page.getByTestId('connection-chesscom-notice')).toHaveText('The sync failed: Chess.com did not answer');
+  await expect(page.getByTestId('connection-chesscom-notice')).toHaveText('The sync didn’t reach Chess.com.');
   await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-state', 'connected');
-  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('not synced yet');
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('last sync failed: Chess.com did not answer');
   await expect(page.getByTestId('connection-chesscom-games')).toHaveCount(0);
 
-  fake.syncDown = false;
+  fake.syncSiteError = null;
   let release = () => {};
   fake.syncHold = new Promise<void>((r) => (release = r));
   await page.getByTestId('connection-chesscom-sync-retry').click();
@@ -124,6 +126,24 @@ test('connecting Chess.com shows Syncing… while the first sync runs', async ({
   release();
   await expect(page.getByTestId('connection-chesscom-games')).toBeVisible();
   expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(1);
+});
+
+test('connecting a second site within the minute another one synced waits the throttle out, then syncs', async ({ page }) => {
+  const fake = await installFakeSupabase(page, {
+    connections: [{ ...lichess(), last_synced_at: new Date(Date.now() - 57_000).toISOString() }],
+    pendingGames: games('chesscom', 1),
+  });
+  fake.syncThrottleMs = 60_000;
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await page.getByTestId('chesscom-username').fill('davidb');
+  await page.getByTestId('connect-chesscom').click();
+  await expect(page.getByTestId('connection-chesscom-notice')).toContainText('Another site synced under a minute ago');
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('Syncing your games…');
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced just now', { timeout: 10_000 });
+  await expect(page.getByTestId('connection-chesscom-games')).toBeVisible();
+  expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(2);
+  expect(fake.games).toHaveLength(1);
 });
 
 test('Delete my account sits in the danger zone, apart from Sign out, and needs “delete” typed', async ({ page }) => {

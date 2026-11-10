@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from './api'
 import { supabase } from './supabase'
-import type { ConnectionsLoad } from './profileView'
 
 /** A connected chess site as the account has it (the `connections` table, readable by its owner). */
 export interface Connection {
@@ -11,6 +10,9 @@ export interface Connection {
   last_synced_at: string | null
   last_error: string | null
 }
+
+/** The connections read: loading, failed (with the message), or done. */
+export type ConnectionsLoad = { status: 'loading' } | { status: 'error'; message: string } | { status: 'done'; connections: Connection[] }
 
 export const PLATFORM_LABEL = { lichess: 'Lichess', chesscom: 'Chess.com' } as const
 

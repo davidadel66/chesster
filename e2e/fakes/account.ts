@@ -36,9 +36,13 @@ export interface FakeState {
   /** Reading the connections: each GET waits for `connectionsHold` when set, and answers 500 while `connectionsDown`. */
   connectionsHold: Promise<void> | null;
   connectionsDown: boolean;
-  /** POST /api/sync: waits for `syncHold` when set, and answers 502 while `syncDown`. */
+  /**
+   * POST /api/sync, as the server runs it: waits for `syncHold` when set; skips while any site synced within
+   * `syncThrottleMs` (0: never); a site that fails (`syncSiteError`) still answers 200 with `last_error` set.
+   */
   syncHold: Promise<void> | null;
-  syncDown: boolean;
+  syncThrottleMs: number;
+  syncSiteError: string | null;
   /** What the fake Lichess and Chess.com say: the Lichess username behind any token; the Chess.com players that exist. */
   lichessUser: string;
   chesscomPlayers: string[];
@@ -91,7 +95,8 @@ export async function installFakeSupabase(
     connectionsHold: null,
     connectionsDown: false,
     syncHold: null,
-    syncDown: false,
+    syncThrottleMs: 0,
+    syncSiteError: null,
     lichessUser: opts.lichessUser ?? 'DavidOnLichess',
     chesscomPlayers: opts.chesscomPlayers ?? ['davidb'],
     otpSentTo: [],
@@ -213,11 +218,18 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
     state.requests.push(`${req.method()} /api/sync`);
     if (!(req.headers()['authorization'] ?? '').startsWith('Bearer ')) return json(route, 401, { error: 'sign in first' });
     if (state.syncHold) await state.syncHold;
-    if (state.syncDown) return json(route, 502, { error: 'Chess.com did not answer' });
+    const newest = Math.max(0, ...state.connections.map((c) => (c.last_synced_at ? Date.parse(c.last_synced_at) : 0)));
+    if (state.syncThrottleMs > 0 && newest > 0 && Date.now() - newest < state.syncThrottleMs) {
+      return json(route, 200, { connections: state.connections, added: 0, skipped: true });
+    }
+    const at = new Date().toISOString();
+    if (state.syncSiteError !== null) {
+      state.connections = state.connections.map((c) => ({ ...c, last_synced_at: at, last_error: state.syncSiteError }));
+      return json(route, 200, { connections: state.connections, added: 0, skipped: false });
+    }
     const added = state.pendingGames.length;
     state.games.push(...state.pendingGames);
     state.pendingGames = [];
-    const at = new Date().toISOString();
     state.connections = state.connections.map((c) => ({ ...c, last_synced_at: at, last_error: null }));
     return json(route, 200, { connections: state.connections, added, skipped: false });
   });

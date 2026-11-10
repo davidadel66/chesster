@@ -1751,9 +1751,6 @@ button:disabled {
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px 16px;
-}
-
-.profile-identity {
   margin-bottom: 14px;
 }
 

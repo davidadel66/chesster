@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import type { FormEvent, ReactNode } from 'react'
 import { ApiError } from '../account/api'
 import { PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, syncNow, useConnections } from '../account/connections'
 import type { Connection } from '../account/connections'
 import { countSiteGames } from '../account/games'
 import { finishLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
-import { DELETE_WORD, connectionRow, deleteConfirmed, disconnectText } from '../account/profileView'
-import type { RowAction, RowView } from '../account/profileView'
+import { DELETE_WORD, canConnect, connectionRow, deleteConfirmed, disconnectText, syncWait } from '../account/profileView'
+import type { RowAction, RowLatest, RowView } from '../account/profileView'
 import { deleteAccount, signInWithEmail, signInWithGoogle, signOut, useSession } from '../account/session'
 import { syncedText } from '../account/synced'
 import { SiteHeader } from './SiteHeader'
@@ -16,7 +17,7 @@ type Notice = { kind: 'info' | 'error'; text: string }
 /** A row's notice; `retry` puts a Retry (of the sync) beside it. */
 type RowNotice = Notice & { retry?: boolean }
 
-const errorText = (e: unknown): string => (e instanceof ApiError || e instanceof Error ? e.message : 'Something went wrong; try again.')
+const errorText = (e: unknown): string => (e instanceof ApiError ? e.message : 'Something went wrong; try again.')
 
 /**
  * `#/profile`, the account hub: one state at a time (accounts off, checking the session, signed out with
@@ -28,6 +29,8 @@ export function ProfilePage() {
   const session = useSession()
   // Survives the switch to signed out, so "your account is gone" shows on the Sign in block.
   const [farewell, setFarewell] = useState<Notice | null>(null)
+  // Signed in again: the farewell is spent (state adjusted while rendering, React's pattern for it).
+  if (session.status === 'in' && farewell !== null) setFarewell(null)
 
   return (
     <div className="simple-page" data-testid="profile-page">
@@ -122,10 +125,10 @@ function AccountHub({ user, onDeleted }: { user: { id: string; email: string | n
 
 interface RowStatus {
   action: RowAction
-  fresh: Connection | null
+  latest: RowLatest
   notice: RowNotice | null
 }
-const IDLE: RowStatus = { action: 'idle', fresh: null, notice: null }
+const IDLE: RowStatus = { action: 'idle', latest: null, notice: null }
 
 /** The connected sites (profiles 02): Lichess by its own sign-in, Chess.com by username; Disconnect forgets the games. */
 function Connections({ userId }: { userId: string }) {
@@ -133,18 +136,30 @@ function Connections({ userId }: { userId: string }) {
   const [rows, setRows] = useState<Record<Platform, RowStatus>>({ lichess: IDLE, chesscom: IDLE })
   const [chesscomName, setChesscomName] = useState('')
   const [confirm, setConfirm] = useState<{ platform: Platform; count: number | null } | null>(null)
-  const [counting, setCounting] = useState<Platform | null>(null)
   const confirmRef = useRef<HTMLDialogElement>(null)
+  const waitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  useEffect(() => () => clearTimeout(waitTimer.current), [])
   const setRow = (platform: Platform, next: Partial<RowStatus>) => setRows((r) => ({ ...r, [platform]: { ...r[platform], ...next } }))
 
-  // The first sync of a site just connected (or its Retry): the row says so, then shows the synced text.
-  const sync = async (platform: Platform, fresh: Connection | null, connected: string | null) => {
-    setRow(platform, { action: 'syncing', fresh, notice: connected === null ? null : { kind: 'info', text: connected } })
+  // The sync of a site just connected (or its Retry): the row says Syncing, then shows the synced text. The
+  // server takes one sync a minute per account; when another site synced within it, the row waits it out once.
+  const sync = async (platform: Platform, latest: Connection | null, connected: string | null, waited = false) => {
+    setRow(platform, { action: 'syncing', latest, notice: connected === null ? null : { kind: 'info', text: connected } })
     try {
       const result = await syncNow()
-      const synced = result.connections.find((c) => c.platform === platform) ?? fresh
-      const text = result.skipped ? 'A sync ran less than a minute ago; Retry in a minute.' : (connected ?? 'Synced.')
-      setRow(platform, { action: 'idle', fresh: synced, notice: { kind: 'info', text, retry: result.skipped } })
+      const synced = result.connections.find((c) => c.platform === platform) ?? latest
+      if (result.skipped && !waited) {
+        const wait = syncWait(result.connections, Date.now()) + 1_000
+        setRow(platform, { latest: synced, notice: { kind: 'info', text: `Another site synced under a minute ago; this one starts in ${Math.ceil(wait / 1_000)} s.` } })
+        waitTimer.current = setTimeout(() => void sync(platform, synced, connected, true), wait)
+        return
+      }
+      const notice: RowNotice = result.skipped
+        ? { kind: 'info', text: 'A sync ran less than a minute ago; Retry in a minute.', retry: true }
+        : synced?.last_error
+          ? { kind: 'error', text: `The sync didn’t reach ${PLATFORM_LABEL[platform]}.`, retry: true }
+          : { kind: 'info', text: connected ?? 'Synced.' }
+      setRow(platform, { action: 'idle', latest: synced, notice })
     } catch (e) {
       setRow(platform, { action: 'idle', notice: { kind: 'error', text: `The sync failed: ${errorText(e)}`, retry: true } })
     }
@@ -158,18 +173,18 @@ function Connections({ userId }: { userId: string }) {
     if (callback === null || callbackDone.current) return
     callbackDone.current = true
     history.replaceState(null, '', `${location.pathname}#/profile`)
-    setRows((r) => ({ ...r, lichess: { action: 'connecting', fresh: null, notice: null } }))
+    setRow('lichess', { action: 'connecting', latest: null, notice: null })
     void (async () => {
-      const result = await finishLichessConnect(callback)
-      if ('error' in result) {
-        setRows((r) => ({ ...r, lichess: { ...IDLE, notice: { kind: 'error', text: result.error } } }))
-        return
-      }
       try {
+        const result = await finishLichessConnect(callback)
+        if ('error' in result) {
+          setRow('lichess', { ...IDLE, notice: { kind: 'error', text: result.error } })
+          return
+        }
         const { connection } = await connectLichess(result.token)
         await sync('lichess', connection, `Lichess connected as ${connection.username}.`)
       } catch (e) {
-        setRows((r) => ({ ...r, lichess: { ...IDLE, notice: { kind: 'error', text: errorText(e) } } }))
+        setRow('lichess', { ...IDLE, notice: { kind: 'error', text: errorText(e) } })
       }
     })()
     // Once per visit, on the first render with the account: the callback is in the URL only then.
@@ -180,7 +195,7 @@ function Connections({ userId }: { userId: string }) {
     e.preventDefault()
     const name = chesscomName.trim()
     if (name === '' || rows.chesscom.action !== 'idle') return
-    setRow('chesscom', { action: 'connecting', fresh: null, notice: null })
+    setRow('chesscom', { action: 'connecting', latest: null, notice: null })
     try {
       const { connection } = await connectChesscom(name)
       setChesscomName('')
@@ -190,30 +205,33 @@ function Connections({ userId }: { userId: string }) {
     }
   }
 
-  // Disconnect asks first, with the number of games it removes (null when the count can't be read).
+  // Disconnect asks first, with the number of games it removes (null when the count can't be read). The
+  // dialog's content is committed before it opens, so focus lands on its Cancel.
   const askDisconnect = async (platform: Platform) => {
-    setCounting(platform)
+    setRow(platform, { action: 'disconnecting', notice: null })
     const count = await countSiteGames(userId, platform)
-    setCounting(null)
-    setConfirm({ platform, count })
+    flushSync(() => {
+      setRow(platform, { action: 'idle' })
+      setConfirm({ platform, count })
+    })
     confirmRef.current?.showModal()
   }
 
-  const remove = async () => {
+  const confirmDisconnect = async () => {
     confirmRef.current?.close()
     if (confirm === null) return
     const { platform } = confirm
-    setRow(platform, { action: 'connecting', notice: null })
+    setRow(platform, { action: 'disconnecting', notice: null })
     try {
       await disconnect(platform)
-      setRow(platform, { action: 'idle', fresh: null, notice: { kind: 'info', text: `${PLATFORM_LABEL[platform]} disconnected; its games are forgotten.` } })
+      setRow(platform, { action: 'idle', latest: 'gone', notice: { kind: 'info', text: `${PLATFORM_LABEL[platform]} disconnected; its games are forgotten.` } })
       reload()
     } catch (err) {
       setRow(platform, { action: 'idle', notice: { kind: 'error', text: errorText(err) } })
     }
   }
 
-  const row = (platform: Platform): RowView => connectionRow(load, platform, rows[platform].action, rows[platform].fresh)
+  const row = (platform: Platform): RowView => connectionRow(load, platform, rows[platform].action, rows[platform].latest)
   const lichess = row('lichess')
   const chesscom = row('chesscom')
 
@@ -228,16 +246,15 @@ function Connections({ userId }: { userId: string }) {
           platform="lichess"
           view={lichess}
           status={rows.lichess}
-          counting={counting === 'lichess'}
           onReload={reload}
-          onRetrySync={() => void sync('lichess', rows.lichess.fresh, null)}
+          onRetrySync={() => void sync('lichess', null, null)}
           onDisconnect={() => void askDisconnect('lichess')}
           connect={
             <button
               type="button"
               className="btn-primary"
               data-testid="connect-lichess"
-              disabled={lichess.state !== 'not-connected' || lichess.connecting}
+              disabled={!canConnect(lichess)}
               onClick={() => void startLichessConnect()}
             >
               {lichess.state === 'not-connected' && lichess.connecting ? 'Connecting…' : 'Connect Lichess'}
@@ -248,9 +265,8 @@ function Connections({ userId }: { userId: string }) {
           platform="chesscom"
           view={chesscom}
           status={rows.chesscom}
-          counting={counting === 'chesscom'}
           onReload={reload}
-          onRetrySync={() => void sync('chesscom', rows.chesscom.fresh, null)}
+          onRetrySync={() => void sync('chesscom', null, null)}
           onDisconnect={() => void askDisconnect('chesscom')}
           connect={
             <form className="connection-form" onSubmit={addChesscom}>
@@ -264,7 +280,7 @@ function Connections({ userId }: { userId: string }) {
                 autoComplete="off"
                 spellCheck={false}
                 placeholder="Chess.com username"
-                disabled={chesscom.state !== 'not-connected' || chesscom.connecting}
+                disabled={!canConnect(chesscom)}
                 value={chesscomName}
                 onChange={(e) => setChesscomName(e.target.value)}
               />
@@ -272,7 +288,7 @@ function Connections({ userId }: { userId: string }) {
                 type="submit"
                 className="btn-primary"
                 data-testid="connect-chesscom"
-                disabled={chesscom.state !== 'not-connected' || chesscom.connecting || chesscomName.trim() === ''}
+                disabled={!canConnect(chesscom) || chesscomName.trim() === ''}
               >
                 {chesscom.state === 'not-connected' && chesscom.connecting ? 'Connecting…' : 'Connect'}
               </button>
@@ -289,7 +305,7 @@ function Connections({ userId }: { userId: string }) {
               <button type="button" className="btn-secondary" data-testid="disconnect-cancel" autoFocus onClick={() => confirmRef.current?.close()}>
                 Cancel
               </button>
-              <button type="button" className="btn-danger" data-testid="disconnect-confirm" onClick={() => void remove()}>
+              <button type="button" className="btn-danger" data-testid="disconnect-confirm" onClick={() => void confirmDisconnect()}>
                 Disconnect
               </button>
             </div>
@@ -304,8 +320,6 @@ interface ConnectionRowProps {
   platform: Platform
   view: RowView
   status: RowStatus
-  /** Counting the site's games before the Disconnect confirmation opens. */
-  counting: boolean
   /** The site's own way to connect (Lichess's sign-in button, Chess.com's username form). */
   connect: ReactNode
   onReload: () => void
@@ -314,9 +328,9 @@ interface ConnectionRowProps {
 }
 
 /** One connected site: loading, a failed read with Retry, not connected with its Connect, or connected. */
-function ConnectionRow({ platform, view, status, counting, connect, onReload, onRetrySync, onDisconnect }: ConnectionRowProps) {
+function ConnectionRow({ platform, view, status, connect, onReload, onRetrySync, onDisconnect }: ConnectionRowProps) {
   const id = `connection-${platform}`
-  const busy = status.action !== 'idle' || counting
+  const busy = status.action !== 'idle'
   return (
     <li className="connection" data-testid={id} data-state={view.state} data-connected={view.state === 'connected'} aria-busy={view.state === 'loading' || busy || undefined}>
       <div className="connection-head">
@@ -386,7 +400,7 @@ function DangerZone({ onDeleted }: { onDeleted: (n: Notice) => void }) {
   const [notice, setNotice] = useState<Notice | null>(null)
   const dialogRef = useRef<HTMLDialogElement>(null)
 
-  const remove = async (e: FormEvent) => {
+  const deleteNow = async (e: FormEvent) => {
     e.preventDefault()
     if (!deleteConfirmed(typed) || busy) return
     dialogRef.current?.close()
@@ -407,7 +421,7 @@ function DangerZone({ onDeleted }: { onDeleted: (n: Notice) => void }) {
       </button>
       {notice && <NoticeLine testId="danger-notice" notice={notice} />}
       <dialog ref={dialogRef} className="progress-dialog" data-testid="delete-account-dialog" aria-labelledby="delete-account-title" onClose={() => setTyped('')}>
-        <form onSubmit={remove}>
+        <form onSubmit={deleteNow}>
           <h2 id="delete-account-title">Delete your account?</h2>
           <p>
             This removes your account, your progress and your connected games from the server. This browser keeps its own copy until you reset it. It can’t be

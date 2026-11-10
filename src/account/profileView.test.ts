@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Connection } from './connections'
-import { connectionRow, deleteConfirmed, disconnectText } from './profileView'
+import { canConnect, connectionRow, deleteConfirmed, disconnectText, syncWait } from './profileView'
 
 const lichess: Connection = { platform: 'lichess', username: 'DavidOnLichess', verified: true, last_synced_at: null, last_error: null }
 const synced: Connection = { ...lichess, last_synced_at: '2026-11-09T10:00:00Z' }
@@ -45,6 +45,39 @@ describe('connectionRow', () => {
       gamesLink: false,
     })
     expect(connectionRow({ status: 'done', connections: [synced] }, 'lichess', 'idle', lichess), 'the read row wins').toMatchObject({ connection: synced })
+  })
+
+  it('a site just disconnected reads as not connected even while the read still has it', () => {
+    expect(connectionRow({ status: 'done', connections: [synced] }, 'lichess', 'idle', 'gone')).toEqual({ state: 'not-connected', connecting: false })
+    expect(connectionRow({ status: 'done', connections: [synced] }, 'lichess', 'disconnecting')).toMatchObject({ state: 'connected', syncing: false })
+  })
+
+  it('no games link after a sync that failed', () => {
+    const failed = { ...synced, last_error: 'Chess.com did not answer' }
+    expect(connectionRow({ status: 'done', connections: [failed] }, 'lichess', 'idle')).toMatchObject({ state: 'connected', gamesLink: false })
+  })
+})
+
+describe('canConnect', () => {
+  it('only when loaded, not connected and idle', () => {
+    expect(canConnect({ state: 'not-connected', connecting: false })).toBe(true)
+    expect(canConnect({ state: 'not-connected', connecting: true })).toBe(false)
+    expect(canConnect({ state: 'loading' })).toBe(false)
+    expect(canConnect({ state: 'error', message: 'x' })).toBe(false)
+  })
+})
+
+describe('syncWait', () => {
+  const now = Date.parse('2026-11-09T10:01:00Z')
+  it('counts down from the newest sync of any site', () => {
+    expect(syncWait([{ last_synced_at: '2026-11-09T10:00:15Z' }, { last_synced_at: '2026-11-09T09:00:00Z' }], now)).toBe(15_000)
+  })
+  it('is zero when nothing synced within the minute, or nothing synced yet', () => {
+    expect(syncWait([{ last_synced_at: '2026-11-09T09:59:00Z' }], now)).toBe(0)
+    expect(syncWait([{ last_synced_at: null }], now)).toBe(0)
+  })
+  it('never waits more than the minute (a server clock ahead of ours)', () => {
+    expect(syncWait([{ last_synced_at: '2026-11-09T10:05:00Z' }], now)).toBe(60_000)
   })
 })
 

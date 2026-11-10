@@ -1,14 +1,15 @@
 import { PLATFORM_LABEL } from './connections'
-import type { Connection } from './connections'
+import type { Connection, ConnectionsLoad } from './connections'
 
 /**
  * What the Profile page shows for each connected site (`#/profile`): one explicit state per row, derived from
  * the connections read and what the row is doing right now. Pure; the page passes what it knows so far.
  */
-export type ConnectionsLoad = { status: 'loading' } | { status: 'error'; message: string } | { status: 'done'; connections: Connection[] }
+/** What the row is doing: nothing, the connect call, the sync after it (or a Retry of one), or disconnecting. */
+export type RowAction = 'idle' | 'connecting' | 'syncing' | 'disconnecting'
 
-/** What the row is doing: nothing, the connect call, or the first sync after it (or a Retry of one). */
-export type RowAction = 'idle' | 'connecting' | 'syncing'
+/** What the row knows beyond the read: the row a connect or sync call returned, or 'gone' after a disconnect. */
+export type RowLatest = Connection | 'gone' | null
 
 export type RowView =
   | { state: 'loading' }
@@ -16,13 +17,27 @@ export type RowView =
   | { state: 'not-connected'; connecting: boolean }
   | { state: 'connected'; connection: Connection; syncing: boolean; gamesLink: boolean }
 
-/** `fresh` is the row the last connect or sync call returned, shown until the connections reload with it. */
-export function connectionRow(load: ConnectionsLoad, platform: Connection['platform'], action: RowAction, fresh: Connection | null = null): RowView {
+/** `latest` wins over a read that predates it: a site just connected shows, a site just disconnected doesn't. */
+export function connectionRow(load: ConnectionsLoad, platform: Connection['platform'], action: RowAction, latest: RowLatest = null): RowView {
   if (load.status === 'loading') return { state: 'loading' }
   if (load.status === 'error') return { state: 'error', message: load.message }
-  const connection = load.connections.find((c) => c.platform === platform) ?? (fresh?.platform === platform ? fresh : null)
-  if (connection === null) return { state: 'not-connected', connecting: action !== 'idle' }
-  return { state: 'connected', connection, syncing: action === 'syncing', gamesLink: connection.last_synced_at !== null }
+  const read = load.connections.find((c) => c.platform === platform) ?? null
+  const connection = latest === 'gone' ? null : (read ?? (latest?.platform === platform ? latest : null))
+  if (connection === null) return { state: 'not-connected', connecting: action === 'connecting' || action === 'syncing' }
+  return { state: 'connected', connection, syncing: action === 'syncing', gamesLink: connection.last_synced_at !== null && connection.last_error === null }
+}
+
+/** The row's Connect can be used: loaded, not connected, nothing under way. */
+export const canConnect = (view: RowView): boolean => view.state === 'not-connected' && !view.connecting
+
+/**
+ * How long until the server takes another sync (it runs at most once a minute per account, counted from the
+ * newest sync of any site), clamped to that minute.
+ */
+export const SYNC_THROTTLE_MS = 60_000
+export function syncWait(connections: Pick<Connection, 'last_synced_at'>[], now: number): number {
+  const newest = connections.reduce((m, c) => Math.max(m, c.last_synced_at ? Date.parse(c.last_synced_at) : 0), 0)
+  return Math.min(SYNC_THROTTLE_MS, Math.max(0, newest + SYNC_THROTTLE_MS - now))
 }
 
 /** The Disconnect confirmation; `count` is the site's games on the account, null when it couldn't be read. */
