@@ -96,7 +96,12 @@ export async function syncStale(deps: Deps, loadTree: (id: OpeningId) => Promise
     return (data ?? []) as Connection[]
   })
   const now = deps.now()
-  const stale = all.filter((c) => isStale(c.last_synced_at, now)).slice(0, limit)
+  // Longest unsynced first (never synced ahead), so a capped run doesn't pick the same people every day.
+  const since = (c: Connection) => (c.last_synced_at ? Date.parse(c.last_synced_at) : 0)
+  const stale = all
+    .filter((c) => isStale(c.last_synced_at, now))
+    .sort((a, b) => since(a) - since(b))
+    .slice(0, limit)
   const users = [...new Set(stale.map((c) => c.user_id))]
   let added = 0
   for (const userId of users) {

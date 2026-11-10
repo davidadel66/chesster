@@ -12,10 +12,15 @@ import type { Session } from './session'
 export interface VisitSync {
   status: 'idle' | 'syncing' | 'done' | 'error'
   message: string | null // the failure, when status is 'error'
+  failedAt: number | null // when it failed (a later sync of any site spends the message: `visitFailure`)
   version: number // moves each time a visit sync finished and fetched
 }
 
-export const VISIT_IDLE: VisitSync = { status: 'idle', message: null, version: 0 }
+export const VISIT_IDLE: VisitSync = { status: 'idle', message: null, failedAt: null, version: 0 }
+
+// Back from Lichess's sign-in, the Profile page connects the site and syncs it itself; a visit sync beside it
+// would only make that first sync wait out the server's minute. Read once, before Profile cleans the URL.
+const lichessReturn = typeof window !== 'undefined' && new URLSearchParams(location.search).get('connect') === 'lichess'
 
 export function useVisitSync(session: Session): VisitSync {
   // Tagged with the account it ran for: after a sign-out (or in as someone else) it reads as idle.
@@ -32,27 +37,37 @@ export function useVisitSync(session: Session): VisitSync {
     }
     const { id } = session.user
     if (startedFor.current === id) return
+    const first = startedFor.current === null && runs.current === 0
     startedFor.current = id
+    if (first && lichessReturn) return
     const run = ++runs.current
     const current = () => runs.current === run
+    // Each run starts from idle, so a run cut off by a sign-out never leaves its Syncing (or failure) behind.
+    const settle = (next: Partial<VisitSync>) => {
+      if (current()) setState((s) => ({ ...s, userId: id, status: 'idle', message: null, failedAt: null, ...next }))
+    }
     void (async () => {
       let connections
       try {
         connections = await loadConnections(id)
       } catch {
-        return // the pages show the failed read, with their Retry
+        settle({}) // the pages show the failed read, with their Retry
+        return
       }
-      if (!current() || !syncDueOnVisit(connections, Date.now())) return
-      setState((s) => ({ ...s, userId: id, status: 'syncing', message: null }))
+      if (!syncDueOnVisit(connections, Date.now())) {
+        settle({})
+        return
+      }
+      settle({ status: 'syncing' })
       try {
         const result = await syncNow()
-        if (current()) setState((s) => ({ userId: id, status: 'done', message: null, version: result.skipped ? s.version : s.version + 1 }))
+        if (current()) setState((s) => ({ ...s, userId: id, status: 'done', message: null, failedAt: null, version: result.skipped ? s.version : s.version + 1 }))
       } catch (e) {
-        if (current()) setState((s) => ({ ...s, userId: id, status: 'error', message: e instanceof Error ? e.message : 'something went wrong' }))
+        settle({ status: 'error', message: e instanceof Error ? e.message : 'something went wrong', failedAt: Date.now() })
       }
     })()
   }, [session])
   const userId = session.status === 'in' ? session.user.id : null
   if (userId === null || state.userId !== userId) return VISIT_IDLE
-  return { status: state.status, message: state.message, version: state.version }
+  return { status: state.status, message: state.message, failedAt: state.failedAt, version: state.version }
 }

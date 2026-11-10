@@ -232,6 +232,10 @@ test('sync on visit: a failed sync says so beside Refresh, no modal, and Refresh
   await page.getByTestId('games-refresh').click();
   await expect(page.getByTestId('games-notice')).toHaveText('No new games.');
   await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
+  // The Refresh spent the failure: Profile's row shows its synced text, not the old failure.
+  await goHash(page, '#/profile');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced just now');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveAttribute('data-error', 'false');
 });
 
 test('a failed read of the connections: the error state with Retry, never “No site connected”; Retry brings the page', async ({ page }) => {
@@ -393,7 +397,7 @@ test('390px wide: the populated page and the review popup fit the screen; rows r
 
 test('390px wide: no state of the page scrolls sideways', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  const longError: FakeConnection = { ...fresh(), last_error: 'Lichess answered 429 Too Many Requests; the next sync tries again within the hour' };
+  const longError: FakeConnection = { ...fresh(), last_error: 'Lichess answered 429 Too Many Requests; the next sync tries again on your next visit' };
   const cases: { name: string; ready: string; setup: () => Promise<void> }[] = [
     { name: 'signed out', ready: 'games-signed-out', setup: async () => void (await installFakeSupabase(page)) },
     {

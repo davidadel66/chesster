@@ -5,11 +5,11 @@ import { ApiError } from '../account/api'
 import { PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, syncNow, useConnections } from '../account/connections'
 import type { Connection } from '../account/connections'
 import { countSiteGames } from '../account/games'
-import { callbackError, finishLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
+import { callbackError, finishLichessConnect, forgetLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
 import { DELETE_WORD, canConnect, connectionRow, deleteConfirmed, disconnectText, syncWait } from '../account/profileView'
 import type { RowAction, RowLatest, RowView } from '../account/profileView'
 import { deleteAccount, signInWithEmail, signInWithGoogle, signOut, useSession } from '../account/session'
-import { syncedText } from '../account/synced'
+import { syncedText, visitFailure } from '../account/synced'
 import type { VisitSync } from '../account/visitSync'
 import { SiteHeader } from './SiteHeader'
 
@@ -173,15 +173,17 @@ function Connections({ userId, visitSync }: { userId: string; visitSync: VisitSy
   const callbackDone = useRef(false)
   useEffect(() => {
     if (callbackDone.current) return
-    const denied = callbackError(location.search)
     const callback = parseCallback(location.search)
-    if (denied === null && callback === null) return
+    const denied = callbackError(location.search)
+    if (callback === null && denied === null) return
     callbackDone.current = true
     history.replaceState(null, '', `${location.pathname}#/profile`)
-    if (denied !== null || callback === null) {
-      setRow('lichess', { ...IDLE, notice: { kind: 'error', text: denied ?? 'Lichess sign-in failed; try again.' } })
+    if (denied !== null) {
+      forgetLichessConnect()
+      setRow('lichess', { ...IDLE, notice: { kind: 'error', text: denied } })
       return
     }
+    if (callback === null) return
     setRow('lichess', { action: 'connecting', latest: null, notice: null })
     void (async () => {
       try {
@@ -342,10 +344,12 @@ interface ConnectionRowProps {
 /** One connected site: loading, a failed read with Retry, not connected with its Connect, or connected. */
 function ConnectionRow({ platform, view, status, visitSync, connect, onReload, onRetrySync, onDisconnect }: ConnectionRowProps) {
   const id = `connection-${platform}`
-  const busy = status.action !== 'idle'
-  // The sync on visit shows on every connected row the row's own work isn't already speaking for.
-  const syncing = view.state === 'connected' && (view.syncing || (!busy && visitSync.status === 'syncing'))
-  const visitFailed = !busy && status.notice === null && visitSync.status === 'error'
+  // The sync on visit shows on every connected row the row's own work isn't already speaking for; Disconnect
+  // waits for it (a sync still running would write the site back).
+  const visitSyncing = view.state === 'connected' && status.action === 'idle' && visitSync.status === 'syncing'
+  const busy = status.action !== 'idle' || visitSyncing
+  const syncing = view.state === 'connected' && (view.syncing || visitSyncing)
+  const visitFailed = view.state === 'connected' && !busy && status.notice === null ? visitFailure(visitSync, [view.connection.last_synced_at]) : null
   return (
     <li className="connection" data-testid={id} data-state={view.state} data-connected={view.state === 'connected'} aria-busy={view.state === 'loading' || busy || undefined}>
       <div className="connection-head">
@@ -379,8 +383,8 @@ function ConnectionRow({ platform, view, status, visitSync, connect, onReload, o
       {view.state === 'not-connected' && <div className="connection-actions">{connect}</div>}
       {view.state === 'connected' && (
         <div className="connection-actions">
-          <span className="connection-status" data-testid={`${id}-status`} data-error={view.connection.last_error !== null || visitFailed}>
-            {syncing ? 'Syncing your games…' : visitFailed ? `The sync failed: ${visitSync.message}` : syncedText(view.connection)}
+          <span className="connection-status" data-testid={`${id}-status`} data-error={view.connection.last_error !== null || visitFailed !== null}>
+            {syncing ? 'Syncing your games…' : (visitFailed ?? syncedText(view.connection))}
           </span>
           <span className="connection-buttons">
             {view.gamesLink && !syncing && (

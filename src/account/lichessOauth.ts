@@ -74,6 +74,9 @@ export async function startLichessConnect(): Promise<void> {
   location.assign(authorizeUrl({ clientId: location.origin, redirectUri: redirectUri(), challenge: await challengeOf(verifier), state }))
 }
 
+/** Forgets the verifier and state this tab remembered (a sign-in that came back without a code). */
+export const forgetLichessConnect = (): void => sessionStorage.removeItem(STORAGE)
+
 /**
  * Finishes the flow on return: checks the state, trades the code for the token. Resolves to the access token,
  * or an error message. Clears what the tab remembered either way.

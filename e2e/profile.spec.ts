@@ -153,10 +153,26 @@ test('the sync on visit: a stale row says Syncing… until it lands, then its sy
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
   await expect(page.getByTestId('connection-lichess-status')).toHaveText('Syncing your games…');
+  await expect(page.getByTestId('disconnect-lichess'), 'Disconnect waits for the sync').toBeDisabled();
   await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-state', 'not-connected');
   release();
+  await expect(page.getByTestId('disconnect-lichess')).toBeEnabled();
   await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced just now');
   expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(1);
+});
+
+test('back from connecting Lichess with another site stale: the connect’s own sync is the only one, with no wait', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { connections: [{ platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: syncedAgo(40), last_error: null }] });
+  fake.syncThrottleMs = 60_000;
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced just now'); // this visit's sync
+  const before = fake.requests.filter((r) => r === 'POST /api/sync').length;
+  fake.connections = fake.connections.map((c) => ({ ...c, last_synced_at: syncedAgo(40) })); // stale again for the next load
+  await page.getByTestId('connect-lichess').click(); // off to Lichess and back: a new page load
+  await expect(page.getByTestId('connection-lichess-notice')).toHaveText('Lichess connected as DavidOnLichess.');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced just now');
+  expect(fake.requests.filter((r) => r === 'POST /api/sync').length - before).toBe(1);
 });
 
 test('a cancelled Lichess sign-in: a notice on the Lichess row, and the URL is clean', async ({ page }) => {
@@ -216,7 +232,7 @@ test('390px wide: neither the signed-in nor the signed-out page scrolls sideways
   await page.setViewportSize({ width: 390, height: 844 });
   const fake = await installFakeSupabase(page, {
     user: { id: '11111111-2222-3333-4444-555555555555', email: 'a.very.long.address.for.testing@example-domain.com' },
-    connections: [lichess(), { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: null, last_error: 'Chess.com did not answer in time; it will be tried again within the hour' }],
+    connections: [lichess(), { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: syncedAgo(5), last_error: 'Chess.com did not answer in time; it will be tried again on your next visit' }],
   });
   await page.goto('/#/profile');
   await expect(page.getByTestId('profile-signed-out')).toBeVisible();

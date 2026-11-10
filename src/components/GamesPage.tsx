@@ -5,7 +5,7 @@ import type { Connection } from '../account/connections'
 import { loadAccountGames } from '../account/games'
 import { useSession } from '../account/session'
 import type { Session } from '../account/session'
-import { syncedText } from '../account/synced'
+import { syncedText, visitFailure } from '../account/synced'
 import type { VisitSync } from '../account/visitSync'
 import type { GameEntry } from '../games/dashboard'
 import type { ReviewFocus } from '../games/review'
@@ -77,13 +77,10 @@ function GamesPageBody({ session, userId, progress, visitSync }: { session: Sess
     loadGames()
   }
 
-  // A Refresh takes over from the sync on visit's message.
-  const [ownSync, setOwnSync] = useState(false)
   const syncing = refreshing || visitSync.status === 'syncing'
   const refresh = useCallback(async () => {
     if (userId === null || syncing) return
     setRefreshing(true)
-    setOwnSync(true)
     setNotice(null)
     try {
       const result = await syncNow()
@@ -95,7 +92,8 @@ function GamesPageBody({ session, userId, progress, visitSync }: { session: Sess
     }
     setRefreshing(false)
   }, [userId, syncing, reloadConnections, loadGames])
-  const shownNotice = notice ?? (!ownSync && visitSync.status === 'error' ? `The sync failed: ${visitSync.message}` : null)
+  // A failed sync on visit shows beside Refresh until a later sync (a Refresh) lands.
+  const shownNotice = notice ?? visitFailure(visitSync, connections.map((c) => c.last_synced_at))
 
   const games = { ...progress.games, ...account.games }
   const view: Progress = { ...progress, games }
