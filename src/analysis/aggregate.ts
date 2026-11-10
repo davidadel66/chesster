@@ -215,11 +215,12 @@ export const focusOf = (stage: StageName): StageFocus => (stage === 'book' || st
 export const STAGE_LABEL: Record<StageName, string> = { book: 'Book', afterBook: 'After book', middlegame: 'Middlegame', endgame: 'Endgame' }
 export const SPEED_LABEL: Record<GameSpeed, string> = { blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical' }
 export const RESULT_LABEL: Record<GameSummary['result'], string> = { win: 'Won', draw: 'Drew', loss: 'Lost' }
+export const SIDE_LABEL: Record<Side, string> = { white: 'White', black: 'Black' }
 
 /** "{Opening} as {Side}" for an opening id. */
 export function openingLabel(id: string): string {
   const o = openingById(id)
-  return o ? `${o.name} as ${o.learner === 'white' ? 'White' : 'Black'}` : id
+  return o ? `${o.name} as ${SIDE_LABEL[o.learner]}` : id
 }
 
 /** `+0.3`, `−0.4` (a true minus), `0.0`: an eval change in pawns. */

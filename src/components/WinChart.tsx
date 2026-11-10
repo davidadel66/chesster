@@ -1,12 +1,13 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { STAGE_LABEL } from '../analysis/aggregate'
-import type { GameDrill } from '../analysis/oneGame'
+import { GRADE_LABEL, MARKED, moveNumberAt } from '../analysis/oneGame'
+import type { GameDrill, MarkedGrade } from '../analysis/oneGame'
 
 const HEIGHT = 220
 const PAD = { top: 26, right: 10, bottom: 10, left: 36 }
 /** Dot radius by grade: size repeats the colour, so the grade never rests on colour alone. */
-const RADIUS = { inaccuracy: 4, error: 5.5, blunder: 7 } as Record<string, number>
+const RADIUS: Record<MarkedGrade, number> = { inaccuracy: 4, error: 5.5, blunder: 7 }
 /** A band narrower than this (px) gets no name above it. */
 const NAME_MIN = 70
 
@@ -76,7 +77,7 @@ export function WinChart({ drill, picked, onPick }: { drill: GameDrill; picked: 
           <g data-testid="win-book-exit">
             <line className="win-exit" x1={x(drill.bookExit)} x2={x(drill.bookExit)} y1={PAD.top} y2={HEIGHT - PAD.bottom} />
             <text className="win-axis" x={x(drill.bookExit) + 4} y={HEIGHT - PAD.bottom - 6}>
-              left book · move {Math.floor(drill.bookExit / 2) + 1}
+              out of book · move {moveNumberAt(drill.bookExit)}
             </text>
           </g>
         )}
@@ -104,13 +105,13 @@ export function WinChart({ drill, picked, onPick }: { drill: GameDrill; picked: 
               }}
             >
               <circle cx={x(m.ply + 1)} cy={y(m.after)} r={12} className="win-dot-hit" />
-              <circle cx={x(m.ply + 1)} cy={y(m.after)} r={RADIUS[m.grade] + (on ? 2 : 0)} className="win-dot-mark" data-on={on || undefined} />
+              <circle cx={x(m.ply + 1)} cy={y(m.after)} r={RADIUS[m.grade as MarkedGrade] + (on ? 2 : 0)} className="win-dot-mark" data-on={on || undefined} />
             </g>
           )
         })}
       </svg>
       {hovered && (
-        <div className="win-tip" style={{ left: Math.min(x(hovered.ply + 1) + 10, width - 150), top: PAD.top }} aria-hidden="true">
+        <div className="win-tip" style={{ left: Math.max(0, Math.min(x(hovered.ply + 1) + 10, width - 150)), top: PAD.top }} aria-hidden="true">
           <strong>{hovered.label}</strong> {Math.round(hovered.after)}%
         </div>
       )}
@@ -119,10 +120,10 @@ export function WinChart({ drill, picked, onPick }: { drill: GameDrill; picked: 
           <span className="win-key-line" />
           Your winning chances
         </span>
-        {(['inaccuracy', 'error', 'blunder'] as const).map((g) => (
+        {MARKED.map((g) => (
           <span key={g}>
             <span className="win-key-dot" data-grade={g} />
-            {g[0].toUpperCase() + g.slice(1)}
+            {GRADE_LABEL[g]}
           </span>
         ))}
       </div>

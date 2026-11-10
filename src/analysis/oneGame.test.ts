@@ -5,7 +5,9 @@ import type { AnalysedGame } from './aggregate'
 import { analysisRow } from './queue'
 import { sanToUci } from '../games/lichess'
 import { winPercent } from './winning'
-import { gameDate, gameDrill, gameRow, gameUrl, moveSentence, openPly, stepDot } from './oneGame'
+import { MARKED, gameDate, gameDrill, gameRow, gameUrl, moveSentence, openPly, stepDot } from './oneGame'
+import { stageOf } from './stages'
+import type { Grade } from './grades'
 
 /** https://lichess.org/HqjDTU4A, analysed with Lichess's own evals and better moves, played from `side`. */
 function lichessGame(side: GameSummary['side'], result: GameSummary['result'], book = 8): AnalysedGame {
@@ -111,16 +113,22 @@ describe('gameDrill', () => {
 })
 
 describe('openPly and stepDot', () => {
-  const white = gameDrill(lichessGame('white', 'win'))
+  const game = lichessGame('white', 'win')
+  const white = gameDrill(game)
   const plies = white.dots.map((m) => m.ply)
+  /** The game with your marked moves in some stages graded good instead. */
+  const without = (stages: string[]): AnalysedGame => ({
+    ...game,
+    row: { ...game.row, grades: game.row.grades.map((g, ply): Grade => (stages.includes(stageOf(game.row.stages, ply)) && (MARKED as readonly Grade[]).includes(g) ? 'good' : g)) },
+  })
 
   it('opens at your first graded move in the focused stage, else the first at all, else none', () => {
     const middle = white.dots.find((m) => m.stage === 'middlegame')!.ply
-    expect(openPly(white, 'middlegame')).toBe(middle)
+    expect(openPly(game, 'middlegame')).toBe(middle)
     const opening = white.dots.find((m) => m.stage === 'book' || m.stage === 'afterBook')
-    expect(openPly(white, 'opening')).toBe(opening ? opening.ply : plies[0])
-    expect(openPly({ ...white, dots: white.dots.filter((m) => m.stage !== 'endgame') }, 'endgame')).toBe(plies[0])
-    expect(openPly({ ...white, dots: [] }, 'opening')).toBeNull()
+    expect(openPly(game, 'opening')).toBe(opening ? opening.ply : plies[0])
+    expect(openPly(without(['endgame']), 'endgame')).toBe(plies[0])
+    expect(openPly(without(['book', 'afterBook', 'middlegame', 'endgame']), 'opening')).toBeNull()
   })
 
   it('steps to the next and previous graded move, stopping at the ends', () => {
@@ -156,5 +164,8 @@ describe('moveSentence', () => {
     const nd2 = d.dots.find((m) => m.ply === 54)!
     expect(moveSentence(nd2)).toBe(`Middlegame, move 28. You played Nd2 · best was ${nd2.bestSan} · winning chances ${Math.round(nd2.before)}% → ${Math.round(nd2.after)}%`)
     expect(moveSentence({ ...nd2, bestSan: 'Nd2' })).toBe(`Middlegame, move 28. You played Nd2 · winning chances ${Math.round(nd2.before)}% → ${Math.round(nd2.after)}%`)
+    const reply = d.moves[55]
+    expect(reply.yours).toBe(false)
+    expect(moveSentence(reply)).toMatch(/^Middlegame, move 28\. They played /)
   })
 })

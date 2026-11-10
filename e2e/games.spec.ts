@@ -10,9 +10,9 @@ import { sanToUci } from '../src/games/lichess';
 import type { GameSummary } from '../src/progress/progress';
 import { lineMoves, sanLine } from '../src/tree/format';
 import type { BandTree, OpeningTree } from '../src/tree/types';
-import { DEFAULT_FILTERS, RESULT_LABEL, SPEED_LABEL, analysedGames, filterGames, formatPercent, headline, stageMeta, stageRows, stageValue } from '../src/analysis/aggregate';
+import { DEFAULT_FILTERS, RESULT_LABEL, SIDE_LABEL, SPEED_LABEL, analysedGames, filterGames, formatPercent, headline, stageMeta, stageRows, stageValue } from '../src/analysis/aggregate';
 import type { AnalysedGame, GamesFilters, StageRow } from '../src/analysis/aggregate';
-import { SITE_LABEL, gameDate, gameDrill, gameRow, moveSentence, openPly } from '../src/analysis/oneGame';
+import { GRADE_LABEL, SITE_LABEL, gameDate, gameDrill, gameRow, moveNumberAt, moveSentence, openPly } from '../src/analysis/oneGame';
 import { openingById } from '../src/openings';
 import { DEFAULT_USER, installFakeSupabase, presetSignedIn, syncedAgo } from './fakes/account';
 import { FIXTURES, analysedFixtures } from './fakes/analysis';
@@ -721,7 +721,7 @@ test('the games list: eight rows of the selection, newest first, each with its d
     const row = rows.nth(i);
     await expect(row).toHaveAttribute('data-id', g.id);
     await expect(row.getByTestId('game-row-date')).toHaveText(`${gameDate(r.playedAt, Date.now())} · ${SITE_LABEL[r.site]} · ${SPEED_LABEL[r.speed!]}`);
-    await expect(row.getByTestId('game-row-opening')).toHaveText(`${openingById(r.openingId)!.name} as ${r.side === 'white' ? 'White' : 'Black'}`);
+    await expect(row.getByTestId('game-row-opening')).toHaveText(`${openingById(r.openingId)!.name} as ${SIDE_LABEL[r.side]}`);
     await expect(row.getByTestId('game-row-result')).toHaveText(RESULT_LABEL[r.result]);
     await expect(row.getByTestId('game-row-accuracy')).toHaveText(formatPercent(r.accuracy));
     await expect(row.getByTestId('game-row-turn')).toHaveText(r.turningPoint ?? '–');
@@ -746,7 +746,7 @@ async function expectPicked(page: Page, g: AnalysedGame, ply: number) {
   const move = drill.moves[ply];
   const dialog = page.getByTestId('game-dialog');
   await expect(dialog.locator('[data-testid="win-dot"][aria-pressed="true"]')).toHaveAttribute('data-ply', String(ply));
-  await expect(dialog.getByTestId('game-move-grade')).toHaveText(move.grade[0].toUpperCase() + move.grade.slice(1));
+  await expect(dialog.getByTestId('game-move-grade')).toHaveText(GRADE_LABEL[move.grade]);
   await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(move));
   await expect(dialog.getByTestId('game-board-played')).toHaveAttribute('data-fen', fenAfter(move.fenBefore, move.uci));
   await expect(dialog.getByTestId('game-board-best')).toHaveAttribute('data-fen', fenAfter(move.fenBefore, move.bestUci!));
@@ -764,8 +764,8 @@ test('one game: a row opens it at your first graded move in the focused stage; a
   const drill = gameDrill(fb);
   expect(drill.dots.map((m) => m.grade), 'an inaccuracy after the book, then a blunder in the middlegame').toEqual(['inaccuracy', 'blunder']);
   const [inacc, blunder] = drill.dots.map((m) => m.ply);
-  expect(openPly(drill, 'opening')).toBe(inacc);
-  expect(openPly(drill, 'middlegame')).toBe(blunder);
+  expect(openPly(fb, 'opening')).toBe(inacc);
+  expect(openPly(fb, 'middlegame')).toBe(blunder);
 
   // Book & after book focused: it opens at the inaccuracy after the book.
   await page.locator('[data-testid="game-row"][data-id="fb"]').click();
@@ -775,7 +775,7 @@ test('one game: a row opens it at your first graded move in the focused stage; a
   await expect(dialog.getByTestId('game-dialog-meta')).toHaveText(`${gameDate(r.playedAt, Date.now())} · Chess.com · Rapid · You 1520 v 1500`);
   await expect(dialog.getByTestId('game-dialog-heading')).toHaveText("King's Pawn Game as Black · Lost");
   await expect(dialog.getByTestId('win-band')).toHaveCount(drill.bands.length);
-  await expect(dialog.getByTestId('win-book-exit')).toContainText(`left book · move ${Math.floor(drill.bookExit! / 2) + 1}`);
+  await expect(dialog.getByTestId('win-book-exit')).toContainText(`out of book · move ${moveNumberAt(drill.bookExit!)}`);
   await expect(dialog.getByTestId('win-dot')).toHaveCount(2);
   await expectPicked(page, fb, inacc);
   await expect(dialog.getByTestId('game-dialog-site')).toHaveAttribute('href', 'https://www.chess.com/game/live/fb');

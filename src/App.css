@@ -2213,7 +2213,7 @@ button:disabled {
 }
 
 .games-list {
-  --game-cols: 180px minmax(160px, 1.4fr) 56px minmax(140px, 1.6fr) 72px minmax(120px, 1fr);
+  --game-cols: 180px minmax(160px, 1.4fr) 56px 72px minmax(140px, 1.6fr) minmax(120px, 1fr);
   padding: 8px 18px 18px;
 }
 

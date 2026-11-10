@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { RESULT_LABEL, SPEED_LABEL, STAGE_LABEL, formatPercent } from '../analysis/aggregate'
+import { RESULT_LABEL, SIDE_LABEL, SPEED_LABEL, STAGE_LABEL, formatPercent } from '../analysis/aggregate'
 import type { AnalysedGame } from '../analysis/aggregate'
 import { SITE_LABEL, gameDate, gameRow } from '../analysis/oneGame'
 import type { GameRow } from '../analysis/oneGame'
@@ -16,7 +16,7 @@ const FIRST_ROWS = 8
  */
 export function GamesList({ games, now, onOpen }: { games: AnalysedGame[]; now: number; onOpen: (game: AnalysedGame) => void }) {
   const [all, setAll] = useState(false)
-  const shown = all ? games : games.slice(0, FIRST_ROWS)
+  const shown = useMemo(() => (all ? games : games.slice(0, FIRST_ROWS)), [games, all])
   const rows = useMemo(() => shown.map(gameRow), [shown])
   return (
     <section className="games-list-section" aria-labelledby="games-list-title" data-testid="games-list">
@@ -26,8 +26,8 @@ export function GamesList({ games, now, onOpen }: { games: AnalysedGame[]; now: 
           <span>Date</span>
           <span>Opening</span>
           <span>Result</span>
-          <span>Stages</span>
           <span>Accuracy</span>
+          <span>Stages</span>
           <span>Turning point</span>
         </div>
         <ol className="games-list-rows">
@@ -56,18 +56,18 @@ function GameRowButton({ row, now, onClick }: { row: GameRow; now: number; onCli
         {row.speed && ` · ${SPEED_LABEL[row.speed]}`}
       </span>
       <span className="game-row-opening" data-testid="game-row-opening">
-        {opening?.name ?? row.openingId} <span className="game-row-muted">as {row.side === 'white' ? 'White' : 'Black'}</span>
+        {opening?.name ?? row.openingId} <span className="game-row-muted">as {SIDE_LABEL[row.side]}</span>
       </span>
       <span className="game-row-result" data-result={row.result} data-testid="game-row-result">
         {RESULT_LABEL[row.result]}
+      </span>
+      <span className="game-row-accuracy" data-testid="game-row-accuracy">
+        {formatPercent(row.accuracy)}
       </span>
       <span className="game-stage-bar" data-testid="game-row-stages" aria-label={row.stages.map((s) => STAGE_LABEL[s.stage]).join(', ')} role="img">
         {row.stages.map((s) => (
           <span key={s.stage} data-stage={s.stage} style={{ flexGrow: s.share }} />
         ))}
-      </span>
-      <span className="game-row-accuracy" data-testid="game-row-accuracy">
-        {formatPercent(row.accuracy)}
       </span>
       <span className="game-row-turn" data-testid="game-row-turn">
         {row.turningPoint ?? '–'}

@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent } from 'react'
 import { Chess } from 'chess.js'
-import { RESULT_LABEL, SPEED_LABEL, STAGE_LABEL, formatPercent } from '../analysis/aggregate'
+import { RESULT_LABEL, SPEED_LABEL, STAGE_LABEL, formatPercent, openingLabel } from '../analysis/aggregate'
 import type { AnalysedGame } from '../analysis/aggregate'
-import { SITE_LABEL, gameDate, gameDrill, gameUrl, moveSentence, stepDot } from '../analysis/oneGame'
+import { GRADE_LABEL, SITE_LABEL, gameDate, gameDrill, gameUrl, moveSentence, stepDot } from '../analysis/oneGame'
 import type { DrillMove } from '../analysis/oneGame'
-import { STAGES } from '../analysis/stages'
-import { openingById } from '../openings'
+import type { Side } from '../openings'
 import { moveLabel, playUci } from '../tree/format'
 import { Board } from './StudyBoard'
 import { WinChart } from './WinChart'
@@ -71,7 +70,7 @@ export function GameDialog({ game: analysed, ply, now, onClose }: GameDialogProp
             {meta.join(' · ')}
           </div>
           <h2 id="game-dialog-title" data-testid="game-dialog-heading">
-            {openingById(game.openingId)?.name ?? game.openingId} as {game.side === 'white' ? 'White' : 'Black'} · {RESULT_LABEL[game.result]}
+            {openingLabel(game.openingId)} · {RESULT_LABEL[game.result]}
           </h2>
         </div>
         <div className="game-dialog-actions">
@@ -86,7 +85,7 @@ export function GameDialog({ game: analysed, ply, now, onClose }: GameDialogProp
         </div>
       </header>
       <dl className="game-dialog-acc" data-testid="game-dialog-acc">
-        {STAGES.map((s) => (
+        {drill.bands.map(({ stage: s }) => (
           <div key={s} data-stage={s}>
             <dt>
               <span className="game-key" aria-hidden="true" />
@@ -102,7 +101,7 @@ export function GameDialog({ game: analysed, ply, now, onClose }: GameDialogProp
           <div className="game-move-text">
             <div className="game-move-nav">
               <span className="game-grade" data-grade={move.grade} data-testid="game-move-grade">
-                {move.grade[0].toUpperCase() + move.grade.slice(1)}
+                {GRADE_LABEL[move.grade]}
               </span>
               <button type="button" className="btn-secondary game-step" aria-label="Previous" disabled={!hasPrev} data-testid="game-prev" onClick={() => step(-1)}>
                 ←
@@ -123,7 +122,7 @@ export function GameDialog({ game: analysed, ply, now, onClose }: GameDialogProp
 }
 
 /** The position after the move played beside the one after the best move. */
-function BoardPair({ move, orientation }: { move: DrillMove; orientation: AnalysedGame['game']['side'] }) {
+function BoardPair({ move, orientation }: { move: DrillMove; orientation: Side }) {
   const boards = [{ key: 'played', caption: 'Played', label: move.label, uci: move.uci }]
   if (move.bestUci !== null && move.bestSan !== null && move.bestUci !== move.uci) {
     boards.push({ key: 'best', caption: 'Best', label: moveLabel(move.ply, move.bestSan), uci: move.bestUci })

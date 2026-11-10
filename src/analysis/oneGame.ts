@@ -58,6 +58,7 @@ export function gameRow({ id, game, row }: AnalysedGame): GameRow {
 export interface DrillMove {
   ply: number
   moveNumber: number
+  yours: boolean // your move, or the opponent's
   label: string // "28.Nd2", "17…Rc6"
   stage: StageName
   grade: Grade
@@ -79,7 +80,14 @@ export interface GameDrill {
   stageAccuracy: Record<StageName, number | null> // yours; null without a move of yours there
 }
 
-const MARKED: readonly Grade[] = ['inaccuracy', 'error', 'blunder']
+/** The grades the chart marks with a dot, in order of weight. */
+export type MarkedGrade = 'inaccuracy' | 'error' | 'blunder'
+export const MARKED: readonly MarkedGrade[] = ['inaccuracy', 'error', 'blunder']
+const isMarked = (g: Grade): g is MarkedGrade => (MARKED as readonly Grade[]).includes(g)
+export const GRADE_LABEL: Record<Grade, string> = { best: 'Best', good: 'Good', inaccuracy: 'Inaccuracy', error: 'Error', blunder: 'Blunder' }
+
+/** The move number of the move played at `ply` (or of the position before it). */
+export const moveNumberAt = (ply: number): number => Math.floor(ply / 2) + 1
 
 export function gameDrill({ game, row }: AnalysedGame): GameDrill {
   const side = game.side
@@ -100,7 +108,8 @@ export function gameDrill({ game, row }: AnalysedGame): GameDrill {
     const san = playUci(chess, uci).san
     return {
       ply,
-      moveNumber: Math.floor(ply / 2) + 1,
+      moveNumber: moveNumberAt(ply),
+      yours: moverAt(ply) === side,
       label: moveLabel(ply, san),
       stage: stageOf(row.stages, ply),
       grade: row.grades[ply],
@@ -120,20 +129,27 @@ export function gameDrill({ game, row }: AnalysedGame): GameDrill {
     bands: bands(row.stages),
     bookExit: row.stages.book < row.stages.plies ? row.stages.book : null,
     moves,
-    dots: moves.filter((m) => moverAt(m.ply) === side && MARKED.includes(m.grade)),
+    dots: moves.filter((m) => m.yours && isMarked(m.grade)),
     stageAccuracy,
   }
 }
 
-/** "{Stage}, move {n}. You played {SAN} · best was {SAN} · winning chances {a}% → {b}%" (no best when it was yours). */
+/**
+ * "{Stage}, move {n}. You played {SAN} · best was {SAN} · winning chances {a}% → {b}%" (no best when it was the
+ * move played; "They played" for the opponent's move; the winning chances are always yours).
+ */
 export function moveSentence(m: DrillMove): string {
   const best = m.bestSan !== null && m.bestSan !== m.san ? ` · best was ${m.bestSan}` : ''
-  return `${STAGE_LABEL[m.stage]}, move ${m.moveNumber}. You played ${m.san}${best} · winning chances ${Math.round(m.before)}% → ${Math.round(m.after)}%`
+  return `${STAGE_LABEL[m.stage]}, move ${m.moveNumber}. ${m.yours ? 'You' : 'They'} played ${m.san}${best} · winning chances ${Math.round(m.before)}% → ${Math.round(m.after)}%`
 }
 
-/** Where a game opens from the list: your first graded move in the focused stage, else your first at all. */
-export function openPly(drill: Pick<GameDrill, 'dots'>, focus: StageFocus): number | null {
-  return (drill.dots.find((m) => focusOf(m.stage) === focus) ?? drill.dots[0])?.ply ?? null
+/**
+ * Where a game opens from the list: your first inaccuracy, error or blunder in the focused stage, else your first
+ * at all (null without one). From the row alone, without replaying the game.
+ */
+export function openPly({ game, row }: AnalysedGame, focus: StageFocus): number | null {
+  const marked = row.grades.flatMap((g, ply) => (moverAt(ply) === game.side && isMarked(g) ? [ply] : []))
+  return marked.find((ply) => focusOf(stageOf(row.stages, ply)) === focus) ?? marked[0] ?? null
 }
 
 /** The next (1) or previous (−1) graded move from `ply` (from nothing: the first); null past the ends. */

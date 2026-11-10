@@ -102,6 +102,9 @@ function scripted(spec: FixtureSpec, summary: GameSummary): { evals: Evaluation[
   };
   const blunderPly = mistakeAt(spec.blunder);
   const inaccuracyPly = mistakeAt(spec.inaccuracy);
+  if ((inaccuracyPly >= 0 && inaccuracyPly === blunderPly) || Math.max(blunderPly, inaccuracyPly) >= spec.moves.length) {
+    throw new Error(`fixture ${spec.id}: the blunder and the inaccuracy need two of your moves in non-empty stages`);
+  }
   for (let pos = 0; pos <= spec.moves.length; pos++) {
     let pawns = 0.2;
     later.forEach((stage, i) => {
