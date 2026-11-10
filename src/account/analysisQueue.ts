@@ -7,13 +7,14 @@ import type { BotEngine } from '../game/engine'
 import type { GameSummary } from '../progress/progress'
 import type { Evaluation } from '../tree/types'
 import { loadAnalysisRows, saveAnalysisRow } from './analysis'
+import { onGamesAdded } from './connections'
 import { loadAccountGames } from './games'
 import type { Session } from './session'
 import type { VisitSync } from './visitSync'
 
 /**
  * The analysis queue (game-analysis spec "The engine and the queue"; ADR 0005): Root holds it beside the visit
- * sync. Signed in, once the visit sync has settled (and again whenever it fetched), it reads the account's games
+ * sync. Signed in, once the visit sync has settled (and again whenever a sync of this tab added games), it reads the account's games
  * and analysis rows, then works through `workList`: recomputes stale rows without the engine, then analyses
  * one game at a time in one Stockfish lite worker at `ANALYSIS_NODES` a position, newest first, and upserts each
  * finished game's row. It runs only while the tab is visible and no bot game is busy (the current position
@@ -29,7 +30,7 @@ export interface AnalysisQueue {
   rows: Record<string, AnalysisRow> // every row read or written on this start
 }
 
-export const QUEUE_IDLE: AnalysisQueue = { status: 'idle', done: 0, total: 0, rows: {} }
+const QUEUE_IDLE: AnalysisQueue = { status: 'idle', done: 0, total: 0, rows: {} }
 const LOCK_NAME = 'e4pawn-analysis'
 
 export function useAnalysisQueue(session: Session, visitSync: VisitSync, botGameBusy: boolean): AnalysisQueue {
@@ -42,7 +43,10 @@ export function useAnalysisQueue(session: Session, visitSync: VisitSync, botGame
     document.addEventListener('visibilitychange', update)
     return () => document.removeEventListener('visibilitychange', update)
   }, [gate, botGameBusy])
-  const { settled, version } = visitSync
+  // Starts over (from the rows) whenever a sync of this tab added games: the visit sync's, Refresh's, a connect's.
+  const [added, setAdded] = useState(0)
+  useEffect(() => onGamesAdded(() => setAdded((n) => n + 1)), [])
+  const { settled } = visitSync
   useEffect(() => {
     if (userId === null || !settled) return
     const abort = new AbortController()
@@ -51,7 +55,7 @@ export function useAnalysisQueue(session: Session, visitSync: VisitSync, botGame
     }
     runQueue(userId, gate, abort.signal, publish).catch(() => {}) // anything left over waits for the next start
     return () => abort.abort()
-  }, [userId, settled, version, gate])
+  }, [userId, settled, added, gate])
   return userId !== null && state.userId === userId ? state.queue : QUEUE_IDLE
 }
 
@@ -80,8 +84,13 @@ function createGate(): Gate {
       open || signal.aborted
         ? Promise.resolve()
         : new Promise((resolve) => {
-            waiters.push(resolve)
-            signal.addEventListener('abort', () => resolve(), { once: true })
+            const wake = () => {
+              signal.removeEventListener('abort', wake)
+              waiters = waiters.filter((w) => w !== wake)
+              resolve()
+            }
+            waiters.push(wake)
+            signal.addEventListener('abort', wake, { once: true })
           }),
   }
 }
@@ -102,7 +111,7 @@ async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish
     const { done, total } = workList(games, rows)
     publish({ status, done, total, rows }) // `rows` is replaced, never changed in place
   }
-  let fresh = true // the rows were just read
+  let rowsJustRead = true
   for (;;) {
     if (signal.aborted) return
     const plan = workList(games, rows)
@@ -115,14 +124,14 @@ async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish
     if (signal.aborted) return
     const outcome = await withLock(signal, async (waited): Promise<Outcome> => {
       // Another tab (or this one, before a pause) may have written rows since they were read.
-      if (waited || !fresh) {
+      if (waited || !rowsJustRead) {
         try {
           rows = await loadAnalysisRows(userId)
         } catch {
           return 'stopped'
         }
       }
-      fresh = false
+      rowsJustRead = false
       const next = workList(games, rows)
       show()
       return work(next.recompute, next.analyse)
@@ -152,6 +161,7 @@ async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish
     try {
       for (const id of analyse) {
         if (skipped.has(id)) continue
+        if (!gate.open) return 'paused' // before loading the engine: a lock taken while hidden loads nothing
         if (!engineSupported()) return 'unavailable'
         try {
           engine ??= createEngine(engineUrlParam())
@@ -159,19 +169,25 @@ async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish
           return 'unavailable'
         }
         const game = games[id]
+        let analysed: Awaited<ReturnType<typeof analyseGame>>
         try {
-          const analysed = await analyseGame(engine, game.moves ?? [], gate, signal)
-          if (analysed === 'paused' || analysed === 'stopped') return analysed
-          const row = analysisRow(id, game, analysed.evals, analysed.best, Date.now())
-          await saveAnalysisRow(userId, row)
-          rows = { ...rows, [id]: row }
-          show()
+          analysed = await analyseGame(engine, game.moves ?? [], gate, signal)
         } catch (e) {
           if (signal.aborted) return 'stopped'
           if (e instanceof EngineLoadError) return 'unavailable'
           skipped.add(id)
           engine.dispose() // a timed-out or failed engine is gone; the next game gets a new one
           engine = null
+          continue
+        }
+        if (analysed === 'paused' || analysed === 'stopped') return analysed
+        try {
+          const row = analysisRow(id, game, analysed.evals, analysed.best, Date.now())
+          await saveAnalysisRow(userId, row)
+          rows = { ...rows, [id]: row }
+          show()
+        } catch {
+          skipped.add(id) // a failed write (or derivation): the engine is fine, the game waits for the next start
         }
       }
       return 'finished'
@@ -194,9 +210,9 @@ async function analyseGame(
   for (const fen of fensAlong(moves)) {
     if (signal.aborted) return 'stopped'
     if (!gate.open) return 'paused'
-    const a = await engine.analyseNodes(fen, ANALYSIS_NODES)
-    evals.push(a.ev)
-    best.push(a.best)
+    const position = await engine.analyseNodes(fen, ANALYSIS_NODES)
+    evals.push(position.ev)
+    best.push(position.best)
   }
   return { evals, best }
 }

@@ -17,4 +17,8 @@ describe('finishedEval', () => {
   it('leaves a position with moves to play to the engine', () => {
     expect(finishedEval('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1')).toBeNull()
   })
+
+  it('leaves a position at the fifty-move clock to the engine: the draw is a claim, the game may go on', () => {
+    expect(finishedEval('4k3/8/8/8/8/8/4R3/4K3 w - - 100 120')).toBeNull()
+  })
 })

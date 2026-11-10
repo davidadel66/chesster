@@ -55,9 +55,9 @@ export interface BotEngine {
   /**
    * The eval (White's view) and best move after `nodes` nodes, from a fresh `ucinewgame`, so the answer depends
    * only on the position and the limit. A finished position is scored by `finishedEval` and never sent. Past
-   * `timeoutMs` the engine is closed and the call rejects (an `EngineLoadError` if it never started).
+   * `ANALYSIS_TIMEOUT_MS` the engine is closed and the call rejects (an `EngineLoadError` if it never started).
    */
-  analyseNodes(fen: string, nodes: number, timeoutMs?: number): Promise<Analysis>
+  analyseNodes(fen: string, nodes: number): Promise<Analysis>
   dispose(): void
 }
 
@@ -130,11 +130,11 @@ export function createEngine(url: string = ENGINE_URL): BotEngine {
         const lines = await go(fen, `go depth ${depth}`)
         return { ev: parseScore(lines, fen) ?? { cp: 0 }, best: parseBestMove(lines.at(-1) ?? '') }
       }),
-    analyseNodes: (fen, nodes, timeoutMs = ANALYSIS_TIMEOUT_MS) => {
+    analyseNodes: (fen, nodes) => {
       const over = finishedEval(fen)
       if (over) return Promise.resolve({ ev: over, best: null })
       return run(async () => {
-        const timer = setTimeout(() => fail(loaded ? new Error(`No answer in ${timeoutMs / 1000} s`) : new EngineLoadError()), timeoutMs)
+        const timer = setTimeout(() => fail(loaded ? new Error(`No answer in ${ANALYSIS_TIMEOUT_MS / 1000} s`) : new EngineLoadError()), ANALYSIS_TIMEOUT_MS)
         try {
           await ready
           const lines = await go(fen, `go nodes ${nodes}`)

@@ -35,7 +35,7 @@ export interface WorkList {
 }
 
 export function workList(games: Record<string, GameSummary>, rows: Record<string, AnalysisRow>): WorkList {
-  const fresh: string[] = []
+  const unanalysed: string[] = []
   const stale: string[] = []
   const recompute: string[] = []
   const ids = Object.keys(games)
@@ -45,11 +45,12 @@ export function workList(games: Record<string, GameSummary>, rows: Record<string
     const game = games[id]
     const row = rows[id]
     const plies = game.moves!.length
-    if (!row) fresh.push(id)
+    if (!row) unanalysed.push(id)
     else if (row.engine !== ANALYSIS_ENGINE || row.evals.length !== plies + 1 || row.best.length !== plies + 1) stale.push(id)
+    else if (row.version > ANALYSIS_VERSION) continue // a newer app's: current here, and never written back older
     else if (row.version < ANALYSIS_VERSION || row.stages.book !== Math.min(game.inBookPlies, plies)) recompute.push(id)
   }
-  const analyse = [...fresh, ...stale]
+  const analyse = [...unanalysed, ...stale]
   return { analyse, recompute, done: ids.length - analyse.length - recompute.length, total: ids.length }
 }
 

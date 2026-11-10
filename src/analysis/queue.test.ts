@@ -73,6 +73,12 @@ describe('workList', () => {
     expect(workList(games, rows)).toEqual({ analyse: [], recompute: ['b', 'a'], done: 1, total: 3 })
   })
 
+  it('never recomputes a row a newer app wrote, even when the book plies changed (it would write it back older)', () => {
+    const games = { a: game(1000) }
+    const rows = { a: row('a', { ...games.a, inBookPlies: 2 }, { version: ANALYSIS_VERSION + 1 }) }
+    expect(workList(games, rows)).toEqual({ analyse: [], recompute: [], done: 1, total: 1 })
+  })
+
   it('compares the book plies as the stages store them: never past the game’s end', () => {
     const games = { a: game(1000, { inBookPlies: 9 }) }
     expect(workList(games, { a: row('a', games.a) }).recompute).toEqual([])

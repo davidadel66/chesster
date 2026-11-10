@@ -538,6 +538,7 @@ test('390px wide: no state of the page scrolls sideways', async ({ page }) => {
 
 const movesOf = (g: { summary: unknown }) => (g.summary as GameSummary).moves!;
 const analysisWrites = (fake: { requests: string[] }) => fake.requests.filter((r) => r.startsWith('POST /rest/v1/game_analysis')).length;
+const analysisReads = (fake: { requests: string[] }) => fake.requests.filter((r) => r.startsWith('GET /rest/v1/game_analysis')).length;
 /** Hides or shows the tab, as the browser would: `visibilityState` and the `visibilitychange` event. */
 const setHidden = (page: Page, hidden: boolean) =>
   page.evaluate((h) => {
@@ -570,10 +571,10 @@ test('analysis queue: a route-served fake worker analyses every game, newest fir
   }
 
   // A reload reads the rows and finds nothing to do.
-  const reads = fake.requests.filter((r) => r.startsWith('GET /rest/v1/game_analysis')).length;
+  const reads = analysisReads(fake);
   await page.reload();
   await expect(report(page)).toBeVisible();
-  await expect.poll(() => fake.requests.filter((r) => r.startsWith('GET /rest/v1/game_analysis')).length).toBeGreaterThan(reads);
+  await expect.poll(() => analysisReads(fake)).toBeGreaterThan(reads);
   await page.waitForTimeout(800);
   await expect(count).toHaveCount(0);
   expect(analysisWrites(fake), 'nothing analysed again').toBe(4);

@@ -63,11 +63,21 @@ let syncing = 0
 /** Whether a `syncNow()` of this tab is under way (the visit sync's, Refresh's, a connect's): a tab's return waits it out. */
 export const syncInFlight = (): boolean => syncing > 0
 
+const gamesAdded = new Set<() => void>()
+
+/** Calls `listener` after each sync of this tab that added games (the analysis queue reads them); returns the unsubscribe. */
+export function onGamesAdded(listener: () => void): () => void {
+  gamesAdded.add(listener)
+  return () => gamesAdded.delete(listener)
+}
+
 /** Pulls new games for every connected site now (the server throttles it to once a minute). */
 export async function syncNow() {
   syncing++
   try {
-    return await api<{ connections: Connection[]; added: number; skipped: boolean }>('/api/sync')
+    const result = await api<{ connections: Connection[]; added: number; skipped: boolean }>('/api/sync')
+    if (result.added > 0) for (const listener of gamesAdded) listener()
+    return result
   } finally {
     syncing--
   }

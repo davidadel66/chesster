@@ -39,7 +39,7 @@ export function fakeEvals(moves: string[]): Evaluation[] {
 }
 
 /** Routes the fake worker for these games' positions; each answer comes `delayMs` after its `go`. */
-export async function installFakeEngine(page: Page, games: string[][], opts: { delayMs?: number; nodes?: number } = {}): Promise<void> {
+export async function installFakeEngine(page: Page, games: string[][], opts: { delayMs?: number } = {}): Promise<void> {
   const table: Record<string, { cp: number; best: string }> = {};
   for (const moves of games) {
     const chess = new Chess();
@@ -54,7 +54,7 @@ export async function installFakeEngine(page: Page, games: string[][], opts: { d
   }
   const script = `
 const TABLE = ${JSON.stringify(table)};
-const GO = 'go nodes ${opts.nodes ?? ANALYSIS_NODES}';
+const GO = 'go nodes ${ANALYSIS_NODES}';
 const DELAY = ${opts.delayMs ?? 0};
 let fen = null;
 onmessage = (e) => {

@@ -68,7 +68,7 @@ interface AppProps {
   /** A bot game finished and scored (gamification 04). */
   onGamePlayed: (game: GameSummary) => void
   /** A bot game's engine is busy (playing or scoring), or no longer: the analysis queue waits meanwhile. */
-  onBotGameBusy?: (busy: boolean) => void
+  onBotGameBusy: (busy: boolean) => void
   /** Your streak, for the header chip. */
   streak: number
   /** Open on this level and node (a hotspot's link from your games); a node the level lacks is ignored. */
