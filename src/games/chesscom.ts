@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import type { Side } from '../openings'
+import { isGameSpeed } from '../progress/progress'
 import type { GameOutcome } from '../progress/progress'
 import type { PlayedGame } from './match'
 
@@ -11,7 +12,6 @@ import type { PlayedGame } from './match'
 export const CHESSCOM_API = 'https://api.chess.com/pub/player/'
 export const MAX_GAMES = 100
 export const MAX_MONTHS = 12
-const TIME_CLASSES = new Set(['blitz', 'rapid', 'classical'])
 const DRAWS = new Set(['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 'timevsinsufficient'])
 
 /** A game as Chess.com's archive lists it, the fields we read. */
@@ -22,6 +22,7 @@ export interface ChesscomGameJson {
   rated: boolean
   rules: string // 'chess' for standard chess
   time_class: string
+  time_control?: string // seconds: '180+2', or '600' with no increment
   white: ChesscomPlayer
   black: ChesscomPlayer
 }
@@ -67,9 +68,16 @@ export function outcomeFor(you: ChesscomPlayer, opponent: ChesscomPlayer): GameO
   return DRAWS.has(you.result) || DRAWS.has(opponent.result) ? 'draw' : 'loss'
 }
 
+/** The time control as "initial+increment" ('600' → '600+0'); null when absent or not of that form (daily). */
+export function clockOf(timeControl: string | undefined): string | null {
+  const m = /^(\d+)(?:\+(\d+))?$/.exec(timeControl ?? '')
+  return m ? `${m[1]}+${m[2] ?? '0'}` : null
+}
+
 /** A row as a game you played; null when it isn't a rated standard blitz/rapid/classical game of yours with moves. */
 export function toPlayedGame(row: ChesscomGameJson, username: string): PlayedGame | null {
-  if (!row.rated || row.rules !== 'chess' || !TIME_CLASSES.has(row.time_class) || !row.pgn) return null
+  const speed = row.time_class
+  if (!row.rated || row.rules !== 'chess' || !isGameSpeed(speed) || !row.pgn) return null
   const name = username.toLowerCase()
   let side: Side
   if (row.white.username.toLowerCase() === name) side = 'white'
@@ -86,6 +94,9 @@ export function toPlayedGame(row: ChesscomGameJson, username: string): PlayedGam
     rating: you.rating ?? null,
     moves,
     result: outcomeFor(you, opponent),
+    speed,
+    clock: clockOf(row.time_control),
+    ratings: { white: row.white.rating ?? null, black: row.black.rating ?? null },
   }
 }
 

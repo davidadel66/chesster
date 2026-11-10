@@ -14,7 +14,9 @@ import { HttpError } from './http'
 /**
  * Syncing an account's connected sites (profiles spec, ticket 03): per connection, fetch what is new, match
  * it with the shared matcher against the trees, insert the summaries, move the cursor; errors land on the
- * connection and never stop the others. The user-triggered sync is throttled to once a minute.
+ * connection and never stop the others. The user-triggered sync is throttled to once a minute. A cursor from
+ * before game analysis makes its sync the one re-import (`overwrite`, src/games/sync.ts): the first-sync window
+ * again, stored games included, upserted over the old summaries.
  */
 export interface SyncResult {
   connections: Connection[]
@@ -56,27 +58,31 @@ export async function syncConnection(
   try {
     let cursor: LichessCursor | ChesscomCursor
     let rows: ReturnType<typeof gameRows>
+    let overwrite: boolean
+    const known = await knownIds(deps, c.user_id, c.platform)
+    let skip: ReadonlySet<string> = known // the stored games not to read again (none on the re-import)
     if (c.platform === 'lichess') {
       const plan = lichessPlan(c.cursor as LichessCursor, now)
+      overwrite = plan.overwrite
+      if (overwrite) skip = new Set()
       const played = await fetchGames(c.username, plan.since, deps.fetch, plan.max)
-      const known = await knownIds(deps, c.user_id, 'lichess')
-      const fresh = played.filter((g) => !known.has(g.id))
-      const { games } = await matchAll(fresh, loadTree, 'lichess')
+      const { games } = await matchAll(played.filter((g) => !skip.has(g.id)), loadTree, 'lichess')
       rows = gameRows(c.user_id, 'lichess', games)
       cursor = advanceLichess(c.cursor as LichessCursor, played, now)
     } else {
       const plan = chesscomPlan(c.cursor as ChesscomCursor, now)
-      const known = await knownIds(deps, c.user_id, 'chesscom')
-      const played = await fetchChesscomGames(c.username, known, deps.fetch, plan)
+      overwrite = plan.overwrite
+      if (overwrite) skip = new Set()
+      const played = await fetchChesscomGames(c.username, skip, deps.fetch, plan)
       const { games } = await matchAll(played, loadTree, 'chesscom')
       rows = gameRows(c.user_id, 'chesscom', games)
       cursor = advanceChesscom(now)
     }
     if (rows.length > 0) {
-      const { error } = await deps.supabase.from('games').upsert(rows, { onConflict: 'user_id,id', ignoreDuplicates: true })
+      const { error } = await deps.supabase.from('games').upsert(rows, { onConflict: 'user_id,id', ignoreDuplicates: !overwrite })
       if (error) throw new HttpError(500, `could not save the games: ${error.message}`)
     }
-    count(rows.length)
+    count(rows.filter((r) => !known.has(r.id)).length) // a rewritten game isn't a new one
     const next: Connection = { ...c, cursor: cursor as Record<string, unknown>, last_synced_at: new Date(now).toISOString(), last_error: null }
     await deps.supabase.from('connections').upsert(next, { onConflict: 'user_id,platform' })
     return next

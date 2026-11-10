@@ -67,6 +67,13 @@ describe('openingOf', () => {
 })
 
 describe('matchGame', () => {
+  it('carries the speed, clock and ratings into the summary; a game without them (a bot game) gets nulls', () => {
+    const moves = lineUci(italian, '1400-1800', deepLeaf(italian, '1400-1800'))
+    const s = matchGame({ ...game(moves), speed: 'blitz', clock: '180+2', ratings: { white: 1500, black: 1620 } }, italian, 'lichess')
+    expect(s).toMatchObject({ speed: 'blitz', clock: '180+2', ratings: { white: 1500, black: 1620 } })
+    expect(matchGame(game(moves), italian, 'bot')).toMatchObject({ speed: null, clock: null, ratings: { white: null, black: null } })
+  })
+
   it('a game that follows a whole line stays in book until the line ends', () => {
     const leaf = deepLeaf(italian, '1400-1800')
     const moves = lineUci(italian, '1400-1800', leaf)

@@ -69,6 +69,19 @@ describe('games in the record', () => {
     expect(parseProgress(serializeProgress(p))).toEqual(p)
   })
 
+  it('keeps a game’s speed, clock and ratings through a round trip; games stored without them still load', () => {
+    const p = addGames(emptyProgress(), {
+      a: game({ speed: 'rapid', clock: '600+5', ratings: { white: 1500, black: null } }),
+      bot: game({ source: 'bot', speed: null, clock: null, ratings: { white: null, black: null } }),
+      old: game({}),
+    })
+    expect(parseProgress(serializeProgress(p))).toEqual(p)
+    const damaged = (over: object) => JSON.stringify({ version: 1, moves: {}, index: {}, games: { a: { ...game({}), ...over } } })
+    expect(parseProgress(damaged({ speed: 'bullet' })).games).toEqual({})
+    expect(parseProgress(damaged({ clock: 180 })).games).toEqual({})
+    expect(parseProgress(damaged({ ratings: { white: '1500', black: null } })).games).toEqual({})
+  })
+
   it('ignores a record whose games are damaged', () => {
     const bad = JSON.stringify({ version: 1, moves: {}, index: {}, games: { a: { source: 'lichess' } } })
     expect(parseProgress(bad).games).toEqual({})

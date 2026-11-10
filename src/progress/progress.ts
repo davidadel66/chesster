@@ -56,6 +56,16 @@ export type GameSource = 'lichess' | 'chesscom' | 'bot'
 /** The accounts games can be imported from. */
 export type ImportSource = 'lichess' | 'chesscom'
 
+/** A game's speed, as the sites name it (bullet and correspondence games aren't imported). */
+export type GameSpeed = 'blitz' | 'rapid' | 'classical'
+export const GAME_SPEEDS: readonly GameSpeed[] = ['blitz', 'rapid', 'classical']
+export const isGameSpeed = (x: unknown): x is GameSpeed => (GAME_SPEEDS as readonly unknown[]).includes(x)
+/** Both players' ratings in a game, when the site gave them. */
+export interface GameRatings {
+  white: number | null
+  black: number | null
+}
+
 export interface GameSummary {
   source: GameSource
   playedAt: number // ms since the epoch
@@ -74,6 +84,10 @@ export interface GameSummary {
   oobLoss?: number // bot games: average centipawn loss over your first moves past book
   oobBlunders?: number // bot games: moves losing 200 or more among them
   moves?: string[] // the whole game, standard UCI (absent for games imported before ticket 07)
+  // Game analysis (ticket 02); absent on games stored before it, null on bot games and when the site didn't say.
+  speed?: GameSpeed | null
+  clock?: string | null // "initial+increment" in seconds: "180+2"
+  ratings?: GameRatings
 }
 
 export interface Progress {
@@ -486,6 +500,8 @@ const isStrings = (x: unknown): boolean => Array.isArray(x) && x.every((k) => ty
 const isNeeded = (x: unknown): boolean =>
   Array.isArray(x) && x.every((m) => isObject(m) && typeof m.key === 'string' && typeof m.label === 'string')
 
+const isRatings = (x: unknown): boolean => isObject(x) && isNumberOrNull(x.white) && isNumberOrNull(x.black)
+
 const isGame = (x: unknown): x is GameSummary =>
   isObject(x) &&
   (x.source === 'lichess' || x.source === 'chesscom' || x.source === 'bot') &&
@@ -504,7 +520,10 @@ const isGame = (x: unknown): x is GameSummary =>
   isNeeded(x.needed) &&
   optional(x.oobLoss, Number.isFinite) &&
   optional(x.oobBlunders, Number.isInteger) &&
-  optional(x.moves, isStrings)
+  optional(x.moves, isStrings) &&
+  optional(x.speed, (v) => v === null || isGameSpeed(v)) &&
+  optional(x.clock, isStringOrNull) &&
+  optional(x.ratings, isRatings)
 
 const isGames = (x: unknown): x is Record<string, GameSummary> => isObject(x) && Object.values(x).every(isGame)
 

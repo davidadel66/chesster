@@ -1,3 +1,4 @@
+import { NEW_CURSOR, reimportDue } from '../../src/games/sync'
 import type { Deps } from './deps'
 import { HttpError } from './http'
 
@@ -53,9 +54,16 @@ export async function chesscomUsernameOf(deps: Deps, username: string): Promise<
   return typeof body.username === 'string' && body.username !== '' ? body.username : name
 }
 
-/** Writes (or replaces) the connection with a fresh cursor, so the next sync starts over for the new account. */
+/**
+ * Writes (or replaces) the connection with a fresh cursor, so the next sync starts over for the new account. A
+ * new connection has nothing to re-import; one replacing a connection that still owed the re-import keeps
+ * owing it (its stored games stay until a disconnect), so they are still rewritten.
+ */
 export async function saveConnection(deps: Deps, userId: string, platform: Platform, username: string, verified: boolean): Promise<Connection> {
-  const row = { user_id: userId, platform, username, verified, cursor: {}, last_synced_at: null, last_error: null }
+  const before = await deps.supabase.from('connections').select('cursor').eq('user_id', userId).eq('platform', platform).maybeSingle()
+  if (before.error) throw new HttpError(500, `could not read the connection: ${before.error.message}`)
+  const owed = before.data !== null && reimportDue((before.data as { cursor: Record<string, unknown> }).cursor)
+  const row = { user_id: userId, platform, username, verified, cursor: owed ? {} : { ...NEW_CURSOR }, last_synced_at: null, last_error: null }
   const { error } = await deps.supabase.from('connections').upsert(row, { onConflict: 'user_id,platform' })
   if (error) throw new HttpError(500, `could not save the connection: ${error.message}`)
   return row

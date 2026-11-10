@@ -53,6 +53,15 @@ describe('toPlayedGame', () => {
     expect(toPlayedGame(row(), 'other')!.result).toBe('loss')
   })
 
+  it('reads the speed, the clock as "initial+increment" in seconds, and both ratings', () => {
+    const g = toPlayedGame(row({ speed: 'blitz', clock: { initial: 180, increment: 2 } }), 'DavidB')!
+    expect(g).toMatchObject({ speed: 'blitz', clock: '180+2', ratings: { white: 1550, black: 1600 } })
+    expect(toPlayedGame(row({ speed: 'classical', clock: { initial: 1800, increment: 0 } }), 'DavidB')).toMatchObject({ speed: 'classical', clock: '1800+0' })
+    // No clock, no rating, a speed outside blitz/rapid/classical: null.
+    const bare = toPlayedGame(row({ speed: 'correspondence', players: { white: { user: { name: 'DavidB' } }, black: { user: { name: 'x' }, rating: 1500 } } }), 'DavidB')!
+    expect(bare).toMatchObject({ speed: null, clock: null, ratings: { white: null, black: 1500 } })
+  })
+
   it('is null when you were not a player, or the game has no moves', () => {
     expect(toPlayedGame(row(), 'nobody')).toBeNull()
     expect(toPlayedGame(row({ moves: '' }), 'DavidB')).toBeNull()

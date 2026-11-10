@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import { DEFAULT_BAND } from '../openings'
 import type { BandId, OpeningConfig, Side } from '../openings'
-import type { GameOutcome, GameSummary, LeftFirst, NeededMove } from '../progress/progress'
+import type { GameOutcome, GameRatings, GameSpeed, GameSummary, LeftFirst, NeededMove } from '../progress/progress'
 import { moveKey, positionKey } from '../tree/annotations'
 import { moveLabel, playUci } from '../tree/format'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
@@ -18,6 +18,9 @@ export interface PlayedGame {
   rating: number | null // your rating in the game, when known
   moves: string[] // standard UCI from the initial position
   result: GameOutcome
+  speed?: GameSpeed | null // the imports read these from the site; a bot game has none
+  clock?: string | null // "initial+increment" in seconds
+  ratings?: GameRatings
 }
 
 /** The level whose games shape the tree for a rating: under 1400, 1400–1800, 1800+; the default level without one. */
@@ -111,6 +114,9 @@ export function matchGame(game: PlayedGame, tree: OpeningTree, source: GameSumma
     result: game.result,
     needed,
     moves: game.moves, // kept for every game, so a hotspot's popup can replay it (gamification 07)
+    speed: game.speed ?? null,
+    clock: game.clock ?? null,
+    ratings: game.ratings ?? { white: null, black: null },
   }
   const stop = (
     ply: number,

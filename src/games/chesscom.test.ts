@@ -52,6 +52,13 @@ describe('chesscom', () => {
     expect(toPlayedGame(row(), 'nobody')).toBeNull()
   })
 
+  it('reads the time class as the speed, the time control as "initial+increment" and both ratings', () => {
+    expect(toPlayedGame(row({ time_control: '180+2' }), 'DavidB')).toMatchObject({ speed: 'blitz', clock: '180+2', ratings: { white: 1480, black: 1500 } })
+    expect(toPlayedGame(row({ time_class: 'rapid', time_control: '600' }), 'DavidB')).toMatchObject({ speed: 'rapid', clock: '600+0' })
+    const bare = toPlayedGame(row({ time_control: undefined, white: { username: 'DavidB', result: 'win' } }), 'DavidB')!
+    expect(bare).toMatchObject({ clock: null, ratings: { white: null, black: 1500 } })
+  })
+
   it('walks the newest months first, skips known ids, and stops at 100', async () => {
     const months = ['https://api.chess.com/pub/player/DavidB/games/2026/08', 'https://api.chess.com/pub/player/DavidB/games/2026/09']
     const seen: string[] = []
