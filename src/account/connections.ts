@@ -15,6 +15,8 @@ export interface Connection {
 export type ConnectionsLoad = { status: 'loading' } | { status: 'error'; message: string } | { status: 'done'; connections: Connection[] }
 
 export const PLATFORM_LABEL = { lichess: 'Lichess', chesscom: 'Chess.com' } as const
+/** The sites an account connects, in the order the pages list them. */
+export const PLATFORMS: readonly Connection['platform'][] = ['lichess', 'chesscom']
 
 /** The account's connections; rejects when the read fails (the page shows it, with Retry). */
 export async function loadConnections(userId: string): Promise<Connection[]> {

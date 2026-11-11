@@ -25,16 +25,35 @@ async function storeLocal(page: Page, text: string): Promise<void> {
 const chip = (page: Page) => page.getByTestId('account-chip');
 const midKnown = (page: Page) => page.locator('[data-testid="progress-level"][data-band="1400-1800"]').getByTestId('progress-known');
 
-test('signed out: the headers say Sign in; the profile offers Google and an email link; the link is requested', async ({ page }) => {
+test('signed out: the headers say Sign in; the profile offers Google and an email link; the link is requested, checked first, and can be sent again', async ({ page }) => {
   const fake = await installFakeSupabase(page);
   await page.goto('/#/progress');
   await expect(chip(page)).toHaveText('Sign in');
   await chip(page).click();
   await expect(page.getByTestId('profile-signed-out')).toBeVisible();
-  await page.getByTestId('signin-email').fill('david@example.com');
+  await expect(page.getByTestId('signin-google')).toHaveText('Continue with Google');
+  await expect(page.getByTestId('signin-email-send'), 'nothing to send yet').toBeDisabled();
+
+  // A malformed address is caught before anything is sent.
+  await page.getByTestId('signin-email').fill('david@example');
   await page.getByTestId('signin-email-send').click();
-  await expect(page.getByTestId('profile-notice')).toHaveText('Check david@example.com for a sign-in link.');
+  await expect(page.getByTestId('signin-email-problem')).toHaveText('Enter a valid email');
+  await expect(page.getByTestId('signin-email')).toHaveAttribute('aria-invalid', 'true');
+  expect(fake.otpSentTo).toEqual([]);
+
+  await page.getByTestId('signin-email').fill('david@example.com');
+  await expect(page.getByTestId('signin-email-problem'), 'fixing it clears the problem').toHaveCount(0);
+  await page.getByTestId('signin-email-send').click();
+  await expect(page.getByTestId('signin-sent')).toContainText('Check your inbox');
+  await expect(page.getByTestId('signin-sent-to')).toHaveText('david@example.com');
   expect(fake.otpSentTo).toEqual(['david@example.com']);
+
+  await page.getByTestId('signin-resend').click();
+  await expect(page.getByTestId('signin-resend')).toHaveText('Sent again');
+  expect(fake.otpSentTo).toEqual(['david@example.com', 'david@example.com']);
+
+  await page.getByTestId('signin-change').click();
+  await expect(page.getByTestId('signin-email')).toHaveValue('david@example.com');
 });
 
 test('sign in with Google (PKCE): back on the profile signed in; the browser record and the account record are merged and the merge is saved to the account', async ({ page }) => {
@@ -120,6 +139,7 @@ test('connections: Chess.com by username (an unknown one shows the server’s me
   expect(new URL(page.url()).hash).toBe('#/profile');
 
   // Disconnect Lichess (confirmed): the row returns to Connect.
+  await page.getByTestId('connection-lichess-menu').click();
   await page.getByTestId('disconnect-lichess').click();
   await page.getByTestId('disconnect-confirm').click();
   await expect(page.getByTestId('connection-lichess-notice')).toHaveText('Lichess disconnected; its games are forgotten.');

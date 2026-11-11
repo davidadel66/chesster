@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
+import { ANALYSIS_VERSION } from '../analysis/derive'
+import { ANALYSIS_ENGINE } from '../analysis/queue'
+import type { AnalysisRow } from '../analysis/queue'
+import { emptyProgress } from '../progress/progress'
+import type { GameSummary } from '../progress/progress'
 import type { Connection } from './connections'
-import { canConnect, connectionRow, deleteConfirmed, disconnectText, syncWait } from './profileView'
+import { canConnect, chesscomNameProblem, connectionRow, deleteConfirmed, disconnectText, displayName, emailProblem, memberSince, profileStats, siteGames, syncWait } from './profileView'
 
 const lichess: Connection = { platform: 'lichess', username: 'DavidOnLichess', verified: true, last_synced_at: null, last_error: null }
 const synced: Connection = { ...lichess, last_synced_at: '2026-11-09T10:00:00Z' }
@@ -100,5 +105,75 @@ describe('deleteConfirmed', () => {
     expect(deleteConfirmed('')).toBe(false)
     expect(deleteConfirmed('delet')).toBe(false)
     expect(deleteConfirmed('delete it')).toBe(false)
+  })
+})
+
+describe('the player card', () => {
+  const NOW = new Date(2026, 10, 10, 15, 0).getTime()
+
+  it('names the player by their account name, else the email’s local part', () => {
+    expect(displayName({ name: '  David Boktor ', email: 'david@example.com' })).toBe('David Boktor')
+    expect(displayName({ name: null, email: 'david@example.com' })).toBe('david')
+    expect(displayName({ name: '', email: null })).toBe('You')
+  })
+
+  it('says since when, from the account’s creation', () => {
+    expect(memberSince('2026-03-04T10:00:00Z', NOW)).toBe('Since Mar 2026')
+    expect(memberSince(new Date(2026, 10, 10, 9, 0).toISOString(), NOW)).toBe('Since today')
+    expect(memberSince(null, NOW)).toBeNull()
+    expect(memberSince('not a date', NOW)).toBeNull()
+  })
+
+  it('counts the streak, the Known moves, the openings practised and the last 28 days', () => {
+    const p = emptyProgress()
+    p.moves = {
+      a: { state: 'known', clean: 3, due: '2026-12-01', last: NOW },
+      b: { state: 'learning', clean: 1, due: '2026-11-11', last: NOW },
+      c: { state: 'known', clean: 4, due: '2026-12-01', last: NOW },
+    }
+    // The French was opened in Practice (indexed) but never reviewed: it doesn't count.
+    p.index = { italian: { '1400-1800': ['a', 'b'] }, french: { u1400: ['z'] }, scotch: { u1400: ['c'] }, dutch: { u1400: [] } }
+    p.days = {
+      '2026-11-10': { reviews: 20, goal: 20 },
+      '2026-11-09': { reviews: 25, goal: 20 },
+      '2026-11-08': { reviews: 3, goal: 20 },
+      '2026-10-13': { reviews: 30, goal: 20 }, // 28 days back: just outside the grid (today and the 27 days before it)
+    }
+    const stats = profileStats(p, NOW)
+    expect(stats.streak).toBe(2)
+    expect(stats.known).toBe(2)
+    expect(stats.openings).toBe(2)
+    expect(stats.days).toHaveLength(28)
+    expect(stats.days[0]).toEqual({ date: '2026-10-14', reviews: 0, met: false })
+    expect(stats.days.at(-1)).toEqual({ date: '2026-11-10', reviews: 20, met: true })
+    expect(stats.days.at(-3)).toEqual({ date: '2026-11-08', reviews: 3, met: false })
+    expect(stats.days.filter((d) => d.reviews > 0)).toHaveLength(3)
+  })
+})
+
+describe('the sign-in and connect fields', () => {
+  it('checks an email before a link is sent', () => {
+    expect(emailProblem('')).toBe('Enter your email')
+    expect(emailProblem('david')).toBe('Enter a valid email')
+    expect(emailProblem('david@example')).toBe('Enter a valid email')
+    expect(emailProblem(' david@example.com ')).toBeNull()
+  })
+
+  it('checks a Chess.com username’s shape as the server does (2–30 letters, digits, _ or -)', () => {
+    expect(chesscomNameProblem('')).toBeNull()
+    expect(chesscomNameProblem('davidb')).toBeNull()
+    expect(chesscomNameProblem(' Dav_id-B ')).toBeNull()
+    expect(chesscomNameProblem('d')).toBe('2–30 letters, digits, _ or -')
+    expect(chesscomNameProblem('david b')).toBe('2–30 letters, digits, _ or -')
+  })
+})
+
+describe('siteGames', () => {
+  const g = (source: GameSummary['source'], moves?: string[]) => ({ source, playedAt: 1, moves, inBookPlies: 2 }) as GameSummary
+  it('counts a site’s games and how many of its analysable ones are analysed', () => {
+    const games = { a: g('lichess', ['e2e4', 'e7e5']), b: g('lichess', ['d2d4']), c: g('lichess'), d: g('chesscom', ['e2e4']), e: g('bot', ['e2e4']) }
+    const row = { engine: ANALYSIS_ENGINE, version: ANALYSIS_VERSION, evals: [{}, {}, {}], best: [null, null, null], stages: { book: 2 } } as unknown as AnalysisRow
+    expect(siteGames(games, { a: row }, 'lichess')).toEqual({ games: 3, analysed: 1, analysable: 2 })
+    expect(siteGames(games, {}, 'chesscom')).toEqual({ games: 1, analysed: 0, analysable: 1 })
   })
 })

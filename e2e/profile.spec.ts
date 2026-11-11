@@ -3,13 +3,19 @@ import type { Page } from '@playwright/test';
 import { installFakeSupabase, presetSignedIn, syncedAgo } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
 
-// The Profile page as the account hub: one row per connected site with explicit states (loading, a failed
-// read with Retry, not connected, connected), Disconnect behind a confirmation that counts the games,
-// connecting syncs straight away, Delete my account in a danger zone behind a typed "delete", and 390px.
-// Supabase and the API are the fake in e2e/fakes/account.ts.
+// The Profile page as the account hub: the player card, one tile per site with explicit states (loading, a
+// failed read with Retry, not connected, connected), Disconnect (in the tile's menu) behind a confirmation that
+// counts the games, connecting syncs straight away, Delete account as a quiet link behind a typed "delete", and
+// 390px. Supabase and the API are the fake in e2e/fakes/account.ts.
 
 const lichess = (): FakeConnection => ({ platform: 'lichess', username: 'DavidOnLichess', verified: true, last_synced_at: new Date().toISOString(), last_error: null });
 const games = (platform: string, n: number) => Array.from({ length: n }, (_, i) => ({ id: `${platform}-${i}`, platform, summary: {} }));
+
+/** Disconnect sits in the connected tile's ··· menu. */
+async function disconnectSite(page: Page, site: string) {
+  await page.getByTestId(`connection-${site}-menu`).click();
+  await page.getByTestId(`disconnect-${site}`).click();
+}
 
 const sideways = (page: Page) =>
   page.evaluate(() => {
@@ -63,7 +69,7 @@ test('Disconnect asks first with the site’s game count: Cancel keeps the conne
   });
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
-  await page.getByTestId('disconnect-lichess').click();
+  await disconnectSite(page, 'lichess');
   await expect(page.getByTestId('disconnect-dialog')).toBeVisible();
   await expect(page.getByTestId('disconnect-text')).toHaveText('This removes Lichess’s 3 games from e4pawn.');
   await page.getByTestId('disconnect-cancel').click();
@@ -72,7 +78,7 @@ test('Disconnect asks first with the site’s game count: Cancel keeps the conne
   expect(fake.requests.some((r) => r.startsWith('DELETE /api/connect'))).toBe(false);
   expect(fake.connections.map((c) => c.platform)).toEqual(['lichess']);
 
-  await page.getByTestId('disconnect-lichess').click();
+  await disconnectSite(page, 'lichess');
   await expect(page.getByTestId('disconnect-cancel'), 'the dialog opens with its content, focus on Cancel').toBeFocused();
   await page.getByTestId('disconnect-confirm').click();
   await expect(page.getByTestId('connection-lichess-notice')).toHaveText('Lichess disconnected; its games are forgotten.');
@@ -89,11 +95,11 @@ test('Disconnect says “all of” the site’s games when they can’t be count
   await page.goto('/#/profile');
   await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
   fake.gamesDown = true;
-  await page.getByTestId('disconnect-lichess').click();
+  await disconnectSite(page, 'lichess');
   await expect(page.getByTestId('disconnect-text')).toHaveText('This removes all of Lichess’s games from e4pawn.');
 });
 
-test('connecting Chess.com syncs straight away: Syncing…, then the synced text and See your games →; a failed sync shows on the row with Retry', async ({ page }) => {
+test('connecting Chess.com syncs straight away: Syncing…, then the synced text and Your games; a failed sync shows on the row with Retry', async ({ page }) => {
   const fake = await installFakeSupabase(page, { pendingGames: games('chesscom', 2) });
   await presetSignedIn(page, fake);
   fake.syncSiteError = 'Chess.com did not answer';
@@ -110,10 +116,10 @@ test('connecting Chess.com syncs straight away: Syncing…, then the synced text
   fake.syncHold = new Promise<void>((r) => (release = r));
   await page.getByTestId('connection-chesscom-sync-retry').click();
   await expect(page.getByTestId('connection-chesscom-status')).toHaveText('Syncing your games…');
-  await expect(page.getByTestId('disconnect-chesscom')).toBeDisabled();
+  await expect(page.getByTestId('connection-chesscom-menu'), 'the menu waits for the sync').toBeDisabled();
   release();
   await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced just now');
-  await expect(page.getByTestId('connection-chesscom-games')).toHaveText('See your games →');
+  await expect(page.getByTestId('connection-chesscom-games')).toHaveText('Your games');
   expect(fake.games).toHaveLength(2);
   await page.getByTestId('connection-chesscom-games').click();
   await expect(page).toHaveURL(/#\/games$/);
@@ -159,10 +165,10 @@ test('the sync on visit: a stale row says Syncing… until it lands, then its sy
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
   await expect(page.getByTestId('connection-lichess-status')).toHaveText('Syncing your games…');
-  await expect(page.getByTestId('disconnect-lichess'), 'Disconnect waits for the sync').toBeDisabled();
+  await expect(page.getByTestId('connection-lichess-menu'), 'Disconnect waits for the sync').toBeDisabled();
   await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-state', 'not-connected');
   release();
-  await expect(page.getByTestId('disconnect-lichess')).toBeEnabled();
+  await expect(page.getByTestId('connection-lichess-menu')).toBeEnabled();
   await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced just now');
   expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(1);
 });
@@ -193,20 +199,20 @@ test('a cancelled Lichess sign-in: a notice on the Lichess row, and the URL is c
   expect(fake.requests.some((r) => r.startsWith('POST lichess token'))).toBe(false);
 });
 
-test('Delete my account sits in the danger zone, apart from Sign out, and needs “delete” typed', async ({ page }) => {
+test('Delete account is a quiet link at the bottom, beside Sign out and apart from the card, and needs “delete” typed', async ({ page }) => {
   const fake = await installFakeSupabase(page);
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
-  await expect(page.getByTestId('profile-signed-in').getByTestId('signout')).toBeVisible();
+  const foot = page.getByTestId('profile-foot');
+  await expect(foot.getByTestId('signout')).toBeVisible();
+  await expect(foot.getByTestId('delete-account')).toHaveText('Delete account');
   await expect(page.getByTestId('profile-signed-in').getByTestId('delete-account')).toHaveCount(0);
-  const danger = page.getByTestId('profile-danger');
-  await expect(danger.getByTestId('delete-account')).toBeVisible();
-  const order = await page.locator('[data-testid="profile-signed-in"], [data-testid="profile-connections"], [data-testid="profile-danger"]').evaluateAll((els) =>
+  const order = await page.locator('[data-testid="profile-signed-in"], [data-testid="profile-connections"], [data-testid="profile-foot"]').evaluateAll((els) =>
     els.map((e) => (e as unknown as { dataset: { testid: string } }).dataset.testid),
   );
-  expect(order, 'the danger zone comes last').toEqual(['profile-signed-in', 'profile-connections', 'profile-danger']);
+  expect(order, 'the account actions come last').toEqual(['profile-signed-in', 'profile-connections', 'profile-foot']);
 
-  await danger.getByTestId('delete-account').click();
+  await foot.getByTestId('delete-account').click();
   const confirm = page.getByTestId('delete-account-confirm');
   await expect(confirm).toBeDisabled();
   await page.getByTestId('delete-account-type').fill('delet');
@@ -216,7 +222,7 @@ test('Delete my account sits in the danger zone, apart from Sign out, and needs 
   await page.getByTestId('delete-account-cancel').click();
   expect(fake.deleted).toBe(false);
 
-  await danger.getByTestId('delete-account').click();
+  await foot.getByTestId('delete-account').click();
   await expect(page.getByTestId('delete-account-type'), 'the typed word is cleared on reopen').toHaveValue('');
   await page.getByTestId('delete-account-type').fill('DELETE');
   await confirm.click();
@@ -229,36 +235,148 @@ test('signed out: one block with Sign in, and no account sections', async ({ pag
   await installFakeSupabase(page);
   await page.goto('/#/profile');
   await expect(page.getByTestId('profile-signed-out')).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Sign in');
   await expect(page.getByTestId('signin-google')).toBeVisible();
   await expect(page.getByTestId('profile-connections')).toHaveCount(0);
-  await expect(page.getByTestId('profile-danger')).toHaveCount(0);
+  await expect(page.getByTestId('profile-foot')).toHaveCount(0);
 });
 
-test('390px wide: neither the signed-in nor the signed-out page scrolls sideways', async ({ page }) => {
+// A rated game as the sync stores it: the player's rating on their side, the speed, when it was played.
+const DAY = 86_400_000;
+const rated = (id: string, platform: 'lichess' | 'chesscom', speed: string, daysAgo: number, rating: number) => ({
+  id,
+  platform,
+  summary: { source: platform, playedAt: Date.now() - daysAgo * DAY, side: 'black', speed, ratings: { white: 1500, black: rating }, inBookPlies: 4, needed: [] },
+});
+
+test('the player card: name, email, since when, a rating chip per site with its 30-day change, the numbers and the last 28 days', async ({ page }) => {
+  const today = new Date();
+  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  const known = { state: 'known', clean: 3, due: '2099-01-01', last: Date.now() };
+  const remote = {
+    version: 1,
+    moves: { a: known, b: known, c: { ...known, state: 'learning' } },
+    index: { italian: { '1400-1800': ['a', 'c'] }, french: { u1400: ['b'] } },
+    days: { [ymd(today)]: { reviews: 20, goal: 20 }, [ymd(yesterday)]: { reviews: 4, goal: 20 } },
+    goal: 20,
+  };
+  const fake = await installFakeSupabase(page, {
+    remote,
+    connections: [lichess(), { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: new Date().toISOString(), last_error: null }],
+    games: [
+      rated('l1', 'lichess', 'blitz', 1, 1847),
+      rated('l2', 'lichess', 'blitz', 40, 1835),
+      rated('l3', 'lichess', 'rapid', 2, 1700),
+      rated('c1', 'chesscom', 'rapid', 3, 1720),
+    ],
+  });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  const card = page.getByTestId('profile-signed-in');
+  await expect(card.getByTestId('profile-name')).toHaveText('david');
+  await expect(card.getByTestId('profile-email')).toHaveText('david@example.com');
+  await expect(card.getByTestId('profile-since')).toHaveText(/^Since (Sep|Oct) 2026$/); // the fake account was made 2026-10-01T00:00Z, local time either side
+  await expect(card.getByTestId('profile-rating-lichess')).toHaveText('Lichess 1847Blitz+12');
+  await expect(card.getByTestId('profile-rating-chesscom'), 'no game 30 days older: no change').toHaveText('Chess.com 1720Rapid');
+  await expect(card.getByTestId('profile-streak')).toHaveText('1');
+  await expect(card.getByTestId('profile-known')).toHaveText('2');
+  await expect(card.getByTestId('profile-openings')).toHaveText('2');
+  await expect(card.getByTestId('profile-days')).toHaveAttribute('aria-label', 'Practised 2 of the last 28 days');
+  await expect(card.locator('[data-testid="profile-days"] span[data-met]')).toHaveCount(1);
+  await expect(page.getByTestId('connection-lichess-count')).toHaveText('3games');
+  await expect(page.getByTestId('connection-chesscom-count')).toHaveText('1game');
+  await expect(page.getByRole('heading', { level: 2, name: 'Sites' })).toBeVisible();
+});
+
+test('a new account (nothing connected): the inviting first run, dashes for the numbers, no rating chip', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // a still screenshot
+  const fake = await installFakeSupabase(page);
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByRole('heading', { level: 2, name: 'Bring your games' })).toBeVisible();
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-invite', 'true');
+  await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-invite', 'true');
+  for (const stat of ['profile-streak', 'profile-known', 'profile-openings', 'profile-analysed']) await expect(page.getByTestId(stat)).toHaveText('—');
+  await expect(page.locator('[data-testid^="profile-rating-"]')).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/profile-1440-new.png', fullPage: true });
+});
+
+test('Chess.com: a malformed username is caught on the field, the server’s answer shows on the tile', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await page.getByTestId('chesscom-username').fill('david b');
+  await expect(page.getByTestId('chesscom-username-problem')).toHaveText('2–30 letters, digits, _ or -');
+  await expect(page.getByTestId('connect-chesscom')).toBeDisabled();
+  await page.getByTestId('chesscom-username').fill('nobody');
+  await expect(page.getByTestId('chesscom-username-problem')).toHaveCount(0);
+  await page.getByTestId('connect-chesscom').click();
+  await expect(page.getByTestId('connection-chesscom-notice')).toHaveText('No Chess.com player called nobody');
+  expect(fake.requests.filter((r) => r === 'POST /api/connect/chesscom')).toHaveLength(1);
+});
+
+test('the tile menu’s Sync now syncs that site, and Escape closes the menu', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { connections: [lichess()], pendingGames: [rated('l9', 'lichess', 'blitz', 0, 1850)] });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await page.getByTestId('connection-lichess-menu').click();
+  await expect(page.getByTestId('sync-lichess')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('sync-lichess')).toHaveCount(0);
+  await expect(page.getByTestId('connection-lichess-menu')).toBeFocused();
+  await page.getByTestId('connection-lichess-menu').click();
+  await page.getByTestId('sync-lichess').click();
+  await expect(page.getByTestId('connection-lichess-notice')).toHaveText('Synced.');
+  await expect(page.getByTestId('connection-lichess-count')).toHaveText('1game');
+  expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(1);
+});
+
+test('390px wide: no state scrolls sideways (signed out, link sent, new account, signed in)', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // still screenshots
   const fake = await installFakeSupabase(page, {
     user: { id: '11111111-2222-3333-4444-555555555555', email: 'a.very.long.address.for.testing@example-domain.com' },
-    connections: [lichess(), { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: syncedAgo(5), last_error: 'Chess.com did not answer in time; it will be tried again on your next visit' }],
   });
   await page.goto('/#/profile');
   await expect(page.getByTestId('profile-signed-out')).toBeVisible();
+  expect(await sideways(page)).toBe(0);
+  await page.screenshot({ path: 'test-results/profile-390-signed-out.png', fullPage: true });
+  await page.getByTestId('signin-email').fill('a.very.long.address.for.testing@example-domain.com');
+  await page.getByTestId('signin-email-send').click();
+  await expect(page.getByTestId('signin-sent')).toBeVisible();
   expect(await sideways(page)).toBe(0);
 
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
   await page.reload();
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'not-connected');
+  expect(await sideways(page)).toBe(0);
+  await page.screenshot({ path: 'test-results/profile-390-new.png', fullPage: true });
+
+  fake.connections = [lichess(), { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: syncedAgo(5), last_error: 'Chess.com did not answer in time; it will be tried again on your next visit' }];
+  fake.games = [rated('l1', 'lichess', 'blitz', 1, 1847), rated('l2', 'lichess', 'blitz', 40, 1835), rated('c1', 'chesscom', 'rapid', 1, 1720)];
+  await page.reload();
   await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
   await expect(page.getByTestId('connection-chesscom-status')).toContainText('last sync failed');
+  await expect(page.getByTestId('profile-rating-lichess')).toBeVisible();
   expect(await sideways(page)).toBe(0);
   await page.screenshot({ path: 'test-results/profile-390-signed-in.png', fullPage: true });
 });
 
-test('1440 wide: the signed-in page (screenshot)', async ({ page }) => {
+test('1440 wide: the signed-out and signed-in pages (screenshots)', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
-  const fake = await installFakeSupabase(page, { connections: [lichess()] });
+  const fake = await installFakeSupabase(page, { connections: [lichess()], games: [rated('l1', 'lichess', 'blitz', 1, 1847), rated('l2', 'lichess', 'blitz', 40, 1835)] });
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // still screenshots
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('profile-signed-out')).toBeVisible();
+  expect(await sideways(page)).toBe(0);
+  await page.screenshot({ path: 'test-results/profile-1440-signed-out.png', fullPage: true });
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
+  await page.reload();
   await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
+  await expect(page.getByTestId('profile-rating-lichess')).toBeVisible();
   expect(await sideways(page)).toBe(0);
   await page.screenshot({ path: 'test-results/profile-1440-signed-in.png', fullPage: true });
 });
