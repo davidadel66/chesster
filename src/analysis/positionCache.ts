@@ -12,7 +12,7 @@ export function positionKey(engine: string, fen: string): string {
   return `${engine} ${fen.split(' ').slice(0, 5).join(' ')}`
 }
 
-/** About 100 bytes a position (key and answer), so the cap holds the cache near 3 MB. */
+/** A few hundred bytes a position (key, promise and answer), so the cap holds the cache near 10 MB; 255 games are about 17,000. */
 export const POSITION_CACHE_CAP = 30_000
 
 export interface PositionCache {

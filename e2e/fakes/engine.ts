@@ -46,11 +46,15 @@ export interface FakeEngineLog {
 
 const LOG_URL = '/e2e-fake-engine-log';
 
-/** The most `go`s under way at once in the log: how many workers searched side by side. */
+/**
+ * The most `go`s under way at once in the log: how many workers searched side by side. By the workers' own clock
+ * (the reports can arrive out of order), an answer before a `go` at the same moment.
+ */
 export function mostAtOnce(log: FakeEngineLog): number {
   let now = 0;
   let most = 0;
-  for (const e of log.events) {
+  const events = [...log.events].sort((a, b) => a.at - b.at || (a.ev === 'answer' ? -1 : 1));
+  for (const e of events) {
     now += e.ev === 'go' ? 1 : -1;
     most = Math.max(most, now);
   }
@@ -82,7 +86,7 @@ const GO = 'go nodes ${ANALYSIS_NODES}';
 const DELAY = ${opts.delayMs ?? 0};
 const LOG = ${opts.log ? JSON.stringify(LOG_URL) : 'null'};
 const ID = Math.random().toString(36).slice(2);
-const log = (ev) => LOG && fetch(LOG, { method: 'POST', body: JSON.stringify({ worker: ID, ev }) });
+const log = (ev) => LOG && fetch(LOG, { method: 'POST', body: JSON.stringify({ worker: ID, ev, at: performance.timeOrigin + performance.now() }) });
 let fen = null;
 onmessage = (e) => {
   const cmd = String(e.data);
@@ -112,7 +116,7 @@ onmessage = (e) => {
   await page.route(
     (url) => url.pathname === LOG_URL,
     (route) => {
-      log.events.push({ ...JSON.parse(route.request().postData() ?? '{}'), at: Date.now() });
+      log.events.push(JSON.parse(route.request().postData() ?? '{}'));
       return route.fulfill({ status: 204 });
     },
   );

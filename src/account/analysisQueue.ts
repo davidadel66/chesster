@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { fensAlong } from '../analysis/derive'
+import { createPaceClock } from '../analysis/pace'
+import type { Pace } from '../analysis/pace'
 import { combineOutcomes, createWorkQueue, poolSize, runLanes } from '../analysis/pool'
-import type { LaneOutcome, Pace } from '../analysis/pool'
+import type { LaneOutcome } from '../analysis/pool'
 import { createPositionCache } from '../analysis/positionCache'
 import type { PositionCache } from '../analysis/positionCache'
 import { ANALYSIS_ENGINE, ANALYSIS_NODES, analysisRow, recomputeRow, workList } from '../analysis/queue'
@@ -30,7 +32,10 @@ import type { VisitSync } from './visitSync'
  * games to the others, and when none loads the queue stops as 'unavailable'.
  */
 export interface AnalysisQueue {
-  /** 'paused': the tab is hidden or a bot game is busy; 'elsewhere': another tab holds the lock and analyses. */
+  /**
+   * 'paused': the tab is hidden or a bot game is busy; 'elsewhere': another tab holds the lock and analyses; 'done'
+   * with games left: they failed on this start and wait for the next.
+   */
   status: 'idle' | 'running' | 'paused' | 'elsewhere' | 'done' | 'unavailable'
   done: number // games with a current analysis
   total: number // games that can be analysed
@@ -106,8 +111,6 @@ function createGate(): Gate {
   }
 }
 
-type Outcome = LaneOutcome
-
 async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish: (q: AnalysisQueue) => void): Promise<void> {
   let games: Record<string, GameSummary>
   let rows: Record<string, AnalysisRow>
@@ -138,7 +141,7 @@ async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish
     const outcome = await withLock(signal, () => {
       status = 'elsewhere'
       show()
-    }, async (waited): Promise<Outcome> => {
+    }, async (waited): Promise<LaneOutcome> => {
       status = 'running'
       // Another tab (or this one, before a pause) may have written rows since they were read.
       if (waited || !rowsJustRead) {
@@ -158,7 +161,7 @@ async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish
     return show()
   }
 
-  async function work(recompute: string[], analyse: string[]): Promise<Outcome> {
+  async function work(recompute: string[], analyse: string[]): Promise<LaneOutcome> {
     for (const id of recompute) {
       if (signal.aborted) return 'stopped'
       if (!gate.open) return 'paused'
@@ -178,19 +181,24 @@ async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish
       // Before loading any engine: a lock taken while hidden loads nothing.
       if (!gate.open) return 'paused'
       if (!engineSupported()) return 'unavailable'
-      const outcomes = await runLanes(poolSize(navigator.hardwareConcurrency), lane)
-      return combineOutcomes(outcomes, !queue.empty())
+      const outcome = combineOutcomes(await runLanes(poolSize(navigator.hardwareConcurrency), lane))
+      // A game put back by a worker that never loaded, after the others had ended: it waits for the next start,
+      // so a run never loops on a game it can't start.
+      if (outcome === 'finished') for (const id of queue.drain()) skipped.add(id)
+      return outcome
     } finally {
       pace.pause()
     }
 
     /** One worker analysing whole games off the shared queue, newest first, writing each game's row as it finishes. */
-    async function lane(): Promise<Outcome> {
+    async function lane(): Promise<LaneOutcome> {
       let engine: BotEngine | null = null
       const close = () => engine?.dispose()
       signal.addEventListener('abort', close, { once: true })
+      let took = false
       try {
         for (let id = queue.take(); id !== undefined; id = queue.take()) {
+          took = true
           if (signal.aborted) return 'stopped'
           if (!gate.open) {
             queue.putBack(id)
@@ -229,7 +237,7 @@ async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish
             skipped.add(id) // a failed write (or derivation): the engine is fine, the game waits for the next start
           }
         }
-        return 'finished'
+        return took ? 'finished' : 'idle'
       } finally {
         signal.removeEventListener('abort', close)
         close()
@@ -262,7 +270,7 @@ async function analyseGame(
  * Runs `job` holding the Web Lock, so one tab analyses; waits for it while another tab holds it (`onWait`, then `waited`). A browser
  * without `navigator.locks` just runs (an upsert of the same row twice is harmless).
  */
-async function withLock(signal: AbortSignal, onWait: () => void, job: (waited: boolean) => Promise<Outcome>): Promise<Outcome> {
+async function withLock(signal: AbortSignal, onWait: () => void, job: (waited: boolean) => Promise<LaneOutcome>): Promise<LaneOutcome> {
   const locks = typeof navigator === 'undefined' ? undefined : navigator.locks
   if (!locks) return job(false)
   try {
@@ -276,18 +284,3 @@ async function withLock(signal: AbortSignal, onWait: () => void, job: (waited: b
   }
 }
 
-/** The pace of this start: games the engine finished, and the time spent analysing (the clock stops while paused). */
-function createPaceClock() {
-  let games = 0
-  let ms = 0
-  let since: number | null = null
-  return {
-    resume: () => void (since ??= Date.now()),
-    pause: () => {
-      if (since !== null) ms += Date.now() - since
-      since = null
-    },
-    finished: () => void games++,
-    now: (): Pace => ({ games, ms: ms + (since === null ? 0 : Date.now() - since) }),
-  }
-}

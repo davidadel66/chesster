@@ -168,7 +168,7 @@ export function GamePanel({ band, startMoves, rng, engineUrl, onPlayed, onBusy, 
       }
       afterMove([...moves, uci])
     } catch (e) {
-      fail(e)
+      if (engineRef.current === engine) fail(e) // a disposed engine's pending move rejects; that is not an error
     } finally {
       setThinking(false)
     }

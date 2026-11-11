@@ -147,9 +147,7 @@ export function createEngine(url: string = ENGINE_URL): BotEngine {
         }
       })
     },
-    dispose: () => {
-      gone ??= new Error('The engine is closed')
-      worker.terminate()
-    },
+    // A call under way rejects at once (the analysis's workers let go of the Web Lock and the position cache).
+    dispose: () => fail(new Error('The engine is closed')),
   }
 }

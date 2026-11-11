@@ -6,12 +6,13 @@ import { OPENINGS } from '../openings'
 import type { GameSummary } from '../progress/progress'
 import { gamesHash } from '../route'
 import { openPly } from '../analysis/oneGame'
-import { AnalysisProgress, GamesSkeleton } from './AnalysisProgress'
+import { AnalysisProgress } from './AnalysisProgress'
 import type { AnalysisProgressProps } from './AnalysisProgress'
 import { BookBody } from './BookBody'
 import { GameDialog } from './GameDialog'
 import { GamesFilterBar } from './GamesFilterBar'
 import { GamesList } from './GamesList'
+import { GamesSkeleton } from './GamesSkeleton'
 import { StageStrip } from './StageStrip'
 import { LaterStage } from './StageViews'
 
@@ -50,8 +51,9 @@ export function GamesAnalysis({ games, rows, progress, query }: GamesAnalysisPro
   // A filter change replaces the hash (no history entry); the route re-renders the page with the new query.
   const setFilters = (next: GamesFilters) => location.replace(gamesHash(filtersQuery(next)))
 
-  // One element across the page's states, so the bar keeps easing forward as the first games land.
-  const progressRow = <AnalysisProgress key="progress" {...progress} />
+  // The second child of the page in both of its shapes below, so React keeps the one bar (and its state) as the
+  // first games land, and it eases forward instead of starting over.
+  const progressRow = <AnalysisProgress {...progress} />
 
   if (all.length === 0) {
     const nothing = progress.total === 0 && progress.status !== 'unavailable'
@@ -65,7 +67,7 @@ export function GamesAnalysis({ games, rows, progress, query }: GamesAnalysisPro
         ) : (
           progressRow
         )}
-        {!nothing && progress.status !== 'unavailable' && <GamesSkeleton />}
+        {!nothing && progress.status !== 'unavailable' && progress.status !== 'done' && <GamesSkeleton />}
       </div>
     )
   }

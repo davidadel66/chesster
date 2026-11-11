@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { remainingMs, remainingText } from '../analysis/pool'
+import { remainingMs, remainingText } from '../analysis/pace'
 import type { AnalysisQueue } from '../account/analysisQueue'
 
 export interface AnalysisProgressProps {
@@ -11,13 +11,24 @@ export interface AnalysisProgressProps {
   total: number
 }
 
+/** The label before the count: 'done' with games left means they failed on this start (they wait for the next). */
+const LEAD: Record<AnalysisQueue['status'], string> = {
+  idle: 'Analysing',
+  running: 'Analysing',
+  paused: 'Paused ·',
+  elsewhere: 'Analysing in another tab ·',
+  done: 'Analysed',
+  unavailable: 'Analysed',
+}
+
 /** How long "All N games analysed" shows before it goes. */
 const DONE_SHOWN_MS = 3_000
 
 /**
  * The analysis's progress on My Games (owner's brief: a bar, short labels only): "Analysing 37 of 255" with the
  * time left once a few games have finished, over a slim bar that eases forward (and shimmers while the engine
- * runs); "Paused" or "Analysing in another tab" in place of "Analysing"; the engine's absence on its own. When the
+ * runs); "Paused", "Analysing in another tab" or (games failed on this start) "Analysed" in place of "Analysing";
+ * the engine's absence on its own. When the
  * last game lands it says "All 255 games analysed" for a moment and goes; a page opened with everything analysed
  * shows nothing.
  */
@@ -36,13 +47,12 @@ export function AnalysisProgress({ status, pace, done, total }: AnalysisProgress
   }
   if (!waiting) return sawWaiting && total > 0 ? <AnalysisDone total={total} /> : null
 
-  const verb = status === 'paused' ? 'Paused ·' : status === 'elsewhere' ? 'Analysing in another tab ·' : 'Analysing'
   const left = status === 'running' ? remainingMs(pace, total - done) : null
   return (
     <div className="analysis-progress" data-testid="analysis-progress" data-status={status}>
       <p className="analysis-progress-text">
         <span className="games-analysis" role="status" data-testid="games-analysis">
-          {verb} {done} of {total}
+          {LEAD[status]} {done} of {total}
         </span>
         {left !== null && (
           <span className="analysis-progress-eta" data-testid="games-analysis-eta">
@@ -72,28 +82,3 @@ function AnalysisDone({ total }: { total: number }) {
   )
 }
 
-/** The page's shape while nothing is analysed yet: the headline, the strip and the panel as shimmering placeholders. */
-export function GamesSkeleton() {
-  return (
-    <div className="games-skeleton" data-testid="games-skeleton" aria-hidden="true">
-      <div className="games-skeleton-headline">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="games-skeleton-kpi">
-            <span className="skeleton skeleton-label" />
-            <span className="skeleton skeleton-number" />
-          </div>
-        ))}
-        <span className="skeleton skeleton-insight" />
-      </div>
-      <div className="games-skeleton-strip">
-        {['book', 'afterBook', 'middlegame', 'endgame'].map((s) => (
-          <div key={s} className="games-skeleton-seg" data-stage={s}>
-            <span className="skeleton skeleton-label" />
-            <span className="skeleton skeleton-value" />
-          </div>
-        ))}
-      </div>
-      <span className="skeleton skeleton-panel" />
-    </div>
-  )
-}

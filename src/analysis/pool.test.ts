@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { combineOutcomes, createWorkQueue, poolSize, remainingMs, remainingText, runLanes } from './pool'
+import { combineOutcomes, createWorkQueue, poolSize, runLanes } from './pool'
 
 describe('poolSize', () => {
   it('leaves one core free and runs at most four workers', () => {
@@ -29,7 +29,13 @@ describe('createWorkQueue', () => {
     q.take()
     q.putBack(first)
     expect([q.take(), q.take(), q.take()]).toEqual(['g1', 'g3', undefined])
-    expect(q.empty()).toBe(true)
+  })
+
+  it('drains the games still waiting', () => {
+    const q = createWorkQueue(['g1', 'g2', 'g3'])
+    q.take()
+    expect(q.drain()).toEqual(['g2', 'g3'])
+    expect(q.take()).toBeUndefined()
   })
 })
 
@@ -73,40 +79,17 @@ describe('runLanes', () => {
 })
 
 describe('combineOutcomes', () => {
-  it('stops over everything, then pauses, then finishes; unavailable when no lane finished or paused', () => {
-    expect(combineOutcomes(['finished', 'paused', 'stopped'], false)).toBe('stopped')
-    expect(combineOutcomes(['finished', 'paused', 'finished'], false)).toBe('paused')
-    expect(combineOutcomes(['finished', 'finished'], false)).toBe('finished')
-    expect(combineOutcomes(['unavailable', 'finished'], false), 'another worker took its game').toBe('finished')
-    expect(combineOutcomes(['unavailable', 'paused'], true)).toBe('paused')
-    expect(combineOutcomes(['unavailable', 'unavailable'], true)).toBe('unavailable')
+  it('stops over everything, then pauses, then finishes; unavailable only when no lane finished a game or paused', () => {
+    expect(combineOutcomes(['finished', 'paused', 'stopped'])).toBe('stopped')
+    expect(combineOutcomes(['finished', 'paused', 'finished'])).toBe('paused')
+    expect(combineOutcomes(['finished', 'finished'])).toBe('finished')
+    expect(combineOutcomes(['unavailable', 'finished']), 'another worker took its game').toBe('finished')
+    expect(combineOutcomes(['unavailable', 'paused'])).toBe('paused')
+    expect(combineOutcomes(['unavailable', 'unavailable'])).toBe('unavailable')
   })
 
-  it('is unavailable when a game a worker couldn’t start was left over, so the run never loops on it', () => {
-    expect(combineOutcomes(['unavailable', 'finished', 'finished'], true)).toBe('unavailable')
-  })
-})
-
-describe('remainingMs', () => {
-  it('says nothing until three games have finished', () => {
-    expect(remainingMs({ games: 0, ms: 0 }, 10)).toBeNull()
-    expect(remainingMs({ games: 2, ms: 20_000 }, 10)).toBeNull()
-  })
-
-  it('projects the pace so far over the games left', () => {
-    // 4 games in 40 s: 10 s a game, 30 games left → 300 s.
-    expect(remainingMs({ games: 4, ms: 40_000 }, 30)).toBe(300_000)
-    expect(remainingMs({ games: 4, ms: 40_000 }, 0)).toBe(0)
-  })
-})
-
-describe('remainingText', () => {
-  it('rounds to the minute, then to hours and minutes', () => {
-    expect(remainingText(20_000)).toBe('under a minute left')
-    expect(remainingText(70_000)).toBe('about 1 min left')
-    expect(remainingText(6 * 60_000 + 20_000)).toBe('about 6 min left')
-    expect(remainingText(59 * 60_000 + 40_000)).toBe('about 1 h left')
-    expect(remainingText(80 * 60_000)).toBe('about 1 h 20 min left')
-    expect(remainingText(2 * 3_600_000 + 4 * 60_000)).toBe('about 2 h 4 min left')
+  it('leaves out lanes that found nothing to take', () => {
+    expect(combineOutcomes(['unavailable', 'idle', 'idle']), 'the one game’s worker never loaded').toBe('unavailable')
+    expect(combineOutcomes(['idle', 'idle'])).toBe('finished')
   })
 })
