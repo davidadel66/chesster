@@ -10,7 +10,6 @@ const stroke = { fill: 'none', stroke: 'currentColor', strokeLinecap: 'round', s
 
 export const Icon = {
   check: svg(<path d="M3 8.5l3 3 7-7" {...stroke} strokeWidth="2" />),
-  cross: svg(<path d="M4 4l8 8M12 4l-8 8" {...stroke} strokeWidth="2" />),
   flame: svg(
     <path d="M8 1.5c.5 2.5 3.5 3.8 3.5 7.3A3.5 3.5 0 0 1 8 12.3a3.5 3.5 0 0 1-3.5-3.5c0-1.6.8-2.6 1.6-3.4.1 1.2.7 2 1.4 2.3C7.2 5.6 7.4 3.4 8 1.5z" fill="currentColor" />,
     16,

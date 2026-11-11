@@ -1,5 +1,6 @@
 import { isGameSpeed } from '../progress/progress'
 import type { GameSpeed, GameSummary, ImportSource } from '../progress/progress'
+import { PLATFORMS } from './connections'
 
 /** A rating chip on the Profile card: the player's rating at a site and speed, as of their newest game there. */
 export interface RatingChip {
@@ -12,8 +13,7 @@ export interface RatingChip {
   games: number
 }
 
-export const RATING_LOOKBACK_MS = 30 * 86_400_000
-const SITES: readonly ImportSource[] = ['lichess', 'chesscom']
+const RATING_LOOKBACK_MS = 30 * 86_400_000
 
 /**
  * The Profile card's rating chips, from the stored games' own ratings (no site is asked): one chip per site,
@@ -32,7 +32,7 @@ export function ratingChips(games: Iterable<GameSummary>): RatingChip[] {
     rated.set(key, group)
   }
   const chips: RatingChip[] = []
-  for (const site of SITES) {
+  for (const site of PLATFORMS) {
     const groups = [...rated.values()].filter((g) => g.site === site)
     for (const g of groups) g.list.sort((a, b) => b.at - a.at)
     const best = groups.sort((a, b) => b.list.length - a.list.length || b.list[0].at - a.list[0].at)[0]

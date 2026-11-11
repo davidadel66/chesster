@@ -78,12 +78,22 @@ export interface PracticeDay {
   met: boolean
 }
 
-export const PRACTICE_GRID_DAYS = 28
+const PRACTICE_GRID_DAYS = 28
 
-/** The card's numbers from the progress record: the streak, Known moves, openings practised, the last 28 days (oldest first). */
+/** A site's figures on the Profile tile. */
+export interface SiteFigures {
+  games: number
+  analysed: number
+  analysable: number
+}
+
+/**
+ * The card's numbers from the progress record: the streak, Known moves, the openings practised (one of whose
+ * indexed moves has been reviewed: opening Practice alone indexes them), the last 28 days (oldest first).
+ */
 export function profileStats(p: Progress, now: number): { streak: number; known: number; openings: number; days: PracticeDay[] } {
   const known = Object.values(p.moves).filter((m) => m.state === 'known').length
-  const openings = Object.values(p.index).filter((levels) => Object.values(levels).some((keys) => (keys?.length ?? 0) > 0)).length
+  const openings = Object.values(p.index).filter((levels) => Object.values(levels).some((keys) => keys?.some((k) => Object.hasOwn(p.moves, k)))).length
   const today = new Date(now)
   const days: PracticeDay[] = []
   for (let back = PRACTICE_GRID_DAYS - 1; back >= 0; back--) {
@@ -108,7 +118,7 @@ export function chesscomNameProblem(text: string): string | null {
 }
 
 /** A site's games on the account, and how many of its analysable ones have a current analysis (the queue's own rule). */
-export function siteGames(games: Record<string, GameSummary>, rows: Record<string, AnalysisRow>, site: Connection['platform']): { games: number; analysed: number; analysable: number } {
+export function siteGames(games: Record<string, GameSummary>, rows: Record<string, AnalysisRow>, site: Connection['platform']): SiteFigures {
   const own: Record<string, GameSummary> = {}
   for (const [id, g] of Object.entries(games)) if (g.source === site) own[id] = g
   const { done, total } = workList(own, rows)

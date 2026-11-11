@@ -147,7 +147,8 @@ export function SignIn({ farewell }: { farewell: Notice | null }) {
  * (https://developers.google.com/identity/branding-guidelines, read 2026-11-10): white fill, a 1px #747775
  * stroke inside the edge, the standard-colour "G" (never monochrome, never resized off its bundle sizes),
  * 12px before the logo, 10px between logo and text, 12px after the text, Google Sans Medium 14/20 in #1F1F1F
- * (Google Sans isn't bundled here, so it falls back to Roboto, then Inter), and the wording "Continue with Google".
+ * (Google Sans isn't bundled here, so it falls back to Roboto, then Inter), 40px high (Google's standard size; only the
+ * width stretches, which keeps the logo's aspect), and the wording "Continue with Google".
  */
 function GoogleButton() {
   const [busy, setBusy] = useState(false)
@@ -171,7 +172,8 @@ function GoogleButton() {
   )
 }
 
-// The Italian's first twelve plies, looped on the tilted board.
+// The Italian's first twelve plies, looped on the tilted board. The visual is decorative (aria-hidden): its
+// My Games figures below are placeholders, not anyone's data.
 const LINE = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'c2c3', 'g8f6', 'd2d4', 'e5d4', 'c3d4', 'c5b4']
 const PLY_MS = 1400
 const HOLD_MS = 3200

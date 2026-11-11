@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { FormEvent, ReactNode } from 'react'
 import type { AnalysisQueue } from '../account/analysisQueue'
 import { ApiError } from '../account/api'
-import { PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, syncNow, useConnections } from '../account/connections'
+import { PLATFORMS, PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, syncNow, useConnections } from '../account/connections'
 import type { Connection, ConnectionsLoad } from '../account/connections'
 import { countSiteGames, loadAccountGames } from '../account/games'
 import { callbackError, finishLichessConnect, forgetLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
@@ -20,13 +20,14 @@ import {
   siteGames,
   syncWait,
 } from '../account/profileView'
-import type { PracticeDay, RowAction, RowLatest, RowView } from '../account/profileView'
+import type { PracticeDay, RowAction, RowLatest, RowView, SiteFigures } from '../account/profileView'
 import { ratingChips } from '../account/ratings'
 import type { RatingChip } from '../account/ratings'
 import { deleteAccount, signOut, useSession } from '../account/session'
 import type { SessionUser } from '../account/session'
 import { syncedText, visitFailure } from '../account/synced'
 import type { VisitSync } from '../account/visitSync'
+import { SPEED_LABEL } from '../analysis/aggregate'
 import type { GameSummary, Progress } from '../progress/progress'
 import { CountUp, Piece, SiteMark, Spinner } from './ProfileBits'
 import { Icon } from './profileIcons'
@@ -35,7 +36,6 @@ import type { Notice } from './ProfileSignIn'
 import { SiteHeader } from './SiteHeader'
 
 type Platform = Connection['platform']
-const PLATFORMS: Platform[] = ['lichess', 'chesscom']
 /** A row's notice; `retry` puts a Retry (of the sync) beside it. */
 type RowNotice = Notice & { retry?: boolean }
 
@@ -105,13 +105,15 @@ function useAccountGames(userId: string, version: number, tick: number): Record<
   return games
 }
 
-interface HubProps extends Omit<ProfilePageProps, 'visitSync'> {
+interface HubProps extends ProfilePageProps {
   user: SessionUser
-  visitSync: VisitSync
   onDeleted: (n: Notice) => void
 }
 
-function AccountHub({ user, visitSync, analysis, progress, now, onDeleted }: HubProps) {
+function AccountHub({ user, visitSync, analysis, progress, now: changedAt, onDeleted }: HubProps) {
+  // Root's `at` moves only when the record changes: a visit after midnight still reads today from the clock.
+  const [visitedAt] = useState(Date.now)
+  const now = Math.max(changedAt, visitedAt)
   const { load, reload: reloadConnections } = useConnections(user.id, visitSync.version)
   // The games are read again after the visit's sync and after a tile's own connect, sync or disconnect.
   const [gamesTick, setGamesTick] = useState(0)
@@ -131,7 +133,6 @@ function AccountHub({ user, visitSync, analysis, progress, now, onDeleted }: Hub
   )
 }
 
-const SPEED_LABEL = { blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical' } as const
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0')
 
 interface CardProps {
@@ -147,8 +148,8 @@ interface CardProps {
 function PlayerCard({ user, games, analysis, progress, now, fresh }: CardProps) {
   const name = displayName(user)
   const since = memberSince(user.createdAt, now)
-  const chips = games === null ? [] : ratingChips(Object.values(games))
-  const stats = profileStats(progress, now)
+  const chips = useMemo(() => (games === null ? [] : ratingChips(Object.values(games))), [games])
+  const stats = useMemo(() => profileStats(progress, now), [progress, now])
   const blank = (n: number) => fresh && n === 0
   return (
     <section className="pf-card" data-testid="profile-signed-in" aria-labelledby="pf-name">
@@ -164,7 +165,7 @@ function PlayerCard({ user, games, analysis, progress, now, fresh }: CardProps) 
           <h1 id="pf-name" data-testid="profile-name">
             {name}
           </h1>
-          <span className="pf-email" data-testid="profile-email">
+          <span className="pf-card-email" data-testid="profile-email">
             {user.email ?? 'Signed in'}
           </span>
           {since !== null && (
@@ -232,7 +233,7 @@ function RatingChipView({ chip }: { chip: RatingChip }) {
       <strong>{chip.rating}</strong>
       <span className="pf-rating-speed">{SPEED_LABEL[chip.speed]}</span>
       {chip.change !== null && (
-        <em data-up={chip.change >= 0 || undefined} title="Over 30 days">
+        <em data-trend={chip.change > 0 ? 'up' : chip.change < 0 ? 'down' : 'flat'} title="Over 30 days">
           {signed(chip.change)}
         </em>
       )}
@@ -281,8 +282,9 @@ function Connections({ userId, load, reload, games, analysis, visitSync, fresh }
   const [chesscomName, setChesscomName] = useState('')
   const [confirm, setConfirm] = useState<{ platform: Platform; count: number | null } | null>(null)
   const confirmRef = useRef<HTMLDialogElement>(null)
-  const waitTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
-  useEffect(() => () => clearTimeout(waitTimer.current), [])
+  // Each site's wait for the server's minute (a tile waits it out once), all cleared on leaving.
+  const waitTimers = useRef<Partial<Record<Platform, ReturnType<typeof setTimeout>>>>({})
+  useEffect(() => () => Object.values(waitTimers.current).forEach(clearTimeout), [])
   const setRow = (platform: Platform, next: Partial<RowStatus>) => setRows((r) => ({ ...r, [platform]: { ...r[platform], ...next } }))
 
   // The sync of a site just connected (or its Retry, or Sync now): the tile says Syncing, then shows the synced
@@ -295,7 +297,8 @@ function Connections({ userId, load, reload, games, analysis, visitSync, fresh }
       if (result.skipped && !waited) {
         const wait = syncWait(result.connections, Date.now()) + 1_000
         setRow(platform, { latest: synced, notice: { kind: 'info', text: `Another site synced under a minute ago; this one starts in ${Math.ceil(wait / 1_000)} s.` } })
-        waitTimer.current = setTimeout(() => void sync(platform, synced, connected, true), wait)
+        clearTimeout(waitTimers.current[platform])
+        waitTimers.current[platform] = setTimeout(() => void sync(platform, synced, connected, true), wait)
         return
       }
       const notice: RowNotice = result.skipped
@@ -388,6 +391,10 @@ function Connections({ userId, load, reload, games, analysis, visitSync, fresh }
   const view = (platform: Platform): RowView => connectionRow(load, platform, rows[platform].action, rows[platform].latest)
   const lichess = view('lichess')
   const chesscom = view('chesscom')
+  const figures = useMemo(
+    () => (games === null ? null : (Object.fromEntries(PLATFORMS.map((p) => [p, siteGames(games, analysis.rows, p)])) as Record<Platform, SiteFigures>)),
+    [games, analysis.rows],
+  )
   const connectFor: Record<Platform, ReactNode> = {
     lichess: (
       <button type="button" className="pf-connect-lichess" data-testid="connect-lichess" disabled={!canConnect(lichess)} onClick={() => void startLichessConnect()}>
@@ -448,9 +455,9 @@ function Connections({ userId, load, reload, games, analysis, visitSync, fresh }
           <SiteTile
             key={p}
             platform={p}
-            view={p === 'lichess' ? lichess : chesscom}
+            view={view(p)}
             status={rows[p]}
-            figures={games === null ? null : siteGames(games, analysis.rows, p)}
+            figures={figures?.[p] ?? null}
             analysing={analysis.status !== 'idle'}
             visitSync={visitSync}
             invite={fresh}
@@ -487,7 +494,7 @@ interface SiteTileProps {
   view: RowView
   status: RowStatus
   /** The site's games and analysis on the account; null until the games are read. */
-  figures: { games: number; analysed: number; analysable: number } | null
+  figures: SiteFigures | null
   /** The analysis queue has started (its rows are read), so the bar means something. */
   analysing: boolean
   visitSync: VisitSync
@@ -548,7 +555,7 @@ function SiteTile({ platform, view, status, figures, analysing, visitSync, invit
       {view.state === 'error' && (
         <div className="pf-tile-error">
           <span className="pf-status-text" data-error="true" data-testid={`${id}-error`}>
-            {view.message}
+            Didn’t load: {view.message}
           </span>
           <button type="button" className="btn-secondary pf-small" data-testid={`${id}-retry`} onClick={onReload}>
             Retry
@@ -611,10 +618,14 @@ function AnalysisBar({ analysed, total }: { analysed: number; total: number }) {
 /** A connected site's ··· menu: Sync now and Disconnect. Closes on a pick, a click outside or Escape. */
 function SiteMenu({ platform, disabled, onSync, onDisconnect }: { platform: Platform; disabled: boolean; onSync: () => void; onDisconnect: () => void }) {
   const [open, setOpen] = useState(false)
+  // A tile that turns busy closes its menu (state adjusted while rendering); it doesn't reopen on its own.
+  if (open && disabled) setOpen(false)
   const ref = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
+  const first = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (!open) return
+    first.current?.focus()
     const outside = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false)
     }
@@ -630,9 +641,10 @@ function SiteMenu({ platform, disabled, onSync, onDisconnect }: { platform: Plat
       document.removeEventListener('keydown', escape)
     }
   }, [open])
-  const isOpen = open && !disabled
+  // Focus goes back to the toggle first, so a dialog the pick opens hands it back there when it closes.
   const pick = (action: () => void) => () => {
     setOpen(false)
+    toggle.current?.focus()
     action()
   }
   return (
@@ -643,15 +655,16 @@ function SiteMenu({ platform, disabled, onSync, onDisconnect }: { platform: Plat
         className="pf-icon-btn"
         data-testid={`connection-${platform}-menu`}
         aria-label={`${PLATFORM_LABEL[platform]} options`}
-        aria-expanded={isOpen}
+        aria-haspopup="true"
+        aria-expanded={open}
         disabled={disabled}
         onClick={() => setOpen(!open)}
       >
         {Icon.dots}
       </button>
-      {isOpen && (
+      {open && (
         <div className="pf-menu-list">
-          <button type="button" data-testid={`sync-${platform}`} onClick={pick(onSync)}>
+          <button ref={first} type="button" data-testid={`sync-${platform}`} onClick={pick(onSync)}>
             {Icon.sync} Sync now
           </button>
           <button type="button" className="pf-menu-danger" data-testid={`disconnect-${platform}`} onClick={pick(onDisconnect)}>

@@ -4884,7 +4884,7 @@ button:disabled {
   justify-content: center;
   box-sizing: border-box;
   width: 100%;
-  height: 44px;
+  height: 40px;
   padding: 0 12px;
   border: 1px solid var(--google-stroke);
   border-radius: 4px;
@@ -5252,7 +5252,7 @@ button:disabled {
   font-synthesis-weight: none;
 }
 
-.pf-email {
+.pf-card-email {
   color: var(--card-ink-muted);
   font-size: 14px;
   overflow-wrap: anywhere;
@@ -5297,13 +5297,17 @@ button:disabled {
 }
 
 .pf-rating em {
-  color: var(--rating-down);
+  color: var(--card-ink-muted);
   font-style: normal;
   font-weight: 600;
 }
 
-.pf-rating em[data-up] {
+.pf-rating em[data-trend='up'] {
   color: var(--rating-up);
+}
+
+.pf-rating em[data-trend='down'] {
+  color: var(--rating-down);
 }
 
 .pf-stats {

@@ -37,6 +37,8 @@ const fromSupabase = (s: SupabaseSession | null): Session =>
       }
 
 function set(next: Session): void {
+  // One session object per sign-in (the visit sync's `settled` is tied to it): a later change to the user's
+  // name or email shows on the next load.
   if (next.status === current.status && (next.status !== 'in' || (current.status === 'in' && current.user.id === next.user.id))) return
   current = next
   for (const l of listeners) l()

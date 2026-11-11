@@ -131,13 +131,13 @@ describe('the player card', () => {
       b: { state: 'learning', clean: 1, due: '2026-11-11', last: NOW },
       c: { state: 'known', clean: 4, due: '2026-12-01', last: NOW },
     }
-    p.index = { italian: { '1400-1800': ['a', 'b'] }, french: { 'u1400': [] }, scotch: { 'u1400': ['c'] } }
+    // The French was opened in Practice (indexed) but never reviewed: it doesn't count.
+    p.index = { italian: { '1400-1800': ['a', 'b'] }, french: { u1400: ['z'] }, scotch: { u1400: ['c'] }, dutch: { u1400: [] } }
     p.days = {
       '2026-11-10': { reviews: 20, goal: 20 },
       '2026-11-09': { reviews: 25, goal: 20 },
       '2026-11-08': { reviews: 3, goal: 20 },
-      '2026-10-13': { reviews: 30, goal: 20 }, // 28 days back: the grid's first day
-      '2026-10-12': { reviews: 30, goal: 20 }, // 29 days back: outside it
+      '2026-10-13': { reviews: 30, goal: 20 }, // 28 days back: just outside the grid (today and the 27 days before it)
     }
     const stats = profileStats(p, NOW)
     expect(stats.streak).toBe(2)
