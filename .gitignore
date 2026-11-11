@@ -30,3 +30,6 @@ test-results
 playwright-report
 design/
 public/engine/
+
+# Supabase CLI link state
+supabase/.temp/
