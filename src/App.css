@@ -4367,13 +4367,13 @@ button:disabled {
 :root {
   /* Who leaves the book (stacked from the bottom: line ended, opponent, you), validated with the dataviz palette
      checker; the dumbbell's worse/better pair and the after-book curve's chosen opening reuse them. */
-  --book-exit-ended: #2a78d6;
-  --book-exit-opponent: #178a63;
-  --book-exit-you: #d6453d;
-  --chart-worse: var(--book-exit-you);
-  --chart-better: var(--book-exit-ended);
-  --chart-focus: var(--book-exit-opponent);
+  --chart-worse: #d6453d;
+  --chart-better: #2a78d6;
+  --chart-focus: #178a63;
   --chart-other: var(--dot-inactive);
+  --book-exit-you: var(--chart-worse);
+  --book-exit-opponent: var(--chart-focus);
+  --book-exit-ended: var(--chart-better);
 }
 
 .book-body {
@@ -4456,10 +4456,6 @@ button:disabled {
   white-space: nowrap;
 }
 
-.book-tiles .book-muted {
-  font-size: 12px;
-}
-
 .book-card h3,
 .book-habit h3 {
   margin: 0 0 10px;
@@ -4539,15 +4535,15 @@ button:disabled {
   background: var(--kind);
 }
 
-[data-kind='lineEnded'] {
+:is(.book-exit-seg, .book-key)[data-kind='lineEnded'] {
   --kind: var(--book-exit-ended);
 }
 
-[data-kind='opponent'] {
+:is(.book-exit-seg, .book-key)[data-kind='opponent'] {
   --kind: var(--book-exit-opponent);
 }
 
-[data-kind='you'] {
+:is(.book-exit-seg, .book-key)[data-kind='you'] {
   --kind: var(--book-exit-you);
 }
 
@@ -4721,8 +4717,7 @@ button:disabled {
     flex: none;
   }
 
-  .book-tiles,
-  .book-grid {
+  .book-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 

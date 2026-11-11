@@ -92,7 +92,7 @@ describe('openingRows', () => {
     const list = [
       game({ id: 'a', result: 'win', book: 8, leftFirst: 'you', cp: { 9: 50, 24: -100 }, accuracyAfterBook: 90, afterBookMoves: 10 }),
       game({ id: 'b', result: 'loss', book: 10, leftFirst: 'opponent', cp: { 11: 30, 24: 900 }, accuracyAfterBook: 60, afterBookMoves: 30 }),
-      game({ id: 'c', result: 'draw', book: 6, leftFirst: 'line-ended', cp: { 7: -20, 24: 0 } }),
+      game({ id: 'c', result: 'draw', book: 6, leftFirst: 'line-ended', cp: { 6: -20, 7: 500, 24: 0 } }), // nobody left: the book's last position
       game({ id: 's', moves: E4, side: 'black', openingId: 'kings-pawn', book: 6, cp: { 7: -100, 24: 300 } }),
     ]
     const [qg, kp] = openingRows(list)
@@ -102,9 +102,14 @@ describe('openingRows', () => {
     expect(qg.accuracyAfterBook).toBeCloseTo(h.accuracyAfterBook!)
     expect(qg.bookMoves).toBeCloseTo((8 + 10 + 6) / 3 / 2)
     expect(qg.youLeft).toBeCloseTo(100 / 3)
-    expect(qg.exitEval).toBeCloseTo((0.5 + 0.3 - 0.2) / 3) // the position after the move that left the book
+    expect(qg.exitEval).toBeCloseTo((0.5 + 0.3 - 0.2) / 3) // after the move that left the book; the line's end when it ended
     expect(qg.middlegameEval).toBeCloseTo((-1 + 6 + 0) / 3) // clamped to ±6
     expect(kp).toMatchObject({ openingId: 'kings-pawn', side: 'black', games: 1, exitEval: 1, middlegameEval: -3 }) // Black's view
+  })
+
+  it('a middlegame that starts as the book ends: its eval is never before the one just after the book', () => {
+    const g = game({ id: 'm', book: 8, bounds: { middlegame: 8 }, cp: { 8: -300, 9: 100 } })
+    expect(openingRows([g])[0]).toMatchObject({ exitEval: 1, middlegameEval: 1 })
   })
 
   it('a game that never left the book: its exit eval is the last position', () => {
@@ -167,7 +172,7 @@ describe('the hotspot’s words', () => {
       game({ id: 'c', moves: [...D4.slice(0, 8), 'e2e4'], grades: { 8: 'inaccuracy' }, cp: { 9: -40 } }),
     ])
     expect(hotspotTitle(top)).toBe('Move 5: you play d5 instead of e4')
-    expect(hotspotMeta(top, 5)).toBe('2 of 5 games · −0.8 each time')
+    expect(hotspotMeta(top, 5)).toBe('2 of 5 games · −0.8 on average')
     expect(hotspotTitle(other)).toBe('Move 5: you play e4') // the engine's move too
     expect(hotspotMeta(other, 5)).toBe('1 of 5 games · −0.4')
   })
@@ -209,11 +214,15 @@ describe('afterBookCurve', () => {
 })
 
 describe('dumbbell', () => {
-  it('per opening with 3 games or more: the mean eval just after the book and at the middlegame’s start', () => {
+  it('per opening with 3 games or more: the mean eval just after the book and at the middlegame’s start; worse when lower at one decimal', () => {
     const list = [
       ...['a', 'b', 'c'].map((id, i) => game({ id, cp: { 9: 100 * i, 24: -100 } })),
       game({ id: 'k1', moves: E4, side: 'black', openingId: 'kings-pawn', book: 6 }),
     ]
-    expect(dumbbell(list)).toEqual([{ openingId: 'queens-gambit', side: 'white', games: 3, exit: 1, middlegame: -1 }])
+    const rows = openingRows(list)
+    expect(dumbbell(rows)).toEqual([{ ...rows[0], worse: true }])
+    expect(rows[0]).toMatchObject({ openingId: 'queens-gambit', games: 3, exitEval: 1, middlegameEval: -1 })
+    const level = openingRows(['x', 'y', 'z'].map((id) => game({ id, cp: { 9: 104, 24: 96 } })))
+    expect(dumbbell(level)[0].worse).toBe(false) // +1.0 → +1.0: not worse
   })
 })

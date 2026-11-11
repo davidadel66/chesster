@@ -1,11 +1,12 @@
 import { Chess } from 'chess.js'
-import { OPENINGS } from '../openings'
+import { OPENINGS, openingById } from '../openings'
 import type { BandId, Side } from '../openings'
 import { moveKey } from '../tree/annotations'
 import { playUci } from '../tree/format'
 import { formatPawns, headline } from './aggregate'
 import type { AnalysedGame } from './aggregate'
 import { moveCost } from './derive'
+import { sanOrNull } from './oneGame'
 import { moverAt } from './stages'
 import { evalPawns, moveAccuracy, winPercent } from './winning'
 
@@ -13,6 +14,9 @@ import { evalPawns, moveAccuracy, winPercent } from './winning'
  * The Book & after book body's numbers (game-analysis spec "Aggregations"): your openings, your hotspots, who
  * leaves the book, your first moves on your own and the eval from the book's end to the middlegame. Pure.
  */
+
+/** An opening's name, without its side ("Queen's Gambit"). */
+export const openingName = (id: string): string => openingById(id)?.name ?? id
 
 /** An opening with fewer games than this is listed but has no curve point or dumbbell row. */
 export const MIN_OPENING_GAMES = 3
@@ -57,15 +61,26 @@ export function openingRows(list: AnalysedGame[]): OpeningRow[] {
   }).sort((a, b) => b.games - a.games) // stable: ties keep the menu's order
 }
 
-/** Your eval just after the book: after the move that left it, or at the game's end when nobody did. */
-function exitEval({ game, row }: AnalysedGame): number {
+/**
+ * The position just after the book: after the move that left it, or the book's last position when nobody left it
+ * (the line ended, or the game did).
+ */
+function exitPosition({ game, row }: AnalysedGame): number {
   const { book, plies } = row.stages
-  return evalPawns(row.evals[Math.min(book + 1, plies)], game.side)
+  return game.leftFirst === 'line-ended' || book >= plies ? book : book + 1
 }
 
-/** Your eval where the middlegame starts (the endgame's start when the game skipped it, else the last position). */
-function middlegameEval({ game, row }: AnalysedGame): number {
-  return evalPawns(row.evals[row.stages.middlegame], game.side)
+/** Your eval just after the book. */
+function exitEval(g: AnalysedGame): number {
+  return evalPawns(g.row.evals[exitPosition(g)], g.game.side)
+}
+
+/**
+ * Your eval where the middlegame starts (the endgame's start when the game skipped it, else the last position),
+ * never before the position just after the book (a middlegame that starts as the book ends).
+ */
+function middlegameEval(g: AnalysedGame): number {
+  return evalPawns(g.row.evals[Math.max(g.row.stages.middlegame, exitPosition(g))], g.game.side)
 }
 
 // ---- Hotspots ----
@@ -98,10 +113,11 @@ export function hotspots(list: AnalysedGame[]): Hotspot[] {
       ply >= row.stages.book && ply < row.stages.middlegame && moverAt(ply) === game.side && BAD.has(grade) ? [ply] : [],
     )
     if (plies.length === 0) continue
+    const marked = new Set(plies)
     const seen = new Set<string>()
     const chess = new Chess()
     for (let ply = 0; ply <= plies.at(-1)!; ply++) {
-      if (plies.includes(ply)) {
+      if (marked.has(ply)) {
         const key = moveKey(chess.fen(), moves[ply])
         if (!seen.has(key)) {
           seen.add(key) // a game counts once in a group
@@ -142,15 +158,7 @@ function movesAt({ game, row }: AnalysedGame, ply: number): { san: string; bestS
   const chess = new Chess()
   const moves = game.moves ?? []
   for (const uci of moves.slice(0, ply)) playUci(chess, uci)
-  const best = row.best[ply]
-  let bestSan: string | null = null
-  if (best) {
-    try {
-      bestSan = playUci(new Chess(chess.fen()), best).san
-    } catch {
-      bestSan = null
-    }
-  }
+  const bestSan = sanOrNull(chess.fen(), row.best[ply])
   return { san: playUci(chess, moves[ply]).san, bestSan }
 }
 
@@ -166,9 +174,9 @@ export function hotspotTitle(h: Hotspot): string {
   return `Move ${h.moveNumber}: you play ${h.san}${instead}`
 }
 
-/** "3 of 12 games · −0.7 each time" (out of the opening's `games`). */
+/** "3 of 12 games · −0.7 on average" (out of the opening's `games`). */
 export function hotspotMeta(h: Hotspot, games: number): string {
-  return `${h.count} of ${games} games · ${formatPawns(-h.cost)}${h.count > 1 ? ' each time' : ''}`
+  return `${h.count} of ${games} games · ${formatPawns(-h.cost)}${h.count > 1 ? ' on average' : ''}`
 }
 
 // ---- Who leaves the book ----
@@ -222,19 +230,15 @@ function yourKthMoveAfterBook(book: number, side: Side, k: number): number {
 
 // ---- After the book → middlegame ----
 
-export interface DumbbellRow {
-  openingId: string
-  side: Side
-  games: number
-  exit: number // pawns, yours, just after the book
-  middlegame: number // at the middlegame's start
+export interface DumbbellRow extends OpeningRow {
+  worse: boolean // the middlegame's eval below the book's end at one decimal (red); else blue, equal included
 }
 
-/** Per opening with at least 3 games, in `openingRows`' order. */
-export function dumbbell(list: AnalysedGame[]): DumbbellRow[] {
-  return openingRows(list)
+/** Per opening with at least 3 games, from `openingRows` (in its order). */
+export function dumbbell(rows: OpeningRow[]): DumbbellRow[] {
+  return rows
     .filter((r) => r.games >= MIN_OPENING_GAMES)
-    .map((r) => ({ openingId: r.openingId, side: r.side, games: r.games, exit: r.exitEval, middlegame: r.middlegameEval }))
+    .map((r) => ({ ...r, worse: Math.round(r.middlegameEval * 10) < Math.round(r.exitEval * 10) }))
 }
 
 function mean(values: number[]): number {

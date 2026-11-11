@@ -3,10 +3,9 @@ import { Chess } from 'chess.js'
 import type { CSSProperties } from 'react'
 import { SIDE_LABEL, formatPawns, formatPercent } from '../analysis/aggregate'
 import type { AnalysedGame } from '../analysis/aggregate'
-import { afterBookCurve, bookExits, dumbbell, habitAndMore, hotspotMeta, hotspotTitle, hotspots, openingRows } from '../analysis/book'
+import { afterBookCurve, bookExits, dumbbell, habitAndMore, hotspotMeta, hotspotTitle, hotspots, openingName, openingRows } from '../analysis/book'
 import type { Hotspot } from '../analysis/book'
 import { gameDrill } from '../analysis/oneGame'
-import { openingById } from '../openings'
 import { learnHash } from '../route'
 import { playUci } from '../tree/format'
 import { AfterBookCurve, BookExitsChart, Dumbbell } from './BookCharts'
@@ -14,7 +13,6 @@ import { BoardPair } from './GameDialog'
 import { Board } from './StudyBoard'
 
 const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
-const openingName = (id: string) => openingById(id)?.name ?? id
 
 interface BookBodyProps {
   /** The selection's analysed games, newest first. */
@@ -32,12 +30,13 @@ interface BookBodyProps {
 export function BookBody({ games, onShowGame }: BookBodyProps) {
   const rows = useMemo(() => openingRows(games), [games])
   const curve = useMemo(() => afterBookCurve(games), [games])
-  const bells = useMemo(() => dumbbell(games), [games])
+  const bells = useMemo(() => dumbbell(rows), [rows])
   const [picked, setPicked] = useState<string | null>(null)
   const row = rows.find((r) => r.openingId === picked) ?? rows[0]
   const chosen = useMemo(() => games.filter((g) => g.game.openingId === row?.openingId), [games, row?.openingId])
   const { habit, more } = useMemo(() => habitAndMore(hotspots(chosen)), [chosen])
   const exits = useMemo(() => bookExits(chosen), [chosen])
+  const byId = useMemo(() => new Map(chosen.map((g) => [g.id, g])), [chosen])
   if (!row) return null
 
   const show = (h: Hotspot) => onShowGame(h.game, h.ply)
@@ -71,12 +70,10 @@ export function BookBody({ games, onShowGame }: BookBodyProps) {
           <div>
             <dt>Score</dt>
             <dd data-testid="book-score">{formatPercent(row.score)}</dd>
-            <span className="book-muted">{row.games} games</span>
           </div>
           <div>
             <dt>Book depth</dt>
             <dd data-testid="book-depth">{row.bookMoves.toFixed(1)} moves</dd>
-            <span className="book-muted">you left first {formatPercent(row.youLeft)}</span>
           </div>
           <div>
             <dt>After book → middlegame</dt>
@@ -89,7 +86,7 @@ export function BookBody({ games, onShowGame }: BookBodyProps) {
             <dd data-testid="book-accuracy">{formatPercent(row.accuracyAfterBook)}</dd>
           </div>
         </dl>
-        {habit && <Habit habit={habit} games={chosen} total={row.games} onShow={show} practise={practise(habit)} />}
+        {habit && <Habit habit={habit} game={byId.get(habit.game)!} total={row.games} onShow={show} practise={practise(habit)} />}
         <div className="book-grid">
           <section className="games-card book-card" aria-labelledby="book-exits-title">
             <h3 id="book-exits-title">Who leaves the book</h3>
@@ -105,7 +102,7 @@ export function BookBody({ games, onShowGame }: BookBodyProps) {
             <h3 id="book-more-title">More hotspots</h3>
             <div className="book-hotspots">
               {more.map((h) => (
-                <HotspotCard key={h.key} hotspot={h} games={chosen} total={row.games} onShow={show} practise={practise(h)} />
+                <HotspotCard key={h.key} hotspot={h} game={byId.get(h.game)!} total={row.games} onShow={show} practise={practise(h)} />
               ))}
             </div>
           </section>
@@ -122,19 +119,16 @@ export function BookBody({ games, onShowGame }: BookBodyProps) {
 }
 
 interface HotspotProps {
-  /** The chosen opening's games (the hotspot's newest game among them). */
-  games: AnalysedGame[]
+  /** The hotspot's newest game. */
+  game: AnalysedGame
   total: number
   onShow: (h: Hotspot) => void
   practise: string
 }
 
 /** The costliest habit: what you play and what was best, how often and what it costs, and the two boards. */
-function Habit({ habit, games, total, onShow, practise }: HotspotProps & { habit: Hotspot }) {
-  const move = useMemo(() => {
-    const game = games.find((g) => g.id === habit.game)
-    return game ? gameDrill(game).moves[habit.ply] : null
-  }, [games, habit])
+function Habit({ habit, game, total, onShow, practise }: HotspotProps & { habit: Hotspot }) {
+  const move = useMemo(() => gameDrill(game).moves[habit.ply], [game, habit.ply])
   return (
     <section className="games-card book-habit" aria-labelledby="book-habit-title" data-testid="book-habit">
       <div className="book-habit-text">
@@ -154,28 +148,25 @@ function Habit({ habit, games, total, onShow, practise }: HotspotProps & { habit
           </a>
         </div>
       </div>
-      {move && <BoardPair move={move} orientation={games[0].game.side} idPrefix="habit" />}
+      <BoardPair move={move} orientation={game.game.side} idPrefix="habit" />
     </section>
   )
 }
 
 /** One of the next hotspots: the position after the move, its words, Show game and Practise. */
-function HotspotCard({ hotspot: h, games, total, onShow, practise }: HotspotProps & { hotspot: Hotspot }) {
-  const game = games.find((g) => g.id === h.game)
+function HotspotCard({ hotspot: h, game, total, onShow, practise }: HotspotProps & { hotspot: Hotspot }) {
   const board = useMemo(() => {
-    if (!game?.game.moves) return null
+    const moves = game.game.moves ?? []
     const chess = new Chess()
-    for (const uci of game.game.moves.slice(0, h.ply + 1)) playUci(chess, uci)
-    const uci = game.game.moves[h.ply]
+    for (const uci of moves.slice(0, h.ply + 1)) playUci(chess, uci)
+    const uci = moves[h.ply]
     return { fen: chess.fen(), squares: { [uci.slice(0, 2)]: LAST_MOVE, [uci.slice(2, 4)]: LAST_MOVE } }
   }, [game, h.ply])
   return (
     <article className="book-hotspot" data-testid="book-hotspot">
-      {board && game && (
-        <div className="book-hotspot-board">
-          <Board fen={board.fen} orientation={game.game.side} options={{ id: `hotspot-${h.game}-${h.ply}`, allowDragging: false, squareStyles: board.squares, showNotation: false }} />
-        </div>
-      )}
+      <div className="book-hotspot-board">
+        <Board fen={board.fen} orientation={game.game.side} options={{ id: `hotspot-${h.game}-${h.ply}`, allowDragging: false, squareStyles: board.squares, showNotation: false }} />
+      </div>
       <div className="book-hotspot-text">
         <p className="book-hotspot-move">{hotspotTitle(h)}</p>
         <p className="book-hotspot-meta">{hotspotMeta(h, total)}</p>

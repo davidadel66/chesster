@@ -1,12 +1,9 @@
 import { useState } from 'react'
 import type { PointerEvent } from 'react'
 import { SIDE_LABEL, formatPawns, formatPercent } from '../analysis/aggregate'
-import { CURVE_MOVES, EXIT_MOVES } from '../analysis/book'
+import { CURVE_MOVES, EXIT_MOVES, openingName } from '../analysis/book'
 import type { BookExitBin, CurveSeries, DumbbellRow } from '../analysis/book'
-import { openingById } from '../openings'
 import { useWidth } from './useWidth'
-
-const openingName = (id: string) => openingById(id)?.name ?? id
 
 /** The three ways a book ends, stacked from the bottom (spec "Who leaves the book, when"). */
 const EXIT_KINDS = [
@@ -159,10 +156,12 @@ export function AfterBookCurve({ series, focus }: { series: CurveSeries[]; focus
         </div>
       )}
       <div className="win-legend">
-        <span>
-          <span className="book-key-line" data-focus />
-          {openingName(focus)}
-        </span>
+        {chosen && (
+          <span>
+            <span className="book-key-line" data-focus />
+            {openingName(focus)}
+          </span>
+        )}
         {series.some((s) => s !== chosen) && (
           <span>
             <span className="book-key-line" />
@@ -182,7 +181,7 @@ export function Dumbbell({ rows, focus, onPick }: { rows: DumbbellRow[]; focus: 
   const labelW = narrow ? 128 : 200
   const rowH = 40
   const right = 16
-  const reach = Math.max(1, Math.ceil(Math.max(...rows.flatMap((r) => [Math.abs(r.exit), Math.abs(r.middlegame)])))) // whole pawns
+  const reach = Math.max(1, Math.ceil(Math.max(...rows.flatMap((r) => [Math.abs(r.exitEval), Math.abs(r.middlegameEval)])))) // whole pawns
   const x = (v: number) => labelW + ((v + reach) / (2 * reach)) * (width - labelW - right)
   const height = rows.length * rowH + 24
   const ticks = narrow ? [-reach, 0, reach] : [-reach, -reach / 2, 0, reach / 2, reach]
@@ -200,7 +199,6 @@ export function Dumbbell({ rows, focus, onPick }: { rows: DumbbellRow[]; focus: 
         ))}
         {rows.map((r, i) => {
           const cy = i * rowH + rowH / 2
-          const worse = Math.round(r.middlegame * 10) < Math.round(r.exit * 10)
           const on = r.openingId === focus
           return (
             <g
@@ -208,12 +206,12 @@ export function Dumbbell({ rows, focus, onPick }: { rows: DumbbellRow[]; focus: 
               className="dumbbell-row"
               data-testid="dumbbell-row"
               data-opening={r.openingId}
-              data-worse={worse || undefined}
+              data-worse={r.worse || undefined}
               data-on={on || undefined}
               role="button"
               tabIndex={0}
               aria-pressed={on}
-              aria-label={`${openingName(r.openingId)}: ${formatPawns(r.exit)} after the book, ${formatPawns(r.middlegame)} at the middlegame`}
+              aria-label={`${openingName(r.openingId)}: ${formatPawns(r.exitEval)} after the book, ${formatPawns(r.middlegameEval)} at the middlegame`}
               onClick={() => onPick(r.openingId)}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter' && e.key !== ' ') return
@@ -230,18 +228,18 @@ export function Dumbbell({ rows, focus, onPick }: { rows: DumbbellRow[]; focus: 
               <text className="win-axis" x={0} y={cy + 13}>
                 as {SIDE_LABEL[r.side]} · {r.games} games
               </text>
-              <line className="dumbbell-bar" x1={x(r.exit)} x2={x(r.middlegame)} y1={cy} y2={cy} />
-              <circle className="dumbbell-exit" cx={x(r.exit)} cy={cy} r={5} />
-              <circle className="dumbbell-middle" cx={x(r.middlegame)} cy={cy} r={6} />
+              <line className="dumbbell-bar" x1={x(r.exitEval)} x2={x(r.middlegameEval)} y1={cy} y2={cy} />
+              <circle className="dumbbell-exit" cx={x(r.exitEval)} cy={cy} r={5} />
+              <circle className="dumbbell-middle" cx={x(r.middlegameEval)} cy={cy} r={6} />
             </g>
           )
         })}
       </svg>
       {hovered && (
-        <div className="win-tip" style={{ left: Math.max(0, Math.min(x(hovered.middlegame) + 12, width - 200)), top: rows.indexOf(hovered) * rowH + rowH }} aria-hidden="true">
+        <div className="win-tip" style={{ left: Math.max(0, Math.min(x(hovered.middlegameEval) + 12, width - 200)), top: rows.indexOf(hovered) * rowH + rowH }} aria-hidden="true">
           <strong>{openingName(hovered.openingId)}</strong>
-          <div>{formatPawns(hovered.exit)} after the book</div>
-          <div>{formatPawns(hovered.middlegame)} at the middlegame</div>
+          <div>{formatPawns(hovered.exitEval)} after the book</div>
+          <div>{formatPawns(hovered.middlegameEval)} at the middlegame</div>
         </div>
       )}
       <div className="win-legend">

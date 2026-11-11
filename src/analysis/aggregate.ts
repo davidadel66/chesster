@@ -136,8 +136,7 @@ const WHERE: Record<StageName, string> = { book: 'in the book', afterBook: 'afte
 
 /**
  * The one sentence (spec "Headline insight"): the stage after the book, reached by enough games, that loses the
- * most eval a game ("only" when it is the one stage that loses any; every stage tied with it at one decimal named
- * too), plus how many of your losses and draws turned there (from 3 such games); or that every stage gains; or,
+ * most eval a game (every stage tied with it at one decimal named too), plus how many of your losses and draws turned there (from 3 such games); or that every stage gains; or,
  * under 5 games, that there aren't enough.
  */
 export function insight(list: AnalysedGame[], rows: StageRow[] = stageRows(list)): string {
@@ -150,10 +149,7 @@ export function insight(list: AnalysedGame[], rows: StageRow[] = stageRows(list)
   const most = Math.min(...losing.map(tenths))
   const worst = losing.filter((r) => tenths(r) === most)
   const where = listed(worst.map((r) => WHERE[r.stage]))
-  let sentence =
-    losing.length === 1
-      ? `You lose eval only ${where}: ${formatPawns(most / 10)} a game`
-      : `You lose most ${where}: ${formatPawns(most / 10)} a game${worst.length > 1 ? ' each' : ''}`
+  let sentence = `You lose most ${where}: ${formatPawns(most / 10)} a game${worst.length > 1 ? ' each' : ''}`
   const notWon = list.filter((g) => g.game.result !== 'win')
   const stages = new Set(worst.map((r) => r.stage))
   const turned = notWon.filter((g) => g.row.summary.turningPoint && stages.has(g.row.summary.turningPoint.stage)).length

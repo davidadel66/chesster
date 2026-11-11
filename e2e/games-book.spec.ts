@@ -83,11 +83,11 @@ async function expectBody(page: Page, list: AnalysedGame[], openingId: string) {
   if (series.some((s) => s.openingId === openingId)) await expect(focusLine).toHaveAttribute('data-opening', openingId);
   else await expect(focusLine).toHaveCount(0);
 
-  const bells = dumbbell(list);
+  const bells = dumbbell(openingRows(list));
   await expect(page.getByTestId('dumbbell-row')).toHaveCount(bells.length);
   for (const r of bells) {
     const el = page.locator(`[data-testid="dumbbell-row"][data-opening="${r.openingId}"]`);
-    if (Math.round(r.middlegame * 10) < Math.round(r.exit * 10)) await expect(el).toHaveAttribute('data-worse', 'true');
+    if (r.worse) await expect(el).toHaveAttribute('data-worse', 'true');
     else await expect(el).not.toHaveAttribute('data-worse');
     await expect(el).toHaveAttribute('aria-pressed', String(r.openingId === openingId));
   }
@@ -115,7 +115,7 @@ test('Book & after book: the openings, the chosen one’s numbers, its costliest
   const card = page.getByTestId('book-habit');
   expect(await fenOf(card.getByTestId('game-board-played'))).toBe(after(move.fenBefore, move.uci));
   expect(await fenOf(card.getByTestId('game-board-best'))).toBe(after(move.fenBefore, move.bestUci!));
-  expect(dumbbell(list).map((r) => r.openingId), 'the Italian has 2 games: no row').toEqual(['queens-gambit', 'kings-pawn']);
+  expect(dumbbell(rows).map((r) => r.openingId), 'the Italian has 2 games: no row').toEqual(['queens-gambit', 'kings-pawn']);
 
   // The King's Pawn Game: one inaccuracy, so no habit and one more hotspot; every block follows.
   await page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]').click();
@@ -147,7 +147,7 @@ test('the costliest habit: Show game opens the newest such game at that move; Pr
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 
-  // The next hotspot's Practise (no book exit in its games: the opening's Practice) and Show game.
+  // The King's Pawn Game's one hotspot: Practise from its book exit, and Show game at its move.
   await page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]').click();
   const [kp] = hotspots(list.filter((g) => g.game.openingId === 'kings-pawn'));
   const spot = page.getByTestId('book-hotspot');

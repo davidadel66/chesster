@@ -184,11 +184,6 @@ describe('insight', () => {
     expect(insight(list)).toBe('You lose most in the middlegame: −0.6 a game.')
   })
 
-  it('says “only” when one stage loses eval', () => {
-    const list = many(5, { stages: { afterBook: { evalChange: 0.2 }, middlegame: { evalChange: -0.6 }, endgame: { evalChange: 0.4 } } })
-    expect(insight(list)).toBe('You lose eval only in the middlegame: −0.6 a game.')
-  })
-
   it('names every stage that ties for the most at one decimal', () => {
     const two = many(5, { stages: { afterBook: { evalChange: -0.52 }, middlegame: { evalChange: -0.48 }, endgame: { evalChange: 0.4 } } })
     expect(insight(two)).toBe('You lose most after the book and in the middlegame: −0.5 a game each.')
@@ -201,7 +196,7 @@ describe('insight', () => {
       ...many(5, { bounds: { book: 8, middlegame: 30, endgame: 30, plies: 30 }, stages: { book: { evalChange: -3 }, afterBook: { evalChange: -0.3 } } }),
       game({ stages: { afterBook: { evalChange: -0.3 }, endgame: { evalChange: -4 } } }),
     ]
-    expect(insight(list)).toBe('You lose eval only after the book: −0.3 a game.')
+    expect(insight(list)).toBe('You lose most after the book: −0.3 a game.')
   })
 
   it('adds how many of your losses and draws turned there, from 3 such games', () => {
