@@ -1,6 +1,6 @@
 # Spec: Profiles: accounts on Supabase, connected chess sites, synced games, and a Games page
 
-Status: shipped 2026-10-09 (tickets 01–04); the human setup steps remain (`scripts/setup-account.sh`). Amended 2026-11-09 by `docs/adr/0004-sync-on-visit.md`: the hourly sync is replaced by a sync on visit, with the daily cron as the backstop.
+Status: shipped 2026-10-09 (tickets 01–04); the human setup steps remain (`scripts/setup-account.sh`). Amended 2026-11-09 by `docs/adr/0004-sync-on-visit.md`: the hourly sync is replaced by a sync on visit, with the daily cron as the backstop; the backstop was removed on 2026-11-11 (same ADR), so nothing syncs on a schedule.
 
 Agreed with David on 2026-10-09: sign-in through Lichess and Google, Supabase and Vercel, an hourly sync plus a refresh on open. This spec replaces the "accounts and sync can come later" note in `.scratch/progress/spec.md` and the "Your games" import flow of gamification 02/06/08; the harness (`.scratch/harness/spec.md`) will run on the same stack.
 

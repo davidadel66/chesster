@@ -2,7 +2,7 @@ import { fetchAllPages } from '../../src/account/paging'
 import { fetchChesscomGames } from '../../src/games/chesscom'
 import { matchAll } from '../../src/games/import'
 import { fetchGames } from '../../src/games/lichess'
-import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, isStale, lichessPlan, USER_SYNC_THROTTLE_MS } from '../../src/games/sync'
+import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, lichessPlan, USER_SYNC_THROTTLE_MS } from '../../src/games/sync'
 import type { ChesscomCursor, LichessCursor } from '../../src/games/sync'
 import type { OpeningId } from '../../src/openings'
 import type { OpeningTree } from '../../src/tree/types'
@@ -24,11 +24,11 @@ export interface SyncResult {
   skipped: boolean // throttled: nothing was fetched
 }
 
-export async function syncUser(deps: Deps, userId: string, loadTree: (id: OpeningId) => Promise<OpeningTree>, force = false): Promise<SyncResult> {
+export async function syncUser(deps: Deps, userId: string, loadTree: (id: OpeningId) => Promise<OpeningTree>): Promise<SyncResult> {
   const connections = await connectionsOf(deps, userId)
   const now = deps.now()
   const newest = connections.reduce((m, c) => Math.max(m, c.last_synced_at ? Date.parse(c.last_synced_at) : 0), 0)
-  if (!force && newest > 0 && now - newest < USER_SYNC_THROTTLE_MS) return { connections, added: 0, skipped: true }
+  if (newest > 0 && now - newest < USER_SYNC_THROTTLE_MS) return { connections, added: 0, skipped: true }
 
   let added = 0
   const out: Connection[] = []
@@ -92,27 +92,4 @@ export async function syncConnection(
     await deps.supabase.from('connections').upsert(next, { onConflict: 'user_id,platform' })
     return next
   }
-}
-
-/** The daily backstop cron: every stale connection, by user, in one pass (at most `limit` connections). */
-export async function syncStale(deps: Deps, loadTree: (id: OpeningId) => Promise<OpeningTree>, limit = 50): Promise<{ users: number; added: number }> {
-  const all = await fetchAllPages(async (from, to) => {
-    const { data, error } = await deps.supabase.from('connections').select('*').order('user_id').order('platform').range(from, to)
-    if (error) throw new HttpError(500, error.message)
-    return (data ?? []) as Connection[]
-  })
-  const now = deps.now()
-  // Longest unsynced first (never synced ahead), so a capped run doesn't pick the same people every day.
-  const since = (c: Connection) => (c.last_synced_at ? Date.parse(c.last_synced_at) : 0)
-  const stale = all
-    .filter((c) => isStale(c.last_synced_at, now))
-    .sort((a, b) => since(a) - since(b))
-    .slice(0, limit)
-  const users = [...new Set(stale.map((c) => c.user_id))]
-  let added = 0
-  for (const userId of users) {
-    const r = await syncUser(deps, userId, loadTree, true)
-    added += r.added
-  }
-  return { users: users.length, added }
 }

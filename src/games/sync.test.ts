@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { advanceChesscom, advanceLichess, checkDueOnReturn, chesscomPlan, gameRows, isStale, lichessPlan, monthKey, NEW_CURSOR, syncDueOnVisit } from './sync'
+import { advanceChesscom, advanceLichess, checkDueOnReturn, chesscomPlan, gameRows, isStale, lichessPlan, monthKey, NEW_CURSOR, syncDueOnVisit, VISIT_SYNC_AFTER_MS } from './sync'
 
 const NOW = Date.UTC(2026, 9, 9, 12)
 const DAY = 86_400_000
@@ -68,9 +68,9 @@ describe('sync plans', () => {
   })
 
   it('staleness and rows', () => {
-    expect(isStale(null, NOW)).toBe(true)
-    expect(isStale(new Date(NOW - 10 * 60_000).toISOString(), NOW)).toBe(false)
-    expect(isStale(new Date(NOW - 60 * 60_000).toISOString(), NOW)).toBe(true)
+    expect(isStale(null, NOW, VISIT_SYNC_AFTER_MS)).toBe(true)
+    expect(isStale(new Date(NOW - 10 * 60_000).toISOString(), NOW, VISIT_SYNC_AFTER_MS)).toBe(false)
+    expect(isStale(new Date(NOW - 60 * 60_000).toISOString(), NOW, VISIT_SYNC_AFTER_MS)).toBe(true)
     const rows = gameRows('u1', 'lichess', {
       abc: { source: 'lichess', playedAt: NOW, openingId: 'italian', side: 'white', bandId: 'u1400', result: 'win', inBookPlies: 6, leftFirst: 'line-ended', atKey: null, atPly: null, playedSan: null, taughtSan: null, nodeId: null, needed: [], moves: [] },
     })

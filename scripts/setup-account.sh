@@ -55,12 +55,10 @@ echo "The API functions run under 'vercel dev' (not 'npm run dev'): connecting a
 echo
 
 bold "5. Vercel"
-if have CRON_SECRET; then echo "Already set: CRON_SECRET"; else setenv CRON_SECRET "$(openssl rand -hex 24)"; echo "Generated CRON_SECRET"; fi
 echo "Link the project once (vercel link), then push the environment:"
 echo "   vercel env add VITE_SUPABASE_URL production      ← $(getenv VITE_SUPABASE_URL)"
 echo "   vercel env add VITE_SUPABASE_ANON_KEY production ← the anon key"
 echo "   vercel env add SUPABASE_SERVICE_ROLE_KEY production (sensitive)"
-echo "   vercel env add CRON_SECRET production (sensitive)  ← $(getenv CRON_SECRET)"
 echo "Deploy with 'vercel --prod'. Then:"
 echo " • add the production URL to Supabase's Redirect URLs (step 3), and as Site URL;"
 echo " • if you scheduled the old hourly pg_cron job, remove it in the SQL editor: select cron.unschedule('e4pawn-sync'); (visits sync now, ADR 0004);"

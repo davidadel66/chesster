@@ -1,9 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fakeDeps } from './_lib/fake'
 import type { FakeDb } from './_lib/fake'
-import { handle as cron } from './cron/sync'
 import { handle as sync } from './sync'
-import { syncStale } from './_lib/sync'
 
 const USER = { id: 'u1', email: 'd@example.com' }
 const NOW = Date.UTC(2026, 9, 9, 12)
@@ -209,77 +207,5 @@ describe('POST /api/sync', () => {
 
   it('needs a user', async () => {
     expect((await sync(req('nope'), fakeDeps(dbWith([]), () => Promise.resolve(new Response(''))))).status).toBe(401)
-  })
-})
-
-describe('the cron', () => {
-  it('needs the secret, then syncs only stale connections', async () => {
-    const d = dbWith([
-      { user_id: 'u1', platform: 'lichess', username: 'a', verified: true, cursor: { since: NOW - 10_000 }, last_synced_at: new Date(NOW - 2 * 3_600_000).toISOString(), last_error: null },
-      { user_id: 'u2', platform: 'lichess', username: 'b', verified: true, cursor: { since: NOW - 10_000 }, last_synced_at: new Date(NOW - 60_000).toISOString(), last_error: null },
-    ])
-    const fetched: string[] = []
-    const deps = fakeDeps(
-      d,
-      (input) => {
-        fetched.push(String(input))
-        return Promise.resolve(new Response(''))
-      },
-      () => NOW,
-    )
-    const bad = await cron(new Request('http://app/api/cron/sync', { headers: { authorization: 'Bearer wrong' } }), deps, 's3cret')
-    expect(bad.status).toBe(401)
-    const res = await cron(new Request('http://app/api/cron/sync', { headers: { authorization: 'Bearer s3cret' } }), deps, 's3cret')
-    expect(res.status).toBe(200)
-    expect(await res.json()).toEqual({ users: 1, added: 0 })
-    expect(fetched).toHaveLength(1)
-    expect(fetched[0]).toContain('/api/games/user/a')
-  })
-
-  it('takes the longest-unsynced connections first, never-synced ahead, so a capped run reaches different people each day', async () => {
-    const at = (u: string, hoursAgo: number | null) => ({
-      user_id: u,
-      platform: 'lichess',
-      username: u,
-      verified: true,
-      cursor: { since: NOW - 10_000 },
-      last_synced_at: hoursAgo === null ? null : new Date(NOW - hoursAgo * 3_600_000).toISOString(),
-      last_error: null,
-    })
-    const d = dbWith([at('u1', 2), at('u2', 30), at('u3', null), at('u4', 5)])
-    const fetched: string[] = []
-    const deps = fakeDeps(
-      d,
-      (input) => {
-        fetched.push(String(input))
-        return Promise.resolve(new Response(''))
-      },
-      () => NOW,
-    )
-    const result = await syncStale(deps, async () => ({}) as never, 2)
-    expect(result.users).toBe(2)
-    expect(fetched.map((u) => u.match(/user\/(u\d)/)?.[1])).toEqual(['u3', 'u2'])
-  })
-
-  it('finds a stale connection past the row cap', async () => {
-    const fresh = (u: string) => ({ user_id: u, platform: 'lichess', username: u, verified: true, cursor: { since: NOW - 10_000 }, last_synced_at: new Date(NOW - 60_000).toISOString(), last_error: null })
-    const d: FakeDb = {
-      tables: { connections: [fresh('u1'), fresh('u2'), { ...fresh('u3'), last_synced_at: new Date(NOW - 2 * 3_600_000).toISOString() }], games: [] },
-      users: {},
-      maxRows: 2,
-    }
-    const fetched: string[] = []
-    const deps = fakeDeps(
-      d,
-      (input) => {
-        fetched.push(String(input))
-        return Promise.resolve(new Response(''))
-      },
-      () => NOW,
-    )
-    const res = await cron(new Request('http://app/api/cron/sync', { headers: { authorization: 'Bearer s3cret' } }), deps, 's3cret')
-    expect(await res.json()).toEqual({ users: 1, added: 0 })
-    expect(fetched).toHaveLength(1)
-    expect(fetched[0]).toContain('/api/games/user/u3')
   })
 })

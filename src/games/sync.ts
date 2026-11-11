@@ -14,7 +14,6 @@ export const FIRST_SYNC_GAMES = 500
 /** The summaries' shape the cursor's games were stored with: 2 = with speed, clock and ratings. */
 export const SUMMARY_VERSION = 2
 export const LATER_SYNC_GAMES = 100
-export const STALE_AFTER_MS = 55 * 60_000 // the daily backstop cron's threshold
 export const VISIT_SYNC_AFTER_MS = 15 * 60_000 // a visit syncs a site older than this (ADR 0004)
 export const USER_SYNC_THROTTLE_MS = 60_000
 
@@ -74,8 +73,8 @@ export const monthKey = (archiveUrl: string): string => archiveUrl.split('/games
 
 export const advanceChesscom = (now: number): ChesscomCursor => ({ lastMonth: monthOf(now), summaryVersion: SUMMARY_VERSION })
 
-/** Whether a connection is due for the cron (never synced, or older than the threshold). */
-export const isStale = (lastSyncedAt: string | null, now: number, afterMs = STALE_AFTER_MS): boolean =>
+/** Whether a site is due a sync: never synced, or not within `afterMs`. */
+export const isStale = (lastSyncedAt: string | null, now: number, afterMs: number): boolean =>
   lastSyncedAt === null || now - Date.parse(lastSyncedAt) > afterMs
 
 /** The rows to insert for freshly matched games. */

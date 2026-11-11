@@ -22,7 +22,6 @@ const checks: Check[] = [
   { name: 'the engine wasm', path: '/engine/stockfish-19-lite-single.wasm', expect: (r) => (r.ok ? null : `status ${r.status}`) },
   { name: 'the engine licence', path: '/engine/Copying.txt', expect: (r) => (r.ok ? null : `status ${r.status}`) },
   { name: 'sync needs a user', path: '/api/sync', init: { method: 'POST' }, expect: (r) => (r.status === 401 ? null : `status ${r.status}, wanted 401`) },
-  { name: 'the cron needs its secret', path: '/api/cron/sync', init: { method: 'POST' }, expect: (r) => (r.status === 401 ? null : `status ${r.status}, wanted 401`) },
   { name: 'connect needs a user', path: '/api/connect/chesscom', init: { method: 'POST', body: '{}' }, expect: (r) => (r.status === 401 ? null : `status ${r.status}, wanted 401`) },
   { name: 'disconnect needs a user', path: '/api/connect/lichess', init: { method: 'DELETE' }, expect: (r) => (r.status === 401 ? null : `status ${r.status}, wanted 401`) },
 ]
