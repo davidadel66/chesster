@@ -80,6 +80,16 @@ export interface GameDrill {
   stageAccuracy: Record<StageName, number | null> // yours; null without a move of yours there
 }
 
+/** A move's SAN from the position before it; null without a move or when it can't be played there. */
+export function sanOrNull(fenBefore: string, uci: string | null): string | null {
+  if (!uci) return null
+  try {
+    return playUci(new Chess(fenBefore), uci).san
+  } catch {
+    return null
+  }
+}
+
 /** The grades the chart marks with a dot, in order of weight. */
 export type MarkedGrade = 'inaccuracy' | 'error' | 'blunder'
 export const MARKED: readonly MarkedGrade[] = ['inaccuracy', 'error', 'blunder']
@@ -97,14 +107,7 @@ export function gameDrill({ game, row }: AnalysedGame): GameDrill {
   const moves: DrillMove[] = ucis.map((uci, ply) => {
     const fenBefore = chess.fen()
     const best = row.best[ply]
-    let bestSan: string | null = null
-    if (best) {
-      try {
-        bestSan = playUci(new Chess(fenBefore), best).san
-      } catch {
-        bestSan = null
-      }
-    }
+    const bestSan = sanOrNull(fenBefore, best)
     const san = playUci(chess, uci).san
     return {
       ply,

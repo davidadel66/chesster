@@ -135,22 +135,34 @@ export function headline(list: AnalysedGame[], rows: StageRow[] = stageRows(list
 const WHERE: Record<StageName, string> = { book: 'in the book', afterBook: 'after the book', middlegame: 'in the middlegame', endgame: 'in the endgame' }
 
 /**
- * The one sentence (spec "Headline insight"): the stage after the book, reached by enough games, with the lowest
- * eval change a game, plus how many of the games you didn't win turned there (from 3 such games); or that every
- * stage gains; or, under 5 games, that there aren't enough.
+ * The one sentence (spec "Headline insight"): the stage after the book, reached by enough games, that loses the
+ * most eval a game (every stage tied with it at one decimal named too), plus how many of your losses and draws turned there (from 3 such games); or that every stage gains; or,
+ * under 5 games, that there aren't enough.
  */
 export function insight(list: AnalysedGame[], rows: StageRow[] = stageRows(list)): string {
   if (list.length < MIN_STAGE_GAMES) return 'Not enough analysed games yet'
+  const tenths = (r: StageRow) => Math.round(r.evalChange! * 10) // as the sentence shows it
   const candidates = rows.filter((r) => r.stage !== 'book' && r.enough && r.evalChange !== null)
   if (candidates.length === 0) return 'Not enough analysed games yet'
-  const worst = candidates.reduce((a, b) => (b.evalChange! < a.evalChange! ? b : a))
-  if (Math.round(worst.evalChange! * 10) >= 0) return 'You gain in every stage after the book.' // nothing that shows as a loss
-  let sentence = `You lose most ${WHERE[worst.stage]} (${formatPawns(worst.evalChange!)} a game)`
+  const losing = candidates.filter((r) => tenths(r) < 0)
+  if (losing.length === 0) return 'You gain in every stage after the book.' // nothing that shows as a loss
+  const most = Math.min(...losing.map(tenths))
+  const worst = losing.filter((r) => tenths(r) === most)
+  const where = listed(worst.map((r) => WHERE[r.stage]))
+  let sentence = `You lose most ${where}: ${formatPawns(most / 10)} a game${worst.length > 1 ? ' each' : ''}`
   const notWon = list.filter((g) => g.game.result !== 'win')
-  const turned = notWon.filter((g) => g.row.summary.turningPoint?.stage === worst.stage).length
-  if (notWon.length >= 3 && turned > 0) sentence += `, and ${turned} of your ${notWon.length} games you didn’t win turned ${WHERE[worst.stage]}`
+  const stages = new Set(worst.map((r) => r.stage))
+  const turned = notWon.filter((g) => g.row.summary.turningPoint && stages.has(g.row.summary.turningPoint.stage)).length
+  if (notWon.length >= 3 && turned > 0) {
+    const draws = notWon.filter((g) => g.game.result === 'draw').length
+    const kind = draws === 0 ? 'losses' : draws === notWon.length ? 'draws' : 'losses and draws'
+    sentence += `, and ${turned} of your ${notWon.length} ${kind} turned there`
+  }
   return `${sentence}.`
 }
+
+/** "a", "a and b", "a, b and c". */
+const listed = (items: string[]): string => (items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`)
 
 // ---- The stage strip ----
 

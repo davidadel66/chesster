@@ -88,6 +88,9 @@ _Avoid_: rating, grade (a grade is a verdict on one move)
 **Hotspot**:
 A position where you went wrong after the book in your own games, with the move you played there, ranked by how often times how much eval it lost.
 
+**Costliest habit**:
+The top hotspot you fell into in at least two games of an opening: the one thing to fix first.
+
 ## Game analysis
 
 **Analysis**:

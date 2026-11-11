@@ -1,0 +1,174 @@
+import { Chess } from 'chess.js';
+import { test, expect } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
+import { DEFAULT_FILTERS, analysedGames, filterGames, formatPawns, formatPercent } from '../src/analysis/aggregate';
+import type { AnalysedGame } from '../src/analysis/aggregate';
+import { afterBookCurve, bookExits, dumbbell, habitAndMore, hotspotMeta, hotspotTitle, hotspots, openingRows } from '../src/analysis/book';
+import { gameDrill, moveSentence } from '../src/analysis/oneGame';
+import { playUci } from '../src/tree/format';
+import { installFakeSupabase, presetSignedIn } from './fakes/account';
+import type { FakeConnection } from './fakes/account';
+import { LONG, SHORT, analysedFixtures } from './fakes/analysis';
+import type { FixtureSpec } from './fakes/analysis';
+
+// game-analysis 06: the Book & after book body over seeded games and rows (e2e/fakes/analysis.ts, the real
+// derivation), every number from the pure aggregations (src/analysis/book.ts) over the same games.
+
+const base = { site: 'lichess', speed: 'blitz', drift: [0, 0.2, 0] } as const;
+/**
+ * Nine games: a Queen's Gambit habit (5.d5 graded inaccuracy or worse after the book in three games), a King's
+ * Pawn Game with one inaccuracy (no habit), and two Italian games (under 3: no dumbbell row).
+ */
+const SPECS: FixtureSpec[] = [
+  { ...base, id: 'qa', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'loss', daysAgo: 2, book: 8, drift: [-0.6, 0.2, 0], inaccuracy: 'afterBook', nodeId: 'qg-exit-a' },
+  { ...base, id: 'qb', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'draw', daysAgo: 4, book: 8, drift: [-0.4, 0.2, 0], inaccuracy: 'afterBook', nodeId: 'qg-exit-b' },
+  { ...base, id: 'qc', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'win', daysAgo: 6, book: 8, drift: [-0.5, 0.2, 0], blunder: 'afterBook', leftFirst: 'opponent' },
+  { ...base, id: 'qd', moves: LONG.slice(0, 60), side: 'white', openingId: 'queens-gambit', result: 'win', daysAgo: 8, book: 10, drift: [-0.2, 0.2, 0], leftFirst: 'line-ended' },
+  { ...base, id: 'ka', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'loss', daysAgo: 3, book: 6, drift: [0.4, 0, 0], inaccuracy: 'afterBook', nodeId: 'kp-exit' },
+  { ...base, id: 'kb', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'win', daysAgo: 5, book: 6, drift: [0.3, 0, 0] },
+  { ...base, id: 'kc', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'win', daysAgo: 7, book: 8, drift: [0.5, 0, 0], leftFirst: 'opponent' },
+  { ...base, id: 'ia', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'draw', daysAgo: 9, book: 8, drift: [-0.1, 0, 0] },
+  { ...base, id: 'ib', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'win', daysAgo: 10, book: 8, drift: [0.1, 0, 0] },
+];
+
+/** `learnHash(id, { node, band }, 'practice')` (src/route.ts needs the DOM's types, so written out here). */
+const learnHash = (id: string, at: { node: string; band: string }, mode: 'practice') => `#/learn/${id}?node=${at.node}&band=${at.band}&mode=${mode}`;
+
+const fresh = (): FakeConnection => ({ platform: 'lichess', username: 'DavidOnLichess', verified: true, last_synced_at: new Date().toISOString(), last_error: null });
+const EMPTY_RECORD = { version: 1, moves: {}, index: {}, days: {}, goal: 20 };
+const pageOverflow = (page: Page) =>
+  page.locator('html').evaluate((e) => {
+    const el = e as unknown as { scrollWidth: number; clientWidth: number };
+    return el.scrollWidth - el.clientWidth;
+  });
+const SHOTS = process.env.GA06_SHOTS; // a directory: the screenshots for the review
+
+async function seededPage(page: Page) {
+  const fixtures = analysedFixtures(Date.now(), SPECS);
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fixtures.games, analysis: fixtures.analysis });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(page.getByTestId('book-body')).toBeVisible();
+  return filterGames(analysedGames(fixtures.summaries, fixtures.rows), DEFAULT_FILTERS, Date.now());
+}
+
+/** Every block of the body, for the chosen opening, against the aggregations. */
+async function expectBody(page: Page, list: AnalysedGame[], openingId: string) {
+  const row = openingRows(list).find((r) => r.openingId === openingId)!;
+  const chosen = list.filter((g) => g.game.openingId === openingId);
+  await expect(page.locator(`[data-testid="book-opening"][data-opening="${openingId}"]`)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('book-score')).toHaveText(formatPercent(row.score));
+  await expect(page.getByTestId('book-depth')).toHaveText(`${row.bookMoves.toFixed(1)} moves`);
+  await expect(page.getByTestId('book-eval')).toHaveText(`${formatPawns(row.exitEval)} → ${formatPawns(row.middlegameEval)}`);
+  await expect(page.getByTestId('book-accuracy')).toHaveText(formatPercent(row.accuracyAfterBook));
+
+  const { habit, more } = habitAndMore(hotspots(chosen));
+  if (habit) {
+    await expect(page.getByTestId('book-habit-move')).toHaveText(hotspotTitle(habit));
+    await expect(page.getByTestId('book-habit-meta')).toHaveText(hotspotMeta(habit, row.games));
+  } else await expect(page.getByTestId('book-habit')).toHaveCount(0);
+  await expect(page.getByTestId('book-hotspot')).toHaveCount(more.length);
+  for (const [i, h] of more.entries()) await expect(page.getByTestId('book-hotspot').nth(i)).toContainText(hotspotTitle(h));
+
+  for (const b of bookExits(chosen)) {
+    const col = page.locator(`[data-testid="book-exit-col"][data-move="${b.move}"]`);
+    await expect(col).toHaveAttribute('data-you', String(b.you));
+    await expect(col).toHaveAttribute('data-opponent', String(b.opponent));
+    await expect(col).toHaveAttribute('data-line-ended', String(b.lineEnded));
+  }
+
+  const series = afterBookCurve(list);
+  await expect(page.getByTestId('curve-line')).toHaveCount(series.length);
+  const focusLine = page.locator('[data-testid="curve-line"][data-focus]');
+  if (series.some((s) => s.openingId === openingId)) await expect(focusLine).toHaveAttribute('data-opening', openingId);
+  else await expect(focusLine).toHaveCount(0);
+
+  const bells = dumbbell(openingRows(list));
+  await expect(page.getByTestId('dumbbell-row')).toHaveCount(bells.length);
+  for (const r of bells) {
+    const el = page.locator(`[data-testid="dumbbell-row"][data-opening="${r.openingId}"]`);
+    if (r.worse) await expect(el).toHaveAttribute('data-worse', 'true');
+    else await expect(el).not.toHaveAttribute('data-worse');
+    await expect(el).toHaveAttribute('aria-pressed', String(r.openingId === openingId));
+  }
+}
+
+/** The FEN after a move from the position before it. */
+const after = (fen: string, uci: string) => {
+  const chess = new Chess(fen);
+  playUci(chess, uci);
+  return chess.fen();
+};
+const fenOf = (l: Locator) => l.getAttribute('data-fen');
+
+test('Book & after book: the openings, the chosen one’s numbers, its costliest habit with the boards, who leaves the book, the curve, more hotspots and the dumbbell; picking an opening updates every block', async ({ page }) => {
+  const list = await seededPage(page);
+  const rows = openingRows(list);
+  expect(rows.map((r) => r.openingId), 'most games first').toEqual(['queens-gambit', 'kings-pawn', 'italian']);
+  await expect(page.getByTestId('book-opening')).toHaveCount(3);
+
+  // The Queen's Gambit by default: its habit is 5.d5, in all three games that erred there.
+  const { habit } = habitAndMore(hotspots(list.filter((g) => g.game.openingId === 'queens-gambit')));
+  expect(habit, 'the fixtures make a habit').toMatchObject({ count: 3, ply: 8, san: 'd5', game: 'qa' });
+  await expectBody(page, list, 'queens-gambit');
+  const move = gameDrill(list.find((g) => g.id === 'qa')!).moves[8];
+  const card = page.getByTestId('book-habit');
+  expect(await fenOf(card.getByTestId('game-board-played'))).toBe(after(move.fenBefore, move.uci));
+  expect(await fenOf(card.getByTestId('game-board-best'))).toBe(after(move.fenBefore, move.bestUci!));
+  expect(dumbbell(rows).map((r) => r.openingId), 'the Italian has 2 games: no row').toEqual(['queens-gambit', 'kings-pawn']);
+
+  // The King's Pawn Game: one inaccuracy, so no habit and one more hotspot; every block follows.
+  await page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]').click();
+  await expectBody(page, list, 'kings-pawn');
+  await expect(page.getByTestId('book-habit')).toHaveCount(0);
+  await expect(page.getByTestId('book-hotspot')).toHaveCount(1);
+
+  // A dumbbell row picks its opening too; the Italian, under 3 games, has no curve or dumbbell.
+  await page.locator('[data-testid="dumbbell-row"][data-opening="queens-gambit"]').click();
+  await expectBody(page, list, 'queens-gambit');
+  await page.locator('[data-testid="book-opening"][data-opening="italian"]').click();
+  await expectBody(page, list, 'italian');
+  if (SHOTS) {
+    await page.locator('[data-testid="book-opening"][data-opening="queens-gambit"]').click();
+    await page.screenshot({ path: `${SHOTS}/book-1440.png`, fullPage: true });
+  }
+});
+
+test('the costliest habit: Show game opens the newest such game at that move; Practise this line goes to its book exit at its level', async ({ page }) => {
+  const list = await seededPage(page);
+  const qa = list.find((g) => g.id === 'qa')!;
+  await expect(page.getByTestId('book-habit-practise')).toHaveAttribute('href', learnHash('queens-gambit', { node: 'qg-exit-a', band: '1400-1800' }, 'practice'));
+
+  await page.getByTestId('book-habit-show').click();
+  const dialog = page.getByTestId('game-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(gameDrill(qa).moves[8]));
+  await expect(dialog.locator('[data-testid="win-dot"][data-ply="8"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  // The King's Pawn Game's one hotspot: Practise from its book exit, and Show game at its move.
+  await page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]').click();
+  const [kp] = hotspots(list.filter((g) => g.game.openingId === 'kings-pawn'));
+  const spot = page.getByTestId('book-hotspot');
+  await expect(spot.getByRole('link', { name: 'Practise' })).toHaveAttribute('href', learnHash('kings-pawn', { node: 'kp-exit', band: '1400-1800' }, 'practice'));
+  await spot.getByRole('button', { name: 'Show game' }).click();
+  await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(gameDrill(list.find((g) => g.id === kp.game)!).moves[kp.ply]));
+});
+
+test('390px wide: the openings a row of chips, the habit’s boards stacked, no sideways scroll', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seededPage(page);
+  expect(await pageOverflow(page), 'sideways overflow').toBeLessThanOrEqual(0);
+  const chips = await Promise.all([0, 1].map(async (i) => (await page.getByTestId('book-opening').nth(i).boundingBox())!));
+  expect(Math.abs(chips[0].y - chips[1].y), 'the chips in one row').toBeLessThan(2);
+  const card = page.getByTestId('book-habit');
+  const played = (await card.getByTestId('game-board-played').boundingBox())!;
+  const best = (await card.getByTestId('game-board-best').boundingBox())!;
+  expect(best.y, 'played above best').toBeGreaterThan(played.y + played.height - 1);
+  for (const id of ['book-exits', 'after-book-curve', 'dumbbell']) {
+    const box = (await page.getByTestId(id).boundingBox())!;
+    expect(box.x + box.width, `${id} fits`).toBeLessThanOrEqual(390);
+  }
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/book-390.png`, fullPage: true });
+});
