@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { ANALYSIS_VERSION } from '../src/analysis/derive';
+import { ANALYSIS_VERSION, fensAlong } from '../src/analysis/derive';
+import { positionKey } from '../src/analysis/positionCache';
+import { finishedEval } from '../src/game/finished';
 import { ANALYSIS_ENGINE, analysisRow } from '../src/analysis/queue';
 import { matchGame } from '../src/games/match';
 import type { PlayedGame } from '../src/games/match';
@@ -17,7 +19,7 @@ import { openingById } from '../src/openings';
 import { DEFAULT_USER, installFakeSupabase, presetSignedIn, syncedAgo } from './fakes/account';
 import { FIXTURES, analysedFixtures } from './fakes/analysis';
 import type { FakeConnection } from './fakes/account';
-import { FAKE_ENGINE_URL, fakeEvals, installFakeEngine } from './fakes/engine';
+import { FAKE_ENGINE_URL, fakeEvals, installFakeEngine, mostAtOnce } from './fakes/engine';
 
 // Profiles spec, ticket 03 (and the games-states slice: one state block at a time, paging, 390px): #/games over the account's games (synced by the server, faked here), the
 // connection status with Refresh and the sync on visit (ADR 0004), the signed-out prompt, and the progress page
@@ -89,11 +91,13 @@ function fourGames() {
 /** The four games' rows and the late game's (g5late, which a sync adds in some tests): every game analysed. */
 const allRows = () => rowsFor([...fourGames(), stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)]);
 
-test('signed out: the prompt with Sign in; the progress page has no games section, the headers link to Games', async ({ page }) => {
+test('signed out: the prompt with Sign in; the progress page has no games section, the headers link to My Games', async ({ page }) => {
   await installFakeSupabase(page);
   await page.goto('/#/progress');
   await expect(page.getByTestId('progress-games')).toHaveCount(0);
+  await expect(page.getByTestId('nav-games')).toHaveText('My Games');
   await page.getByTestId('nav-games').click();
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('My Games');
   await expect(page.getByTestId('games-signed-out')).toBeVisible();
   await expect(page.getByTestId('games-signin')).toHaveAttribute('href', '#/profile');
   await expect(report(page)).toHaveCount(0);
@@ -471,17 +475,25 @@ const setHidden = (page: Page, hidden: boolean) =>
     doc.dispatchEvent(new (globalThis as unknown as { Event: new (t: string) => unknown }).Event('visibilitychange'));
   }, hidden);
 
-test('analysis queue: a route-served fake worker analyses every game, newest first, at 100,000 nodes a position; one row each; the count moves, then hides; a reload analyses nothing again', async ({ page }) => {
+test('analysis queue: one worker (two cores) analyses every game, newest first, at 100,000 nodes a position; one row each; the bar moves, the time left shows after three games, then the bar goes; a reload analyses nothing again', async ({ page }) => {
   const games = fourGames();
   const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games });
-  await installFakeEngine(page, games.map(movesOf), { delayMs: 60 });
+  const engine = await installFakeEngine(page, games.map(movesOf), { delayMs: 100, cores: 2 });
   await presetSignedIn(page, fake);
   await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games`);
   const count = page.getByTestId('games-analysis');
-  await expect(count).toHaveText(/^Analysed [0-3] of 4$/);
-  await expect(count).toHaveText(/^Analysed [1-3] of 4$/);
-  await expect(count, 'hidden once every game is analysed').toHaveCount(0);
+  await expect(count).toHaveText(/^Analysing [0-3] of 4$/);
+  await expect(count).toHaveText(/^Analysing [1-3] of 4$/);
+  await expect(page.getByRole('progressbar', { name: 'Games analysed' })).toHaveAttribute('aria-valuenow', /^[1-3]$/);
+  // After three games, the time left for the fourth.
+  await expect(count).toHaveText('Analysing 3 of 4');
+  await expect(page.getByTestId('games-analysis-eta')).toHaveText('under a minute left');
+  await expect(count, 'gone once every game is analysed').toHaveCount(0);
+  await expect(page.getByTestId('analysis-progress')).toHaveCount(0);
+  await expect(page.getByTestId('games-analysis-done')).toHaveText('All 4 games analysed');
+  await expect(page.getByTestId('games-analysis-done'), 'the note fades and goes').toHaveCount(0, { timeout: 6_000 });
 
+  expect(engine.loads, 'one worker').toBe(1);
   expect(fake.analysis.map((r) => r.id), 'newest first').toEqual(['g4sicil', 'g3offtr', 'g2youa3', 'g1inbook']);
   expect(analysisWrites(fake), 'one write a game').toBe(4);
   for (const g of games) {
@@ -501,27 +513,48 @@ test('analysis queue: a route-served fake worker analyses every game, newest fir
   await expect.poll(() => analysisReads(fake)).toBeGreaterThan(reads);
   await page.waitForTimeout(800);
   await expect(count).toHaveCount(0);
+  await expect(page.getByTestId('games-analysis-done'), 'nothing analysed on this visit: no note').toHaveCount(0);
   expect(analysisWrites(fake), 'nothing analysed again').toBe(4);
 });
 
-test('analysis queue: pauses while the tab is hidden and carries on when it is shown', async ({ page }) => {
+test('analysis queue: a pool of workers (one per core but one, at most four) analyses games side by side, each game once, a book position searched once', async ({ page }) => {
   const games = fourGames();
   const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games });
-  await installFakeEngine(page, games.map(movesOf), { delayMs: 120 });
+  const engine = await installFakeEngine(page, games.map(movesOf), { delayMs: 60, log: true, cores: 4 });
   await presetSignedIn(page, fake);
   await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games`);
-  await expect.poll(() => fake.analysis.length).toBeGreaterThanOrEqual(1);
+  await expect(page.getByTestId('games-analysis-done')).toHaveText('All 4 games analysed');
+
+  expect(engine.loads, 'three workers on four cores').toBe(3);
+  expect(mostAtOnce(engine), 'workers search side by side').toBeGreaterThan(1);
+  expect(analysisWrites(fake), 'one write a game').toBe(4);
+  expect(fake.analysis.map((r) => r.id).sort()).toEqual(['g1inbook', 'g2youa3', 'g3offtr', 'g4sicil']);
+  for (const g of games) expect(fake.analysis.find((r) => r.id === g.id)!.evals, g.id).toEqual(fakeEvals(movesOf(g)));
+  // The games share their first moves: each position is searched once (finished positions are never sent).
+  const positions = new Set(games.flatMap((g) => fensAlong(movesOf(g)).filter((f) => !finishedEval(f)).map((f) => positionKey(ANALYSIS_ENGINE, f))));
+  expect(engine.events.filter((e) => e.ev === 'go').length).toBe(positions.size);
+});
+
+test('analysis queue: hiding the tab stops every worker; showing it carries on', async ({ page }) => {
+  const games = fourGames();
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games });
+  const engine = await installFakeEngine(page, games.map(movesOf), { delayMs: 150, log: true, cores: 3 });
+  await presetSignedIn(page, fake);
+  await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games`);
+  await expect.poll(() => mostAtOnce(engine), 'two workers under way').toBe(2);
   await setHidden(page, true);
-  await page.waitForTimeout(300); // the position under way finishes
+  await page.waitForTimeout(400); // the positions under way finish
+  const searched = engine.events.length;
   const paused = fake.analysis.length;
   expect(paused).toBeLessThan(4);
   await page.waitForTimeout(2_000);
+  expect(engine.events.length, 'no worker searches while hidden').toBe(searched);
   expect(fake.analysis.length, 'no game finishes while hidden').toBe(paused);
-  await expect(page.getByTestId('games-analysis')).toHaveText(`Analysed ${paused} of 4`);
+  await expect(page.getByTestId('games-analysis')).toHaveText(`Paused · ${paused} of 4`);
 
   await setHidden(page, false);
-  await expect(page.getByTestId('games-analysis')).toHaveCount(0);
-  expect(fake.analysis.map((r) => r.id)).toEqual(['g4sicil', 'g3offtr', 'g2youa3', 'g1inbook']);
+  await expect(page.getByTestId('games-analysis-done')).toHaveText('All 4 games analysed');
+  expect(fake.analysis.map((r) => r.id).sort()).toEqual(['g1inbook', 'g2youa3', 'g3offtr', 'g4sicil']);
   expect(analysisWrites(fake)).toBe(4);
 });
 
@@ -662,24 +695,45 @@ test('too few: an Endgame reached by 4 games shows “–” and its count, and 
   await expect(page.getByTestId('stage-panel').getByText('Not enough games yet')).toHaveCount(0);
 });
 
-test('nothing analysed yet: the filters and “Analysing your games · 0 of 12”, no headline or strip', async ({ page }) => {
+test('nothing analysed yet: the filters, “Analysing 0 of 12” over an empty bar, and the page’s shape as placeholders', async ({ page }) => {
   await seededPage(page, { analysed: 0, engine: true });
   await expect(page.getByTestId('games-filters')).toBeVisible();
-  await expect(page.getByTestId('games-analysis')).toHaveText('Analysing your games · 0 of 12');
+  await expect(page.getByTestId('games-analysis')).toHaveText('Analysing 0 of 12');
+  await expect(page.getByRole('progressbar', { name: 'Games analysed' })).toHaveAttribute('aria-valuenow', '0');
+  await expect(page.getByTestId('games-skeleton')).toBeVisible();
   await expect(page.getByTestId('games-headline')).toHaveCount(0);
   await expect(page.getByTestId('stage-strip')).toHaveCount(0);
+  await expect(page.getByTestId('games-analysis-eta'), 'no estimate before a few games').toHaveCount(0);
 });
 
-test('partly analysed: “Analysed 10 of 12” beside the filters, the numbers over the analysed games', async ({ page }) => {
+test('the first games land: the placeholders give way to the numbers, the bar moves on, then goes', async ({ page }) => {
+  const fixtures = analysedFixtures();
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fixtures.games });
+  await installFakeEngine(page, FIXTURES.map((f) => f.moves), { delayMs: 40, cores: 2 });
+  await presetSignedIn(page, fake);
+  await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games?range=1y`);
+  await expect(page.getByTestId('games-skeleton')).toBeVisible();
+  await page.screenshot({ path: 'test-results/games-1440-waiting.png' });
+  await expect(page.getByTestId('games-headline')).toBeVisible();
+  await expect(page.getByTestId('games-skeleton')).toHaveCount(0);
+  await expect(page.getByTestId('games-analysis')).toHaveText(/^Analysing ([1-9]|1[01]) of 12$/);
+  await page.screenshot({ path: 'test-results/games-1440-progress.png' });
+  await expect(page.getByTestId('games-analysis-done')).toHaveText('All 12 games analysed', { timeout: 30_000 });
+  await expect(page.getByTestId('analysis-progress')).toHaveCount(0);
+  await expect(page.getByTestId('headline-games')).toHaveText('12');
+});
+
+test('partly analysed: “Analysing 10 of 12” over the bar, the numbers over the analysed games', async ({ page }) => {
   const { fixtures } = await seededPage(page, { analysed: 10, engine: true, path: '?range=1y' });
-  await expect(page.getByTestId('games-filters').getByTestId('games-analysis')).toHaveText('Analysed 10 of 12');
+  await expect(page.getByTestId('analysis-progress').getByTestId('games-analysis')).toHaveText('Analysing 10 of 12');
   const analysed = { ...fixtures, rows: Object.fromEntries(fixtures.analysis.slice(0, 10).map((r) => [r.id, r])) };
   await expectPage(page, expected(analysed, { range: '1y' }));
 });
 
 test('engine unavailable with games analysed: the page over them, and the engine’s absence beside the filters', async ({ page }) => {
   await seededPage(page, { analysed: 11 });
-  await expect(page.getByTestId('games-filters').getByTestId('games-analysis')).toHaveText('Analysis isn’t available in this browser');
+  await expect(page.getByTestId('games-analysis')).toHaveText('Analysis isn’t available in this browser');
+  await expect(page.getByTestId('analysis-progress'), 'no bar').toHaveCount(0);
   await expect(page.getByTestId('games-headline')).toBeVisible();
 });
 

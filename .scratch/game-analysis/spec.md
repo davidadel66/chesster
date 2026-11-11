@@ -20,7 +20,7 @@ Every imported game is analysed move by move against the engine's best move, in 
 6. **Games**: the list, each with a stage bar.
 7. **One game**: winning chances through the game with the stage bands, the book exit marked, clickable error dots that show the position with the move played against the best move.
 
-While analysis runs, the page works over the games analysed so far and says "Analysed N of M".
+While analysis runs, the page works over the games analysed so far and says "Analysed N of M". (Since 2026-11-10: a progress bar, "Analysing N of M" with the time left, and placeholders while none is analysed; decisions.md, "Analysis speed and progress".)
 
 ## User Stories
 

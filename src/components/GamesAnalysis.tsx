@@ -6,6 +6,8 @@ import { OPENINGS } from '../openings'
 import type { GameSummary } from '../progress/progress'
 import { gamesHash } from '../route'
 import { openPly } from '../analysis/oneGame'
+import { AnalysisProgress, GamesSkeleton } from './AnalysisProgress'
+import type { AnalysisProgressProps } from './AnalysisProgress'
 import { BookBody } from './BookBody'
 import { GameDialog } from './GameDialog'
 import { GamesFilterBar } from './GamesFilterBar'
@@ -18,10 +20,8 @@ interface GamesAnalysisProps {
   games: Record<string, GameSummary>
   /** Their analyses, as the page shows them (the queue's new rows folded in a few at a time). */
   rows: Record<string, AnalysisRow>
-  /** The analysis count right now: "Analysed N of M" while games wait. */
-  count: { done: number; total: number }
-  /** The engine can't load in this browser. */
-  unavailable: boolean
+  /** The analysis's progress right now: the bar while games wait. */
+  progress: AnalysisProgressProps
   /** The filters' query from the hash (`#/games?…`). */
   query: string
 }
@@ -30,10 +30,10 @@ const PANEL_TITLE: Record<StageFocus, string> = { opening: 'Book & after book', 
 
 /**
  * The stage-first Games page over your analysed games (game-analysis spec "The page", prototype variant B):
- * the filters (kept in the URL), the headline, the stage strip, then the focused stage. With nothing analysed
- * yet, the filters and the count only.
+ * the filters (kept in the URL), the analysis's progress while games wait, the headline, the stage strip, then the
+ * focused stage. With nothing analysed yet, the page's shape as shimmering placeholders under the progress.
  */
-export function GamesAnalysis({ games, rows, count, unavailable, query }: GamesAnalysisProps) {
+export function GamesAnalysis({ games, rows, progress, query }: GamesAnalysisProps) {
   const filters = useMemo(() => parseFilters(query), [query])
   const [focus, setFocus] = useState<StageFocus>('opening')
   // The one game open, at a move: the list opens it at your first graded move in the focused stage; the stage
@@ -50,17 +50,22 @@ export function GamesAnalysis({ games, rows, count, unavailable, query }: GamesA
   // A filter change replaces the hash (no history entry); the route re-renders the page with the new query.
   const setFilters = (next: GamesFilters) => location.replace(gamesHash(filtersQuery(next)))
 
-  const countText = unavailable ? 'Analysis isn’t available in this browser' : count.done < count.total ? `Analysed ${count.done} of ${count.total}` : null
+  // One element across the page's states, so the bar keeps easing forward as the first games land.
+  const progressRow = <AnalysisProgress key="progress" {...progress} />
 
   if (all.length === 0) {
+    const nothing = progress.total === 0 && progress.status !== 'unavailable'
     return (
       <div className="games-analysis-page">
         <GamesFilterBar filters={filters} openings={openings} onChange={setFilters} />
-        <section className="games-card games-analysing" data-testid="games-analysing">
-          <p className="games-state-title" role="status" data-testid="games-analysis">
-            {unavailable ? countText : count.total === 0 ? 'No games to analyse yet' : `Analysing your games · ${count.done} of ${count.total}`}
+        {nothing ? (
+          <p className="games-analysis" role="status" data-testid="games-analysis">
+            No games to analyse yet
           </p>
-        </section>
+        ) : (
+          progressRow
+        )}
+        {!nothing && progress.status !== 'unavailable' && <GamesSkeleton />}
       </div>
     )
   }
@@ -74,13 +79,8 @@ export function GamesAnalysis({ games, rows, count, unavailable, query }: GamesA
   const focused = stages.filter((r) => focusOf(r.stage) === focus)
   return (
     <div className="games-analysis-page">
-      <GamesFilterBar filters={filters} openings={openings} onChange={setFilters}>
-        {countText && (
-          <p className="games-analysis" role="status" data-testid="games-analysis">
-            {countText}
-          </p>
-        )}
-      </GamesFilterBar>
+      <GamesFilterBar filters={filters} openings={openings} onChange={setFilters} />
+      {progressRow}
       <section className="games-headline" aria-label="Headline" data-testid="games-headline">
         <dl className="games-kpis-row">
           <div>

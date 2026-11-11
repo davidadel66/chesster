@@ -48,6 +48,12 @@
   --grade-inaccuracy: #e0aa00;
   --grade-error: #e4560e;
   --grade-blunder: #a3162a;
+  /* The analysis's progress bar on My Games, and the placeholders while nothing is analysed yet. */
+  --progress-track: #ece7df;
+  --progress-fill: var(--accent);
+  --progress-shine: rgba(255, 255, 255, 0.45);
+  --skeleton: #ebe5dc;
+  --skeleton-shine: rgba(255, 255, 255, 0.75);
 
   /* Shadows */
   --shadow-sm: 0 1px 2px rgba(28, 25, 23, 0.06), 0 1px 1px rgba(28, 25, 23, 0.04);
@@ -1682,6 +1688,18 @@ button:disabled {
   }
 }
 
+/* Phones: tighter gaps, so the brand, the three links and the account chip share one row at 390px. */
+@media (max-width: 420px) {
+  .app-header {
+    column-gap: 12px;
+    padding-inline: 12px;
+  }
+
+  .header-start {
+    column-gap: 12px;
+  }
+}
+
 /* A failed opening load (ErrorBoundary's default fallback). */
 .load-error {
   padding: 32px;
@@ -2031,12 +2049,184 @@ button:disabled {
   font-size: 13px;
 }
 
-.games-filterbar .games-analysis {
-  margin-left: auto;
+/* The analysis's progress (owner's brief): "Analysing N of M · about 6 min left" over a slim bar that eases
+   forward, shimmering while the engine runs; then "All N games analysed", fading. */
+.analysis-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
 }
 
-.simple-page-body .games-analysing .games-state-title {
+.simple-page-body .analysis-progress-text {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
   margin: 0;
+  font-size: 13px;
+}
+
+.analysis-progress-text .games-analysis {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.analysis-progress-eta {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.analysis-bar {
+  position: relative;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--progress-track);
+}
+
+.analysis-bar-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  background: var(--progress-fill);
+  transform-origin: left center;
+}
+
+.analysis-progress[data-status='paused'] .analysis-bar-fill,
+.analysis-progress[data-status='elsewhere'] .analysis-bar-fill {
+  background: var(--edge);
+}
+
+.simple-page-body .analysis-done {
+  margin: 0;
+  color: var(--success);
+}
+
+/* Placeholders in the page's shape while nothing is analysed: the headline, the strip, the panel. */
+.games-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.games-skeleton-headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 32px;
+}
+
+.games-skeleton-kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.games-skeleton-strip {
+  display: flex;
+  gap: 4px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.games-skeleton-seg {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px 12px;
+  border-left: 3px solid var(--seg);
+}
+
+.skeleton {
+  display: block;
+  border-radius: 6px;
+  background: var(--skeleton);
+}
+
+.skeleton-label {
+  width: 72px;
+  height: 11px;
+}
+
+.skeleton-number {
+  width: 96px;
+  height: 36px;
+}
+
+.skeleton-insight {
+  flex: 1 1 320px;
+  height: 26px;
+}
+
+.skeleton-value {
+  width: 60%;
+  height: 22px;
+}
+
+.skeleton-panel {
+  height: 320px;
+  border-radius: 16px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .analysis-bar-fill {
+    transition: transform 600ms var(--ease-out);
+  }
+
+  .analysis-progress[data-status='running'] .analysis-bar-fill::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent, var(--progress-shine), transparent);
+    animation: progress-shine 1.6s ease-in-out infinite;
+    content: '';
+  }
+
+  .analysis-done {
+    animation: analysis-done 3s ease-in forwards;
+  }
+
+  .skeleton {
+    background: linear-gradient(90deg, var(--skeleton) 0%, var(--skeleton-shine) 50%, var(--skeleton) 100%) 0 0 / 300% 100%;
+    animation: skeleton-shine 1.6s linear infinite;
+  }
+}
+
+@keyframes progress-shine {
+  from {
+    transform: translateX(-100%);
+  }
+
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes analysis-done {
+  0%,
+  70% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes skeleton-shine {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: 0 0;
+  }
 }
 
 .games-headline {
@@ -2583,8 +2773,18 @@ button:disabled {
     width: 100%;
   }
 
-  .games-filterbar .games-analysis {
-    margin-left: 0;
+  .games-skeleton-strip {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .skeleton-number {
+    width: 72px;
+    height: 32px;
+  }
+
+  .skeleton-panel {
+    height: 240px;
   }
 
   .games-kpis-row {

@@ -22,7 +22,7 @@ interface GamesPageProps {
   query: string
   /** The sync on visit (Root): "Syncing…" while it runs; the page reads again when it finishes. */
   visitSync: VisitSync
-  /** The analysis queue (Root): its new rows fold into the page; "Analysed N of M" while games wait. */
+  /** The analysis queue (Root): its new rows fold into the page; its progress shows while games wait. */
   analysis: AnalysisQueue
 }
 
@@ -140,7 +140,7 @@ function GamesPageBody({
     <div className="simple-page" data-testid="games-page">
       <SiteHeader current="games" />
       <main className="simple-page-body games-body">
-        <h1>Games</h1>
+        <h1>My Games</h1>
         {state === 'off' && (
           <StateBlock testId="games-accounts-off" title="Connect Lichess or Chess.com to see your games here.">
             <p>Accounts aren’t set up on this deployment.</p>
@@ -184,7 +184,9 @@ function GamesPageBody({
             {refreshRow}
           </section>
         )}
-        {withAnalysis && <GamesAnalysis games={account.games} rows={rows} count={count} unavailable={analysis.status === 'unavailable'} query={query} />}
+        {withAnalysis && (
+          <GamesAnalysis games={account.games} rows={rows} progress={{ status: analysis.status, pace: analysis.pace, done: count.done, total: count.total }} query={query} />
+        )}
       </main>
     </div>
   )

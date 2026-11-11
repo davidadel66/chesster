@@ -2471,7 +2471,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   const landing = page.getByTestId('landing');
   await runClockUntil(page, () => heroBoard(page).isVisible(), 'the hero board renders (eager)', { maxMs: 30_000 });
 
-  // Sticky 64px nav: brand, Openings, Progress, Games, Start learning (→ study: the Italian for a fresh visitor).
+  // Sticky 64px nav: brand, Openings, Progress, My Games, Start learning (→ study: the Italian for a fresh visitor).
   const nav = page.getByTestId('landing-nav');
   await expect(nav).toBeVisible();
   await expect(nav).toHaveCSS('position', 'sticky');

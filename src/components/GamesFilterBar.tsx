@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react'
 import { RANGES, SPEED_LABEL, openingLabel, openingOnSide } from '../analysis/aggregate'
 import type { GamesFilters, RangeId } from '../analysis/aggregate'
 import { GAME_SPEEDS } from '../progress/progress'
@@ -10,12 +9,10 @@ interface GamesFilterBarProps {
   /** The openings your analysed games are in (any side; the bar keeps those of the chosen side). */
   openings: string[]
   onChange: (next: GamesFilters) => void
-  /** "Analysed N of M", or the engine's absence, at the bar's end. */
-  children?: ReactNode
 }
 
 /** The Games page's filters (game-analysis spec "Filters"): segmented rows and the opening select. */
-export function GamesFilterBar({ filters, openings, onChange, children }: GamesFilterBarProps) {
+export function GamesFilterBar({ filters, openings, onChange }: GamesFilterBarProps) {
   const set = (patch: Partial<GamesFilters>) => onChange({ ...filters, ...patch })
   const shown = openings.filter((id) => openingOnSide(id, filters.side))
   if (filters.opening !== 'all' && !shown.includes(filters.opening)) shown.push(filters.opening)
@@ -69,7 +66,6 @@ export function GamesFilterBar({ filters, openings, onChange, children }: GamesF
         options={[['all', 'All'] as const, ...GAME_SPEEDS.map((v) => [v, SPEED_LABEL[v]] as const)]}
         onChange={(speed) => set({ speed })}
       />
-      {children}
     </div>
   )
 }

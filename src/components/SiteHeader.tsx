@@ -7,7 +7,7 @@ export type SiteSection = 'openings' | 'progress' | 'games' | 'profile'
 const LINKS: { section: SiteSection; label: string; href: string }[] = [
   { section: 'openings', label: 'Openings', href: '#/openings' },
   { section: 'progress', label: 'Progress', href: '#/progress' },
-  { section: 'games', label: 'Games', href: '#/games' },
+  { section: 'games', label: 'My Games', href: '#/games' },
 ]
 
 interface SiteHeaderProps {
@@ -21,7 +21,7 @@ interface SiteHeaderProps {
 }
 
 /**
- * The one header of every page: the brand, then Openings · Progress · Games in that order everywhere (the
+ * The one header of every page: the brand, then Openings · Progress · My Games in that order everywhere (the
  * current page's link marked), the page's own controls, and the account chip. It looks and sits the same on
  * every page (one geometry in App.css; e2e/header.spec.ts compares the boxes).
  */

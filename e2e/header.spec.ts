@@ -20,7 +20,7 @@ const SURFACES: { name: string; hash: string; ready: string; current: string | n
   { name: 'gallery (Black)', hash: '#/openings/black', ready: 'gallery', current: 'Openings' },
   { name: 'study', hash: '#/learn/italian', ready: 'mode-explore', current: 'Openings' },
   { name: 'progress', hash: '#/progress', ready: 'progress-page', current: 'Progress' },
-  { name: 'games', hash: '#/games', ready: 'games-page', current: 'Games' },
+  { name: 'games', hash: '#/games', ready: 'games-page', current: 'My Games' },
   { name: 'profile', hash: '#/profile', ready: 'profile-page', current: null },
 ];
 
@@ -57,13 +57,13 @@ const SICILIAN_LAST = {
   goal: 20,
 };
 
-test('every page has the one header: brand, Openings, Progress, Games in that order, its own link marked as the current page, then the account chip', async ({ page }) => {
+test('every page has the one header: brand, Openings, Progress, My Games in that order, its own link marked as the current page, then the account chip', async ({ page }) => {
   await installFakeSupabase(page);
   for (const s of SURFACES) {
     await open(page, s.hash, s.ready);
     await expect(header(page), s.name).toHaveCount(1);
     const links = header(page).locator('nav a');
-    await expect(links, s.name).toHaveText(['e4pawn', 'Openings', 'Progress', 'Games']);
+    await expect(links, s.name).toHaveText(['e4pawn', 'Openings', 'Progress', 'My Games']);
     expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute('href'))), s.name).toEqual(['#/', '#/openings', '#/progress', '#/games']);
     const current = header(page).locator('nav a[aria-current="page"]');
     if (s.current === null) await expect(current, s.name).toHaveCount(0);
@@ -71,7 +71,7 @@ test('every page has the one header: brand, Openings, Progress, Games in that or
     // Signed out, the chip reads "Sign in" and comes after the links.
     await expect(chip(page), s.name).toHaveText('Sign in');
     await expect(chip(page), s.name).toHaveAttribute('href', '#/profile');
-    await expect(header(page).locator('a.nav-link'), s.name).toHaveText(['Openings', 'Progress', 'Games', 'Sign in']);
+    await expect(header(page).locator('a.nav-link'), s.name).toHaveText(['Openings', 'Progress', 'My Games', 'Sign in']);
     await expect(page.getByTestId('nav-profile'), `${s.name}: no separate Profile link`).toHaveCount(0);
   }
   // The current page's link looks different from the others (the accent underline).
