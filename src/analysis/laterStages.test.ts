@@ -11,6 +11,7 @@ import type { AnalysisRow } from './queue'
 import { analysisRow } from './queue'
 import { blunderMeta, blunders, errorsByMove, evalScale, stageNumbers } from './laterStages'
 import { winPercent } from './winning'
+import { winChanceDrop } from './derive'
 
 const NOW = Date.UTC(2026, 10, 10)
 const DAY = 86_400_000
@@ -80,12 +81,23 @@ describe('blunders', () => {
 
   it('lists your blunders of the stage, the biggest drop in winning chances first', () => {
     const list = blunders([a, b, c], 'middlegame')
-    expect(list.map((x) => [x.id, x.ply])).toEqual([
+    expect(list.map((x) => [x.id, x.move.ply])).toEqual([
       ['b', 40], // 0 → −4
       ['a', 50], // −2 → −6
       ['a', 30], // 0 → −2
     ])
-    expect(blunders([a, b, c], 'endgame').map((x) => [x.id, x.ply])).toEqual([['b', 80]])
+    expect(blunders([a, b, c], 'endgame').map((x) => [x.id, x.move.ply])).toEqual([['b', 80]])
+  })
+
+  it('ranks by the drop each card shows, the winning chances as the dialog has them', () => {
+    // +20 → +6 pawns gives away more raw winning chances than 0 → −0.9, but above the shown chances' ±10-pawn
+    // ceiling it reads smaller (about 7% against 8%).
+    const won = game({ id: 'w', marks: { 28: ['best', 20], 30: ['blunder', 6] } })
+    const level = game({ id: 'l', daysAgo: 5, marks: { 30: ['blunder', -0.9] } })
+    const [first, second] = blunders([won, level], 'middlegame')
+    expect([first.id, second.id]).toEqual(['l', 'w'])
+    expect(first.move.before - first.move.after).toBeGreaterThan(second.move.before - second.move.after)
+    expect(winChanceDrop(won.row.evals, 30, 'white'), 'the raw drop says the other').toBeGreaterThan(winChanceDrop(level.row.evals, 30, 'white'))
   })
 
   it('keeps the top four', () => {
@@ -104,25 +116,27 @@ describe('blunders', () => {
     for (const uci of MOVES.slice(0, 50)) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
     const fen = chess.fen()
     const best = otherMove(MOVES, 50)
-    const bestSan = new Chess(fen).move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] }).san
+    const bestBoard = new Chess(fen)
+    const bestSan = bestBoard.move({ from: best.slice(0, 2), to: best.slice(2, 4), promotion: best[4] }).san
     const san = chess.move({ from: MOVES[50].slice(0, 2), to: MOVES[50].slice(2, 4), promotion: MOVES[50][4] }).san
-    expect(top).toMatchObject({ id: 'a', ply: 50, fenBefore: fen, uci: MOVES[50], san, label: `26.${san}`, bestUci: best, bestSan, bestLabel: `26.${bestSan}` })
-    expect(top.before).toBeCloseTo(winPercent({ cp: -200 }, 'white'))
-    expect(top.after).toBeCloseTo(winPercent({ cp: -600 }, 'white'))
+    expect(top.move).toMatchObject({ ply: 50, fenBefore: fen, uci: MOVES[50], san, label: `26.${san}`, bestUci: best, bestSan })
+    expect(top).toMatchObject({ id: 'a', bestLabel: `26.${bestSan}`, fenPlayed: chess.fen(), fenBest: bestBoard.fen() })
+    expect(top.move.before).toBeCloseTo(winPercent({ cp: -200 }, 'white'))
+    expect(top.move.after).toBeCloseTo(winPercent({ cp: -600 }, 'white'))
     expect(top.game).toBe(a)
   })
 
   it('reads from Black’s side for a game as Black', () => {
     const black = game({ id: 'e', side: 'black', marks: { 31: ['blunder', -3] } })
     const [top] = blunders([black], 'middlegame')
-    expect(top).toMatchObject({ ply: 31, label: expect.stringMatching(/^16…/) })
-    expect(top.before).toBeCloseTo(50)
-    expect(top.after).toBeCloseTo(winPercent({ cp: 300 }, 'black'))
+    expect(top.move).toMatchObject({ ply: 31, label: expect.stringMatching(/^16…/) })
+    expect(top.move.before).toBeCloseTo(50)
+    expect(top.move.after).toBeCloseTo(winPercent({ cp: 300 }, 'black'))
   })
 
   it('names it: date, opening as side, the drop', () => {
     const [top] = blunders([a], 'middlegame')
-    expect(blunderMeta(top, NOW)).toBe(`${gameDate(a.game.playedAt, NOW)} · ${openingLabel('queens-gambit')} · winning chances −${Math.round(top.before - top.after)}%`)
+    expect(blunderMeta(top, NOW)).toBe(`${gameDate(a.game.playedAt, NOW)} · ${openingLabel('queens-gambit')} · winning chances −${Math.round(top.move.before - top.move.after)}%`)
   })
 })
 

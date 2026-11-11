@@ -59,10 +59,11 @@ async function expectView(page: Page, games: AnalysedGame[], stage: 'middlegame'
   for (const [i, c] of want.entries()) {
     const card = cards.nth(i);
     await expect(card).toHaveAttribute('data-id', c.id);
-    await expect(card).toHaveAttribute('data-ply', String(c.ply));
+    await expect(card).toHaveAttribute('data-ply', String(c.move.ply));
     await expect(card.getByTestId('blunder-meta')).toHaveText(blunderMeta(c, Date.now()));
-    await expect(card.getByTestId('blunder-board-played')).toHaveAttribute('data-fen', fenAfter(c.fenBefore, c.uci));
-    await expect(card.getByTestId('blunder-board-best')).toHaveAttribute('data-fen', fenAfter(c.fenBefore, c.bestUci!));
+    await expect(card.getByTestId('blunder-board-played')).toHaveAttribute('data-fen', fenAfter(c.move.fenBefore, c.move.uci));
+    if (c.move.bestUci === null) await expect(card.getByTestId('blunder-board-best')).toHaveCount(0);
+    else await expect(card.getByTestId('blunder-board-best')).toHaveAttribute('data-fen', fenAfter(c.move.fenBefore, c.move.bestUci));
   }
 
   const bins = errorsByMove(games);
@@ -80,11 +81,11 @@ async function expectView(page: Page, games: AnalysedGame[], stage: 'middlegame'
 
 /** Show game on a blunder card opens the game at that move. */
 async function showGameAt(page: Page, games: AnalysedGame[], c: BlunderCard) {
-  await page.locator(`[data-testid="blunder"][data-id="${c.id}"][data-ply="${c.ply}"]`).getByTestId('blunder-show').click();
+  await page.locator(`[data-testid="blunder"][data-id="${c.id}"][data-ply="${c.move.ply}"]`).getByTestId('blunder-show').click();
   const dialog = page.getByTestId('game-dialog');
   await expect(dialog).toBeVisible();
-  const move = gameDrill(games.find((g) => g.id === c.id)!).moves[c.ply];
-  await expect(dialog.locator('[data-testid="win-dot"][aria-pressed="true"]')).toHaveAttribute('data-ply', String(c.ply));
+  const move = gameDrill(games.find((g) => g.id === c.id)!).moves[c.move.ply];
+  await expect(dialog.locator('[data-testid="win-dot"][aria-pressed="true"]')).toHaveAttribute('data-ply', String(c.move.ply));
   await expect(dialog.getByTestId('game-move-grade')).toHaveText(GRADE_LABEL.blunder);
   await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(move));
   await dialog.getByTestId('game-dialog-close').click();

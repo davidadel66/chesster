@@ -3,7 +3,8 @@ import { moveLabel, playUci } from '../tree/format'
 import { formatPawns, formatPercent, openingLabel } from './aggregate'
 import type { AnalysedGame, StageRow } from './aggregate'
 import { winChanceDrop } from './derive'
-import { gameDate, moveNumberAt } from './oneGame'
+import { gameDate, gameDrill, moveNumberAt } from './oneGame'
+import type { DrillMove } from './oneGame'
 import { STAGES, moverAt, stageOf } from './stages'
 import type { StageName } from './stages'
 import { winPercent } from './winning'
@@ -40,68 +41,53 @@ export const BLUNDERS_SHOWN = 4
 export interface BlunderCard {
   id: string
   game: AnalysedGame
-  ply: number
-  fenBefore: string
-  uci: string
-  san: string
-  label: string // "26.Rxa4"
-  bestUci: string | null // null when the engine's move can't be read there
-  bestSan: string | null
-  bestLabel: string | null
-  before: number // your winning chances (0–100) before the move
-  after: number // and after
+  move: DrillMove // the blunder, as the one-game dialog shows it: its position, SANs, your winning chances
+  bestLabel: string | null // "26.Rxf7"; null when the engine's move can't be read there
+  fenPlayed: string // the position after the blunder
+  fenBest: string | null // and after the best move
 }
 
-/** Your blunders in the stage, the biggest drop in winning chances first (ties: the newer game), top four. */
-export function blunders(list: AnalysedGame[], stage: StageName, limit = BLUNDERS_SHOWN): BlunderCard[] {
-  const found: { g: AnalysedGame; ply: number; drop: number }[] = []
+/**
+ * Your blunders in the stage, the biggest drop in your winning chances first (the drop each card shows; ties: the
+ * larger raw drop, then the newer game), top four.
+ */
+export function blunders(list: AnalysedGame[], stage: StageName): BlunderCard[] {
+  const found: { g: AnalysedGame; ply: number; shown: number; raw: number }[] = []
   for (const g of list) {
     const { row, game } = g
     row.grades.forEach((grade, ply) => {
-      if (grade === 'blunder' && moverAt(ply) === game.side && stageOf(row.stages, ply) === stage) found.push({ g, ply, drop: winChanceDrop(row.evals, ply, game.side) })
+      if (grade !== 'blunder' || moverAt(ply) !== game.side || stageOf(row.stages, ply) !== stage) return
+      const shown = winPercent(row.evals[ply], game.side) - winPercent(row.evals[ply + 1], game.side)
+      found.push({ g, ply, shown, raw: winChanceDrop(row.evals, ply, game.side) })
     })
   }
   return found
-    .sort((a, b) => b.drop - a.drop || b.g.game.playedAt - a.g.game.playedAt)
-    .slice(0, limit)
+    .sort((a, b) => b.shown - a.shown || b.raw - a.raw || b.g.game.playedAt - a.g.game.playedAt)
+    .slice(0, BLUNDERS_SHOWN)
     .map(({ g, ply }) => card(g, ply))
 }
 
 function card(g: AnalysedGame, ply: number): BlunderCard {
-  const moves = g.game.moves ?? []
-  const chess = new Chess()
-  for (const uci of moves.slice(0, ply)) playUci(chess, uci)
-  const fenBefore = chess.fen()
-  const best = g.row.best[ply]
-  let bestSan: string | null = null
-  if (best) {
-    try {
-      bestSan = playUci(new Chess(fenBefore), best).san
-    } catch {
-      bestSan = null
-    }
+  const move = gameDrill(g).moves[ply]
+  const after = (uci: string) => {
+    const chess = new Chess(move.fenBefore)
+    playUci(chess, uci)
+    return chess.fen()
   }
-  const san = playUci(chess, moves[ply]).san
-  const side = g.game.side
+  const best = move.bestUci !== null && move.bestSan !== null && move.bestUci !== move.uci
   return {
     id: g.id,
     game: g,
-    ply,
-    fenBefore,
-    uci: moves[ply],
-    san,
-    label: moveLabel(ply, san),
-    bestUci: bestSan === null ? null : best,
-    bestSan,
-    bestLabel: bestSan === null ? null : moveLabel(ply, bestSan),
-    before: winPercent(g.row.evals[ply], side),
-    after: winPercent(g.row.evals[ply + 1], side),
+    move,
+    bestLabel: best ? moveLabel(ply, move.bestSan!) : null,
+    fenPlayed: after(move.uci),
+    fenBest: best ? after(move.bestUci!) : null,
   }
 }
 
 /** "8 Nov · Italian Game as White · winning chances −44%". */
 export function blunderMeta(c: BlunderCard, now: number): string {
-  return `${gameDate(c.game.game.playedAt, now)} · ${openingLabel(c.game.game.openingId)} · winning chances −${Math.round(c.before - c.after)}%`
+  return `${gameDate(c.game.game.playedAt, now)} · ${openingLabel(c.game.game.openingId)} · winning chances −${Math.round(c.move.before - c.move.after)}%`
 }
 
 // ---- Errors by move ----

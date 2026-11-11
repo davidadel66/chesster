@@ -1,13 +1,11 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Chess } from 'chess.js'
 import { STAGE_LABEL, formatPawns } from '../analysis/aggregate'
 import type { AnalysedGame, StageRow } from '../analysis/aggregate'
 import { blunderMeta, blunders, errorsByMove, evalScale, stageNumbers } from '../analysis/laterStages'
 import type { BlunderCard, MoveBin } from '../analysis/laterStages'
 import { GRADE_LABEL } from '../analysis/oneGame'
 import { STAGES } from '../analysis/stages'
-import { playUci } from '../tree/format'
 import { Board } from './StudyBoard'
 
 const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
@@ -62,12 +60,12 @@ export function LaterStage({ stage, rows, games, now, onShow }: LaterStageProps)
         ) : (
           <ol className="later-blunders">
             {worst.map((c) => (
-              <li key={`${c.id}:${c.ply}`} className="later-blunder" data-testid="blunder" data-id={c.id} data-ply={c.ply}>
+              <li key={`${c.id}:${c.move.ply}`} className="later-blunder" data-testid="blunder" data-id={c.id} data-ply={c.move.ply}>
                 <div className="later-blunder-meta" data-testid="blunder-meta">
                   {blunderMeta(c, now)}
                 </div>
                 <BlunderBoards card={c} />
-                <button type="button" className="btn-secondary later-show" data-testid="blunder-show" onClick={() => onShow(c.id, c.ply)}>
+                <button type="button" className="btn-secondary later-show" data-testid="blunder-show" onClick={() => onShow(c.id, c.move.ply)}>
                   Show game
                 </button>
               </li>
@@ -91,27 +89,28 @@ export function LaterStage({ stage, rows, games, now, onShow }: LaterStageProps)
 
 /** The position after the blunder beside the one after the best move. */
 function BlunderBoards({ card }: { card: BlunderCard }) {
-  const boards = [{ key: 'played', caption: 'Played', label: card.label, uci: card.uci }]
-  if (card.bestUci !== null && card.bestLabel !== null && card.bestUci !== card.uci) boards.push({ key: 'best', caption: 'Best', label: card.bestLabel, uci: card.bestUci })
+  const { move } = card
+  const boards = [{ key: 'played', caption: 'Played', label: move.label, uci: move.uci, fen: card.fenPlayed }]
+  if (card.fenBest !== null && card.bestLabel !== null) boards.push({ key: 'best', caption: 'Best', label: card.bestLabel, uci: move.bestUci!, fen: card.fenBest })
   return (
     <div className="later-boards">
-      {boards.map((b) => {
-        const chess = new Chess(card.fenBefore)
-        playUci(chess, b.uci)
-        const squares = { [b.uci.slice(0, 2)]: LAST_MOVE, [b.uci.slice(2, 4)]: LAST_MOVE }
-        return (
-          <figure key={b.key} className="game-board later-board" data-testid={`blunder-board-${b.key}`} data-fen={chess.fen()}>
-            <figcaption>
-              <span className="game-board-caption">{b.caption}</span> {b.label}
-            </figcaption>
-            <Board
-              fen={chess.fen()}
-              orientation={card.game.game.side}
-              options={{ id: `blunder-${card.id}-${card.ply}-${b.key}`, allowDragging: false, squareStyles: squares, showNotation: false }}
-            />
-          </figure>
-        )
-      })}
+      {boards.map((b) => (
+        <figure key={b.key} className="game-board later-board" data-testid={`blunder-board-${b.key}`} data-fen={b.fen}>
+          <figcaption>
+            <span className="game-board-caption">{b.caption}</span> {b.label}
+          </figcaption>
+          <Board
+            fen={b.fen}
+            orientation={card.game.game.side}
+            options={{
+              id: `blunder-${card.id}-${move.ply}-${b.key}`,
+              allowDragging: false,
+              squareStyles: { [b.uci.slice(0, 2)]: LAST_MOVE, [b.uci.slice(2, 4)]: LAST_MOVE },
+              showNotation: false,
+            }}
+          />
+        </figure>
+      ))}
     </div>
   )
 }
@@ -146,7 +145,8 @@ function sideBar(x0: number, y: number, w: number, h: number, dir: 1 | -1): stri
     : `M${x0},${y}h${-(w - r)}a${r},${r} 0 0 0 ${-r},${r}v${h - 2 * r}a${r},${r} 0 0 0 ${r},${r}h${w - r}Z`
 }
 
-const binLabel = (b: MoveBin) => (b.to === null ? `${b.from}+` : `${b.from}–${b.to}`)
+const binTick = (b: MoveBin) => (b.to === null ? `${b.from}+` : String(b.from))
+const binLabel = (b: MoveBin) => (b.to === null ? binTick(b) : `${b.from}–${b.to}`)
 const GAP = 2 // the surface gap between stacked fills
 
 const MOVES_H = 210
@@ -186,12 +186,13 @@ function ErrorsByMove({ bins }: { bins: MoveBin[] }) {
           const er = b.per100?.errors ?? 0
           const blH = y(0) - y(bl)
           const erH = y(bl) - y(bl + er) - (bl > 0 ? GAP : 0)
+          const errorDrawn = er > 0 && erH > 0
           let sx = x0
           return (
             <g key={b.from} data-testid="move-bin" data-from={b.from} onPointerEnter={() => setHover(i)}>
               <rect className="later-hit" x={cx - slot / 2} y={0} width={slot} height={MOVES_H} />
-              {bl > 0 && <path className="later-bar" data-grade="blunder" d={er > 0 ? `M${x0},${y(0)}h${bw}v${-blH}h${-bw}Z` : topBar(x0, y(bl), bw, blH)} />}
-              {er > 0 && erH > 0 && <path className="later-bar" data-grade="error" d={topBar(x0, y(bl + er), bw, erH)} />}
+              {bl > 0 && <path className="later-bar" data-grade="blunder" d={errorDrawn ? `M${x0},${y(0)}h${bw}v${-blH}h${-bw}Z` : topBar(x0, y(bl), bw, blH)} />}
+              {errorDrawn && <path className="later-bar" data-grade="error" d={topBar(x0, y(bl + er), bw, erH)} />}
               {b.moves > 0 &&
                 STAGES.map((s) => {
                   const w = (b.mix[s] / b.moves) * bw
@@ -200,9 +201,9 @@ function ErrorsByMove({ bins }: { bins: MoveBin[] }) {
                   sx += w
                   return seg
                 })}
-              {i % every === 0 && (
+              {(i % every === 0 || b.to === null) && (
                 <text className="win-axis" x={cx} y={y(0) + 26} textAnchor="middle">
-                  {b.to === null ? `${b.from}+` : b.from}
+                  {binTick(b)}
                 </text>
               )}
             </g>
@@ -313,7 +314,7 @@ function EvalByStage({ rows, focus }: { rows: StageRow[]; focus: StageRow['stage
                 {STAGE_LABEL[r.stage]}
               </text>
               {w > 0.5 && <path className="later-eval-bar" data-dir={dir === 1 ? 'gain' : 'loss'} d={sideBar(mid, cy - 9, w, 18, dir)} />}
-              <text className="later-eval-value" data-testid="eval-value" x={mid + dir * (w + 6)} y={cy + 4} textAnchor={dir === 1 ? 'start' : 'end'}>
+              <text className="later-eval-value" data-testid="eval-value" x={dir === 1 ? mid + w + 6 : Math.max(EVAL_LABEL + EVAL_VALUE - 6, mid - w - 6)} y={cy + 4} textAnchor={dir === 1 ? 'start' : 'end'}>
                 {value}
               </text>
             </g>

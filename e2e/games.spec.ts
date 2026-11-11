@@ -626,10 +626,10 @@ test('the strip: Book + After book focused by default; Middlegame and Endgame ea
   const panel = page.getByTestId('stage-panel');
   await expect(panel).toBeVisible();
   expect(await selectedStages(page)).toEqual(['book', 'afterBook']);
-  await expect(panel.getByRole('heading')).toHaveText('Book & after book');
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Book & after book');
   await page.getByTestId('stage-middlegame').click();
   expect(await selectedStages(page)).toEqual(['middlegame']);
-  await expect(panel.getByRole('heading')).toHaveText('Middlegame');
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Middlegame');
   await page.getByTestId('stage-afterBook').click();
   expect(await selectedStages(page)).toEqual(['book', 'afterBook']);
   await page.getByTestId('stage-afterBook').press('ArrowRight');
@@ -653,7 +653,7 @@ test('too few: an Endgame reached by 4 games shows “–” and its count, and 
   await expect(seg.getByTestId('stage-value')).toHaveText('–');
   await expect(seg.getByTestId('stage-meta')).toHaveText('4 games');
   await seg.click();
-  await expect(page.getByTestId('stage-panel').getByRole('heading')).toHaveText('Endgame');
+  await expect(page.getByTestId('stage-panel').getByRole('heading', { level: 2 })).toHaveText('Endgame');
   await expect(page.getByTestId('stage-panel').getByText('Not enough games yet')).toBeVisible();
   await page.getByTestId('filter-range-1y').click();
   const year = expected(fixtures, { range: '1y' }).stages[3];
