@@ -4360,3 +4360,208 @@ button:disabled {
   margin-top: auto;
   padding: 14px 20px;
 }
+
+/* Middlegame & endgame (game-analysis 07): the stage's numbers, its biggest blunders as board pairs, errors by
+   move and eval by stage. Phones: one column, the board pairs stacked. */
+.later-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 16px;
+}
+
+.later-kpis {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.later-kpis > div {
+  padding: 14px 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.later-kpis dt {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.later-kpis dd {
+  margin: 4px 0 0;
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.later-section h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.later-none {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.later-blunders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.later-blunder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.later-blunder-meta {
+  color: var(--muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.later-boards {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.game-board.later-board {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  max-width: 200px;
+}
+
+.later-show {
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+.later-charts {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 16px;
+}
+
+.later-chart {
+  position: relative;
+  min-width: 0;
+}
+
+.later-chart svg {
+  display: block;
+  overflow: visible;
+}
+
+.later-grid {
+  stroke: var(--border);
+}
+
+.later-base {
+  stroke: var(--border-strong);
+}
+
+.later-hit {
+  fill: transparent;
+}
+
+.later-bar {
+  fill: var(--grade);
+}
+
+.later-mix,
+.later-eval-key {
+  fill: var(--seg);
+}
+
+.later-key {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--grade);
+}
+
+.later-key-stage {
+  height: 5px;
+  background: var(--seg);
+}
+
+.later-eval-label {
+  fill: var(--text);
+  font-size: 13px;
+}
+
+.later-eval-value {
+  fill: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.later-eval-bar[data-dir='gain'] {
+  fill: var(--accent);
+}
+
+.later-eval-bar[data-dir='loss'] {
+  fill: var(--danger);
+}
+
+.later-eval-row {
+  opacity: 0.4;
+}
+
+.later-eval-row[data-focused] {
+  opacity: 1;
+}
+
+.later-eval-row[data-focused] .later-eval-label {
+  font-weight: 600;
+}
+
+.later-tip-sub {
+  color: var(--muted);
+}
+
+@media (max-width: 760px) {
+  .later-kpis {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .later-kpis dd {
+    font-size: 22px;
+  }
+
+  .later-charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .later-blunders {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .later-boards {
+    flex-direction: column;
+  }
+
+  .game-board.later-board {
+    flex: none;
+    width: min(100%, 300px);
+    max-width: none;
+  }
+}

@@ -10,6 +10,7 @@ import { GameDialog } from './GameDialog'
 import { GamesFilterBar } from './GamesFilterBar'
 import { GamesList } from './GamesList'
 import { StageStrip } from './StageStrip'
+import { LaterStage } from './StageViews'
 
 interface GamesAnalysisProps {
   /** The account's games. */
@@ -105,6 +106,7 @@ export function GamesAnalysis({ games, rows, count, unavailable, query }: GamesA
       <section className="games-stage-panel" role="tabpanel" id="stage-panel" aria-labelledby={`stage-tab-${focused[0].stage}`} data-testid="stage-panel">
         <h2>{PANEL_TITLE[focus]}</h2>
         {!focused.some((r) => r.enough) && <p className="games-stage-few">Not enough games yet</p>}
+        {focus !== 'opening' && focused[0].enough && <LaterStage stage={focus} rows={stages} games={selected} now={now} onShow={showGame} />}
       </section>
       <GamesList key={query} games={selected} now={now} onOpen={(g) => showGame(g.id, openPly(g, focus))} />
       {open && <GameDialog key={`${open.game.id}:${open.ply}`} game={open.game} ply={open.ply} now={now} onClose={() => setOpen(null)} />}

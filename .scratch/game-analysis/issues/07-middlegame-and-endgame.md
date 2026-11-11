@@ -1,6 +1,6 @@
 # 07: The Middlegame and Endgame views
 
-Status: ready-for-agent
+Status: ready-for-human (built on `ga/07-mid-end`; left for a human: merge with 06, and a look at the Middlegame and Endgame views on real analysed data)
 
 Blocked by: 05
 
@@ -14,9 +14,9 @@ Focusing Middlegame or Endgame in the strip shows that stage's view: four number
 
 ## Acceptance criteria
 
-- [ ] Pure `blunders`, `errorsByMove` (and the stage view's numbers) with tests.
-- [ ] E2E over seeded rows: Middlegame and Endgame each show their known blunder and numbers; Show game opens the dialog at the blunder's ply; the too-few state for a stage under 5 games; switching back to Book + After book restores that body.
-- [ ] 390px layout checked; minimal text; full check green.
+- [x] Pure `blunders`, `errorsByMove` (and the stage view's numbers) with tests.
+- [x] E2E over seeded rows: Middlegame and Endgame each show their known blunder and numbers; Show game opens the dialog at the blunder's ply; the too-few state for a stage under 5 games; switching back to Book + After book restores that body.
+- [x] 390px layout checked; minimal text; full check green.
 
 ## Files likely touched
 
