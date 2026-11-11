@@ -16,7 +16,7 @@ npm run build-tree   # regenerate src/data/<id>.tree.json from the Lichess explo
 npm run build-evals  # Stockfish 19 evals (depth 20, 4 workers) → src/data/<id>.evals.json; only evaluates missing positions
 npm run notes-todo   # JSONL (with openingId) of showable moves missing a note in src/data/<id>.notes.json, then `# <id>: n/m notes missing` per opening (`-- --all`: Markdown review tables)
 npm run audit-moves  # Stockfish's best move vs the taught move at every position → .scratch/audit/taught-moves.md (shares the build-tree caches)
-vercel dev           # the app plus the API functions under api/ (connect, sync); `npm run dev` serves the app alone
+npm run dev:api      # `vercel dev` with .env.local loaded into its environment: the app plus the API functions under api/ (connect, sync); bare `vercel dev` doesn't pass .env.local to the functions (they answer 500 "missing its Supabase configuration"); `npm run dev` serves the app alone
 npm run smoke-account -- https://<app>.vercel.app  # after a deploy: the app, the engine files, the functions' 401s
 npm run build-stats  # gallery stats (reach, W/D/L, shape, punish rate, branches) → src/data/openings.stats.json; needs LICHESS_API_KEY (explorer calls are cached)
 ```

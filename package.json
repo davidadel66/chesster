@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "predev": "tsx scripts/prepare-engine.ts",
+    "dev:api": "sh -c 'set -a; . ./.env.local; set +a; exec vercel dev'",
     "build": "tsc -b && vite build",
     "prebuild": "tsx scripts/prepare-engine.ts",
     "lint": "oxlint",
