@@ -1,33 +1,64 @@
 import { useEffect, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { FormEvent, ReactNode } from 'react'
+import type { AnalysisQueue } from '../account/analysisQueue'
 import { ApiError } from '../account/api'
 import { PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, syncNow, useConnections } from '../account/connections'
-import type { Connection } from '../account/connections'
-import { countSiteGames } from '../account/games'
+import type { Connection, ConnectionsLoad } from '../account/connections'
+import { countSiteGames, loadAccountGames } from '../account/games'
 import { callbackError, finishLichessConnect, forgetLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
-import { DELETE_WORD, canConnect, connectionRow, deleteConfirmed, disconnectText, syncWait } from '../account/profileView'
-import type { RowAction, RowLatest, RowView } from '../account/profileView'
-import { deleteAccount, signInWithEmail, signInWithGoogle, signOut, useSession } from '../account/session'
+import {
+  DELETE_WORD,
+  canConnect,
+  chesscomNameProblem,
+  connectionRow,
+  deleteConfirmed,
+  disconnectText,
+  displayName,
+  memberSince,
+  profileStats,
+  siteGames,
+  syncWait,
+} from '../account/profileView'
+import type { PracticeDay, RowAction, RowLatest, RowView } from '../account/profileView'
+import { ratingChips } from '../account/ratings'
+import type { RatingChip } from '../account/ratings'
+import { deleteAccount, signOut, useSession } from '../account/session'
+import type { SessionUser } from '../account/session'
 import { syncedText, visitFailure } from '../account/synced'
 import type { VisitSync } from '../account/visitSync'
+import type { GameSummary, Progress } from '../progress/progress'
+import { CountUp, Piece, SiteMark, Spinner } from './ProfileBits'
+import { Icon } from './profileIcons'
+import { NoticeLine, SignIn } from './ProfileSignIn'
+import type { Notice } from './ProfileSignIn'
 import { SiteHeader } from './SiteHeader'
 
 type Platform = Connection['platform']
-type Notice = { kind: 'info' | 'error'; text: string }
+const PLATFORMS: Platform[] = ['lichess', 'chesscom']
 /** A row's notice; `retry` puts a Retry (of the sync) beside it. */
 type RowNotice = Notice & { retry?: boolean }
 
 const errorText = (e: unknown): string => (e instanceof ApiError ? e.message : 'Something went wrong; try again.')
 
+interface ProfilePageProps {
+  visitSync: VisitSync
+  /** The background analysis queue (Root): the card's "games analysed" and each site's bar. */
+  analysis: AnalysisQueue
+  progress: Progress
+  /** When the record was read or last changed (Root's `at`): the card's streak and days are as of then. */
+  now: number
+}
+
 /**
  * `#/profile`, the account hub: one state at a time (accounts off, checking the session, signed out with
- * Sign in, signed in). Signed in: the account with Sign out, the connected sites (one row each, connecting
- * starts a sync), and Delete my account in a danger zone at the bottom. Every notice sits beside the action
- * that caused it. Keyed by the account, so signing in as someone else starts the page over. `visitSync` (Root):
- * the connected rows say Syncing while the sync on visit runs, and read again when it finishes.
+ * Sign in, signed in). Signed in: the player card (name, ratings, the numbers and the last 28 days), the
+ * connected sites as tiles (connecting starts a sync), then Sign out and a quiet Delete account. A new account
+ * (nothing connected) gets the same page, inviting. Every notice sits beside the action that caused it. Keyed
+ * by the account, so signing in as someone else starts the page over. `visitSync` (Root): the connected tiles
+ * say Syncing while the sync on visit runs, and read again when it finishes.
  */
-export function ProfilePage({ visitSync }: { visitSync: VisitSync }) {
+export function ProfilePage({ visitSync, analysis, progress, now }: ProfilePageProps) {
   const session = useSession()
   // Survives the switch to signed out, so "your account is gone" shows on the Sign in block.
   const [farewell, setFarewell] = useState<Notice | null>(null)
@@ -35,93 +66,195 @@ export function ProfilePage({ visitSync }: { visitSync: VisitSync }) {
   if (session.status === 'in' && farewell !== null) setFarewell(null)
 
   return (
-    <div className="simple-page" data-testid="profile-page">
+    <div className="simple-page pf-page" data-testid="profile-page">
       <SiteHeader current="profile" />
-      <main className="simple-page-body profile-body">
-        <h1>Profile</h1>
-        {session.status === 'off' && (
-          <section className="profile-card" data-testid="profile-off">
-            <p>Accounts aren’t set up on this deployment, so progress stays in this browser.</p>
-          </section>
-        )}
-        {session.status === 'loading' && (
-          <section className="profile-card" data-testid="profile-loading" aria-busy="true">
-            <p role="status">Checking your session…</p>
-          </section>
-        )}
-        {session.status === 'out' && <SignIn farewell={farewell} />}
-        {session.status === 'in' && <AccountHub key={session.user.id} user={session.user} visitSync={visitSync} onDeleted={setFarewell} />}
-      </main>
+      {session.status === 'off' && (
+        <main className="pf-state" data-testid="profile-off">
+          <h1 className="pf-title">Profile</h1>
+          <p>Progress stays in this browser.</p>
+        </main>
+      )}
+      {session.status === 'loading' && (
+        <main className="pf-state" data-testid="profile-loading" aria-busy="true">
+          <p role="status">
+            <Spinner /> Checking…
+          </p>
+        </main>
+      )}
+      {session.status === 'out' && <SignIn farewell={farewell} />}
+      {session.status === 'in' && (
+        <AccountHub key={session.user.id} user={session.user} visitSync={visitSync} analysis={analysis} progress={progress} now={now} onDeleted={setFarewell} />
+      )}
     </div>
   )
 }
 
-/** Signed out: one block with Sign in. `farewell` is the account just deleted, until the next notice here. */
-function SignIn({ farewell }: { farewell: Notice | null }) {
-  const [email, setEmail] = useState('')
-  const [own, setNotice] = useState<Notice | null>(null)
-  const notice = own ?? farewell
-  const [busy, setBusy] = useState(false)
+/** The account's games (for the ratings and each site's figures), read again when `version` moves; null until read or when the read fails. */
+function useAccountGames(userId: string, version: number, tick: number): Record<string, GameSummary> | null {
+  const [games, setGames] = useState<Record<string, GameSummary> | null>(null)
+  useEffect(() => {
+    let live = true
+    loadAccountGames(userId).then(
+      (g) => live && setGames(g),
+      () => live && setGames(null),
+    )
+    return () => {
+      live = false
+    }
+  }, [userId, version, tick])
+  return games
+}
 
-  const sendLink = async (e: FormEvent) => {
-    e.preventDefault()
-    const address = email.trim()
-    if (address === '' || busy) return
-    setBusy(true)
-    const error = await signInWithEmail(address)
-    setBusy(false)
-    setNotice(error ? { kind: 'error', text: error } : { kind: 'info', text: `Check ${address} for a sign-in link.` })
+interface HubProps extends Omit<ProfilePageProps, 'visitSync'> {
+  user: SessionUser
+  visitSync: VisitSync
+  onDeleted: (n: Notice) => void
+}
+
+function AccountHub({ user, visitSync, analysis, progress, now, onDeleted }: HubProps) {
+  const { load, reload: reloadConnections } = useConnections(user.id, visitSync.version)
+  // The games are read again after the visit's sync and after a tile's own connect, sync or disconnect.
+  const [gamesTick, setGamesTick] = useState(0)
+  const games = useAccountGames(user.id, visitSync.version, gamesTick)
+  const reload = () => {
+    reloadConnections()
+    setGamesTick((t) => t + 1)
   }
-
+  // First run: the connections are read and none is there.
+  const fresh = load.status === 'done' && load.connections.length === 0
   return (
-    <section className="profile-card" data-testid="profile-signed-out" aria-labelledby="profile-signin-title">
-      <h2 id="profile-signin-title">Sign in</h2>
-      <p>Your progress follows you to any device, and you can connect your Lichess and Chess.com games.</p>
-      <button type="button" className="btn-primary" data-testid="signin-google" onClick={() => void signInWithGoogle()}>
-        Continue with Google
-      </button>
-      <form className="profile-email" onSubmit={sendLink}>
-        <label className="visually-hidden" htmlFor="profile-email">
-          Email
-        </label>
-        <input
-          id="profile-email"
-          data-testid="signin-email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@example.com"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-        />
-        <button type="submit" className="btn-secondary" data-testid="signin-email-send" disabled={busy || email.trim() === ''}>
-          Email me a link
-        </button>
-      </form>
-      {notice && <NoticeLine testId="profile-notice" notice={notice} />}
+    <main className="pf-hub" data-fresh={fresh || undefined}>
+      <PlayerCard user={user} games={games} analysis={analysis} progress={progress} now={now} fresh={fresh} />
+      <Connections userId={user.id} load={load} reload={reload} games={games} analysis={analysis} visitSync={visitSync} fresh={fresh} />
+      <AccountFoot onDeleted={onDeleted} />
+    </main>
+  )
+}
+
+const SPEED_LABEL = { blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical' } as const
+const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0')
+
+interface CardProps {
+  user: SessionUser
+  games: Record<string, GameSummary> | null
+  analysis: AnalysisQueue
+  progress: Progress
+  now: number
+  fresh: boolean
+}
+
+/** The dark player card: who you are, your rating per site, then the numbers with the last 28 days. */
+function PlayerCard({ user, games, analysis, progress, now, fresh }: CardProps) {
+  const name = displayName(user)
+  const since = memberSince(user.createdAt, now)
+  const chips = games === null ? [] : ratingChips(Object.values(games))
+  const stats = profileStats(progress, now)
+  const blank = (n: number) => fresh && n === 0
+  return (
+    <section className="pf-card" data-testid="profile-signed-in" aria-labelledby="pf-name">
+      <div className="pf-card-pattern" aria-hidden="true" />
+      <div className="pf-card-knight" aria-hidden="true">
+        <Piece code="wN" size={220} />
+      </div>
+      <div className="pf-card-top">
+        <span className="pf-avatar" aria-hidden="true">
+          {name[0].toUpperCase()}
+        </span>
+        <div className="pf-who">
+          <h1 id="pf-name" data-testid="profile-name">
+            {name}
+          </h1>
+          <span className="pf-email" data-testid="profile-email">
+            {user.email ?? 'Signed in'}
+          </span>
+          {since !== null && (
+            <span className="pf-since" data-testid="profile-since">
+              {since}
+            </span>
+          )}
+        </div>
+        {chips.length > 0 && (
+          <ul className="pf-ratings" aria-label="Ratings">
+            {chips.map((c) => (
+              <RatingChipView key={c.site} chip={c} />
+            ))}
+          </ul>
+        )}
+      </div>
+      <dl className="pf-stats" data-testid="profile-stats">
+        <div className="pf-stat pf-stat-streak" data-hot={stats.streak > 0 || undefined}>
+          <dt>day streak</dt>
+          <dd data-testid="profile-streak">
+            <span className="pf-stat-value">
+              <span className="pf-stat-icon">{Icon.flame}</span>
+              {blank(stats.streak) ? '—' : <CountUp to={stats.streak} />}
+            </span>
+            <DayGrid days={stats.days} />
+          </dd>
+        </div>
+        <div className="pf-stat">
+          <dt>moves Known</dt>
+          <dd data-testid="profile-known">
+            <span className="pf-stat-value">{blank(stats.known) ? '—' : <CountUp to={stats.known} />}</span>
+          </dd>
+        </div>
+        <div className="pf-stat">
+          <dt>openings</dt>
+          <dd data-testid="profile-openings">
+            <span className="pf-stat-value">{blank(stats.openings) ? '—' : <CountUp to={stats.openings} />}</span>
+          </dd>
+        </div>
+        <div className="pf-stat">
+          <dt>games analysed</dt>
+          <dd data-testid="profile-analysed">
+            <span className="pf-stat-value">
+              {analysis.total === 0 ? (
+                '—'
+              ) : (
+                <>
+                  <CountUp to={analysis.done} />
+                  <small> / {analysis.total.toLocaleString('en-US')}</small>
+                </>
+              )}
+            </span>
+          </dd>
+        </div>
+      </dl>
     </section>
   )
 }
 
-function AccountHub({ user, visitSync, onDeleted }: { user: { id: string; email: string | null }; visitSync: VisitSync; onDeleted: (n: Notice) => void }) {
+function RatingChipView({ chip }: { chip: RatingChip }) {
   return (
-    <>
-      <section className="profile-card profile-account" data-testid="profile-signed-in" aria-labelledby="profile-account-title">
-        <div className="profile-identity">
-          <div>
-            <h2 id="profile-account-title">Your account</h2>
-            <p className="profile-email-line" data-testid="profile-email">
-              {user.email ?? 'Signed in'}
-            </p>
-          </div>
-          <button type="button" className="btn-secondary" data-testid="signout" onClick={() => void signOut()}>
-            Sign out
-          </button>
-        </div>
-        <p>Your progress is saved to this account after every change, and this browser keeps a copy.</p>
-      </section>
-      <Connections userId={user.id} visitSync={visitSync} />
-      <DangerZone onDeleted={onDeleted} />
-    </>
+    <li className="pf-rating" data-testid={`profile-rating-${chip.site}`}>
+      <SiteMark site={chip.site} size={22} />
+      <span className="visually-hidden">{PLATFORM_LABEL[chip.site]} </span>
+      <strong>{chip.rating}</strong>
+      <span className="pf-rating-speed">{SPEED_LABEL[chip.speed]}</span>
+      {chip.change !== null && (
+        <em data-up={chip.change >= 0 || undefined} title="Over 30 days">
+          {signed(chip.change)}
+        </em>
+      )}
+    </li>
+  )
+}
+
+/** The last 28 days, 7 to a row, oldest first: practised, goal met, today outlined. */
+function DayGrid({ days }: { days: PracticeDay[] }) {
+  const practised = days.filter((d) => d.reviews > 0).length
+  return (
+    <span className="pf-days" role="img" aria-label={`Practised ${practised} of the last ${days.length} days`} data-testid="profile-days">
+      {days.map((d, i) => (
+        <span
+          key={d.date}
+          data-on={d.reviews > 0 || undefined}
+          data-met={d.met || undefined}
+          data-today={i === days.length - 1 || undefined}
+          style={{ animationDelay: `${i * 14}ms` }}
+        />
+      ))}
+    </span>
   )
 }
 
@@ -132,9 +265,18 @@ interface RowStatus {
 }
 const IDLE: RowStatus = { action: 'idle', latest: null, notice: null }
 
+interface ConnectionsProps {
+  userId: string
+  load: ConnectionsLoad
+  reload: () => void
+  games: Record<string, GameSummary> | null
+  analysis: AnalysisQueue
+  visitSync: VisitSync
+  fresh: boolean
+}
+
 /** The connected sites (profiles 02): Lichess by its own sign-in, Chess.com by username; Disconnect forgets the games. */
-function Connections({ userId, visitSync }: { userId: string; visitSync: VisitSync }) {
-  const { load, reload } = useConnections(userId, visitSync.version)
+function Connections({ userId, load, reload, games, analysis, visitSync, fresh }: ConnectionsProps) {
   const [rows, setRows] = useState<Record<Platform, RowStatus>>({ lichess: IDLE, chesscom: IDLE })
   const [chesscomName, setChesscomName] = useState('')
   const [confirm, setConfirm] = useState<{ platform: Platform; count: number | null } | null>(null)
@@ -143,8 +285,8 @@ function Connections({ userId, visitSync }: { userId: string; visitSync: VisitSy
   useEffect(() => () => clearTimeout(waitTimer.current), [])
   const setRow = (platform: Platform, next: Partial<RowStatus>) => setRows((r) => ({ ...r, [platform]: { ...r[platform], ...next } }))
 
-  // The sync of a site just connected (or its Retry): the row says Syncing, then shows the synced text. The
-  // server takes one sync a minute per account; when another site synced within it, the row waits it out once.
+  // The sync of a site just connected (or its Retry, or Sync now): the tile says Syncing, then shows the synced
+  // text. The server takes one sync a minute per account; when another site synced within it, the tile waits it out once.
   const sync = async (platform: Platform, latest: Connection | null, connected: string | null, waited = false) => {
     setRow(platform, { action: 'syncing', latest, notice: connected === null ? null : { kind: 'info', text: connected } })
     try {
@@ -169,7 +311,7 @@ function Connections({ userId, visitSync }: { userId: string; visitSync: VisitSy
   }
 
   // Back from Lichess: finish the PKCE flow once, then clean the URL. A sign-in the user cancelled (or Lichess
-  // refused) comes back with an error instead of a code: say so on the row.
+  // refused) comes back with an error instead of a code: say so on the tile.
   const callbackDone = useRef(false)
   useEffect(() => {
     if (callbackDone.current) return
@@ -202,10 +344,11 @@ function Connections({ userId, visitSync }: { userId: string; visitSync: VisitSy
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  const chesscomProblem = chesscomNameProblem(chesscomName)
   const addChesscom = async (e: FormEvent) => {
     e.preventDefault()
     const name = chesscomName.trim()
-    if (name === '' || rows.chesscom.action !== 'idle') return
+    if (name === '' || chesscomProblem !== null || rows.chesscom.action !== 'idle') return
     setRow('chesscom', { action: 'connecting', latest: null, notice: null })
     try {
       const { connection } = await connectChesscom(name)
@@ -242,72 +385,82 @@ function Connections({ userId, visitSync }: { userId: string; visitSync: VisitSy
     }
   }
 
-  const row = (platform: Platform): RowView => connectionRow(load, platform, rows[platform].action, rows[platform].latest)
-  const lichess = row('lichess')
-  const chesscom = row('chesscom')
+  const view = (platform: Platform): RowView => connectionRow(load, platform, rows[platform].action, rows[platform].latest)
+  const lichess = view('lichess')
+  const chesscom = view('chesscom')
+  const connectFor: Record<Platform, ReactNode> = {
+    lichess: (
+      <button type="button" className="pf-connect-lichess" data-testid="connect-lichess" disabled={!canConnect(lichess)} onClick={() => void startLichessConnect()}>
+        {lichess.state === 'not-connected' && lichess.connecting ? <Spinner /> : <SiteMark site="lichess" size={20} />}
+        {lichess.state === 'not-connected' && lichess.connecting ? 'Connecting…' : 'Connect Lichess'}
+      </button>
+    ),
+    chesscom: (
+      <form className="pf-cc" onSubmit={addChesscom} noValidate>
+        <div className="pf-cc-row">
+          <label className="visually-hidden" htmlFor="chesscom-username">
+            Chess.com username
+          </label>
+          <input
+            id="chesscom-username"
+            data-testid="chesscom-username"
+            type="text"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Chess.com username"
+            disabled={!canConnect(chesscom)}
+            value={chesscomName}
+            aria-invalid={chesscomProblem !== null || undefined}
+            aria-describedby={chesscomProblem !== null ? 'chesscom-username-problem' : undefined}
+            onChange={(e) => setChesscomName(e.target.value)}
+          />
+          <button
+            type="submit"
+            className="btn-primary pf-cc-connect"
+            data-testid="connect-chesscom"
+            disabled={!canConnect(chesscom) || chesscomName.trim() === '' || chesscomProblem !== null}
+          >
+            {chesscom.state === 'not-connected' && chesscom.connecting ? (
+              <>
+                <Spinner /> Connecting…
+              </>
+            ) : (
+              'Connect'
+            )}
+          </button>
+        </div>
+        {chesscomProblem !== null && (
+          <p className="pf-field-problem" id="chesscom-username-problem" data-testid="chesscom-username-problem">
+            {chesscomProblem}
+          </p>
+        )}
+      </form>
+    ),
+  }
 
   return (
-    <section className="profile-card profile-connections" data-testid="profile-connections" aria-labelledby="connections-title">
-      <h2 id="connections-title">Connected sites</h2>
-      <p className="profile-connections-intro">
-        Your rated blitz, rapid and classical games are read from the sites’ public data and matched against your openings. Nothing is ever posted.
-      </p>
-      <ul className="connection-list">
-        <ConnectionRow
-          platform="lichess"
-          view={lichess}
-          status={rows.lichess}
-          visitSync={visitSync}
-          onReload={reload}
-          onRetrySync={() => void sync('lichess', null, null)}
-          onDisconnect={() => void askDisconnect('lichess')}
-          connect={
-            <button
-              type="button"
-              className="btn-primary"
-              data-testid="connect-lichess"
-              disabled={!canConnect(lichess)}
-              onClick={() => void startLichessConnect()}
-            >
-              {lichess.state === 'not-connected' && lichess.connecting ? 'Connecting…' : 'Connect Lichess'}
-            </button>
-          }
-        />
-        <ConnectionRow
-          platform="chesscom"
-          view={chesscom}
-          status={rows.chesscom}
-          visitSync={visitSync}
-          onReload={reload}
-          onRetrySync={() => void sync('chesscom', null, null)}
-          onDisconnect={() => void askDisconnect('chesscom')}
-          connect={
-            <form className="connection-form" onSubmit={addChesscom}>
-              <label className="visually-hidden" htmlFor="chesscom-username">
-                Chess.com username
-              </label>
-              <input
-                id="chesscom-username"
-                data-testid="chesscom-username"
-                type="text"
-                autoComplete="off"
-                spellCheck={false}
-                placeholder="Chess.com username"
-                disabled={!canConnect(chesscom)}
-                value={chesscomName}
-                onChange={(e) => setChesscomName(e.target.value)}
-              />
-              <button
-                type="submit"
-                className="btn-primary"
-                data-testid="connect-chesscom"
-                disabled={!canConnect(chesscom) || chesscomName.trim() === ''}
-              >
-                {chesscom.state === 'not-connected' && chesscom.connecting ? 'Connecting…' : 'Connect'}
-              </button>
-            </form>
-          }
-        />
+    <section className="pf-sites" data-testid="profile-connections" aria-labelledby="connections-title">
+      <h2 id="connections-title" className="pf-section">
+        {fresh ? 'Bring your games' : 'Sites'}
+      </h2>
+      <ul className="pf-tiles">
+        {PLATFORMS.map((p, i) => (
+          <SiteTile
+            key={p}
+            platform={p}
+            view={p === 'lichess' ? lichess : chesscom}
+            status={rows[p]}
+            figures={games === null ? null : siteGames(games, analysis.rows, p)}
+            analysing={analysis.status !== 'idle'}
+            visitSync={visitSync}
+            invite={fresh}
+            delay={i * 0.08}
+            connect={connectFor[p]}
+            onReload={reload}
+            onSync={() => void sync(p, null, null)}
+            onDisconnect={() => void askDisconnect(p)}
+          />
+        ))}
       </ul>
       <dialog ref={confirmRef} className="progress-dialog" data-testid="disconnect-dialog" aria-labelledby="disconnect-title" onClose={() => setConfirm(null)}>
         {confirm && (
@@ -329,80 +482,111 @@ function Connections({ userId, visitSync }: { userId: string; visitSync: VisitSy
   )
 }
 
-interface ConnectionRowProps {
+interface SiteTileProps {
   platform: Platform
   view: RowView
   status: RowStatus
+  /** The site's games and analysis on the account; null until the games are read. */
+  figures: { games: number; analysed: number; analysable: number } | null
+  /** The analysis queue has started (its rows are read), so the bar means something. */
+  analysing: boolean
   visitSync: VisitSync
+  invite: boolean
+  delay: number
   /** The site's own way to connect (Lichess's sign-in button, Chess.com's username form). */
   connect: ReactNode
   onReload: () => void
-  onRetrySync: () => void
+  onSync: () => void
   onDisconnect: () => void
 }
 
-/** One connected site: loading, a failed read with Retry, not connected with its Connect, or connected. */
-function ConnectionRow({ platform, view, status, visitSync, connect, onReload, onRetrySync, onDisconnect }: ConnectionRowProps) {
+/** One site: loading, a failed read with Retry, not connected with its Connect, or connected with its figures. */
+function SiteTile({ platform, view, status, figures, analysing, visitSync, invite, delay, connect, onReload, onSync, onDisconnect }: SiteTileProps) {
   const id = `connection-${platform}`
-  // The sync on visit shows on every connected row the row's own work isn't already speaking for; Disconnect
+  // The sync on visit shows on every connected tile the tile's own work isn't already speaking for; the menu
   // waits for it (a sync still running would write the site back).
   const visitSyncing = view.state === 'connected' && status.action === 'idle' && visitSync.status === 'syncing'
   const busy = status.action !== 'idle' || visitSyncing
   const syncing = view.state === 'connected' && (view.syncing || visitSyncing)
   const visitFailed = view.state === 'connected' && !busy && status.notice === null ? visitFailure(visitSync, [view.connection.last_synced_at]) : null
+  const failed = view.state === 'connected' && (view.connection.last_error !== null || visitFailed !== null)
   return (
-    <li className="connection" data-testid={id} data-state={view.state} data-connected={view.state === 'connected'} aria-busy={view.state === 'loading' || busy || undefined}>
-      <div className="connection-head">
-        <span className="connection-name">{PLATFORM_LABEL[platform]}</span>
-        {view.state === 'connected' && (
-          <span className="connection-user" data-testid={`${id}-user`}>
-            {view.connection.username}
-            {view.connection.verified && <span className="connection-verified"> · verified</span>}
-          </span>
-        )}
-        {view.state === 'not-connected' && <span className="connection-user">not connected</span>}
-      </div>
-      {view.state === 'loading' && (
-        <div className="connection-actions">
-          <span className="connection-status" data-testid={`${id}-loading`}>
-            Checking…
-          </span>
-          {connect}
+    <li
+      className="pf-tile"
+      data-testid={id}
+      data-state={view.state}
+      data-connected={view.state === 'connected'}
+      data-invite={(invite && view.state === 'not-connected') || undefined}
+      aria-busy={view.state === 'loading' || busy || undefined}
+      style={{ animationDelay: `${delay}s` }}
+    >
+      <div className="pf-tile-head">
+        <SiteMark site={platform} size={44} />
+        <div className="pf-tile-name">
+          <h3>{PLATFORM_LABEL[platform]}</h3>
+          {view.state === 'connected' && (
+            <span className="pf-tile-user" data-testid={`${id}-user`}>
+              {view.connection.username}
+              {view.connection.verified && (
+                <span className="pf-verified" title="Verified by signing in to Lichess">
+                  {Icon.check}
+                  <span className="visually-hidden"> · verified</span>
+                </span>
+              )}
+            </span>
+          )}
+          {view.state === 'not-connected' && <span className="pf-tile-user pf-muted">{view.connecting ? 'Connecting…' : 'Not connected'}</span>}
+          {view.state === 'loading' && (
+            <span className="pf-tile-user pf-muted" data-testid={`${id}-loading`}>
+              Checking…
+            </span>
+          )}
         </div>
-      )}
+        {view.state === 'connected' && <SiteMenu platform={platform} disabled={busy} onSync={onSync} onDisconnect={onDisconnect} />}
+      </div>
+
       {view.state === 'error' && (
-        <div className="connection-actions">
-          <span className="connection-status connection-error" data-testid={`${id}-error`}>
-            Your connections didn’t load: {view.message}
+        <div className="pf-tile-error">
+          <span className="pf-status-text" data-error="true" data-testid={`${id}-error`}>
+            {view.message}
           </span>
-          <button type="button" className="btn-secondary" data-testid={`${id}-retry`} onClick={onReload}>
+          <button type="button" className="btn-secondary pf-small" data-testid={`${id}-retry`} onClick={onReload}>
             Retry
           </button>
         </div>
       )}
-      {view.state === 'not-connected' && <div className="connection-actions">{connect}</div>}
+      {(view.state === 'loading' || view.state === 'not-connected') && connect}
       {view.state === 'connected' && (
-        <div className="connection-actions">
-          <span className="connection-status" data-testid={`${id}-status`} data-error={view.connection.last_error !== null || visitFailed !== null}>
-            {syncing ? 'Syncing your games…' : (visitFailed ?? syncedText(view.connection))}
-          </span>
-          <span className="connection-buttons">
-            {view.gamesLink && !syncing && (
-              <a href="#/games" className="connection-games" data-testid={`${id}-games`}>
-                See your games →
-              </a>
+        <>
+          <div className="pf-tile-figures">
+            {figures !== null && (
+              <div className="pf-tile-count" data-testid={`${id}-count`}>
+                <strong>
+                  <CountUp to={figures.games} ms={500} />
+                </strong>
+                <span>{figures.games === 1 ? 'game' : 'games'}</span>
+              </div>
             )}
-            <button type="button" className="btn-secondary" data-testid={`disconnect-${platform}`} disabled={busy} onClick={onDisconnect}>
-              Disconnect
-            </button>
-          </span>
-        </div>
+            <span className="pf-tile-synced">
+              {syncing ? <Spinner /> : <span className="pf-live-dot" data-error={failed || undefined} />}
+              <span className="pf-status-text" data-testid={`${id}-status`} data-error={failed}>
+                {syncing ? 'Syncing your games…' : (visitFailed ?? syncedText(view.connection))}
+              </span>
+            </span>
+          </div>
+          {figures !== null && analysing && figures.analysable > 0 && <AnalysisBar analysed={figures.analysed} total={figures.analysable} />}
+          {view.gamesLink && !syncing && (
+            <a href="#/games" className="pf-tile-link" data-testid={`${id}-games`}>
+              Your games {Icon.arrow}
+            </a>
+          )}
+        </>
       )}
       {status.notice && (
-        <div className="connection-notice-row">
+        <div className="pf-tile-notice">
           <NoticeLine testId={`${id}-notice`} notice={status.notice} />
           {status.notice.retry && (
-            <button type="button" className="btn-secondary" data-testid={`${id}-sync-retry`} disabled={busy} onClick={onRetrySync}>
+            <button type="button" className="btn-secondary pf-small" data-testid={`${id}-sync-retry`} disabled={busy} onClick={onSync}>
               Retry
             </button>
           )}
@@ -412,8 +596,75 @@ function ConnectionRow({ platform, view, status, visitSync, connect, onReload, o
   )
 }
 
-/** Delete my account, at the bottom: the dialog wants the word "delete" typed before it deletes. */
-function DangerZone({ onDeleted }: { onDeleted: (n: Notice) => void }) {
+function AnalysisBar({ analysed, total }: { analysed: number; total: number }) {
+  const done = analysed >= total
+  return (
+    <div className="pf-analysis" data-done={done || undefined}>
+      <div className="pf-analysis-label">{done ? `All ${total.toLocaleString('en-US')} analysed` : `${analysed.toLocaleString('en-US')} of ${total.toLocaleString('en-US')} analysed`}</div>
+      <div className="pf-bar" role="progressbar" aria-label="Games analysed" aria-valuemin={0} aria-valuemax={total} aria-valuenow={analysed}>
+        <div className="pf-bar-fill" style={{ width: `${(Math.min(analysed, total) / total) * 100}%` }} />
+      </div>
+    </div>
+  )
+}
+
+/** A connected site's ··· menu: Sync now and Disconnect. Closes on a pick, a click outside or Escape. */
+function SiteMenu({ platform, disabled, onSync, onDisconnect }: { platform: Platform; disabled: boolean; onSync: () => void; onDisconnect: () => void }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const outside = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      toggle.current?.focus()
+    }
+    document.addEventListener('mousedown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  const isOpen = open && !disabled
+  const pick = (action: () => void) => () => {
+    setOpen(false)
+    action()
+  }
+  return (
+    <div className="pf-menu" ref={ref}>
+      <button
+        ref={toggle}
+        type="button"
+        className="pf-icon-btn"
+        data-testid={`connection-${platform}-menu`}
+        aria-label={`${PLATFORM_LABEL[platform]} options`}
+        aria-expanded={isOpen}
+        disabled={disabled}
+        onClick={() => setOpen(!open)}
+      >
+        {Icon.dots}
+      </button>
+      {isOpen && (
+        <div className="pf-menu-list">
+          <button type="button" data-testid={`sync-${platform}`} onClick={pick(onSync)}>
+            {Icon.sync} Sync now
+          </button>
+          <button type="button" className="pf-menu-danger" data-testid={`disconnect-${platform}`} onClick={pick(onDisconnect)}>
+            Disconnect
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Sign out, and Delete account as a quiet link: its dialog wants the word "delete" typed before it deletes. */
+function AccountFoot({ onDeleted }: { onDeleted: (n: Notice) => void }) {
   const [typed, setTyped] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
@@ -432,26 +683,24 @@ function DangerZone({ onDeleted }: { onDeleted: (n: Notice) => void }) {
   }
 
   return (
-    <section className="profile-card profile-danger" data-testid="profile-danger" aria-labelledby="profile-danger-title">
-      <h2 id="profile-danger-title">Delete account</h2>
-      <p>Removes your account, your progress and your connected games from the server. This browser keeps its own copy.</p>
-      <button type="button" className="btn-danger-quiet" data-testid="delete-account" disabled={busy} onClick={() => dialogRef.current?.showModal()}>
-        {busy ? 'Deleting…' : 'Delete my account'}
+    <footer className="pf-foot" data-testid="profile-foot">
+      <button type="button" className="btn-secondary" data-testid="signout" onClick={() => void signOut()}>
+        Sign out
+      </button>
+      <button type="button" className="pf-quiet-danger" data-testid="delete-account" disabled={busy} onClick={() => dialogRef.current?.showModal()}>
+        {busy ? 'Deleting…' : 'Delete account'}
       </button>
       {notice && <NoticeLine testId="danger-notice" notice={notice} />}
       <dialog ref={dialogRef} className="progress-dialog" data-testid="delete-account-dialog" aria-labelledby="delete-account-title" onClose={() => setTyped('')}>
         <form onSubmit={deleteNow}>
           <h2 id="delete-account-title">Delete your account?</h2>
-          <p>
-            This removes your account, your progress and your connected games from the server. This browser keeps its own copy until you reset it. It can’t be
-            undone.
-          </p>
-          <label className="profile-confirm-label" htmlFor="delete-account-type">
+          <p>Your progress and connected games leave the server. This browser keeps its copy. It can’t be undone.</p>
+          <label className="pf-confirm-label" htmlFor="delete-account-type">
             Type <strong>{DELETE_WORD}</strong> to confirm
           </label>
           <input
             id="delete-account-type"
-            className="profile-confirm-input"
+            className="pf-confirm-input"
             data-testid="delete-account-type"
             type="text"
             autoComplete="off"
@@ -470,14 +719,6 @@ function DangerZone({ onDeleted }: { onDeleted: (n: Notice) => void }) {
           </div>
         </form>
       </dialog>
-    </section>
-  )
-}
-
-function NoticeLine({ testId, notice }: { testId: string; notice: Notice }) {
-  return (
-    <p className="profile-notice" role={notice.kind === 'error' ? 'alert' : 'status'} data-testid={testId} data-kind={notice.kind}>
-      {notice.text}
-    </p>
+    </footer>
   )
 }

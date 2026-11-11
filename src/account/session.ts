@@ -11,14 +11,30 @@ export type Session =
   | { status: 'off' }
   | { status: 'loading' }
   | { status: 'out' }
-  | { status: 'in'; user: { id: string; email: string | null } }
+  | { status: 'in'; user: SessionUser }
+
+/** The signed-in user: `name` is the provider's (Google gives one), `createdAt` when the account was made (ISO). */
+export interface SessionUser {
+  id: string
+  email: string | null
+  name: string | null
+  createdAt: string | null
+}
+
+const metaName = (meta: Record<string, unknown> | undefined): string | null => {
+  const name = meta?.full_name ?? meta?.name
+  return typeof name === 'string' && name.trim() !== '' ? name.trim() : null
+}
 
 let current: Session = supabase ? { status: 'loading' } : { status: 'off' }
 const listeners = new Set<() => void>()
 let started = false
 
 const fromSupabase = (s: SupabaseSession | null): Session =>
-  s === null ? { status: 'out' } : { status: 'in', user: { id: s.user.id, email: s.user.email ?? null } }
+  s === null ? { status: 'out' } : {
+        status: 'in',
+        user: { id: s.user.id, email: s.user.email ?? null, name: metaName(s.user.user_metadata), createdAt: s.user.created_at ?? null },
+      }
 
 function set(next: Session): void {
   if (next.status === current.status && (next.status !== 'in' || (current.status === 'in' && current.user.id === next.user.id))) return
