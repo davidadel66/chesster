@@ -162,12 +162,14 @@ export type BandId = 'u1400' | '1400-1800' | '1800plus'
 export interface BandConfig {
   id: BandId
   label: string
-  ratings: number[]
+  ratings: number[] // the Lichess explorer rating groups the tree is built from
+  min: number // the lowest Lichess rating in the level; its range runs to the next level's min (`bandForRating`)
 }
+/** The levels, lowest first (`bandForRating` relies on the order). */
 export const BANDS: BandConfig[] = [
-  { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200] },
-  { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600] },
-  { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500] },
+  { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200], min: 0 },
+  { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400 },
+  { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800 },
 ]
 export const DEFAULT_BAND: BandId = '1400-1800'
 export const SPEEDS = ['blitz', 'rapid', 'classical']

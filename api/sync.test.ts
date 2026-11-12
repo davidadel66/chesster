@@ -17,7 +17,7 @@ const lichessRow = (id: string, createdAt: number, moves: string) =>
   })
 const ITALIAN = 'e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5'
 const PGN = '[White "DavidB"]\n[Black "x"]\n\n1. e4 e5 2. Nf3 Nc6 3. Bc4 Nf6 4. Ng5 d5 1-0'
-const chesscomRow = (n: number, endTime: number) => ({
+const chesscomRow = (n: number, endTime: number, rating = 1480) => ({
   url: `https://www.chess.com/game/live/${n}`,
   pgn: PGN,
   end_time: endTime / 1000,
@@ -25,7 +25,7 @@ const chesscomRow = (n: number, endTime: number) => ({
   rules: 'chess',
   time_class: 'rapid',
   time_control: '600',
-  white: { username: 'DavidB', rating: 1480, result: 'win' },
+  white: { username: 'DavidB', rating, result: 'win' },
   black: { username: 'x', rating: 1510, result: 'resigned' },
 })
 /** A game stored before game analysis: its verdict, no moves, no time control, no ratings. */
@@ -96,7 +96,7 @@ describe('POST /api/sync', () => {
     const g1 = d.tables.games[0].summary as Record<string, unknown>
     expect(g1).toMatchObject({ result: 'win', speed: 'blitz', clock: '180+2', ratings: { white: 1550, black: 1500 } })
     expect((g1.moves as string[]).slice(0, 2)).toEqual(['e2e4', 'e7e5'])
-    expect(body.connections[0].cursor).toEqual({ since: NOW - 500, summaryVersion: 2 })
+    expect(body.connections[0].cursor).toEqual({ since: NOW - 500, summaryVersion: 3 })
 
     // A minute later: from the cursor again, and a game fetched again is not rewritten.
     d.tables.games[0].summary = { marker: 'kept' }
@@ -107,7 +107,7 @@ describe('POST /api/sync', () => {
     expect(new URL(urls[1]).searchParams.get('max')).toBe('100')
     expect(again.added).toBe(0)
     expect(d.tables.games[0].summary).toEqual({ marker: 'kept' })
-    expect(again.connections[0].cursor).toEqual({ since: NOW - 500, summaryVersion: 2 })
+    expect(again.connections[0].cursor).toEqual({ since: NOW - 500, summaryVersion: 3 })
   })
 
   it('re-reads the last year of Chess.com months once, rewriting games it already has', async () => {
@@ -135,7 +135,39 @@ describe('POST /api/sync', () => {
     expect(read.slice(1), 'the year’s months, newest first, not only the last one read').toEqual([months[3], months[2], months[1]])
     expect(body.added).toBe(1)
     expect(d.tables.games.find((g) => g.id === 'chesscom-7')?.summary).toMatchObject({ result: 'win', speed: 'rapid', clock: '600+0', ratings: { white: 1480, black: 1510 } })
-    expect(body.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 2 })
+    expect(body.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 3 })
+  })
+
+  it('re-matches a version-2 connection’s Chess.com games once, at the level of their converted rating', async () => {
+    // Stored by summary version 2: a Chess.com rapid 1100 game read as Lichess 1100, so Under 1400.
+    const v2 = oldGame('chesscom-7', 'chesscom', Date.UTC(2026, 9, 5))
+    v2.summary = { ...v2.summary, bandId: 'u1400' }
+    const d: FakeDb = {
+      tables: {
+        connections: [{ user_id: 'u1', platform: 'chesscom', username: 'davidb', verified: false, cursor: { lastMonth: '2026/10', summaryVersion: 2 }, last_synced_at: null, last_error: null }],
+        games: [v2],
+      },
+      users: { 'tok-u1': USER },
+    }
+    const months = ['2026/01', '2026/10'].map((m) => `https://api.chess.com/pub/player/davidb/games/${m}`)
+    const read: string[] = []
+    const deps = fakeDeps(
+      d,
+      (input) => {
+        const url = String(input)
+        read.push(url)
+        if (url.endsWith('/archives')) return Promise.resolve(new Response(JSON.stringify({ archives: months })))
+        const games = url.endsWith('2026/10') ? [chesscomRow(7, Date.UTC(2026, 9, 5), 1100)] : []
+        return Promise.resolve(new Response(JSON.stringify({ games })))
+      },
+      () => NOW,
+    )
+    const body = (await (await sync(req(), deps)).json()) as { added: number; connections: { cursor: Record<string, unknown> }[] }
+    expect(read.slice(1), 'the year’s months again, not only from the last one read').toEqual([months[1], months[0]])
+    expect(body.added).toBe(0)
+    // ≈ Lichess 1504: 1400–1800; the site's own number stays in the ratings.
+    expect(d.tables.games[0].summary).toMatchObject({ bandId: '1400-1800', speed: 'rapid', ratings: { white: 1100, black: 1510 } })
+    expect(body.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 3 })
   })
 
   it('a site that fails during the re-import keeps the cursor as it was, so the next sync re-reads again', async () => {
@@ -164,12 +196,12 @@ describe('POST /api/sync', () => {
     const retried = (await (await sync(req(), deps)).json()) as { connections: { cursor: Record<string, unknown> }[] }
     expect(Number(new URL(urls[1]).searchParams.get('since'))).toBe(NOW - 365 * 86_400_000 + 1)
     expect(d.tables.games[0].summary).toMatchObject({ speed: 'blitz', clock: '180+2' })
-    expect(retried.connections[0].cursor).toEqual({ since: NOW - 1000, summaryVersion: 2 })
+    expect(retried.connections[0].cursor).toEqual({ since: NOW - 1000, summaryVersion: 3 })
   })
 
   it('is throttled to once a minute per user, and a failing site lands on its connection without stopping the other', async () => {
     const d = dbWith([
-      { user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor: { since: NOW - 10_000, summaryVersion: 2 }, last_synced_at: new Date(NOW - 30_000).toISOString(), last_error: null },
+      { user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor: { since: NOW - 10_000, summaryVersion: 3 }, last_synced_at: new Date(NOW - 30_000).toISOString(), last_error: null },
       { user_id: 'u1', platform: 'chesscom', username: 'davidb', verified: false, cursor: {}, last_synced_at: null, last_error: null },
     ])
     const deps = fakeDeps(d, (input) => (String(input).includes('chess.com') ? Promise.resolve(new Response('', { status: 500 })) : Promise.resolve(new Response(''))), () => NOW)
@@ -187,7 +219,7 @@ describe('POST /api/sync', () => {
     const stored = ['g1', 'g2', 'g3'].map((id) => ({ user_id: 'u1', id, platform: 'lichess', played_at: new Date(NOW - 2000).toISOString(), summary: {} }))
     const d: FakeDb = {
       tables: {
-        connections: [{ user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor: { since: NOW - 5000, summaryVersion: 2 }, last_synced_at: null, last_error: null }],
+        connections: [{ user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor: { since: NOW - 5000, summaryVersion: 3 }, last_synced_at: null, last_error: null }],
         games: stored,
       },
       users: { 'tok-u1': USER },

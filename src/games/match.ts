@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
-import { DEFAULT_BAND } from '../openings'
+import { toLichessScale } from '../level/convert'
+import { bandForRating } from '../level/level'
 import type { BandId, OpeningConfig, Side } from '../openings'
 import type { GameOutcome, GameRatings, GameSpeed, GameSummary, LeftFirst, NeededMove } from '../progress/progress'
 import { moveKey, positionKey } from '../tree/annotations'
@@ -23,12 +24,16 @@ export interface PlayedGame {
   ratings?: GameRatings
 }
 
-/** The level whose games shape the tree for a rating: under 1400, 1400–1800, 1800+; the default level without one. */
-export function bandForRating(rating: number | null): BandId {
-  if (rating === null) return DEFAULT_BAND
-  if (rating < 1400) return 'u1400'
-  if (rating < 1800) return '1400-1800'
-  return '1800plus'
+/**
+ * The level a game is matched at: your rating in it, on Lichess's scale (a Chess.com rating converted by the
+ * game's speed), or the default level without one. A bot game's rating is its level's bot rating, already on
+ * Lichess's scale. Each game is matched at its own rating's level, not your current one (auto-level decisions).
+ */
+function gameBand(game: PlayedGame, source: GameSummary['source']): BandId {
+  if (game.rating === null) return bandForRating(null)
+  if (source === 'bot') return bandForRating(game.rating)
+  // An imported game without a known speed (none today: Chess.com always has one) converts as rapid.
+  return bandForRating(toLichessScale(source, game.speed ?? 'rapid', game.rating))
 }
 
 /** The position keys after 0, 1, …, n plies of `moves`, and the FEN at each. */
@@ -100,7 +105,7 @@ const sanOf = (fen: string, uci: string): string => playUci(new Chess(fen), uci)
  * stayed in book, and who left first, where, and with what.
  */
 export function matchGame(game: PlayedGame, tree: OpeningTree, source: GameSummary['source']): GameSummary {
-  const bandId = bandForRating(game.rating)
+  const bandId = gameBand(game, source)
   const band = tree.bands.find((b) => b.bandId === bandId) ?? tree.bands[0]
   const { taught, ends } = indexBand(tree, band)
   const { keys, fens } = positionsAlong(game.moves)

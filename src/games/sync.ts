@@ -5,14 +5,17 @@ import type { GameSummary } from '../progress/progress'
  * cursor, and how the cursor moves on. The first sync of a connection reaches back a year or 500 games; later
  * ones only what is new. Shared by the functions and their tests; the browser only asks the server to sync.
  *
- * The one re-import (game analysis, ticket 02): a cursor older than SUMMARY_VERSION (none: every connection
- * from before game analysis) reads the first-sync window again and overwrites the stored summaries, so old
- * games get their moves, time control and ratings; the window is these two constants, for both.
+ * The re-import (game analysis, ticket 02): a cursor older than SUMMARY_VERSION (none: every connection from
+ * before game analysis) reads the first-sync window again and overwrites the stored summaries, so old games get
+ * what the newer summaries carry; the window is these two constants, for both.
  */
 export const FIRST_SYNC_DAYS = 365
 export const FIRST_SYNC_GAMES = 500
-/** The summaries' shape the cursor's games were stored with: 2 = with speed, clock and ratings. */
-export const SUMMARY_VERSION = 2
+/**
+ * The summaries' shape the cursor's games were stored with: 2 = with speed, clock and ratings; 3 = matched at the
+ * level of the game's rating converted to Lichess's scale (auto-level 01), so Chess.com games are re-matched.
+ */
+export const SUMMARY_VERSION = 3
 export const LATER_SYNC_GAMES = 100
 export const VISIT_SYNC_AFTER_MS = 15 * 60_000 // a visit syncs a site older than this (ADR 0004)
 export const USER_SYNC_THROTTLE_MS = 60_000

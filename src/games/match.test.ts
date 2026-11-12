@@ -2,11 +2,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
-import { ITALIAN, OPENINGS, RUY_LOPEZ } from '../openings'
+import { DEFAULT_BAND, ITALIAN, OPENINGS, RUY_LOPEZ } from '../openings'
 import { positionKey } from '../tree/annotations'
 import { lineMoves } from '../tree/format'
 import type { OpeningTree } from '../tree/types'
-import { bandForRating, matchGame, openingOf } from './match'
+import { matchGame, openingOf } from './match'
 import type { PlayedGame } from './match'
 
 const readTree = (id: string): OpeningTree =>
@@ -34,16 +34,6 @@ function deepLeaf(tree: OpeningTree, bandId: string): string {
   const leaves = Object.values(band.nodes).filter((n) => n.children.length === 0 && n.learnerMove && n.depth >= 2)
   return leaves.sort((a, b) => b.depth - a.depth)[0].id
 }
-
-describe('bandForRating', () => {
-  it('maps a rating to the level whose games shape the tree', () => {
-    expect(bandForRating(1399)).toBe('u1400')
-    expect(bandForRating(1400)).toBe('1400-1800')
-    expect(bandForRating(1799)).toBe('1400-1800')
-    expect(bandForRating(1800)).toBe('1800plus')
-    expect(bandForRating(null)).toBe('1400-1800')
-  })
-})
 
 describe('openingOf', () => {
   it('finds the opening whose trunk the game reaches, the longest trunk winning', () => {
@@ -150,6 +140,25 @@ describe('matchGame', () => {
 
   it('uses the level of your rating in the game, falling back to the default', () => {
     expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', 1200), italian, 'lichess').bandId).toBe('u1400')
-    expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', null), italian, 'bot').bandId).toBe('1400-1800')
+    expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', null), italian, 'bot').bandId).toBe(DEFAULT_BAND)
+  })
+
+  it('converts a Chess.com rating to Lichess’s scale first, by the game’s speed', () => {
+    const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6']
+    // Chess.com rapid 1100 ≈ Lichess 1504; the same number on Lichess is Under 1400.
+    expect(matchGame({ ...game(moves, 'white', 1100), speed: 'rapid' }, italian, 'chesscom').bandId).toBe('1400-1800')
+    expect(matchGame({ ...game(moves, 'white', 1100), speed: 'rapid' }, italian, 'lichess').bandId).toBe('u1400')
+    // Chess.com blitz 800 ≈ 1293, rapid 1500 ≈ 1800.
+    expect(matchGame({ ...game(moves, 'white', 800), speed: 'blitz' }, italian, 'chesscom').bandId).toBe('u1400')
+    expect(matchGame({ ...game(moves, 'white', 1500), speed: 'rapid' }, italian, 'chesscom').bandId).toBe('1800plus')
+    // The site's own numbers are kept in the summary.
+    expect(matchGame({ ...game(moves, 'white', 1100), speed: 'rapid', ratings: { white: 1100, black: 1150 } }, italian, 'chesscom').ratings).toEqual({ white: 1100, black: 1150 })
+  })
+
+  it('matches a bot game at the bot’s own level, unconverted', () => {
+    const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6']
+    expect(matchGame(game(moves, 'white', 1200), italian, 'bot').bandId).toBe('u1400')
+    expect(matchGame(game(moves, 'white', 1600), italian, 'bot').bandId).toBe('1400-1800')
+    expect(matchGame(game(moves, 'white', 2000), italian, 'bot').bandId).toBe('1800plus')
   })
 })
