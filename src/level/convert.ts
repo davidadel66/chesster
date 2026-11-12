@@ -1,3 +1,5 @@
+import type { GameSpeed } from '../progress/progress'
+
 /**
  * A rating on Lichess's scale (auto-level spec, "The conversion"; ADR 0006). The levels are Lichess explorer
  * rating groups, so a Chess.com rating is converted before it picks a level.
@@ -17,7 +19,8 @@
 export const CONVERSION_VERSION = 'chessgoals-2026-07'
 
 export type RatingSite = 'lichess' | 'chesscom'
-export type RatingSpeed = 'bullet' | 'blitz' | 'rapid' | 'classical' | 'daily'
+/** The speeds the app imports (`GameSpeed`), plus the two the sites have that it doesn't. */
+export type RatingSpeed = GameSpeed | 'bullet' | 'daily'
 
 const rapid = (r: number) => 0.74 * r + 690
 const FITS: Record<Exclude<RatingSpeed, 'bullet'>, (r: number) => number> = {

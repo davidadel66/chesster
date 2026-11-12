@@ -18,6 +18,8 @@ describe('bandForRating', () => {
 
   it('reads the ranges from BANDS: each level starts at its min, the lowest at 0', () => {
     expect(BANDS.map((b) => b.min)).toEqual([0, 1400, 1800])
+    expect(BANDS[0].min).toBe(0)
+    for (let i = 1; i < BANDS.length; i++) expect(BANDS[i].min, 'lowest first').toBeGreaterThan(BANDS[i - 1].min)
     for (const b of BANDS) expect(bandForRating(b.min)).toBe(b.id)
   })
 })

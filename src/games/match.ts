@@ -32,7 +32,8 @@ export interface PlayedGame {
 function gameBand(game: PlayedGame, source: GameSummary['source']): BandId {
   if (game.rating === null) return bandForRating(null)
   if (source === 'bot') return bandForRating(game.rating)
-  // An imported game without a known speed (none today: Chess.com always has one) converts as rapid.
+  // A game without a known speed converts as rapid: a Lichess one passes through anyway, and a Chess.com one
+  // always has a speed today (its importer keeps blitz, rapid and classical only).
   return bandForRating(toLichessScale(source, game.speed ?? 'rapid', game.rating))
 }
 
