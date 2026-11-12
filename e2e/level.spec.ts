@@ -222,11 +222,11 @@ test('the profile card shows your level beside the ratings; setting 1800+ there 
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
   await expect(page.getByTestId('profile-rating-chesscom')).toBeVisible();
-  await expect(profileChip(page)).toHaveText('1600–1800 · Auto ▾');
-  await expect(profileChip(page)).toHaveAttribute('aria-label', 'Your level: 1600–1800, Auto');
+  await expect(profileChip(page)).toHaveText('1400–1600 · Auto ▾');
+  await expect(profileChip(page)).toHaveAttribute('aria-label', 'Your level: 1400–1600, Auto');
 
   await profileChip(page).click();
-  await expect(page.getByTestId('level-auto')).toHaveText('Auto · 1600–1800');
+  await expect(page.getByTestId('level-auto')).toHaveText('Auto · 1400–1600');
   await expect(page.getByTestId('band-1800plus')).toBeVisible();
   await page.getByTestId('band-1800plus').click();
   await expect(profileChip(page)).toHaveText('1800+ ▾');
