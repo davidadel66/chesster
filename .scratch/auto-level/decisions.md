@@ -1,0 +1,40 @@
+# Auto-level decisions
+
+Spec: [spec.md](spec.md). ADRs: `docs/adr/0006-your-level-from-your-rating.md`, `docs/adr/0007-six-levels.md`.
+
+## Approved by David (2026-11-11, the brief)
+
+- **2026-11-11 — The app picks your level from your rating; you no longer pick it.** David, to simplify. A small control sets it yourself and Auto resets it. ADR 0006.
+- **2026-11-11 — The rating comes from your stored games, blitz, rapid and classical only, the speed you play most over 90 days, the newest game's rating there, Lichess preferred over Chess.com.** David. No new API; bullet ignored.
+- **2026-11-11 — Chess.com ratings are converted to Lichess's scale first, by ChessGoals' comparison (July 2026): rapid ≈ 0.74·cc + 690, blitz ≈ 0.66·cc + 765, daily and classical as rapid; one pure, versioned module.** David. Also fixes `bandForRating`'s unconverted Chess.com ratings in game matching.
+- **2026-11-11 — The level changes only on steady evidence (hysteresis).** David; the rule below is the agent's.
+- **2026-11-11 — No rating → the default level: Under 1400 in phase 1, 1000–1200 in phase 2.** David. Amends `DEFAULT_BAND` (1400–1800 until now).
+- **2026-11-11 — The level you set sticks, is stored per player, and resets to Auto; the main screens show the level as a quiet label instead of a picker. Minimal text.** David, firm on minimal text.
+- **2026-11-11 — Everywhere a level is chosen or defaulted uses your level, unless a URL carries one.** David.
+- **2026-11-11 — Phase 2: six Lichess explorer groups (Under 1000, 1000–1200, 1200–1400, 1400–1600, 1600–1800, 1800+), default 1000–1200, data rebuilt with the existing scripts, progress carried over, old URLs mapped.** David. ADR 0007.
+
+## Decided while writing the spec (two-way doors; agent, 2026-11-11)
+
+- **Hysteresis: three clear games in a row, each more than 40 Lichess points outside the current level's range on the same side, move the level to the closest band among those three; a game not clear resets the run.** Rejected: a plain margin on the newest rating (one lucky game crosses it); a rolling average (lags a real climb and still flips at a boundary); stored state (devices would disagree). The rule is replayed over the games, so it is stateless.
+- **No game in the last 90 days → the speed choice uses all stored games.** Rejected: falling back to the default (a player back from a break would drop to Under 1400). The stored games reach back a year or 500 games.
+- **Lichess is preferred when you have eligible Lichess games, not merely a connection.** Rejected: connection status (it isn't in the games, and a connection with no blitz/rapid/classical games says nothing).
+- **A pure `levelFor(games, set, now)` in `src/level/level`, the conversion in `src/level/convert`; `bandForRating` moves there and reads `BANDS`.** Rejected: computing in `Root` or a hook (untestable without the browser).
+- **The level lives in the progress record as one defaulted field `level: { set, setAt, auto }`; `auto` is a cache so a reload opens at your level before the games load.** Rejected: a Supabase column or table (another schema and sync path); localStorage only (doesn't follow you across devices); no cache (the study app takes its level at mount, so it would open at the default and stay there). Persisted-format change, recorded in ADR 0006.
+- **Merging: the set level with the later `setAt` wins; `auto` stays local.** Rejected: account always wins (as for the goal), which would undo a choice made offline on this device.
+- **`Root` loads the account's games for the level with the existing `loadAccountGames`, once per sign-in and after a visit sync that changed something.** Rejected: a narrow JSON-path select (the fake Supabase doesn't support it; saves bytes only); sharing the analysis queue's load (couples two features; a later refactor if the double read matters).
+- **A change of your level never resets an open page; it applies on the next navigation.** Picking from the label does switch the page (explicit).
+- **One label component everywhere (`LevelMenu`, from today's `BandMenu`): "{level} · Auto" or "{level}", and a menu with "Auto · {picked level}" and the levels.** On the study header, the gallery header and the profile card; not on the progress page (its levels are per opening) or the landing. `BandSwitcher` is deleted. Rejected: a settings page (one more screen for one choice); a segmented control (it reads as a picker again).
+- **Each game is matched at its own (converted) rating's level, not your current level.** Rejected: matching every game at your current level — the server would need your set level, every level change would re-match the whole history, and a game played at 1100 a year ago would be judged against your 1600 tree. Where the analysis picks a level for a link (Practise this line), it already uses the game's.
+- **Stored games are re-matched by bumping `SUMMARY_VERSION` (3 in phase 1, 4 in phase 2).** The existing re-import mechanism (game-analysis ticket 02); the analysis queue already recomputes rows whose book plies changed. Rejected: re-matching in the browser (two code paths for one job).
+- **The reader drops unknown level entries instead of rejecting the record, from phase 1.** So a phase-2 record can never wipe itself through an older reader once phase 1 has shipped (ADR 0007).
+- **Bot strength and rating come from a `botRating` on each level, not from id checks.** So phase 2 only swaps the list.
+- **Phase 2 ids: `u1000`, `1000-1200`, `1200-1400`, `1400-1600`, `1600-1800`, and `1800plus` unchanged.** Keeping `1800plus` means 1800+ progress needs no mapping at all.
+- **Old ids map to your level when it lies in the old range, else 1000–1200 (`u1400`) or 1400–1600 (`1400-1800`); the old index is rebuilt from the tree at that one level only.** Rejected: rebuilding at every new level inside the old one (three "started" levels per opening for one practised); mapping by a fixed level regardless of your rating. Mastery at the new level counts the carried-over Known moves at once, because move keys carry no level.
+- **The three lowest phase-2 levels play the bot at skill level 0 ("about 1300"), as Under 1400 does today.** The lite engine's UCI_Elo floor is about 1320; a weaker bot is out of scope.
+- **New notes are written by an agent from `notes-todo`, the coverage test stays strict, and notes for moves no longer in any tree are pruned.** "No note yet." remains the UI's fallback. Rejected: relaxing the coverage test for the new levels.
+- **Accuracy nudging a borderline level (the brief's optional item 10) is left out.** Not simple: accuracy isn't calibrated to rating, the analysis rows load separately, and it would fight the hysteresis. Out of Scope in the spec.
+
+## Owner's calls (open)
+
+1. **Players without a rating who practised at the old default.** The default moves from 1400–1800 to Under 1400 (phase 1), then 1000–1200 (phase 2). A signed-out player who practised at 1400–1800 will open at Under 1400, "Not started" there; nothing is lost, but it looks like it. Recommendation: before the default, use the level you have practised most (most Known moves in the index), so the order is set → rating → most practised → default. The tickets build the brief's rule; ticket 02 adds this one-line step if David agrees.
+2. **Game matching per game, not at your current level** (above). The brief lists "analysis/game matching" among the places that use your level; the agent read that as "matching uses the right level for the game's rating" and decided per game. David may overrule; it would mean the server reading the set level and re-matching on every level change.

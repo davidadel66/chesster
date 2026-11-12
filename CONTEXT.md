@@ -46,6 +46,18 @@ _Avoid_: refutation
 A rating range of Lichess players (under 1400, 1400–1800, 1800+) whose games shape the tree's moves and percentages.
 _Avoid_: band (code name only), rating band
 
+**Your level**:
+The level the app teaches you at: the one your rating falls in, unless you set one yourself. Without a rating, the default level.
+_Avoid_: chosen level, selected band
+
+**Your rating**:
+Your rating in the speed you play most (blitz, rapid or classical), on Lichess's scale: your Lichess rating when you have one, else your Chess.com rating converted to it.
+_Avoid_: Elo, strength
+
+**Auto**:
+Your level as picked from your rating, as opposed to a level you set yourself, which holds until you go back to Auto.
+_Avoid_: default (that is the level used when there is no rating)
+
 ## Progress
 
 **Progress**:

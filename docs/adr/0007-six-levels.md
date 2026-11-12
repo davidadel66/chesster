@@ -1,0 +1,11 @@
+# Six levels, and old level ids read as new ones
+
+Status: accepted for phase 2 of auto-level (`.scratch/auto-level/spec.md`); not built yet.
+
+The three levels (Under 1400, 1400–1800, 1800+) become six Lichess explorer rating groups: Under 1000 (group 0), 1000–1200, 1200–1400, 1400–1600, 1600–1800 and 1800+ (1800, 2000, 2200, 2500). The default level becomes 1000–1200. Lichess's explorer has no group below 0, so nothing finer exists at the bottom. Every opening's tree, evals, notes and gallery stats are rebuilt for six levels with the existing scripts. Decided by David on 2026-11-11.
+
+Ids: `u1000`, `1000-1200`, `1200-1400`, `1400-1600`, `1600-1800`, and `1800plus` kept as it is (the same groups). The two retired ids are never written again but are read for good: `u1400` reads as Under 1400's part of the new list and `1400-1800` as its own. Wherever an old id can arrive — a stored record's index, punish index and celebrations, a game summary's level, a level you set, a `band=` link — it maps to one new level: your level when it lies inside the old range, else 1000–1200 for `u1400` and 1400–1600 for `1400-1800`. The record stays version 1. Your moves need no migration: a move is keyed by its position and its move, never by level, so a move Known at an old level is Known wherever the same move is taught at a new one. The per-level index is rebuilt once from the trees for the mapped level, so mastery and readiness count the carried-over moves straight away.
+
+The trap this records: until phase 2 the record's reader rejected any unknown level id, and a rejected record starts fresh and is then saved over the account's copy. Phase 1 makes the reader drop unknown level entries instead of the whole record, and phase 2 adds the old-id map, so no deploy order can wipe a record.
+
+Rejected: a version 2 record (the project keeps version 1 forever and defaults new fields); keeping `u1400` as a seventh, coarser level beside the new ones (two trees for the same players, and the old one stops being rebuilt); mapping an old level's index onto every new level inside it (three "started" levels per opening on the progress page for one level practised); rematching stored games in the browser (the server's re-import already does it, by the summary version).

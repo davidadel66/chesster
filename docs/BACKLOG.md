@@ -11,6 +11,7 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 (none)
 
 ## Next
+- Auto-level (`.scratch/auto-level/spec.md`, tickets 01–06, ADRs 0006–0007): your level picked from your rating (Chess.com converted), a label to set it; then six levels with progress carried over. Two owner's calls open in its decisions.md.
 - Before a public launch: move the Supabase project (E4Pawn) to a paid plan. The free plan pauses a project after about a week without activity, and with the daily backstop gone (ADR 0004, 2026-11-11) only visits keep it awake; David chose on 2026-11-11 to accept pauses until launch and restore by hand.
 - Profiles: the human steps (`bash scripts/setup-account.sh`: Supabase project, Google OAuth client, keys; then `vercel link`, env, `vercel --prod`, `npm run smoke-account`), then a hand check of sign-in, a Lichess connection and a sync against the real project
 - The simple engine verdict (ticket 09 candidate, parked by David on 2026-10-09 pending the profiles work): store the engine's best move per taught position, "Engine prefers" in Explore at ≥ 0.3, Practice accepts it, builder veto 0.5 / candidates 1%
