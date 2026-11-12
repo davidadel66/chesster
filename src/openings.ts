@@ -173,6 +173,8 @@ export const BANDS: BandConfig[] = [
   { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800, botRating: 2000 },
 ]
 export const DEFAULT_BAND: BandId = 'u1400' // no rating: the level most newcomers are at (auto-level spec)
+/** A level's config by id; the default level's for an id no longer in `BANDS`. */
+export const bandConfig = (id: BandId): BandConfig => BANDS.find((b) => b.id === id) ?? BANDS.find((b) => b.id === DEFAULT_BAND)!
 /** The level the landing shows its tree and numbers at (a visitor has no level yet); its §01 layout is tuned to this tree. */
 export const LANDING_BAND: BandId = '1400-1800'
 export const SPEEDS = ['blitz', 'rapid', 'classical']

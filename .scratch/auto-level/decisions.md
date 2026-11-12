@@ -47,6 +47,8 @@ Spec: [spec.md](spec.md). ADRs: `docs/adr/0006-your-level-from-your-rating.md`, 
 - **The progress page lists only the levels started at an opening, your level first, then the rest lowest first.** The spec's "lists its started levels"; with six levels in phase 2 a row per level would be mostly "Not started". Rejected: every level with "Not started" rows (ticket progress-04's layout).
 - **`strengthFor` takes a rating (the level's `botRating`), not a level id.** Skill 0 ("about 1300") below the lite engine's UCI_Elo floor of 1320, else that Elo ("about {rating}"), so phase 2's 1000/1100/1300 play at Skill 0 and 1500/1700 at their Elo with no code change.
 - **On the dark profile card the chip sits under the rating chips, right-aligned, and its menu opens leftward inside the card.**
+- **Signed in with nothing cached, the gallery waits for the games (or the session) as the study app's first mount does**, so its stage isn't built at the default and rebuilt. Review finding.
+- **Review findings rejected:** the gallery chip saving your level (the spec: "the chip sets it"); the progress order and the profile chip updating when the games land (the data arriving, no stage to rebuild); "about 1300" for Skill 0 at `botRating` 1200 (today's label, kept; phase 2's lowest levels share Skill 0 by decision).
 
 ## Owner's calls (open)
 

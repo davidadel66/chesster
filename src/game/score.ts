@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import { BANDS } from '../openings'
+import { bandConfig } from '../openings'
 import type { BandId, Side } from '../openings'
 import type { GameOutcome } from '../progress/progress'
 import { povScore } from '../tree/annotations'
@@ -90,5 +90,5 @@ export function lichessUrl(fen: string, side: Side): string {
 
 /** A representative rating for a level, so a bot game's summary lands on that level (the matcher maps ratings to levels). */
 export function ratingFor(bandId: BandId): number {
-  return BANDS.find((b) => b.id === bandId)!.botRating
+  return bandConfig(bandId).botRating
 }

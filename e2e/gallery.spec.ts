@@ -665,7 +665,7 @@ test('B1 side toggle: White / Black after the gallery label, White by default; g
 
   await page.goto('/#/openings');
   await expect(stageEl(page)).toBeVisible();
-  // Same markup as the level switcher: a button group of aria-pressed buttons, in the header beside it.
+  // A button group of aria-pressed buttons in the header's centre, beside your level's chip.
   const toggle = page.locator('[data-testid="gallery-header"] .header-centre > .button-group[role="group"][aria-label="Side"]');
   await expect(toggle).toHaveCount(1);
   await expect(toggle.locator('button')).toHaveText(['White', 'Black']);

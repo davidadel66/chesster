@@ -288,3 +288,17 @@ test('a level set on the profile survives signing out and in again: the merge ke
   await openGallery(page);
   await expect(chip(page)).toHaveText('1800+ ▾');
 });
+
+test('signed in with nothing cached, the gallery waits for the games and opens at your level, not the default first', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { games: [siteGame('lichess', 'rapid', 1650, 2)] });
+  let release = () => {};
+  fake.gamesHold = new Promise<void>((r) => (release = r));
+  await presetSignedIn(page, fake);
+  await page.goto('/#/openings');
+  await expect(page.getByTestId('loading')).toBeVisible();
+  await expect(stage(page)).toHaveCount(0);
+  release();
+  fake.gamesHold = null;
+  await expect(stage(page)).toHaveAttribute('data-band', '1400-1800');
+  await expect(chip(page)).toHaveText('1400–1800 · Auto ▾');
+});

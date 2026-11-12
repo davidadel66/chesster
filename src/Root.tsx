@@ -213,7 +213,8 @@ export function Root() {
   const streakNow = streak(progress, at)
 
   let page: ReactNode
-  if (route.name === 'openings')
+  if (route.name === 'openings' && !levelKnown) page = loading // the stage would rebuild when the games land
+  else if (route.name === 'openings')
     page = (
       <ErrorBoundary>
         <Suspense fallback={loading}>

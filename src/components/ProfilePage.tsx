@@ -190,7 +190,7 @@ function PlayerCard({ user, games, analysis, progress, now, fresh, level, onSetL
               ))}
             </ul>
           )}
-          <LevelMenu shown={level.bandId} level={level} onPick={onSetLevel} />
+          <LevelMenu level={level} onPick={onSetLevel} />
         </div>
       </div>
       <dl className="pf-stats" data-testid="profile-stats">

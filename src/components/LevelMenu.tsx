@@ -1,18 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { BANDS } from '../openings'
+import { BANDS, bandConfig } from '../openings'
 import type { BandId } from '../openings'
 import type { PlayerLevel } from '../level/level'
 
 interface LevelMenuProps {
-  /** The level on screen. */
-  shown: BandId
+  /** The level on screen when it isn't yours (the study app, at a link's level); else your level. */
+  shown?: BandId
   /** Your level: the menu's checked item and its Auto pick. */
   level: PlayerLevel
   /** A level picked (null: Auto). */
   onPick: (bandId: BandId | null) => void
 }
 
-const labelOf = (id: BandId) => BANDS.find((b) => b.id === id)?.label ?? id
+const labelOf = (id: BandId) => bandConfig(id).label
 
 /**
  * Your level's chip ("Under 1400 · Auto ▾", auto-level spec "The label and its menu") and its menu: "Auto ·
@@ -20,7 +20,8 @@ const labelOf = (id: BandId) => BANDS.find((b) => b.id === id)?.label ?? id
  * you haven't set one. Items exist only while it's open; picking one, Escape or a click outside closes it.
  * No arrow-key navigation (design-v2 §8.14): items are buttons, so Tab reaches them.
  */
-export function LevelMenu({ shown, level, onPick }: LevelMenuProps) {
+export function LevelMenu({ shown: onScreen, level, onPick }: LevelMenuProps) {
+  const shown = onScreen ?? level.bandId
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
   const chipRef = useRef<HTMLButtonElement>(null)

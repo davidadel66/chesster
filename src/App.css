@@ -5494,7 +5494,12 @@ button:disabled {
   left: auto;
   transform: none;
   color: var(--text);
-  animation-name: menu-in-end;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pf-level .band-menu-list {
+    animation-name: menu-in-end;
+  }
 }
 
 @keyframes menu-in-end {

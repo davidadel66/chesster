@@ -148,7 +148,7 @@ function GalleryScreens({ side, progress, streak, level, onSetLevel }: GalleryPr
             </button>
           ))}
         </div>
-        <LevelMenu shown={band} level={level} onPick={onSetLevel} />
+        <LevelMenu level={level} onPick={onSetLevel} />
       </SiteHeader>
       {config && bandStats ? (
         <div className="gallery-body">
