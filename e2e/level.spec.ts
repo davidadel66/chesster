@@ -181,3 +181,110 @@ test('signed out with practice at 1400–1800 (the old default): it opens there,
   await expect(chip(page)).toHaveText('1400–1800 · Auto ▾');
   await expectTree(page, '1400-1800');
 });
+
+// Auto-level ticket 03: your level everywhere. The gallery and the profile card show it and set it; the
+// progress page lists your level first; a set level survives signing out and in again.
+
+const stage = (page: Page) => page.getByTestId('gallery-stage');
+
+async function openGallery(page: Page): Promise<void> {
+  await page.goto('about:blank');
+  await page.goto('/#/openings');
+  await expect(stage(page)).toBeVisible();
+}
+
+const profileChip = (page: Page) => page.getByTestId('profile-signed-in').getByTestId('band-menu');
+
+test('the gallery opens at your level (Lichess rapid 1650: 1400–1800 · Auto); its chip sets 1800+ for the gallery and the study app; Auto goes back', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { games: [siteGame('lichess', 'rapid', 1650, 2)] });
+  await presetSignedIn(page, fake);
+  await openGallery(page);
+  await expect(chip(page)).toHaveText('1400–1800 · Auto ▾');
+  await expect(stage(page)).toHaveAttribute('data-band', '1400-1800');
+
+  await pick(page, 'band-1800plus');
+  await expect(chip(page)).toHaveText('1800+ ▾');
+  await expect(stage(page)).toHaveAttribute('data-band', '1800plus');
+  await expect.poll(() => storedLevel(page)).toMatchObject({ set: '1800plus' });
+  await openItalian(page);
+  await expect(chip(page)).toHaveText('1800+ ▾');
+  await expectTree(page, '1800plus');
+
+  await openGallery(page);
+  await expect(chip(page)).toHaveText('1800+ ▾');
+  await pick(page, 'level-auto');
+  await expect(chip(page)).toHaveText('1400–1800 · Auto ▾');
+  await expect(stage(page)).toHaveAttribute('data-band', '1400-1800');
+});
+
+test('the profile card shows your level beside the ratings; setting 1800+ there changes the gallery and the study app', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { games: [siteGame('chesscom', 'rapid', 1100, 2)] });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('profile-rating-chesscom')).toBeVisible();
+  await expect(profileChip(page)).toHaveText('1400–1800 · Auto ▾');
+  await expect(profileChip(page)).toHaveAttribute('aria-label', 'Your level: 1400–1800, Auto');
+
+  await profileChip(page).click();
+  await expect(page.getByTestId('level-auto')).toHaveText('Auto · 1400–1800');
+  await expect(page.getByTestId('band-1800plus')).toBeVisible();
+  await page.getByTestId('band-1800plus').click();
+  await expect(profileChip(page)).toHaveText('1800+ ▾');
+
+  await openGallery(page);
+  await expect(chip(page)).toHaveText('1800+ ▾');
+  await expect(stage(page)).toHaveAttribute('data-band', '1800plus');
+  await openItalian(page);
+  await expect(chip(page)).toHaveText('1800+ ▾');
+  await expectTree(page, '1800plus');
+});
+
+test('the progress page lists your level first among an opening’s started levels, and Practise opens at your level', async ({ page }) => {
+  await installFakeSupabase(page);
+  const keys = { low: 'low|e2e4', high: 'high|e2e4' };
+  const learning = { state: 'learning', clean: 1, due: '2026-10-07', last: 1 };
+  await page.addInitScript(
+    ({ k, value }) => (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem(k, value),
+    {
+      k: PROGRESS_KEY,
+      value: JSON.stringify({
+        version: 1,
+        moves: { [keys.low]: learning, [keys.high]: learning },
+        index: { italian: { u1400: [keys.low], '1800plus': [keys.high] } },
+        level: { set: '1800plus', setAt: 1, auto: null },
+      }),
+    },
+  );
+  await page.goto('/#/progress');
+  const italian = page.locator('[data-testid="progress-opening"][data-opening="italian"]');
+  await expect(italian.getByTestId('progress-band'), 'only the started levels, yours first').toHaveText(['1800+', 'Under 1400']);
+  await expect(italian.getByTestId('progress-practice')).toHaveAttribute('href', '#/learn/italian?mode=practice');
+  await italian.getByTestId('progress-practice').click();
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect(chip(page)).toHaveText('1800+ ▾');
+});
+
+test('a level set on the profile survives signing out and in again: the merge keeps the later choice over the account’s older one', async ({ page }) => {
+  const remote = { version: 1, moves: {}, index: {}, level: { set: 'u1400', setAt: 1, auto: null } };
+  const fake = await installFakeSupabase(page, { remote, games: [siteGame('lichess', 'rapid', 1650, 2)] });
+  await page.goto('/#/profile');
+  await page.getByTestId('signin-google').click();
+  await expect(profileChip(page), 'the account’s set level came down').toHaveText('Under 1400 ▾');
+
+  await profileChip(page).click();
+  await page.getByTestId('band-1800plus').click();
+  await expect(profileChip(page)).toHaveText('1800+ ▾');
+  await page.getByTestId('signout').click();
+  await expect(page.getByTestId('profile-signed-out')).toBeVisible();
+  await expect.poll(() => storedLevel(page), { message: 'the browser keeps it' }).toMatchObject({ set: '1800plus' });
+
+  // Meanwhile another device set an older choice on the account; this browser's later one wins the merge.
+  fake.progress[DEFAULT_USER.id] = { record: remote, updated_at: '2026-10-05T10:00:00Z' };
+  await page.getByTestId('signin-google').click();
+  await expect(profileChip(page)).toHaveText('1800+ ▾');
+  await expect
+    .poll(() => (fake.progress[DEFAULT_USER.id]?.record as { level?: { set: string | null } } | undefined)?.level?.set, { message: 'saved to the account', timeout: 10_000 })
+    .toBe('1800plus');
+  await openGallery(page);
+  await expect(chip(page)).toHaveText('1800+ ▾');
+});

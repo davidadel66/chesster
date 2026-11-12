@@ -28,7 +28,10 @@ import type { SessionUser } from '../account/session'
 import { syncedText, visitFailure } from '../account/synced'
 import type { VisitSync } from '../account/visitSync'
 import { SPEED_LABEL } from '../analysis/aggregate'
+import type { PlayerLevel } from '../level/level'
+import type { BandId } from '../openings'
 import type { GameSummary, Progress } from '../progress/progress'
+import { LevelMenu } from './LevelMenu'
 import { CountUp, Piece, SiteMark, Spinner } from './ProfileBits'
 import { Icon } from './profileIcons'
 import { NoticeLine, SignIn } from './ProfileSignIn'
@@ -48,6 +51,9 @@ interface ProfilePageProps {
   progress: Progress
   /** When the record was read or last changed (Root's `at`): the card's streak and days are as of then. */
   now: number
+  /** Your level: the card's chip shows and sets it. */
+  level: PlayerLevel
+  onSetLevel: (bandId: BandId | null) => void
 }
 
 /**
@@ -58,7 +64,7 @@ interface ProfilePageProps {
  * by the account, so signing in as someone else starts the page over. `visitSync` (Root): the connected tiles
  * say Syncing while the sync on visit runs, and read again when it finishes.
  */
-export function ProfilePage({ visitSync, analysis, progress, now }: ProfilePageProps) {
+export function ProfilePage({ visitSync, analysis, progress, now, level, onSetLevel }: ProfilePageProps) {
   const session = useSession()
   // Survives the switch to signed out, so "your account is gone" shows on the Sign in block.
   const [farewell, setFarewell] = useState<Notice | null>(null)
@@ -83,7 +89,7 @@ export function ProfilePage({ visitSync, analysis, progress, now }: ProfilePageP
       )}
       {session.status === 'out' && <SignIn farewell={farewell} />}
       {session.status === 'in' && (
-        <AccountHub key={session.user.id} user={session.user} visitSync={visitSync} analysis={analysis} progress={progress} now={now} onDeleted={setFarewell} />
+        <AccountHub key={session.user.id} user={session.user} visitSync={visitSync} analysis={analysis} progress={progress} now={now} level={level} onSetLevel={onSetLevel} onDeleted={setFarewell} />
       )}
     </div>
   )
@@ -110,7 +116,7 @@ interface HubProps extends ProfilePageProps {
   onDeleted: (n: Notice) => void
 }
 
-function AccountHub({ user, visitSync, analysis, progress, now: changedAt, onDeleted }: HubProps) {
+function AccountHub({ user, visitSync, analysis, progress, now: changedAt, level, onSetLevel, onDeleted }: HubProps) {
   // Root's `at` moves only when the record changes: a visit after midnight still reads today from the clock.
   const [visitedAt] = useState(Date.now)
   const now = Math.max(changedAt, visitedAt)
@@ -126,7 +132,7 @@ function AccountHub({ user, visitSync, analysis, progress, now: changedAt, onDel
   const fresh = load.status === 'done' && load.connections.length === 0
   return (
     <main className="pf-hub" data-fresh={fresh || undefined}>
-      <PlayerCard user={user} games={games} analysis={analysis} progress={progress} now={now} fresh={fresh} />
+      <PlayerCard user={user} games={games} analysis={analysis} progress={progress} now={now} fresh={fresh} level={level} onSetLevel={onSetLevel} />
       <Connections userId={user.id} load={load} reload={reload} games={games} analysis={analysis} visitSync={visitSync} fresh={fresh} />
       <AccountFoot onDeleted={onDeleted} />
     </main>
@@ -142,10 +148,12 @@ interface CardProps {
   progress: Progress
   now: number
   fresh: boolean
+  level: PlayerLevel
+  onSetLevel: (bandId: BandId | null) => void
 }
 
-/** The dark player card: who you are, your rating per site, then the numbers with the last 28 days. */
-function PlayerCard({ user, games, analysis, progress, now, fresh }: CardProps) {
+/** The dark player card: who you are, your rating per site and your level's chip, then the numbers with the last 28 days. */
+function PlayerCard({ user, games, analysis, progress, now, fresh, level, onSetLevel }: CardProps) {
   const name = displayName(user)
   const since = memberSince(user.createdAt, now)
   const chips = useMemo(() => (games === null ? [] : ratingChips(Object.values(games))), [games])
@@ -174,13 +182,16 @@ function PlayerCard({ user, games, analysis, progress, now, fresh }: CardProps) 
             </span>
           )}
         </div>
-        {chips.length > 0 && (
-          <ul className="pf-ratings" aria-label="Ratings">
-            {chips.map((c) => (
-              <RatingChipView key={c.site} chip={c} />
-            ))}
-          </ul>
-        )}
+        <div className="pf-level">
+          {chips.length > 0 && (
+            <ul className="pf-ratings" aria-label="Ratings">
+              {chips.map((c) => (
+                <RatingChipView key={c.site} chip={c} />
+              ))}
+            </ul>
+          )}
+          <LevelMenu shown={level.bandId} level={level} onPick={onSetLevel} />
+        </div>
       </div>
       <dl className="pf-stats" data-testid="profile-stats">
         <div className="pf-stat pf-stat-streak" data-hot={stats.streak > 0 || undefined}>

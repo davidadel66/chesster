@@ -54,7 +54,7 @@ export function GamePanel({ band, startMoves, rng, engineUrl, onPlayed, onBusy, 
   const side = config.learner
   const opponent: Side = side === 'white' ? 'black' : 'white'
   const yours = side === 'white' ? 'w' : 'b'
-  const strength = useMemo(() => strengthFor(band.bandId), [band.bandId])
+  const strength = useMemo(() => strengthFor(ratingFor(band.bandId)), [band.bandId])
   const [moves, setMoves] = useState<string[]>(startMoves)
   const [status, setStatus] = useState<Status>(() => (engineSupported() ? 'playing' : 'unsupported'))
   const [resigned, setResigned] = useState(false)

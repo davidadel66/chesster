@@ -3,6 +3,7 @@ import { lichessUrl, lossOf, outcomeOf, ratingFor, replay, summarise, yourOobPli
 import type { MoveScore } from './score'
 import { parseBestMove, parseScore } from './uci'
 import { strengthFor, thinkingDelay } from './engine'
+import { BANDS } from '../openings'
 
 const ms = (loss: number, ply = 10): MoveScore => ({
   ply,
@@ -56,6 +57,7 @@ describe('scoring', () => {
       'https://lichess.org/?fen=rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR_b_KQkq_-_0_1&color=white#ai',
     )
     expect([ratingFor('u1400'), ratingFor('1400-1800'), ratingFor('1800plus')]).toEqual([1200, 1600, 2000])
+    expect(BANDS.map((b) => ratingFor(b.id))).toEqual(BANDS.map((b) => b.botRating))
   })
 })
 
@@ -78,11 +80,18 @@ describe('UCI lines', () => {
 })
 
 describe('strength and delay', () => {
-  it('maps the level to Skill 0, 1600 or 2000 Elo with an approximate label, and thinks 600–1500 ms', () => {
-    expect(strengthFor('u1400')).toEqual({ kind: 'skill', level: 0, label: 'about 1300' })
-    expect(strengthFor('1400-1800')).toEqual({ kind: 'elo', elo: 1600, label: 'about 1600' })
-    expect(strengthFor('1800plus')).toEqual({ kind: 'elo', elo: 2000, label: 'about 2000' })
+  it('maps each level’s bot rating to Skill 0, 1600 or 2000 Elo with an approximate label, and thinks 600–1500 ms', () => {
+    expect(strengthFor(ratingFor('u1400'))).toEqual({ kind: 'skill', level: 0, label: 'about 1300' })
+    expect(strengthFor(ratingFor('1400-1800'))).toEqual({ kind: 'elo', elo: 1600, label: 'about 1600' })
+    expect(strengthFor(ratingFor('1800plus'))).toEqual({ kind: 'elo', elo: 2000, label: 'about 2000' })
     expect(thinkingDelay(() => 0)).toBe(600)
     expect(thinkingDelay(() => 0.999)).toBe(1499)
+  })
+
+  it('plays Skill 0 below the engine’s UCI_Elo floor (1320) and that Elo from it up', () => {
+    expect(strengthFor(1000)).toEqual({ kind: 'skill', level: 0, label: 'about 1300' })
+    expect(strengthFor(1319)).toEqual({ kind: 'skill', level: 0, label: 'about 1300' })
+    expect(strengthFor(1320)).toEqual({ kind: 'elo', elo: 1320, label: 'about 1320' })
+    expect(strengthFor(1700)).toEqual({ kind: 'elo', elo: 1700, label: 'about 1700' })
   })
 })

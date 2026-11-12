@@ -42,6 +42,15 @@ function bandLabel(id: BandId): string {
 
 const hashOf = (page: Page): string => new URL(page.url()).hash;
 
+/** Your level's chip in the gallery header (auto-level 03: it replaced the three-button switcher). */
+const levelChip = (page: Page) => page.getByTestId('band-menu');
+/** Sets your level from the chip: open it, pick `band-<id>`; the menu closes. */
+async function pickLevel(page: Page, id: BandId): Promise<void> {
+  await levelChip(page).click();
+  await page.getByTestId(`band-${id}`).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+}
+
 // tsconfig.tools.json has no DOM lib: page callbacks reach the browser through these structural types.
 interface DomRect {
   x: number;
@@ -410,16 +419,15 @@ test('G5 band switch: band-1800plus restarts the stage at drop with that band\'s
   );
 
   await openGalleryWithClock(page);
-  await expect(page.getByTestId(`band-${DEFAULT_BAND}`)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('band-1800plus')).toHaveAttribute('aria-pressed', 'false');
+  await expect(levelChip(page), 'opens at your level: signed out, the default').toHaveText(`${bandLabel(DEFAULT_BAND)} · Auto ▾`);
   await expect(stage).toHaveAttribute('data-band', DEFAULT_BAND);
   await expectStats(page, o, 0, DEFAULT_BAND);
   await stageClock(page).to(doneOf(DEFAULT_BAND) + 50);
   await expect(stage).toHaveAttribute('data-phase', 'done');
   await expectReplies(page, o, DEFAULT_BAND);
 
-  await page.getByTestId('band-1800plus').click();
-  await expect(page.getByTestId('band-1800plus')).toHaveAttribute('aria-pressed', 'true');
+  await pickLevel(page, '1800plus');
+  await expect(levelChip(page)).toHaveText('1800+ ▾');
   await expect(stage).toHaveAttribute('data-band', '1800plus');
   await expect(stage).toHaveAttribute('data-opening-id', o.id);
   await expect(stage, 'remounted: back to drop').toHaveAttribute('data-phase', 'drop');
@@ -431,17 +439,17 @@ test('G5 band switch: band-1800plus restarts the stage at drop with that band\'s
   await expect(stage).toHaveAttribute('data-phase', 'done');
   await expectReplies(page, o, '1800plus');
 
-  await page.getByTestId('band-u1400').click();
+  await pickLevel(page, 'u1400');
   await expect(stage).toHaveAttribute('data-band', 'u1400');
   await expect(stage).toHaveAttribute('data-phase', 'drop');
   await expectStats(page, o, 0, 'u1400');
 
-  // Band state lives in Gallery, so the next opening opens on the same band.
+  // The gallery shows your level, so the next opening opens on the same band.
   expect(LIST.length, 'needs ≥ 2 AVAILABLE openings with stats').toBeGreaterThanOrEqual(2);
   await page.keyboard.press('ArrowRight');
   await expect(stage).toHaveAttribute('data-opening-id', LIST[1].id);
   await expect(stage).toHaveAttribute('data-band', 'u1400');
-  await expect(page.getByTestId('band-u1400')).toHaveAttribute('aria-pressed', 'true');
+  await expect(levelChip(page)).toHaveText('Under 1400 ▾');
   await expectStats(page, LIST[1], 1, 'u1400');
 });
 
@@ -774,24 +782,24 @@ test('B4 switching sides keeps the level and resets to the first opening, both w
   await expect(stage).toBeVisible();
 
   // White, 1800+, second opening → Black: the first Black opening, still 1800+.
-  await page.getByTestId('band-1800plus').click();
+  await pickLevel(page, '1800plus');
   await page.keyboard.press('ArrowRight');
   await expect(gallery).toHaveAttribute('data-index', '1');
   await expect(stage).toHaveAttribute('data-opening-id', LIST[1].id);
   await page.getByTestId('gallery-side-black').click();
   await expect.poll(() => hashOf(page)).toBe('#/openings/black');
   await expect(gallery).toHaveAttribute('data-index', '0');
-  await expect(page.getByTestId('band-1800plus')).toHaveAttribute('aria-pressed', 'true');
+  await expect(levelChip(page)).toHaveText('1800+ ▾');
   await expectBlackScreen(page, BLACK_LIST[0], 0, '1800plus');
 
   // A level change on the Black side carries back to White, which starts at its first opening again.
-  await page.getByTestId('band-u1400').click();
+  await pickLevel(page, 'u1400');
   await expectBlackScreen(page, BLACK_LIST[0], 0, 'u1400');
   await page.getByTestId('gallery-side-white').click();
   await expect.poll(() => hashOf(page)).toBe('#/openings');
   await expect(gallery).toHaveAttribute('data-index', '0');
   await expect(gallery).toHaveAttribute('data-count', String(LIST.length));
-  await expect(page.getByTestId('band-u1400')).toHaveAttribute('aria-pressed', 'true');
+  await expect(levelChip(page)).toHaveText('Under 1400 ▾');
   await expect(stage).toHaveAttribute('data-band', 'u1400');
   await expectStats(page, LIST[0], 0, 'u1400');
   await expectReplies(page, LIST[0], 'u1400');

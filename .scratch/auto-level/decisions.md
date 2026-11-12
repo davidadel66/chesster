@@ -41,6 +41,13 @@ Spec: [spec.md](spec.md). ADRs: `docs/adr/0006-your-level-from-your-rating.md`, 
 - **The Auto cache is written when the games read lands, saved in this browser only** (merging keeps the local cache anyway), not through `change`: a debounced account save of a pre-merge record could overwrite the merged one.
 - **`PlayerLevel` carries `auto`** (the level Auto would pick, even when you set one), for the menu's "Auto · {level}"; and `source` has a fourth value, `practised`.
 
+## Decided while building ticket 03 (two-way doors; agent, 2026-11-11)
+
+- **The gallery shows your level directly (no local level state).** Its chip sets your level, so the shown level and yours are one; a level that changes when the games load updates the gallery too (it has no position in a tree to lose). Rejected: `useState` seeded at mount (a signed-in first visit would stay at the default).
+- **The progress page lists only the levels started at an opening, your level first, then the rest lowest first.** The spec's "lists its started levels"; with six levels in phase 2 a row per level would be mostly "Not started". Rejected: every level with "Not started" rows (ticket progress-04's layout).
+- **`strengthFor` takes a rating (the level's `botRating`), not a level id.** Skill 0 ("about 1300") below the lite engine's UCI_Elo floor of 1320, else that Elo ("about {rating}"), so phase 2's 1000/1100/1300 play at Skill 0 and 1500/1700 at their Elo with no code change.
+- **On the dark profile card the chip sits under the rating chips, right-aligned, and its menu opens leftward inside the card.**
+
 ## Owner's calls (open)
 
 1. **Players without a rating who practised at the old default.** The default moves from 1400–1800 to Under 1400 (phase 1), then 1000–1200 (phase 2). A signed-out player who practised at 1400–1800 will open at Under 1400, "Not started" there; nothing is lost, but it looks like it. Recommendation: before the default, use the level you have practised most (most Known moves in the index), so the order is set → rating → most practised → default. The tickets build the brief's rule; ticket 02 adds this one-line step if David agrees. **Built in ticket 02 as recommended, pending David's confirmation:** `mostPractisedLevel` (most reviewed moves in the index; a tie to the lower level), passed to `levelFor` as `practised`; removing it is one edit in `yourLevel`.

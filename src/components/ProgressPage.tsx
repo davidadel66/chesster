@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { BANDS, OPENINGS } from '../openings'
-import type { OpeningConfig, Side } from '../openings'
+import type { BandConfig, BandId, OpeningConfig, Side } from '../openings'
 import {
   GOALS,
   dayExtras,
@@ -23,6 +23,8 @@ interface ProgressPageProps {
   progress: Progress
   /** False when progress can't be saved in this browser (it lives in memory until the tab closes). */
   persisted: boolean
+  /** Your level: listed first among each opening's started levels. */
+  level: BandId
   /** The goal picker: a new daily goal, saved in the record. */
   onGoalChange: (goal: Goal) => void
   /** Reset progress, once confirmed: the record is cleared and saved. */
@@ -36,10 +38,11 @@ const SIDES: { side: Side; label: string }[] = [
 
 /**
  * `#/progress`: today (your reviews against your daily goal, the goal picker and your streak), the moves due,
- * then each opening you've practised, grouped by side, with its mastery per level, due count and a Practise
- * link; Reset progress at the end. Until you've practised anything, only the empty state.
+ * then each opening you've practised, grouped by side, with its mastery at each level you started there (your
+ * level first), due count and a Practise link (no level: it opens at yours); Reset progress at the end. Until
+ * you've practised anything, only the empty state.
  */
-export function ProgressPage({ progress, persisted, onGoalChange, onReset }: ProgressPageProps) {
+export function ProgressPage({ progress, persisted, level, onGoalChange, onReset }: ProgressPageProps) {
   const [now] = useState(Date.now) // fixed per visit: the page remounts on every route change
   const confirmRef = useRef<HTMLDialogElement>(null)
   const groups = SIDES.map(({ side, label }) => ({
@@ -89,7 +92,7 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
                     </h2>
                     <ul className="progress-openings">
                       {openings.map((opening) => (
-                        <OpeningProgress key={opening.id} opening={opening} progress={progress} now={now} />
+                        <OpeningProgress key={opening.id} opening={opening} progress={progress} level={level} now={now} />
                       ))}
                     </ul>
                   </section>
@@ -236,11 +239,18 @@ function DueTotal({ due }: { due: number }) {
 interface OpeningProgressProps {
   opening: OpeningConfig
   progress: Progress
+  level: BandId
   now: number
 }
 
-/** One practised opening: mastery at each level as a small bar (Known, then Learning), its due count, Practise. */
-function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
+/** The levels you started an opening at, `level` first, then the rest lowest first. */
+function startedLevels(progress: Progress, openingId: string, level: BandId): BandConfig[] {
+  const started = BANDS.filter((b) => isStarted(progress, openingId, b.id))
+  return [...started.filter((b) => b.id === level), ...started.filter((b) => b.id !== level)]
+}
+
+/** One practised opening: mastery at each level started as a small bar (Known, then Learning), its due count, Practise. */
+function OpeningProgress({ opening, progress, level, now }: OpeningProgressProps) {
   const due = dueTotal(progress, now, opening.id)
   return (
     <li className="progress-opening progress-card" data-testid="progress-opening" data-opening={opening.id}>
@@ -256,8 +266,7 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
         </a>
       </div>
       <ul className="progress-levels">
-        {BANDS.map((band) => {
-          const started = isStarted(progress, opening.id, band.id)
+        {startedLevels(progress, opening.id, level).map((band) => {
           const { known, total } = mastery(progress, opening.id, band.id)
           const { learning } = stateCounts(progress, opening.id, band.id)
           const punish = punishMastery(progress, opening.id, band.id)
@@ -271,7 +280,6 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
               data-testid="progress-level"
               data-opening={opening.id}
               data-band={band.id}
-              data-started={started}
             >
               <span className="progress-level-band" data-testid="progress-band">
                 {band.label}
@@ -299,10 +307,10 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
                   </span>
                 )}
                 <span className="progress-known" data-testid="progress-known">
-                  {started ? `Known ${known} of ${total}` : 'Not started'}
+                  Known {known} of {total}
                 </span>
-                {started && <span data-testid="progress-learning">Learning {learning}</span>}
-                {started && punish.total > 0 && (
+                <span data-testid="progress-learning">Learning {learning}</span>
+                {punish.total > 0 && (
                   <span data-testid="progress-punish">
                     Punish {punish.known} of {punish.total}
                   </span>

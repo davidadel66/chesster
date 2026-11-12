@@ -3567,8 +3567,8 @@ test('failed demo load: with italian.tree aborted the landing still renders its 
 // level with its side, "Known x of y", the Learning moves and the due count.
 // ---------------------------------------------------------------------------------------------
 
-/** The level rows you've practised (ticket 04: each practised opening lists all three levels, the others "Not started"). */
-const progressLevels = (page: Page) => page.locator('[data-testid="progress-level"][data-started="true"]');
+/** The level rows (auto-level 03: each practised opening lists only the levels you started, your level first). */
+const progressLevels = (page: Page) => page.getByTestId('progress-level');
 const progressLevel = (page: Page, openingId: string, bandId: BandId) =>
   page.locator(`[data-testid="progress-level"][data-opening="${openingId}"][data-band="${bandId}"]`);
 const progressOpening = (page: Page, openingId: string) =>
@@ -4199,9 +4199,13 @@ test('progress in the gallery: "Not started" at every level on a fresh record; a
   await page.goto('/#/openings');
   await expect(page.getByTestId('gallery-title')).toHaveText('Italian Game');
   for (const b of BANDS) {
-    await page.getByTestId(`band-${b.id}`).click();
+    await switchBand(page, b.id);
     await expect(galleryMastery(page), b.id).toHaveText('Not started');
   }
+  // The chip set your level; Auto again, so Practice opens at the default.
+  await openBandMenu(page);
+  await page.getByTestId('level-auto').click();
+  await expectBandMenuClosed(page);
 
   // One clean line in Practice: your moves are Learning, none Known yet, so the level is started at 0%.
   await page.goto('/?seed=42#/italian');
@@ -4211,7 +4215,7 @@ test('progress in the gallery: "Not started" at every level on a fresh record; a
   await goHash(page, '#/openings');
   await expect(page.getByTestId('gallery-title')).toHaveText('Italian Game');
   await expect(galleryMastery(page)).toHaveText('Ready 0');
-  await page.getByTestId('band-1800plus').click();
+  await switchBand(page, '1800plus');
   await expect(galleryMastery(page), 'another level').toHaveText('Not started');
   await page.getByTestId('gallery-next').click();
   await expect(page.getByTestId('gallery-title')).toHaveText('Ruy Lopez');
@@ -4229,12 +4233,12 @@ test('progress in the gallery: "Not started" at every level on a fresh record; a
   await expect(page.getByTestId('gallery-title')).toHaveText('Italian Game');
   await expect(galleryMastery(page)).toHaveText(`Ready ${Math.round((10 * 100) / keys.length)}`);
   await page.screenshot({ path: 'test-results/progress-gallery-mastery.png' });
-  await page.getByTestId('band-1800plus').click();
+  await switchBand(page, '1800plus');
   await expect(galleryMastery(page)).toHaveText('Not started');
   expect(trees, 'the gallery loads no tree').toEqual([]);
 });
 
-test('progress page, filled: your openings grouped by side (White: Italian Game, London System; Black: Sicilian Defense), each with three level rows (Known x of y and Learning, or "Not started"), its due count and a Practise link to #/learn/<id>; the total due counts a move shared by two levels once', async ({ page }) => {
+test('progress page, filled: your openings grouped by side (White: Italian Game, London System; Black: Sicilian Defense), each with the levels started there, your level first (Known x of y and Learning), its due count and a Practise link to #/learn/<id>; the total due counts a move shared by two levels once', async ({ page }) => {
   test.setTimeout(60_000);
   const sicilian = readTreeJson('sicilian');
   const london = readTreeJson('london');
@@ -4278,29 +4282,24 @@ test('progress page, filled: your openings grouped by side (White: Italian Game,
   await expect(progressGroup(page, 'white').getByTestId('progress-opening-name')).toHaveText(['Italian Game', 'London System']);
   await expect(progressGroup(page, 'black').getByTestId('progress-opening-name')).toHaveText(['Sicilian Defense']);
 
-  // Each opening: its three levels, practised or "Not started"; its due count; Practise.
-  const want: { id: string; due: number; levels: Partial<Record<BandId, string[]>> }[] = [
-    { id: 'italian', due: dueIn(itMid, itLow), levels: index.italian },
-    { id: 'london', due: 0, levels: index.london },
-    { id: 'sicilian', due: dueIn(sicMid), levels: index.sicilian },
+  // Each opening: the levels started there, your level first (signed out, the level you practised most: 1400–1800);
+  // its due count; Practise (no level: it opens at yours).
+  const want: { id: string; due: number; levels: Partial<Record<BandId, string[]>>; order: BandId[] }[] = [
+    { id: 'italian', due: dueIn(itMid, itLow), levels: index.italian, order: ['1400-1800', 'u1400'] },
+    { id: 'london', due: 0, levels: index.london, order: ['1800plus'] },
+    { id: 'sicilian', due: dueIn(sicMid), levels: index.sicilian, order: ['1400-1800'] },
   ];
   for (const o of want) {
     const card = progressOpening(page, o.id);
     await expect(card.getByTestId('progress-opening-due'), o.id).toHaveText(`${o.due} due`);
     await expect(card.getByTestId('progress-practice'), o.id).toHaveText('Practise');
     await expect(card.getByTestId('progress-practice'), o.id).toHaveAttribute('href', `#/learn/${o.id}?mode=practice`);
-    await expect(card.getByTestId('progress-band'), o.id).toHaveText(BANDS.map((b) => b.label));
-    for (const b of BANDS) {
-      const row = progressLevel(page, o.id, b.id);
-      const keys = o.levels[b.id];
-      if (keys === undefined) {
-        await expect(row.getByTestId('progress-known'), `${o.id} ${b.id}`).toHaveText('Not started');
-        await expect(row.getByTestId('progress-learning'), `${o.id} ${b.id}`).toHaveCount(0);
-      } else {
-        const c = counts(keys);
-        await expect(row.getByTestId('progress-known'), `${o.id} ${b.id}`).toHaveText(`Known ${c.known} of ${c.total}`);
-        await expect(row.getByTestId('progress-learning'), `${o.id} ${b.id}`).toHaveText(`Learning ${c.learning}`);
-      }
+    await expect(card.getByTestId('progress-band'), o.id).toHaveText(o.order.map(bandLabel));
+    for (const b of o.order) {
+      const row = progressLevel(page, o.id, b);
+      const c = counts(o.levels[b]!);
+      await expect(row.getByTestId('progress-known'), `${o.id} ${b}`).toHaveText(`Known ${c.known} of ${c.total}`);
+      await expect(row.getByTestId('progress-learning'), `${o.id} ${b}`).toHaveText(`Learning ${c.learning}`);
     }
   }
   await expect(progressLevels(page), 'four levels practised').toHaveCount(4);

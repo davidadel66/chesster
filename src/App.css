@@ -3040,11 +3040,6 @@ button:disabled {
   font-weight: 600;
 }
 
-.progress-level[data-started='false'] .progress-known {
-  color: var(--muted);
-  font-weight: 500;
-}
-
 /* Narrow: the label and the counts, then the bar under them. */
 @media (max-width: 640px) {
   .progress-levels {
@@ -5475,6 +5470,40 @@ button:disabled {
   font-size: 11px;
 }
 
+.pf-level {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+/* Your level's chip on the dark card; its menu opens leftward, inside the card. */
+.pf-level .band-chip {
+  border-color: var(--card-ink-line);
+  background: var(--card-ink-fill);
+  color: var(--card-ink-muted);
+}
+
+.pf-level .band-chip:hover,
+.pf-level .band-chip[aria-expanded='true'] {
+  color: var(--card-ink-text);
+}
+
+.pf-level .band-menu-list {
+  right: 0;
+  left: auto;
+  transform: none;
+  color: var(--text);
+  animation-name: menu-in-end;
+}
+
+@keyframes menu-in-end {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
 .pf-ratings {
   display: flex;
   flex-direction: column;
@@ -6109,10 +6138,16 @@ button:disabled {
     font-size: 34px;
   }
 
+  .pf-level {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    width: 100%;
+  }
+
   .pf-ratings {
     flex-direction: row;
     flex-wrap: wrap;
-    width: 100%;
   }
 
   .pf-stats {

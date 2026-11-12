@@ -27,7 +27,7 @@ const BASE: TreeParams = {
 const params =(over: Partial<TreeParams> = {}): TreeParams => ({ ...BASE, ...over });
 
 const TRUNK = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'];
-const BAND: BandConfig = { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800 };
+const BAND: BandConfig = { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800, botRating: 2000 };
 
 /** 1.e4 e5 2.Nf3 Nc6 3.Bc4, Black to move. */
 const ROOT_FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
@@ -167,9 +167,9 @@ describe('openings constants', () => {
   it('ITALIAN, BANDS, DEFAULT_BAND, SPEEDS and TREE_PARAMS match the spec', () => {
     expect(ITALIAN).toEqual({ id: 'italian', name: 'Italian Game', learner: 'white', trunk: TRUNK, blurb: expect.any(String) });
     expect(BANDS).toEqual([
-      { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200], min: 0 },
-      { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400 },
-      { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800 },
+      { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200], min: 0, botRating: 1200 },
+      { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400, botRating: 1600 },
+      { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800, botRating: 2000 },
     ]);
     expect(DEFAULT_BAND).toBe('u1400');
     expect(SPEEDS).toEqual(['blitz', 'rapid', 'classical']);
@@ -1082,7 +1082,7 @@ describe('buildOpeningTree', () => {
     fx.add([], P(10, []));
     const events: string[] = [];
     const fake = bandAwareClient({ '1400,1600': fx.map }, events);
-    const band: BandConfig = { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400 };
+    const band: BandConfig = { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400, botRating: 1600 };
 
     const tree = await buildOpeningTree(CASTLE, [band], fake.client, params(), ['rapid']);
 
@@ -1647,8 +1647,8 @@ describe('buildOpeningTree: engine veto', () => {
     high.add(['f8c5'], P(5000, [M('c2c3', 'c3', 3000), M('d2d3', 'd3', 2000)]));
     high.add(['f8c5', 'd2d3'], P(100, []));
     const bands: BandConfig[] = [
-      { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400 },
-      { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800 },
+      { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400, botRating: 1600 },
+      { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800, botRating: 2000 },
     ];
     const evals = evalMap([
       [['g8f6', 'd2d3'], { cp: 0 }],

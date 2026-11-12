@@ -164,12 +164,13 @@ export interface BandConfig {
   label: string
   ratings: number[] // the Lichess explorer rating groups the tree is built from
   min: number // the lowest Lichess rating in the level; its range runs to the next level's min (`bandForRating`)
+  botRating: number // the bot's strength at this level (`strengthFor`) and the rating its games are summarised at (`ratingFor`)
 }
 /** The levels, lowest first (`bandForRating` relies on the order). */
 export const BANDS: BandConfig[] = [
-  { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200], min: 0 },
-  { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400 },
-  { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800 },
+  { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200], min: 0, botRating: 1200 },
+  { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400, botRating: 1600 },
+  { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800, botRating: 2000 },
 ]
 export const DEFAULT_BAND: BandId = 'u1400' // no rating: the level most newcomers are at (auto-level spec)
 /** The level the landing shows its tree and numbers at (a visitor has no level yet); its §01 layout is tuned to this tree. */

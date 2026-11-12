@@ -217,15 +217,15 @@ export function Root() {
     page = (
       <ErrorBoundary>
         <Suspense fallback={loading}>
-          <Gallery side={route.side} progress={progress} streak={streakNow} />
+          <Gallery side={route.side} progress={progress} streak={streakNow} level={level} onSetLevel={onSetLevel} />
         </Suspense>
       </ErrorBoundary>
     )
   else if (route.name === 'landing') page = <Landing progress={progress} />
-  else if (route.name === 'profile') page = <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} />
+  else if (route.name === 'profile') page = <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} level={level} onSetLevel={onSetLevel} />
   else if (route.name === 'games') page = <GamesPage query={route.query} visitSync={visitSync} analysis={analysis} />
   else if (route.name === 'progress')
-    page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
+    page = <ProgressPage progress={progress} persisted={persisted} level={level.bandId} onGoalChange={onGoalChange} onReset={onReset} />
   else if (!isAvailable(route.openingId)) page = <NotFound />
   else if (!levelKnown && openedAt !== learnKey) page = loading
   else
