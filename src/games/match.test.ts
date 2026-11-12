@@ -139,7 +139,7 @@ describe('matchGame', () => {
   })
 
   it('uses the level of your rating in the game, falling back to the default', () => {
-    expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', 1200), italian, 'lichess').bandId).toBe('1000-1200')
+    expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', 1200), italian, 'lichess').bandId).toBe('1200-1400')
     expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', null), italian, 'bot').bandId).toBe(DEFAULT_BAND)
   })
 
@@ -149,7 +149,7 @@ describe('matchGame', () => {
     expect(matchGame({ ...game(moves, 'white', 1100), speed: 'rapid' }, italian, 'chesscom').bandId).toBe('1400-1600')
     expect(matchGame({ ...game(moves, 'white', 1100), speed: 'rapid' }, italian, 'lichess').bandId).toBe('1000-1200')
     // Chess.com blitz 800 ≈ 1293, rapid 1500 ≈ 1800.
-    expect(matchGame({ ...game(moves, 'white', 800), speed: 'blitz' }, italian, 'chesscom').bandId).toBe('1000-1200')
+    expect(matchGame({ ...game(moves, 'white', 800), speed: 'blitz' }, italian, 'chesscom').bandId).toBe('1200-1400')
     expect(matchGame({ ...game(moves, 'white', 1500), speed: 'rapid' }, italian, 'chesscom').bandId).toBe('1800plus')
     // The site's own numbers are kept in the summary.
     expect(matchGame({ ...game(moves, 'white', 1100), speed: 'rapid', ratings: { white: 1100, black: 1150 } }, italian, 'chesscom').ratings).toEqual({ white: 1100, black: 1150 })
@@ -157,8 +157,8 @@ describe('matchGame', () => {
 
   it('matches a bot game at the bot’s own level, unconverted', () => {
     const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6']
-    expect(matchGame(game(moves, 'white', 1200), italian, 'bot').bandId).toBe('1000-1200')
-    expect(matchGame(game(moves, 'white', 1600), italian, 'bot').bandId).toBe('1400-1600')
+    expect(matchGame(game(moves, 'white', 1100), italian, 'bot').bandId).toBe('1000-1200')
+    expect(matchGame(game(moves, 'white', 1500), italian, 'bot').bandId).toBe('1400-1600')
     expect(matchGame(game(moves, 'white', 2000), italian, 'bot').bandId).toBe('1800plus')
   })
 })

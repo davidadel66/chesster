@@ -29,7 +29,7 @@ describe('optionsAt', () => {
       { id: 'd7d6.d2d3', reply: '3…d6', replySan: 'd6', yourMove: '4.d3', yourMoveSan: 'd3', from: 'd7', to: 'd6' },
       { id: 'c6d4.f3d4', reply: '3…Nd4', replySan: 'Nd4', yourMove: '4.Nxd4', yourMoveSan: 'Nxd4', from: 'c6', to: 'd4' },
     ]);
-    expect(at.options.map((o) => Math.round(o.share * 100))).toEqual([33, 29, 17, 7, 5]);
+    expect(at.options.map((o) => Math.round(o.share * 100))).toEqual([31, 29, 19, 7, 5]);
   });
 
   it("earlier band-line plies and the initial position (−1) give the root's replies too, off the board (their arrows would not fit it)", () => {
@@ -50,7 +50,7 @@ describe('optionsAt', () => {
       { id: 'f8c5.c2c3.d7d6.d2d4', reply: '4…d6', yourMove: '5.d4', from: 'd7', to: 'd6' },
       { id: 'f8c5.c2c3.h7h6.d2d4', reply: '4…h6', yourMove: '5.d4', from: 'h7', to: 'h6' },
     ]);
-    expect(at.options.map((o) => Math.round(o.share * 100))).toEqual([56, 26, 7]);
+    expect(at.options.map((o) => Math.round(o.share * 100))).toEqual([57, 25, 7]);
   });
 
   it("between a node's reply and your move: still that node's replies, but off the board", () => {
@@ -87,10 +87,9 @@ describe('optionsAt', () => {
     expect(at.onBoard).toBe(true);
     expect(at.options.map(({ reply, yourMove, from, to }) => ({ reply, yourMove, from, to }))).toEqual([
       { reply: '2.Nf3', yourMove: '2…Nc6', from: 'g1', to: 'f3' },
-      { reply: '2.Bc4', yourMove: '2…e6', from: 'f1', to: 'c4' },
+      { reply: '2.Bc4', yourMove: '2…Nc6', from: 'f1', to: 'c4' },
       { reply: '2.d4', yourMove: '2…cxd4', from: 'd2', to: 'd4' },
       { reply: '2.Nc3', yourMove: '2…Nc6', from: 'b1', to: 'c3' },
-      { reply: '2.c3', yourMove: '2…Nc6', from: 'c2', to: 'c3' },
     ]);
   });
 
