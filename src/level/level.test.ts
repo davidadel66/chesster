@@ -4,6 +4,12 @@ import { emptyProgress, recordReview, setLevelIndex } from '../progress/progress
 import type { GameSummary, Progress } from '../progress/progress'
 import { LEVEL_WINDOW_DAYS, MARGIN, RUN, autoToCache, bandForRating, levelFor, mostPractisedLevel, yourLevel } from './level'
 
+describe("each level's bot rating", () => {
+  it('maps back to its own level, so a bot game is filed where it was played', () => {
+    for (const band of BANDS) expect(bandForRating(band.botRating)).toBe(band.id)
+  })
+})
+
 describe('bandForRating', () => {
   it('maps a Lichess-scale rating to the level whose range holds it', () => {
     expect(bandForRating(0)).toBe('u1000')

@@ -56,7 +56,7 @@ describe('scoring', () => {
     expect(lichessUrl('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', 'white')).toBe(
       'https://lichess.org/?fen=rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR_b_KQkq_-_0_1&color=white#ai',
     )
-    expect(BANDS.map((b) => ratingFor(b.id))).toEqual([1000, 1100, 1300, 1500, 1700, 2000])
+    expect(BANDS.map((b) => ratingFor(b.id))).toEqual([900, 1100, 1300, 1500, 1700, 2000])
     expect(BANDS.map((b) => ratingFor(b.id))).toEqual(BANDS.map((b) => b.botRating))
   })
 })

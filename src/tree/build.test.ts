@@ -167,7 +167,7 @@ describe('openings constants', () => {
   it('ITALIAN, BANDS, DEFAULT_BAND, SPEEDS and TREE_PARAMS match the spec', () => {
     expect(ITALIAN).toEqual({ id: 'italian', name: 'Italian Game', learner: 'white', trunk: TRUNK, blurb: expect.any(String) });
     expect(BANDS).toEqual([
-      { id: 'u1000', label: 'Under 1000', ratings: [0], min: 0, botRating: 1000 },
+      { id: 'u1000', label: 'Under 1000', ratings: [0], min: 0, botRating: 900 },
       { id: '1000-1200', label: '1000–1200', ratings: [1000], min: 1000, botRating: 1100 },
       { id: '1200-1400', label: '1200–1400', ratings: [1200], min: 1200, botRating: 1300 },
       { id: '1400-1600', label: '1400–1600', ratings: [1400], min: 1400, botRating: 1500 },
