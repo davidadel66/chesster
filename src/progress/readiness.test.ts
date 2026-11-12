@@ -15,7 +15,7 @@ const bot = (over: Partial<GameSummary>): GameSummary => ({
   playedAt: 1,
   openingId: 'italian',
   side: 'white',
-  bandId: 'u1400',
+  bandId: '1000-1200',
   result: 'loss',
   inBookPlies: 8,
   leftFirst: 'line-ended',
@@ -34,26 +34,26 @@ const bot = (over: Partial<GameSummary>): GameSummary => ({
 describe('readiness', () => {
   it('is null until the level was practised, then the Known share alone when there is nothing else', () => {
     let p = emptyProgress()
-    expect(readiness(p, 'italian', 'u1400')).toBeNull()
-    p = setLevelIndex(p, 'italian', 'u1400', ['a', 'b', 'c', 'd'])
-    expect(readiness(p, 'italian', 'u1400')).toBe(0)
+    expect(readiness(p, 'italian', '1000-1200')).toBeNull()
+    p = setLevelIndex(p, 'italian', '1000-1200', ['a', 'b', 'c', 'd'])
+    expect(readiness(p, 'italian', '1000-1200')).toBe(0)
     p = known(p, 'a')
-    expect(readinessParts(p, 'italian', 'u1400')).toEqual({ known: 0.25, punish: null, games: null })
-    expect(readiness(p, 'italian', 'u1400')).toBe(25)
+    expect(readinessParts(p, 'italian', '1000-1200')).toEqual({ known: 0.25, punish: null, games: null })
+    expect(readiness(p, 'italian', '1000-1200')).toBe(25)
     p = known(known(known(p, 'b'), 'c'), 'd')
-    expect(readiness(p, 'italian', 'u1400')).toBe(100)
+    expect(readiness(p, 'italian', '1000-1200')).toBe(100)
   })
 
   it('weighs the punishes at 25 once the level has some', () => {
-    let p = setLevelIndex(emptyProgress(), 'italian', 'u1400', ['a', 'b'], ['x', 'y'])
+    let p = setLevelIndex(emptyProgress(), 'italian', '1000-1200', ['a', 'b'], ['x', 'y'])
     p = known(known(p, 'a'), 'b') // taught 1.0, punish 0 → (50·1 + 25·0) / 75
-    expect(readiness(p, 'italian', 'u1400')).toBe(67)
+    expect(readiness(p, 'italian', '1000-1200')).toBe(67)
     p = known(p, 'x')
-    expect(readiness(p, 'italian', 'u1400')).toBe(83)
+    expect(readiness(p, 'italian', '1000-1200')).toBe(83)
   })
 
   it('weighs the last five bot games’ accuracy at 25, by level, ignoring imported games', () => {
-    let p = setLevelIndex(emptyProgress(), 'italian', 'u1400', ['a'])
+    let p = setLevelIndex(emptyProgress(), 'italian', '1000-1200', ['a'])
     p = known(p, 'a')
     p = addGames(p, {
       g1: bot({ playedAt: 1, oobLoss: 150 }), // the oldest: pushed out by the five after it
@@ -62,11 +62,11 @@ describe('readiness', () => {
       g4: bot({ playedAt: 4, oobLoss: 0 }),
       g5: bot({ playedAt: 5, oobLoss: 0 }),
       g6: bot({ playedAt: 6, oobLoss: 75 }), // avg over g2–g6 = 15 → accuracy 0.9
-      other: bot({ playedAt: 7, oobLoss: 150, bandId: '1400-1800' }),
+      other: bot({ playedAt: 7, oobLoss: 150, bandId: '1400-1600' }),
       imported: { ...bot({ playedAt: 8 }), source: 'lichess', oobLoss: undefined, moves: undefined },
     })
-    expect(readinessParts(p, 'italian', 'u1400')).toEqual({ known: 1, punish: null, games: 0.9 })
-    expect(readiness(p, 'italian', 'u1400')).toBe(Math.round((100 * (50 + 25 * 0.9)) / 75))
+    expect(readinessParts(p, 'italian', '1000-1200')).toEqual({ known: 1, punish: null, games: 0.9 })
+    expect(readiness(p, 'italian', '1000-1200')).toBe(Math.round((100 * (50 + 25 * 0.9)) / 75))
   })
 
   it('accuracy falls from 1 to 0 over 150 centipawns of average loss', () => {

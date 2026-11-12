@@ -82,7 +82,7 @@ describe('sync plans', () => {
     expect(isStale(new Date(NOW - 10 * 60_000).toISOString(), NOW, VISIT_SYNC_AFTER_MS)).toBe(false)
     expect(isStale(new Date(NOW - 60 * 60_000).toISOString(), NOW, VISIT_SYNC_AFTER_MS)).toBe(true)
     const rows = gameRows('u1', 'lichess', {
-      abc: { source: 'lichess', playedAt: NOW, openingId: 'italian', side: 'white', bandId: 'u1400', result: 'win', inBookPlies: 6, leftFirst: 'line-ended', atKey: null, atPly: null, playedSan: null, taughtSan: null, nodeId: null, needed: [], moves: [] },
+      abc: { source: 'lichess', playedAt: NOW, openingId: 'italian', side: 'white', bandId: '1000-1200', result: 'win', inBookPlies: 6, leftFirst: 'line-ended', atKey: null, atPly: null, playedSan: null, taughtSan: null, nodeId: null, needed: [], moves: [] },
     })
     expect(rows[0]).toMatchObject({ user_id: 'u1', id: 'abc', platform: 'lichess', played_at: new Date(NOW).toISOString() })
   })

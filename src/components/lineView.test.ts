@@ -14,13 +14,13 @@ import type { BandTree, Opening, OpeningTree, TreeNode } from '../tree/types';
 // tree data or the spec, never from the module under test.
 
 // ---------------------------------------------------------------------------
-// Real data: the Italian, band 1400–1800
+// Real data: the Italian, band 1400–1600
 // ---------------------------------------------------------------------------
 
 const italian = JSON.parse(
   readFileSync(new URL('../data/italian.tree.json', import.meta.url), 'utf8'),
 ) as OpeningTree;
-const band = italian.bands.find((b) => b.bandId === '1400-1800') as BandTree;
+const band = italian.bands.find((b) => b.bandId === '1400-1600') as BandTree;
 const T = italian.trunk.length;
 const root = band.nodes.root;
 
@@ -139,7 +139,7 @@ function buildQgTree(): OpeningTree {
       children: d.children,
     };
   }
-  const qgBand: BandTree = { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes };
+  const qgBand: BandTree = { bandId: '1400-1600', label: '1400–1600', ratings: [1400], rootId: 'root', nodes };
   return {
     openingId: 'queens-gambit',
     name: "Queen's Gambit",
@@ -214,7 +214,7 @@ function buildBlackTree(): OpeningTree {
     [BK_A1]: node(BK_A1, BK_A, 2, []),
     [BK_B]: node(BK_B, 'root', 1, []),
   };
-  const blackBand: BandTree = { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes };
+  const blackBand: BandTree = { bandId: '1400-1600', label: '1400–1600', ratings: [1400], rootId: 'root', nodes };
   return { ...italian, openingId: 'italian-black', learner: 'black', bands: [blackBand] };
 }
 

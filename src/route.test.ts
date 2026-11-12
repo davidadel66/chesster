@@ -91,11 +91,11 @@ describe('parseRoute', () => {
 
   describe("'learn/<id>?node=<id>&band=<level>' opens on a line (a hotspot's link)", () => {
     it('parses the node and the level, and learnHash writes them', () => {
-      expect(parseRoute('#/learn/italian?node=g8f6.f3g5&band=u1400')).toStrictEqual({
+      expect(parseRoute('#/learn/italian?node=g8f6.f3g5&band=1000-1200')).toStrictEqual({
         name: 'learn',
         openingId: 'italian',
         node: 'g8f6.f3g5',
-        band: 'u1400',
+        band: '1000-1200',
       });
       expect(parseRoute(learnHash('italian', { node: 'g8f6', band: '1800plus' }))).toStrictEqual({
         name: 'learn',
@@ -109,7 +109,7 @@ describe('parseRoute', () => {
     it('ignores an unknown level and an empty query, keeping the plain route equal to the alias', () => {
       expect(parseRoute('#/learn/italian?node=root&band=elite')).toStrictEqual({ name: 'learn', openingId: 'italian', node: 'root' });
       expect(parseRoute('#/learn/italian?')).toStrictEqual(learn('italian'));
-      expect(parseRoute('#/learn/italian?band=u1400')).toStrictEqual({ name: 'learn', openingId: 'italian', band: 'u1400' });
+      expect(parseRoute('#/learn/italian?band=1000-1200')).toStrictEqual({ name: 'learn', openingId: 'italian', band: '1000-1200' });
     });
   });
 
@@ -117,11 +117,11 @@ describe('parseRoute', () => {
     it('parses the mode alone and beside a node and level, and learnHash writes it', () => {
       expect(parseRoute('#/learn/sicilian?mode=practice')).toStrictEqual({ name: 'learn', openingId: 'sicilian', mode: 'practice' });
       expect(learnHash('sicilian', undefined, 'practice')).toBe('#/learn/sicilian?mode=practice');
-      expect(parseRoute(learnHash('italian', { node: 'g8f6', band: 'u1400' }, 'practice'))).toStrictEqual({
+      expect(parseRoute(learnHash('italian', { node: 'g8f6', band: '1000-1200' }, 'practice'))).toStrictEqual({
         name: 'learn',
         openingId: 'italian',
         node: 'g8f6',
-        band: 'u1400',
+        band: '1000-1200',
         mode: 'practice',
       });
     });
@@ -129,8 +129,8 @@ describe('parseRoute', () => {
     it('ignores any other mode, so URLs without it parse exactly as before', () => {
       expect(parseRoute('#/learn/italian?mode=explore')).toStrictEqual(learn('italian'));
       expect(parseRoute('#/learn/italian?mode=')).toStrictEqual(learn('italian'));
-      expect(parseRoute('#/learn/italian?node=root&band=u1400')).toStrictEqual({ name: 'learn', openingId: 'italian', node: 'root', band: 'u1400' });
-      expect(learnHash('italian', { node: 'root', band: 'u1400' })).toBe('#/learn/italian?node=root&band=u1400');
+      expect(parseRoute('#/learn/italian?node=root&band=1000-1200')).toStrictEqual({ name: 'learn', openingId: 'italian', node: 'root', band: '1000-1200' });
+      expect(learnHash('italian', { node: 'root', band: '1000-1200' })).toBe('#/learn/italian?node=root&band=1000-1200');
     });
   });
 

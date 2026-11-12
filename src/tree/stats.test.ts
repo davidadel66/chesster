@@ -87,7 +87,7 @@ function buildBand(rootChildren: string[], defs: Def[], rootGames = 10000, first
       children: d.children,
     };
   }
-  return { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes };
+  return { bandId: '1400-1600', label: '1400–1600', ratings: [1400], rootId: 'root', nodes };
 }
 
 /** Fen BEFORE a node's opponent move (= its parent's fen), computed independently of the band. */

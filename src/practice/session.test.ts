@@ -99,7 +99,7 @@ function buildBand(rootChildren: string[], defs: Def[], order?: string[]): BandT
   const nodes: Record<string, TreeNode> = {};
   for (const id of order ?? Object.keys(built)) nodes[id] = built[id];
   if (Object.keys(nodes).length !== Object.keys(built).length) throw new Error('fixture bug: order');
-  return { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes };
+  return { bandId: '1400-1600', label: '1400–1600', ratings: [1400], rootId: 'root', nodes };
 }
 
 /** The Italian as White around one band (you play e4, Nf3, Bc4 in the trunk). */
@@ -167,7 +167,7 @@ const LINES = [
   { leafId: R3, weight: 0.125, keys: [E4, NF3, BC4] },
 ];
 
-const BAND_ID: BandId = '1400-1800';
+const BAND_ID: BandId = '1400-1600';
 
 /** "Now" in every pick: 5 Oct 2026, 10:00 local. */
 const NOW = new Date(2026, 9, 5, 10, 0).getTime();
@@ -231,8 +231,8 @@ function deepFreeze<T>(o: T): T {
 
 describe('newSession', () => {
   it('zero counters, nothing introduced of an allowance of 10, empty retry queue and skips, not stopped, no current line', () => {
-    const s = newSession('1400-1800');
-    expect(s.bandId).toBe('1400-1800');
+    const s = newSession('1400-1600');
+    expect(s.bandId).toBe('1400-1600');
     expect(s.lineNo).toBe(0);
     expect(s.done).toBe(0);
     expect(s.clean).toBe(0);
@@ -247,13 +247,13 @@ describe('newSession', () => {
   });
 
   it('keeps the band id it was given', () => {
-    expect(newSession('u1400').bandId).toBe('u1400');
+    expect(newSession('1000-1200').bandId).toBe('1000-1200');
     expect(newSession('1800plus').bandId).toBe('1800plus');
   });
 
   it('returns independent objects (no shared arrays between sessions)', () => {
-    const a = newSession('u1400');
-    const b = newSession('u1400');
+    const a = newSession('1000-1200');
+    const b = newSession('1000-1200');
     expect(a).not.toBe(b);
     expect(a.introduced).not.toBe(b.introduced);
     expect(a.retry).not.toBe(b.retry);
@@ -315,8 +315,8 @@ function buildBlackBand(): BandTree {
     children: [],
   });
   return {
-    bandId: '1400-1800',
-    label: '1400–1800',
+    bandId: '1400-1600',
+    label: '1400–1600',
     ratings: [1400, 1600],
     rootId: 'root',
     nodes: {
@@ -1022,14 +1022,14 @@ describe('immutability: deep-frozen inputs are never mutated', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Smoke: the real Italian 1400–1800 band
+// Smoke: the real Italian 1400–1600 band
 // ---------------------------------------------------------------------------
 
-describe('smoke: real Italian 1400–1800 band', () => {
+describe('smoke: real Italian 1400–1600 band', () => {
   const tree = JSON.parse(
     readFileSync(new URL('../data/italian.tree.json', import.meta.url), 'utf8'),
   ) as OpeningTree;
-  const band = tree.bands.find((b) => b.bandId === '1400-1800')!;
+  const band = tree.bands.find((b) => b.bandId === '1400-1600')!;
 
   /** Independent DFS over `children`, collecting childless nodes. */
   const dfsLeaves: string[] = [];
@@ -1065,7 +1065,7 @@ describe('smoke: real Italian 1400–1800 band', () => {
     const counts = dfsLeaves.map((id) => yourKeys(id).length);
     const most = Math.max(...counts.filter((n) => n <= NEW_PER_SESSION));
     const rng = mulberry32(2026);
-    let s = newSession('1400-1800');
+    let s = newSession('1400-1600');
     let p = emptyProgress();
     const picked: string[] = [];
     /** Picks and plays lines cleanly until the session stops. */

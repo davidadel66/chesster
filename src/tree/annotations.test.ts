@@ -118,7 +118,7 @@ function buildBand(bandId: BandId, rootChildren: string[], defs: Def[], firstMov
   return { bandId, label: bandId, ratings: [1000], rootId: 'root', nodes };
 }
 
-// Band X ('u1400'). Defs are inserted breadth-first, so Object.keys order (root, A, B, A1, B1, A1a, B1a)
+// Band X ('1000-1200'). Defs are inserted breadth-first, so Object.keys order (root, A, B, A1, B1, A1a, B1a)
 // differs from a depth-first walk — the spec's traversal is Object.keys order.
 const A = 'f8c5.d2d3'; // 3…Bc5 4.d3
 const B = 'g8f6.b1c3'; // 3…Nf6 4.Nc3            (shared by both bands)
@@ -126,12 +126,12 @@ const A1 = 'f8c5.d2d3.g8f6.b1c3'; // 4…Nf6 5.Nc3  → position P (halfmove clo
 const B1 = 'g8f6.b1c3.f8c5.d2d3'; // 4…Bc5 5.d3   → same position P by transposition (halfmove clock 0)
 const A1a = 'f8c5.d2d3.g8f6.b1c3.e8g8.e1g1'; // 5…O-O 6.O-O
 const B1a = 'g8f6.b1c3.f8c5.d2d3.e8g8.c1g5'; // 5…O-O 6.Bg5 (5…O-O has the same moveKey as in A1a)
-// Band Y ('1400-1800'): root children C and the shared B (with a different child).
+// Band Y ('1400-1600'): root children C and the shared B (with a different child).
 const C = 'f8c5.c2c3'; // 3…Bc5 4.c3 (same opponent move as A, different learner reply)
 const B2 = 'g8f6.b1c3.f6e4'; // 4…Nxe4, no learner reply
 
 const BAND_X = buildBand(
-  'u1400',
+  '1000-1200',
   [A, B],
   [
     { id: A, share: 0.5, games: 5000, children: [A1] },
@@ -143,7 +143,7 @@ const BAND_X = buildBand(
   ],
 );
 const BAND_Y = buildBand(
-  '1400-1800',
+  '1400-1600',
   [C, B],
   [
     { id: C, share: 0.45, games: 4500, children: [] },
@@ -166,7 +166,7 @@ function makeTree(bands: BandTree[], learner: Side = 'white'): OpeningTree {
   };
 }
 const TREE = makeTree([BAND_X, BAND_Y]);
-const ROOT_ONLY_TREE = makeTree([buildBand('u1400', [], [])]);
+const ROOT_ONLY_TREE = makeTree([buildBand('1000-1200', [], [])]);
 
 // The Italian as Black: each root carries your first move, which differs by level (3…Nf6 under 1400, 3…Bc5
 // above), and branches on White's replies. Ids are paths after the band line.
@@ -176,7 +176,7 @@ const BY_A = 'c2c3.g8f6'; // after 3…Bc5: 4.c3 Nf6
 const BY_B = 'd2d3.g8f6'; // after 3…Bc5: 4.d3 Nf6
 const BY_A1 = 'c2c3.g8f6.d2d4.e5d4'; // 5.d4 exd4
 const BLACK_X = buildBand(
-  'u1400',
+  '1000-1200',
   [BX_A, BX_B],
   [
     { id: BX_A, share: 0.5, games: 3000, children: [] },
@@ -185,7 +185,7 @@ const BLACK_X = buildBand(
   'g8f6',
 );
 const BLACK_Y = buildBand(
-  '1400-1800',
+  '1400-1600',
   [BY_A, BY_B],
   [
     { id: BY_A, share: 0.5, games: 3000, children: [BY_A1] },

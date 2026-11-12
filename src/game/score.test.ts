@@ -56,7 +56,7 @@ describe('scoring', () => {
     expect(lichessUrl('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', 'white')).toBe(
       'https://lichess.org/?fen=rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR_b_KQkq_-_0_1&color=white#ai',
     )
-    expect([ratingFor('u1400'), ratingFor('1400-1800'), ratingFor('1800plus')]).toEqual([1200, 1600, 2000])
+    expect(BANDS.map((b) => ratingFor(b.id))).toEqual([1000, 1100, 1300, 1500, 1700, 2000])
     expect(BANDS.map((b) => ratingFor(b.id))).toEqual(BANDS.map((b) => b.botRating))
   })
 })
@@ -80,9 +80,12 @@ describe('UCI lines', () => {
 })
 
 describe('strength and delay', () => {
-  it('maps each level’s bot rating to Skill 0, 1600 or 2000 Elo with an approximate label, and thinks 600–1500 ms', () => {
-    expect(strengthFor(ratingFor('u1400'))).toEqual({ kind: 'skill', level: 0, label: 'about 1300' })
-    expect(strengthFor(ratingFor('1400-1800'))).toEqual({ kind: 'elo', elo: 1600, label: 'about 1600' })
+  it('maps each level’s bot rating to Skill 0 (the three lowest), 1500, 1700 or 2000 Elo with an approximate label, and thinks 600–1500 ms', () => {
+    for (const id of ['u1000', '1000-1200', '1200-1400'] as const) {
+      expect(strengthFor(ratingFor(id)), id).toEqual({ kind: 'skill', level: 0, label: 'about 1300' })
+    }
+    expect(strengthFor(ratingFor('1400-1600'))).toEqual({ kind: 'elo', elo: 1500, label: 'about 1500' })
+    expect(strengthFor(ratingFor('1600-1800'))).toEqual({ kind: 'elo', elo: 1700, label: 'about 1700' })
     expect(strengthFor(ratingFor('1800plus'))).toEqual({ kind: 'elo', elo: 2000, label: 'about 2000' })
     expect(thinkingDelay(() => 0)).toBe(600)
     expect(thinkingDelay(() => 0.999)).toBe(1499)

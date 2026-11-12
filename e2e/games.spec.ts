@@ -30,7 +30,7 @@ import { FAKE_ENGINE_URL, fakeEvals, installFakeEngine, mostAtOnce } from './fak
 const TREE = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
 const SICILIAN = JSON.parse(readFileSync(new URL('../src/data/sicilian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
 const bandOf = (tree: OpeningTree, id: string): BandTree => tree.bands.find((b) => b.bandId === id)!;
-const band = bandOf(TREE, '1400-1800');
+const band = bandOf(TREE, '1400-1600');
 const trunk = sanLine(TREE.trunk);
 const first = band.nodes[band.nodes.root.children[0]];
 const firstLeaf = (() => {
@@ -78,7 +78,7 @@ const EMPTY_RECORD = { version: 1, moves: {}, index: {}, days: {}, goal: 20 };
 
 /** Four games as the server stores them: in book to the end, you left at move 6 (a3), the opponent left, a Sicilian. */
 function fourGames() {
-  const sicBand = bandOf(SICILIAN, '1400-1800');
+  const sicBand = bandOf(SICILIAN, '1400-1600');
   const sicFirst = sicBand.nodes[sicBand.nodes.root.children[0]];
   return [
     stored(played('g1inbook', lineMoves(TREE, band, firstLeaf).map((m) => m.san), 'win', 'white', RECENT + 1_000), TREE),

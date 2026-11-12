@@ -6,10 +6,16 @@ import { LEVEL_WINDOW_DAYS, MARGIN, RUN, autoToCache, bandForRating, levelFor, m
 
 describe('bandForRating', () => {
   it('maps a Lichess-scale rating to the level whose range holds it', () => {
-    expect(bandForRating(0)).toBe('u1400')
-    expect(bandForRating(1399)).toBe('u1400')
-    expect(bandForRating(1400)).toBe('1400-1800')
-    expect(bandForRating(1799)).toBe('1400-1800')
+    expect(bandForRating(0)).toBe('u1000')
+    expect(bandForRating(999)).toBe('u1000')
+    expect(bandForRating(1000)).toBe('1000-1200')
+    expect(bandForRating(1199)).toBe('1000-1200')
+    expect(bandForRating(1200)).toBe('1200-1400')
+    expect(bandForRating(1399)).toBe('1200-1400')
+    expect(bandForRating(1400)).toBe('1400-1600')
+    expect(bandForRating(1599)).toBe('1400-1600')
+    expect(bandForRating(1600)).toBe('1600-1800')
+    expect(bandForRating(1799)).toBe('1600-1800')
     expect(bandForRating(1800)).toBe('1800plus')
     expect(bandForRating(2900)).toBe('1800plus')
   })
@@ -19,7 +25,7 @@ describe('bandForRating', () => {
   })
 
   it('reads the ranges from BANDS: each level starts at its min, the lowest at 0', () => {
-    expect(BANDS.map((b) => b.min)).toEqual([0, 1400, 1800])
+    expect(BANDS.map((b) => b.min)).toEqual([0, 1000, 1200, 1400, 1600, 1800])
     expect(BANDS[0].min).toBe(0)
     for (let i = 1; i < BANDS.length; i++) expect(BANDS[i].min, 'lowest first').toBeGreaterThan(BANDS[i - 1].min)
     for (const b of BANDS) expect(bandForRating(b.min)).toBe(b.id)
@@ -42,7 +48,7 @@ function game(
     playedAt: NOW - daysAgo * DAY,
     openingId: 'italian',
     side,
-    bandId: 'u1400',
+    bandId: '1000-1200',
     result: 'win',
     inBookPlies: 6,
     leftFirst: 'opponent',
@@ -79,19 +85,19 @@ describe('levelFor: no rating', () => {
 describe('levelFor: the site', () => {
   it('Lichess over Chess.com when you have eligible Lichess games', () => {
     const games = [game('chesscom', 'rapid', 1500, 1), game('chesscom', 'rapid', 1500, 2), game('lichess', 'rapid', 1300, 30)]
-    expect(levelFor(games, null, NOW)).toMatchObject({ bandId: 'u1400', source: 'auto', rating: { site: 'lichess', value: 1300 } })
+    expect(levelFor(games, null, NOW)).toMatchObject({ bandId: '1200-1400', source: 'auto', rating: { site: 'lichess', value: 1300 } })
   })
 
   it('Chess.com, converted, when Lichess has only bullet or unrated games', () => {
     const games = [game('lichess', 'bullet', 2200, 1), game('chesscom', 'rapid', 1100, 3)]
     expect(levelFor(games, null, NOW)).toMatchObject({
-      bandId: '1400-1800',
+      bandId: '1400-1600',
       rating: { site: 'chesscom', speed: 'rapid', value: 1504, played: 1100 },
     })
   })
 
-  it('Chess.com rapid 800 is Under 1400 (about 1282)', () => {
-    expect(levelFor([game('chesscom', 'rapid', 800, 3)], null, NOW)).toMatchObject({ bandId: 'u1400', rating: { value: 1282 } })
+  it('Chess.com rapid 800 is 1200–1400 (about 1282)', () => {
+    expect(levelFor([game('chesscom', 'rapid', 800, 3)], null, NOW)).toMatchObject({ bandId: '1200-1400', rating: { value: 1282 } })
   })
 })
 
@@ -99,7 +105,7 @@ describe('levelFor: the speed', () => {
   it('the speed with the most games in the last 90 days', () => {
     const old = [100, 101, 102, 103].map((d) => game('lichess', 'blitz', 1900, d))
     const games = [...old, game('lichess', 'blitz', 1900, 1), game('lichess', 'rapid', 1600, 10), game('lichess', 'rapid', 1600, 20)]
-    expect(levelFor(games, null, NOW)).toMatchObject({ bandId: '1400-1800', rating: { speed: 'rapid' } })
+    expect(levelFor(games, null, NOW)).toMatchObject({ bandId: '1600-1800', rating: { speed: 'rapid' } })
   })
 
   it('a tie goes to the speed of the newest game', () => {
@@ -109,7 +115,7 @@ describe('levelFor: the speed', () => {
 
   it('with no game in 90 days, the same over all games', () => {
     const games = [game('lichess', 'blitz', 1900, 200), game('lichess', 'rapid', 1600, 300), game('lichess', 'rapid', 1600, 301)]
-    expect(levelFor(games, null, NOW)).toMatchObject({ bandId: '1400-1800', source: 'auto', rating: { speed: 'rapid' } })
+    expect(levelFor(games, null, NOW)).toMatchObject({ bandId: '1600-1800', source: 'auto', rating: { speed: 'rapid' } })
   })
 
   it('reports the newest game’s rating in that speed, in any order given', () => {
@@ -125,9 +131,9 @@ describe('levelFor: hysteresis', () => {
 
   it('a rating oscillating ±30 around 1400 never moves, whichever side it starts', () => {
     const up = series(1430, 1370, 1430, 1370, 1370, 1370, 1370, 1430)
-    expect(levelFor(up, null, NOW).bandId).toBe('1400-1800')
+    expect(levelFor(up, null, NOW).bandId).toBe('1400-1600')
     const down = series(1370, 1430, 1430, 1430, 1430, 1370, 1430)
-    expect(levelFor(down, null, NOW).bandId).toBe('u1400')
+    expect(levelFor(down, null, NOW).bandId).toBe('1200-1400')
   })
 
   it('starts at the first game’s level', () => {
@@ -135,38 +141,38 @@ describe('levelFor: hysteresis', () => {
   })
 
   it('three clear games in a row move the level, to the closest of the three', () => {
-    expect(levelFor(series(1000, 1900, 1850, 1500), null, NOW).bandId).toBe('1400-1800')
-    expect(levelFor(series(1900, 1000, 1200, 1700), null, NOW).bandId, 'down by one').toBe('1400-1800')
-    expect(levelFor(series(1600, 1300, 1350, 1340), null, NOW).bandId).toBe('u1400')
+    expect(levelFor(series(1000, 1900, 1850, 1500), null, NOW).bandId).toBe('1400-1600')
+    expect(levelFor(series(1900, 1000, 1200, 1700), null, NOW).bandId, 'down by one').toBe('1600-1800')
+    expect(levelFor(series(1600, 1300, 1350, 1340), null, NOW).bandId).toBe('1200-1400')
   })
 
   it('two clear games and then one not clear do not move it, and the run starts over', () => {
-    expect(levelFor(series(1000, 1500, 1500, 1420), null, NOW).bandId).toBe('u1400')
-    expect(levelFor(series(1000, 1500, 1500, 1420, 1500, 1500), null, NOW).bandId).toBe('u1400')
-    expect(levelFor(series(1000, 1500, 1500, 1420, 1500, 1500, 1500), null, NOW).bandId).toBe('1400-1800')
+    expect(levelFor(series(1000, 1500, 1500, 1220), null, NOW).bandId).toBe('1000-1200')
+    expect(levelFor(series(1000, 1500, 1500, 1220, 1500, 1500), null, NOW).bandId).toBe('1000-1200')
+    expect(levelFor(series(1000, 1500, 1500, 1220, 1500, 1500, 1500), null, NOW).bandId).toBe('1400-1600')
   })
 
   it('a clear game the other way starts a new run', () => {
-    expect(levelFor(series(1600, 1300, 1300, 1900, 1300), null, NOW).bandId).toBe('1400-1800')
+    expect(levelFor(series(1600, 1300, 1300, 1900, 1300), null, NOW).bandId).toBe('1600-1800')
     expect(levelFor(series(1600, 1300, 1300, 1900, 1900, 1900), null, NOW).bandId).toBe('1800plus')
   })
 
-  it('clear means more than MARGIN outside the range: 1440 is 41 above Under 1400’s top (1399), 1439 only 40; 1359 is 41 below 1400, 1360 only 40', () => {
-    expect(levelFor(series(1000, 1440, 1440, 1440), null, NOW).bandId).toBe('1400-1800')
-    expect(levelFor(series(1000, 1439, 1440, 1440), null, NOW).bandId).toBe('u1400')
-    expect(levelFor(series(1500, 1359, 1359, 1359), null, NOW).bandId).toBe('u1400')
-    expect(levelFor(series(1500, 1360, 1359, 1359), null, NOW).bandId).toBe('1400-1800')
+  it('clear means more than MARGIN outside the range: 1440 is 41 above 1200–1400’s top (1399), 1439 only 40; 1359 is 41 below 1400, 1360 only 40', () => {
+    expect(levelFor(series(1200, 1440, 1440, 1440), null, NOW).bandId).toBe('1400-1600')
+    expect(levelFor(series(1200, 1439, 1440, 1440), null, NOW).bandId).toBe('1200-1400')
+    expect(levelFor(series(1500, 1359, 1359, 1359), null, NOW).bandId).toBe('1200-1400')
+    expect(levelFor(series(1500, 1360, 1359, 1359), null, NOW).bandId).toBe('1400-1600')
   })
 })
 
 describe('levelFor: a set level', () => {
   it('wins over your rating, and still says what Auto would pick', () => {
     const level = levelFor(series(1650), '1800plus', NOW)
-    expect(level).toEqual({ bandId: '1800plus', source: 'set', rating: { value: 1650, site: 'lichess', speed: 'rapid', played: 1650 }, auto: '1400-1800' })
+    expect(level).toEqual({ bandId: '1800plus', source: 'set', rating: { value: 1650, site: 'lichess', speed: 'rapid', played: 1650 }, auto: '1600-1800' })
   })
 
   it('wins without a rating too', () => {
-    expect(levelFor([], 'u1400', NOW)).toMatchObject({ bandId: 'u1400', source: 'set', auto: DEFAULT_BAND })
+    expect(levelFor([], '1200-1400', NOW)).toMatchObject({ bandId: '1200-1400', source: 'set', auto: DEFAULT_BAND })
   })
 })
 
@@ -179,7 +185,7 @@ describe('levelFor: the level you practised most', () => {
   it('your rating comes before it', () => {
     let asked = false
     const practisedMost = () => ((asked = true), '1800plus' as const)
-    expect(levelFor(series(1300), null, NOW, practisedMost)).toMatchObject({ bandId: 'u1400', source: 'auto' })
+    expect(levelFor(series(1300), null, NOW, practisedMost)).toMatchObject({ bandId: '1200-1400', source: 'auto' })
     expect(asked, 'not even asked').toBe(false)
   })
 })
@@ -193,13 +199,13 @@ describe('mostPractisedLevel', () => {
   })
 
   it('the level with the most reviewed moves across openings, a move shared by openings counted once', () => {
-    let p = setLevelIndex(emptyProgress(), 'italian', 'u1400', ['a', 'b'])
-    p = setLevelIndex(p, 'scotch', 'u1400', ['a'])
-    p = setLevelIndex(p, 'italian', '1400-1800', ['c', 'd'])
-    p = setLevelIndex(p, 'scotch', '1400-1800', ['e'])
+    let p = setLevelIndex(emptyProgress(), 'italian', '1200-1400', ['a', 'b'])
+    p = setLevelIndex(p, 'scotch', '1200-1400', ['a'])
+    p = setLevelIndex(p, 'italian', '1400-1600', ['c', 'd'])
+    p = setLevelIndex(p, 'scotch', '1400-1600', ['e'])
     for (const k of ['a', 'b', 'c', 'd']) p = reviewed(p, k)
-    expect(mostPractisedLevel(p), '2 against 2').toBe('u1400')
-    expect(mostPractisedLevel(reviewed(p, 'e', false)), 'a slip is practice too').toBe('1400-1800')
+    expect(mostPractisedLevel(p), '2 against 2').toBe('1200-1400')
+    expect(mostPractisedLevel(reviewed(p, 'e', false)), 'a slip is practice too').toBe('1400-1600')
   })
 })
 
@@ -212,12 +218,12 @@ describe('yourLevel (what Root shows)', () => {
   })
 
   it('signed in with the games loaded: the rule over them', () => {
-    expect(yourLevel(withLevel({ set: null, setAt: null, auto: 'u1400' }), series(1650), NOW)).toMatchObject({ bandId: '1400-1800', source: 'auto' })
+    expect(yourLevel(withLevel({ set: null, setAt: null, auto: '1200-1400' }), series(1650), NOW)).toMatchObject({ bandId: '1600-1800', source: 'auto' })
   })
 
   it('signed in before the games load: the cached Auto level, then the set level over it', () => {
     expect(yourLevel(withLevel({ set: null, setAt: null, auto: '1800plus' }), 'loading', NOW)).toEqual({ bandId: '1800plus', source: 'auto', rating: null, auto: '1800plus' })
-    expect(yourLevel(withLevel({ set: 'u1400', setAt: 1, auto: '1800plus' }), 'loading', NOW)).toMatchObject({ bandId: 'u1400', source: 'set', auto: '1800plus' })
+    expect(yourLevel(withLevel({ set: '1200-1400', setAt: 1, auto: '1800plus' }), 'loading', NOW)).toMatchObject({ bandId: '1200-1400', source: 'set', auto: '1800plus' })
     expect(yourLevel(emptyProgress(), 'loading', NOW)).toMatchObject({ bandId: DEFAULT_BAND, source: 'default' })
   })
 
@@ -229,7 +235,7 @@ describe('yourLevel (what Root shows)', () => {
 
 describe('autoToCache', () => {
   it('the Auto level when it came from your rating, else none', () => {
-    expect(autoToCache(levelFor(series(1650), '1800plus', NOW))).toBe('1400-1800')
+    expect(autoToCache(levelFor(series(1650), '1800plus', NOW))).toBe('1600-1800')
     expect(autoToCache(levelFor([], null, NOW, () => '1800plus'))).toBeNull()
     expect(autoToCache(levelFor([], null, NOW))).toBeNull()
   })

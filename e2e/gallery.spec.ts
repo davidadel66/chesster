@@ -439,18 +439,18 @@ test('G5 band switch: band-1800plus restarts the stage at drop with that band\'s
   await expect(stage).toHaveAttribute('data-phase', 'done');
   await expectReplies(page, o, '1800plus');
 
-  await pickLevel(page, 'u1400');
-  await expect(stage).toHaveAttribute('data-band', 'u1400');
+  await pickLevel(page, '1000-1200');
+  await expect(stage).toHaveAttribute('data-band', '1000-1200');
   await expect(stage).toHaveAttribute('data-phase', 'drop');
-  await expectStats(page, o, 0, 'u1400');
+  await expectStats(page, o, 0, '1000-1200');
 
   // The gallery shows your level, so the next opening opens on the same band.
   expect(LIST.length, 'needs ≥ 2 AVAILABLE openings with stats').toBeGreaterThanOrEqual(2);
   await page.keyboard.press('ArrowRight');
   await expect(stage).toHaveAttribute('data-opening-id', LIST[1].id);
-  await expect(stage).toHaveAttribute('data-band', 'u1400');
-  await expect(levelChip(page)).toHaveText('Under 1400 ▾');
-  await expectStats(page, LIST[1], 1, 'u1400');
+  await expect(stage).toHaveAttribute('data-band', '1000-1200');
+  await expect(levelChip(page)).toHaveText('1000–1200 ▾');
+  await expectStats(page, LIST[1], 1, '1000-1200');
 });
 
 test('G6 stats panel: every opening shows its stats; gallery-punish is the count stats.punishable (London "0") under "opponent replies you can punish"; eval caption "engine eval"', async ({ page }) => {
@@ -793,16 +793,16 @@ test('B4 switching sides keeps the level and resets to the first opening, both w
   await expectBlackScreen(page, BLACK_LIST[0], 0, '1800plus');
 
   // A level change on the Black side carries back to White, which starts at its first opening again.
-  await pickLevel(page, 'u1400');
-  await expectBlackScreen(page, BLACK_LIST[0], 0, 'u1400');
+  await pickLevel(page, '1000-1200');
+  await expectBlackScreen(page, BLACK_LIST[0], 0, '1000-1200');
   await page.getByTestId('gallery-side-white').click();
   await expect.poll(() => hashOf(page)).toBe('#/openings');
   await expect(gallery).toHaveAttribute('data-index', '0');
   await expect(gallery).toHaveAttribute('data-count', String(LIST.length));
-  await expect(levelChip(page)).toHaveText('Under 1400 ▾');
-  await expect(stage).toHaveAttribute('data-band', 'u1400');
-  await expectStats(page, LIST[0], 0, 'u1400');
-  await expectReplies(page, LIST[0], 'u1400');
+  await expect(levelChip(page)).toHaveText('1000–1200 ▾');
+  await expect(stage).toHaveAttribute('data-band', '1000-1200');
+  await expectStats(page, LIST[0], 0, '1000-1200');
+  await expectReplies(page, LIST[0], '1000-1200');
   await expect(page.getByTestId('gallery-first-move')).toHaveCount(0);
 });
 

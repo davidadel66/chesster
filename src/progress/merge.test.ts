@@ -36,26 +36,26 @@ describe('mergeProgress', () => {
   })
 
   it('indexes and mastered levels are unioned; celebration dates take the later', () => {
-    let local = setLevelIndex(emptyProgress(), 'italian', 'u1400', ['a', 'b'], ['p'])
-    local = { ...local, celebrated: { goalDay: '2026-10-05', mastered: { italian: ['u1400'] }, fullDay: null } }
-    let remote = setLevelIndex(emptyProgress(), 'italian', 'u1400', ['b', 'c'])
+    let local = setLevelIndex(emptyProgress(), 'italian', '1000-1200', ['a', 'b'], ['p'])
+    local = { ...local, celebrated: { goalDay: '2026-10-05', mastered: { italian: ['1000-1200'] }, fullDay: null } }
+    let remote = setLevelIndex(emptyProgress(), 'italian', '1000-1200', ['b', 'c'])
     remote = setLevelIndex(remote, 'sicilian', '1800plus', ['s'])
     remote = { ...remote, celebrated: { goalDay: '2026-10-04', mastered: { italian: ['1800plus'] }, fullDay: '2026-10-01' } }
     const m = mergeProgress(local, remote)
-    expect(m.index.italian.u1400).toEqual(['b', 'c', 'a'])
+    expect(m.index.italian['1000-1200']).toEqual(['b', 'c', 'a'])
     expect(m.index.sicilian['1800plus']).toEqual(['s'])
-    expect(m.punishIndex.italian.u1400).toEqual(['p'])
-    expect(m.celebrated).toEqual({ goalDay: '2026-10-05', mastered: { italian: ['1800plus', 'u1400'] }, fullDay: '2026-10-01' })
+    expect(m.punishIndex.italian['1000-1200']).toEqual(['p'])
+    expect(m.celebrated).toEqual({ goalDay: '2026-10-05', mastered: { italian: ['1800plus', '1000-1200'] }, fullDay: '2026-10-01' })
   })
 
   it('your level: the set level with the later setAt (the account’s on a tie), the Auto cache from this browser', () => {
-    const local = cacheAutoLevel(setLevel(emptyProgress(), '1800plus', t(12)), 'u1400')
-    const remote = cacheAutoLevel(setLevel(emptyProgress(), 'u1400', t(10)), '1400-1800')
-    expect(mergeProgress(local, remote).level).toEqual({ set: '1800plus', setAt: t(12), auto: 'u1400' })
-    expect(mergeProgress(setLevel(local, null, t(9)), remote).level, 'Auto earlier than the remote set').toEqual({ set: 'u1400', setAt: t(10), auto: 'u1400' })
-    expect(mergeProgress(setLevel(local, null, t(11)), remote).level, 'Auto later').toEqual({ set: null, setAt: t(11), auto: 'u1400' })
-    expect(mergeProgress(setLevel(local, '1800plus', t(10)), remote).level.set, 'a tie').toBe('u1400')
+    const local = cacheAutoLevel(setLevel(emptyProgress(), '1800plus', t(12)), '1000-1200')
+    const remote = cacheAutoLevel(setLevel(emptyProgress(), '1000-1200', t(10)), '1400-1600')
+    expect(mergeProgress(local, remote).level).toEqual({ set: '1800plus', setAt: t(12), auto: '1000-1200' })
+    expect(mergeProgress(setLevel(local, null, t(9)), remote).level, 'Auto earlier than the remote set').toEqual({ set: '1000-1200', setAt: t(10), auto: '1000-1200' })
+    expect(mergeProgress(setLevel(local, null, t(11)), remote).level, 'Auto later').toEqual({ set: null, setAt: t(11), auto: '1000-1200' })
+    expect(mergeProgress(setLevel(local, '1800plus', t(10)), remote).level.set, 'a tie').toBe('1000-1200')
     expect(mergeProgress(local, emptyProgress()).level.set, 'never set on the account').toBe('1800plus')
-    expect(mergeProgress(emptyProgress(), remote).level, 'never set here').toEqual({ set: 'u1400', setAt: t(10), auto: null })
+    expect(mergeProgress(emptyProgress(), remote).level, 'never set here').toEqual({ set: '1000-1200', setAt: t(10), auto: null })
   })
 })

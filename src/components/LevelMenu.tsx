@@ -15,7 +15,7 @@ interface LevelMenuProps {
 const labelOf = (id: BandId) => bandConfig(id).label
 
 /**
- * Your level's chip ("Under 1400 · Auto ▾", auto-level spec "The label and its menu") and its menu: "Auto ·
+ * Your level's chip ("1000–1200 · Auto ▾", auto-level spec "The label and its menu") and its menu: "Auto ·
  * {the level Auto picks}", then the levels. " · Auto" shows when the level on screen is the one Auto picks and
  * you haven't set one. Items exist only while it's open; picking one, Escape or a click outside closes it.
  * No arrow-key navigation (design-v2 §8.14): items are buttons, so Tab reaches them.

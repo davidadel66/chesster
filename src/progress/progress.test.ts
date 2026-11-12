@@ -173,7 +173,7 @@ describe('the membership index (per opening and level)', () => {
 
   /** K1 Known (due day 11), K2 Learning (due day 1), K3 slipped on day 4 (due day 4), K4 and K5 New; X Known (due day 11). */
   function practised(): Progress {
-    let p = setLevelIndex(emptyProgress(), 'italian', '1400-1800', [K1, K2, K3, K4, K5]);
+    let p = setLevelIndex(emptyProgress(), 'italian', '1400-1600', [K1, K2, K3, K4, K5]);
     for (const d of [0, 1, 4]) p = recordReview(p, K1, true, day(d));
     p = recordReview(p, K2, true, day(0));
     p = recordReview(p, K3, false, day(4));
@@ -182,48 +182,48 @@ describe('the membership index (per opening and level)', () => {
   }
 
   it('a level is started once Practice writes its index entry; other levels and openings are not', () => {
-    const p = setLevelIndex(emptyProgress(), 'italian', '1400-1800', [K1]);
-    expect(isStarted(emptyProgress(), 'italian', '1400-1800')).toBe(false);
-    expect(isStarted(p, 'italian', '1400-1800')).toBe(true);
-    expect(isStarted(p, 'italian', 'u1400')).toBe(false);
-    expect(isStarted(p, 'scotch', '1400-1800')).toBe(false);
+    const p = setLevelIndex(emptyProgress(), 'italian', '1400-1600', [K1]);
+    expect(isStarted(emptyProgress(), 'italian', '1400-1600')).toBe(false);
+    expect(isStarted(p, 'italian', '1400-1600')).toBe(true);
+    expect(isStarted(p, 'italian', '1000-1200')).toBe(false);
+    expect(isStarted(p, 'scotch', '1400-1600')).toBe(false);
   });
 
   it('mastery is the Known moves out of the level\'s moves; the stale key never counts', () => {
-    expect(mastery(practised(), 'italian', '1400-1800')).toEqual({ known: 1, total: 5 });
+    expect(mastery(practised(), 'italian', '1400-1600')).toEqual({ known: 1, total: 5 });
   });
 
   it('the due count is the level\'s moves whose review has come; New moves and the stale key never count', () => {
     const p = practised();
-    expect(dueCount(p, 'italian', '1400-1800', day(0)), 'day 0: nothing yet (K3 is slipped on day 4)').toBe(0);
-    expect(dueCount(p, 'italian', '1400-1800', day(4)), 'day 4: K2 (since day 1) and K3').toBe(2);
-    expect(dueCount(p, 'italian', '1400-1800', day(11)), 'day 11: K1 as well, but not X').toBe(3);
+    expect(dueCount(p, 'italian', '1400-1600', day(0)), 'day 0: nothing yet (K3 is slipped on day 4)').toBe(0);
+    expect(dueCount(p, 'italian', '1400-1600', day(4)), 'day 4: K2 (since day 1) and K3').toBe(2);
+    expect(dueCount(p, 'italian', '1400-1600', day(11)), 'day 11: K1 as well, but not X').toBe(3);
   });
 
   it("the level's moves by state: 2 New, 2 Learning (K2, K3), 1 Known (K1); the stale key never counts", () => {
-    expect(stateCounts(practised(), 'italian', '1400-1800')).toEqual({ new: 2, learning: 2, known: 1 });
+    expect(stateCounts(practised(), 'italian', '1400-1600')).toEqual({ new: 2, learning: 2, known: 1 });
   });
 
   it('a level never practised has no moves: mastery 0 of 0, nothing due', () => {
     const p = practised();
-    expect(mastery(p, 'italian', 'u1400')).toEqual({ known: 0, total: 0 });
-    expect(stateCounts(p, 'italian', 'u1400')).toEqual({ new: 0, learning: 0, known: 0 });
-    expect(dueCount(p, 'italian', 'u1400', day(11))).toBe(0);
+    expect(mastery(p, 'italian', '1000-1200')).toEqual({ known: 0, total: 0 });
+    expect(stateCounts(p, 'italian', '1000-1200')).toEqual({ new: 0, learning: 0, known: 0 });
+    expect(dueCount(p, 'italian', '1000-1200', day(11))).toBe(0);
   });
 
   it('practising again refreshes the entry (a rebuilt tree): the new keys count, dropped ones do not', () => {
-    const p = setLevelIndex(practised(), 'italian', '1400-1800', [K2, K3, X]);
-    expect(mastery(p, 'italian', '1400-1800')).toEqual({ known: 1, total: 3 }); // X now counts, K1 no longer
-    expect(dueCount(p, 'italian', '1400-1800', day(4))).toBe(2); // K2, K3
-    expect(dueCount(p, 'italian', '1400-1800', day(11))).toBe(3); // and X
+    const p = setLevelIndex(practised(), 'italian', '1400-1600', [K2, K3, X]);
+    expect(mastery(p, 'italian', '1400-1600')).toEqual({ known: 1, total: 3 }); // X now counts, K1 no longer
+    expect(dueCount(p, 'italian', '1400-1600', day(4))).toBe(2); // K2, K3
+    expect(dueCount(p, 'italian', '1400-1600', day(11))).toBe(3); // and X
   });
 
   it('the same key counts at every level and opening it belongs to', () => {
-    let p = setLevelIndex(practised(), 'italian', 'u1400', [K1, K4]);
+    let p = setLevelIndex(practised(), 'italian', '1000-1200', [K1, K4]);
     p = setLevelIndex(p, 'scotch', '1800plus', [K1]);
-    expect(mastery(p, 'italian', 'u1400')).toEqual({ known: 1, total: 2 });
+    expect(mastery(p, 'italian', '1000-1200')).toEqual({ known: 1, total: 2 });
     expect(mastery(p, 'scotch', '1800plus')).toEqual({ known: 1, total: 1 });
-    expect(mastery(p, 'italian', '1400-1800')).toEqual({ known: 1, total: 5 });
+    expect(mastery(p, 'italian', '1400-1600')).toEqual({ known: 1, total: 5 });
   });
 });
 
@@ -232,7 +232,7 @@ describe('a stored record', () => {
 
   /** A record with something in it: KEY Known (due day 11), indexed at one level. */
   function filled(): Progress {
-    let p = setLevelIndex(emptyProgress(), 'sicilian', 'u1400', [KEY, 'p2|b2b3']);
+    let p = setLevelIndex(emptyProgress(), 'sicilian', '1000-1200', [KEY, 'p2|b2b3']);
     for (const d of [0, 1, 4]) p = recordReview(p, KEY, true, day(d));
     return p;
   }
@@ -240,7 +240,7 @@ describe('a stored record', () => {
   /** What a fresh start looks like through the queries. */
   function expectFresh(p: Progress): void {
     expect(moveState(p, KEY)).toBe('new');
-    expect(isStarted(p, 'sicilian', 'u1400')).toBe(false);
+    expect(isStarted(p, 'sicilian', '1000-1200')).toBe(false);
   }
 
   it('reads back what was written', () => {
@@ -248,8 +248,8 @@ describe('a stored record', () => {
     expect(moveState(p, KEY)).toBe('known');
     expect(isDue(p, KEY, day(10))).toBe(false);
     expect(isDue(p, KEY, day(11))).toBe(true);
-    expect(isStarted(p, 'sicilian', 'u1400')).toBe(true);
-    expect(mastery(p, 'sicilian', 'u1400')).toEqual({ known: 1, total: 2 });
+    expect(isStarted(p, 'sicilian', '1000-1200')).toBe(true);
+    expect(mastery(p, 'sicilian', '1000-1200')).toEqual({ known: 1, total: 2 });
   });
 
   it('is versioned: it is stored as JSON with version 1', () => {
@@ -286,8 +286,8 @@ describe('a stored record', () => {
     ['a move that is not an object', (r) => (r.moves[KEY] = 3)],
     ['index missing', (r) => delete r.index],
     ['an index entry that is not an object', (r) => (r.index.sicilian = ['p1|a2a3'])],
-    ['index keys that are not strings', (r) => (r.index.sicilian.u1400 = [KEY, 7])],
-    ['index keys that are not a list', (r) => (r.index.sicilian.u1400 = KEY)],
+    ['index keys that are not strings', (r) => (r.index.sicilian['1000-1200'] = [KEY, 7])],
+    ['index keys that are not a list', (r) => (r.index.sicilian['1000-1200'] = KEY)],
   ];
   it.each(damaged)('a damaged record (%s) is ignored: a fresh start', (_label, damage) => {
     const record = JSON.parse(serializeProgress(filled()));
@@ -473,11 +473,11 @@ describe('a stored record with tallies, a goal and a celebration', () => {
     const old = JSON.stringify({
       version: 1,
       moves: { [KEY]: { state: 'known', clean: 3, due: '2026-10-16', last: day(4) } },
-      index: { italian: { '1400-1800': [KEY] } },
+      index: { italian: { '1400-1600': [KEY] } },
     });
     const p = parseProgress(old);
     expect(moveState(p, KEY)).toBe('known');
-    expect(mastery(p, 'italian', '1400-1800')).toEqual({ known: 1, total: 1 });
+    expect(mastery(p, 'italian', '1400-1600')).toEqual({ known: 1, total: 1 });
     expect(todayTally(p, day(0))).toEqual({ reviews: 0, goal: 20, met: false });
     expect(streak(p, day(0))).toBe(0);
     const next = reviews(p, 20, day(0));
@@ -515,48 +515,48 @@ describe('the mastery celebration (the toast shows once per opening and level)',
   const [K1, K2] = ['p1|a2a3', 'p2|b2b3'];
 
   it('is due once every move of a started level is Known, naming that opening and level', () => {
-    let p = known(setLevelIndex(emptyProgress(), 'italian', 'u1400', [K1, K2]), K1);
+    let p = known(setLevelIndex(emptyProgress(), 'italian', '1000-1200', [K1, K2]), K1);
     expect(celebrateMastery(p), '1 of 2 Known').toBeNull();
     p = known(p, K2);
-    expect(celebrateMastery(p)?.levels).toEqual([{ openingId: 'italian', bandId: 'u1400' }]);
+    expect(celebrateMastery(p)?.levels).toEqual([{ openingId: 'italian', bandId: '1000-1200' }]);
   });
 
   it('once celebrated, never again for that opening and level: not after a slip and Known again', () => {
-    let p = known(known(setLevelIndex(emptyProgress(), 'italian', 'u1400', [K1, K2]), K1), K2);
+    let p = known(known(setLevelIndex(emptyProgress(), 'italian', '1000-1200', [K1, K2]), K1), K2);
     p = celebrateMastery(p)!.progress;
     expect(celebrateMastery(p)).toBeNull();
     p = recordReview(p, K2, false, day(11)); // a slip: back to Learning
     for (const d of [11, 12, 15]) p = recordReview(p, K2, true, day(d)); // Known again
-    expect(mastery(p, 'italian', 'u1400')).toEqual({ known: 2, total: 2 });
+    expect(mastery(p, 'italian', '1000-1200')).toEqual({ known: 2, total: 2 });
     expect(celebrateMastery(p)).toBeNull();
   });
 
   it('each opening and level once: another level and another opening with the same moves celebrate on their own', () => {
-    let p = known(known(setLevelIndex(emptyProgress(), 'italian', 'u1400', [K1, K2]), K1), K2);
+    let p = known(known(setLevelIndex(emptyProgress(), 'italian', '1000-1200', [K1, K2]), K1), K2);
     p = celebrateMastery(p)!.progress;
     p = setLevelIndex(p, 'italian', '1800plus', [K2]);
-    p = setLevelIndex(p, 'scotch', 'u1400', [K1]);
+    p = setLevelIndex(p, 'scotch', '1000-1200', [K1]);
     const next = celebrateMastery(p);
     expect(next?.levels).toEqual([
       { openingId: 'italian', bandId: '1800plus' },
-      { openingId: 'scotch', bandId: 'u1400' },
+      { openingId: 'scotch', bandId: '1000-1200' },
     ]);
     expect(celebrateMastery(next!.progress)).toBeNull();
   });
 
   it('never for a level with no moves of yours, nor one never practised', () => {
-    const p = known(setLevelIndex(emptyProgress(), 'italian', 'u1400', []), K1);
+    const p = known(setLevelIndex(emptyProgress(), 'italian', '1000-1200', []), K1);
     expect(celebrateMastery(p)).toBeNull();
     expect(celebrateMastery(known(emptyProgress(), K1))).toBeNull();
   });
 
   it('changes nothing else in the record', () => {
-    const p = known(known(setLevelIndex(emptyProgress(), 'italian', 'u1400', [K1, K2]), K1), K2);
+    const p = known(known(setLevelIndex(emptyProgress(), 'italian', '1000-1200', [K1, K2]), K1), K2);
     const celebrated = celebrateMastery(p)!.progress;
-    expect(mastery(celebrated, 'italian', 'u1400')).toEqual({ known: 2, total: 2 });
+    expect(mastery(celebrated, 'italian', '1000-1200')).toEqual({ known: 2, total: 2 });
     expect(todayTally(celebrated, day(4))).toEqual(todayTally(p, day(4)));
     expect(moveState(celebrated, K1)).toBe('known');
-    expect(isStarted(celebrated, 'italian', 'u1400')).toBe(true);
+    expect(isStarted(celebrated, 'italian', '1000-1200')).toBe(true);
   });
 });
 
@@ -564,11 +564,11 @@ describe('a stored record with mastery celebrations', () => {
   const [K1, K2] = ['p1|a2a3', 'p2|b2b3'];
   /** Italian at under 1400 fully Known and celebrated. */
   const celebrated = (): Progress =>
-    celebrateMastery(known(known(setLevelIndex(emptyProgress(), 'italian', 'u1400', [K1, K2]), K1), K2))!.progress;
+    celebrateMastery(known(known(setLevelIndex(emptyProgress(), 'italian', '1000-1200', [K1, K2]), K1), K2))!.progress;
 
   it('reads back its celebrations: never again after a reload', () => {
     const p = parseProgress(serializeProgress(celebrated()));
-    expect(mastery(p, 'italian', 'u1400')).toEqual({ known: 2, total: 2 });
+    expect(mastery(p, 'italian', '1000-1200')).toEqual({ known: 2, total: 2 });
     expect(celebrateMastery(p)).toBeNull();
   });
 
@@ -576,19 +576,19 @@ describe('a stored record with mastery celebrations', () => {
     const record = JSON.parse(serializeProgress(celebrated()));
     record.celebrated = { goalDay: '2026-10-09' };
     const p = parseProgress(JSON.stringify(record));
-    expect(mastery(p, 'italian', 'u1400')).toEqual({ known: 2, total: 2 });
-    expect(celebrateMastery(p)?.levels, 'never celebrated').toEqual([{ openingId: 'italian', bandId: 'u1400' }]);
+    expect(mastery(p, 'italian', '1000-1200')).toEqual({ known: 2, total: 2 });
+    expect(celebrateMastery(p)?.levels, 'never celebrated').toEqual([{ openingId: 'italian', bandId: '1000-1200' }]);
   });
 
   const damaged: [string, (r: Record<string, any>) => void][] = [
     ['mastery celebrations that are not an object', (r) => (r.celebrated.mastered = ['italian'])],
-    ['levels that are not a list', (r) => (r.celebrated.mastered.italian = 'u1400')],
+    ['levels that are not a list', (r) => (r.celebrated.mastered.italian = '1000-1200')],
   ];
   it.each(damaged)('a damaged record (%s) is ignored: a fresh start', (_label, damage) => {
     const record = JSON.parse(serializeProgress(celebrated()));
     damage(record);
     const p = parseProgress(JSON.stringify(record));
-    expect(isStarted(p, 'italian', 'u1400')).toBe(false);
+    expect(isStarted(p, 'italian', '1000-1200')).toBe(false);
     expect(moveState(p, K1)).toBe('new');
   });
 });
@@ -597,21 +597,21 @@ describe('mastery as a percentage (the gallery\'s "Known N%")', () => {
   const keys = ['p1|a2a3', 'p2|b2b3', 'p3|c2c3'];
 
   it('is null for a level never practised (the gallery says "Not started")', () => {
-    expect(knownPercent(emptyProgress(), 'italian', 'u1400')).toBeNull();
-    expect(knownPercent(setLevelIndex(emptyProgress(), 'italian', '1800plus', keys), 'italian', 'u1400')).toBeNull();
+    expect(knownPercent(emptyProgress(), 'italian', '1000-1200')).toBeNull();
+    expect(knownPercent(setLevelIndex(emptyProgress(), 'italian', '1800plus', keys), 'italian', '1000-1200')).toBeNull();
   });
 
   it('is 0 for a started level with nothing Known yet', () => {
-    expect(knownPercent(setLevelIndex(emptyProgress(), 'italian', 'u1400', keys), 'italian', 'u1400')).toBe(0);
-    expect(knownPercent(setLevelIndex(emptyProgress(), 'italian', 'u1400', []), 'italian', 'u1400'), 'no moves').toBe(0);
+    expect(knownPercent(setLevelIndex(emptyProgress(), 'italian', '1000-1200', keys), 'italian', '1000-1200')).toBe(0);
+    expect(knownPercent(setLevelIndex(emptyProgress(), 'italian', '1000-1200', []), 'italian', '1000-1200'), 'no moves').toBe(0);
   });
 
   it('rounds down, so 100 means every move is Known: 1 of 3 is 33, 2 of 3 is 66, 3 of 3 is 100', () => {
-    let p = setLevelIndex(emptyProgress(), 'italian', 'u1400', keys);
+    let p = setLevelIndex(emptyProgress(), 'italian', '1000-1200', keys);
     const want = [33, 66, 100];
     keys.forEach((k, i) => {
       p = known(p, k);
-      expect(knownPercent(p, 'italian', 'u1400'), `${i + 1} of 3`).toBe(want[i]);
+      expect(knownPercent(p, 'italian', '1000-1200'), `${i + 1} of 3`).toBe(want[i]);
     });
   });
 });
@@ -621,9 +621,9 @@ describe('the due total (the progress page\'s "N due", across levels and opening
 
   /** K1 and K2 at two Italian levels, K3 in the Scotch; all three slipped on day 0 (due), X too but in no index. */
   function shared(): Progress {
-    let p = setLevelIndex(emptyProgress(), 'italian', 'u1400', [K1, K2]);
+    let p = setLevelIndex(emptyProgress(), 'italian', '1000-1200', [K1, K2]);
     p = setLevelIndex(p, 'italian', '1800plus', [K1, K2]);
-    p = setLevelIndex(p, 'scotch', 'u1400', [K1, K3]);
+    p = setLevelIndex(p, 'scotch', '1000-1200', [K1, K3]);
     for (const k of [K1, K2, K3, X]) p = recordReview(p, k, false, day(0));
     return p;
   }
@@ -653,7 +653,7 @@ describe('whether you have practised at all (the progress page\'s empty state)',
   });
 
   it('once Practice has started on a level, a move has been reviewed or a day has a tally', () => {
-    expect(hasPractised(setLevelIndex(emptyProgress(), 'italian', 'u1400', []))).toBe(true);
+    expect(hasPractised(setLevelIndex(emptyProgress(), 'italian', '1000-1200', []))).toBe(true);
     expect(hasPractised(recordReview(emptyProgress(), E4, true, day(0)))).toBe(true);
     const tallyOnly = parseProgress(JSON.stringify({ version: 1, moves: {}, index: {}, days: { '2026-10-04': { reviews: 20, goal: 20 } } }));
     expect(hasPractised(tallyOnly)).toBe(true);
@@ -664,7 +664,7 @@ describe('the opening you practised last (the landing\'s Start learning)', () =>
   const A = 'pos-a w - -|a2a3';
   const B = 'pos-b w - -|b2b3';
   const indexed = (): Progress =>
-    setLevelIndex(setLevelIndex(setLevelIndex(emptyProgress(), 'italian', 'u1400', [E4, A]), 'scotch', 'u1400', [E4, B]), 'london', 'u1400', []);
+    setLevelIndex(setLevelIndex(setLevelIndex(emptyProgress(), 'italian', '1000-1200', [E4, A]), 'scotch', '1000-1200', [E4, B]), 'london', '1000-1200', []);
   const ALL = ['italian', 'scotch', 'london'];
 
   it('is null on a fresh record, and when levels were started but no move was reviewed', () => {
@@ -698,11 +698,11 @@ describe('the opening you practised last (the landing\'s Start learning)', () =>
 describe('your level in the record', () => {
   it('starts as Auto with nothing cached; a record saved without it reads the same', () => {
     expect(emptyProgress().level).toEqual({ set: null, setAt: null, auto: null });
-    const old = JSON.parse(serializeProgress(setLevelIndex(emptyProgress(), 'italian', 'u1400', ['a'])));
+    const old = JSON.parse(serializeProgress(setLevelIndex(emptyProgress(), 'italian', '1000-1200', ['a'])));
     delete old.level;
     const p = parseProgress(JSON.stringify(old));
     expect(p.level).toEqual({ set: null, setAt: null, auto: null });
-    expect(isStarted(p, 'italian', 'u1400')).toBe(true);
+    expect(isStarted(p, 'italian', '1000-1200')).toBe(true);
   });
 
   it('setLevel sets it with when; null is Auto, also timed (so the later choice wins a merge)', () => {
@@ -712,64 +712,64 @@ describe('your level in the record', () => {
   });
 
   it('cacheAutoLevel keeps the set level and replaces the cache', () => {
-    const p = cacheAutoLevel(setLevel(emptyProgress(), 'u1400', day(1)), '1400-1800');
-    expect(p.level).toEqual({ set: 'u1400', setAt: day(1), auto: '1400-1800' });
+    const p = cacheAutoLevel(setLevel(emptyProgress(), '1000-1200', day(1)), '1400-1600');
+    expect(p.level).toEqual({ set: '1000-1200', setAt: day(1), auto: '1400-1600' });
     expect(cacheAutoLevel(p, null).level.auto).toBeNull();
   });
 
   it('round-trips', () => {
-    const p = cacheAutoLevel(setLevel(emptyProgress(), '1800plus', day(1)), 'u1400');
+    const p = cacheAutoLevel(setLevel(emptyProgress(), '1800plus', day(1)), '1000-1200');
     expect(parseProgress(serializeProgress(p)).level).toEqual(p.level);
   });
 
   it.each([
-    ['an unknown set level', { set: 'u1000', setAt: 5, auto: null }, { set: null, setAt: 5, auto: null }],
-    ['an unknown cached level', { set: null, setAt: null, auto: 'u1000' }, { set: null, setAt: null, auto: null }],
-    ['a setAt that is not a number', { set: 'u1400', setAt: 'today', auto: null }, { set: 'u1400', setAt: null, auto: null }],
+    ['an unknown set level', { set: 'u800', setAt: 5, auto: null }, { set: null, setAt: 5, auto: null }],
+    ['an unknown cached level', { set: null, setAt: null, auto: 'u800' }, { set: null, setAt: null, auto: null }],
+    ['a setAt that is not a number', { set: '1000-1200', setAt: 'today', auto: null }, { set: '1000-1200', setAt: null, auto: null }],
     ['not an object', 'auto', { set: null, setAt: null, auto: null }],
   ])('a level field with %s reads tolerantly; the rest survives', (_label, level, expected) => {
-    const record = JSON.parse(serializeProgress(setLevelIndex(emptyProgress(), 'italian', 'u1400', ['a'])));
+    const record = JSON.parse(serializeProgress(setLevelIndex(emptyProgress(), 'italian', '1000-1200', ['a'])));
     record.level = level;
     const p = parseProgress(JSON.stringify(record));
     expect(p.level).toEqual(expected);
-    expect(isStarted(p, 'italian', 'u1400')).toBe(true);
+    expect(isStarted(p, 'italian', '1000-1200')).toBe(true);
   });
 });
 
 describe('a stored record with level ids this app does not know (a later app\'s)', () => {
   const KEY = 'p1|a2a3';
   function stored(): Record<string, any> {
-    let p = setLevelIndex(emptyProgress(), 'italian', 'u1400', [KEY], ['pun']);
+    let p = setLevelIndex(emptyProgress(), 'italian', '1000-1200', [KEY], ['pun']);
     for (const d of [0, 1, 4]) p = recordReview(p, KEY, true, day(d));
     return JSON.parse(serializeProgress(celebrateMastery(p)!.progress));
   }
 
   it('drops the index entry, keeps the rest', () => {
     const r = stored();
-    r.index.italian.u1000 = ['x'];
-    r.index.scotch = { u1000: ['y'] };
+    r.index.italian.u800 = ['x'];
+    r.index.scotch = { u800: ['y'] };
     const p = parseProgress(JSON.stringify(r));
-    expect(p.index).toEqual({ italian: { u1400: [KEY] }, scotch: {} });
+    expect(p.index).toEqual({ italian: { '1000-1200': [KEY] }, scotch: {} });
     expect(moveState(p, KEY)).toBe('known');
   });
 
   it('drops the punish index entry', () => {
     const r = stored();
-    r.punishIndex.italian['1000-1200'] = ['z'];
-    expect(parseProgress(JSON.stringify(r)).punishIndex).toEqual({ italian: { u1400: ['pun'] } });
+    r.punishIndex.italian.u800 = ['z'];
+    expect(parseProgress(JSON.stringify(r)).punishIndex).toEqual({ italian: { '1000-1200': ['pun'] } });
   });
 
   it('drops the celebration entry', () => {
     const r = stored();
-    r.celebrated.mastered.italian = ['u1400', 'u1000'];
+    r.celebrated.mastered.italian = ['1000-1200', 'u800'];
     const p = parseProgress(JSON.stringify(r));
-    expect(p.celebrated.mastered).toEqual({ italian: ['u1400'] });
+    expect(p.celebrated.mastered).toEqual({ italian: ['1000-1200'] });
     expect(celebrateMastery(p)).toBeNull();
   });
 
   it('still rejects index keys that are not strings', () => {
     const r = stored();
-    r.index.italian.u1000 = [7];
-    expect(isStarted(parseProgress(JSON.stringify(r)), 'italian', 'u1400')).toBe(false);
+    r.index.italian.u800 = [7];
+    expect(isStarted(parseProgress(JSON.stringify(r)), 'italian', '1000-1200')).toBe(false);
   });
 });

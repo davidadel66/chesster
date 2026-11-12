@@ -146,8 +146,8 @@ function tinyBlackTree(): OpeningTree {
     generatedAt: '',
     bands: [
       {
-        bandId: '1400-1800',
-        label: '1400–1800',
+        bandId: '1400-1600',
+        label: '1400–1600',
         ratings: [1400, 1600],
         rootId: 'root',
         nodes: {

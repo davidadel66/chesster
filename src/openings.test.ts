@@ -4,7 +4,9 @@ import { existsSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import {
   AVAILABLE,
+  BANDS,
   CARO_KANN,
+  DEFAULT_BAND,
   DUTCH,
   FRENCH,
   ITALIAN,
@@ -17,6 +19,7 @@ import {
   SCANDINAVIAN,
   SCOTCH,
   SICILIAN,
+  bandConfig,
   openingById,
 } from './openings';
 import type { OpeningConfig, Side } from './openings';
@@ -252,5 +255,26 @@ describe('AVAILABLE', () => {
       (['tree', 'evals', 'notes'] as const).every((kind) => existsSync(dataFile(id, kind))),
     );
     expect([...AVAILABLE].sort()).toEqual([...complete].sort());
+  });
+});
+
+// auto-level spec "Phase 2: six levels" (ADR 0007): the six Lichess explorer groups, lowest first.
+describe('BANDS: the six levels', () => {
+  it('lists the six explorer groups with their ids, labels, ratings, mins and bot ratings', () => {
+    expect(BANDS).toEqual([
+      { id: 'u1000', label: 'Under 1000', ratings: [0], min: 0, botRating: 1000 },
+      { id: '1000-1200', label: '1000–1200', ratings: [1000], min: 1000, botRating: 1100 },
+      { id: '1200-1400', label: '1200–1400', ratings: [1200], min: 1200, botRating: 1300 },
+      { id: '1400-1600', label: '1400–1600', ratings: [1400], min: 1400, botRating: 1500 },
+      { id: '1600-1800', label: '1600–1800', ratings: [1600], min: 1600, botRating: 1700 },
+      { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800, botRating: 2000 },
+    ]);
+  });
+  it('covers every explorer group once', () => {
+    expect(BANDS.flatMap((b) => b.ratings)).toEqual([0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500]);
+  });
+  it('defaults to 1000–1200, and an unknown id reads as the default', () => {
+    expect(DEFAULT_BAND).toBe('1000-1200');
+    expect(bandConfig('u1400' as never).id).toBe('1000-1200');
   });
 });

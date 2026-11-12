@@ -34,7 +34,7 @@ const oldGame = (id: string, platform: string, playedAt: number) => ({
   id,
   platform,
   played_at: new Date(playedAt).toISOString(),
-  summary: { source: platform, playedAt, openingId: 'italian', side: 'white', bandId: '1400-1800', result: 'loss', inBookPlies: 2, leftFirst: 'you', atKey: null, atPly: null, playedSan: null, taughtSan: null, nodeId: null, needed: [] },
+  summary: { source: platform, playedAt, openingId: 'italian', side: 'white', bandId: '1400-1600', result: 'loss', inBookPlies: 2, leftFirst: 'you', atKey: null, atPly: null, playedSan: null, taughtSan: null, nodeId: null, needed: [] },
 })
 const req = (token = 'tok-u1') => new Request('http://app/api/sync', { method: 'POST', headers: { authorization: `Bearer ${token}` } })
 
@@ -139,9 +139,9 @@ describe('POST /api/sync', () => {
   })
 
   it('re-matches a version-2 connection’s Chess.com games once, at the level of their converted rating', async () => {
-    // Stored by summary version 2: a Chess.com rapid 1100 game read as Lichess 1100, so Under 1400.
+    // Stored by summary version 2: a Chess.com rapid 1100 game read as Lichess 1100, so 1000–1200.
     const v2 = oldGame('chesscom-7', 'chesscom', Date.UTC(2026, 9, 5))
-    v2.summary = { ...v2.summary, bandId: 'u1400' }
+    v2.summary = { ...v2.summary, bandId: '1000-1200' }
     const d: FakeDb = {
       tables: {
         connections: [{ user_id: 'u1', platform: 'chesscom', username: 'davidb', verified: false, cursor: { lastMonth: '2026/10', summaryVersion: 2 }, last_synced_at: null, last_error: null }],
@@ -165,8 +165,8 @@ describe('POST /api/sync', () => {
     const body = (await (await sync(req(), deps)).json()) as { added: number; connections: { cursor: Record<string, unknown> }[] }
     expect(read.slice(1), 'the year’s months again, not only from the last one read').toEqual([months[1], months[0]])
     expect(body.added).toBe(0)
-    // ≈ Lichess 1504: 1400–1800; the site's own number stays in the ratings.
-    expect(d.tables.games[0].summary).toMatchObject({ bandId: '1400-1800', speed: 'rapid', ratings: { white: 1100, black: 1510 } })
+    // ≈ Lichess 1504: 1400–1600; the site's own number stays in the ratings.
+    expect(d.tables.games[0].summary).toMatchObject({ bandId: '1400-1600', speed: 'rapid', ratings: { white: 1100, black: 1510 } })
     expect(body.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 3 })
   })
 

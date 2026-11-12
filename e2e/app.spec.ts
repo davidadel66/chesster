@@ -4242,18 +4242,18 @@ test('progress page, filled: your openings grouped by side (White: Italian Game,
   test.setTimeout(60_000);
   const sicilian = readTreeJson('sicilian');
   const london = readTreeJson('london');
-  const itMid = levelKeys(TREE, '1400-1800');
-  const itLow = levelKeys(TREE, 'u1400');
-  const sicMid = levelKeys(sicilian, '1400-1800');
+  const itMid = levelKeys(TREE, '1400-1600');
+  const itLow = levelKeys(TREE, '1000-1200');
+  const sicMid = levelKeys(sicilian, '1400-1600');
   const lonHigh = levelKeys(london, '1800plus');
-  // Italian at 1400–1800: 10 Known, 5 slipped (due); Sicilian: 3 Known, 4 slipped; London indexed only. The
+  // Italian at 1400–1600: 10 Known, 5 slipped (due); Sicilian: 3 Known, 4 slipped; London indexed only. The
   // Italian under 1400 shares some of these moves (the trunk at least), so they count there too.
   const moves: Record<string, SeededMemory> = {};
   for (const k of itMid.slice(0, 10)) moves[k] = KNOWN;
   for (const k of itMid.slice(10, 15)) moves[k] = SLIPPED;
   for (const k of sicMid.slice(0, 3)) moves[k] = KNOWN;
   for (const k of sicMid.slice(3, 7)) moves[k] = SLIPPED;
-  const index = { italian: { '1400-1800': itMid, u1400: itLow }, sicilian: { '1400-1800': sicMid }, london: { '1800plus': lonHigh } };
+  const index = { italian: { '1400-1600': itMid, '1000-1200': itLow }, sicilian: { '1400-1600': sicMid }, london: { '1800plus': lonHigh } };
   const shared = itLow.filter((k) => itMid.includes(k));
   expect(shared.length, 'data: the two Italian levels share moves').toBeGreaterThan(0);
   const counts = (keys: string[]) => ({
@@ -4282,12 +4282,12 @@ test('progress page, filled: your openings grouped by side (White: Italian Game,
   await expect(progressGroup(page, 'white').getByTestId('progress-opening-name')).toHaveText(['Italian Game', 'London System']);
   await expect(progressGroup(page, 'black').getByTestId('progress-opening-name')).toHaveText(['Sicilian Defense']);
 
-  // Each opening: the levels started there, your level first (signed out, the level you practised most: 1400–1800);
+  // Each opening: the levels started there, your level first (signed out, the level you practised most: 1400–1600);
   // its due count; Practise (no level: it opens at yours).
   const want: { id: string; due: number; levels: Partial<Record<BandId, string[]>>; order: BandId[] }[] = [
-    { id: 'italian', due: dueIn(itMid, itLow), levels: index.italian, order: ['1400-1800', 'u1400'] },
+    { id: 'italian', due: dueIn(itMid, itLow), levels: index.italian, order: ['1400-1600', '1000-1200'] },
     { id: 'london', due: 0, levels: index.london, order: ['1800plus'] },
-    { id: 'sicilian', due: dueIn(sicMid), levels: index.sicilian, order: ['1400-1800'] },
+    { id: 'sicilian', due: dueIn(sicMid), levels: index.sicilian, order: ['1400-1600'] },
   ];
   for (const o of want) {
     const card = progressOpening(page, o.id);

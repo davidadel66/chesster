@@ -98,7 +98,7 @@ function buildBand(rootChildren: string[], defs: Def[], firstMove?: string): Ban
       children: d.children,
     };
   }
-  return { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes };
+  return { bandId: '1400-1600', label: '1400–1600', ratings: [1400], rootId: 'root', nodes };
 }
 
 const A = 'f8c5.c2c3'; // 3…Bc5 4.c3

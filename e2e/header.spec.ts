@@ -10,7 +10,7 @@ import { installFakeSupabase, presetSignedIn } from './fakes/account';
 
 const PROGRESS_KEY = 'chess-tree:progress';
 const ITALIAN = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
-const MID = '1400-1800';
+const MID = '1400-1600';
 const italianMid = ITALIAN.bands.find((b) => b.bandId === MID)!;
 
 /** The pages that carry the header, with the link that is the current page on each (null: none). */

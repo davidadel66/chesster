@@ -137,7 +137,7 @@ test('Book & after book: the openings, the chosen one’s numbers, its costliest
 test('the costliest habit: Show game opens the newest such game at that move; Practise this line goes to its book exit at its level', async ({ page }) => {
   const list = await seededPage(page);
   const qa = list.find((g) => g.id === 'qa')!;
-  await expect(page.getByTestId('book-habit-practise')).toHaveAttribute('href', learnHash('queens-gambit', { node: 'qg-exit-a', band: '1400-1800' }, 'practice'));
+  await expect(page.getByTestId('book-habit-practise')).toHaveAttribute('href', learnHash('queens-gambit', { node: 'qg-exit-a', band: '1400-1600' }, 'practice'));
 
   await page.getByTestId('book-habit-show').click();
   const dialog = page.getByTestId('game-dialog');
@@ -151,7 +151,7 @@ test('the costliest habit: Show game opens the newest such game at that move; Pr
   await page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]').click();
   const [kp] = hotspots(list.filter((g) => g.game.openingId === 'kings-pawn'));
   const spot = page.getByTestId('book-hotspot');
-  await expect(spot.getByRole('link', { name: 'Practise' })).toHaveAttribute('href', learnHash('kings-pawn', { node: 'kp-exit', band: '1400-1800' }, 'practice'));
+  await expect(spot.getByRole('link', { name: 'Practise' })).toHaveAttribute('href', learnHash('kings-pawn', { node: 'kp-exit', band: '1400-1600' }, 'practice'));
   await spot.getByRole('button', { name: 'Show game' }).click();
   await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(gameDrill(list.find((g) => g.id === kp.game)!).moves[kp.ply]));
 });

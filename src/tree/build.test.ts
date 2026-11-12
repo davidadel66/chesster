@@ -167,11 +167,14 @@ describe('openings constants', () => {
   it('ITALIAN, BANDS, DEFAULT_BAND, SPEEDS and TREE_PARAMS match the spec', () => {
     expect(ITALIAN).toEqual({ id: 'italian', name: 'Italian Game', learner: 'white', trunk: TRUNK, blurb: expect.any(String) });
     expect(BANDS).toEqual([
-      { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200], min: 0, botRating: 1200 },
-      { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400, botRating: 1600 },
+      { id: 'u1000', label: 'Under 1000', ratings: [0], min: 0, botRating: 1000 },
+      { id: '1000-1200', label: '1000–1200', ratings: [1000], min: 1000, botRating: 1100 },
+      { id: '1200-1400', label: '1200–1400', ratings: [1200], min: 1200, botRating: 1300 },
+      { id: '1400-1600', label: '1400–1600', ratings: [1400], min: 1400, botRating: 1500 },
+      { id: '1600-1800', label: '1600–1800', ratings: [1600], min: 1600, botRating: 1700 },
       { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800, botRating: 2000 },
     ]);
-    expect(DEFAULT_BAND).toBe('u1400');
+    expect(DEFAULT_BAND).toBe('1000-1200');
     expect(SPEEDS).toEqual(['blitz', 'rapid', 'classical']);
     expect(TREE_PARAMS).toEqual(BASE);
   });
@@ -961,12 +964,15 @@ function bandAwareClient(byRatings: Record<string, Map<string, ExplorerPosition>
   return { client, calls };
 }
 
-function threeBandFixtures() {
-  // Under 1400: root too small -> 1 node, 1 leaf, max depth 0
-  const u1400 = fixtures(TRUNK);
-  u1400.add([], P(200, [M('f8c5', 'Bc5', 150)]));
+/** Three of the levels (Under 1000, 1400–1600, 1800+), lowest first, for the three-band fixtures below. */
+const THREE_BANDS: BandConfig[] = [BANDS[0], BANDS[3], BANDS[5]];
 
-  // 1400–1800: root + 'f8c5.c2c3' (learner, leaf) + 'g8f6' (no learner) -> 3 nodes, 2 leaves, max depth 1
+function threeBandFixtures() {
+  // Under 1000: root too small -> 1 node, 1 leaf, max depth 0
+  const low = fixtures(TRUNK);
+  low.add([], P(200, [M('f8c5', 'Bc5', 150)]));
+
+  // 1400–1600: root + 'f8c5.c2c3' (learner, leaf) + 'g8f6' (no learner) -> 3 nodes, 2 leaves, max depth 1
   const mid = fixtures(TRUNK);
   mid.add([], P(1000, [M('f8c5', 'Bc5', 600), M('g8f6', 'Nf6', 400)], O_ROOT));
   mid.add(['f8c5'], P(500, [M('c2c3', 'c3', 500)]));
@@ -982,8 +988,8 @@ function threeBandFixtures() {
   high.add(['g8f6', 'd2d3', 'f8e7', 'c2c3'], P(0, []));
 
   return {
-    '0,1000,1200': u1400.map,
-    '1400,1600': mid.map,
+    '0': low.map,
+    '1400': mid.map,
     '1800,2000,2200,2500': high.map,
   };
 }
@@ -995,7 +1001,7 @@ describe('buildOpeningTree', () => {
     const speeds = ['blitz', 'rapid', 'classical'];
 
     const before = Date.now();
-    const tree = await buildOpeningTree(ITALIAN, BANDS, fake.client, params(), speeds);
+    const tree = await buildOpeningTree(ITALIAN, THREE_BANDS, fake.client, params(), speeds);
     const after = Date.now();
 
     expect(Object.keys(tree).sort()).toEqual(
@@ -1012,9 +1018,9 @@ describe('buildOpeningTree', () => {
     expect(Date.parse(tree.generatedAt)).toBeGreaterThanOrEqual(before);
     expect(Date.parse(tree.generatedAt)).toBeLessThanOrEqual(after);
 
-    expect(tree.bands.map((b) => b.bandId)).toEqual(['u1400', '1400-1800', '1800plus']);
-    expect(tree.bands.map((b) => b.label)).toEqual(['Under 1400', '1400–1800', '1800+']);
-    expect(tree.bands.map((b) => b.ratings)).toEqual([[0, 1000, 1200], [1400, 1600], [1800, 2000, 2200, 2500]]);
+    expect(tree.bands.map((b) => b.bandId)).toEqual(['u1000', '1400-1600', '1800plus']);
+    expect(tree.bands.map((b) => b.label)).toEqual(['Under 1000', '1400–1600', '1800+']);
+    expect(tree.bands.map((b) => b.ratings)).toEqual([[0], [1400], [1800, 2000, 2200, 2500]]);
     expect(tree.bands.map((b) => b.rootId)).toEqual(['root', 'root', 'root']);
     expect(tree.bands.map((b) => b.nodes.root.games)).toEqual([200, 1000, 2000]);
     expect(tree.bands.map((b) => ids(b))).toEqual([
@@ -1025,11 +1031,11 @@ describe('buildOpeningTree', () => {
 
     // Bands are built one after another: every call of band i precedes every call of band i+1.
     expect(fake.calls.map((c) => c.ratings.join(','))).toEqual([
-      '0,1000,1200',
-      '1400,1600',
-      '1400,1600',
-      '1400,1600',
-      '1400,1600',
+      '0',
+      '1400',
+      '1400',
+      '1400',
+      '1400',
       '1800,2000,2200,2500',
       '1800,2000,2200,2500',
       '1800,2000,2200,2500',
@@ -1045,28 +1051,28 @@ describe('buildOpeningTree', () => {
       events.push(`log:${msg}`);
     };
 
-    await buildOpeningTree(ITALIAN, BANDS, fake.client, params(), ['blitz', 'rapid', 'classical'], log);
+    await buildOpeningTree(ITALIAN, THREE_BANDS, fake.client, params(), ['blitz', 'rapid', 'classical'], log);
 
     const logs = events.filter((e) => e.startsWith('log:'));
     expect(logs).toEqual([
-      'log:Building band Under 1400…',
-      'log:Under 1400: 1 nodes, 1 leaves, max depth 0',
-      'log:Building band 1400–1800…',
-      'log:1400–1800: 3 nodes, 2 leaves, max depth 1',
+      'log:Building band Under 1000…',
+      'log:Under 1000: 1 nodes, 1 leaves, max depth 0',
+      'log:Building band 1400–1600…',
+      'log:1400–1600: 3 nodes, 2 leaves, max depth 1',
       'log:Building band 1800+…',
       'log:1800+: 3 nodes, 1 leaves, max depth 2',
     ]);
     // "Before each band" / "after it": the log lines bracket that band's client calls.
     expect(events).toEqual([
-      'log:Building band Under 1400…',
-      'call:0,1000,1200',
-      'log:Under 1400: 1 nodes, 1 leaves, max depth 0',
-      'log:Building band 1400–1800…',
-      'call:1400,1600',
-      'call:1400,1600',
-      'call:1400,1600',
-      'call:1400,1600',
-      'log:1400–1800: 3 nodes, 2 leaves, max depth 1',
+      'log:Building band Under 1000…',
+      'call:0',
+      'log:Under 1000: 1 nodes, 1 leaves, max depth 0',
+      'log:Building band 1400–1600…',
+      'call:1400',
+      'call:1400',
+      'call:1400',
+      'call:1400',
+      'log:1400–1600: 3 nodes, 2 leaves, max depth 1',
       'log:Building band 1800+…',
       'call:1800,2000,2200,2500',
       'call:1800,2000,2200,2500',
@@ -1081,8 +1087,8 @@ describe('buildOpeningTree', () => {
     const fx = fixtures(CASTLE.trunk);
     fx.add([], P(10, []));
     const events: string[] = [];
-    const fake = bandAwareClient({ '1400,1600': fx.map }, events);
-    const band: BandConfig = { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400, botRating: 1600 };
+    const fake = bandAwareClient({ '1400': fx.map }, events);
+    const band: BandConfig = { id: '1400-1600', label: '1400–1600', ratings: [1400], min: 1400, botRating: 1500 };
 
     const tree = await buildOpeningTree(CASTLE, [band], fake.client, params(), ['rapid']);
 
@@ -1647,7 +1653,7 @@ describe('buildOpeningTree: engine veto', () => {
     high.add(['f8c5'], P(5000, [M('c2c3', 'c3', 3000), M('d2d3', 'd3', 2000)]));
     high.add(['f8c5', 'd2d3'], P(100, []));
     const bands: BandConfig[] = [
-      { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400, botRating: 1600 },
+      { id: '1400-1600', label: '1400–1600', ratings: [1400], min: 1400, botRating: 1500 },
       { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800, botRating: 2000 },
     ];
     const evals = evalMap([
@@ -1656,7 +1662,7 @@ describe('buildOpeningTree: engine veto', () => {
       [['f8c5', 'c2c3'], { cp: 0 }],
       [['f8c5', 'd2d3'], { cp: 100 }], // veto: c3 → d3
     ]);
-    return { maps: { '1400,1600': mid.map, '1800,2000,2200,2500': high.map }, bands, evals };
+    return { maps: { '1400': mid.map, '1800,2000,2200,2500': high.map }, bands, evals };
   }
 
   it('passes log and evaluator through to every band and logs a [veto] line per override with that band label', async () => {
@@ -1674,12 +1680,12 @@ describe('buildOpeningTree: engine veto', () => {
 
     const lines = sink.vetoes();
     expect(lines).toEqual([
-      '[veto] 1400–1800 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6: d3 → Ng5',
+      '[veto] 1400–1600 1.e4 e5 2.Nf3 Nc6 3.Bc4 Nf6: d3 → Ng5',
       '[veto] 1800+ 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5: c3 → d3',
     ]);
     // Each veto line falls inside its own band's build.
     const at = (s: string) => sink.lines.indexOf(s);
-    expect(sink.lines.indexOf(lines[0])).toBeGreaterThan(at('Building band 1400–1800…'));
+    expect(sink.lines.indexOf(lines[0])).toBeGreaterThan(at('Building band 1400–1600…'));
     expect(sink.lines.indexOf(lines[0])).toBeLessThan(at('Building band 1800+…'));
     expect(sink.lines.indexOf(lines[1])).toBeGreaterThan(at('Building band 1800+…'));
   });
@@ -1904,18 +1910,18 @@ describe("buildBandTree: the Black root's opening", () => {
 
 describe('buildOpeningTree: a Black opening', () => {
   it('records side Black and the trunk SAN only; each level picks its own first move', async () => {
-    const u1400 = fixtures(TRUNK);
-    u1400.add([], P(2000, [Bm('g8f6', 'Nf6', 1000), Bm('f8c5', 'Bc5', 800, 0.4)]));
-    u1400.add(['g8f6'], P(1000, [M('f3g5', 'Ng5', 600), M('d2d3', 'd3', 400)]));
-    u1400.add(['g8f6', 'f3g5'], P(100, []));
-    u1400.add(['g8f6', 'd2d3'], P(100, []));
+    const low = fixtures(TRUNK);
+    low.add([], P(2000, [Bm('g8f6', 'Nf6', 1000), Bm('f8c5', 'Bc5', 800, 0.4)]));
+    low.add(['g8f6'], P(1000, [M('f3g5', 'Ng5', 600), M('d2d3', 'd3', 400)]));
+    low.add(['g8f6', 'f3g5'], P(100, []));
+    low.add(['g8f6', 'd2d3'], P(100, []));
     const high = fixtures(TRUNK);
     high.add([], P(2000, [Bm('f8c5', 'Bc5', 1100), Bm('g8f6', 'Nf6', 800)]));
     high.add(['f8c5'], P(1100, [M('c2c3', 'c3', 700), M('d2d3', 'd3', 400)]));
     high.add(['f8c5', 'c2c3'], P(100, []));
     high.add(['f8c5', 'd2d3'], P(100, []));
-    const bands: BandConfig[] = [BANDS[0], BANDS[2]];
-    const fake = bandAwareClient({ '0,1000,1200': u1400.map, '1800,2000,2200,2500': high.map }, []);
+    const bands: BandConfig[] = [BANDS[0], BANDS[5]];
+    const fake = bandAwareClient({ '0': low.map, '1800,2000,2200,2500': high.map }, []);
     const sink = logSink();
 
     const tree = await buildOpeningTree(ITALIAN_BLACK, bands, fake.client, params(), ['rapid'], sink.log);
@@ -1932,8 +1938,8 @@ describe('buildOpeningTree: a Black opening', () => {
     ]);
     expect(tree.bands.map((b) => b.nodes.root.games)).toEqual([1000, 1100]);
     expect(sink.lines.filter((l) => !l.startsWith('Building'))).toEqual([
-      'Under 1400: first move Nf6',
-      'Under 1400: 3 nodes, 2 leaves, max depth 1',
+      'Under 1000: first move Nf6',
+      'Under 1000: 3 nodes, 2 leaves, max depth 1',
       '1800+: first move Bc5',
       '1800+: 3 nodes, 2 leaves, max depth 1',
     ]);

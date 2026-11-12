@@ -158,7 +158,7 @@ export const AVAILABLE: OpeningId[] = [
   'dutch',
 ]
 
-export type BandId = 'u1400' | '1400-1800' | '1800plus'
+export type BandId = 'u1000' | '1000-1200' | '1200-1400' | '1400-1600' | '1600-1800' | '1800plus'
 export interface BandConfig {
   id: BandId
   label: string
@@ -166,17 +166,20 @@ export interface BandConfig {
   min: number // the lowest Lichess rating in the level; its range runs to the next level's min (`bandForRating`)
   botRating: number // the bot's strength at this level (`strengthFor`) and the rating its games are summarised at (`ratingFor`)
 }
-/** The levels, lowest first (`bandForRating` relies on the order). */
+/** The levels, lowest first (`bandForRating` relies on the order): the Lichess explorer's groups (ADR 0007). */
 export const BANDS: BandConfig[] = [
-  { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200], min: 0, botRating: 1200 },
-  { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400, botRating: 1600 },
+  { id: 'u1000', label: 'Under 1000', ratings: [0], min: 0, botRating: 1000 },
+  { id: '1000-1200', label: '1000–1200', ratings: [1000], min: 1000, botRating: 1100 },
+  { id: '1200-1400', label: '1200–1400', ratings: [1200], min: 1200, botRating: 1300 },
+  { id: '1400-1600', label: '1400–1600', ratings: [1400], min: 1400, botRating: 1500 },
+  { id: '1600-1800', label: '1600–1800', ratings: [1600], min: 1600, botRating: 1700 },
   { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800, botRating: 2000 },
 ]
-export const DEFAULT_BAND: BandId = 'u1400' // no rating: the level most newcomers are at (auto-level spec)
+export const DEFAULT_BAND: BandId = '1000-1200' // no rating: the level most newcomers are at (auto-level spec)
 /** A level's config by id; the default level's for an id no longer in `BANDS`. */
 export const bandConfig = (id: BandId): BandConfig => BANDS.find((b) => b.id === id) ?? BANDS.find((b) => b.id === DEFAULT_BAND)!
 /** The level the landing shows its tree and numbers at (a visitor has no level yet); its §01 layout is tuned to this tree. */
-export const LANDING_BAND: BandId = '1400-1800'
+export const LANDING_BAND: BandId = '1400-1600'
 export const SPEEDS = ['blitz', 'rapid', 'classical']
 
 export interface TreeParams {

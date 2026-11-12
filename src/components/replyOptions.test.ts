@@ -12,7 +12,7 @@ import type { BandTree, OpeningTree } from '../tree/types';
 const italian = JSON.parse(
   readFileSync(new URL('../data/italian.tree.json', import.meta.url), 'utf8'),
 ) as OpeningTree;
-const band = italian.bands.find((b) => b.bandId === '1400-1800') as BandTree;
+const band = italian.bands.find((b) => b.bandId === '1400-1600') as BandTree;
 
 // 3…Bc5 4.c3, the root's first reply; its own replies are 4…Nf6 5.d4, 4…d6 5.d4 and 4…h6 5.d4.
 const BC5 = 'f8c5.c2c3';
@@ -82,7 +82,7 @@ describe('optionsAt', () => {
     const sicilian = JSON.parse(
       readFileSync(new URL('../data/sicilian.tree.json', import.meta.url), 'utf8'),
     ) as OpeningTree;
-    const sBand = sicilian.bands.find((b) => b.bandId === '1400-1800') as BandTree;
+    const sBand = sicilian.bands.find((b) => b.bandId === '1400-1600') as BandTree;
     const at = optionsAt(sicilian, sBand, 'root', 1);
     expect(at.onBoard).toBe(true);
     expect(at.options.map(({ reply, yourMove, from, to }) => ({ reply, yourMove, from, to }))).toEqual([
