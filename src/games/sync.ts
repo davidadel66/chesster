@@ -13,9 +13,10 @@ export const FIRST_SYNC_DAYS = 365
 export const FIRST_SYNC_GAMES = 500
 /**
  * The summaries' shape the cursor's games were stored with: 2 = with speed, clock and ratings; 3 = matched at the
- * level of the game's rating converted to Lichess's scale (auto-level 01), so Chess.com games are re-matched.
+ * level of the game's rating converted to Lichess's scale (auto-level 01), so Chess.com games are re-matched;
+ * 4 = matched against the six-level trees (auto-level 06, ADR 0007), so every site game is re-matched.
  */
-export const SUMMARY_VERSION = 3
+export const SUMMARY_VERSION = 4
 export const LATER_SYNC_GAMES = 100
 export const VISIT_SYNC_AFTER_MS = 15 * 60_000 // a visit syncs a site older than this (ADR 0004)
 export const USER_SYNC_THROTTLE_MS = 60_000

@@ -43,7 +43,7 @@ Your move that exploits a mistake, the engine's best answer. One of your moves: 
 _Avoid_: refutation
 
 **Level**:
-A rating range of Lichess players (under 1400, 1400–1800, 1800+) whose games shape the tree's moves and percentages.
+A rating range of Lichess players (under 1000, 1000–1200, 1200–1400, 1400–1600, 1600–1800, 1800+) whose games shape the tree's moves and percentages. The default level, used without a rating, is 1000–1200.
 _Avoid_: band (code name only), rating band
 
 **Your level**:

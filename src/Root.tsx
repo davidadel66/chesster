@@ -5,6 +5,7 @@ import { useAnalysisQueue } from './account/analysisQueue'
 import { saveBotGame } from './account/games'
 import { createRemoteSaver, loadRemote, saveRemote } from './account/remote'
 import { useSession } from './account/session'
+import type { Session } from './account/session'
 import { useVisitSync } from './account/visitSync'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -18,7 +19,7 @@ import type { ToastMessage } from './components/Toast'
 import { OpeningDataContext, loadOpening } from './data/registry'
 import { autoToCache, levelFor, yourLevel } from './level/level'
 import type { PlayerLevel } from './level/level'
-import { AVAILABLE, BANDS, openingById } from './openings'
+import { AVAILABLE, BANDS, openingById, resolveBand } from './openings'
 import type { BandId, OpeningId } from './openings'
 import {
   addGames,
@@ -35,7 +36,9 @@ import {
   streak,
 } from './progress/progress'
 import type { GameSummary, Goal, OpeningLevel, Progress, ReviewKind } from './progress/progress'
+import type { OpeningTree } from './tree/types'
 import { mergeProgress } from './progress/merge'
+import { heldOpenings, resolveLegacy } from './progress/migrate'
 import { loadProgress, saveProgress } from './progress/storage'
 import { useRoute } from './route'
 
@@ -111,6 +114,8 @@ export function Root() {
   const [{ progress, persisted, at }, setStored] = useState(() => ({ ...loadProgress(), at: Date.now() }))
   // Signing in merges the browser's record with the account's, once per account (profiles spec).
   const mergedFor = useRef<string | null>(null)
+  // The sign-in whose record has been merged in (a session object lasts one sign-in, so signing in again waits for its own merge).
+  const [mergedSession, setMergedSession] = useState<Session | null>(null)
   useEffect(() => {
     if (session.status !== 'in') {
       if (session.status === 'out') mergedFor.current = null
@@ -128,6 +133,7 @@ export function Root() {
         void saveRemote(id, merged)
         return { progress: merged, persisted: persistedNow, at: Date.now() }
       })
+      setMergedSession(session)
     })
     return () => {
       live = false
@@ -203,6 +209,35 @@ export function Root() {
     () => yourLevel(progress, gamesForLevel === null || gamesForLevel === 'loading' ? gamesForLevel : Object.values(gamesForLevel), at),
     [progress, gamesForLevel, at],
   )
+  // The switch-over to six levels (auto-level 06, ADR 0007): what a phase-1 record held at a retired level is
+  // mapped once your Auto level is known (signed out at once; signed in once the account's record is merged and
+  // its games are read), from the held openings' trees, through `change`.
+  const latest = useRef({ progress, change })
+  useEffect(() => {
+    latest.current = { progress, change }
+  })
+  const autoKnown =
+    session.status === 'off' ||
+    session.status === 'out' ||
+    (session.status === 'in' && mergedSession === session && accountGames !== null && typeof accountGames === 'object')
+  const legacyPass = progress.legacy !== undefined && autoKnown ? `${level.auto}:${heldOpenings(progress).join(',')}` : null
+  useEffect(() => {
+    if (legacyPass === null) return
+    const auto = level.auto
+    let live = true
+    const ids = heldOpenings(latest.current.progress).filter(isAvailable)
+    Promise.all(ids.map((id) => loadOpening(id).then((d): [string, OpeningTree] => [id, d.tree]))).then(
+      (trees) => {
+        if (!live) return
+        const now = Date.now()
+        latest.current.change(resolveLegacy(latest.current.progress, auto, Object.fromEntries(trees)), now)
+      },
+      () => {}, // a tree that fails to load: the entries stay held, and the next visit tries again
+    )
+    return () => {
+      live = false
+    }
+  }, [legacyPass, level.auto])
   // The study app takes your level at mount: with nothing cached it waits for the games (or the session) instead
   // of opening at the default and staying there.
   const levelKnown = (session.status !== 'loading' && accountGames !== 'loading') || progress.level.set !== null || progress.level.auto !== null
@@ -240,7 +275,7 @@ export function Root() {
             streak={streakNow}
             level={level}
             onSetLevel={onSetLevel}
-            initialBand={route.band}
+            initialBand={route.band === undefined ? undefined : resolveBand(route.band, level.bandId)}
             initialNode={route.node}
             initialMode={route.mode}
             onBotGameBusy={setBotGameBusy}
