@@ -16,7 +16,7 @@ import { ProgressPage } from './components/ProgressPage'
 import { Toast } from './components/Toast'
 import type { ToastMessage } from './components/Toast'
 import { OpeningDataContext, loadOpening } from './data/registry'
-import { autoToCache, yourLevel } from './level/level'
+import { autoToCache, levelFor, yourLevel } from './level/level'
 import type { PlayerLevel } from './level/level'
 import { AVAILABLE, BANDS, openingById } from './openings'
 import type { BandId, OpeningId } from './openings'
@@ -192,7 +192,7 @@ export function Root() {
   // it's saved here, never sent to the account on its own.
   const accountGames = useAccountGames(session, visitSync, (games) =>
     setStored((s) => {
-      const auto = autoToCache(yourLevel(s.progress, Object.values(games), Date.now()))
+      const auto = autoToCache(levelFor(Object.values(games), null, Date.now()))
       if (s.progress.level.auto === auto) return s
       const next = cacheAutoLevel(s.progress, auto)
       return { ...s, progress: next, persisted: s.persisted && saveProgress(next) }
@@ -206,6 +206,10 @@ export function Root() {
   // The study app takes your level at mount: with nothing cached it waits for the games (or the session) instead
   // of opening at the default and staying there.
   const levelKnown = (session.status !== 'loading' && accountGames !== 'loading') || progress.level.set !== null || progress.level.auto !== null
+  // Only a study page's first mount waits: one already open (say, you sign in from it) stays mounted.
+  const learnKey = route.name === 'learn' ? `${route.openingId}:${route.band ?? ''}:${route.node ?? ''}:${route.mode ?? ''}` : null
+  const [openedAt, setOpenedAt] = useState<string | null>(null)
+  if (levelKnown && learnKey !== null && openedAt !== learnKey) setOpenedAt(learnKey) // derived during render, not in an effect
   const streakNow = streak(progress, at)
 
   let page: ReactNode
@@ -223,13 +227,13 @@ export function Root() {
   else if (route.name === 'progress')
     page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
   else if (!isAvailable(route.openingId)) page = <NotFound />
-  else if (!levelKnown) page = loading
+  else if (!levelKnown && openedAt !== learnKey) page = loading
   else
     page = (
       <ErrorBoundary key={route.openingId}>
         <Suspense fallback={loading}>
           <LearnRoute
-            key={`${route.openingId}:${route.band ?? ''}:${route.node ?? ''}:${route.mode ?? ''}`}
+            key={learnKey!}
             id={route.openingId}
             progress={progress}
             streak={streakNow}

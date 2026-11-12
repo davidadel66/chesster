@@ -490,6 +490,9 @@ const isLevels = (x: unknown): boolean =>
 const knownLevels = (x: Json): Partial<Record<BandId, string[]>> =>
   Object.fromEntries(Object.entries(x).filter(([level]) => isLevel(level))) as Partial<Record<BandId, string[]>>
 
+const knownMastered = (x: Record<string, BandId[]>): Record<string, BandId[]> =>
+  Object.fromEntries(Object.entries(x).map(([id, levels]) => [id, levels.filter(isLevel)]))
+
 const knownIndex = (x: Json): Record<string, Partial<Record<BandId, string[]>>> =>
   Object.fromEntries(Object.entries(x).map(([id, levels]) => [id, knownLevels(levels as Json)]))
 
@@ -614,7 +617,7 @@ export function parseProgress(text: string | null): Progress {
     punishIndex: knownIndex(punishIndex),
     days: days as Progress['days'],
     goal,
-    celebrated: { goalDay: celebrated.goalDay ?? null, mastered: Object.fromEntries(Object.entries(celebrated.mastered ?? {}).map(([id, levels]) => [id, levels.filter(isLevel)])), fullDay: celebrated.fullDay ?? null },
+    celebrated: { goalDay: celebrated.goalDay ?? null, mastered: knownMastered(celebrated.mastered ?? {}), fullDay: celebrated.fullDay ?? null },
     lichess,
     chesscom,
     games: knownGames(games),

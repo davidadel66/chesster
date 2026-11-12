@@ -4,14 +4,15 @@ import { loadAccountGames } from './games'
 import type { Session } from './session'
 import type { VisitSync } from './visitSync'
 
+/** The account's games as `useAccountGames` holds them. */
+export type AccountGames = Record<string, GameSummary> | 'loading' | 'failed' | null
+
 /**
  * The account's games, for your level (auto-level spec, "Where the level is held"): read once per sign-in and
  * again after each visit sync that fetched something (`visitSync.version`). 'loading' while signed in before
  * the first read has landed (a failed read counts as landed, with no games: the cached level stays the
  * fallback); null when signed out. `onRead` hears each read as it lands.
  */
-export type AccountGames = Record<string, GameSummary> | 'loading' | 'failed' | null
-
 export function useAccountGames(session: Session, visitSync: VisitSync, onRead: (games: Record<string, GameSummary>) => void): AccountGames {
   const userId = session.status === 'in' ? session.user.id : null
   // Tagged with the account it was read for: signed out or in as someone else, it doesn't count.

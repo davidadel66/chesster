@@ -151,9 +151,11 @@ describe('levelFor: hysteresis', () => {
     expect(levelFor(series(1600, 1300, 1300, 1900, 1900, 1900), null, NOW).bandId).toBe('1800plus')
   })
 
-  it('a game exactly MARGIN past the boundary is clear; one point less is not', () => {
+  it('clear means more than MARGIN outside the range: 1440 is 41 above Under 1400’s top (1399), 1439 only 40; 1359 is 41 below 1400, 1360 only 40', () => {
     expect(levelFor(series(1000, 1440, 1440, 1440), null, NOW).bandId).toBe('1400-1800')
     expect(levelFor(series(1000, 1439, 1440, 1440), null, NOW).bandId).toBe('u1400')
+    expect(levelFor(series(1500, 1359, 1359, 1359), null, NOW).bandId).toBe('u1400')
+    expect(levelFor(series(1500, 1360, 1359, 1359), null, NOW).bandId).toBe('1400-1800')
   })
 })
 
@@ -171,11 +173,14 @@ describe('levelFor: a set level', () => {
 // Owner's call 1 (decisions.md): before the default, the level you have practised most.
 describe('levelFor: the level you practised most', () => {
   it('comes before the default when there is no rating', () => {
-    expect(levelFor([], null, NOW, '1800plus')).toEqual({ bandId: '1800plus', source: 'practised', rating: null, auto: '1800plus' })
+    expect(levelFor([], null, NOW, () => '1800plus')).toEqual({ bandId: '1800plus', source: 'practised', rating: null, auto: '1800plus' })
   })
 
   it('your rating comes before it', () => {
-    expect(levelFor(series(1300), null, NOW, '1800plus')).toMatchObject({ bandId: 'u1400', source: 'auto' })
+    let asked = false
+    const practisedMost = () => ((asked = true), '1800plus' as const)
+    expect(levelFor(series(1300), null, NOW, practisedMost)).toMatchObject({ bandId: 'u1400', source: 'auto' })
+    expect(asked, 'not even asked').toBe(false)
   })
 })
 
@@ -225,7 +230,7 @@ describe('yourLevel (what Root shows)', () => {
 describe('autoToCache', () => {
   it('the Auto level when it came from your rating, else none', () => {
     expect(autoToCache(levelFor(series(1650), '1800plus', NOW))).toBe('1400-1800')
-    expect(autoToCache(levelFor([], null, NOW, '1800plus'))).toBeNull()
+    expect(autoToCache(levelFor([], null, NOW, () => '1800plus'))).toBeNull()
     expect(autoToCache(levelFor([], null, NOW))).toBeNull()
   })
 })
