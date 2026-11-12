@@ -658,7 +658,7 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* ---- Band chip and menu (study header) ---- */
+/* ---- Your level's chip and menu (LevelMenu, study header) ---- */
 
 .band-menu {
   position: relative;
@@ -709,6 +709,13 @@ button:disabled {
 
 .band-menu-list button:hover {
   background: var(--surface-2);
+}
+
+/* Auto first, set apart from the levels. */
+.band-menu-list .level-auto {
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 6px 6px 0 0;
 }
 
 .band-menu-list button[aria-checked='true'] {

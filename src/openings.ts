@@ -171,7 +171,9 @@ export const BANDS: BandConfig[] = [
   { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400 },
   { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800 },
 ]
-export const DEFAULT_BAND: BandId = '1400-1800'
+export const DEFAULT_BAND: BandId = 'u1400' // no rating: the level most newcomers are at (auto-level spec)
+/** The level the landing shows its tree and numbers at (a visitor has no level yet); its §01 layout is tuned to this tree. */
+export const LANDING_BAND: BandId = '1400-1800'
 export const SPEEDS = ['blitz', 'rapid', 'classical']
 
 export interface TreeParams {

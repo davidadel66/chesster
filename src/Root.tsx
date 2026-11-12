@@ -1,5 +1,6 @@
-import { Suspense, lazy, use, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, use, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useAccountGames } from './account/accountGames'
 import { useAnalysisQueue } from './account/analysisQueue'
 import { saveBotGame } from './account/games'
 import { createRemoteSaver, loadRemote, saveRemote } from './account/remote'
@@ -15,10 +16,13 @@ import { ProgressPage } from './components/ProgressPage'
 import { Toast } from './components/Toast'
 import type { ToastMessage } from './components/Toast'
 import { OpeningDataContext, loadOpening } from './data/registry'
+import { autoToCache, yourLevel } from './level/level'
+import type { PlayerLevel } from './level/level'
 import { AVAILABLE, BANDS, openingById } from './openings'
 import type { BandId, OpeningId } from './openings'
 import {
   addGames,
+  cacheAutoLevel,
   celebrateFullDay,
   celebrateGoal,
   celebrateMastery,
@@ -26,6 +30,7 @@ import {
   recordGame,
   recordReview,
   setGoal,
+  setLevel,
   setLevelIndex,
   streak,
 } from './progress/progress'
@@ -50,6 +55,8 @@ interface LearnRouteProps extends ProgressReports {
   id: OpeningId
   progress: Progress
   streak: number
+  level: PlayerLevel
+  onSetLevel: (bandId: BandId | null) => void
   /** Open on this node of this level (a hotspot's link). */
   initialBand?: BandId
   initialNode?: string
@@ -174,6 +181,31 @@ export function Root() {
     change(setGoal(progress, goal, now), now)
   }
   const onReset = () => change(emptyProgress(), Date.now())
+  const onSetLevel = (bandId: BandId | null) => {
+    const now = Date.now()
+    change(setLevel(progress, bandId, now), now)
+  }
+
+  // Your level (auto-level spec, "Where the level is held"): from the account's games once they're read; until
+  // then (or when the read fails) from the record's Auto cache; signed out, from the record alone.
+  // The Auto cache follows each read of the games. Kept in this browser only (merging keeps the local cache), so
+  // it's saved here, never sent to the account on its own.
+  const accountGames = useAccountGames(session, visitSync, (games) =>
+    setStored((s) => {
+      const auto = autoToCache(yourLevel(s.progress, Object.values(games), Date.now()))
+      if (s.progress.level.auto === auto) return s
+      const next = cacheAutoLevel(s.progress, auto)
+      return { ...s, progress: next, persisted: s.persisted && saveProgress(next) }
+    }),
+  )
+  const gamesForLevel = session.status === 'loading' || accountGames === 'failed' ? 'loading' : accountGames
+  const level = useMemo(
+    () => yourLevel(progress, gamesForLevel === null || gamesForLevel === 'loading' ? gamesForLevel : Object.values(gamesForLevel), at),
+    [progress, gamesForLevel, at],
+  )
+  // The study app takes your level at mount: with nothing cached it waits for the games (or the session) instead
+  // of opening at the default and staying there.
+  const levelKnown = (session.status !== 'loading' && accountGames !== 'loading') || progress.level.set !== null || progress.level.auto !== null
   const streakNow = streak(progress, at)
 
   let page: ReactNode
@@ -191,6 +223,7 @@ export function Root() {
   else if (route.name === 'progress')
     page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
   else if (!isAvailable(route.openingId)) page = <NotFound />
+  else if (!levelKnown) page = loading
   else
     page = (
       <ErrorBoundary key={route.openingId}>
@@ -200,6 +233,8 @@ export function Root() {
             id={route.openingId}
             progress={progress}
             streak={streakNow}
+            level={level}
+            onSetLevel={onSetLevel}
             initialBand={route.band}
             initialNode={route.node}
             initialMode={route.mode}

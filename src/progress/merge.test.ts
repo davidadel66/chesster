@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mergeProgress } from './merge'
-import { emptyProgress, recordGame, recordReview, setGoal, setLevelIndex, setLichess } from './progress'
+import { cacheAutoLevel, emptyProgress, recordGame, recordReview, setGoal, setLevel, setLevelIndex, setLichess } from './progress'
 
 const t = (h: number) => new Date(2026, 9, 6, h).getTime()
 
@@ -46,5 +46,16 @@ describe('mergeProgress', () => {
     expect(m.index.sicilian['1800plus']).toEqual(['s'])
     expect(m.punishIndex.italian.u1400).toEqual(['p'])
     expect(m.celebrated).toEqual({ goalDay: '2026-10-05', mastered: { italian: ['1800plus', 'u1400'] }, fullDay: '2026-10-01' })
+  })
+
+  it('your level: the set level with the later setAt (the account’s on a tie), the Auto cache from this browser', () => {
+    const local = cacheAutoLevel(setLevel(emptyProgress(), '1800plus', t(12)), 'u1400')
+    const remote = cacheAutoLevel(setLevel(emptyProgress(), 'u1400', t(10)), '1400-1800')
+    expect(mergeProgress(local, remote).level).toEqual({ set: '1800plus', setAt: t(12), auto: 'u1400' })
+    expect(mergeProgress(setLevel(local, null, t(9)), remote).level, 'Auto earlier than the remote set').toEqual({ set: 'u1400', setAt: t(10), auto: 'u1400' })
+    expect(mergeProgress(setLevel(local, null, t(11)), remote).level, 'Auto later').toEqual({ set: null, setAt: t(11), auto: 'u1400' })
+    expect(mergeProgress(setLevel(local, '1800plus', t(10)), remote).level.set, 'a tie').toBe('u1400')
+    expect(mergeProgress(local, emptyProgress()).level.set, 'never set on the account').toBe('1800plus')
+    expect(mergeProgress(emptyProgress(), remote).level, 'never set here').toEqual({ set: 'u1400', setAt: t(10), auto: null })
   })
 })

@@ -4,7 +4,8 @@ import type { DayTally, GameSummary, Progress } from './progress'
 /**
  * Merging two progress records (profiles spec, ticket 01): the browser's and the account's, on sign-in.
  * Per move the later review wins; days are summed per date; indexes and games are unioned; the goal and the
- * accounts come from the account's record; celebration dates take the later. Pure.
+ * accounts come from the account's record; celebration dates take the later; the level you set comes from the
+ * record that chose later (the account's on a tie), the Auto cache from the browser's. Pure.
  */
 const laterDate = (a: string | null | undefined, b: string | null | undefined): string | null => {
   if (!a) return b ?? null
@@ -72,5 +73,9 @@ export function mergeProgress(local: Progress, remote: Progress | null): Progres
     lichess: remote.lichess ?? local.lichess,
     chesscom: remote.chesscom ?? local.chesscom,
     games,
+    level: {
+      ...((local.level.setAt ?? -Infinity) > (remote.level.setAt ?? -Infinity) ? local.level : remote.level),
+      auto: local.level.auto,
+    },
   }
 }

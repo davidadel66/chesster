@@ -16,6 +16,8 @@ import {
   recordReview,
   serializeProgress,
   setGoal,
+  cacheAutoLevel,
+  setLevel,
   setLevelIndex,
   stateCounts,
   streak,
@@ -284,7 +286,6 @@ describe('a stored record', () => {
     ['a move that is not an object', (r) => (r.moves[KEY] = 3)],
     ['index missing', (r) => delete r.index],
     ['an index entry that is not an object', (r) => (r.index.sicilian = ['p1|a2a3'])],
-    ['an unknown level', (r) => (r.index.sicilian = { u2000: [KEY] })],
     ['index keys that are not strings', (r) => (r.index.sicilian.u1400 = [KEY, 7])],
     ['index keys that are not a list', (r) => (r.index.sicilian.u1400 = KEY)],
   ];
@@ -581,7 +582,6 @@ describe('a stored record with mastery celebrations', () => {
 
   const damaged: [string, (r: Record<string, any>) => void][] = [
     ['mastery celebrations that are not an object', (r) => (r.celebrated.mastered = ['italian'])],
-    ['an unknown level', (r) => (r.celebrated.mastered.italian = ['u2000'])],
     ['levels that are not a list', (r) => (r.celebrated.mastered.italian = 'u1400')],
   ];
   it.each(damaged)('a damaged record (%s) is ignored: a fresh start', (_label, damage) => {
@@ -691,5 +691,85 @@ describe('the opening you practised last (the landing\'s Start learning)', () =>
     const p = recordReview(recordReview(indexed(), A, true, day(0)), B, true, day(1));
     expect(lastPractisedOpening(p, ['italian', 'london'])).toBe('italian');
     expect(lastPractisedOpening(p, ['london'])).toBeNull();
+  });
+});
+
+// Auto-level ticket 02: your level in the record, and a reader that drops what an older app doesn't know.
+describe('your level in the record', () => {
+  it('starts as Auto with nothing cached; a record saved without it reads the same', () => {
+    expect(emptyProgress().level).toEqual({ set: null, setAt: null, auto: null });
+    const old = JSON.parse(serializeProgress(setLevelIndex(emptyProgress(), 'italian', 'u1400', ['a'])));
+    delete old.level;
+    const p = parseProgress(JSON.stringify(old));
+    expect(p.level).toEqual({ set: null, setAt: null, auto: null });
+    expect(isStarted(p, 'italian', 'u1400')).toBe(true);
+  });
+
+  it('setLevel sets it with when; null is Auto, also timed (so the later choice wins a merge)', () => {
+    const set = setLevel(emptyProgress(), '1800plus', day(1));
+    expect(set.level).toEqual({ set: '1800plus', setAt: day(1), auto: null });
+    expect(setLevel(set, null, day(2)).level).toEqual({ set: null, setAt: day(2), auto: null });
+  });
+
+  it('cacheAutoLevel keeps the set level and replaces the cache', () => {
+    const p = cacheAutoLevel(setLevel(emptyProgress(), 'u1400', day(1)), '1400-1800');
+    expect(p.level).toEqual({ set: 'u1400', setAt: day(1), auto: '1400-1800' });
+    expect(cacheAutoLevel(p, null).level.auto).toBeNull();
+  });
+
+  it('round-trips', () => {
+    const p = cacheAutoLevel(setLevel(emptyProgress(), '1800plus', day(1)), 'u1400');
+    expect(parseProgress(serializeProgress(p)).level).toEqual(p.level);
+  });
+
+  it.each([
+    ['an unknown set level', { set: 'u1000', setAt: 5, auto: null }, { set: null, setAt: 5, auto: null }],
+    ['an unknown cached level', { set: null, setAt: null, auto: 'u1000' }, { set: null, setAt: null, auto: null }],
+    ['a setAt that is not a number', { set: 'u1400', setAt: 'today', auto: null }, { set: 'u1400', setAt: null, auto: null }],
+    ['not an object', 'auto', { set: null, setAt: null, auto: null }],
+  ])('a level field with %s reads tolerantly; the rest survives', (_label, level, expected) => {
+    const record = JSON.parse(serializeProgress(setLevelIndex(emptyProgress(), 'italian', 'u1400', ['a'])));
+    record.level = level;
+    const p = parseProgress(JSON.stringify(record));
+    expect(p.level).toEqual(expected);
+    expect(isStarted(p, 'italian', 'u1400')).toBe(true);
+  });
+});
+
+describe('a stored record with level ids this app does not know (a later app\'s)', () => {
+  const KEY = 'p1|a2a3';
+  function stored(): Record<string, any> {
+    let p = setLevelIndex(emptyProgress(), 'italian', 'u1400', [KEY], ['pun']);
+    for (const d of [0, 1, 4]) p = recordReview(p, KEY, true, day(d));
+    return JSON.parse(serializeProgress(celebrateMastery(p)!.progress));
+  }
+
+  it('drops the index entry, keeps the rest', () => {
+    const r = stored();
+    r.index.italian.u1000 = ['x'];
+    r.index.scotch = { u1000: ['y'] };
+    const p = parseProgress(JSON.stringify(r));
+    expect(p.index).toEqual({ italian: { u1400: [KEY] }, scotch: {} });
+    expect(moveState(p, KEY)).toBe('known');
+  });
+
+  it('drops the punish index entry', () => {
+    const r = stored();
+    r.punishIndex.italian['1000-1200'] = ['z'];
+    expect(parseProgress(JSON.stringify(r)).punishIndex).toEqual({ italian: { u1400: ['pun'] } });
+  });
+
+  it('drops the celebration entry', () => {
+    const r = stored();
+    r.celebrated.mastered.italian = ['u1400', 'u1000'];
+    const p = parseProgress(JSON.stringify(r));
+    expect(p.celebrated.mastered).toEqual({ italian: ['u1400'] });
+    expect(celebrateMastery(p)).toBeNull();
+  });
+
+  it('still rejects index keys that are not strings', () => {
+    const r = stored();
+    r.index.italian.u1000 = [7];
+    expect(isStarted(parseProgress(JSON.stringify(r)), 'italian', 'u1400')).toBe(false);
   });
 });

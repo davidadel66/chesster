@@ -116,6 +116,12 @@ export interface Progress {
   chesscom: { username: string; importedAt: number } | null
   /** Your games matched against your openings, by game id (a Lichess id, or a bot game's own). */
   games: Record<string, GameSummary>
+  /**
+   * Your level (auto-level spec, "Where the level is held"): the level you set (null: Auto) and when you last
+   * chose (a merge keeps the later choice), and `auto`, a cache of the level your rating last gave, so a reload
+   * opens at your level before your games have loaded.
+   */
+  level: { set: BandId | null; setAt: number | null; auto: BandId | null }
 }
 
 export function emptyProgress(): Progress {
@@ -130,7 +136,18 @@ export function emptyProgress(): Progress {
     lichess: null,
     chesscom: null,
     games: {},
+    level: { set: null, setAt: null, auto: null },
   }
+}
+
+/** You set your level at `now` (null: back to Auto). */
+export function setLevel(p: Progress, bandId: BandId | null, now: number): Progress {
+  return { ...p, level: { ...p.level, set: bandId, setAt: now } }
+}
+
+/** Caches the level your rating gives (null: none). */
+export function cacheAutoLevel(p: Progress, bandId: BandId | null): Progress {
+  return { ...p, level: { ...p.level, auto: bandId } }
 }
 
 /** Adds imported or finished games by id; a game already in the record keeps its stored summary. */
@@ -464,11 +481,17 @@ const isMemory = (x: unknown): x is MoveMemory =>
   DATE.test(x.due) &&
   Number.isFinite(x.last)
 
+const isLevel = (x: unknown): x is BandId => LEVELS.includes(x as string)
+
 const isLevels = (x: unknown): boolean =>
-  isObject(x) &&
-  Object.entries(x).every(
-    ([level, keys]) => LEVELS.includes(level) && Array.isArray(keys) && keys.every((k) => typeof k === 'string'),
-  )
+  isObject(x) && Object.values(x).every((keys) => Array.isArray(keys) && keys.every((k) => typeof k === 'string'))
+
+/** An opening's levels with the ones this app doesn't know dropped (a later app's levels). */
+const knownLevels = (x: Json): Partial<Record<BandId, string[]>> =>
+  Object.fromEntries(Object.entries(x).filter(([level]) => isLevel(level))) as Partial<Record<BandId, string[]>>
+
+const knownIndex = (x: Json): Record<string, Partial<Record<BandId, string[]>>> =>
+  Object.fromEntries(Object.entries(x).map(([id, levels]) => [id, knownLevels(levels as Json)]))
 
 const isGoal = (x: unknown): x is Goal => (GOALS as readonly unknown[]).includes(x)
 
@@ -488,8 +511,7 @@ const isDays = (x: unknown): boolean =>
   )
 
 const isMastered = (x: unknown): boolean =>
-  isObject(x) &&
-  Object.values(x).every((levels) => Array.isArray(levels) && levels.every((level) => LEVELS.includes(level)))
+  isObject(x) && Object.values(x).every((levels) => Array.isArray(levels) && levels.every((level) => typeof level === 'string'))
 
 const OUTCOMES: readonly unknown[] = ['win', 'draw', 'loss']
 const LEFT: readonly unknown[] = ['you', 'opponent', 'line-ended']
@@ -508,7 +530,7 @@ const isGame = (x: unknown): x is GameSummary =>
   Number.isFinite(x.playedAt) &&
   typeof x.openingId === 'string' &&
   (x.side === 'white' || x.side === 'black') &&
-  LEVELS.includes(x.bandId as string) &&
+  typeof x.bandId === 'string' &&
   OUTCOMES.includes(x.result) &&
   Number.isInteger(x.inBookPlies) &&
   LEFT.includes(x.leftFirst) &&
@@ -527,6 +549,20 @@ const isGame = (x: unknown): x is GameSummary =>
 
 const isGames = (x: unknown): x is Record<string, GameSummary> => isObject(x) && Object.values(x).every(isGame)
 
+/** The games whose level this app knows (a game matched at a later app's level is skipped). */
+const knownGames = (x: Record<string, GameSummary>): Record<string, GameSummary> =>
+  Object.fromEntries(Object.entries(x).filter(([, g]) => isLevel(g.bandId)))
+
+/** The level field, read field by field: anything unknown or damaged reads as unset. */
+function readLevel(x: unknown): Progress['level'] {
+  const l = isObject(x) ? x : {}
+  return {
+    set: isLevel(l.set) ? l.set : null,
+    setAt: Number.isFinite(l.setAt) ? (l.setAt as number) : null,
+    auto: isLevel(l.auto) ? l.auto : null,
+  }
+}
+
 const isLichess = (x: unknown): x is Progress['lichess'] =>
   x === null || (isObject(x) && typeof x.username === 'string' && Number.isFinite(x.importedAt))
 
@@ -541,7 +577,9 @@ const isCelebrated = (
  * The stored record (`null`: nothing stored yet). Anything unreadable, damaged or of an unknown version is
  * ignored, so the app starts fresh (and overwrites it on the next save). Parts added after a record was saved
  * (the tallies, the goal and the celebration flags came after the moves and the index; the mastery
- * celebrations after the goal's) take their defaults.
+ * celebrations after the goal's; your level after the games) take their defaults. Entries at a level this app
+ * doesn't know (index, punish index, celebrations, a game's level) are dropped, not the record: a later app's
+ * record never wipes itself through this one (auto-level spec, "Tolerant reader").
  */
 export function parseProgress(text: string | null): Progress {
   if (text === null) return emptyProgress()
@@ -572,13 +610,14 @@ export function parseProgress(text: string | null): Progress {
   return {
     version: 1,
     moves: moves as Progress['moves'],
-    index: index as Progress['index'],
-    punishIndex: punishIndex as Progress['punishIndex'],
+    index: knownIndex(index),
+    punishIndex: knownIndex(punishIndex),
     days: days as Progress['days'],
     goal,
-    celebrated: { goalDay: celebrated.goalDay ?? null, mastered: celebrated.mastered ?? {}, fullDay: celebrated.fullDay ?? null },
+    celebrated: { goalDay: celebrated.goalDay ?? null, mastered: Object.fromEntries(Object.entries(celebrated.mastered ?? {}).map(([id, levels]) => [id, levels.filter(isLevel)])), fullDay: celebrated.fullDay ?? null },
     lichess,
     chesscom,
-    games,
+    games: knownGames(games),
+    level: readLevel(x.level),
   }
 }

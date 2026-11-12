@@ -82,6 +82,13 @@ describe('games in the record', () => {
     expect(parseProgress(damaged({ ratings: { white: '1500', black: null } })).games).toEqual({})
   })
 
+  it('drops only a game whose level this app does not know (auto-level ticket 02)', () => {
+    const text = JSON.stringify({ version: 1, moves: {}, index: { italian: { u1400: ['a'] } }, games: { a: game({}), b: game({ bandId: 'u1000' as never }) } })
+    const p = parseProgress(text)
+    expect(p.games).toEqual({ a: game({}) })
+    expect(p.index).toEqual({ italian: { u1400: ['a'] } })
+  })
+
   it('ignores a record whose games are damaged', () => {
     const bad = JSON.stringify({ version: 1, moves: {}, index: {}, games: { a: { source: 'lichess' } } })
     expect(parseProgress(bad).games).toEqual({})

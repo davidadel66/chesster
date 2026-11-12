@@ -1,7 +1,7 @@
 import { use, useEffect, useMemo, useState } from 'react'
 import { loadOpening } from '../data/registry'
 import { AnimatedBoard } from '../gallery/AnimatedBoard'
-import { DEFAULT_BAND } from '../openings'
+import { LANDING_BAND } from '../openings'
 import type { OpeningConfig } from '../openings'
 import { lineMoves } from '../tree/format'
 import { prefersReducedMotion } from '../motion'
@@ -17,7 +17,7 @@ const DEMO_BOARD_PX = 508
 export function PracticeDemo({ config, active }: { config: OpeningConfig; active: boolean }) {
   const { tree } = use(loadOpening(config.id))
   const moves = useMemo(() => {
-    const band = tree.bands.find((b) => b.bandId === DEFAULT_BAND) ?? tree.bands[0]
+    const band = tree.bands.find((b) => b.bandId === LANDING_BAND) ?? tree.bands[0]
     const first = band.nodes[band.rootId].children[0]
     return lineMoves(tree, band, first ?? band.rootId).map((m) => m.uci)
   }, [tree])

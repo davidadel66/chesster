@@ -1,6 +1,6 @@
 # 02: The study app opens at your level, with the label to set it
 
-Status: ready-for-agent
+Status: ready-for-human (built on `al/02-your-level`; left for a human: merge, owner's call 1 (built as recommended: the level you practised most, `mostPractisedLevel`, removable in one edit), and the demo: signed in with a Chess.com rapid 1100 history, `#/learn/italian` opens at "1400–1800 · Auto")
 
 Blocked by: 01
 
@@ -16,15 +16,17 @@ Size: M
 
 If David accepts owner's call 1 before this ticket starts, add "the level you've practised most" between your rating and the default.
 
+As built: owner's call 1 is in, pending his confirmation (`mostPractisedLevel` in `src/level/level.ts`: the level whose indexed moves hold the most reviewed moves, a tie to the lower level; passed to `levelFor` as `practised`). The landing keeps showing 1400–1800 (`LANDING_BAND`): its §01 layout overflows with the Under 1400 tree's four branches.
+
 ## Acceptance criteria
 
-- [ ] `levelFor` unit tests: no games / bot only / bullet only → default; Lichess over Chess.com; speed by 90-day count, tie by newest, fallback to all games; newest rating reported; a series oscillating ±30 around 1400 never moves; three clear games move one level, the closest of the three; two clear then one not clear doesn't move; a set level wins.
-- [ ] Record: `level` defaults to all null for an old record; `setLevel` and `cacheAutoLevel` tested; `mergeProgress` keeps the later `setAt`.
-- [ ] Reader is tolerant: an unknown level id in the index, punish index or celebrations drops that entry; a game with an unknown level drops that game; the rest of the record survives.
-- [ ] `Root` loads the account's games once per sign-in and after a visit sync that changed something; until then it uses the cached Auto level; signed out it uses the record's games.
-- [ ] A level change while a study page is open doesn't reset it; picking from the label does switch it.
-- [ ] E2E (fake Supabase seeding games): Lichess rapid 1650 → "1400–1800 · Auto"; Chess.com rapid 1100 → 1400–1800; Chess.com rapid 800 → Under 1400; signed out → "Under 1400 · Auto"; set 1800+ → sticks across a reload and is saved to the fake account; Auto → back to the picked level; `?node=…&band=1800plus` opens 1800+ with your setting untouched.
-- [ ] Full check green.
+- [x] `levelFor` unit tests: no games / bot only / bullet only → default; Lichess over Chess.com; speed by 90-day count, tie by newest, fallback to all games; newest rating reported; a series oscillating ±30 around 1400 never moves; three clear games move one level, the closest of the three; two clear then one not clear doesn't move; a set level wins.
+- [x] Record: `level` defaults to all null for an old record; `setLevel` and `cacheAutoLevel` tested; `mergeProgress` keeps the later `setAt`.
+- [x] Reader is tolerant: an unknown level id in the index, punish index or celebrations drops that entry; a game with an unknown level drops that game; the rest of the record survives.
+- [x] `Root` loads the account's games once per sign-in and after a visit sync that changed something; until then it uses the cached Auto level; signed out it uses the record's games.
+- [x] A level change while a study page is open doesn't reset it; picking from the label does switch it.
+- [x] E2E (fake Supabase seeding games): Lichess rapid 1650 → "1400–1800 · Auto"; Chess.com rapid 1100 → 1400–1800; Chess.com rapid 800 → Under 1400; signed out → "Under 1400 · Auto"; set 1800+ → sticks across a reload and is saved to the fake account; Auto → back to the picked level; `?node=…&band=1800plus` opens 1800+ with your setting untouched.
+- [x] Full check green.
 
 ## Files likely touched
 

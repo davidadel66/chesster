@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
-import { BandMenu } from './components/BandMenu'
 import { ExplorePanel } from './components/ExplorePanel'
 import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
 import { GamePanel } from './components/GamePanel'
+import { LevelMenu } from './components/LevelMenu'
 import { PracticePanel } from './components/PracticePanel'
 import type { CompletedLine, PracticeKind } from './components/PracticePanel'
 import { SiteHeader } from './components/SiteHeader'
@@ -16,7 +16,7 @@ import { mulberry32, startDrill } from './drill'
 import type { DrillState, Rng } from './drill'
 import { engineUrlParam } from './game/engine'
 import { expandAll, expandPath } from './layout'
-import { DEFAULT_BAND } from './openings'
+import type { PlayerLevel } from './level/level'
 import type { BandId } from './openings'
 import {
   chooseLine,
@@ -71,6 +71,10 @@ interface AppProps {
   onBotGameBusy: (busy: boolean) => void
   /** Your streak, for the header chip. */
   streak: number
+  /** Your level: the page opens at it (unless a link names one); a later change applies on the next page. */
+  level: PlayerLevel
+  /** You picked a level from the label (null: Auto). */
+  onSetLevel: (bandId: BandId | null) => void
   /** Open on this level and node (a hotspot's link from your games); a node the level lacks is ignored. */
   initialBand?: BandId
   initialNode?: string
@@ -78,9 +82,9 @@ interface AppProps {
   initialMode?: Mode
 }
 
-export default function App({ progress, onReview, onPractiseLevel, onGamePlayed, onBotGameBusy, streak, initialBand, initialNode, initialMode }: AppProps) {
+export default function App({ progress, onReview, onPractiseLevel, onGamePlayed, onBotGameBusy, streak, level, onSetLevel, initialBand, initialNode, initialMode }: AppProps) {
   const { config, tree } = useOpeningData()
-  const startBand = initialBand ?? DEFAULT_BAND
+  const [startBand] = useState<BandId>(() => initialBand ?? level.bandId) // your level as of the mount
   const startNode = initialNode !== undefined && Object.hasOwn(bandOf(tree, startBand).nodes, initialNode) ? initialNode : 'root'
   const [bandId, setBandId] = useState<BandId>(startBand)
   const [mode, setMode] = useState<Mode>(initialMode ?? 'explore')
@@ -186,6 +190,12 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
     if (mode === 'practice') startSession(nextBand) // a band change resets the session
   }
 
+  /** A level picked from the label: it becomes your level, and the page switches to it (Auto: to the level Auto picks). */
+  const pickLevel = (next: BandId | null) => {
+    onSetLevel(next)
+    changeBand(next ?? level.auto)
+  }
+
   const changeMode = (next: Mode) => {
     if (next === mode) return
     setGame(null)
@@ -278,7 +288,7 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
           <span className="side-swatch" data-side={config.learner} aria-hidden="true" />
           as {config.learner === 'white' ? 'White' : 'Black'}
         </span>
-        <BandMenu bands={tree.bands} active={bandId} onChange={changeBand} />
+        <LevelMenu shown={bandId} level={level} onPick={pickLevel} />
       </SiteHeader>
       {game !== null ? (
         <main className="app-body app-body--practice">

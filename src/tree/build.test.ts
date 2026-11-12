@@ -171,7 +171,7 @@ describe('openings constants', () => {
       { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600], min: 1400 },
       { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800 },
     ]);
-    expect(DEFAULT_BAND).toBe('1400-1800');
+    expect(DEFAULT_BAND).toBe('u1400');
     expect(SPEEDS).toEqual(['blitz', 'rapid', 'classical']);
     expect(TREE_PARAMS).toEqual(BASE);
   });
