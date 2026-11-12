@@ -152,9 +152,14 @@ export function emptyProgress(): Progress {
   }
 }
 
-/** You set your level at `now` (null: back to Auto). */
+/** You set your level at `now` (null: back to Auto); a held retired set level (auto-level 06) is superseded. */
 export function setLevel(p: Progress, bandId: BandId | null, now: number): Progress {
-  return { ...p, level: { ...p.level, set: bandId, setAt: now } }
+  const next: Progress = { ...p, level: { ...p.level, set: bandId, setAt: now } }
+  if (p.legacy === undefined) return next
+  const legacy = legacyOrNone({ ...p.legacy, set: null })
+  if (legacy === undefined) delete next.legacy
+  else next.legacy = legacy
+  return next
 }
 
 /** Caches the level your rating gives (null: none). */
@@ -508,19 +513,31 @@ const knownMastered = (x: Record<string, BandId[]>): Record<string, BandId[]> =>
 const knownIndex = (x: Json): Record<string, Partial<Record<BandId, string[]>>> =>
   Object.fromEntries(Object.entries(x).map(([id, levels]) => [id, knownLevels(levels as Json)]))
 
-type HeldIndex = LegacyHold['index']
-/** An index's entries at a retired level, unioned with what was held already (`held`); openings without any left out. */
-function legacyIndex(x: Json, held: HeldIndex = {}): HeldIndex {
-  const out: HeldIndex = {}
-  for (const id of new Set([...Object.keys(held), ...Object.keys(x)])) {
-    const levels: Partial<Record<LegacyBandId, string[]>> = {}
-    const now = Object.hasOwn(x, id) ? (x[id] as Json) : {}
-    const before = Object.hasOwn(held, id) ? held[id] : {}
-    for (const level of Object.keys(LEGACY_BANDS) as LegacyBandId[]) {
-      const keys = [...(before[level] ?? []), ...(Object.hasOwn(now, level) ? (now[level] as string[]) : [])]
-      if (Object.hasOwn(before, level) || Object.hasOwn(now, level)) levels[level] = [...new Set(keys)]
+/** Two indexes' union, per opening and level (keys deduplicated; the first's come first). Used by the merge too. */
+export function unionIndex<L extends string>(
+  first: Record<string, Partial<Record<L, string[]>>>,
+  second: Record<string, Partial<Record<L, string[]>>>,
+): Record<string, Partial<Record<L, string[]>>> {
+  const out: Record<string, Partial<Record<L, string[]>>> = {}
+  for (const id of new Set([...Object.keys(first), ...Object.keys(second)])) {
+    const levels: Partial<Record<L, string[]>> = {}
+    const a: Partial<Record<L, string[]>> = Object.hasOwn(first, id) ? first[id] : {}
+    const b: Partial<Record<L, string[]>> = Object.hasOwn(second, id) ? second[id] : {}
+    for (const level of new Set([...Object.keys(a), ...Object.keys(b)]) as Set<L>) {
+      levels[level] = [...new Set([...(a[level] ?? []), ...(b[level] ?? [])])]
     }
-    if (Object.keys(levels).length > 0) out[id] = levels
+    out[id] = levels
+  }
+  return out
+}
+
+type HeldIndex = LegacyHold['index']
+/** An index's entries at a retired level; openings without any left out. */
+function legacyIndex(x: Json): HeldIndex {
+  const out: HeldIndex = {}
+  for (const [id, levels] of Object.entries(x)) {
+    const held = Object.entries(levels as Json).filter(([level]) => isLegacyBand(level))
+    if (held.length > 0) out[id] = Object.fromEntries(held) as Partial<Record<LegacyBandId, string[]>>
   }
   return out
 }
@@ -683,8 +700,8 @@ function heldOf(x: Json, index: Json, punishIndex: Json): { legacy?: LegacyHold 
   const stored = storedLegacy(x.legacy)
   const set = isObject(x.level) ? x.level.set : null
   const legacy = legacyOrNone({
-    index: legacyIndex(index, stored.index),
-    punishIndex: legacyIndex(punishIndex, stored.punishIndex),
+    index: unionIndex(stored.index, legacyIndex(index)),
+    punishIndex: unionIndex(stored.punishIndex, legacyIndex(punishIndex)),
     set: isLegacyBand(set) ? set : isLevel(set) ? null : stored.set,
   })
   return legacy === undefined ? {} : { legacy }

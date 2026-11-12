@@ -5,8 +5,8 @@ import type { BandId } from '../openings';
 import { punishKeys, yourMoveKeys } from '../tree/annotations';
 import type { OpeningTree } from '../tree/types';
 import { mergeProgress } from './merge';
-import { heldOpenings, mapLegacyGame, resolveLegacy } from './migrate';
-import { celebrateMastery, emptyProgress, isStarted, mastery, parseProgress, punishMastery, serializeProgress } from './progress';
+import { heldOpenings, resolveLegacy } from './migrate';
+import { celebrateMastery, emptyProgress, isStarted, mapLegacyGame, mastery, parseProgress, punishMastery, serializeProgress, setLevel } from './progress';
 import type { GameSummary, Progress } from './progress';
 
 // Auto-level ticket 06 (spec "Phase 2", carry-over; ADR 0007): a phase-1 record read by the six-level app.
@@ -177,6 +177,16 @@ describe('the one-time pass (resolveLegacy), once your Auto level is known', () 
     expect(only.legacy).toEqual({ index: {}, punishIndex: {}, set: '1400-1800' });
     expect(heldOpenings(only)).toEqual([]);
     expect(resolveLegacy(only, '1000-1200', {}).level).toEqual({ set: '1400-1600', setAt: 9, auto: null });
+  });
+
+  it('a level you choose before the pass supersedes the held set level (Auto included), and survives a reload', () => {
+    for (const choice of ['1600-1800', null] as const) {
+      const chosen = setLevel(read(), choice, NOW);
+      expect(chosen.legacy?.set ?? null).toBeNull();
+      expect(chosen.legacy?.index.italian).toBeDefined();
+      const again = parseProgress(serializeProgress(chosen));
+      expect(resolveLegacy(again, '1200-1400', TREES).level).toEqual({ set: choice, setAt: NOW, auto: null });
+    }
   });
 
   it('changes nothing on a record with nothing held', () => {

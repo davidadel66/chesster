@@ -12,8 +12,6 @@ import type { Progress } from './progress'
  * Pure.
  */
 
-export { mapLegacyGame } from './progress'
-
 /** The openings with held index or punish-index entries, whose trees the pass needs. */
 export function heldOpenings(p: Progress): string[] {
   if (p.legacy === undefined) return []

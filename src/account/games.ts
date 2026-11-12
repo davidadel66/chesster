@@ -1,4 +1,4 @@
-import { mapLegacyGame } from '../progress/migrate'
+import { mapLegacyGame } from '../progress/progress'
 import type { GameSummary } from '../progress/progress'
 import type { Connection } from './connections'
 import { fetchAllPages } from './paging'

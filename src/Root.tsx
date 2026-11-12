@@ -5,6 +5,7 @@ import { useAnalysisQueue } from './account/analysisQueue'
 import { saveBotGame } from './account/games'
 import { createRemoteSaver, loadRemote, saveRemote } from './account/remote'
 import { useSession } from './account/session'
+import type { Session } from './account/session'
 import { useVisitSync } from './account/visitSync'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -113,7 +114,8 @@ export function Root() {
   const [{ progress, persisted, at }, setStored] = useState(() => ({ ...loadProgress(), at: Date.now() }))
   // Signing in merges the browser's record with the account's, once per account (profiles spec).
   const mergedFor = useRef<string | null>(null)
-  const [mergedId, setMergedId] = useState<string | null>(null) // the account whose record has been merged in
+  // The sign-in whose record has been merged in (a session object lasts one sign-in, so signing in again waits for its own merge).
+  const [mergedSession, setMergedSession] = useState<Session | null>(null)
   useEffect(() => {
     if (session.status !== 'in') {
       if (session.status === 'out') mergedFor.current = null
@@ -131,7 +133,7 @@ export function Root() {
         void saveRemote(id, merged)
         return { progress: merged, persisted: persistedNow, at: Date.now() }
       })
-      setMergedId(id)
+      setMergedSession(session)
     })
     return () => {
       live = false
@@ -217,7 +219,7 @@ export function Root() {
   const autoKnown =
     session.status === 'off' ||
     session.status === 'out' ||
-    (session.status === 'in' && mergedId === session.user.id && accountGames !== null && typeof accountGames === 'object')
+    (session.status === 'in' && mergedSession === session && accountGames !== null && typeof accountGames === 'object')
   const legacyPass = progress.legacy !== undefined && autoKnown ? `${level.auto}:${heldOpenings(progress).join(',')}` : null
   useEffect(() => {
     if (legacyPass === null) return

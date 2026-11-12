@@ -62,6 +62,7 @@ Spec: [spec.md](spec.md). ADRs: `docs/adr/0006-your-level-from-your-rating.md`, 
 - **The one-time pass waits, signed in, for the account's record to be merged and its games read; a failed games read leaves the entries held until a later read.** A pass before the merge would send a half-merged record to the account; a pass on the fallback level would map wrongly for good.
 - **An old link's `band=` maps against your level (the one shown, a set level included); the record's held entries against your Auto level, as the spec says.** A link is about what you see now; the record's mapping is about where your rating puts you.
 - **The held set level keeps its `setAt`; in a merge it goes with the level that wins (the later `setAt`).** So the later choice still wins across devices.
+- **A level you choose before the pass supersedes a held set level** (Auto included): `setLevel` clears it. Review finding.
 - **A level the pass maps to keeps any index it had; the tree's keys replace it** (`setLevelIndex`, as Practice writes it).
 
 ## Owner's calls (open)

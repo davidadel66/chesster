@@ -1,5 +1,5 @@
 import type { BandId } from '../openings'
-import { legacyOrNone } from './progress'
+import { legacyOrNone, unionIndex } from './progress'
 import type { DayTally, GameSummary, Progress } from './progress'
 
 /**
@@ -13,23 +13,6 @@ const laterDate = (a: string | null | undefined, b: string | null | undefined): 
   if (!a) return b ?? null
   if (!b) return a
   return a > b ? a : b
-}
-
-function unionIndex<L extends string>(
-  local: Record<string, Partial<Record<L, string[]>>>,
-  remote: Record<string, Partial<Record<L, string[]>>>,
-): Record<string, Partial<Record<L, string[]>>> {
-  const out: Record<string, Partial<Record<L, string[]>>> = {}
-  for (const id of new Set([...Object.keys(remote), ...Object.keys(local)])) {
-    const levels: Partial<Record<L, string[]>> = {}
-    const r = remote[id] ?? {}
-    const l = local[id] ?? {}
-    for (const band of new Set([...Object.keys(r), ...Object.keys(l)]) as Set<L>) {
-      levels[band] = [...new Set([...(r[band] ?? []), ...(l[band] ?? [])])]
-    }
-    out[id] = levels
-  }
-  return out
 }
 
 export function mergeProgress(local: Progress, remote: Progress | null): Progress {
@@ -63,15 +46,15 @@ export function mergeProgress(local: Progress, remote: Progress | null): Progres
   const localLevelWins = (local.level.setAt ?? -Infinity) > (remote.level.setAt ?? -Infinity)
   // The held retired-level entries (auto-level 06) union like the index; a held set level goes with the level that wins.
   const legacy = legacyOrNone({
-    index: unionIndex(local.legacy?.index ?? {}, remote.legacy?.index ?? {}),
-    punishIndex: unionIndex(local.legacy?.punishIndex ?? {}, remote.legacy?.punishIndex ?? {}),
+    index: unionIndex(remote.legacy?.index ?? {}, local.legacy?.index ?? {}),
+    punishIndex: unionIndex(remote.legacy?.punishIndex ?? {}, local.legacy?.punishIndex ?? {}),
     set: (localLevelWins ? local : remote).legacy?.set ?? null,
   })
   return {
     version: 1,
     moves,
-    index: unionIndex(local.index, remote.index),
-    punishIndex: unionIndex(local.punishIndex, remote.punishIndex),
+    index: unionIndex(remote.index, local.index),
+    punishIndex: unionIndex(remote.punishIndex, local.punishIndex),
     days,
     goal: remote.goal,
     celebrated: {
