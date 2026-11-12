@@ -56,6 +56,14 @@ Spec: [spec.md](spec.md). ADRs: `docs/adr/0006-your-level-from-your-rating.md`, 
 - **The engine pool retries a timed-out search on a fresh engine (twice).** Stockfish's wasm build hung on two long runs during the build; a fresh process finishes the same position in seconds.
 - **2…Nc6 joins the Scandinavian's drift-guard answers.** The taught reply to 2.e5 at Under 1000 and 1000–1200: the most played there, +0.49 at depth 20 (2…d4 +0.02), inside the veto's 100 cp.
 
+## Decided while building ticket 06 (two-way doors; agent, 2026-11-12)
+
+- **Every game at a retired level reads at that level's fallback, not only bot games.** The record's and the account's site games at `u1400` / `1400-1800` too (they are re-matched by summary version 4 on the next sync anyway). Rejected: dropping them (the tolerant reader's default for unknown ids), which would empty My Games until the sync; mapping them by your level (a game's level is its own rating's, not yours).
+- **The one-time pass waits, signed in, for the account's record to be merged and its games read; a failed games read leaves the entries held until a later read.** A pass before the merge would send a half-merged record to the account; a pass on the fallback level would map wrongly for good.
+- **An old link's `band=` maps against your level (the one shown, a set level included); the record's held entries against your Auto level, as the spec says.** A link is about what you see now; the record's mapping is about where your rating puts you.
+- **The held set level keeps its `setAt`; in a merge it goes with the level that wins (the later `setAt`).** So the later choice still wins across devices.
+- **A level the pass maps to keeps any index it had; the tree's keys replace it** (`setLevelIndex`, as Practice writes it).
+
 ## Owner's calls (open)
 
 1. **Players without a rating who practised at the old default.** The default moves from 1400–1800 to Under 1400 (phase 1), then 1000–1200 (phase 2). A signed-out player who practised at 1400–1800 will open at Under 1400, "Not started" there; nothing is lost, but it looks like it. Recommendation: before the default, use the level you have practised most (most Known moves in the index), so the order is set → rating → most practised → default. The tickets build the brief's rule; ticket 02 adds this one-line step if David agrees. **Built in ticket 02 as recommended, pending David's confirmation:** `mostPractisedLevel` (most reviewed moves in the index; a tie to the lower level), passed to `levelFor` as `practised`; removing it is one edit in `yourLevel`.

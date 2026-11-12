@@ -10,6 +10,10 @@ import {
   DUTCH,
   FRENCH,
   ITALIAN,
+  LEGACY_BANDS,
+  isLegacyBand,
+  mapLegacy,
+  resolveBand,
   KINGS_PAWN,
   LONDON,
   OPENINGS,
@@ -276,5 +280,41 @@ describe('BANDS: the six levels', () => {
   it('defaults to 1000–1200, and an unknown id reads as the default', () => {
     expect(DEFAULT_BAND).toBe('1000-1200');
     expect(bandConfig('u1400' as never).id).toBe('1000-1200');
+  });
+});
+
+// auto-level ticket 06 (ADR 0007): the two retired ids read as one new level each.
+describe('LEGACY_BANDS and mapLegacy', () => {
+  it('knows the two retired ids, with their old ranges and fallbacks', () => {
+    expect(LEGACY_BANDS).toEqual({
+      u1400: { range: [0, 1400], fallback: '1000-1200' },
+      '1400-1800': { range: [1400, 1800], fallback: '1400-1600' },
+    });
+    expect(isLegacyBand('u1400')).toBe(true);
+    expect(isLegacyBand('1400-1800')).toBe(true);
+    expect(isLegacyBand('1400-1600')).toBe(false);
+    expect(isLegacyBand('constructor')).toBe(false);
+  });
+  it('maps to your level when it lies in the old range, else to the fallback', () => {
+    expect(mapLegacy('u1400', 'u1000')).toBe('u1000');
+    expect(mapLegacy('u1400', '1000-1200')).toBe('1000-1200');
+    expect(mapLegacy('u1400', '1200-1400')).toBe('1200-1400');
+    expect(mapLegacy('u1400', '1400-1600')).toBe('1000-1200');
+    expect(mapLegacy('u1400', '1600-1800')).toBe('1000-1200');
+    expect(mapLegacy('u1400', '1800plus')).toBe('1000-1200');
+    expect(mapLegacy('1400-1800', '1400-1600')).toBe('1400-1600');
+    expect(mapLegacy('1400-1800', '1600-1800')).toBe('1600-1800');
+    expect(mapLegacy('1400-1800', '1200-1400')).toBe('1400-1600');
+    expect(mapLegacy('1400-1800', '1800plus')).toBe('1400-1600');
+  });
+});
+
+describe('resolveBand', () => {
+  it("passes a level through and maps a retired one with your level (an old link's band=)", () => {
+    expect(resolveBand('1800plus', '1000-1200')).toBe('1800plus');
+    expect(resolveBand('u1400', '1200-1400')).toBe('1200-1400');
+    expect(resolveBand('u1400', '1600-1800')).toBe('1000-1200');
+    expect(resolveBand('1400-1800', '1600-1800')).toBe('1600-1800');
+    expect(resolveBand('1400-1800', '1000-1200')).toBe('1400-1600');
   });
 });

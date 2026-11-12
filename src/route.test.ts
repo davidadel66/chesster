@@ -113,6 +113,13 @@ describe('parseRoute', () => {
     });
   });
 
+  describe("an old link's retired level (auto-level 06): parsed as it is, resolved by Root with your level", () => {
+    it('keeps u1400 and 1400-1800, beside a node and a mode', () => {
+      expect(parseRoute('#/learn/italian?node=g8f6&band=u1400')).toStrictEqual({ name: 'learn', openingId: 'italian', node: 'g8f6', band: 'u1400' });
+      expect(parseRoute('#/learn/sicilian?band=1400-1800&mode=practice')).toStrictEqual({ name: 'learn', openingId: 'sicilian', band: '1400-1800', mode: 'practice' });
+    });
+  });
+
   describe("'learn/<id>?mode=practice' opens the study app in Practice (a Practise link)", () => {
     it('parses the mode alone and beside a node and level, and learnHash writes it', () => {
       expect(parseRoute('#/learn/sicilian?mode=practice')).toStrictEqual({ name: 'learn', openingId: 'sicilian', mode: 'practice' });

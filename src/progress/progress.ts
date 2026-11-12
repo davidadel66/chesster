@@ -5,8 +5,8 @@
  * are local calendar dates (YYYY-MM-DD).
  */
 
-import { BANDS } from '../openings'
-import type { BandId, Side } from '../openings'
+import { BANDS, LEGACY_BANDS, isLegacyBand } from '../openings'
+import type { BandId, LegacyBandId, Side } from '../openings'
 
 /** CONTEXT.md "New / Learning / Known". */
 export type MoveState = 'new' | 'learning' | 'known'
@@ -90,6 +90,16 @@ export interface GameSummary {
   ratings?: GameRatings
 }
 
+/**
+ * The phase-1 record's level-keyed parts at a retired level (auto-level 06, ADR 0007), held until `Root`'s
+ * one-time pass (`resolveLegacy` in `./migrate`) maps them, once your Auto level is known.
+ */
+export interface LegacyHold {
+  index: Record<string, Partial<Record<LegacyBandId, string[]>>>
+  punishIndex: Record<string, Partial<Record<LegacyBandId, string[]>>>
+  set: LegacyBandId | null // the level you set, at a retired level (`level.setAt` keeps when)
+}
+
 export interface Progress {
   version: 1
   moves: Record<string, MoveMemory> // by moveKey
@@ -122,6 +132,8 @@ export interface Progress {
    * opens at your level before your games have loaded.
    */
   level: { set: BandId | null; setAt: number | null; auto: BandId | null }
+  /** What a phase-1 record held at a retired level, until it is mapped; absent once empty. */
+  legacy?: LegacyHold
 }
 
 export function emptyProgress(): Progress {
@@ -496,6 +508,37 @@ const knownMastered = (x: Record<string, BandId[]>): Record<string, BandId[]> =>
 const knownIndex = (x: Json): Record<string, Partial<Record<BandId, string[]>>> =>
   Object.fromEntries(Object.entries(x).map(([id, levels]) => [id, knownLevels(levels as Json)]))
 
+type HeldIndex = LegacyHold['index']
+/** An index's entries at a retired level, unioned with what was held already (`held`); openings without any left out. */
+function legacyIndex(x: Json, held: HeldIndex = {}): HeldIndex {
+  const out: HeldIndex = {}
+  for (const id of new Set([...Object.keys(held), ...Object.keys(x)])) {
+    const levels: Partial<Record<LegacyBandId, string[]>> = {}
+    const now = Object.hasOwn(x, id) ? (x[id] as Json) : {}
+    const before = Object.hasOwn(held, id) ? held[id] : {}
+    for (const level of Object.keys(LEGACY_BANDS) as LegacyBandId[]) {
+      const keys = [...(before[level] ?? []), ...(Object.hasOwn(now, level) ? (now[level] as string[]) : [])]
+      if (Object.hasOwn(before, level) || Object.hasOwn(now, level)) levels[level] = [...new Set(keys)]
+    }
+    if (Object.keys(levels).length > 0) out[id] = levels
+  }
+  return out
+}
+
+/** A stored holding field (a save before the pass ran); anything damaged reads as none. */
+function storedLegacy(x: unknown): LegacyHold {
+  const none: LegacyHold = { index: {}, punishIndex: {}, set: null }
+  if (!isObject(x)) return none
+  const { index = {}, punishIndex = {}, set = null } = x
+  if (!isObject(index) || !Object.values(index).every(isLevels)) return none
+  if (!isObject(punishIndex) || !Object.values(punishIndex).every(isLevels)) return none
+  return { index: legacyIndex(index), punishIndex: legacyIndex(punishIndex), set: isLegacyBand(set) ? set : null }
+}
+
+/** The holding field, or undefined when it holds nothing. */
+export const legacyOrNone = (h: LegacyHold): LegacyHold | undefined =>
+  Object.keys(h.index).length > 0 || Object.keys(h.punishIndex).length > 0 || h.set !== null ? h : undefined
+
 const isGoal = (x: unknown): x is Goal => (GOALS as readonly unknown[]).includes(x)
 
 const isCount = (x: unknown): boolean => x === undefined || (Number.isInteger(x) && (x as number) >= 0)
@@ -552,9 +595,15 @@ const isGame = (x: unknown): x is GameSummary =>
 
 const isGames = (x: unknown): x is Record<string, GameSummary> => isObject(x) && Object.values(x).every(isGame)
 
-/** The games whose level this app knows (a game matched at a later app's level is skipped). */
+/** A game matched at a retired level, at that level's fallback (a bot game's level is the bot's, not yours; ADR 0007). */
+export function mapLegacyGame(g: GameSummary): GameSummary {
+  const stored: string = g.bandId // a row or record from before the switch-over may carry a retired id
+  return isLegacyBand(stored) ? { ...g, bandId: LEGACY_BANDS[stored].fallback } : g
+}
+
+/** The games whose level this app knows, a retired level mapped (a game matched at a later app's level is skipped). */
 const knownGames = (x: Record<string, GameSummary>): Record<string, GameSummary> =>
-  Object.fromEntries(Object.entries(x).filter(([, g]) => isLevel(g.bandId)))
+  Object.fromEntries(Object.entries(x).map(([id, g]) => [id, mapLegacyGame(g)] as const).filter(([, g]) => isLevel(g.bandId)))
 
 /** The level field, read field by field: anything unknown or damaged reads as unset. */
 function readLevel(x: unknown): Progress['level'] {
@@ -582,7 +631,10 @@ const isCelebrated = (
  * (the tallies, the goal and the celebration flags came after the moves and the index; the mastery
  * celebrations after the goal's; your level after the games) take their defaults. Entries at a level this app
  * doesn't know (index, punish index, celebrations, a game's level) are dropped, not the record: a later app's
- * record never wipes itself through this one (auto-level spec, "Tolerant reader").
+ * record never wipes itself through this one (auto-level spec, "Tolerant reader"). A retired level (phase 1's,
+ * ADR 0007) is read for good: its index and punish-index entries and a level you set there move to `legacy`
+ * (mapped later by `resolveLegacy`), a cached Auto level there is dropped (it is recomputed), a game's level
+ * maps to the old level's fallback, and its celebrations are dropped.
  */
 export function parseProgress(text: string | null): Progress {
   if (text === null) return emptyProgress()
@@ -622,5 +674,18 @@ export function parseProgress(text: string | null): Progress {
     chesscom,
     games: knownGames(games),
     level: readLevel(x.level),
+    ...heldOf(x, index, punishIndex),
   }
+}
+
+/** The `legacy` part of a read record: the retired-level entries found in it, plus a stored holding field. */
+function heldOf(x: Json, index: Json, punishIndex: Json): { legacy?: LegacyHold } {
+  const stored = storedLegacy(x.legacy)
+  const set = isObject(x.level) ? x.level.set : null
+  const legacy = legacyOrNone({
+    index: legacyIndex(index, stored.index),
+    punishIndex: legacyIndex(punishIndex, stored.punishIndex),
+    set: isLegacyBand(set) ? set : isLevel(set) ? null : stored.set,
+  })
+  return legacy === undefined ? {} : { legacy }
 }

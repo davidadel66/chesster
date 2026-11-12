@@ -182,6 +182,23 @@ export const bandConfig = (id: BandId): BandConfig => BANDS.find((b) => b.id ===
 export const LANDING_BAND: BandId = '1400-1600'
 export const SPEEDS = ['blitz', 'rapid', 'classical']
 
+/** The three-level app's retired ids (phase 1), never written again but read for good (ADR 0007). */
+export type LegacyBandId = 'u1400' | '1400-1800'
+/** Each retired level's Lichess range, [from, to), and the level it reads as when yours lies outside it. */
+export const LEGACY_BANDS: Readonly<Record<LegacyBandId, { range: readonly [number, number]; fallback: BandId }>> = {
+  u1400: { range: [0, 1400], fallback: '1000-1200' },
+  '1400-1800': { range: [1400, 1800], fallback: '1400-1600' },
+}
+export const isLegacyBand = (x: unknown): x is LegacyBandId => typeof x === 'string' && Object.hasOwn(LEGACY_BANDS, x)
+/** A retired level as one of the six: `yourLevel` when it lies in the old range, else the old level's fallback. */
+export function mapLegacy(id: LegacyBandId, yourLevel: BandId): BandId {
+  const { range, fallback } = LEGACY_BANDS[id]
+  const { min } = bandConfig(yourLevel)
+  return min >= range[0] && min < range[1] ? yourLevel : fallback
+}
+/** A level as one of the six: a current id as it is, a retired one by `mapLegacy` (an old link's `band=`). */
+export const resolveBand = (id: BandId | LegacyBandId, yourLevel: BandId): BandId => (isLegacyBand(id) ? mapLegacy(id, yourLevel) : id)
+
 export interface TreeParams {
   minShare: number
   maxChildren: number

@@ -1,3 +1,4 @@
+import { mapLegacyGame } from '../progress/migrate'
 import type { GameSummary } from '../progress/progress'
 import type { Connection } from './connections'
 import { fetchAllPages } from './paging'
@@ -5,7 +6,8 @@ import { supabase } from './supabase'
 
 /**
  * The account's games (profiles 03): read through row-level security, every row in pages ordered by id (the
- * Data API caps each response); bot games written by the browser. Rejects when a page fails.
+ * Data API caps each response); bot games written by the browser. A row stored at a retired level (a phase-1
+ * bot game) reads at that level's fallback (auto-level 06). Rejects when a page fails.
  */
 export async function loadAccountGames(userId: string): Promise<Record<string, GameSummary>> {
   const client = supabase
@@ -16,7 +18,7 @@ export async function loadAccountGames(userId: string): Promise<Record<string, G
     return (data ?? []) as { id: string; summary: GameSummary }[]
   })
   const out: Record<string, GameSummary> = {}
-  for (const row of rows) out[row.id] = row.summary
+  for (const row of rows) out[row.id] = mapLegacyGame(row.summary)
   return out
 }
 

@@ -1,6 +1,6 @@
 # 06: Switch-over: progress carried over, old links mapped
 
-Status: ready-for-agent
+Status: ready-for-human (built on `al/06-switch-over`; left for a human: the merge into `feat/six-levels`, which waits for ticket 05's notes, and the demo: a phase-1 record in localStorage, `#/progress` shows mastery at your new level)
 
 Blocked by: 04 (the branch merges only after 05 too)
 
@@ -16,13 +16,13 @@ A player with a phase-1 record opens the six-level app and loses nothing. `LEGAC
 
 ## Acceptance criteria
 
-- [ ] Pure migration tests: a phase-1 record (index at `u1400` and `1400-1800`, set level `u1400`, bot games at `u1400`, mastered flags) parses with every move kept, the holding field filled, nothing rejected; the pass, given trees and an Auto level, writes the mapped index and clears the holding field; with Auto 1200–1400 `u1400` maps to 1200–1400, with Auto 1600–1800 to 1000–1200.
-- [ ] `mergeProgress` unions the holding field.
-- [ ] `route` accepts old ids; `Root` resolves them with your level (unit + one e2e).
-- [ ] E2E: a seeded phase-1 localStorage record shows the mastery bar at the mapped level with its Known count; a seeded account bot game at `u1400` shows at the mapped level.
-- [ ] `SUMMARY_VERSION` 4 (sync tests).
-- [ ] Bot strength for the three lowest levels is skill level 0 (test).
-- [ ] Full check green with tickets 04 and 05 in; CLAUDE.md and CONTEXT.md updated (six levels, default 1000–1200).
+- [x] Pure migration tests: a phase-1 record (index at `u1400` and `1400-1800`, set level `u1400`, bot games at `u1400`, mastered flags) parses with every move kept, the holding field filled, nothing rejected; the pass, given trees and an Auto level, writes the mapped index and clears the holding field; with Auto 1200–1400 `u1400` maps to 1200–1400, with Auto 1600–1800 to 1000–1200.
+- [x] `mergeProgress` unions the holding field.
+- [x] `route` accepts old ids; `Root` resolves them with your level (unit + one e2e).
+- [x] E2E: a seeded phase-1 localStorage record shows the mastery bar at the mapped level with its Known count; a seeded account bot game at `u1400` shows at the mapped level.
+- [x] `SUMMARY_VERSION` 4 (sync tests).
+- [x] Bot strength for the three lowest levels is skill level 0 (test).
+- [x] Full check green with tickets 04 and 05 in; CLAUDE.md and CONTEXT.md updated (six levels, default 1000–1200).
 
 ## Files likely touched
 
@@ -31,3 +31,7 @@ A player with a phase-1 record opens the six-level app and loses nothing. `LEGAC
 ## Tests
 
 Vitest for the migration, the reader, the merge, the route; Playwright with seeded localStorage and the fake Supabase.
+
+## Comments
+
+**Built 2026-11-12 (agent).** `LEGACY_BANDS`, `isLegacyBand`, `mapLegacy` and `resolveBand` in `src/openings.ts`; the reader holds retired-level entries in `Progress.legacy` (`src/progress/progress.ts`); `resolveLegacy` and `heldOpenings` in the new `src/progress/migrate.ts`; `mergeProgress` unions the holding field; `Root` runs the pass once your Auto level is known (signed out at once; signed in after the merge and the games read); `loadAccountGames` maps rows with `mapLegacyGame`; `route` keeps a retired `band=` and `Root` resolves it with your level; `SUMMARY_VERSION` 4. Bot strength for the three lowest levels (Skill 0) was already pinned by ticket 04's `src/game/score.test.ts`. Every game at a retired level (not only bot games) reads at its fallback (decisions.md). E2E: `e2e/level-migration.spec.ts`.
