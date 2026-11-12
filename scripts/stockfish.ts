@@ -22,6 +22,9 @@ export interface Engine {
 
 const CLOSE_KILL_MS = 5000
 
+/** A wait that ran past `timeoutMs`; the engine is killed, and the pool retries the position on a fresh one. */
+class EngineTimeoutError extends Error {}
+
 /** Full NNUE build, single-threaded (no SharedArrayBuffer). The package has no `exports`, so the subpath resolves. */
 function defaultEnginePath(): string {
   return createRequire(import.meta.url).resolve('stockfish/bin/stockfish-19-single.js')
@@ -96,7 +99,7 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
     if (gone) return Promise.reject(gone)
     const reply = new Promise<string[]>((resolve, reject) => {
       const timer = setTimeout(() => {
-        const err = new Error(`Stockfish (pid ${proc.pid}) timed out after ${timeoutMs}ms waiting for ${what}`)
+        const err = new EngineTimeoutError(`Stockfish (pid ${proc.pid}) timed out after ${timeoutMs}ms waiting for ${what}`)
         gone ??= err
         waiter = null
         proc.kill('SIGKILL')
@@ -158,6 +161,8 @@ export async function startEngine(opts: EngineOptions): Promise<Engine> {
 
 /**
  * Evaluates `fens` on a pool of `min(workers, fens.length)` engines; each engine pulls the next FEN when free.
+ * A search that times out is retried on a fresh engine, up to `retries` times per FEN (Stockfish's wasm build
+ * now and then never finishes a search on a long run; a fresh process finishes the same position in seconds).
  * Fail-fast: the first rejection stops handing out FENs, lets in-flight calls settle (ignored), then rejects with it.
  * Engines are always closed. Results are keyed by positionKey.
  */
@@ -165,6 +170,7 @@ export async function evaluateAll(
   fens: string[],
   opts: EngineOptions & {
     workers: number
+    retries?: number // see analyseAll
     onResult?: (fen: string, ev: Evaluation, done: number, total: number) => void
   },
 ): Promise<Map<string, Evaluation>> {
@@ -178,10 +184,12 @@ export async function analyseAll(
   fens: string[],
   opts: EngineOptions & {
     workers: number
+    /** Times a position whose search timed out is retried, each on a fresh engine (default 2). */
+    retries?: number
     onResult?: (fen: string, a: Analysis, done: number, total: number) => void
   },
 ): Promise<Map<string, Analysis>> {
-  const { workers, onResult, ...engineOpts } = opts
+  const { workers, retries = 2, onResult, ...engineOpts } = opts
   const results = new Map<string, Analysis>()
   const engines: Engine[] = []
   const errors: unknown[] = [] // errors[0] is the one rethrown
@@ -199,16 +207,29 @@ export async function analyseAll(
     if (errors.length) throw errors[0]
 
     await Promise.all(
-      engines.map(async (engine) => {
+      engines.map(async (_, slot) => {
         while (errors.length === 0 && next < fens.length) {
           const fen = fens[next++]
-          try {
-            const a = await engine.analyse(fen)
-            if (errors.length) return
-            results.set(positionKey(fen), a)
-            onResult?.(fen, a, ++done, fens.length)
-          } catch (error) {
-            errors.push(error)
+          for (let attempt = 0; ; attempt++) {
+            try {
+              const a = await engines[slot].analyse(fen)
+              if (errors.length) return
+              results.set(positionKey(fen), a)
+              onResult?.(fen, a, ++done, fens.length)
+            } catch (error) {
+              if (error instanceof EngineTimeoutError && attempt < retries && errors.length === 0) {
+                try {
+                  await engines[slot].close()
+                  engines[slot] = await startEngine(engineOpts) // the timed-out one was killed
+                  continue
+                } catch (restartError) {
+                  errors.push(restartError)
+                  return
+                }
+              }
+              errors.push(error)
+            }
+            break
           }
         }
       }),

@@ -358,3 +358,40 @@ describe('startEngine timeout (silent fixture engine)', SLOW, () => {
     expect(newChildren(before)).toEqual([]);
   });
 });
+
+// auto-level 04: Stockfish's wasm build now and then never finishes a search on a long run (a fresh process
+// finishes the same position in seconds), so the pool retries a timed-out position on a fresh engine.
+describe('evaluateAll: a search that hangs (flaky fixture engine)', SLOW, () => {
+  const enginePath = decodeURIComponent(new URL('./__fixtures__/flaky-engine.mjs', import.meta.url).pathname);
+  const withMarker = async <T>(marker: string | undefined, run: () => Promise<T>): Promise<T> => {
+    const saved = process.env.FLAKY_ENGINE_MARKER;
+    if (marker === undefined) delete process.env.FLAKY_ENGINE_MARKER;
+    else process.env.FLAKY_ENGINE_MARKER = marker;
+    try {
+      return await run();
+    } finally {
+      if (saved === undefined) delete process.env.FLAKY_ENGINE_MARKER;
+      else process.env.FLAKY_ENGINE_MARKER = saved;
+    }
+  };
+  const tmpMarker = () => `${execFileSync('mktemp', ['-u']).toString().trim()}.flaky`;
+
+  it('retries a timed-out position on a fresh engine, and no child process remains', async () => {
+    const before = new Set(childPids());
+    const result = await withMarker(tmpMarker(), () =>
+      within(10_000, evaluateAll([DEFAULT_POSITION], { depth: DEPTH, workers: 1, enginePath, timeoutMs: 500 }), 'evaluateAll'),
+    );
+    expect(result).toEqual(new Map([[positionKey(DEFAULT_POSITION), { cp: 12 }]]));
+    expect(newChildren(before)).toEqual([]);
+  });
+
+  it('gives up after its retries: a search that always hangs rejects with "timed out"', async () => {
+    const before = new Set(childPids());
+    await expect(
+      withMarker(undefined, () =>
+        within(10_000, evaluateAll([DEFAULT_POSITION], { depth: DEPTH, workers: 1, enginePath, timeoutMs: 300, retries: 2 }), 'evaluateAll'),
+      ),
+    ).rejects.toThrow(/timed out/);
+    expect(newChildren(before)).toEqual([]);
+  });
+});
