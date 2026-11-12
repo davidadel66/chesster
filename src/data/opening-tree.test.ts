@@ -123,8 +123,8 @@ describe('tree files checked', () => {
 describe.each(PRESENT)('$id.tree.json — top level', (cfg) => {
   const TREE = loadTree(cfg.id);
 
-  it('has exactly 3 bands, in BANDS order, with matching id, label and ratings', () => {
-    expect(TREE.bands).toHaveLength(3);
+  it('has one band per level (six), in BANDS order, with matching id, label and ratings', () => {
+    expect(TREE.bands).toHaveLength(6);
     expect(TREE.bands.map((b) => b.bandId)).toEqual(BANDS.map((b) => b.id));
     TREE.bands.forEach((b, i) => {
       expect(b.label).toBe(BANDS[i].label);

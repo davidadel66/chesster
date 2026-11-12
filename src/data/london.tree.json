@@ -31,15 +31,13 @@
     "minMistakeGain": 100,
     "maxMistakes": 3
   },
-  "generatedAt": "2026-10-06T23:15:51.836Z",
+  "generatedAt": "2026-11-12T04:32:59.245Z",
   "bands": [
     {
-      "bandId": "u1400",
-      "label": "Under 1400",
+      "bandId": "u1000",
+      "label": "Under 1000",
       "ratings": [
-        0,
-        1000,
-        1200
+        0
       ],
       "rootId": "root",
       "nodes": {
@@ -52,7 +50,7 @@
           "opponentMove": null,
           "learnerMove": null,
           "pathShare": 1,
-          "games": 35404056,
+          "games": 5093879,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -73,16 +71,1222 @@
           "opponentMove": {
             "san": "Nc6",
             "uci": "b8c6",
-            "share": 0.3694013194420436,
-            "games": 13078305
+            "share": 0.38252322051623133,
+            "games": 1948527
           },
           "learnerMove": {
             "san": "e3",
             "uci": "e2e3",
-            "games": 7418330
+            "games": 1083196
           },
-          "pathShare": 0.3694013194420436,
-          "games": 13078305,
+          "pathShare": 0.38252322051623133,
+          "games": 1948527,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3.g8f6.g1f3",
+            "b8c6.e2e3.c8f5.g1f3",
+            "b8c6.e2e3.e7e6.g1f3",
+            "b8c6.e2e3.f7f6.g1f3",
+            "b8c6.e2e3.e7e5.d4e5"
+          ]
+        },
+        "b8c6.e2e3.g8f6.g1f3": {
+          "id": "b8c6.e2e3.g8f6.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkb1r/ppp1pppp/2n2n2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.385072912398761,
+            "games": 416352
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 232974
+          },
+          "pathShare": 0.1472993305843387,
+          "games": 416352,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3.g8f6.g1f3.e7e6.f1d3",
+            "b8c6.e2e3.g8f6.g1f3.c8f5.f1d3",
+            "b8c6.e2e3.g8f6.g1f3.c8g4.f1e2",
+            "b8c6.e2e3.g8f6.g1f3.f6e4.f1d3",
+            "b8c6.e2e3.g8f6.g1f3.e7e5.d4e5"
+          ]
+        },
+        "b8c6.e2e3.g8f6.g1f3.e7e6.f1d3": {
+          "id": "b8c6.e2e3.g8f6.g1f3.e7e6.f1d3",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.2685015647705061,
+            "games": 156320
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 97316
+          },
+          "pathShare": 0.039550100751543,
+          "games": 156320,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.g8f6.g1f3.c8f5.f1d3": {
+          "id": "b8c6.e2e3.g8f6.g1f3.c8f5.f1d3",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.26285568040893587,
+            "games": 153033
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 84276
+          },
+          "pathShare": 0.03871846576452712,
+          "games": 153033,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.g8f6.g1f3.c8g4.f1e2": {
+          "id": "b8c6.e2e3.g8f6.g1f3.c8g4.f1e2",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p4/3P1Bb1/4PN2/PPP1BPPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.2086143106936863,
+            "games": 121454
+          },
+          "learnerMove": {
+            "san": "Be2",
+            "uci": "f1e2",
+            "games": 29322
+          },
+          "pathShare": 0.030728748315493243,
+          "games": 121454,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.g8f6.g1f3.f6e4.f1d3": {
+          "id": "b8c6.e2e3.g8f6.g1f3.f6e4.f1d3",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp1pppp/2n5/3p4/3PnB2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Ne4",
+            "uci": "f6e4",
+            "share": 0.08672023414875454,
+            "games": 50488
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 22412
+          },
+          "pathShare": 0.012773832438228654,
+          "games": 50488,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.g8f6.g1f3.e7e5.d4e5": {
+          "id": "b8c6.e2e3.g8f6.g1f3.e7e5.d4e5",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n2n2/3pP3/5B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "e5",
+            "uci": "e7e5",
+            "share": 0.05460550950370495,
+            "games": 31791
+          },
+          "learnerMove": {
+            "san": "dxe5",
+            "uci": "d4e5",
+            "games": 16645
+          },
+          "pathShare": 0.008043354996112483,
+          "games": 31791,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3": {
+          "id": "b8c6.e2e3.c8f5.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r2qkbnr/ppp1pppp/2n5/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.2095744749724619,
+            "games": 226598
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 90147
+          },
+          "pathShare": 0.08016710310446445,
+          "games": 226598,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3.c8f5.g1f3.e7e6.f1d3",
+            "b8c6.e2e3.c8f5.g1f3.c6b4.f1d3",
+            "b8c6.e2e3.c8f5.g1f3.g8f6.f1d3",
+            "b8c6.e2e3.c8f5.g1f3.f7f6.f1d3"
+          ],
+          "mistakes": [
+            {
+              "san": "e5",
+              "uci": "e7e5",
+              "share": 0.020724246265777437,
+              "games": 4888,
+              "punish": {
+                "san": "dxe5",
+                "uci": "d4e5"
+              },
+              "gain": 170
+            }
+          ]
+        },
+        "b8c6.e2e3.c8f5.g1f3.e7e6.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.e7e6.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp2ppp/2n1p3/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.3027783548645589,
+            "games": 71413
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 27424
+          },
+          "pathShare": 0.02427286359222722,
+          "games": 71413,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3.c6b4.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.c6b4.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp1pppp/8/3p1b2/1n1P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nb4",
+            "uci": "c6b4",
+            "share": 0.2796289308442756,
+            "games": 65953
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 24653
+          },
+          "pathShare": 0.022417041329984202,
+          "games": 65953,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3.g8f6.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.g8f6.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.23037068757181198,
+            "games": 54335
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 84276
+          },
+          "pathShare": 0.01846815066281582,
+          "games": 54335,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3.f7f6.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.f7f6.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp1p1pp/2n2p2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "f6",
+            "uci": "f7f6",
+            "share": 0.06513213402922932,
+            "games": 15362
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 9247
+          },
+          "pathShare": 0.005221454504135025,
+          "games": 15362,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.e7e6.g1f3": {
+          "id": "b8c6.e2e3.e7e6.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp2ppp/2n1p3/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.13546898945551775,
+            "games": 146473
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 92165
+          },
+          "pathShare": 0.051820034126604034,
+          "games": 146473,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3.e7e6.g1f3.g8f6.f1d3",
+            "b8c6.e2e3.e7e6.g1f3.f8d6.f4g3",
+            "b8c6.e2e3.e7e6.g1f3.f8b4.c2c3",
+            "b8c6.e2e3.e7e6.g1f3.f7f6.f1d3"
+          ]
+        },
+        "b8c6.e2e3.e7e6.g1f3.g8f6.f1d3": {
+          "id": "b8c6.e2e3.e7e6.g1f3.g8f6.f1d3",
+          "parentId": "b8c6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.31866019354208075,
+            "games": 68460
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 97316
+          },
+          "pathShare": 0.016512982104140872,
+          "games": 68460,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.e7e6.g1f3.f8d6.f4g3": {
+          "id": "b8c6.e2e3.e7e6.g1f3.f8d6.f4g3",
+          "parentId": "b8c6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqk1nr/ppp2ppp/2nbp3/3p4/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.23393549528246996,
+            "games": 50258
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 20569
+          },
+          "pathShare": 0.01212254534896161,
+          "games": 50258,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.e7e6.g1f3.f8b4.c2c3": {
+          "id": "b8c6.e2e3.e7e6.g1f3.f8b4.c2c3",
+          "parentId": "b8c6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqk1nr/ppp2ppp/2n1p3/3p4/1b1P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "Bb4+",
+            "uci": "f8b4",
+            "share": 0.16706153967891937,
+            "games": 35891
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 29121
+          },
+          "pathShare": 0.008657134687404616,
+          "games": 35891,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.e7e6.g1f3.f7f6.f1d3": {
+          "id": "b8c6.e2e3.e7e6.g1f3.f7f6.f1d3",
+          "parentId": "b8c6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkbnr/ppp3pp/2n1pp2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "f6",
+            "uci": "f7f6",
+            "share": 0.05183930142387019,
+            "games": 11137
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 9113
+          },
+          "pathShare": 0.0026863143688842664,
+          "games": 11137,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.f7f6.g1f3": {
+          "id": "b8c6.e2e3.f7f6.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp1p1pp/2n2p2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "f6",
+            "uci": "f7f6",
+            "share": 0.11501171352229732,
+            "games": 124354
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 54876
+          },
+          "pathShare": 0.04399465105363936,
+          "games": 124354,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.e7e5.d4e5": {
+          "id": "b8c6.e2e3.e7e5.d4e5",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp2ppp/2n5/3pP3/5B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 4",
+          "opponentMove": {
+            "san": "e5",
+            "uci": "e7e5",
+            "share": 0.05977364647082163,
+            "games": 64629
+          },
+          "learnerMove": {
+            "san": "dxe5",
+            "uci": "d4e5",
+            "games": 37275
+          },
+          "pathShare": 0.022864807750017355,
+          "games": 64629,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3": {
+          "id": "g8f6.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.17407284311229224,
+            "games": 886706
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 558589
+          },
+          "pathShare": 0.17407284311229224,
+          "games": 886706,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3.b8c6.g1f3",
+            "g8f6.e2e3.e7e6.g1f3",
+            "g8f6.e2e3.c8f5.g1f3",
+            "g8f6.e2e3.f6e4.f1d3",
+            "g8f6.e2e3.c8g4.g1f3"
+          ]
+        },
+        "g8f6.e2e3.b8c6.g1f3": {
+          "id": "g8f6.e2e3.b8c6.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkb1r/ppp1pppp/2n2n2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.3776529741283469,
+            "games": 210608
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 232974
+          },
+          "pathShare": 0.0657391269163343,
+          "games": 210608,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3.b8c6.g1f3.e7e6.f1d3",
+            "g8f6.e2e3.b8c6.g1f3.c8f5.f1d3",
+            "g8f6.e2e3.b8c6.g1f3.c8g4.f1e2",
+            "g8f6.e2e3.b8c6.g1f3.f6e4.f1d3",
+            "g8f6.e2e3.b8c6.g1f3.e7e5.d4e5"
+          ]
+        },
+        "g8f6.e2e3.b8c6.g1f3.e7e6.f1d3": {
+          "id": "g8f6.e2e3.b8c6.g1f3.e7e6.f1d3",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.2685015647705061,
+            "games": 156320
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 97316
+          },
+          "pathShare": 0.01765105844368265,
+          "games": 156320,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.b8c6.g1f3.c8f5.f1d3": {
+          "id": "g8f6.e2e3.b8c6.g1f3.c8f5.f1d3",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.26285568040893587,
+            "games": 153033
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 84276
+          },
+          "pathShare": 0.017279902935082442,
+          "games": 153033,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.b8c6.g1f3.c8g4.f1e2": {
+          "id": "g8f6.e2e3.b8c6.g1f3.c8g4.f1e2",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p4/3P1Bb1/4PN2/PPP1BPPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.2086143106936863,
+            "games": 121454
+          },
+          "learnerMove": {
+            "san": "Be2",
+            "uci": "f1e2",
+            "games": 29322
+          },
+          "pathShare": 0.013714122647255838,
+          "games": 121454,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.b8c6.g1f3.f6e4.f1d3": {
+          "id": "g8f6.e2e3.b8c6.g1f3.f6e4.f1d3",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp1pppp/2n5/3p4/3PnB2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Ne4",
+            "uci": "f6e4",
+            "share": 0.08672023414875454,
+            "games": 50488
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 22412
+          },
+          "pathShare": 0.005700912478919203,
+          "games": 50488,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.b8c6.g1f3.e7e5.d4e5": {
+          "id": "g8f6.e2e3.b8c6.g1f3.e7e5.d4e5",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n2n2/3pP3/5B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "e5",
+            "uci": "e7e5",
+            "share": 0.05460550950370495,
+            "games": 31791
+          },
+          "learnerMove": {
+            "san": "dxe5",
+            "uci": "d4e5",
+            "games": 16645
+          },
+          "pathShare": 0.003589718519595158,
+          "games": 31791,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3": {
+          "id": "g8f6.e2e3.e7e6.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.1923572109970664,
+            "games": 107273
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 86149
+          },
+          "pathShare": 0.03348416661141043,
+          "games": 107273,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.c8f5.g1f3": {
+          "id": "g8f6.e2e3.c8f5.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkb1r/ppp1pppp/5n2/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.12895301214325164,
+            "games": 71914
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 38986
+          },
+          "pathShare": 0.02244721745166976,
+          "games": 71914,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.f6e4.f1d3": {
+          "id": "g8f6.e2e3.f6e4.f1d3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/ppp1pppp/8/3p4/3PnB2/3BP3/PPP2PPP/RN1QK1NR b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Ne4",
+            "uci": "f6e4",
+            "share": 0.0687621486311048,
+            "games": 38347
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 12364
+          },
+          "pathShare": 0.011969622710726427,
+          "games": 38347,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.c8g4.g1f3": {
+          "id": "g8f6.e2e3.c8g4.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkb1r/ppp1pppp/5n2/3p4/3P1Bb1/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.05971747035913326,
+            "games": 33303
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 15411
+          },
+          "pathShare": 0.010395189848888365,
+          "games": 33303,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3": {
+          "id": "e7e6.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.14012346975654505,
+            "games": 713772
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 477481
+          },
+          "pathShare": 0.14012346975654505,
+          "games": 713772,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "e7e6.e2e3.f8d6.f4g3",
+            "e7e6.e2e3.g8f6.g1f3",
+            "e7e6.e2e3.b8c6.g1f3",
+            "e7e6.e2e3.c7c5.c2c3",
+            "e7e6.e2e3.f8b4.c2c3"
+          ]
+        },
+        "e7e6.e2e3.f8d6.f4g3": {
+          "id": "e7e6.e2e3.f8d6.f4g3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqk1nr/ppp2ppp/3bp3/3p4/3P4/4P1B1/PPP2PPP/RN1QKBNR b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.21759942943446886,
+            "games": 103734
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 45168
+          },
+          "pathShare": 0.030490787069402257,
+          "games": 103734,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.g8f6.g1f3": {
+          "id": "e7e6.e2e3.g8f6.g1f3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.17781716730995134,
+            "games": 84769
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 86149
+          },
+          "pathShare": 0.024916358465750476,
+          "games": 84769,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.b8c6.g1f3": {
+          "id": "e7e6.e2e3.b8c6.g1f3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp2ppp/2n1p3/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.15969961402919952,
+            "games": 76132
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 92165
+          },
+          "pathShare": 0.022377664036552457,
+          "games": 76132,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.c7c5.c2c3": {
+          "id": "e7e6.e2e3.c7c5.c2c3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkbnr/pp3ppp/4p3/2pp4/3P1B2/2P1P3/PP3PPP/RN1QKBNR b KQkq - 0 4",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.10139494881691559,
+            "games": 48337
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 22522
+          },
+          "pathShare": 0.014207812044013505,
+          "games": 48337,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.f8b4.c2c3": {
+          "id": "e7e6.e2e3.f8b4.c2c3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqk1nr/ppp2ppp/4p3/3p4/1b1P1B2/2P1P3/PP3PPP/RN1QKBNR b KQkq - 0 4",
+          "opponentMove": {
+            "san": "Bb4+",
+            "uci": "f8b4",
+            "share": 0.08526178889075348,
+            "games": 40646
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 33286
+          },
+          "pathShare": 0.011947177697022424,
+          "games": 40646,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3": {
+          "id": "c8f5.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "rn1qkbnr/ppp1pppp/8/3p1b2/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.11688027925280518,
+            "games": 595374
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 320410
+          },
+          "pathShare": 0.11688027925280518,
+          "games": 595374,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "c8f5.e2e3.e7e6.g1f3",
+            "c8f5.e2e3.b8c6.g1f3",
+            "c8f5.e2e3.g8f6.g1f3"
+          ],
+          "mistakes": [
+            {
+              "san": "f6",
+              "uci": "f7f6",
+              "share": 0.02295337371108219,
+              "games": 7337,
+              "punish": {
+                "san": "c4",
+                "uci": "c2c4"
+              },
+              "gain": 101
+            }
+          ]
+        },
+        "c8f5.e2e3.e7e6.g1f3": {
+          "id": "c8f5.e2e3.e7e6.g1f3",
+          "parentId": "c8f5.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkbnr/ppp2ppp/4p3/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.44876864551006107,
+            "games": 143448
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 54518
+          },
+          "pathShare": 0.05245220460711907,
+          "games": 143448,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3",
+            "c8f5.e2e3.e7e6.g1f3.b8c6.f1d3",
+            "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3",
+            "c8f5.e2e3.e7e6.g1f3.f8b4.c2c3"
+          ]
+        },
+        "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qkb1r/ppp2ppp/4pn2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.29071620306501117,
+            "games": 27184
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 28419
+          },
+          "pathShare": 0.015248705765770743,
+          "games": 27184,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.b8c6.f1d3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.b8c6.f1d3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp2ppp/2n1p3/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.19027452490187902,
+            "games": 17792
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 27424
+          },
+          "pathShare": 0.00998031831167573,
+          "games": 17792,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qk1nr/ppp2ppp/3bp3/3p1b2/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.15902552750061494,
+            "games": 14870
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 5406
+          },
+          "pathShare": 0.008341239506217296,
+          "games": 14870,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.f8b4.c2c3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.f8b4.c2c3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qk1nr/ppp2ppp/4p3/3p1b2/1b1P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "Bb4+",
+            "uci": "f8b4",
+            "share": 0.1287176361128044,
+            "games": 12036
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 9686
+          },
+          "pathShare": 0.006751523785933515,
+          "games": 12036,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.b8c6.g1f3": {
+          "id": "c8f5.e2e3.b8c6.g1f3",
+          "parentId": "c8f5.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r2qkbnr/ppp1pppp/2n5/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.26252315046551206,
+            "games": 83915
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 90147
+          },
+          "pathShare": 0.030683779136735242,
+          "games": 83915,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.g8f6.g1f3": {
+          "id": "c8f5.e2e3.g8f6.g1f3",
+          "parentId": "c8f5.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkb1r/ppp1pppp/5n2/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.14643607968765643,
+            "games": 46808
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 38986
+          },
+          "pathShare": 0.017115489886579315,
+          "games": 46808,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        }
+      }
+    },
+    {
+      "bandId": "1000-1200",
+      "label": "1000–1200",
+      "ratings": [
+        1000
+      ],
+      "rootId": "root",
+      "nodes": {
+        "root": {
+          "id": "root",
+          "parentId": null,
+          "depth": 0,
+          "ply": 3,
+          "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2",
+          "opponentMove": null,
+          "learnerMove": null,
+          "pathShare": 1,
+          "games": 11404861,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3",
+            "g8f6.e2e3",
+            "e7e6.e2e3",
+            "c8f5.e2e3"
+          ]
+        },
+        "b8c6.e2e3": {
+          "id": "b8c6.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "r1bqkbnr/ppp1pppp/2n5/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.3910429070551583,
+            "games": 4459790
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 2517008
+          },
+          "pathShare": 0.3910429070551583,
+          "games": 4459790,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -103,16 +1307,16 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.3795932077313149,
-            "games": 2812813
+            "share": 0.38738943350656974,
+            "games": 973935
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 1703047
+            "games": 575110
           },
-          "pathShare": 0.14022223178718546,
-          "games": 2812813,
+          "pathShare": 0.15148589024085998,
+          "games": 973935,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -127,8 +1331,8 @@
             {
               "san": "e5",
               "uci": "e7e5",
-              "share": 0.023792725928317788,
-              "games": 99621,
+              "share": 0.025749199676452828,
+              "games": 36163,
               "punish": {
                 "san": "dxe5",
                 "uci": "d4e5"
@@ -146,16 +1350,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.2699465684078188,
-            "games": 1130276
+            "share": 0.2713467081353885,
+            "games": 381088
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 614790
+            "games": 214102
           },
-          "pathShare": 0.03785251028543648,
-          "games": 1130276,
+          "pathShare": 0.04110519764581613,
+          "games": 381088,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -171,16 +1375,16 @@
           "opponentMove": {
             "san": "Bf5",
             "uci": "c8f5",
-            "share": 0.2554668744190401,
-            "games": 1069649
+            "share": 0.26048039349715757,
+            "games": 365827
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 531681
+            "games": 184244
           },
-          "pathShare": 0.035822135278734436,
-          "games": 1069649,
+          "pathShare": 0.03945910429920643,
+          "games": 365827,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -196,16 +1400,16 @@
           "opponentMove": {
             "san": "Bg4",
             "uci": "c8g4",
-            "share": 0.2550302887293064,
-            "games": 1067821
+            "share": 0.24515320072456337,
+            "games": 344301
           },
           "learnerMove": {
             "san": "Be2",
             "uci": "f1e2",
-            "games": 295700
+            "games": 93793
           },
-          "pathShare": 0.03576091625895363,
-          "games": 1067821,
+          "pathShare": 0.037137250857156724,
+          "games": 344301,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -221,16 +1425,16 @@
           "opponentMove": {
             "san": "Ne4",
             "uci": "f6e4",
-            "share": 0.05927295585707885,
-            "games": 248178
+            "share": 0.06836215637353749,
+            "games": 96010
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 90553
+            "games": 36241
           },
-          "pathShare": 0.008311386154902923,
-          "games": 248178,
+          "pathShare": 0.010355902117030207,
+          "games": 96010,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -246,16 +1450,16 @@
           "opponentMove": {
             "san": "Bf5",
             "uci": "c8f5",
-            "share": 0.2545373378288362,
-            "games": 1886140
+            "share": 0.2425482220661247,
+            "games": 609790
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 713458
+            "games": 230955
           },
-          "pathShare": 0.09402642844123728,
-          "games": 1886140,
+          "pathShare": 0.0948467618577975,
+          "games": 609790,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -276,16 +1480,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.32133457204381133,
-            "games": 580042
+            "share": 0.3155237767057202,
+            "games": 183130
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 198834
+            "games": 65106
           },
-          "pathShare": 0.030213942143973032,
-          "games": 580042,
+          "pathShare": 0.029926408509680317,
+          "games": 183130,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -301,16 +1505,16 @@
           "opponentMove": {
             "san": "Nb4",
             "uci": "c6b4",
-            "share": 0.24182830564239272,
-            "games": 436525
+            "share": 0.2617884217780841,
+            "games": 151942
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 182477
+            "games": 64338
           },
-          "pathShare": 0.022738251875550095,
-          "games": 436525,
+          "pathShare": 0.02482978409751459,
+          "games": 151942,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -326,16 +1530,16 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.2347832782949228,
-            "games": 423808
+            "share": 0.2315093039283253,
+            "games": 134368
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 531681
+            "games": 184244
           },
-          "pathShare": 0.022075833115796657,
-          "games": 423808,
+          "pathShare": 0.021957907817554335,
+          "games": 134368,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -351,16 +1555,16 @@
           "opponentMove": {
             "san": "f6",
             "uci": "f7f6",
-            "share": 0.07360964997565236,
-            "games": 132873
+            "share": 0.07334941419710544,
+            "games": 42572
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 63139
+            "games": 22248
           },
-          "pathShare": 0.0069212524860202,
-          "games": 132873,
+          "pathShare": 0.006956954420761811,
+          "games": 42572,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -376,16 +1580,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.12079261847928063,
-            "games": 895082
+            "share": 0.12483602468957057,
+            "games": 313850
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 621896
+            "games": 211191
           },
-          "pathShare": 0.04462095264510564,
-          "games": 895082,
+          "pathShare": 0.048816241999819196,
+          "games": 313850,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -401,16 +1605,16 @@
           "opponentMove": {
             "san": "f6",
             "uci": "f7f6",
-            "share": 0.10281627492958233,
-            "games": 761876
+            "share": 0.11251828687664522,
+            "games": 282882
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 368927
+            "games": 134897
           },
-          "pathShare": 0.03798046761910362,
-          "games": 761876,
+          "pathShare": 0.04399947799710962,
+          "games": 282882,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -426,16 +1630,16 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.19680877806768807,
-            "games": 6967829
+            "share": 0.1888073866047118,
+            "games": 2153322
           },
           "learnerMove": {
             "san": "e3",
             "uci": "e2e3",
-            "games": 4772373
+            "games": 1446243
           },
-          "pathShare": 0.19680877806768807,
-          "games": 6967829,
+          "pathShare": 0.1888073866047118,
+          "games": 2153322,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -455,16 +1659,16 @@
           "opponentMove": {
             "san": "Nc6",
             "uci": "b8c6",
-            "share": 0.322549381295815,
-            "games": 1537899
+            "share": 0.3494806670828898,
+            "games": 504908
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 1703047
+            "games": 575110
           },
-          "pathShare": 0.06348054959931815,
-          "games": 1537899,
+          "pathShare": 0.06598453142079175,
+          "games": 504908,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -479,8 +1683,8 @@
             {
               "san": "e5",
               "uci": "e7e5",
-              "share": 0.023792725928317788,
-              "games": 99621,
+              "share": 0.025749199676452828,
+              "games": 36163,
               "punish": {
                 "san": "dxe5",
                 "uci": "d4e5"
@@ -498,16 +1702,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.2699465684078188,
-            "games": 1130276
+            "share": 0.2713467081353885,
+            "games": 381088
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 614790
+            "games": 214102
           },
-          "pathShare": 0.017136356524978268,
-          "games": 1130276,
+          "pathShare": 0.017904685388887953,
+          "games": 381088,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -523,16 +1727,16 @@
           "opponentMove": {
             "san": "Bf5",
             "uci": "c8f5",
-            "share": 0.2554668744190401,
-            "games": 1069649
+            "share": 0.26048039349715757,
+            "games": 365827
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 531681
+            "games": 184244
           },
-          "pathShare": 0.016217177592540655,
-          "games": 1069649,
+          "pathShare": 0.017187676709213392,
+          "games": 365827,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -548,16 +1752,16 @@
           "opponentMove": {
             "san": "Bg4",
             "uci": "c8g4",
-            "share": 0.2550302887293064,
-            "games": 1067821
+            "share": 0.24515320072456337,
+            "games": 344301
           },
           "learnerMove": {
             "san": "Be2",
             "uci": "f1e2",
-            "games": 295700
+            "games": 93793
           },
-          "pathShare": 0.01618946289300916,
-          "games": 1067821,
+          "pathShare": 0.016176319076117617,
+          "games": 344301,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -573,16 +1777,16 @@
           "opponentMove": {
             "san": "Ne4",
             "uci": "f6e4",
-            "share": 0.05927295585707885,
-            "games": 248178
+            "share": 0.06836215637353749,
+            "games": 96010
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 90553
+            "games": 36241
           },
-          "pathShare": 0.003762679814183489,
-          "games": 248178,
+          "pathShare": 0.004510844855222763,
+          "games": 96010,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -598,16 +1802,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.23320194909802935,
-            "games": 1111895
+            "share": 0.21934011564726616,
+            "games": 316889
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 1028106
+            "games": 279487
           },
-          "pathShare": 0.045896190644986345,
-          "games": 1111895,
+          "pathShare": 0.04141303401293558,
+          "games": 316889,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -623,16 +1827,16 @@
           "opponentMove": {
             "san": "Bf5",
             "uci": "c8f5",
-            "share": 0.1638356450540893,
-            "games": 781160
+            "share": 0.15391787299842602,
+            "games": 222371
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 430264
+            "games": 121767
           },
-          "pathShare": 0.03224429310702678,
-          "games": 781160,
+          "pathShare": 0.029060831352588752,
+          "games": 222371,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -648,16 +1852,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.15268993473516143,
-            "games": 5405843
+            "share": 0.14698399217666924,
+            "games": 1676332
           },
           "learnerMove": {
             "san": "e3",
             "uci": "e2e3",
-            "games": 3906344
+            "games": 1184177
           },
-          "pathShare": 0.15268993473516143,
-          "games": 5405843,
+          "pathShare": 0.14698399217666924,
+          "games": 1676332,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -678,16 +1882,16 @@
           "opponentMove": {
             "san": "Bd6",
             "uci": "f8d6",
-            "share": 0.2523842332750081,
-            "games": 985012
+            "share": 0.248857789390311,
+            "games": 294402
           },
           "learnerMove": {
             "san": "Bg3",
             "uci": "f4g3",
-            "games": 552042
+            "games": 159370
           },
-          "pathShare": 0.03853653210694474,
-          "games": 985012,
+          "pathShare": 0.03657811136884868,
+          "games": 294402,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -703,16 +1907,16 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.20258930257477464,
-            "games": 790671
+            "share": 0.1927070962026622,
+            "games": 227975
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 1028106
+            "games": 279487
           },
-          "pathShare": 0.03093334738818421,
-          "games": 790671,
+          "pathShare": 0.028324858320640744,
+          "games": 227975,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -728,16 +1932,16 @@
           "opponentMove": {
             "san": "c5",
             "uci": "c7c5",
-            "share": 0.16547056787298028,
-            "games": 645803
+            "share": 0.15183687753219957,
+            "games": 179625
           },
           "learnerMove": {
             "san": "c3",
             "uci": "c2c3",
-            "games": 347751
+            "games": 94120
           },
-          "pathShare": 0.025265690209115458,
-          "games": 645803,
+          "pathShare": 0.022317590419322707,
+          "games": 179625,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -753,16 +1957,16 @@
           "opponentMove": {
             "san": "Nc6",
             "uci": "b8c6",
-            "share": 0.12737587394983174,
-            "games": 497126
+            "share": 0.1397448717807835,
+            "games": 165320
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 621896
+            "games": 211191
           },
-          "pathShare": 0.019449013880233956,
-          "games": 497126,
+          "pathShare": 0.020540259140556325,
+          "games": 165320,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -778,16 +1982,1157 @@
           "opponentMove": {
             "san": "Bf5",
             "uci": "c8f5",
-            "share": 0.1264920041929659,
-            "games": 4478330
+            "share": 0.1173239200372543,
+            "games": 1338063
           },
           "learnerMove": {
             "san": "e3",
             "uci": "e2e3",
-            "games": 2506162
+            "games": 745192
           },
-          "pathShare": 0.1264920041929659,
-          "games": 4478330,
+          "pathShare": 0.1173239200372543,
+          "games": 1338063,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "c8f5.e2e3.e7e6.g1f3",
+            "c8f5.e2e3.b8c6.g1f3",
+            "c8f5.e2e3.g8f6.g1f3"
+          ],
+          "mistakes": [
+            {
+              "san": "f6",
+              "uci": "f7f6",
+              "share": 0.021200753494046484,
+              "games": 15779,
+              "punish": {
+                "san": "c4",
+                "uci": "c2c4"
+              },
+              "gain": 101
+            }
+          ]
+        },
+        "c8f5.e2e3.e7e6.g1f3": {
+          "id": "c8f5.e2e3.e7e6.g1f3",
+          "parentId": "c8f5.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkbnr/ppp2ppp/4p3/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.4590133097575329,
+            "games": 341628
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 139512
+          },
+          "pathShare": 0.053853240850028225,
+          "games": 341628,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3",
+            "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3",
+            "c8f5.e2e3.e7e6.g1f3.b8c6.f1d3",
+            "c8f5.e2e3.e7e6.g1f3.f8b4.c2c3",
+            "c8f5.e2e3.e7e6.g1f3.c7c5.c2c3"
+          ]
+        },
+        "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qkb1r/ppp2ppp/4pn2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.2569089357331138,
+            "games": 68030
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 74227
+          },
+          "pathShare": 0.0138353787925598,
+          "games": 68030,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qk1nr/ppp2ppp/3bp3/3p1b2/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.19182256931594172,
+            "games": 50795
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 23390
+          },
+          "pathShare": 0.010330267025842643,
+          "games": 50795,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.b8c6.f1d3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.b8c6.f1d3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp2ppp/2n1p3/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.18379015264235166,
+            "games": 48668
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 65106
+          },
+          "pathShare": 0.009897695356112015,
+          "games": 48668,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.f8b4.c2c3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.f8b4.c2c3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qk1nr/ppp2ppp/4p3/3p1b2/1b1P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "Bb4+",
+            "uci": "f8b4",
+            "share": 0.07646845567631665,
+            "games": 20249
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 16988
+          },
+          "pathShare": 0.004118074160966388,
+          "games": 20249,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.c7c5.c2c3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.c7c5.c2c3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qkbnr/pp3ppp/4p3/2pp1b2/3P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.07284310541461167,
+            "games": 19289
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 10572
+          },
+          "pathShare": 0.003922837300157077,
+          "games": 19289,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.b8c6.g1f3": {
+          "id": "c8f5.e2e3.b8c6.g1f3",
+          "parentId": "c8f5.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r2qkbnr/ppp1pppp/2n5/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.24123901938285505,
+            "games": 179546
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 230955
+          },
+          "pathShare": 0.028303107419939726,
+          "games": 179546,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.g8f6.g1f3": {
+          "id": "c8f5.e2e3.g8f6.g1f3",
+          "parentId": "c8f5.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkb1r/ppp1pppp/5n2/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.16388898592707446,
+            "games": 121977
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 121767
+          },
+          "pathShare": 0.01922809827989478,
+          "games": 121977,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        }
+      }
+    },
+    {
+      "bandId": "1200-1400",
+      "label": "1200–1400",
+      "ratings": [
+        1200
+      ],
+      "rootId": "root",
+      "nodes": {
+        "root": {
+          "id": "root",
+          "parentId": null,
+          "depth": 0,
+          "ply": 3,
+          "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2",
+          "opponentMove": null,
+          "learnerMove": null,
+          "pathShare": 1,
+          "games": 18905316,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3",
+            "g8f6.e2e3",
+            "e7e6.e2e3",
+            "c8f5.e2e3"
+          ]
+        },
+        "b8c6.e2e3": {
+          "id": "b8c6.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "r1bqkbnr/ppp1pppp/2n5/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.35281018312521195,
+            "games": 6669988
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 3818126
+          },
+          "pathShare": 0.35281018312521195,
+          "games": 6669988,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3.g8f6.g1f3",
+            "b8c6.e2e3.c8f5.g1f3",
+            "b8c6.e2e3.e7e6.g1f3",
+            "b8c6.e2e3.f7f6.g1f3",
+            "b8c6.e2e3.a7a6.g1f3"
+          ]
+        },
+        "b8c6.e2e3.g8f6.g1f3": {
+          "id": "b8c6.e2e3.g8f6.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkb1r/ppp1pppp/2n2n2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.3729019895169926,
+            "games": 1422526
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 894963
+          },
+          "pathShare": 0.13156361920924603,
+          "games": 1422526,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3.g8f6.g1f3.c8g4.f1e2",
+            "b8c6.e2e3.g8f6.g1f3.e7e6.f1d3",
+            "b8c6.e2e3.g8f6.g1f3.c8f5.f1d3"
+          ]
+        },
+        "b8c6.e2e3.g8f6.g1f3.c8g4.f1e2": {
+          "id": "b8c6.e2e3.g8f6.g1f3.c8g4.f1e2",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p4/3P1Bb1/4PN2/PPP1BPPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.27361537168073224,
+            "games": 602066
+          },
+          "learnerMove": {
+            "san": "Be2",
+            "uci": "f1e2",
+            "games": 172585
+          },
+          "pathShare": 0.035997828569600175,
+          "games": 602066,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.g8f6.g1f3.e7e6.f1d3": {
+          "id": "b8c6.e2e3.g8f6.g1f3.e7e6.f1d3",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.26943524161406285,
+            "games": 592868
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 303372
+          },
+          "pathShare": 0.03544787552926376,
+          "games": 592868,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.g8f6.g1f3.c8f5.f1d3": {
+          "id": "b8c6.e2e3.g8f6.g1f3.c8f5.f1d3",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.2503119873114556,
+            "games": 550789
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 263161
+          },
+          "pathShare": 0.03293195098215397,
+          "games": 550789,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3": {
+          "id": "b8c6.e2e3.c8f5.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r2qkbnr/ppp1pppp/2n5/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.27518274484926253,
+            "games": 1049752
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 392356
+          },
+          "pathShare": 0.09708727460316678,
+          "games": 1049752,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3.c8f5.g1f3.e7e6.f1d3",
+            "b8c6.e2e3.c8f5.g1f3.g8f6.f1d3",
+            "b8c6.e2e3.c8f5.g1f3.c6b4.f1d3",
+            "b8c6.e2e3.c8f5.g1f3.f7f6.f1d3",
+            "b8c6.e2e3.c8f5.g1f3.a7a6.f1d3"
+          ]
+        },
+        "b8c6.e2e3.c8f5.g1f3.e7e6.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.e7e6.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp2ppp/2n1p3/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.3291712342897363,
+            "games": 325499
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 106304
+          },
+          "pathShare": 0.03195833801495098,
+          "games": 325499,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3.g8f6.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.g8f6.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.23775742179757373,
+            "games": 235105
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 263161
+          },
+          "pathShare": 0.023083220099001992,
+          "games": 235105,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3.c6b4.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.c6b4.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp1pppp/8/3p1b2/1n1P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nb4",
+            "uci": "c6b4",
+            "share": 0.2210965531469069,
+            "games": 218630
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 93486
+          },
+          "pathShare": 0.02146566176918741,
+          "games": 218630,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3.f7f6.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.f7f6.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp1p1pp/2n2p2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "f6",
+            "uci": "f7f6",
+            "share": 0.07578445133913944,
+            "games": 74939
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 31644
+          },
+          "pathShare": 0.007357705837813361,
+          "games": 74939,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3.a7a6.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.a7a6.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/1pp1pppp/p1n5/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.06302611938789132,
+            "games": 62323
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 32701
+          },
+          "pathShare": 0.006119034160184179,
+          "games": 62323,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.e7e6.g1f3": {
+          "id": "b8c6.e2e3.e7e6.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp2ppp/2n1p3/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.1139680371820397,
+            "games": 434759
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 318540
+          },
+          "pathShare": 0.04020908406861639,
+          "games": 434759,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.f7f6.g1f3": {
+          "id": "b8c6.e2e3.f7f6.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp1p1pp/2n2p2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "f6",
+            "uci": "f7f6",
+            "share": 0.09296558485560634,
+            "games": 354640
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 179154
+          },
+          "pathShare": 0.0327992050172489,
+          "games": 354640,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.a7a6.g1f3": {
+          "id": "b8c6.e2e3.a7a6.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/1pp1pppp/p1n5/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.06505388957846461,
+            "games": 248164
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 112983
+          },
+          "pathShare": 0.022951674695185418,
+          "games": 248164,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3": {
+          "id": "g8f6.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.2077617216236957,
+            "games": 3927801
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 2767541
+          },
+          "pathShare": 0.2077617216236957,
+          "games": 3927801,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3.b8c6.g1f3",
+            "g8f6.e2e3.e7e6.g1f3",
+            "g8f6.e2e3.c8f5.g1f3",
+            "g8f6.e2e3.c7c5.c2c3",
+            "g8f6.e2e3.g7g6.g1f3"
+          ]
+        },
+        "g8f6.e2e3.b8c6.g1f3": {
+          "id": "g8f6.e2e3.b8c6.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkb1r/ppp1pppp/2n2n2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.29736850193543024,
+            "games": 822383
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 894963
+          },
+          "pathShare": 0.06178179191876427,
+          "games": 822383,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3.b8c6.g1f3.c8g4.f1e2",
+            "g8f6.e2e3.b8c6.g1f3.e7e6.f1d3",
+            "g8f6.e2e3.b8c6.g1f3.c8f5.f1d3"
+          ]
+        },
+        "g8f6.e2e3.b8c6.g1f3.c8g4.f1e2": {
+          "id": "g8f6.e2e3.b8c6.g1f3.c8g4.f1e2",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p4/3P1Bb1/4PN2/PPP1BPPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.27361537168073224,
+            "games": 602066
+          },
+          "learnerMove": {
+            "san": "Be2",
+            "uci": "f1e2",
+            "games": 172585
+          },
+          "pathShare": 0.016904447958954346,
+          "games": 602066,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.b8c6.g1f3.e7e6.f1d3": {
+          "id": "g8f6.e2e3.b8c6.g1f3.e7e6.f1d3",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.26943524161406285,
+            "games": 592868
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 303372
+          },
+          "pathShare": 0.016646192032982007,
+          "games": 592868,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.b8c6.g1f3.c8f5.f1d3": {
+          "id": "g8f6.e2e3.b8c6.g1f3.c8f5.f1d3",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.2503119873114556,
+            "games": 550789
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 263161
+          },
+          "pathShare": 0.015464723114848712,
+          "games": 550789,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3": {
+          "id": "g8f6.e2e3.e7e6.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.24867991184345886,
+            "games": 687733
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 662470
+          },
+          "pathShare": 0.05166616661782589,
+          "games": 687733,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3",
+            "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3",
+            "g8f6.e2e3.e7e6.g1f3.b8c6.f1d3",
+            "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3",
+            "g8f6.e2e3.e7e6.g1f3.f8b4.c2c3"
+          ]
+        },
+        "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqk2r/ppp2ppp/3bpn2/3p4/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.3127676608062424,
+            "games": 447325
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 236443
+          },
+          "pathShare": 0.01615950607588297,
+          "games": 447325,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqkb1r/pp3ppp/4pn2/2pp4/3P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.1998028268477117,
+            "games": 285761
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 202879
+          },
+          "pathShare": 0.010323046142626488,
+          "games": 285761,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3.b8c6.f1d3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.b8c6.f1d3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.14888320986704795,
+            "games": 212935
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 303372
+          },
+          "pathShare": 0.007692224727587639,
+          "games": 212935,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.09135899148030191,
+            "games": 130663
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 61846
+          },
+          "pathShare": 0.0047201688758578145,
+          "games": 130663,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3.f8b4.c2c3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.f8b4.c2c3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqk2r/ppp2ppp/4pn2/3p4/1b1P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "Bb4+",
+            "uci": "f8b4",
+            "share": 0.06605090842985145,
+            "games": 94467
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 82444
+          },
+          "pathShare": 0.0034125972401954654,
+          "games": 94467,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.c8f5.g1f3": {
+          "id": "g8f6.e2e3.c8f5.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkb1r/ppp1pppp/5n2/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.17605092685502083,
+            "games": 486875
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 269511
+          },
+          "pathShare": 0.03657664365684645,
+          "games": 486875,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.c7c5.c2c3": {
+          "id": "g8f6.e2e3.c7c5.c2c3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/pp2pppp/5n2/2pp4/3P1B2/2P1P3/PP3PPP/RN1QKBNR b KQkq - 0 4",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.05899871091850221,
+            "games": 163163
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 96210
+          },
+          "pathShare": 0.012257673754006751,
+          "games": 163163,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.g7g6.g1f3": {
+          "id": "g8f6.e2e3.g7g6.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/ppp1pp1p/5np1/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "g6",
+            "uci": "g7g6",
+            "share": 0.050619500386001264,
+            "games": 139990
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 68727
+          },
+          "pathShare": 0.010516794547926952,
+          "games": 139990,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3": {
+          "id": "e7e6.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.15951804243843373,
+            "games": 3015739
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 2244686
+          },
+          "pathShare": 0.15951804243843373,
+          "games": 3015739,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "e7e6.e2e3.f8d6.f4g3",
+            "e7e6.e2e3.g8f6.g1f3",
+            "e7e6.e2e3.c7c5.c2c3",
+            "e7e6.e2e3.b8c6.g1f3"
+          ]
+        },
+        "e7e6.e2e3.f8d6.f4g3": {
+          "id": "e7e6.e2e3.f8d6.f4g3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqk1nr/ppp2ppp/3bp3/3p4/3P4/4P1B1/PPP2PPP/RN1QKBNR b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.261636828416464,
+            "games": 586876
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 347504
+          },
+          "pathShare": 0.04173579469879471,
+          "games": 586876,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.g8f6.g1f3": {
+          "id": "e7e6.e2e3.g8f6.g1f3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.21306597048540987,
+            "games": 477927
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 662470
+          },
+          "pathShare": 0.03398786652207768,
+          "games": 477927,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.c7c5.c2c3": {
+          "id": "e7e6.e2e3.c7c5.c2c3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkbnr/pp3ppp/4p3/2pp4/3P1B2/2P1P3/PP3PPP/RN1QKBNR b KQkq - 0 4",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.18627886303471902,
+            "games": 417841
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 231109
+          },
+          "pathShare": 0.029714839578955494,
+          "games": 417841,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.b8c6.g1f3": {
+          "id": "e7e6.e2e3.b8c6.g1f3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp2ppp/2n1p3/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.11398273991192523,
+            "games": 255674
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 318540
+          },
+          "pathShare": 0.018182303542519443,
+          "games": 255674,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3": {
+          "id": "c8f5.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "rn1qkbnr/ppp1pppp/8/3p1b2/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.1346125608268066,
+            "games": 2544893
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 1440560
+          },
+          "pathShare": 0.1346125608268066,
+          "games": 2544893,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -808,16 +3153,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.4662661999659642,
-            "games": 1167179
+            "share": 0.4739024769823779,
+            "games": 682103
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 473581
+            "games": 279551
           },
-          "pathShare": 0.058978946121133025,
-          "games": 1167179,
+          "pathShare": 0.06379322600876465,
+          "games": 682103,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -827,7 +3172,7 @@
             "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3",
             "c8f5.e2e3.e7e6.g1f3.b8c6.f1d3",
             "c8f5.e2e3.e7e6.g1f3.c7c5.c2c3",
-            "c8f5.e2e3.e7e6.g1f3.f8b4.c2c3"
+            "c8f5.e2e3.e7e6.g1f3.a7a6.f1d3"
           ]
         },
         "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3": {
@@ -839,16 +3184,16 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.25451609767688005,
-            "games": 235659
+            "share": 0.24743613911885284,
+            "games": 140445
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 258076
+            "games": 155430
           },
-          "pathShare": 0.015011091211845738,
-          "games": 235659,
+          "pathShare": 0.015784749545545113,
+          "games": 140445,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -864,16 +3209,16 @@
           "opponentMove": {
             "san": "Bd6",
             "uci": "f8d6",
-            "share": 0.19824280977632816,
-            "games": 183555
+            "share": 0.20769871793742437,
+            "games": 117890
           },
           "learnerMove": {
             "san": "Bg3",
             "uci": "f4g3",
-            "games": 86739
+            "games": 57943
           },
-          "pathShare": 0.011692151996700081,
-          "games": 183555,
+          "pathShare": 0.013249771255112773,
+          "games": 117890,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -889,16 +3234,16 @@
           "opponentMove": {
             "san": "Nc6",
             "uci": "b8c6",
-            "share": 0.16550204663520213,
-            "games": 153240
+            "share": 0.15288908934268966,
+            "games": 86780
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 198834
+            "games": 106304
           },
-          "pathShare": 0.009761136291434831,
-          "games": 153240,
+          "pathShare": 0.009753288230712412,
+          "games": 86780,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -914,41 +3259,41 @@
           "opponentMove": {
             "san": "c5",
             "uci": "c7c5",
-            "share": 0.07852491062846281,
-            "games": 72707
+            "share": 0.08593184296715474,
+            "games": 48775
           },
           "learnerMove": {
             "san": "c3",
             "uci": "c2c3",
-            "games": 41030
+            "games": 28105
           },
-          "pathShare": 0.004631316473122894,
-          "games": 72707,
+          "pathShare": 0.005481869479753375,
+          "games": 48775,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
           },
           "children": []
         },
-        "c8f5.e2e3.e7e6.g1f3.f8b4.c2c3": {
-          "id": "c8f5.e2e3.e7e6.g1f3.f8b4.c2c3",
+        "c8f5.e2e3.e7e6.g1f3.a7a6.f1d3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.a7a6.f1d3",
           "parentId": "c8f5.e2e3.e7e6.g1f3",
           "depth": 3,
           "ply": 9,
-          "fen": "rn1qk1nr/ppp2ppp/4p3/3p1b2/1b1P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "fen": "rn1qkbnr/1pp2ppp/p3p3/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
           "opponentMove": {
-            "san": "Bb4+",
-            "uci": "f8b4",
-            "share": 0.06818913285308507,
-            "games": 63137
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.059245843471029826,
+            "games": 33628
           },
           "learnerMove": {
-            "san": "c3",
-            "uci": "c2c3",
-            "games": 53477
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 13519
           },
-          "pathShare": 0.004021723192588886,
-          "games": 63137,
+          "pathShare": 0.0037794834826272994,
+          "games": 33628,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -964,16 +3309,16 @@
           "opponentMove": {
             "san": "Nc6",
             "uci": "b8c6",
-            "share": 0.22146325211345588,
-            "games": 554377
+            "share": 0.20211876064730028,
+            "games": 290916
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 713458
+            "games": 392356
           },
-          "pathShare": 0.02801333061492313,
-          "games": 554377,
+          "pathShare": 0.02720772396187347,
+          "games": 290916,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -989,16 +3334,16 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.16782689356139988,
-            "games": 420112
+            "share": 0.17461364021643375,
+            "games": 251327
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 430264
+            "games": 269511
           },
-          "pathShare": 0.02122876012406104,
-          "games": 420112,
+          "pathShare": 0.023505189264824807,
+          "games": 251327,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1014,16 +3359,16 @@
           "opponentMove": {
             "san": "a6",
             "uci": "a7a6",
-            "share": 0.05274072144727286,
-            "games": 132023
+            "share": 0.06574021837908141,
+            "games": 94622
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 53403
+            "games": 38095
           },
-          "pathShare": 0.006671279558448486,
-          "games": 132023,
+          "pathShare": 0.008849459145321644,
+          "games": 94622,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1033,11 +3378,10 @@
       }
     },
     {
-      "bandId": "1400-1800",
-      "label": "1400–1800",
+      "bandId": "1400-1600",
+      "label": "1400–1600",
       "ratings": [
-        1400,
-        1600
+        1400
       ],
       "rootId": "root",
       "nodes": {
@@ -1050,358 +3394,17 @@
           "opponentMove": null,
           "learnerMove": null,
           "pathShare": 1,
-          "games": 46650086,
+          "games": 23910750,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
           },
           "children": [
-            "g8f6.e2e3",
             "b8c6.e2e3",
+            "g8f6.e2e3",
             "e7e6.e2e3",
-            "c8f5.e2e3",
-            "c7c5.e2e3"
+            "c8f5.e2e3"
           ]
-        },
-        "g8f6.e2e3": {
-          "id": "g8f6.e2e3",
-          "parentId": "root",
-          "depth": 1,
-          "ply": 5,
-          "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
-          "opponentMove": {
-            "san": "Nf6",
-            "uci": "g8f6",
-            "share": 0.2517734050908288,
-            "games": 11745251
-          },
-          "learnerMove": {
-            "san": "e3",
-            "uci": "e2e3",
-            "games": 9096980
-          },
-          "pathShare": 0.2517734050908288,
-          "games": 11745251,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": [
-            "g8f6.e2e3.e7e6.g1f3",
-            "g8f6.e2e3.c8f5.g1f3",
-            "g8f6.e2e3.b8c6.g1f3",
-            "g8f6.e2e3.c7c5.c2c3",
-            "g8f6.e2e3.g7g6.g1f3"
-          ]
-        },
-        "g8f6.e2e3.e7e6.g1f3": {
-          "id": "g8f6.e2e3.e7e6.g1f3",
-          "parentId": "g8f6.e2e3",
-          "depth": 2,
-          "ply": 7,
-          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
-          "opponentMove": {
-            "san": "e6",
-            "uci": "e7e6",
-            "share": 0.29076908001380014,
-            "games": 2643867
-          },
-          "learnerMove": {
-            "san": "Nf3",
-            "uci": "g1f3",
-            "games": 2732909
-          },
-          "pathShare": 0.07320792137020211,
-          "games": 2643867,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": [
-            "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3",
-            "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3",
-            "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3",
-            "g8f6.e2e3.e7e6.g1f3.b8c6.f1d3"
-          ]
-        },
-        "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3": {
-          "id": "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3",
-          "parentId": "g8f6.e2e3.e7e6.g1f3",
-          "depth": 3,
-          "ply": 9,
-          "fen": "rnbqk2r/ppp2ppp/3bpn2/3p4/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 3 5",
-          "opponentMove": {
-            "san": "Bd6",
-            "uci": "f8d6",
-            "share": 0.3426574265856359,
-            "games": 2169848
-          },
-          "learnerMove": {
-            "san": "Bg3",
-            "uci": "f4g3",
-            "games": 1013108
-          },
-          "pathShare": 0.02508523794239704,
-          "games": 2169848,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
-        },
-        "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3": {
-          "id": "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3",
-          "parentId": "g8f6.e2e3.e7e6.g1f3",
-          "depth": 3,
-          "ply": 9,
-          "fen": "rnbqkb1r/pp3ppp/4pn2/2pp4/3P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
-          "opponentMove": {
-            "san": "c5",
-            "uci": "c7c5",
-            "share": 0.2688702188044619,
-            "games": 1702597
-          },
-          "learnerMove": {
-            "san": "c3",
-            "uci": "c2c3",
-            "games": 1296474
-          },
-          "pathShare": 0.019683429837026083,
-          "games": 1702597,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
-        },
-        "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3": {
-          "id": "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3",
-          "parentId": "g8f6.e2e3.e7e6.g1f3",
-          "depth": 3,
-          "ply": 9,
-          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
-          "opponentMove": {
-            "san": "Be7",
-            "uci": "f8e7",
-            "share": 0.11592344275767275,
-            "games": 734075
-          },
-          "learnerMove": {
-            "san": "Bd3",
-            "uci": "f1d3",
-            "games": 339582
-          },
-          "pathShare": 0.008486514282366832,
-          "games": 734075,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
-        },
-        "g8f6.e2e3.e7e6.g1f3.b8c6.f1d3": {
-          "id": "g8f6.e2e3.e7e6.g1f3.b8c6.f1d3",
-          "parentId": "g8f6.e2e3.e7e6.g1f3",
-          "depth": 3,
-          "ply": 9,
-          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
-          "opponentMove": {
-            "san": "Nc6",
-            "uci": "b8c6",
-            "share": 0.08061399037207308,
-            "games": 510481
-          },
-          "learnerMove": {
-            "san": "Bd3",
-            "uci": "f1d3",
-            "games": 538736
-          },
-          "pathShare": 0.005901582668496956,
-          "games": 510481,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
-        },
-        "g8f6.e2e3.c8f5.g1f3": {
-          "id": "g8f6.e2e3.c8f5.g1f3",
-          "parentId": "g8f6.e2e3",
-          "depth": 2,
-          "ply": 7,
-          "fen": "rn1qkb1r/ppp1pppp/5n2/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
-          "opponentMove": {
-            "san": "Bf5",
-            "uci": "c8f5",
-            "share": 0.20328893529501624,
-            "games": 1848439
-          },
-          "learnerMove": {
-            "san": "Nf3",
-            "uci": "g1f3",
-            "games": 934471
-          },
-          "pathShare": 0.05118274745651541,
-          "games": 1848439,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": [
-            "g8f6.e2e3.c8f5.g1f3.e7e6.f1d3",
-            "g8f6.e2e3.c8f5.g1f3.b8c6.f1d3",
-            "g8f6.e2e3.c8f5.g1f3.h7h6.f1d3"
-          ]
-        },
-        "g8f6.e2e3.c8f5.g1f3.e7e6.f1d3": {
-          "id": "g8f6.e2e3.c8f5.g1f3.e7e6.f1d3",
-          "parentId": "g8f6.e2e3.c8f5.g1f3",
-          "depth": 3,
-          "ply": 9,
-          "fen": "rn1qkb1r/ppp2ppp/4pn2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
-          "opponentMove": {
-            "san": "e6",
-            "uci": "e7e6",
-            "share": 0.6559349340737436,
-            "games": 1586601
-          },
-          "learnerMove": {
-            "san": "Bd3",
-            "uci": "f1d3",
-            "games": 644989
-          },
-          "pathShare": 0.033572552078602505,
-          "games": 1586601,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
-        },
-        "g8f6.e2e3.c8f5.g1f3.b8c6.f1d3": {
-          "id": "g8f6.e2e3.c8f5.g1f3.b8c6.f1d3",
-          "parentId": "g8f6.e2e3.c8f5.g1f3",
-          "depth": 3,
-          "ply": 9,
-          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
-          "opponentMove": {
-            "san": "Nc6",
-            "uci": "b8c6",
-            "share": 0.12596663109863865,
-            "games": 304693
-          },
-          "learnerMove": {
-            "san": "Bd3",
-            "uci": "f1d3",
-            "games": 500913
-          },
-          "pathShare": 0.006447318267469662,
-          "games": 304693,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
-        },
-        "g8f6.e2e3.c8f5.g1f3.h7h6.f1d3": {
-          "id": "g8f6.e2e3.c8f5.g1f3.h7h6.f1d3",
-          "parentId": "g8f6.e2e3.c8f5.g1f3",
-          "depth": 3,
-          "ply": 9,
-          "fen": "rn1qkb1r/ppp1ppp1/5n1p/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
-          "opponentMove": {
-            "san": "h6",
-            "uci": "h7h6",
-            "share": 0.05194764926479191,
-            "games": 125653
-          },
-          "learnerMove": {
-            "san": "Bd3",
-            "uci": "f1d3",
-            "games": 52507
-          },
-          "pathShare": 0.0026588234132794825,
-          "games": 125653,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
-        },
-        "g8f6.e2e3.b8c6.g1f3": {
-          "id": "g8f6.e2e3.b8c6.g1f3",
-          "parentId": "g8f6.e2e3",
-          "depth": 2,
-          "ply": 7,
-          "fen": "r1bqkb1r/ppp1pppp/2n2n2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
-          "opponentMove": {
-            "san": "Nc6",
-            "uci": "b8c6",
-            "share": 0.19345254952093824,
-            "games": 1759000
-          },
-          "learnerMove": {
-            "san": "Nf3",
-            "uci": "g1f3",
-            "games": 1647270
-          },
-          "pathShare": 0.0487062071163888,
-          "games": 1759000,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
-        },
-        "g8f6.e2e3.c7c5.c2c3": {
-          "id": "g8f6.e2e3.c7c5.c2c3",
-          "parentId": "g8f6.e2e3",
-          "depth": 2,
-          "ply": 7,
-          "fen": "rnbqkb1r/pp2pppp/5n2/2pp4/3P1B2/2P1P3/PP3PPP/RN1QKBNR b KQkq - 0 4",
-          "opponentMove": {
-            "san": "c5",
-            "uci": "c7c5",
-            "share": 0.09253168679075417,
-            "games": 841360
-          },
-          "learnerMove": {
-            "san": "c3",
-            "uci": "c2c3",
-            "games": 541531
-          },
-          "pathShare": 0.023297017862106244,
-          "games": 841360,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
-        },
-        "g8f6.e2e3.g7g6.g1f3": {
-          "id": "g8f6.e2e3.g7g6.g1f3",
-          "parentId": "g8f6.e2e3",
-          "depth": 2,
-          "ply": 7,
-          "fen": "rnbqkb1r/ppp1pp1p/5np1/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
-          "opponentMove": {
-            "san": "g6",
-            "uci": "g7g6",
-            "share": 0.05568068077700838,
-            "games": 506286
-          },
-          "learnerMove": {
-            "san": "Nf3",
-            "uci": "g1f3",
-            "games": 234507
-          },
-          "pathShare": 0.014018914597002854,
-          "games": 506286,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
         },
         "b8c6.e2e3": {
           "id": "b8c6.e2e3",
@@ -1412,16 +3415,16 @@
           "opponentMove": {
             "san": "Nc6",
             "uci": "b8c6",
-            "share": 0.2506127855798594,
-            "games": 11691108
+            "share": 0.28757274447685666,
+            "games": 6876080
           },
           "learnerMove": {
             "san": "e3",
             "uci": "e2e3",
-            "games": 7042322
+            "games": 4047511
           },
-          "pathShare": 0.2506127855798594,
-          "games": 11691108,
+          "pathShare": 0.28757274447685666,
+          "games": 6876080,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1443,16 +3446,16 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.33067945054665554,
-            "games": 2327194
+            "share": 0.34352563966261795,
+            "games": 1389408
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 1647270
+            "games": 947637
           },
-          "pathShare": 0.08287249823551471,
-          "games": 2327194,
+          "pathShare": 0.09878861099594677,
+          "games": 1389408,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1473,16 +3476,16 @@
           "opponentMove": {
             "san": "Bg4",
             "uci": "c8g4",
-            "share": 0.2855896004114151,
-            "games": 1232280
+            "share": 0.2844415187593123,
+            "games": 692222
           },
           "learnerMove": {
             "san": "Be2",
             "uci": "f1e2",
-            "games": 414132
+            "games": 217081
           },
-          "pathShare": 0.02366752365617635,
-          "games": 1232280,
+          "pathShare": 0.028099582547809997,
+          "games": 692222,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1498,16 +3501,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.2701161079737642,
-            "games": 1165514
+            "share": 0.26916714126867897,
+            "games": 655050
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 538736
+            "games": 310383
           },
-          "pathShare": 0.022385196681439873,
-          "games": 1165514,
+          "pathShare": 0.026590648011682576,
+          "games": 655050,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1523,16 +3526,16 @@
           "opponentMove": {
             "san": "Bf5",
             "uci": "c8f5",
-            "share": 0.23752596548256572,
-            "games": 1024892
+            "share": 0.23999904668686706,
+            "games": 584066
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 500913
+            "games": 278839
           },
-          "pathShare": 0.019684370155342856,
-          "games": 1024892,
+          "pathShare": 0.023709172462546977,
+          "games": 584066,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1548,16 +3551,16 @@
           "opponentMove": {
             "san": "a6",
             "uci": "a7a6",
-            "share": 0.0704427927375678,
-            "games": 303951
+            "share": 0.06528428044171271,
+            "games": 158877
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 136967
+            "games": 76829
           },
-          "pathShare": 0.005837770216848816,
-          "games": 303951,
+          "pathShare": 0.0064493433847066526,
+          "games": 158877,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1573,16 +3576,16 @@
           "opponentMove": {
             "san": "Bf5",
             "uci": "c8f5",
-            "share": 0.31776356557258834,
-            "games": 2236297
+            "share": 0.3054260123613135,
+            "games": 1235312
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 787790
+            "games": 446261
           },
-          "pathShare": 0.07963561232393467,
-          "games": 2236297,
+          "pathShare": 0.08783219660936527,
+          "games": 1235312,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1604,16 +3607,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.3558951676999249,
-            "games": 782280
+            "share": 0.34321857510033593,
+            "games": 411424
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 250780
+            "games": 130538
           },
-          "pathShare": 0.028341929602912933,
-          "games": 782280,
+          "pathShare": 0.030145641368198903,
+          "games": 411424,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1629,16 +3632,16 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.24468679924096806,
-            "games": 537837
+            "share": 0.24285009964770843,
+            "games": 291110
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 500913
+            "games": 278839
           },
-          "pathShare": 0.019485783085138163,
-          "games": 537837,
+          "pathShare": 0.021330057698861475,
+          "games": 291110,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1654,16 +3657,16 @@
           "opponentMove": {
             "san": "Nb4",
             "uci": "c6b4",
-            "share": 0.14567644330485524,
-            "games": 320206
+            "share": 0.1707667242557288,
+            "games": 204702
           },
           "learnerMove": {
             "san": "Na3",
             "uci": "b1a3",
-            "games": 153002
+            "games": 91819
           },
-          "pathShare": 0.0116010327637551,
-          "games": 320206,
+          "pathShare": 0.014998816499166437,
+          "games": 204702,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1679,16 +3682,16 @@
           "opponentMove": {
             "san": "a6",
             "uci": "a7a6",
-            "share": 0.09952126030964535,
-            "games": 218754
+            "share": 0.09168923929882049,
+            "games": 109910
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 96155
+            "games": 50492
           },
-          "pathShare": 0.007925436504008303,
-          "games": 218754,
+          "pathShare": 0.008053267293057142,
+          "games": 109910,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1704,16 +3707,16 @@
           "opponentMove": {
             "san": "f6",
             "uci": "f7f6",
-            "share": 0.0796660514280073,
-            "games": 175111
+            "share": 0.07763261404010768,
+            "games": 93060
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 64552
+            "games": 34853
           },
-          "pathShare": 0.006344254786899431,
-          "games": 175111,
+          "pathShare": 0.006818643019669709,
+          "games": 93060,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1729,16 +3732,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.10657718746398814,
-            "games": 750049
+            "share": 0.1081387465713154,
+            "games": 437373
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 582057
+            "games": 337232
           },
-          "pathShare": 0.02670960582961694,
-          "games": 750049,
+          "pathShare": 0.031097756135800445,
+          "games": 437373,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1754,16 +3757,16 @@
           "opponentMove": {
             "san": "a6",
             "uci": "a7a6",
-            "share": 0.09828375047050754,
-            "games": 691683
+            "share": 0.0919878928554298,
+            "games": 372050
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 306880
+            "games": 166305
           },
-          "pathShare": 0.02463116448264971,
-          "games": 691683,
+          "pathShare": 0.02645321080707898,
+          "games": 372050,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1779,16 +3782,382 @@
           "opponentMove": {
             "san": "f6",
             "uci": "f7f6",
-            "share": 0.07183884649525343,
-            "games": 505574
+            "share": 0.0751375800644521,
+            "games": 303898
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 273090
+            "games": 161456
           },
-          "pathShare": 0.01800373343301938,
-          "games": 505574,
+          "pathShare": 0.021607520112484044,
+          "games": 303898,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3": {
+          "id": "g8f6.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.2347091580147005,
+            "games": 5612072
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 4151022
+          },
+          "pathShare": 0.2347091580147005,
+          "games": 5612072,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3.e7e6.g1f3",
+            "g8f6.e2e3.b8c6.g1f3",
+            "g8f6.e2e3.c8f5.g1f3",
+            "g8f6.e2e3.c7c5.c2c3",
+            "g8f6.e2e3.g7g6.g1f3"
+          ]
+        },
+        "g8f6.e2e3.e7e6.g1f3": {
+          "id": "g8f6.e2e3.e7e6.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.2773179023445371,
+            "games": 1150511
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 1171296
+          },
+          "pathShare": 0.06508905136168924,
+          "games": 1150511,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3",
+            "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3",
+            "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3",
+            "g8f6.e2e3.e7e6.g1f3.b8c6.f1d3"
+          ]
+        },
+        "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqk2r/ppp2ppp/3bpn2/3p4/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.3268832795247123,
+            "games": 858488
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 427571
+          },
+          "pathShare": 0.02127652257026142,
+          "games": 858488,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqkb1r/pp3ppp/4pn2/2pp4/3P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.24939086914852665,
+            "games": 654971
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 479521
+          },
+          "pathShare": 0.01623261509114477,
+          "games": 654971,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.10670365684124673,
+            "games": 280234
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 129580
+          },
+          "pathShare": 0.006945239800619972,
+          "games": 280234,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3.b8c6.f1d3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.b8c6.f1d3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.10603998122060722,
+            "games": 278491
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 310383
+          },
+          "pathShare": 0.006902041784060666,
+          "games": 278491,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.b8c6.g1f3": {
+          "id": "g8f6.e2e3.b8c6.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkb1r/ppp1pppp/2n2n2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.2325217875058934,
+            "games": 964665
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 947637
+          },
+          "pathShare": 0.05457499296558134,
+          "games": 964665,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3.b8c6.g1f3.c8g4.f1e2",
+            "g8f6.e2e3.b8c6.g1f3.e7e6.f1d3",
+            "g8f6.e2e3.b8c6.g1f3.c8f5.f1d3",
+            "g8f6.e2e3.b8c6.g1f3.a7a6.f1d3"
+          ]
+        },
+        "g8f6.e2e3.b8c6.g1f3.c8g4.f1e2": {
+          "id": "g8f6.e2e3.b8c6.g1f3.c8g4.f1e2",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p4/3P1Bb1/4PN2/PPP1BPPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.2844415187593123,
+            "games": 692222
+          },
+          "learnerMove": {
+            "san": "Be2",
+            "uci": "f1e2",
+            "games": 217081
+          },
+          "pathShare": 0.015523393885408741,
+          "games": 692222,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.b8c6.g1f3.e7e6.f1d3": {
+          "id": "g8f6.e2e3.b8c6.g1f3.e7e6.f1d3",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.26916714126867897,
+            "games": 655050
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 310383
+          },
+          "pathShare": 0.014689794841303793,
+          "games": 655050,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.b8c6.g1f3.c8f5.f1d3": {
+          "id": "g8f6.e2e3.b8c6.g1f3.c8f5.f1d3",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.23999904668686706,
+            "games": 584066
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 278839
+          },
+          "pathShare": 0.013097946284681998,
+          "games": 584066,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.b8c6.g1f3.a7a6.f1d3": {
+          "id": "g8f6.e2e3.b8c6.g1f3.a7a6.f1d3",
+          "parentId": "g8f6.e2e3.b8c6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/1pp1pppp/p1n2n2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.06528428044171271,
+            "games": 158877
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 76829
+          },
+          "pathShare": 0.0035628891458695106,
+          "games": 158877,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.c8f5.g1f3": {
+          "id": "g8f6.e2e3.c8f5.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkb1r/ppp1pppp/5n2/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.19536949816665816,
+            "games": 810531
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 431469
+          },
+          "pathShare": 0.04585501041645091,
+          "games": 810531,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.c7c5.c2c3": {
+          "id": "g8f6.e2e3.c7c5.c2c3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/pp2pppp/5n2/2pp4/3P1B2/2P1P3/PP3PPP/RN1QKBNR b KQkq - 0 4",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.07847021289519532,
+            "games": 325550
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 200779
+          },
+          "pathShare": 0.018417677597865587,
+          "games": 325550,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.g7g6.g1f3": {
+          "id": "g8f6.e2e3.g7g6.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/ppp1pp1p/5np1/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "g6",
+            "uci": "g7g6",
+            "share": 0.052749675320605836,
+            "games": 218843
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 104259
+          },
+          "pathShare": 0.012380831880048222,
+          "games": 218843,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1804,16 +4173,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.18408126836036273,
-            "games": 8587407
+            "share": 0.17623136037138107,
+            "games": 4213824
           },
           "learnerMove": {
             "san": "e3",
             "uci": "e2e3",
-            "games": 7144636
+            "games": 3331728
           },
-          "pathShare": 0.18408126836036273,
-          "games": 8587407,
+          "pathShare": 0.17623136037138107,
+          "games": 4213824,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1834,69 +4203,16 @@
           "opponentMove": {
             "san": "Bd6",
             "uci": "f8d6",
-            "share": 0.2840401794309711,
-            "games": 2028463
+            "share": 0.2745937306865541,
+            "games": 914379
           },
           "learnerMove": {
             "san": "Bg3",
             "uci": "f4g3",
-            "games": 1219509
+            "games": 552371
           },
-          "pathShare": 0.05228647649495817,
-          "games": 2028463,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": [
-            "e7e6.e2e3.f8d6.f4g3.d6g3.h2g3",
-            "e7e6.e2e3.f8d6.f4g3.g8f6.g1f3"
-          ]
-        },
-        "e7e6.e2e3.f8d6.f4g3.d6g3.h2g3": {
-          "id": "e7e6.e2e3.f8d6.f4g3.d6g3.h2g3",
-          "parentId": "e7e6.e2e3.f8d6.f4g3",
-          "depth": 3,
-          "ply": 9,
-          "fen": "rnbqk1nr/ppp2ppp/4p3/3p4/3P4/4P1P1/PPP2PP1/RN1QKBNR b KQkq - 0 5",
-          "opponentMove": {
-            "san": "Bxg3",
-            "uci": "d6g3",
-            "share": 0.44289691996494934,
-            "games": 540817
-          },
-          "learnerMove": {
-            "san": "hxg3",
-            "uci": "h2g3",
-            "games": 529670
-          },
-          "pathShare": 0.023157519395436695,
-          "games": 540817,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
-        },
-        "e7e6.e2e3.f8d6.f4g3.g8f6.g1f3": {
-          "id": "e7e6.e2e3.f8d6.f4g3.g8f6.g1f3",
-          "parentId": "e7e6.e2e3.f8d6.f4g3",
-          "depth": 3,
-          "ply": 9,
-          "fen": "rnbqk2r/ppp2ppp/3bpn2/3p4/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 4 5",
-          "opponentMove": {
-            "san": "Nf6",
-            "uci": "g8f6",
-            "share": 0.3584068332391552,
-            "games": 437647
-          },
-          "learnerMove": {
-            "san": "Nf3",
-            "uci": "g1f3",
-            "games": 242100
-          },
-          "pathShare": 0.01873983046179148,
-          "games": 437647,
+          "pathShare": 0.04839202670834408,
+          "games": 914379,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1912,16 +4228,16 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.25243938043524683,
-            "games": 1802787
+            "share": 0.23813024522407952,
+            "games": 792958
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 2732909
+            "games": 1171296
           },
-          "pathShare": 0.04646936133462437,
-          "games": 1802787,
+          "pathShare": 0.0419660170614101,
+          "games": 792958,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1937,16 +4253,16 @@
           "opponentMove": {
             "san": "c5",
             "uci": "c7c5",
-            "share": 0.2198772940846171,
-            "games": 1570246
+            "share": 0.21239039572556093,
+            "games": 707246
           },
           "learnerMove": {
             "san": "c3",
             "uci": "c2c3",
-            "games": 942519
+            "games": 407921
           },
-          "pathShare": 0.040475291178740797,
-          "games": 1570246,
+          "pathShare": 0.03742984836853156,
+          "games": 707246,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1962,16 +4278,16 @@
           "opponentMove": {
             "san": "Nc6",
             "uci": "b8c6",
-            "share": 0.06629270044731718,
-            "games": 473427
+            "share": 0.08286890971412647,
+            "games": 275948
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 582057
+            "games": 337232
           },
-          "pathShare": 0.012203244381375732,
-          "games": 473427,
+          "pathShare": 0.014604100691413664,
+          "games": 275948,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -1987,16 +4303,16 @@
           "opponentMove": {
             "san": "Bf5",
             "uci": "c8f5",
-            "share": 0.15378758358559083,
-            "games": 7174204
+            "share": 0.15173514005206862,
+            "games": 3628101
           },
           "learnerMove": {
             "san": "e3",
             "uci": "e2e3",
-            "games": 4235645
+            "games": 2097669
           },
-          "pathShare": 0.15378758358559083,
-          "games": 7174204,
+          "pathShare": 0.15173514005206862,
+          "games": 3628101,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -2017,52 +4333,27 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.513075484172864,
-            "games": 2172083
+            "share": 0.4983199514589042,
+            "games": 1044662
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 817654
+            "games": 409254
           },
-          "pathShare": 0.07890463890795181,
-          "games": 2172083,
+          "pathShare": 0.07561264762535685,
+          "games": 1044662,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
           },
           "children": [
-            "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3",
             "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3",
+            "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3",
             "c8f5.e2e3.e7e6.g1f3.b8c6.f1d3",
             "c8f5.e2e3.e7e6.g1f3.c7c5.c2c3",
             "c8f5.e2e3.e7e6.g1f3.a7a6.f1d3"
           ]
-        },
-        "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3": {
-          "id": "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3",
-          "parentId": "c8f5.e2e3.e7e6.g1f3",
-          "depth": 3,
-          "ply": 9,
-          "fen": "rn1qk1nr/ppp2ppp/3bp3/3p1b2/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 3 5",
-          "opponentMove": {
-            "san": "Bd6",
-            "uci": "f8d6",
-            "share": 0.25157477534042305,
-            "games": 480816
-          },
-          "learnerMove": {
-            "san": "Bg3",
-            "uci": "f4g3",
-            "games": 216217
-          },
-          "pathShare": 0.01985041680658518,
-          "games": 480816,
-          "opening": {
-            "eco": "D00",
-            "name": "Queen's Pawn Game: Accelerated London System"
-          },
-          "children": []
         },
         "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3": {
           "id": "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3",
@@ -2073,16 +4364,41 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.2504692016900156,
-            "games": 478703
+            "share": 0.24500391568590685,
+            "games": 222123
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 644989
+            "games": 268882
           },
-          "pathShare": 0.019763181916913633,
-          "games": 478703,
+          "pathShare": 0.018525394743591116,
+          "games": 222123,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qk1nr/ppp2ppp/3bp3/3p1b2/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.23272741311037823,
+            "games": 210993
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 100559
+          },
+          "pathShare": 0.017597135880275883,
+          "games": 210993,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -2098,16 +4414,16 @@
           "opponentMove": {
             "san": "Nc6",
             "uci": "b8c6",
-            "share": 0.1017316119242894,
-            "games": 194432
+            "share": 0.12000198541820628,
+            "games": 108795
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 250780
+            "games": 130538
           },
-          "pathShare": 0.00802709610440994,
-          "games": 194432,
+          "pathShare": 0.009073667837770043,
+          "games": 108795,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -2123,16 +4439,16 @@
           "opponentMove": {
             "san": "c5",
             "uci": "c7c5",
-            "share": 0.09657784928514435,
-            "games": 184582
+            "share": 0.09179911979792854,
+            "games": 83226
           },
           "learnerMove": {
             "san": "c3",
             "uci": "c2c3",
-            "games": 110015
+            "games": 49245
           },
-          "pathShare": 0.007620440324350906,
-          "games": 184582,
+          "pathShare": 0.006941174497598691,
+          "games": 83226,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -2148,16 +4464,16 @@
           "opponentMove": {
             "san": "a6",
             "uci": "a7a6",
-            "share": 0.07624115423354132,
-            "games": 145714
+            "share": 0.07677501902692448,
+            "games": 69605
           },
           "learnerMove": {
             "san": "Bd3",
             "uci": "f1d3",
-            "games": 54263
+            "games": 26262
           },
-          "pathShare": 0.006015780744723039,
-          "games": 145714,
+          "pathShare": 0.005805162460112909,
+          "games": 69605,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -2173,16 +4489,16 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.19396394010852125,
-            "games": 821138
+            "share": 0.18580420994787175,
+            "games": 389514
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 934471
+            "games": 431469
           },
-          "pathShare": 0.029829245652029747,
-          "games": 821138,
+          "pathShare": 0.02819302781870428,
+          "games": 389514,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -2198,16 +4514,16 @@
           "opponentMove": {
             "san": "Nc6",
             "uci": "b8c6",
-            "share": 0.13467079032573143,
-            "games": 570123
+            "share": 0.155776562130313,
+            "games": 326565
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 787790
+            "games": 446261
           },
-          "pathShare": 0.020710695423756,
-          "games": 570123,
+          "pathShare": 0.02363677847167281,
+          "games": 326565,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -2223,16 +4539,1329 @@
           "opponentMove": {
             "san": "a6",
             "uci": "a7a6",
-            "share": 0.07310573840716937,
-            "games": 309490
+            "share": 0.07728318692138021,
+            "games": 162014
           },
           "learnerMove": {
             "san": "Nf3",
             "uci": "g1f3",
-            "games": 113751
+            "games": 61467
           },
-          "pathShare": 0.011242754855878898,
-          "games": 309490,
+          "pathShare": 0.011726575191185824,
+          "games": 162014,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        }
+      }
+    },
+    {
+      "bandId": "1600-1800",
+      "label": "1600–1800",
+      "ratings": [
+        1600
+      ],
+      "rootId": "root",
+      "nodes": {
+        "root": {
+          "id": "root",
+          "parentId": null,
+          "depth": 0,
+          "ply": 3,
+          "fen": "rnbqkbnr/ppp1pppp/8/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR b KQkq - 1 2",
+          "opponentMove": null,
+          "learnerMove": null,
+          "pathShare": 1,
+          "games": 22739336,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3",
+            "b8c6.e2e3",
+            "e7e6.e2e3",
+            "c8f5.e2e3",
+            "c7c5.e2e3"
+          ]
+        },
+        "g8f6.e2e3": {
+          "id": "g8f6.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.26971671468331354,
+            "games": 6133179
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 4945958
+          },
+          "pathShare": 0.26971671468331354,
+          "games": 6133179,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3.e7e6.g1f3",
+            "g8f6.e2e3.c8f5.g1f3",
+            "g8f6.e2e3.b8c6.g1f3",
+            "g8f6.e2e3.c7c5.c2c3",
+            "g8f6.e2e3.g7g6.g1f3"
+          ]
+        },
+        "g8f6.e2e3.e7e6.g1f3": {
+          "id": "g8f6.e2e3.e7e6.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.302056589847695,
+            "games": 1493356
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 1561613
+          },
+          "pathShare": 0.08146971106216541,
+          "games": 1493356,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3",
+            "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3",
+            "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3",
+            "g8f6.e2e3.e7e6.g1f3.b8c6.c2c3"
+          ]
+        },
+        "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.f8d6.f4g3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqk2r/ppp2ppp/3bpn2/3p4/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.35383549790090957,
+            "games": 1311360
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 585537
+          },
+          "pathShare": 0.02882687577752454,
+          "games": 1311360,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.c7c5.c2c3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqkb1r/pp3ppp/4pn2/2pp4/3P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.2826739166391672,
+            "games": 1047626
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 816953
+          },
+          "pathShare": 0.023029362313403582,
+          "games": 1047626,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.f8e7.f1d3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.12245688156024791,
+            "games": 453841
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 210002
+          },
+          "pathShare": 0.009976526758287209,
+          "games": 453841,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.e7e6.g1f3.b8c6.c2c3": {
+          "id": "g8f6.e2e3.e7e6.g1f3.b8c6.c2c3",
+          "parentId": "g8f6.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.06259631005828453,
+            "games": 231990
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 234224
+          },
+          "pathShare": 0.005099703294006159,
+          "games": 231990,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.c8f5.g1f3": {
+          "id": "g8f6.e2e3.c8f5.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkb1r/ppp1pppp/5n2/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.20993450393318233,
+            "games": 1037908
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 503002
+          },
+          "pathShare": 0.0566228446995291,
+          "games": 1037908,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "g8f6.e2e3.c8f5.g1f3.e7e6.f1d3",
+            "g8f6.e2e3.c8f5.g1f3.b8c6.f1d3",
+            "g8f6.e2e3.c8f5.g1f3.h7h6.f1d3"
+          ]
+        },
+        "g8f6.e2e3.c8f5.g1f3.e7e6.f1d3": {
+          "id": "g8f6.e2e3.c8f5.g1f3.e7e6.f1d3",
+          "parentId": "g8f6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qkb1r/ppp2ppp/4pn2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.6796111476147348,
+            "games": 918470
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 376107
+          },
+          "pathShare": 0.03848151646745788,
+          "games": 918470,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.c8f5.g1f3.b8c6.f1d3": {
+          "id": "g8f6.e2e3.c8f5.g1f3.b8c6.f1d3",
+          "parentId": "g8f6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.10193242291322595,
+            "games": 137758
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 222074
+          },
+          "pathShare": 0.005771703752462314,
+          "games": 137758,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.c8f5.g1f3.h7h6.f1d3": {
+          "id": "g8f6.e2e3.c8f5.g1f3.h7h6.f1d3",
+          "parentId": "g8f6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qkb1r/ppp1ppp1/5n1p/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "h6",
+            "uci": "h7h6",
+            "share": 0.054297413767588336,
+            "games": 73381
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 30683
+          },
+          "pathShare": 0.0030744740273482276,
+          "games": 73381,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.b8c6.g1f3": {
+          "id": "g8f6.e2e3.b8c6.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkb1r/ppp1pppp/2n2n2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.16066773180451868,
+            "games": 794335
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 699633
+          },
+          "pathShare": 0.04333477277793451,
+          "games": 794335,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.c7c5.c2c3": {
+          "id": "g8f6.e2e3.c7c5.c2c3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/pp2pppp/5n2/2pp4/3P1B2/2P1P3/PP3PPP/RN1QKBNR b KQkq - 0 4",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.1043313246200769,
+            "games": 515810
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 340752
+          },
+          "pathShare": 0.028139902115085446,
+          "games": 515810,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "g8f6.e2e3.g7g6.g1f3": {
+          "id": "g8f6.e2e3.g7g6.g1f3",
+          "parentId": "g8f6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/ppp1pp1p/5np1/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "g6",
+            "uci": "g7g6",
+            "share": 0.058140224002576076,
+            "games": 287443
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 130248
+          },
+          "pathShare": 0.015681390208926747,
+          "games": 287443,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3": {
+          "id": "b8c6.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "r1bqkbnr/ppp1pppp/2n5/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.21174883910418493,
+            "games": 4815028
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 2994811
+          },
+          "pathShare": 0.21174883910418493,
+          "games": 4815028,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3.c8f5.g1f3",
+            "b8c6.e2e3.g8f6.g1f3",
+            "b8c6.e2e3.a7a6.g1f3",
+            "b8c6.e2e3.e7e6.g1f3",
+            "b8c6.e2e3.f7f6.g1f3"
+          ]
+        },
+        "b8c6.e2e3.c8f5.g1f3": {
+          "id": "b8c6.e2e3.c8f5.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r2qkbnr/ppp1pppp/2n5/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.33443543879355536,
+            "games": 1000985
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 341529
+          },
+          "pathShare": 0.07081631591983405,
+          "games": 1000985,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3.c8f5.g1f3.e7e6.f1d3",
+            "b8c6.e2e3.c8f5.g1f3.g8f6.f1d3",
+            "b8c6.e2e3.c8f5.g1f3.c6b4.b1a3",
+            "b8c6.e2e3.c8f5.g1f3.a7a6.f1d3",
+            "b8c6.e2e3.c8f5.g1f3.f7f6.f1d3"
+          ]
+        },
+        "b8c6.e2e3.c8f5.g1f3.e7e6.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.e7e6.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp2ppp/2n1p3/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.37110092661156363,
+            "games": 370856
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 120242
+          },
+          "pathShare": 0.02628000045706764,
+          "games": 370856,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3.g8f6.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.g8f6.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.24688994736526107,
+            "games": 246727
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 222074
+          },
+          "pathShare": 0.017483836510049526,
+          "games": 246727,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3.c6b4.b1a3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.c6b4.b1a3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp1pppp/8/3p1b2/1n1P1B2/N3PN2/PPP2PPP/R2QKB1R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nb4",
+            "uci": "c6b4",
+            "share": 0.11558028298677127,
+            "games": 115504
+          },
+          "learnerMove": {
+            "san": "Na3",
+            "uci": "b1a3",
+            "games": 61183
+          },
+          "pathShare": 0.008184969834095014,
+          "games": 115504,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3.a7a6.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.a7a6.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/1pp1pppp/p1n5/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.10891588448375929,
+            "games": 108844
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 45663
+          },
+          "pathShare": 0.007713021684290049,
+          "games": 108844,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.c8f5.g1f3.f7f6.f1d3": {
+          "id": "b8c6.e2e3.c8f5.g1f3.f7f6.f1d3",
+          "parentId": "b8c6.e2e3.c8f5.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp1p1pp/2n2p2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "f6",
+            "uci": "f7f6",
+            "share": 0.08210518942502051,
+            "games": 82051
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 29699
+          },
+          "pathShare": 0.00581438703298007,
+          "games": 82051,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.g8f6.g1f3": {
+          "id": "b8c6.e2e3.g8f6.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkb1r/ppp1pppp/2n2n2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.31332025195627616,
+            "games": 937786
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 699633
+          },
+          "pathShare": 0.0663451996195722,
+          "games": 937786,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "b8c6.e2e3.g8f6.g1f3.c8g4.f1e2",
+            "b8c6.e2e3.g8f6.g1f3.e7e6.c2c3",
+            "b8c6.e2e3.g8f6.g1f3.c8f5.f1d3",
+            "b8c6.e2e3.g8f6.g1f3.a7a6.f1d3"
+          ]
+        },
+        "b8c6.e2e3.g8f6.g1f3.c8g4.f1e2": {
+          "id": "b8c6.e2e3.g8f6.g1f3.c8g4.f1e2",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p4/3P1Bb1/4PN2/PPP1BPPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bg4",
+            "uci": "c8g4",
+            "share": 0.2870747829230111,
+            "games": 540058
+          },
+          "learnerMove": {
+            "san": "Be2",
+            "uci": "f1e2",
+            "games": 197051
+          },
+          "pathShare": 0.01904603377877253,
+          "games": 540058,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.g8f6.g1f3.e7e6.c2c3": {
+          "id": "b8c6.e2e3.g8f6.g1f3.e7e6.c2c3",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.2713437112125215,
+            "games": 510464
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 234224
+          },
+          "pathShare": 0.01800235268591029,
+          "games": 510464,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.g8f6.g1f3.c8f5.f1d3": {
+          "id": "b8c6.e2e3.g8f6.g1f3.c8f5.f1d3",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkb1r/ppp1pppp/2n2n2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.2343267357521216,
+            "games": 440826
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 222074
+          },
+          "pathShare": 0.015546454059677254,
+          "games": 440826,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.g8f6.g1f3.a7a6.f1d3": {
+          "id": "b8c6.e2e3.g8f6.g1f3.a7a6.f1d3",
+          "parentId": "b8c6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/1pp1pppp/p1n2n2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.07711595246764776,
+            "games": 145074
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 60138
+          },
+          "pathShare": 0.005116273260319533,
+          "games": 145074,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.a7a6.g1f3": {
+          "id": "b8c6.e2e3.a7a6.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/1pp1pppp/p1n5/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.10679141306603043,
+            "games": 319633
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 140575
+          },
+          "pathShare": 0.02261295774302743,
+          "games": 319633,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.e7e6.g1f3": {
+          "id": "b8c6.e2e3.e7e6.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp2ppp/2n1p3/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.10446703523051167,
+            "games": 312676
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 244825
+          },
+          "pathShare": 0.022120773434716832,
+          "games": 312676,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "b8c6.e2e3.f7f6.g1f3": {
+          "id": "b8c6.e2e3.f7f6.g1f3",
+          "parentId": "b8c6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp1p1pp/2n2p2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "f6",
+            "uci": "f7f6",
+            "share": 0.06738123104155314,
+            "games": 201676
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 111634
+          },
+          "pathShare": 0.014267897450459746,
+          "games": 201676,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3": {
+          "id": "e7e6.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "rnbqkbnr/ppp2ppp/4p3/3p4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.19233556336033736,
+            "games": 4373583
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 3812908
+          },
+          "pathShare": 0.19233556336033736,
+          "games": 4373583,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "e7e6.e2e3.f8d6.f4g3",
+            "e7e6.e2e3.g8f6.g1f3",
+            "e7e6.e2e3.c7c5.c2c3",
+            "e7e6.e2e3.b8c6.g1f3"
+          ]
+        },
+        "e7e6.e2e3.f8d6.f4g3": {
+          "id": "e7e6.e2e3.f8d6.f4g3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqk1nr/ppp2ppp/3bp3/3p4/3P4/4P1B1/PPP2PPP/RN1QKBNR b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.2922930444485431,
+            "games": 1114084
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 667138
+          },
+          "pathShare": 0.056218347370318666,
+          "games": 1114084,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "e7e6.e2e3.f8d6.f4g3.d6g3.h2g3",
+            "e7e6.e2e3.f8d6.f4g3.g8f6.g1f3"
+          ]
+        },
+        "e7e6.e2e3.f8d6.f4g3.d6g3.h2g3": {
+          "id": "e7e6.e2e3.f8d6.f4g3.d6g3.h2g3",
+          "parentId": "e7e6.e2e3.f8d6.f4g3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqk1nr/ppp2ppp/4p3/3p4/3P4/4P1P1/PPP2PP1/RN1QKBNR b KQkq - 0 5",
+          "opponentMove": {
+            "san": "Bxg3",
+            "uci": "d6g3",
+            "share": 0.40694207900195456,
+            "games": 271913
+          },
+          "learnerMove": {
+            "san": "hxg3",
+            "uci": "h2g3",
+            "games": 266795
+          },
+          "pathShare": 0.022877611156931543,
+          "games": 271913,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.f8d6.f4g3.g8f6.g1f3": {
+          "id": "e7e6.e2e3.f8d6.f4g3.g8f6.g1f3",
+          "parentId": "e7e6.e2e3.f8d6.f4g3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqk2r/ppp2ppp/3bpn2/3p4/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.3847521498504907,
+            "games": 257086
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 143531
+          },
+          "pathShare": 0.02163013001177179,
+          "games": 257086,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.g8f6.g1f3": {
+          "id": "e7e6.e2e3.g8f6.g1f3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkb1r/ppp2ppp/4pn2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.2649405186524785,
+            "games": 1009829
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 1561613
+          },
+          "pathShare": 0.050957483912004414,
+          "games": 1009829,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "e7e6.e2e3.g8f6.g1f3.f8d6.f4g3",
+            "e7e6.e2e3.g8f6.g1f3.c7c5.c2c3",
+            "e7e6.e2e3.g8f6.g1f3.f8e7.f1d3",
+            "e7e6.e2e3.g8f6.g1f3.b8c6.c2c3"
+          ]
+        },
+        "e7e6.e2e3.g8f6.g1f3.f8d6.f4g3": {
+          "id": "e7e6.e2e3.g8f6.g1f3.f8d6.f4g3",
+          "parentId": "e7e6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqk2r/ppp2ppp/3bpn2/3p4/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.35383549790090957,
+            "games": 1311360
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 585537
+          },
+          "pathShare": 0.01803056669178167,
+          "games": 1311360,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.g8f6.g1f3.c7c5.c2c3": {
+          "id": "e7e6.e2e3.g8f6.g1f3.c7c5.c2c3",
+          "parentId": "e7e6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqkb1r/pp3ppp/4pn2/2pp4/3P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.2826739166391672,
+            "games": 1047626
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 816953
+          },
+          "pathShare": 0.01440435155948364,
+          "games": 1047626,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.g8f6.g1f3.f8e7.f1d3": {
+          "id": "e7e6.e2e3.g8f6.g1f3.f8e7.f1d3",
+          "parentId": "e7e6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rnbqk2r/ppp1bppp/4pn2/3p4/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 4 5",
+          "opponentMove": {
+            "san": "Be7",
+            "uci": "f8e7",
+            "share": 0.12245688156024791,
+            "games": 453841
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 210002
+          },
+          "pathShare": 0.006240094572020563,
+          "games": 453841,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.g8f6.g1f3.b8c6.c2c3": {
+          "id": "e7e6.e2e3.g8f6.g1f3.b8c6.c2c3",
+          "parentId": "e7e6.e2e3.g8f6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r1bqkb1r/ppp2ppp/2n1pn2/3p4/3P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.06259631005828453,
+            "games": 231990
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 234224
+          },
+          "pathShare": 0.003189750462745874,
+          "games": 231990,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.c7c5.c2c3": {
+          "id": "e7e6.e2e3.c7c5.c2c3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rnbqkbnr/pp3ppp/4p3/2pp4/3P1B2/2P1P3/PP3PPP/RN1QKBNR b KQkq - 0 4",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.2264182030790252,
+            "games": 863000
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 534598
+          },
+          "pathShare": 0.04354827264423958,
+          "games": 863000,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "e7e6.e2e3.b8c6.g1f3": {
+          "id": "e7e6.e2e3.b8c6.g1f3",
+          "parentId": "e7e6.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r1bqkbnr/ppp2ppp/2n1p3/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.05181093896389666,
+            "games": 197479
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 244825
+          },
+          "pathShare": 0.009965086133849117,
+          "games": 197479,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3": {
+          "id": "c8f5.e2e3",
+          "parentId": "root",
+          "depth": 1,
+          "ply": 5,
+          "fen": "rn1qkbnr/ppp1pppp/8/3p1b2/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq - 0 3",
+          "opponentMove": {
+            "san": "Bf5",
+            "uci": "c8f5",
+            "share": 0.15594575848652747,
+            "games": 3546103
+          },
+          "learnerMove": {
+            "san": "e3",
+            "uci": "e2e3",
+            "games": 2137976
+          },
+          "pathShare": 0.15594575848652747,
+          "games": 3546103,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "c8f5.e2e3.e7e6.g1f3",
+            "c8f5.e2e3.g8f6.g1f3",
+            "c8f5.e2e3.b8c6.g1f3",
+            "c8f5.e2e3.a7a6.g1f3"
+          ]
+        },
+        "c8f5.e2e3.e7e6.g1f3": {
+          "id": "c8f5.e2e3.e7e6.g1f3",
+          "parentId": "c8f5.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkbnr/ppp2ppp/4p3/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "e6",
+            "uci": "e7e6",
+            "share": 0.5275498587096747,
+            "games": 1127421
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 408400
+          },
+          "pathShare": 0.08226916285594063,
+          "games": 1127421,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": [
+            "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3",
+            "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3",
+            "c8f5.e2e3.e7e6.g1f3.c7c5.c2c3",
+            "c8f5.e2e3.e7e6.g1f3.b8c6.f1d3",
+            "c8f5.e2e3.e7e6.g1f3.a7a6.f1d3"
+          ]
+        },
+        "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.f8d6.f4g3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qk1nr/ppp2ppp/3bp3/3p1b2/3P4/4PNB1/PPP2PPP/RN1QKB1R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Bd6",
+            "uci": "f8d6",
+            "share": 0.2685834872065418,
+            "games": 269823
+          },
+          "learnerMove": {
+            "san": "Bg3",
+            "uci": "f4g3",
+            "games": 115658
+          },
+          "pathShare": 0.022096138649411432,
+          "games": 269823,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.g8f6.f1d3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qkb1r/ppp2ppp/4pn2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.2554013228948403,
+            "games": 256580
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 376107
+          },
+          "pathShare": 0.021011653026858295,
+          "games": 256580,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.c7c5.c2c3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.c7c5.c2c3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qkbnr/pp3ppp/4p3/2pp1b2/3P1B2/2P1PN2/PP3PPP/RN1QKB1R b KQkq - 0 5",
+          "opponentMove": {
+            "san": "c5",
+            "uci": "c7c5",
+            "share": 0.10089039084624458,
+            "games": 101356
+          },
+          "learnerMove": {
+            "san": "c3",
+            "uci": "c2c3",
+            "games": 60770
+          },
+          "pathShare": 0.008300167995129198,
+          "games": 101356,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.b8c6.f1d3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.b8c6.f1d3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "r2qkbnr/ppp2ppp/2n1p3/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 3 5",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.08524360078238927,
+            "games": 85637
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 120242
+          },
+          "pathShare": 0.007012919675193171,
+          "games": 85637,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.e7e6.g1f3.a7a6.f1d3": {
+          "id": "c8f5.e2e3.e7e6.g1f3.a7a6.f1d3",
+          "parentId": "c8f5.e2e3.e7e6.g1f3",
+          "depth": 3,
+          "ply": 9,
+          "fen": "rn1qkbnr/1pp2ppp/p3p3/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq - 1 5",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.07575937050511887,
+            "games": 76109
+          },
+          "learnerMove": {
+            "san": "Bd3",
+            "uci": "f1d3",
+            "games": 28001
+          },
+          "pathShare": 0.006232659989949169,
+          "games": 76109,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.g8f6.g1f3": {
+          "id": "c8f5.e2e3.g8f6.g1f3",
+          "parentId": "c8f5.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkb1r/ppp1pppp/5n2/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nf6",
+            "uci": "g8f6",
+            "share": 0.20196819131070348,
+            "games": 431624
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 503002
+          },
+          "pathShare": 0.031496082784099745,
+          "games": 431624,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.b8c6.g1f3": {
+          "id": "c8f5.e2e3.b8c6.g1f3",
+          "parentId": "c8f5.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "r2qkbnr/ppp1pppp/2n5/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 2 4",
+          "opponentMove": {
+            "san": "Nc6",
+            "uci": "b8c6",
+            "share": 0.11396717684663578,
+            "games": 243558
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 341529
+          },
+          "pathShare": 0.01777269783591683,
+          "games": 243558,
+          "opening": {
+            "eco": "D00",
+            "name": "Queen's Pawn Game: Accelerated London System"
+          },
+          "children": []
+        },
+        "c8f5.e2e3.a7a6.g1f3": {
+          "id": "c8f5.e2e3.a7a6.g1f3",
+          "parentId": "c8f5.e2e3",
+          "depth": 2,
+          "ply": 7,
+          "fen": "rn1qkbnr/1pp1pppp/p7/3p1b2/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq - 1 4",
+          "opponentMove": {
+            "san": "a6",
+            "uci": "a7a6",
+            "share": 0.0690078887683199,
+            "games": 147476
+          },
+          "learnerMove": {
+            "san": "Nf3",
+            "uci": "g1f3",
+            "games": 52284
+          },
+          "pathShare": 0.010761487555529567,
+          "games": 147476,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System"
@@ -2248,16 +5877,16 @@
           "opponentMove": {
             "san": "c5",
             "uci": "c7c5",
-            "share": 0.05106905912242048,
-            "games": 2382376
+            "share": 0.05579340575292084,
+            "games": 1268705
           },
           "learnerMove": {
             "san": "e3",
             "uci": "e2e3",
-            "games": 1220614
+            "games": 690333
           },
-          "pathShare": 0.05106905912242048,
-          "games": 2382376,
+          "pathShare": 0.05579340575292084,
+          "games": 1268705,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System, Steinitz Countergambit"
@@ -2278,16 +5907,16 @@
           "opponentMove": {
             "san": "Nc6",
             "uci": "b8c6",
-            "share": 0.4717255013495271,
-            "games": 575532
+            "share": 0.504864723868593,
+            "games": 348392
           },
           "learnerMove": {
             "san": "c3",
             "uci": "c2c3",
-            "games": 276109
+            "games": 175959
           },
-          "pathShare": 0.024090577517972445,
-          "games": 575532,
+          "pathShare": 0.02816812238913675,
+          "games": 348392,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System, Steinitz Countergambit"
@@ -2303,16 +5932,16 @@
           "opponentMove": {
             "san": "cxd4",
             "uci": "c5d4",
-            "share": 0.1953630035318022,
-            "games": 238354
+            "share": 0.1828452186010115,
+            "games": 126176
           },
           "learnerMove": {
             "san": "exd4",
             "uci": "e3d4",
-            "games": 192997
+            "games": 106667
           },
-          "pathShare": 0.009977004777699248,
-          "games": 238354,
+          "pathShare": 0.010201557471387743,
+          "games": 126176,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System, Steinitz Countergambit"
@@ -2328,16 +5957,16 @@
           "opponentMove": {
             "san": "e6",
             "uci": "e7e6",
-            "share": 0.1145618606343802,
-            "games": 139772
+            "share": 0.10457199994203487,
+            "games": 72162
           },
           "learnerMove": {
             "san": "c3",
             "uci": "c2c3",
-            "games": 942519
+            "games": 534598
           },
-          "pathShare": 0.005850566433911658,
-          "games": 139772,
+          "pathShare": 0.005834428023160366,
+          "games": 72162,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System, Steinitz Countergambit"
@@ -2353,16 +5982,16 @@
           "opponentMove": {
             "san": "Nf6",
             "uci": "g8f6",
-            "share": 0.07836027333149188,
-            "games": 95604
+            "share": 0.07614444911385801,
+            "games": 52545
           },
           "learnerMove": {
             "san": "c3",
             "uci": "c2c3",
-            "games": 541531
+            "games": 340752
           },
-          "pathShare": 0.004001785431614988,
-          "games": 95604,
+          "pathShare": 0.004248358145242113,
+          "games": 52545,
           "opening": {
             "eco": "D00",
             "name": "Queen's Pawn Game: Accelerated London System, Steinitz Countergambit"
