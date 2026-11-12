@@ -5377,7 +5377,6 @@ button:disabled {
 
 .pf-card {
   position: relative;
-  overflow: hidden;
   padding: 32px 32px 0;
   border-radius: 20px;
   background: radial-gradient(120% 140% at 0% 0%, var(--card-ink-2), var(--card-ink));
@@ -5392,16 +5391,25 @@ button:disabled {
   background-image: conic-gradient(var(--card-ink-text) 25%, transparent 0 50%, var(--card-ink-text) 0 75%, transparent 0);
   background-size: 48px 48px;
   mask-image: linear-gradient(105deg, transparent 35%, var(--mask-solid) 100%);
+  border-radius: inherit;
   pointer-events: none;
 }
 
+/* The card doesn't clip (your level's menu drops out of it); the knight's layer clips it to the card instead. */
 .pf-card-knight {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  opacity: 0.09;
+  pointer-events: none;
+}
+
+.pf-card-knight .pf-piece {
   position: absolute;
   top: -30px;
   right: -30px;
-  opacity: 0.09;
   transform: rotate(-8deg);
-  pointer-events: none;
 }
 
 .pf-piece {
@@ -5477,7 +5485,7 @@ button:disabled {
   gap: 8px;
 }
 
-/* Your level's chip on the dark card; its menu opens leftward, inside the card. */
+/* Your level's chip on the dark card; its menu opens leftward and may drop below the card. */
 .pf-level .band-chip {
   border-color: var(--card-ink-line);
   background: var(--card-ink-fill);
