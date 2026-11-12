@@ -296,7 +296,7 @@ describe('layoutLandingTree: the landing §01 diagram (Italian, LANDING_BAND) pe
 });
 
 // Only the Italian at LANDING_BAND is ever laid out (§4.5), so other bands aren't tested: the inventory's
-// fixed geometry (pills 30px apart around cy) would put Italian u1400's first pill above the canvas.
+// fixed geometry (pills 30px apart around cy) would put the Italian's first pill at some other levels above the canvas.
 describe('layoutLandingTree: structural guarantees on edge inputs', () => {
   it('a branch with no children gets a card and no pills', () => {
     const branches: Branch[] = [LANDING[0], { ...LANDING[1], children: [] }];

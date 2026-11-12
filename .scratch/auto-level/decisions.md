@@ -50,7 +50,14 @@ Spec: [spec.md](spec.md). ADRs: `docs/adr/0006-your-level-from-your-rating.md`, 
 - **Signed in with nothing cached, the gallery waits for the games (or the session) as the study app's first mount does**, so its stage isn't built at the default and rebuilt. Review finding.
 - **Review findings rejected:** the gallery chip saving your level (the spec: "the chip sets it"); the progress order and the profile chip updating when the games land (the data arriving, no stage to rebuild); "about 1300" for Skill 0 at `botRating` 1200 (today's label, kept; phase 2's lowest levels share Skill 0 by decision).
 
+## Decided while building ticket 04 (two-way doors; agent, 2026-11-12)
+
+- **The landing moves to 1400–1600 (`LANDING_BAND`).** 1400–1800 is gone; 1400–1600 is where the old id maps (ADR 0007), and its Italian keeps the five root branches the landing layout test pins. Rejected: the default 1000–1200 (four branches, the layout problem ticket 02 hit).
+- **The engine pool retries a timed-out search on a fresh engine (twice).** Stockfish's wasm build hung on two long runs during the build; a fresh process finishes the same position in seconds.
+- **2…Nc6 joins the Scandinavian's drift-guard answers.** The taught reply to 2.e5 at Under 1000 and 1000–1200: the most played there, +0.49 at depth 20 (2…d4 +0.02), inside the veto's 100 cp.
+
 ## Owner's calls (open)
 
 1. **Players without a rating who practised at the old default.** The default moves from 1400–1800 to Under 1400 (phase 1), then 1000–1200 (phase 2). A signed-out player who practised at 1400–1800 will open at Under 1400, "Not started" there; nothing is lost, but it looks like it. Recommendation: before the default, use the level you have practised most (most Known moves in the index), so the order is set → rating → most practised → default. The tickets build the brief's rule; ticket 02 adds this one-line step if David agrees. **Built in ticket 02 as recommended, pending David's confirmation:** `mostPractisedLevel` (most reviewed moves in the index; a tie to the lower level), passed to `levelFor` as `practised`; removing it is one edit in `yourLevel`.
 2. **Game matching per game, not at your current level** (above). The brief lists "analysis/game matching" among the places that use your level; the agent read that as "matching uses the right level for the game's rating" and decided per game. David may overrule; it would mean the server reading the set level and re-matching on every level change.
+3. **Under 1000 bot games are filed at 1000–1200** (ticket 04 review). The spec's `botRating` 1000 for Under 1000 sits on 1000–1200's `min`, and a bot game is matched at `bandForRating(botRating)`, so its summary lands one level up. Recommendation: Under 1000's `botRating` 900 (still Skill 0, "about 1300", so the bot plays the same), plus a test that every level's `botRating` maps back to it. Not changed in 04 (the spec names 1000).
