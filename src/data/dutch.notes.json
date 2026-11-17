@@ -175,6 +175,22 @@
     "rnbqkb1r/ppppp1pp/5n2/5p2/3P4/4P3/PPP2PPP/RNBQKBNR w KQkq -|f2f4": "White mirrors Black's f-pawn by grabbing e5 with the f-pawn, but this rigid structure shuts in the c1 bishop and gives up most of White's edge.",
     "rnbqkb1r/ppppp1pp/5n2/5p2/3P1P2/4P3/PPP3PP/RNBQKBNR b KQkq -|e7e6": "Black opens the f8 bishop and supports f5, a calm reply to White's f4, which leaves the e4 square as a lasting outpost for Black's knight.",
     "rnbqkb1r/ppppp1pp/5n2/5p2/3P4/4P3/PPP2PPP/RNBQKBNR w KQkq -|b1c3": "The knight develops toward e4 to prepare a central break, though standing in front of the c-pawn it gives up most of White's edge.",
-    "rnbqkb1r/ppppp1pp/5n2/5p2/3P4/2N1P3/PPP2PPP/R1BQKBNR b KQkq -|e7e6": "Black opens the f8 bishop's path to b4, where it can pin the c3 knight and slow White's e4 push, while backing up f5."
+    "rnbqkb1r/ppppp1pp/5n2/5p2/3P4/2N1P3/PPP2PPP/R1BQKBNR b KQkq -|e7e6": "Black opens the f8 bishop's path to b4, where it can pin the c3 knight and slow White's e4 push, while backing up f5.",
+    "rnbqk2r/ppppb1pp/4pn2/5pB1/2PP4/2N5/PP2PPPP/R2QKBNR w KQkq -|e2e4": "White pushes e4 to break open the centre, but it is a mistake: the pawn is attacked by Black's pawn and knight and only the c3 knight defends it.",
+    "rnbqk2r/ppppb1pp/4pn2/5pB1/2PPP3/2N5/PP3PPP/R2QKBNR b KQkq -|f6e4": "The knight takes the e4 pawn and hits the g5 bishop, and once the dark-squared bishops come off, Black is simply a clean pawn up.",
+    "rnbq1rk1/ppppb1pp/4pn2/5pB1/2PP4/2N2N2/PP2PPPP/R2QKB1R w KQ -|e2e4": "White pushes e4 to take the centre, but it is a mistake: the pawn is attacked twice, only the c3 knight defends it, and the f3 knight stands loose behind it.",
+    "rnbq1rk1/ppppb1pp/4pn2/5pB1/2PPP3/2N2N2/PP3PPP/R2QKB1R b KQ -|f5e4": "Black takes on e4 and hits the f3 knight; after the trades on f6 and e7 a black pawn lands on f3, guarded by the rook, and Black stays a pawn up.",
+    "rnbqk2r/pppp2pp/4pn2/5p2/1b1P1B2/2N1P3/PPP2PPP/R2QKBNR w KQkq -|d1d2": "White brings the queen to d2 to back up the c3 knight, but it is a mistake: the knight is now pinned to the queen, and the queen itself becomes a target.",
+    "rnbqk2r/pppp2pp/4pn2/5p2/1b1P1B2/2N1P3/PPPQ1PPP/R3KBNR b KQkq -|f6e4": "The knight jumps to e4 and hits the queen, and since the c3 knight is pinned to it, White must step away while Black keeps piling up on c3.",
+    "rnbqkb1r/ppp3pp/3ppn2/1N3p2/3P1B2/8/PPP1PPPP/R2QKBNR w KQkq -|d4d5": "White pushes d5 to hit e6 and cramp Black, but it is a blunder: the pawn is attacked by the knight and the e6 pawn, and only the queen guards it.",
+    "rnbqkb1r/ppp3pp/3ppn2/1N1P1p2/5B2/8/PPP1PPPP/R2QKBNR b KQkq -|f6d5": "The knight takes the d5 pawn and hits the f4 bishop, and White can't take back, since Qxd5 runs into …exd5 and loses the queen.",
+    "rnbqkb1r/pppp2pp/4pn2/5p2/3P4/2N2N2/PPP1PPPP/R1BQKB1R w KQkq -|e2e4": "White pushes e4 to open the centre, a gambit that doesn't work here: the pawn is attacked twice and the c3 knight is its only defender.",
+    "rnbqkb1r/pppp2pp/4pn2/5p2/3PP3/2N2N2/PPP2PPP/R1BQKB1R b KQkq -|f5e4": "Black takes on e4 and hits the f3 knight, so White has to move it again, and Black simply keeps the extra pawn with a good game.",
+    "rnbqkb1r/ppppp1pp/5n2/8/3Pp3/2N5/PPP2PPP/R1BQKBNR w KQkq -|f1c4": "White develops the bishop toward Black's king, but it does nothing to win back the e4 pawn, and White is simply a pawn down for little play.",
+    "rnbqkb1r/ppppp1pp/5n2/8/2BPp3/2N5/PPP2PPP/R1BQK1NR b KQkq -|e7e6": "Black blunts the c4 bishop with the e-pawn, keeps the extra pawn on e4 and opens a path for the f8 bishop to develop and castle.",
+    "rnbqkb1r/ppppp1pp/5n2/8/3Pp3/2N5/PPP2PPP/R1BQKBNR w KQkq -|c3e4": "White recaptures on e4 with the knight to win back the pawn, but it is a blunder, because e4 is still defended and nothing backs the knight up.",
+    "rnbqkb1r/ppppp1pp/5n2/8/3PN3/8/PPP2PPP/R1BQKBNR b KQkq -|f6e4": "Black's knight takes the knight on e4, and since no White piece can recapture, Black is simply a whole piece up.",
+    "rnbqkb1r/pppp2pp/4pn2/5p2/3P1P2/4P3/PPP3PP/RNBQKBNR w KQkq -|h2h3": "White pushes the h-pawn to keep pieces off g4, but it is a loose move that leaves the g3 square weak and the kingside short of defenders.",
+    "rnbqkb1r/pppp2pp/4pn2/5p2/3P1P2/4P2P/PPP3P1/RNBQKBNR b KQkq -|f6e4": "The knight lands on e4 and threatens …Qh4+, because h3 has left g3 weak, and later the knight can jump to g3 to hit the rook and grab the bishop pair."
   }
 }
