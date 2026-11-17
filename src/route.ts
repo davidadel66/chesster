@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { prefersReducedMotion } from './motion'
-import { BANDS, isLegacyBand } from './openings'
-import type { BandId, LegacyBandId, Side } from './openings'
+import { BANDS } from './openings'
+import type { BandId, Side } from './openings'
 
 export type Route =
   | { name: 'landing' }
   | { name: 'openings'; side: Side }
-  | { name: 'learn'; openingId: string; node?: string; band?: BandId | LegacyBandId; mode?: 'practice' } // a retired level: Root maps it (`resolveBand`)
+  | { name: 'learn'; openingId: string; node?: string; band?: BandId; mode?: 'practice' }
   | { name: 'progress' }
   | { name: 'profile' }
   | { name: 'games'; query: string }
@@ -43,8 +43,7 @@ export function parseRoute(hash: string): Route {
     const node = params.get('node')
     const band = params.get('band')
     if (node) route.node = node
-    // A retired level (an old link) is kept as it is; Root resolves it with your level (ADR 0007).
-    if (band && (BAND_IDS.includes(band) || isLegacyBand(band))) route.band = band as BandId | LegacyBandId
+    if (band && BAND_IDS.includes(band)) route.band = band as BandId
     // `?mode=practice` starts the study app in Practice (a Practise link); without it, Explore as ever.
     if (params.get('mode') === 'practice') route.mode = 'practice'
     return route

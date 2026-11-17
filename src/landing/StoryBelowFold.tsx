@@ -2,7 +2,7 @@ import { Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import stats from '../data/openings.stats.json'
-import { LANDING_BAND, OPENINGS } from '../openings'
+import { DEFAULT_BAND, OPENINGS } from '../openings'
 import type { OpeningConfig } from '../openings'
 import { BranchTree } from './BranchTree'
 import { EngineShowcase } from './EngineShowcase'
@@ -23,7 +23,7 @@ function WithData({ children }: { children: ReactNode }) {
 
 /** Everything below the hero (§01–§03, the openings strip, the footer): one lazy chunk (design-v2 §4.5). */
 export default function StoryBelowFold() {
-  const branches = stats.openings.italian?.[LANDING_BAND]?.branches ?? []
+  const branches = stats.openings.italian?.[DEFAULT_BAND]?.branches ?? []
   return (
     <>
       <StorySection name="branches" className="story-branches">

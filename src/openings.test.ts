@@ -4,16 +4,10 @@ import { existsSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import {
   AVAILABLE,
-  BANDS,
   CARO_KANN,
-  DEFAULT_BAND,
   DUTCH,
   FRENCH,
   ITALIAN,
-  LEGACY_BANDS,
-  isLegacyBand,
-  mapLegacy,
-  resolveBand,
   KINGS_PAWN,
   LONDON,
   OPENINGS,
@@ -23,7 +17,6 @@ import {
   SCANDINAVIAN,
   SCOTCH,
   SICILIAN,
-  bandConfig,
   openingById,
 } from './openings';
 import type { OpeningConfig, Side } from './openings';
@@ -259,62 +252,5 @@ describe('AVAILABLE', () => {
       (['tree', 'evals', 'notes'] as const).every((kind) => existsSync(dataFile(id, kind))),
     );
     expect([...AVAILABLE].sort()).toEqual([...complete].sort());
-  });
-});
-
-// auto-level spec "Phase 2: six levels" (ADR 0007): the six Lichess explorer groups, lowest first.
-describe('BANDS: the six levels', () => {
-  it('lists the six explorer groups with their ids, labels, ratings, mins and bot ratings', () => {
-    expect(BANDS).toEqual([
-      { id: 'u1000', label: 'Under 1000', ratings: [0], min: 0, botRating: 900 },
-      { id: '1000-1200', label: '1000–1200', ratings: [1000], min: 1000, botRating: 1100 },
-      { id: '1200-1400', label: '1200–1400', ratings: [1200], min: 1200, botRating: 1300 },
-      { id: '1400-1600', label: '1400–1600', ratings: [1400], min: 1400, botRating: 1500 },
-      { id: '1600-1800', label: '1600–1800', ratings: [1600], min: 1600, botRating: 1700 },
-      { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800, botRating: 2000 },
-    ]);
-  });
-  it('covers every explorer group once', () => {
-    expect(BANDS.flatMap((b) => b.ratings)).toEqual([0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500]);
-  });
-  it('defaults to 1000–1200, and an unknown id reads as the default', () => {
-    expect(DEFAULT_BAND).toBe('1000-1200');
-    expect(bandConfig('u1400' as never).id).toBe('1000-1200');
-  });
-});
-
-// auto-level ticket 06 (ADR 0007): the two retired ids read as one new level each.
-describe('LEGACY_BANDS and mapLegacy', () => {
-  it('knows the two retired ids, with their old ranges and fallbacks', () => {
-    expect(LEGACY_BANDS).toEqual({
-      u1400: { range: [0, 1400], fallback: '1000-1200' },
-      '1400-1800': { range: [1400, 1800], fallback: '1400-1600' },
-    });
-    expect(isLegacyBand('u1400')).toBe(true);
-    expect(isLegacyBand('1400-1800')).toBe(true);
-    expect(isLegacyBand('1400-1600')).toBe(false);
-    expect(isLegacyBand('constructor')).toBe(false);
-  });
-  it('maps to your level when it lies in the old range, else to the fallback', () => {
-    expect(mapLegacy('u1400', 'u1000')).toBe('u1000');
-    expect(mapLegacy('u1400', '1000-1200')).toBe('1000-1200');
-    expect(mapLegacy('u1400', '1200-1400')).toBe('1200-1400');
-    expect(mapLegacy('u1400', '1400-1600')).toBe('1000-1200');
-    expect(mapLegacy('u1400', '1600-1800')).toBe('1000-1200');
-    expect(mapLegacy('u1400', '1800plus')).toBe('1000-1200');
-    expect(mapLegacy('1400-1800', '1400-1600')).toBe('1400-1600');
-    expect(mapLegacy('1400-1800', '1600-1800')).toBe('1600-1800');
-    expect(mapLegacy('1400-1800', '1200-1400')).toBe('1400-1600');
-    expect(mapLegacy('1400-1800', '1800plus')).toBe('1400-1600');
-  });
-});
-
-describe('resolveBand', () => {
-  it("passes a level through and maps a retired one with your level (an old link's band=)", () => {
-    expect(resolveBand('1800plus', '1000-1200')).toBe('1800plus');
-    expect(resolveBand('u1400', '1200-1400')).toBe('1200-1400');
-    expect(resolveBand('u1400', '1600-1800')).toBe('1000-1200');
-    expect(resolveBand('1400-1800', '1600-1800')).toBe('1600-1800');
-    expect(resolveBand('1400-1800', '1000-1200')).toBe('1400-1600');
   });
 });

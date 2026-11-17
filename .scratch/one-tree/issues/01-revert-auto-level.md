@@ -1,6 +1,6 @@
 # 01: Revert auto-level, keeping the tolerant reader, the conversion and the Stockfish retry
 
-Status: ready-for-agent
+Status: ready-for-human (built on `ot/01-revert`; left for a human: the merge into `feat/one-tree`. Built as specified, plus: celebrations at six-level ids fold like the index (no stale toast), and the account's game rows fold six-level ids but keep any other row as it was, since skipping rows broke the profile and games pages; e2e `e2e/progress-eras.spec.ts`)
 
 Blocked by: none
 
@@ -23,11 +23,11 @@ Commit message: `Revert auto-level (56de76f..e698835), keeping the tolerant read
 
 ## Acceptance criteria
 
-- [ ] `git diff 56de76f -- src scripts api e2e` shows only: the five restored files, the reader changes (+ tests), the account games fold, `SUMMARY_VERSION`.
-- [ ] Unit: a phase-2 record (index at `1000-1200` and `1800plus`, a `legacy` hold at `u1400`, `level: { set: '1200-1400', … }`, bot games at `u1000`, `celebrated.mastered` at `1600-1800`) parses with every move kept, its index at `u1400` / `1800plus` (keys unioned), its games at `u1400`, nothing rejected; a record with an id no era knew loses only that entry.
-- [ ] Unit: a three-level record parses exactly as before (existing tests).
-- [ ] `src/level/convert.test.ts` and the Stockfish retry test pass.
-- [ ] `npm run lint && npm test && npm run build && npm run e2e` green.
+- [x] `git diff 56de76f -- src scripts api e2e` shows only: the five restored files, the reader changes (+ tests), the account games fold, `SUMMARY_VERSION`.
+- [x] Unit: a phase-2 record (index at `1000-1200` and `1800plus`, a `legacy` hold at `u1400`, `level: { set: '1200-1400', … }`, bot games at `u1000`, `celebrated.mastered` at `1600-1800`) parses with every move kept, its index at `u1400` / `1800plus` (keys unioned), its games at `u1400`, nothing rejected; a record with an id no era knew loses only that entry.
+- [x] Unit: a three-level record parses exactly as before (existing tests).
+- [x] `src/level/convert.test.ts` and the Stockfish retry test pass.
+- [x] `npm run lint && npm test && npm run build && npm run e2e` green.
 
 ## Files likely touched
 

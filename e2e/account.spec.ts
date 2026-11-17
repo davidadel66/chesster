@@ -10,7 +10,7 @@ const DAY0 = new Date(2026, 9, 6, 10, 0).getTime();
 const KNOWN = { state: 'known', clean: 3, due: '2026-10-26', last: DAY0 - 86_400_000 };
 
 const record = (moves: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
-  JSON.stringify({ version: 1, moves, index: { italian: { '1400-1600': Object.keys(moves) } }, days: {}, goal: 20, ...extra });
+  JSON.stringify({ version: 1, moves, index: { italian: { '1400-1800': Object.keys(moves) } }, days: {}, goal: 20, ...extra });
 
 async function storeLocal(page: Page, text: string): Promise<void> {
   await page.addInitScript(
@@ -23,7 +23,7 @@ async function storeLocal(page: Page, text: string): Promise<void> {
 }
 
 const chip = (page: Page) => page.getByTestId('account-chip');
-const midKnown = (page: Page) => page.locator('[data-testid="progress-level"][data-band="1400-1600"]').getByTestId('progress-known');
+const midKnown = (page: Page) => page.locator('[data-testid="progress-level"][data-band="1400-1800"]').getByTestId('progress-known');
 
 test('signed out: the headers say Sign in; the profile offers Google and an email link; the link is requested, checked first, and can be sent again', async ({ page }) => {
   const fake = await installFakeSupabase(page);
@@ -68,7 +68,7 @@ test('sign in with Google (PKCE): back on the profile signed in; the browser rec
   await expect.poll(() => Object.keys((fake.progress[DEFAULT_USER.id]?.record as { moves?: Record<string, unknown> })?.moves ?? {}).sort()).toEqual(['l|1', 'r|1']);
   const saved = fake.progress[DEFAULT_USER.id].record as { goal: number; index: Record<string, Record<string, string[]>> };
   expect(saved.goal, 'the account goal wins').toBe(30);
-  expect(saved.index.italian['1400-1600'].sort()).toEqual(['l|1', 'r|1']);
+  expect(saved.index.italian['1400-1800'].sort()).toEqual(['l|1', 'r|1']);
   // The merged record is what the app shows: both moves count at the level.
   await page.goto('/#/progress');
   await expect(midKnown(page)).toContainText('Known 2 of 2');

@@ -2,11 +2,11 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { Chess } from 'chess.js'
-import { DEFAULT_BAND, ITALIAN, OPENINGS, RUY_LOPEZ } from '../openings'
+import { ITALIAN, OPENINGS, RUY_LOPEZ } from '../openings'
 import { positionKey } from '../tree/annotations'
 import { lineMoves } from '../tree/format'
 import type { OpeningTree } from '../tree/types'
-import { matchGame, openingOf } from './match'
+import { bandForRating, matchGame, openingOf } from './match'
 import type { PlayedGame } from './match'
 
 const readTree = (id: string): OpeningTree =>
@@ -23,7 +23,7 @@ const game = (moves: string[], side: 'white' | 'black' = 'white', rating: number
   result: 'win',
 })
 
-/** A line of the Italian at 1400–1600 to `leafId`, as UCI, and the leaf's path of taught moves. */
+/** A line of the Italian at 1400–1800 to `leafId`, as UCI, and the leaf's path of taught moves. */
 const bandOf = (tree: OpeningTree, id: string) => tree.bands.find((b) => b.bandId === id)!
 const lineUci = (tree: OpeningTree, bandId: string, nodeId: string) =>
   lineMoves(tree, bandOf(tree, bandId), nodeId).map((m) => m.uci)
@@ -34,6 +34,16 @@ function deepLeaf(tree: OpeningTree, bandId: string): string {
   const leaves = Object.values(band.nodes).filter((n) => n.children.length === 0 && n.learnerMove && n.depth >= 2)
   return leaves.sort((a, b) => b.depth - a.depth)[0].id
 }
+
+describe('bandForRating', () => {
+  it('maps a rating to the level whose games shape the tree', () => {
+    expect(bandForRating(1399)).toBe('u1400')
+    expect(bandForRating(1400)).toBe('1400-1800')
+    expect(bandForRating(1799)).toBe('1400-1800')
+    expect(bandForRating(1800)).toBe('1800plus')
+    expect(bandForRating(null)).toBe('1400-1800')
+  })
+})
 
 describe('openingOf', () => {
   it('finds the opening whose trunk the game reaches, the longest trunk winning', () => {
@@ -58,18 +68,18 @@ describe('openingOf', () => {
 
 describe('matchGame', () => {
   it('carries the speed, clock and ratings into the summary; a game without them (a bot game) gets nulls', () => {
-    const moves = lineUci(italian, '1400-1600', deepLeaf(italian, '1400-1600'))
+    const moves = lineUci(italian, '1400-1800', deepLeaf(italian, '1400-1800'))
     const s = matchGame({ ...game(moves), speed: 'blitz', clock: '180+2', ratings: { white: 1500, black: 1620 } }, italian, 'lichess')
     expect(s).toMatchObject({ speed: 'blitz', clock: '180+2', ratings: { white: 1500, black: 1620 } })
     expect(matchGame(game(moves), italian, 'bot')).toMatchObject({ speed: null, clock: null, ratings: { white: null, black: null } })
   })
 
   it('a game that follows a whole line stays in book until the line ends', () => {
-    const leaf = deepLeaf(italian, '1400-1600')
-    const moves = lineUci(italian, '1400-1600', leaf)
+    const leaf = deepLeaf(italian, '1400-1800')
+    const moves = lineUci(italian, '1400-1800', leaf)
     const s = matchGame(game([...moves, 'a7a6', 'a2a3'], 'white', 1500), italian, 'lichess')
     expect(s.openingId).toBe('italian')
-    expect(s.bandId).toBe('1400-1600')
+    expect(s.bandId).toBe('1400-1800')
     expect(s.leftFirst).toBe('line-ended')
     expect(s.atKey).toBeNull()
     expect(s.inBookPlies).toBeGreaterThanOrEqual(moves.length - 1)
@@ -85,8 +95,8 @@ describe('matchGame', () => {
   })
 
   it('you left: the taught move, what you played, the key and the node', () => {
-    // After the first reply at 1400–1600 the tree teaches a move; 4.a3 is not it.
-    const band = bandOf(italian, '1400-1600')
+    // After the first reply at 1400–1800 the tree teaches a move; 4.a3 is not it.
+    const band = bandOf(italian, '1400-1800')
     const first = band.nodes[band.nodes.root.children[0]]
     const before = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', first.opponentMove!.uci]
     expect(first.learnerMove!.uci).not.toBe('a2a3')
@@ -125,7 +135,7 @@ describe('matchGame', () => {
   })
 
   it('as Black in the Sicilian, the root has no move of yours; White leaving off-tree is the opponent', () => {
-    const band = bandOf(sicilian, '1400-1600')
+    const band = bandOf(sicilian, '1400-1800')
     const reply = band.nodes[band.nodes.root.children[0]]
     const s = matchGame(game(['e2e4', 'c7c5', reply.opponentMove!.uci, reply.learnerMove!.uci, 'a2a3'], 'black', 1500), sicilian, 'lichess')
     expect(s.side).toBe('black')
@@ -139,26 +149,7 @@ describe('matchGame', () => {
   })
 
   it('uses the level of your rating in the game, falling back to the default', () => {
-    expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', 1200), italian, 'lichess').bandId).toBe('1200-1400')
-    expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', null), italian, 'bot').bandId).toBe(DEFAULT_BAND)
-  })
-
-  it('converts a Chess.com rating to Lichess’s scale first, by the game’s speed', () => {
-    const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6']
-    // Chess.com rapid 1100 ≈ Lichess 1504; the same number on Lichess is 1000–1200.
-    expect(matchGame({ ...game(moves, 'white', 1100), speed: 'rapid' }, italian, 'chesscom').bandId).toBe('1400-1600')
-    expect(matchGame({ ...game(moves, 'white', 1100), speed: 'rapid' }, italian, 'lichess').bandId).toBe('1000-1200')
-    // Chess.com blitz 800 ≈ 1293, rapid 1500 ≈ 1800.
-    expect(matchGame({ ...game(moves, 'white', 800), speed: 'blitz' }, italian, 'chesscom').bandId).toBe('1200-1400')
-    expect(matchGame({ ...game(moves, 'white', 1500), speed: 'rapid' }, italian, 'chesscom').bandId).toBe('1800plus')
-    // The site's own numbers are kept in the summary.
-    expect(matchGame({ ...game(moves, 'white', 1100), speed: 'rapid', ratings: { white: 1100, black: 1150 } }, italian, 'chesscom').ratings).toEqual({ white: 1100, black: 1150 })
-  })
-
-  it('matches a bot game at the bot’s own level, unconverted', () => {
-    const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6']
-    expect(matchGame(game(moves, 'white', 1100), italian, 'bot').bandId).toBe('1000-1200')
-    expect(matchGame(game(moves, 'white', 1500), italian, 'bot').bandId).toBe('1400-1600')
-    expect(matchGame(game(moves, 'white', 2000), italian, 'bot').bandId).toBe('1800plus')
+    expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', 1200), italian, 'lichess').bandId).toBe('u1400')
+    expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', null), italian, 'bot').bandId).toBe('1400-1800')
   })
 })

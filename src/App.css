@@ -658,7 +658,7 @@ button:disabled {
   white-space: nowrap;
 }
 
-/* ---- Your level's chip and menu (LevelMenu, study header) ---- */
+/* ---- Band chip and menu (study header) ---- */
 
 .band-menu {
   position: relative;
@@ -709,13 +709,6 @@ button:disabled {
 
 .band-menu-list button:hover {
   background: var(--surface-2);
-}
-
-/* Auto first, set apart from the levels. */
-.band-menu-list .level-auto {
-  margin-bottom: 4px;
-  border-bottom: 1px solid var(--border);
-  border-radius: 6px 6px 0 0;
 }
 
 .band-menu-list button[aria-checked='true'] {
@@ -3038,6 +3031,11 @@ button:disabled {
 .progress-known {
   color: var(--text);
   font-weight: 600;
+}
+
+.progress-level[data-started='false'] .progress-known {
+  color: var(--muted);
+  font-weight: 500;
 }
 
 /* Narrow: the label and the counts, then the bar under them. */
@@ -5377,6 +5375,7 @@ button:disabled {
 
 .pf-card {
   position: relative;
+  overflow: hidden;
   padding: 32px 32px 0;
   border-radius: 20px;
   background: radial-gradient(120% 140% at 0% 0%, var(--card-ink-2), var(--card-ink));
@@ -5391,25 +5390,16 @@ button:disabled {
   background-image: conic-gradient(var(--card-ink-text) 25%, transparent 0 50%, var(--card-ink-text) 0 75%, transparent 0);
   background-size: 48px 48px;
   mask-image: linear-gradient(105deg, transparent 35%, var(--mask-solid) 100%);
-  border-radius: inherit;
   pointer-events: none;
 }
 
-/* The card doesn't clip (your level's menu drops out of it); the knight's layer clips it to the card instead. */
 .pf-card-knight {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: inherit;
-  opacity: 0.09;
-  pointer-events: none;
-}
-
-.pf-card-knight .pf-piece {
   position: absolute;
   top: -30px;
   right: -30px;
+  opacity: 0.09;
   transform: rotate(-8deg);
+  pointer-events: none;
 }
 
 .pf-piece {
@@ -5476,45 +5466,6 @@ button:disabled {
   border-radius: 99px;
   color: var(--card-ink-muted);
   font-size: 11px;
-}
-
-.pf-level {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-/* Your level's chip on the dark card; its menu opens leftward and may drop below the card. */
-.pf-level .band-chip {
-  border-color: var(--card-ink-line);
-  background: var(--card-ink-fill);
-  color: var(--card-ink-muted);
-}
-
-.pf-level .band-chip:hover,
-.pf-level .band-chip[aria-expanded='true'] {
-  color: var(--card-ink-text);
-}
-
-.pf-level .band-menu-list {
-  right: 0;
-  left: auto;
-  transform: none;
-  color: var(--text);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .pf-level .band-menu-list {
-    animation-name: menu-in-end;
-  }
-}
-
-@keyframes menu-in-end {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
 }
 
 .pf-ratings {
@@ -6151,16 +6102,10 @@ button:disabled {
     font-size: 34px;
   }
 
-  .pf-level {
-    flex-direction: row;
-    flex-wrap: wrap;
-    align-items: center;
-    width: 100%;
-  }
-
   .pf-ratings {
     flex-direction: row;
     flex-wrap: wrap;
+    width: 100%;
   }
 
   .pf-stats {

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { LANDING_BAND } from '../openings';
+import { DEFAULT_BAND } from '../openings';
 import type { BandId } from '../openings';
 import type { Branch, OpeningsStatsFile } from '../tree/stats';
 import { layoutLandingTree } from './treeLayout';
@@ -41,8 +41,8 @@ function italianBranches(band: BandId): Branch[] {
   return s.branches;
 }
 
-/** What the landing §01 renders (§4.5): the Italian at LANDING_BAND. */
-const LANDING = italianBranches(LANDING_BAND);
+/** What the landing §01 renders (§4.5): the Italian at DEFAULT_BAND. */
+const LANDING = italianBranches(DEFAULT_BAND);
 
 const childCount = (branches: Branch[]): number => branches.reduce((s, b) => s + b.children.length, 0);
 const ofKind = (l: LandingTreeLayout, kind: LandingTreeNode['kind']): LandingTreeNode[] => l.nodes.filter((n) => n.kind === kind);
@@ -204,7 +204,7 @@ function expectStructure(l: LandingTreeLayout, branches: Branch[], label: string
   }
 }
 
-describe('layoutLandingTree: the landing §01 diagram (Italian, LANDING_BAND) per inventory §2.2', () => {
+describe('layoutLandingTree: the landing §01 diagram (Italian, DEFAULT_BAND) per inventory §2.2', () => {
   it('data: the landing input is the Italian default band with 5 branches, each with ≤ 5 children', () => {
     expect(LANDING.length).toBe(5);
     for (const b of LANDING) expect(b.children.length).toBeLessThanOrEqual(5);
@@ -212,7 +212,7 @@ describe('layoutLandingTree: the landing §01 diagram (Italian, LANDING_BAND) pe
   });
 
   it('counts, unique ids, inside 880×560, no overlap, left-to-right levels, branches order, edge endpoints', () => {
-    expectStructure(layoutLandingTree(LANDING), LANDING, `italian/${LANDING_BAND}`);
+    expectStructure(layoutLandingTree(LANDING), LANDING, `italian/${DEFAULT_BAND}`);
   });
 
   it('root card: 232×232 at (0, 164), so its right-middle is (232, 280)', () => {
@@ -295,8 +295,8 @@ describe('layoutLandingTree: the landing §01 diagram (Italian, LANDING_BAND) pe
   });
 });
 
-// Only the Italian at LANDING_BAND is ever laid out (§4.5), so other bands aren't tested: the inventory's
-// fixed geometry (pills 30px apart around cy) would put the Italian's first pill at some other levels above the canvas.
+// Only the Italian at DEFAULT_BAND is ever laid out (§4.5), so other bands aren't tested: the inventory's
+// fixed geometry (pills 30px apart around cy) would put Italian u1400's first pill above the canvas.
 describe('layoutLandingTree: structural guarantees on edge inputs', () => {
   it('a branch with no children gets a card and no pills', () => {
     const branches: Branch[] = [LANDING[0], { ...LANDING[1], children: [] }];

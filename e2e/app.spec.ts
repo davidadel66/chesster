@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { BANDS, DEFAULT_BAND, LANDING_BAND, OPENINGS } from '../src/openings';
+import { BANDS, DEFAULT_BAND, OPENINGS } from '../src/openings';
 import type { BandId, OpeningConfig, OpeningId } from '../src/openings';
 import type { OpeningBandStats, OpeningsStatsFile } from '../src/tree/stats';
 import type { BandTree, OpeningTree, TreeNode } from '../src/tree/types';
@@ -92,9 +92,8 @@ const trunkLabels = (tree: OpeningTree): string[] => tree.trunkSan.map((san, i) 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 // ---------------------------------------------------------------------------------------------
-// design-v2 §4.2 study header band chip, now your level's (auto-level 02, `LevelMenu`): `band-menu` opens a
-// role="menu" of menuitemradios, `level-auto` then `band-<id>` (aria-checked: Auto while you haven't set a
-// level, else the level you set), that exist only while it is open (§8.1); select, Escape or an outside click closes it.
+// design-v2 §4.2 study header band chip: `band-menu` opens a role="menu" of `band-<id>` menuitemradios
+// (aria-checked) that exist only while it is open (§8.1); select, Escape or an outside click closes it.
 // ---------------------------------------------------------------------------------------------
 
 const bandLabel = (id: BandId): string => {
@@ -117,10 +116,9 @@ async function expectBandMenuClosed(page: Page): Promise<void> {
   for (const b of BANDS) await expect(page.getByTestId(`band-${b.id}`), `band-${b.id} while the menu is closed`).toHaveCount(0);
 }
 
-/** Opens the menu, asserts `checked` (Auto or `band-<id>`) is the only aria-checked item, then closes it with Escape. */
-async function expectCheckedBand(page: Page, checked: BandId | 'auto'): Promise<void> {
+/** Opens the menu, asserts `band-<checked>` is the only aria-checked item, then closes it with Escape. */
+async function expectCheckedBand(page: Page, checked: BandId): Promise<void> {
   await openBandMenu(page);
-  await expect(page.getByTestId('level-auto'), 'level-auto aria-checked').toHaveAttribute('aria-checked', String(checked === 'auto'));
   for (const b of BANDS) {
     const item = page.getByTestId(`band-${b.id}`);
     await expect(item).toHaveAttribute('role', 'menuitemradio');
@@ -130,7 +128,7 @@ async function expectCheckedBand(page: Page, checked: BandId | 'auto'): Promise<
   await expectBandMenuClosed(page);
 }
 
-/** Switches band via the header chip (it sets your level): open band-menu, pick band-<id>; the menu closes and the chip shows the label. */
+/** Switches band via the header chip: open band-menu, pick band-<id>; the menu closes and the chip shows the label. */
 async function switchBand(page: Page, id: BandId): Promise<void> {
   await openBandMenu(page);
   await page.getByTestId(`band-${id}`).click();
@@ -255,7 +253,7 @@ function lineTo(tree: OpeningTree, band: BandTree, leafId: string, rng = mulberr
   };
 }
 
-test('loads: header without the trunk (it is in the moves panel), only root + its children rendered, readable root card, at the default level with Auto checked', async ({ page }) => {
+test('loads: header without the trunk (it is in the moves panel), only root + its children rendered, readable root card, default band checked', async ({ page }) => {
   const band = bandOf(DEFAULT_BAND);
   const initial = rootAndChildren(band);
   await page.goto('/#/italian');
@@ -266,10 +264,10 @@ test('loads: header without the trunk (it is in the moves panel), only root + it
   await expect.poll(() => lineMoveLabels(page), { message: 'moves panel lists the trunk at load' }).toEqual(trunkLabels(TREE));
   await expect(page.locator('.moves-panel').getByTestId('line-move')).toHaveCount(TREE.trunkSan.length);
 
-  // design-v2 §4.2: the level is a dropdown chip; signed out with no rating it reads the default level · Auto, Auto checked.
-  await expect(bandMenu(page)).toHaveText(`${bandLabel(DEFAULT_BAND)} · Auto ▾`);
+  // design-v2 §4.2: the band is a dropdown chip; the default band is its label and the checked item.
+  await expect(bandMenu(page)).toContainText(bandLabel(DEFAULT_BAND));
   await expectBandMenuClosed(page);
-  await expectCheckedBand(page, 'auto');
+  await expectCheckedBand(page, DEFAULT_BAND);
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'false');
 
@@ -1275,15 +1273,14 @@ test('band menu: band-menu opens a menu of menuitemradio items; Escape and an ou
   await expect(chip).toContainText('▾');
   await expectBandMenuClosed(page);
 
-  // Open: role="menu" with Auto, then the levels in BANDS order, as menuitemradio; Auto checked (nothing set).
+  // Open: role="menu" with the 3 bands in BANDS order as menuitemradio, the current one aria-checked.
   await openBandMenu(page);
   const items = page.getByRole('menu').getByRole('menuitemradio');
-  await expect(items).toHaveCount(1 + BANDS.length);
-  await expect(items).toHaveText([`Auto · ${bandLabel(DEFAULT_BAND)}`, ...BANDS.map((b) => new RegExp(escapeRe(b.label)))]);
-  await expect(page.getByTestId('level-auto')).toHaveAttribute('aria-checked', 'true');
+  await expect(items).toHaveCount(BANDS.length);
+  await expect(items).toHaveText(BANDS.map((b) => new RegExp(escapeRe(b.label))));
   for (const b of BANDS) {
     await expect(page.getByTestId(`band-${b.id}`)).toHaveAttribute('role', 'menuitemradio');
-    await expect(page.getByTestId(`band-${b.id}`), `band-${b.id} aria-checked`).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByTestId(`band-${b.id}`), `band-${b.id} aria-checked`).toHaveAttribute('aria-checked', String(b.id === DEFAULT_BAND));
   }
 
   // Escape closes it; nothing changes.
@@ -2398,8 +2395,8 @@ function landingConfig(id: OpeningId): OpeningConfig {
 }
 
 function landingStats(id: OpeningId): OpeningBandStats {
-  const s = LANDING_STATS.openings[id]?.[LANDING_BAND];
-  if (!s) throw new Error(`${id}/${LANDING_BAND} missing from openings.stats.json`);
+  const s = LANDING_STATS.openings[id]?.[DEFAULT_BAND];
+  if (!s) throw new Error(`${id}/${DEFAULT_BAND} missing from openings.stats.json`);
   return s;
 }
 
@@ -2571,7 +2568,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   await expect(engine.getByText(`Why ${lastLabel}`, { exact: true })).toBeVisible();
   await expect(engine.getByText(note, { exact: true })).toBeVisible();
 
-  // §01 branches: the BranchTree for the Italian at LANDING_BAND (cards and pills from openings.stats.json).
+  // §01 branches: the BranchTree for the Italian at DEFAULT_BAND (cards and pills from openings.stats.json).
   const branches = landingSection(page, 'branches');
   await branches.scrollIntoViewIfNeeded();
   await expect(branches).toHaveAttribute('data-active', 'true');
@@ -2934,7 +2931,7 @@ test('opening name: panel-opening shows the full name without the ECO, wrapped (
   test.setTimeout(60_000);
   const band = bandOf(DEFAULT_BAND);
 
-  // The first named reply at the root, and the default-band node with the longest name (first in Object.keys order on ties).
+  // f8c5.c2c3, and the default-band node with the longest name (first in Object.keys order on ties).
   // design-v2 §4.2 right panel: the serif opening name, no ECO (was `${eco} ${name}`).
   let longest: string | undefined;
   let longestText = '';
@@ -2944,9 +2941,8 @@ test('opening name: panel-opening shows the full name without the ECO, wrapped (
     if (text.length > longestText.length) [longest, longestText] = [id, text];
   }
   expect(longest, 'data: some default-band node has an opening').toBeDefined();
-  const named = band.nodes.root.children.find((c) => band.nodes[c].opening);
-  expect(named, 'data: a root reply of the default band is named').toBeDefined();
-  const targets = [...new Set([named!, longest!])];
+  expect(band.nodes['f8c5.c2c3']?.opening, 'data: f8c5.c2c3 is a named default-band node').toBeTruthy();
+  const targets = [...new Set(['f8c5.c2c3', longest!])];
 
   await page.goto('/#/italian');
   for (const id of targets) {
@@ -3567,8 +3563,8 @@ test('failed demo load: with italian.tree aborted the landing still renders its 
 // level with its side, "Known x of y", the Learning moves and the due count.
 // ---------------------------------------------------------------------------------------------
 
-/** The level rows (auto-level 03: each practised opening lists only the levels you started, your level first). */
-const progressLevels = (page: Page) => page.getByTestId('progress-level');
+/** The level rows you've practised (ticket 04: each practised opening lists all three levels, the others "Not started"). */
+const progressLevels = (page: Page) => page.locator('[data-testid="progress-level"][data-started="true"]');
 const progressLevel = (page: Page, openingId: string, bandId: BandId) =>
   page.locator(`[data-testid="progress-level"][data-opening="${openingId}"][data-band="${bandId}"]`);
 const progressOpening = (page: Page, openingId: string) =>
@@ -3647,7 +3643,7 @@ test('progress empty state: browsing in Explore records nothing; #/progress says
   await expect.poll(() => hashOf(page)).toBe('#/openings');
 });
 
-test("progress survives a reload: after a clean seeded Practice line, #/progress lists the Italian Game as White at the default level — Known 0 of the level's moves, the line's moves Learning, none due until tomorrow", async ({ page }) => {
+test("progress survives a reload: after a clean seeded Practice line, #/progress lists the Italian Game as White at 1400–1800 — Known 0 of the level's moves, the line's moves Learning, none due until tomorrow", async ({ page }) => {
   test.setTimeout(60_000);
   const band = bandOf(DEFAULT_BAND);
   const L = await seededLine(TREE, band, 42);
@@ -3863,7 +3859,7 @@ function introducedSoFar(first: SeededLine, lines: string[][]): number {
   return keys.size;
 }
 
-test('progress caught up: with every move of the level Known and none due, Practice says "All caught up at {level}"; Review anyway plays on, line after line', async ({ page }) => {
+test('progress caught up: with every move of the level Known and none due, Practice says "All caught up at 1400–1800"; Review anyway plays on, line after line', async ({ page }) => {
   test.setTimeout(90_000);
   const band = bandOf(DEFAULT_BAND);
   const day0 = new Date(2026, 9, 5, 10, 0).getTime();
@@ -3894,7 +3890,7 @@ test('progress caught up: with every move of the level Known and none due, Pract
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
 
   // Caught up: the message, Review anyway, the counters; nothing to play (no line card, buttons disabled).
-  await expect(drillStatus(page)).toHaveText(`All caught up at ${bandLabel(DEFAULT_BAND)}`);
+  await expect(drillStatus(page)).toHaveText('All caught up at 1400–1800');
   await expect(page.getByTestId('practice-sub')).toHaveText('Nothing is due right now. Come back tomorrow, or review anyway.');
   await expect(reviewAnywayButton(page)).toHaveText('Review anyway');
   await expect(learnMoreButton(page), 'no New move is left to learn').toHaveCount(0);
@@ -4190,7 +4186,7 @@ const storedProgress = (page: Page): Promise<string | null> =>
     (globalThis as unknown as { localStorage: { getItem(k: string): string | null } }).localStorage.getItem('chess-tree:progress'),
   );
 
-test('progress in the gallery: "Not started" at every level on a fresh record; after a clean seeded Italian line, "Ready 0" at that level only; with 10 of its moves Known, "Ready N" (the Known share alone, rounded), on a load that requests no tree', async ({ page }) => {
+test('progress in the gallery: "Not started" at every level on a fresh record; after a clean seeded Italian line, "Ready 0" at 1400–1800 only; with 10 of its moves Known, "Ready N" (the Known share alone, rounded), on a load that requests no tree', async ({ page }) => {
   test.setTimeout(60_000);
   const band = bandOf(DEFAULT_BAND);
   const L = await seededLine(TREE, band, 42);
@@ -4199,13 +4195,9 @@ test('progress in the gallery: "Not started" at every level on a fresh record; a
   await page.goto('/#/openings');
   await expect(page.getByTestId('gallery-title')).toHaveText('Italian Game');
   for (const b of BANDS) {
-    await switchBand(page, b.id);
+    await page.getByTestId(`band-${b.id}`).click();
     await expect(galleryMastery(page), b.id).toHaveText('Not started');
   }
-  // The chip set your level; Auto again, so Practice opens at the default.
-  await openBandMenu(page);
-  await page.getByTestId('level-auto').click();
-  await expectBandMenuClosed(page);
 
   // One clean line in Practice: your moves are Learning, none Known yet, so the level is started at 0%.
   await page.goto('/?seed=42#/italian');
@@ -4215,7 +4207,7 @@ test('progress in the gallery: "Not started" at every level on a fresh record; a
   await goHash(page, '#/openings');
   await expect(page.getByTestId('gallery-title')).toHaveText('Italian Game');
   await expect(galleryMastery(page)).toHaveText('Ready 0');
-  await switchBand(page, '1800plus');
+  await page.getByTestId('band-u1400').click();
   await expect(galleryMastery(page), 'another level').toHaveText('Not started');
   await page.getByTestId('gallery-next').click();
   await expect(page.getByTestId('gallery-title')).toHaveText('Ruy Lopez');
@@ -4233,27 +4225,27 @@ test('progress in the gallery: "Not started" at every level on a fresh record; a
   await expect(page.getByTestId('gallery-title')).toHaveText('Italian Game');
   await expect(galleryMastery(page)).toHaveText(`Ready ${Math.round((10 * 100) / keys.length)}`);
   await page.screenshot({ path: 'test-results/progress-gallery-mastery.png' });
-  await switchBand(page, '1800plus');
+  await page.getByTestId('band-1800plus').click();
   await expect(galleryMastery(page)).toHaveText('Not started');
   expect(trees, 'the gallery loads no tree').toEqual([]);
 });
 
-test('progress page, filled: your openings grouped by side (White: Italian Game, London System; Black: Sicilian Defense), each with the levels started there, your level first (Known x of y and Learning), its due count and a Practise link to #/learn/<id>; the total due counts a move shared by two levels once', async ({ page }) => {
+test('progress page, filled: your openings grouped by side (White: Italian Game, London System; Black: Sicilian Defense), each with three level rows (Known x of y and Learning, or "Not started"), its due count and a Practise link to #/learn/<id>; the total due counts a move shared by two levels once', async ({ page }) => {
   test.setTimeout(60_000);
   const sicilian = readTreeJson('sicilian');
   const london = readTreeJson('london');
-  const itMid = levelKeys(TREE, '1400-1600');
-  const itLow = levelKeys(TREE, '1000-1200');
-  const sicMid = levelKeys(sicilian, '1400-1600');
+  const itMid = levelKeys(TREE, '1400-1800');
+  const itLow = levelKeys(TREE, 'u1400');
+  const sicMid = levelKeys(sicilian, '1400-1800');
   const lonHigh = levelKeys(london, '1800plus');
-  // Italian at 1400–1600: 10 Known, 5 slipped (due); Sicilian: 3 Known, 4 slipped; London indexed only. The
+  // Italian at 1400–1800: 10 Known, 5 slipped (due); Sicilian: 3 Known, 4 slipped; London indexed only. The
   // Italian under 1400 shares some of these moves (the trunk at least), so they count there too.
   const moves: Record<string, SeededMemory> = {};
   for (const k of itMid.slice(0, 10)) moves[k] = KNOWN;
   for (const k of itMid.slice(10, 15)) moves[k] = SLIPPED;
   for (const k of sicMid.slice(0, 3)) moves[k] = KNOWN;
   for (const k of sicMid.slice(3, 7)) moves[k] = SLIPPED;
-  const index = { italian: { '1400-1600': itMid, '1000-1200': itLow }, sicilian: { '1400-1600': sicMid }, london: { '1800plus': lonHigh } };
+  const index = { italian: { '1400-1800': itMid, u1400: itLow }, sicilian: { '1400-1800': sicMid }, london: { '1800plus': lonHigh } };
   const shared = itLow.filter((k) => itMid.includes(k));
   expect(shared.length, 'data: the two Italian levels share moves').toBeGreaterThan(0);
   const counts = (keys: string[]) => ({
@@ -4282,24 +4274,29 @@ test('progress page, filled: your openings grouped by side (White: Italian Game,
   await expect(progressGroup(page, 'white').getByTestId('progress-opening-name')).toHaveText(['Italian Game', 'London System']);
   await expect(progressGroup(page, 'black').getByTestId('progress-opening-name')).toHaveText(['Sicilian Defense']);
 
-  // Each opening: the levels started there, your level first (signed out, the level you practised most: 1400–1600);
-  // its due count; Practise (no level: it opens at yours).
-  const want: { id: string; due: number; levels: Partial<Record<BandId, string[]>>; order: BandId[] }[] = [
-    { id: 'italian', due: dueIn(itMid, itLow), levels: index.italian, order: ['1400-1600', '1000-1200'] },
-    { id: 'london', due: 0, levels: index.london, order: ['1800plus'] },
-    { id: 'sicilian', due: dueIn(sicMid), levels: index.sicilian, order: ['1400-1600'] },
+  // Each opening: its three levels, practised or "Not started"; its due count; Practise.
+  const want: { id: string; due: number; levels: Partial<Record<BandId, string[]>> }[] = [
+    { id: 'italian', due: dueIn(itMid, itLow), levels: index.italian },
+    { id: 'london', due: 0, levels: index.london },
+    { id: 'sicilian', due: dueIn(sicMid), levels: index.sicilian },
   ];
   for (const o of want) {
     const card = progressOpening(page, o.id);
     await expect(card.getByTestId('progress-opening-due'), o.id).toHaveText(`${o.due} due`);
     await expect(card.getByTestId('progress-practice'), o.id).toHaveText('Practise');
     await expect(card.getByTestId('progress-practice'), o.id).toHaveAttribute('href', `#/learn/${o.id}?mode=practice`);
-    await expect(card.getByTestId('progress-band'), o.id).toHaveText(o.order.map(bandLabel));
-    for (const b of o.order) {
-      const row = progressLevel(page, o.id, b);
-      const c = counts(o.levels[b]!);
-      await expect(row.getByTestId('progress-known'), `${o.id} ${b}`).toHaveText(`Known ${c.known} of ${c.total}`);
-      await expect(row.getByTestId('progress-learning'), `${o.id} ${b}`).toHaveText(`Learning ${c.learning}`);
+    await expect(card.getByTestId('progress-band'), o.id).toHaveText(BANDS.map((b) => b.label));
+    for (const b of BANDS) {
+      const row = progressLevel(page, o.id, b.id);
+      const keys = o.levels[b.id];
+      if (keys === undefined) {
+        await expect(row.getByTestId('progress-known'), `${o.id} ${b.id}`).toHaveText('Not started');
+        await expect(row.getByTestId('progress-learning'), `${o.id} ${b.id}`).toHaveCount(0);
+      } else {
+        const c = counts(keys);
+        await expect(row.getByTestId('progress-known'), `${o.id} ${b.id}`).toHaveText(`Known ${c.known} of ${c.total}`);
+        await expect(row.getByTestId('progress-learning'), `${o.id} ${b.id}`).toHaveText(`Learning ${c.learning}`);
+      }
     }
   }
   await expect(progressLevels(page), 'four levels practised').toHaveCount(4);
@@ -4356,9 +4353,9 @@ test('progress reset: Reset progress asks first — Cancel or Escape keeps every
   await expect(galleryMastery(page)).toHaveText('Not started');
 });
 
-test('progress mastery toast: every move of the Italian Game at the default level Known but 1.e4 (two clean reviews, due today); its clean review in the due-first line completes the level — "Italian Game · {level}: every move Known" toasts, then the goal toast that same review earned; never again (another line, a reload); the gallery reads Ready', async ({ page }) => {
+test('progress mastery toast: every move of the Italian Game at 1400–1800 Known but 1.e4 (two clean reviews, due today); its clean review in the due-first line completes the level — "Italian Game · 1400–1800: every move Known" toasts, then the goal toast that same review earned; never again (another line, a reload); the gallery reads Ready', async ({ page }) => {
   test.setTimeout(90_000);
-  const MASTERED = `Italian Game · ${bandLabel(DEFAULT_BAND)}: every move Known`;
+  const MASTERED = 'Italian Game · 1400–1800: every move Known';
   const GOAL = 'Daily goal reached · 1-day streak';
   const band = bandOf(DEFAULT_BAND);
   const keys = levelKeys(TREE, DEFAULT_BAND);
@@ -4394,7 +4391,7 @@ test('progress mastery toast: every move of the Italian Game at the default leve
   expect(await toastsSeen(page)).toEqual([MASTERED, GOAL]);
 
   // Caught up; another line anyway, the same day: no toast.
-  await expect(drillStatus(page)).toHaveText(`All caught up at ${bandLabel(DEFAULT_BAND)}`, { timeout: AUTO_NEXT_MS + 5_000 });
+  await expect(drillStatus(page)).toHaveText('All caught up at 1400–1800', { timeout: AUTO_NEXT_MS + 5_000 });
   await reviewAnywayButton(page).click();
   await playCurrentLine(page, TREE, band);
   expect(await toastsSeen(page), 'once per opening and level').toEqual([MASTERED, GOAL]);
@@ -4402,7 +4399,7 @@ test('progress mastery toast: every move of the Italian Game at the default leve
   // After a reload: Practice rewrites the index of a level already celebrated, and another line: no toast.
   await page.reload();
   await page.getByTestId('mode-practice').click();
-  await expect(drillStatus(page)).toHaveText(`All caught up at ${bandLabel(DEFAULT_BAND)}`);
+  await expect(drillStatus(page)).toHaveText('All caught up at 1400–1800');
   await reviewAnywayButton(page).click();
   await playCurrentLine(page, TREE, band);
   expect(await toastsSeen(page), 'not after a reload').toEqual([]);

@@ -12,7 +12,7 @@ function game(source: GameSummary['source'], speed: GameSummary['speed'], played
     playedAt,
     openingId: 'italian',
     side,
-    bandId: '1400-1600',
+    bandId: '1400-1800',
     result: 'win',
     inBookPlies: 6,
     leftFirst: 'opponent',

@@ -257,7 +257,7 @@ test('the player card: name, email, since when, a rating chip per site with its 
   const remote = {
     version: 1,
     moves: { a: known, b: known, c: { ...known, state: 'learning' } },
-    index: { italian: { '1400-1600': ['a', 'c'] }, french: { '1000-1200': ['b'] } },
+    index: { italian: { '1400-1800': ['a', 'c'] }, french: { u1400: ['b'] } },
     days: { [ymd(today)]: { reviews: 20, goal: 20 }, [ymd(yesterday)]: { reviews: 4, goal: 20 } },
     goal: 20,
   };

@@ -48,7 +48,7 @@ function game(spec: Spec): AnalysedGame {
     playedAt: NOW - (spec.daysAgo ?? 1) * DAY,
     openingId: spec.openingId ?? 'queens-gambit',
     side: spec.side ?? 'white',
-    bandId: '1400-1600',
+    bandId: '1400-1800',
     result: spec.result ?? 'win',
     inBookPlies: book,
     leftFirst: spec.leftFirst ?? 'you',
@@ -141,13 +141,13 @@ describe('hotspots', () => {
 
   it('carries what the card shows: the move number, the move played and the best, the mean cost, the newest game’s ply and its book exit', () => {
     const [top] = hotspots(list)
-    expect(top).toMatchObject({ openingId: 'queens-gambit', game: 'new', ply: 8, moveNumber: 5, san: 'd5', bestSan: 'e4', exit: { node: 'node-new', band: '1400-1600' } })
+    expect(top).toMatchObject({ openingId: 'queens-gambit', game: 'new', ply: 8, moveNumber: 5, san: 'd5', bestSan: 'e4', exit: { node: 'node-new', band: '1400-1800' } })
     expect(top.cost).toBeCloseTo((0.6 + 1.0 + 0.5) / 3)
   })
 
   it('the book exit comes from the newest game that has one; none when no game has', () => {
     const noNode = hotspots([game({ id: 'p', nodeId: null, grades: { 8: 'error' }, cp: cost(1) }), game({ id: 'q', daysAgo: 4, grades: { 8: 'error' }, cp: cost(1) })])
-    expect(noNode[0].exit).toEqual({ node: 'node-q', band: '1400-1600' })
+    expect(noNode[0].exit).toEqual({ node: 'node-q', band: '1400-1800' })
     expect(hotspots([game({ id: 'r', nodeId: null, grades: { 8: 'error' }, cp: cost(1) })])[0].exit).toBeNull()
   })
 

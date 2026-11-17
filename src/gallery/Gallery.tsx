@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { LevelMenu } from '../components/LevelMenu'
+import { BandSwitcher } from '../components/BandSwitcher'
 import { SiteHeader } from '../components/SiteHeader'
 import { StreakChip } from '../components/StreakChip'
 import stats from '../data/openings.stats.json'
+import { BANDS, DEFAULT_BAND } from '../openings'
 import type { BandId, OpeningConfig, Side } from '../openings'
-import type { PlayerLevel } from '../level/level'
 import { readiness } from '../progress/readiness'
 import type { Progress } from '../progress/progress'
 import { openingsHash } from '../route'
@@ -21,6 +21,7 @@ const SIDES: { side: Side; label: string }[] = [
   { side: 'white', label: 'White' },
   { side: 'black', label: 'Black' },
 ]
+const BAND_OPTIONS = BANDS.map((b) => ({ bandId: b.id, label: b.label }))
 const WHEEL_STEP = 60 // accumulated |deltaY| px per opening
 const WHEEL_LOCK_MS = 900
 const LINE_PX = 40 // deltaMode !== 0 (lines/pages) → px
@@ -34,23 +35,26 @@ interface GalleryProps {
   progress: Progress
   /** Your streak, for the header chip. */
   streak: number
-  /** Your level: the gallery shows it, so it survives a side switch. */
-  level: PlayerLevel
-  /** The chip sets your level (null: Auto). */
-  onSetLevel: (bandId: BandId | null) => void
 }
 
 /**
- * `#/openings` (White) and `#/openings/black`, at your level (the chip sets it); the side's screens are keyed
- * by side, so switching goes back to its first opening.
+ * `#/openings` (White) and `#/openings/black`: the level lives here and survives a side switch; the side's
+ * screens are keyed by side, so switching goes back to its first opening.
  */
-export default function Gallery(props: GalleryProps) {
-  return <GalleryScreens key={props.side} {...props} />
+export default function Gallery({ side, progress, streak }: GalleryProps) {
+  const [band, setBand] = useState<BandId>(DEFAULT_BAND)
+  return (
+    <GalleryScreens key={side} side={side} band={band} onBandChange={setBand} progress={progress} streak={streak} />
+  )
+}
+
+interface GalleryScreensProps extends GalleryProps {
+  band: BandId
+  onBandChange: (band: BandId) => void
 }
 
 /** One opening per screen; ← / →, the arrows or a scroll step through them (no wrap). */
-function GalleryScreens({ side, progress, streak, level, onSetLevel }: GalleryProps) {
-  const band = level.bandId
+function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryScreensProps) {
   const [index, setIndex] = useState(0)
   const mainRef = useRef<HTMLElement>(null)
   const list = LISTS[side]
@@ -148,7 +152,7 @@ function GalleryScreens({ side, progress, streak, level, onSetLevel }: GalleryPr
             </button>
           ))}
         </div>
-        <LevelMenu level={level} onPick={onSetLevel} />
+        <BandSwitcher bands={BAND_OPTIONS} active={band} onChange={onBandChange} />
       </SiteHeader>
       {config && bandStats ? (
         <div className="gallery-body">

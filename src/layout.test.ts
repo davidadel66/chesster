@@ -92,7 +92,7 @@ function buildBand(rootChildren: string[], defs: Def[]): BandTree {
     };
   }
   const scrambled = Object.fromEntries(Object.entries(nodes).reverse());
-  return { bandId: '1400-1600', label: '1400–1600', ratings: [1400], rootId: 'root', nodes: scrambled };
+  return { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes: scrambled };
 }
 
 // 3 levels below the root, uneven branching: root 3 children; A 2; A1 2; A2 1 (single child); B 3; C 0.

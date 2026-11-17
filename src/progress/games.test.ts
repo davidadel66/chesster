@@ -16,7 +16,7 @@ const game = (over: Partial<GameSummary>): GameSummary => ({
   playedAt: 1,
   openingId: 'italian',
   side: 'white',
-  bandId: '1400-1600',
+  bandId: '1400-1800',
   result: 'win',
   inBookPlies: 6,
   leftFirst: 'line-ended',
@@ -82,13 +82,6 @@ describe('games in the record', () => {
     expect(parseProgress(damaged({ ratings: { white: '1500', black: null } })).games).toEqual({})
   })
 
-  it('drops only a game whose level this app does not know (auto-level ticket 02)', () => {
-    const text = JSON.stringify({ version: 1, moves: {}, index: { italian: { '1000-1200': ['a'] } }, games: { a: game({}), b: game({ bandId: 'u800' as never }) } })
-    const p = parseProgress(text)
-    expect(p.games).toEqual({ a: game({}) })
-    expect(p.index).toEqual({ italian: { '1000-1200': ['a'] } })
-  })
-
   it('ignores a record whose games are damaged', () => {
     const bad = JSON.stringify({ version: 1, moves: {}, index: {}, games: { a: { source: 'lichess' } } })
     expect(parseProgress(bad).games).toEqual({})
@@ -100,18 +93,18 @@ describe('games in the record', () => {
 describe('the punish index', () => {
   it('is written with the index, counts separately as punish mastery, and joins the due counts', async () => {
     const { setLevelIndex, punishMastery, mastery, dueCount, dueTotal } = await import('./progress')
-    let p = setLevelIndex(emptyProgress(), 'italian', '1000-1200', ['a|1', 'b|2'], ['c|3', 'd|4'])
-    expect(p.index.italian['1000-1200']).toEqual(['a|1', 'b|2'])
-    expect(p.punishIndex.italian['1000-1200']).toEqual(['c|3', 'd|4'])
-    expect(mastery(p, 'italian', '1000-1200')).toEqual({ known: 0, total: 2 })
-    expect(punishMastery(p, 'italian', '1000-1200')).toEqual({ known: 0, total: 2 })
+    let p = setLevelIndex(emptyProgress(), 'italian', 'u1400', ['a|1', 'b|2'], ['c|3', 'd|4'])
+    expect(p.index.italian.u1400).toEqual(['a|1', 'b|2'])
+    expect(p.punishIndex.italian.u1400).toEqual(['c|3', 'd|4'])
+    expect(mastery(p, 'italian', 'u1400')).toEqual({ known: 0, total: 2 })
+    expect(punishMastery(p, 'italian', 'u1400')).toEqual({ known: 0, total: 2 })
     const now = new Date(2026, 9, 6, 12).getTime()
     p = { ...p, ...(await import('./progress')).recordReview(p, 'c|3', false, now) }
-    expect(dueCount(p, 'italian', '1000-1200', now)).toBe(1)
+    expect(dueCount(p, 'italian', 'u1400', now)).toBe(1)
     expect(dueTotal(p, now)).toBe(1)
     // Without punish keys the punish index is left alone.
-    p = setLevelIndex(p, 'italian', '1000-1200', ['a|1'])
-    expect(p.punishIndex.italian['1000-1200']).toEqual(['c|3', 'd|4'])
+    p = setLevelIndex(p, 'italian', 'u1400', ['a|1'])
+    expect(p.punishIndex.italian.u1400).toEqual(['c|3', 'd|4'])
     expect(parseProgress(serializeProgress(p))).toEqual(p)
     expect(parseProgress(JSON.stringify({ version: 1, moves: {}, index: {} })).punishIndex).toEqual({})
   })

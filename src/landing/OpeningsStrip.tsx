@@ -1,5 +1,5 @@
 import { MiniBoard } from '../components/MiniBoard'
-import { AVAILABLE, LANDING_BAND, OPENINGS } from '../openings'
+import { AVAILABLE, DEFAULT_BAND, OPENINGS } from '../openings'
 import stats from '../data/openings.stats.json'
 import { formatLine, formatPercent, replayUcis, sanLine } from '../tree/format'
 
@@ -13,7 +13,7 @@ export function OpeningsStrip() {
       {LIST.map((o) => {
         const line = replayUcis(o.trunk)
         const last = o.trunk[o.trunk.length - 1]
-        const reach = stats.openings[o.id]?.[LANDING_BAND]?.reach
+        const reach = stats.openings[o.id]?.[DEFAULT_BAND]?.reach
         return (
           <a key={o.id} className="opening-card" data-testid="opening-card" href={`#/learn/${o.id}`}>
             <MiniBoard fen={line[line.length - 1].fen} size={CARD_BOARD_PX} lastMove={[last.slice(0, 2), last.slice(2, 4)]} />

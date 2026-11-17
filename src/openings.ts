@@ -158,46 +158,19 @@ export const AVAILABLE: OpeningId[] = [
   'dutch',
 ]
 
-export type BandId = 'u1000' | '1000-1200' | '1200-1400' | '1400-1600' | '1600-1800' | '1800plus'
+export type BandId = 'u1400' | '1400-1800' | '1800plus'
 export interface BandConfig {
   id: BandId
   label: string
-  ratings: number[] // the Lichess explorer rating groups the tree is built from
-  min: number // the lowest Lichess rating in the level; its range runs to the next level's min (`bandForRating`)
-  botRating: number // the bot's strength at this level (`strengthFor`) and the rating its games are summarised at (`ratingFor`)
+  ratings: number[]
 }
-/** The levels, lowest first (`bandForRating` relies on the order): the Lichess explorer's groups (ADR 0007). */
 export const BANDS: BandConfig[] = [
-  { id: 'u1000', label: 'Under 1000', ratings: [0], min: 0, botRating: 900 },
-  { id: '1000-1200', label: '1000–1200', ratings: [1000], min: 1000, botRating: 1100 },
-  { id: '1200-1400', label: '1200–1400', ratings: [1200], min: 1200, botRating: 1300 },
-  { id: '1400-1600', label: '1400–1600', ratings: [1400], min: 1400, botRating: 1500 },
-  { id: '1600-1800', label: '1600–1800', ratings: [1600], min: 1600, botRating: 1700 },
-  { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500], min: 1800, botRating: 2000 },
+  { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200] },
+  { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600] },
+  { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500] },
 ]
-export const DEFAULT_BAND: BandId = '1000-1200' // no rating: the level most newcomers are at (auto-level spec)
-/** A level's config by id; the default level's for an id no longer in `BANDS`. */
-export const bandConfig = (id: BandId): BandConfig => BANDS.find((b) => b.id === id) ?? BANDS.find((b) => b.id === DEFAULT_BAND)!
-/** The level the landing shows its tree and numbers at (a visitor has no level yet); its §01 layout is tuned to this tree. */
-export const LANDING_BAND: BandId = '1400-1600'
+export const DEFAULT_BAND: BandId = '1400-1800'
 export const SPEEDS = ['blitz', 'rapid', 'classical']
-
-/** The three-level app's retired ids (phase 1), never written again but read for good (ADR 0007). */
-export type LegacyBandId = 'u1400' | '1400-1800'
-/** Each retired level's Lichess range, [from, to), and the level it reads as when yours lies outside it. */
-export const LEGACY_BANDS: Readonly<Record<LegacyBandId, { range: readonly [number, number]; fallback: BandId }>> = {
-  u1400: { range: [0, 1400], fallback: '1000-1200' },
-  '1400-1800': { range: [1400, 1800], fallback: '1400-1600' },
-}
-export const isLegacyBand = (x: unknown): x is LegacyBandId => typeof x === 'string' && Object.hasOwn(LEGACY_BANDS, x)
-/** A retired level as one of the six: `yourLevel` when it lies in the old range, else the old level's fallback. */
-export function mapLegacy(id: LegacyBandId, yourLevel: BandId): BandId {
-  const { range, fallback } = LEGACY_BANDS[id]
-  const { min } = bandConfig(yourLevel)
-  return min >= range[0] && min < range[1] ? yourLevel : fallback
-}
-/** A level as one of the six: a current id as it is, a retired one by `mapLegacy` (an old link's `band=`). */
-export const resolveBand = (id: BandId | LegacyBandId, yourLevel: BandId): BandId => (isLegacyBand(id) ? mapLegacy(id, yourLevel) : id)
 
 export interface TreeParams {
   minShare: number

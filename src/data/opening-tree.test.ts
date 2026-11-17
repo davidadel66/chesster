@@ -27,7 +27,7 @@ const EXPECTED_ANSWERS: Partial<Record<OpeningId, string[]>> = {
   sicilian: ['Nc6', 'd6', 'e6', 'cxd4', 'a6', 'Nf6', 'g6'],
   french: ['d5', 'c5'],
   'caro-kann': ['d5'],
-  scandinavian: ['Qxd5', 'Nf6', 'd4', 'c5', 'dxe4', 'Bg4', 'Nc6'],
+  scandinavian: ['Qxd5', 'Nf6', 'd4', 'c5', 'dxe4', 'Bg4'],
   'queens-pawn': ['e6', 'Nf6', 'c6', 'dxc4', 'Nc6', 'c5', 'Bf5'],
   dutch: ['Nf6', 'e6', 'fxe4', 'g6', 'd6'],
 };
@@ -123,8 +123,8 @@ describe('tree files checked', () => {
 describe.each(PRESENT)('$id.tree.json — top level', (cfg) => {
   const TREE = loadTree(cfg.id);
 
-  it('has one band per level (six), in BANDS order, with matching id, label and ratings', () => {
-    expect(TREE.bands).toHaveLength(6);
+  it('has exactly 3 bands, in BANDS order, with matching id, label and ratings', () => {
+    expect(TREE.bands).toHaveLength(3);
     expect(TREE.bands.map((b) => b.bandId)).toEqual(BANDS.map((b) => b.id));
     TREE.bands.forEach((b, i) => {
       expect(b.label).toBe(BANDS[i].label);

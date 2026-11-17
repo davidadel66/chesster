@@ -17,7 +17,7 @@ const LONDON_TRUNK = LONDON.trunk;
 
 /** Only the fields these helpers read; the rest of a band's stats is irrelevant here. */
 const levels = (): Record<BandId, OpeningBandStats> =>
-  ({ '1000-1200': {}, '1400-1600': {}, '1800plus': {} }) as unknown as Record<BandId, OpeningBandStats>;
+  ({ u1400: {}, '1400-1800': {}, '1800plus': {} }) as unknown as Record<BandId, OpeningBandStats>;
 
 /** A stats file listing these openings (in the given order, which the gallery must ignore). */
 const statsFor = (...ids: OpeningId[]): OpeningsStatsFile['openings'] =>

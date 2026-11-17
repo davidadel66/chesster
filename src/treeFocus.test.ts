@@ -35,7 +35,7 @@ function buildBand(): BandTree {
     for (const c of SHAPE[id]) visit(c, id, depth + 1);
   };
   visit('root', null, 0);
-  return { bandId: '1400-1600', label: '1400–1600', ratings: [1400], rootId: 'root', nodes };
+  return { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes };
 }
 
 const band = buildBand();

@@ -1,18 +1,32 @@
 import type { BandId } from '../openings'
-import { legacyOrNone, unionIndex } from './progress'
 import type { DayTally, GameSummary, Progress } from './progress'
 
 /**
  * Merging two progress records (profiles spec, ticket 01): the browser's and the account's, on sign-in.
  * Per move the later review wins; days are summed per date; indexes and games are unioned; the goal and the
- * accounts come from the account's record; celebration dates take the later; the level you set comes from the
- * record that chose later (the account's on a tie), the Auto cache from the browser's; the entries held at a
- * retired level union like the index (ADR 0007). Pure.
+ * accounts come from the account's record; celebration dates take the later. Pure.
  */
 const laterDate = (a: string | null | undefined, b: string | null | undefined): string | null => {
   if (!a) return b ?? null
   if (!b) return a
   return a > b ? a : b
+}
+
+function unionIndex(
+  local: Record<string, Partial<Record<BandId, string[]>>>,
+  remote: Record<string, Partial<Record<BandId, string[]>>>,
+): Record<string, Partial<Record<BandId, string[]>>> {
+  const out: Record<string, Partial<Record<BandId, string[]>>> = {}
+  for (const id of new Set([...Object.keys(remote), ...Object.keys(local)])) {
+    const levels: Partial<Record<BandId, string[]>> = {}
+    const r = remote[id] ?? {}
+    const l = local[id] ?? {}
+    for (const band of new Set([...Object.keys(r), ...Object.keys(l)]) as Set<BandId>) {
+      levels[band] = [...new Set([...(r[band] ?? []), ...(l[band] ?? [])])]
+    }
+    out[id] = levels
+  }
+  return out
 }
 
 export function mergeProgress(local: Progress, remote: Progress | null): Progress {
@@ -43,18 +57,11 @@ export function mergeProgress(local: Progress, remote: Progress | null): Progres
     mastered[id] = [...new Set([...(mastered[id] ?? []), ...levels])]
   }
   const games: Record<string, GameSummary> = { ...local.games, ...remote.games }
-  const localLevelWins = (local.level.setAt ?? -Infinity) > (remote.level.setAt ?? -Infinity)
-  // The held retired-level entries (auto-level 06) union like the index; a held set level goes with the level that wins.
-  const legacy = legacyOrNone({
-    index: unionIndex(remote.legacy?.index ?? {}, local.legacy?.index ?? {}),
-    punishIndex: unionIndex(remote.legacy?.punishIndex ?? {}, local.legacy?.punishIndex ?? {}),
-    set: (localLevelWins ? local : remote).legacy?.set ?? null,
-  })
   return {
     version: 1,
     moves,
-    index: unionIndex(remote.index, local.index),
-    punishIndex: unionIndex(remote.punishIndex, local.punishIndex),
+    index: unionIndex(local.index, remote.index),
+    punishIndex: unionIndex(local.punishIndex, remote.punishIndex),
     days,
     goal: remote.goal,
     celebrated: {
@@ -65,7 +72,5 @@ export function mergeProgress(local: Progress, remote: Progress | null): Progres
     lichess: remote.lichess ?? local.lichess,
     chesscom: remote.chesscom ?? local.chesscom,
     games,
-    level: { ...(localLevelWins ? local.level : remote.level), auto: local.level.auto },
-    ...(legacy === undefined ? {} : { legacy }),
   }
 }
