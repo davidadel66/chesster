@@ -79,8 +79,8 @@
             {
               "san": "Ne5",
               "uci": "c6e5",
-              "share": 0.027890870141506638,
-              "games": 1534259,
+              "share": 0.02418117073889085,
+              "games": 338590,
               "punish": {
                 "san": "f4",
                 "uci": "f2f4"
@@ -123,8 +123,8 @@
             {
               "san": "Qe7",
               "uci": "d8e7",
-              "share": 0.025128137443392172,
-              "games": 641600,
+              "share": 0.030738062185232642,
+              "games": 267454,
               "punish": {
                 "san": "Nc3",
                 "uci": "b1c3"
@@ -166,8 +166,8 @@
             {
               "san": "Be7",
               "uci": "f8e7",
-              "share": 0.04275250315317207,
-              "games": 192430,
+              "share": 0.05266455651030817,
+              "games": 63459,
               "punish": {
                 "san": "Qxg7",
                 "uci": "d4g7"
@@ -208,13 +208,24 @@
             {
               "san": "g6",
               "uci": "g7g6",
-              "share": 0.038201298950393786,
-              "games": 12946,
+              "share": 0.05960186584324289,
+              "games": 4536,
               "punish": {
                 "san": "Bg5",
                 "uci": "f4g5"
               },
               "gain": 320
+            },
+            {
+              "san": "Qe7",
+              "uci": "d8e7",
+              "share": 0.03800013139741147,
+              "games": 2892,
+              "punish": {
+                "san": "O-O-O",
+                "uci": "e1c1"
+              },
+              "gain": 161
             }
           ]
         },
@@ -241,7 +252,20 @@
             "eco": "C44",
             "name": "Scotch Game: Lolli Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bg4",
+              "uci": "c8g4",
+              "share": 0.03672704559650219,
+              "games": 882,
+              "punish": {
+                "san": "f3",
+                "uci": "f2f3"
+              },
+              "gain": 119
+            }
+          ]
         },
         "c6d4.d1d4.d7d6.b1c3.g8f6.c1f4.c8e6.e1c1": {
           "id": "c6d4.d1d4.d7d6.b1c3.g8f6.c1f4.c8e6.e1c1",
@@ -266,7 +290,31 @@
             "eco": "C44",
             "name": "Scotch Game: Lolli Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "g6",
+              "uci": "g7g6",
+              "share": 0.06500757757039165,
+              "games": 815,
+              "punish": {
+                "san": "e5",
+                "uci": "e4e5"
+              },
+              "gain": 355
+            },
+            {
+              "san": "d5",
+              "uci": "d6d5",
+              "share": 0.03166626784717237,
+              "games": 397,
+              "punish": {
+                "san": "exd5",
+                "uci": "e4d5"
+              },
+              "gain": 490
+            }
+          ]
         },
         "c6d4.d1d4.d7d6.b1c3.g8f6.c1f4.c7c5.d4e3": {
           "id": "c6d4.d1d4.d7d6.b1c3.g8f6.c1f4.c7c5.d4e3",
@@ -341,7 +389,20 @@
             "eco": "C44",
             "name": "Scotch Game: Lolli Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qd7",
+              "uci": "d8d7",
+              "share": 0.04871315071014448,
+              "games": 1588,
+              "punish": {
+                "san": "Bb5",
+                "uci": "f1b5"
+              },
+              "gain": 539
+            }
+          ]
         },
         "c6d4.d1d4.d7d6.b1c3.d8f6.d4a4": {
           "id": "c6d4.d1d4.d7d6.b1c3.d8f6.d4a4",
@@ -421,7 +482,20 @@
             "eco": "C44",
             "name": "Scotch Game: Lolli Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng4",
+              "uci": "f6g4",
+              "share": 0.047415300434040276,
+              "games": 2305,
+              "punish": {
+                "san": "Qxg4",
+                "uci": "d4g4"
+              },
+              "gain": 228
+            }
+          ]
         },
         "c6d4.d1d4.g8f6.e4e5.c7c5.d4e3": {
           "id": "c6d4.d1d4.g8f6.e4e5.c7c5.d4e3",
@@ -446,7 +520,20 @@
             "eco": "C44",
             "name": "Scotch Game: Lolli Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qa5+",
+              "uci": "d8a5",
+              "share": 0.02466399864426223,
+              "games": 1892,
+              "punish": {
+                "san": "Bd2",
+                "uci": "c1d2"
+              },
+              "gain": 444
+            }
+          ]
         },
         "c6d4.d1d4.g8f6.e4e5.f6g8.b1c3": {
           "id": "c6d4.d1d4.g8f6.e4e5.f6g8.b1c3",
@@ -471,7 +558,31 @@
             "eco": "C44",
             "name": "Scotch Game: Lolli Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qe7",
+              "uci": "d8e7",
+              "share": 0.05668149871857361,
+              "games": 3605,
+              "punish": {
+                "san": "Be3",
+                "uci": "c1e3"
+              },
+              "gain": 143
+            },
+            {
+              "san": "Be7",
+              "uci": "f8e7",
+              "share": 0.030015251332526218,
+              "games": 1909,
+              "punish": {
+                "san": "Bf4",
+                "uci": "c1f4"
+              },
+              "gain": 194
+            }
+          ]
         },
         "c6d4.d1d4.g8f6.e4e5.f6h5.g2g4": {
           "id": "c6d4.d1d4.g8f6.e4e5.f6h5.g2g4",
@@ -496,7 +607,31 @@
             "eco": "C44",
             "name": "Scotch Game: Lolli Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nf4",
+              "uci": "h5f4",
+              "share": 0.03988240002462827,
+              "games": 2591,
+              "punish": {
+                "san": "Bxf4",
+                "uci": "c1f4"
+              },
+              "gain": 116
+            },
+            {
+              "san": "Bc5",
+              "uci": "f8c5",
+              "share": 0.023596958409013945,
+              "games": 1533,
+              "punish": {
+                "san": "Qxc5",
+                "uci": "d4c5"
+              },
+              "gain": 206
+            }
+          ]
         },
         "c6d4.d1d4.c7c5.d4e5": {
           "id": "c6d4.d1d4.c7c5.d4e5",
@@ -575,7 +710,20 @@
             "eco": "C44",
             "name": "Scotch Game: Lolli Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nf6",
+              "uci": "g8f6",
+              "share": 0.03722078021711056,
+              "games": 2911,
+              "punish": {
+                "san": "Qxh8+",
+                "uci": "g7h8"
+              },
+              "gain": 751
+            }
+          ]
         },
         "c6d4.d1d4.c7c5.d4e5.g8e7.b1c3": {
           "id": "c6d4.d1d4.c7c5.d4e5.g8e7.b1c3",
@@ -600,7 +748,20 @@
             "eco": "C44",
             "name": "Scotch Game: Lolli Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qa5",
+              "uci": "d8a5",
+              "share": 0.03954992022839869,
+              "games": 471,
+              "punish": {
+                "san": "Bd2",
+                "uci": "c1d2"
+              },
+              "gain": 290
+            }
+          ]
         },
         "c6d4.d1d4.d8f6.e4e5": {
           "id": "c6d4.d1d4.d8f6.e4e5",
@@ -625,7 +786,42 @@
             "eco": "C44",
             "name": "Scotch Game: Lolli Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qf5",
+              "uci": "f6f5",
+              "share": 0.1215933614394238,
+              "games": 18199,
+              "punish": {
+                "san": "Bd3",
+                "uci": "f1d3"
+              },
+              "gain": 177
+            },
+            {
+              "san": "c5",
+              "uci": "c7c5",
+              "share": 0.0340279680098349,
+              "games": 5093,
+              "punish": {
+                "san": "Qe3",
+                "uci": "d4e3"
+              },
+              "gain": 145
+            },
+            {
+              "san": "Qe7",
+              "uci": "f6e7",
+              "share": 0.02543578916423355,
+              "games": 3807,
+              "punish": {
+                "san": "Nc3",
+                "uci": "b1c3"
+              },
+              "gain": 122
+            }
+          ]
         },
         "c6d4.d1d4.b7b6.b1c3": {
           "id": "c6d4.d1d4.b7b6.b1c3",
@@ -650,7 +846,42 @@
             "eco": "C44",
             "name": "Scotch Game: Lolli Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c5",
+              "uci": "c7c5",
+              "share": 0.06684786348310741,
+              "games": 17487,
+              "punish": {
+                "san": "Qd5",
+                "uci": "d4d5"
+              },
+              "gain": 603
+            },
+            {
+              "san": "f6",
+              "uci": "f7f6",
+              "share": 0.03410628684144132,
+              "games": 8922,
+              "punish": {
+                "san": "Bf4",
+                "uci": "c1f4"
+              },
+              "gain": 182
+            },
+            {
+              "san": "Qf6",
+              "uci": "d8f6",
+              "share": 0.024373647713632575,
+              "games": 6376,
+              "punish": {
+                "san": "e5",
+                "uci": "e4e5"
+              },
+              "gain": 123
+            }
+          ]
         },
         "f8c5.d4c6": {
           "id": "f8c5.d4c6",
@@ -679,6 +910,19 @@
             "f8c5.d4c6.b7c6.b1c3",
             "f8c5.d4c6.d8f6.d1f3",
             "f8c5.d4c6.d7c6.d1d8"
+          ],
+          "mistakes": [
+            {
+              "san": "Bxf2+",
+              "uci": "c5f2",
+              "share": 0.024612708037507515,
+              "games": 28860,
+              "punish": {
+                "san": "Kxf2",
+                "uci": "e1f2"
+              },
+              "gain": 602
+            }
           ]
         },
         "f8c5.d4c6.b7c6.b1c3": {
@@ -715,13 +959,24 @@
             {
               "san": "d5",
               "uci": "d7d5",
-              "share": 0.041644977582033116,
-              "games": 43042,
+              "share": 0.07324254265485357,
+              "games": 18931,
               "punish": {
                 "san": "exd5",
                 "uci": "e4d5"
               },
               "gain": 133
+            },
+            {
+              "san": "Bb4",
+              "uci": "c5b4",
+              "share": 0.028084497233721514,
+              "games": 7259,
+              "punish": {
+                "san": "Qd4",
+                "uci": "d1d4"
+              },
+              "gain": 216
             }
           ]
         },
@@ -798,7 +1053,20 @@
             "eco": "C45",
             "name": "Scotch Game: Classical Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d7d5",
+              "share": 0.03276586651470902,
+              "games": 460,
+              "punish": {
+                "san": "exd5+",
+                "uci": "e4d5"
+              },
+              "gain": 232
+            }
+          ]
         },
         "f8c5.d4c6.b7c6.b1c3.g8e7.f1d3": {
           "id": "f8c5.d4c6.b7c6.b1c3.g8e7.f1d3",
@@ -1060,6 +1328,19 @@
             "g8f6.d4c6.b7c6.e4e5.f6d5.c2c4",
             "g8f6.d4c6.b7c6.e4e5.d8e7.d1e2",
             "g8f6.d4c6.b7c6.e4e5.f6e4.d1e2"
+          ],
+          "mistakes": [
+            {
+              "san": "Ng4",
+              "uci": "f6g4",
+              "share": 0.03881804975904448,
+              "games": 10101,
+              "punish": {
+                "san": "Qxg4",
+                "uci": "d1g4"
+              },
+              "gain": 647
+            }
           ]
         },
         "g8f6.d4c6.b7c6.e4e5.f6d5.c2c4": {
@@ -1191,6 +1472,19 @@
           },
           "children": [
             "g8f6.d4c6.b7c6.e4e5.d8e7.d1e2.f6d5.c2c4"
+          ],
+          "mistakes": [
+            {
+              "san": "d6",
+              "uci": "d7d6",
+              "share": 0.06429691583899634,
+              "games": 1476,
+              "punish": {
+                "san": "exf6",
+                "uci": "e5f6"
+              },
+              "gain": 624
+            }
           ]
         },
         "g8f6.d4c6.b7c6.e4e5.d8e7.d1e2.f6d5.c2c4": {
@@ -1216,7 +1510,31 @@
             "eco": "C45",
             "name": "Scotch Game: Mieses Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nf4",
+              "uci": "d5f4",
+              "share": 0.10414108717490791,
+              "games": 933,
+              "punish": {
+                "san": "Bxf4",
+                "uci": "c1f4"
+              },
+              "gain": 660
+            },
+            {
+              "san": "Nb4",
+              "uci": "d5b4",
+              "share": 0.09844848755441456,
+              "games": 882,
+              "punish": {
+                "san": "a3",
+                "uci": "a2a3"
+              },
+              "gain": 116
+            }
+          ]
         },
         "g8f6.d4c6.b7c6.e4e5.f6e4.d1e2": {
           "id": "g8f6.d4c6.b7c6.e4e5.f6e4.d1e2",

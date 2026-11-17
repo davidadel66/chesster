@@ -307,7 +307,20 @@
             "eco": "D51",
             "name": "Queen's Gambit Declined: Modern Variation, Knight Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "b6",
+              "uci": "b7b6",
+              "share": 0.05542686027459179,
+              "games": 981,
+              "punish": {
+                "san": "cxd5",
+                "uci": "c4d5"
+              },
+              "gain": 144
+            }
+          ]
         },
         "e7e6.b1c3.g8f6.c1g5.c7c6.e2e3": {
           "id": "e7e6.b1c3.g8f6.c1g5.c7c6.e2e3",
@@ -357,7 +370,42 @@
             "eco": "D31",
             "name": "Semi-Slav Defense: Accelerated Move Order"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ne7",
+              "uci": "g8e7",
+              "share": 0.05893408629665579,
+              "games": 6679,
+              "punish": {
+                "san": "Nf3",
+                "uci": "g1f3"
+              },
+              "gain": 113
+            },
+            {
+              "san": "f5",
+              "uci": "f7f5",
+              "share": 0.02426541957116386,
+              "games": 2750,
+              "punish": {
+                "san": "e5",
+                "uci": "e4e5"
+              },
+              "gain": 140
+            },
+            {
+              "san": "Bd6",
+              "uci": "f8d6",
+              "share": 0.02165357804641313,
+              "games": 2454,
+              "punish": {
+                "san": "e5",
+                "uci": "e4e5"
+              },
+              "gain": 125
+            }
+          ]
         },
         "e7e6.b1c3.f8b4.g1f3": {
           "id": "e7e6.b1c3.f8b4.g1f3",
@@ -468,8 +516,8 @@
             {
               "san": "Qd5",
               "uci": "d8d5",
-              "share": 0.02001654215911368,
-              "games": 294788,
+              "share": 0.028879062579696635,
+              "games": 144492,
               "punish": {
                 "san": "Nc3",
                 "uci": "b1c3"
@@ -511,8 +559,8 @@
             {
               "san": "Be6",
               "uci": "c8e6",
-              "share": 0.028714825284663147,
-              "games": 108557,
+              "share": 0.05586968301168657,
+              "games": 72279,
               "punish": {
                 "san": "Bxe6",
                 "uci": "c4e6"
@@ -522,8 +570,8 @@
             {
               "san": "Ne4",
               "uci": "f6e4",
-              "share": 0.023540935230884845,
-              "games": 88997,
+              "share": 0.05360564640989034,
+              "games": 69350,
               "punish": {
                 "san": "Nf3",
                 "uci": "g1f3"
@@ -555,7 +603,20 @@
             "eco": "D20",
             "name": "Queen's Gambit Accepted: Old Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ne4",
+              "uci": "f6e4",
+              "share": 0.054072918279595504,
+              "games": 22699,
+              "punish": {
+                "san": "O-O",
+                "uci": "e1g1"
+              },
+              "gain": 123
+            }
+          ]
         },
         "d5c4.e2e3.g8f6.f1c4.b8c6.g1f3": {
           "id": "d5c4.e2e3.g8f6.f1c4.b8c6.g1f3",
@@ -580,7 +641,20 @@
             "eco": "D20",
             "name": "Queen's Gambit Accepted: Old Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be6",
+              "uci": "c8e6",
+              "share": 0.07078179488944594,
+              "games": 42157,
+              "punish": {
+                "san": "Bxe6",
+                "uci": "c4e6"
+              },
+              "gain": 206
+            }
+          ]
         },
         "d5c4.e2e3.g8f6.f1c4.c8f5.b1c3": {
           "id": "d5c4.e2e3.g8f6.f1c4.c8f5.b1c3",
@@ -605,7 +679,31 @@
             "eco": "D20",
             "name": "Queen's Gambit Accepted: Old Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ne4",
+              "uci": "f6e4",
+              "share": 0.0774504452934677,
+              "games": 11636,
+              "punish": {
+                "san": "Qf3",
+                "uci": "d1f3"
+              },
+              "gain": 190
+            },
+            {
+              "san": "c6",
+              "uci": "c7c6",
+              "share": 0.022870378998655468,
+              "games": 3436,
+              "punish": {
+                "san": "Qb3",
+                "uci": "d1b3"
+              },
+              "gain": 140
+            }
+          ]
         },
         "d5c4.e2e3.g8f6.f1c4.c8g4.d1b3": {
           "id": "d5c4.e2e3.g8f6.f1c4.c8g4.d1b3",
@@ -630,7 +728,31 @@
             "eco": "D20",
             "name": "Queen's Gambit Accepted: Old Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nc6",
+              "uci": "b8c6",
+              "share": 0.09411251635412124,
+              "games": 1079,
+              "punish": {
+                "san": "Bxf7+",
+                "uci": "c4f7"
+              },
+              "gain": 628
+            },
+            {
+              "san": "Ne4",
+              "uci": "f6e4",
+              "share": 0.02703881378107283,
+              "games": 310,
+              "punish": {
+                "san": "Bxf7+",
+                "uci": "c4f7"
+              },
+              "gain": 666
+            }
+          ]
         },
         "d5c4.e2e3.b7b5.a2a4": {
           "id": "d5c4.e2e3.b7b5.a2a4",
@@ -786,7 +908,42 @@
             "eco": "D20",
             "name": "Queen's Gambit Accepted: Old Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bd7",
+              "uci": "c8d7",
+              "share": 0.076168937511837,
+              "games": 6837,
+              "punish": {
+                "san": "Bxc4",
+                "uci": "f1c4"
+              },
+              "gain": 361
+            },
+            {
+              "san": "Be6",
+              "uci": "c8e6",
+              "share": 0.053976671382894574,
+              "games": 4845,
+              "punish": {
+                "san": "Nc3",
+                "uci": "b1c3"
+              },
+              "gain": 292
+            },
+            {
+              "san": "Nd7",
+              "uci": "b8d7",
+              "share": 0.023027818317532114,
+              "games": 2067,
+              "punish": {
+                "san": "Qf3",
+                "uci": "d1f3"
+              },
+              "gain": 128
+            }
+          ]
         },
         "d5c4.e2e3.e7e6.f1c4": {
           "id": "d5c4.e2e3.e7e6.f1c4",
@@ -836,7 +993,31 @@
             "eco": "D20",
             "name": "Queen's Gambit Accepted: Old Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e5e4",
+              "share": 0.03869862585493329,
+              "games": 9285,
+              "punish": {
+                "san": "Qb3",
+                "uci": "d1b3"
+              },
+              "gain": 116
+            },
+            {
+              "san": "Be6",
+              "uci": "c8e6",
+              "share": 0.025411472465000355,
+              "games": 6097,
+              "punish": {
+                "san": "Bxe6",
+                "uci": "c4e6"
+              },
+              "gain": 298
+            }
+          ]
         },
         "d5c4.e2e3.b8c6.f1c4": {
           "id": "d5c4.e2e3.b8c6.f1c4",
@@ -861,7 +1042,20 @@
             "eco": "D20",
             "name": "Queen's Gambit Accepted: Old Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Na5",
+              "uci": "c6a5",
+              "share": 0.03839093553316422,
+              "games": 42936,
+              "punish": {
+                "san": "Bxf7+",
+                "uci": "c4f7"
+              },
+              "gain": 145
+            }
+          ]
         },
         "c7c6.b1c3": {
           "id": "c7c6.b1c3",
@@ -1022,7 +1216,20 @@
             "eco": "D15",
             "name": "Slav Defense: Two Knights Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "b5",
+              "uci": "b7b5",
+              "share": 0.05274916221918828,
+              "games": 425,
+              "punish": {
+                "san": "axb5",
+                "uci": "a4b5"
+              },
+              "gain": 118
+            }
+          ]
         },
         "c7c6.b1c3.g8f6.g1f3.g7g6.c1g5": {
           "id": "c7c6.b1c3.g8f6.g1f3.g7g6.c1g5",
@@ -1072,7 +1279,42 @@
             "eco": "D31",
             "name": "Semi-Slav Defense: Accelerated Move Order"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ne7",
+              "uci": "g8e7",
+              "share": 0.05893408629665579,
+              "games": 6679,
+              "punish": {
+                "san": "Nf3",
+                "uci": "g1f3"
+              },
+              "gain": 113
+            },
+            {
+              "san": "f5",
+              "uci": "f7f5",
+              "share": 0.02426541957116386,
+              "games": 2750,
+              "punish": {
+                "san": "e5",
+                "uci": "e4e5"
+              },
+              "gain": 140
+            },
+            {
+              "san": "Bd6",
+              "uci": "f8d6",
+              "share": 0.02165357804641313,
+              "games": 2454,
+              "punish": {
+                "san": "e5",
+                "uci": "e4e5"
+              },
+              "gain": 125
+            }
+          ]
         },
         "c7c6.b1c3.c8f5.d1b3": {
           "id": "c7c6.b1c3.c8f5.d1b3",
@@ -1097,7 +1339,20 @@
             "eco": "D10",
             "name": "Slav Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qd7",
+              "uci": "d8d7",
+              "share": 0.07681674565560821,
+              "games": 1167,
+              "punish": {
+                "san": "cxd5",
+                "uci": "c4d5"
+              },
+              "gain": 202
+            }
+          ]
         },
         "c7c6.b1c3.d5c4.e2e4": {
           "id": "c7c6.b1c3.d5c4.e2e4",
@@ -1122,7 +1377,42 @@
             "eco": "D10",
             "name": "Slav Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be6",
+              "uci": "c8e6",
+              "share": 0.0407672192051048,
+              "games": 15231,
+              "punish": {
+                "san": "d5",
+                "uci": "d4d5"
+              },
+              "gain": 153
+            },
+            {
+              "san": "c5",
+              "uci": "c6c5",
+              "share": 0.036843330861943906,
+              "games": 13765,
+              "punish": {
+                "san": "d5",
+                "uci": "d4d5"
+              },
+              "gain": 152
+            },
+            {
+              "san": "f6",
+              "uci": "f7f6",
+              "share": 0.031883600234469726,
+              "games": 11912,
+              "punish": {
+                "san": "Bxc4",
+                "uci": "f1c4"
+              },
+              "gain": 317
+            }
+          ]
         },
         "g8f6.c4d5": {
           "id": "g8f6.c4d5",
@@ -1206,7 +1496,31 @@
             "eco": "D06",
             "name": "Queen's Gambit Declined: Marshall Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nb4",
+              "uci": "d5b4",
+              "share": 0.08501971090670171,
+              "games": 2588,
+              "punish": {
+                "san": "a3",
+                "uci": "a2a3"
+              },
+              "gain": 117
+            },
+            {
+              "san": "Nf4",
+              "uci": "d5f4",
+              "share": 0.030223390275952694,
+              "games": 920,
+              "punish": {
+                "san": "Bxf4",
+                "uci": "c1f4"
+              },
+              "gain": 684
+            }
+          ]
         },
         "g8f6.c4d5.f6d5.g1f3.b8c6.e2e4": {
           "id": "g8f6.c4d5.f6d5.g1f3.b8c6.e2e4",
@@ -1231,7 +1545,20 @@
             "eco": "D06",
             "name": "Queen's Gambit Declined: Marshall Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nf4",
+              "uci": "d5f4",
+              "share": 0.06265393864315383,
+              "games": 4299,
+              "punish": {
+                "san": "Bxf4",
+                "uci": "c1f4"
+              },
+              "gain": 588
+            }
+          ]
         },
         "g8f6.c4d5.f6d5.g1f3.c8g4.f3e5": {
           "id": "g8f6.c4d5.f6d5.g1f3.c8g4.f3e5",
@@ -1281,7 +1608,20 @@
             "eco": "D06",
             "name": "Queen's Gambit Declined: Marshall Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nb4",
+              "uci": "d5b4",
+              "share": 0.06261740763932373,
+              "games": 500,
+              "punish": {
+                "san": "Qa4+",
+                "uci": "d1a4"
+              },
+              "gain": 511
+            }
+          ]
         },
         "g8f6.c4d5.f6d5.g1f3.c8f5.b1d2": {
           "id": "g8f6.c4d5.f6d5.g1f3.c8f5.b1d2",
@@ -1331,7 +1671,31 @@
             "eco": "D06",
             "name": "Queen's Gambit Declined: Marshall Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qc6",
+              "uci": "d5c6",
+              "share": 0.04780459294255169,
+              "games": 15704,
+              "punish": {
+                "san": "e4",
+                "uci": "e2e4"
+              },
+              "gain": 106
+            },
+            {
+              "san": "Qc4",
+              "uci": "d5c4",
+              "share": 0.03899495896549205,
+              "games": 12810,
+              "punish": {
+                "san": "e4",
+                "uci": "e2e4"
+              },
+              "gain": 202
+            }
+          ]
         }
       }
     }

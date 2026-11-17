@@ -155,6 +155,19 @@
             "d2d4.d7d5.e4e5.c8f5.g1f3.e7e6.b1c3.c6c5",
             "d2d4.d7d5.e4e5.c8f5.g1f3.e7e6.c2c3.c6c5",
             "d2d4.d7d5.e4e5.c8f5.g1f3.e7e6.c2c4.f8b4"
+          ],
+          "mistakes": [
+            {
+              "san": "Nh4",
+              "uci": "f3h4",
+              "share": 0.024347752741419607,
+              "games": 46763,
+              "punish": {
+                "san": "Qxh4",
+                "uci": "d8h4"
+              },
+              "gain": 733
+            }
           ]
         },
         "d2d4.d7d5.e4e5.c8f5.g1f3.e7e6.f1d3.f5d3": {
@@ -255,7 +268,20 @@
             "eco": "B12",
             "name": "Caro-Kann Defense: Advance Variation, Short Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nh4",
+              "uci": "f3h4",
+              "share": 0.02215111986217081,
+              "games": 2790,
+              "punish": {
+                "san": "Qxh4",
+                "uci": "d8h4"
+              },
+              "gain": 695
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c8f5.g1f3.e7e6.c2c4.f8b4": {
           "id": "d2d4.d7d5.e4e5.c8f5.g1f3.e7e6.c2c4.f8b4",
@@ -387,7 +413,20 @@
             "eco": "B12",
             "name": "Caro-Kann Defense: Advance Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f5",
+              "uci": "f4f5",
+              "share": 0.023452880253359582,
+              "games": 548,
+              "punish": {
+                "san": "Qh4+",
+                "uci": "d8h4"
+              },
+              "gain": 100
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c8f5.f1d3.f5d3.d1d3.e7e6.g1e2.c6c5": {
           "id": "d2d4.d7d5.e4e5.c8f5.f1d3.f5d3.d1d3.e7e6.g1e2.c6c5",
@@ -462,7 +501,20 @@
             "eco": "B12",
             "name": "Caro-Kann Defense: Advance Variation, Tal Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f3",
+              "uci": "f2f3",
+              "share": 0.06153501901991497,
+              "games": 1375,
+              "punish": {
+                "san": "e6",
+                "uci": "e7e6"
+              },
+              "gain": 117
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c8f5.b1c3.e7e6": {
           "id": "d2d4.d7d5.e4e5.c8f5.b1c3.e7e6",
@@ -512,7 +564,20 @@
             "eco": "B12",
             "name": "Caro-Kann Defense: Advance Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "g4",
+              "uci": "g2g4",
+              "share": 0.08827602085286233,
+              "games": 26839,
+              "punish": {
+                "san": "Qh4+",
+                "uci": "d8h4"
+              },
+              "gain": 784
+            }
+          ]
         },
         "d2d4.d7d5.e4d5.c6d5": {
           "id": "d2d4.d7d5.e4d5.c6d5",
@@ -1141,7 +1206,31 @@
             "eco": "B13",
             "name": "Caro-Kann Defense: Exchange Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bg5",
+              "uci": "c1g5",
+              "share": 0.03662039253231211,
+              "games": 612,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "c6d4"
+              },
+              "gain": 103
+            },
+            {
+              "san": "Bf4",
+              "uci": "c1f4",
+              "share": 0.030397319291527048,
+              "games": 508,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "c6d4"
+              },
+              "gain": 116
+            }
+          ]
         },
         "d2d4.d7d5.b1c3.d5e4": {
           "id": "d2d4.d7d5.b1c3.d5e4",
@@ -1225,6 +1314,19 @@
           "children": [
             "d2d4.d7d5.b1c3.d5e4.c3e4.c8f5.e4g3.f5g6.g1f3.b8d7",
             "d2d4.d7d5.b1c3.d5e4.c3e4.c8f5.e4g3.f5g6.h2h4.h7h6"
+          ],
+          "mistakes": [
+            {
+              "san": "Bd3",
+              "uci": "f1d3",
+              "share": 0.061910069405183045,
+              "games": 11498,
+              "punish": {
+                "san": "Qxd4",
+                "uci": "d8d4"
+              },
+              "gain": 131
+            }
           ]
         },
         "d2d4.d7d5.b1c3.d5e4.c3e4.c8f5.e4g3.f5g6.g1f3.b8d7": {
@@ -1405,7 +1507,20 @@
             "eco": "B18",
             "name": "Caro-Kann Defense: Classical Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng3",
+              "uci": "e4g3",
+              "share": 0.05454688051448963,
+              "games": 4173,
+              "punish": {
+                "san": "Bxd3",
+                "uci": "f5d3"
+              },
+              "gain": 156
+            }
+          ]
         },
         "d2d4.d7d5.b1c3.d5e4.f2f3.e4f3": {
           "id": "d2d4.d7d5.b1c3.d5e4.f2f3.e4f3",
@@ -1575,7 +1690,20 @@
             "eco": "B13",
             "name": "Caro-Kann Defense: Exchange Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bg5",
+              "uci": "c1g5",
+              "share": 0.04084232961126813,
+              "games": 1763,
+              "punish": {
+                "san": "Bxf3",
+                "uci": "g4f3"
+              },
+              "gain": 606
+            }
+          ]
         },
         "g1f3.d7d5.e4d5.c6d5.d2d4.b8c6.f1b5.c8g4.h2h3.g4f3": {
           "id": "g1f3.d7d5.e4d5.c6d5.d2d4.b8c6.f1b5.c8g4.h2h3.g4f3",
@@ -1600,7 +1728,20 @@
             "eco": "B13",
             "name": "Caro-Kann Defense: Exchange Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "gxf3",
+              "uci": "g2f3",
+              "share": 0.024589822603481304,
+              "games": 1181,
+              "punish": {
+                "san": "Qa5+",
+                "uci": "d8a5"
+              },
+              "gain": 111
+            }
+          ]
         },
         "g1f3.d7d5.e4d5.c6d5.d2d4.b8c6.f1b5.c8g4.b5c6.b7c6": {
           "id": "g1f3.d7d5.e4d5.c6d5.d2d4.b8c6.f1b5.c8g4.b5c6.b7c6",
@@ -1675,7 +1816,20 @@
             "eco": "B13",
             "name": "Caro-Kann Defense: Exchange Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bg5",
+              "uci": "c1g5",
+              "share": 0.04141200321993978,
+              "games": 4167,
+              "punish": {
+                "san": "Bxf3",
+                "uci": "g4f3"
+              },
+              "gain": 676
+            }
+          ]
         },
         "g1f3.d7d5.e4d5.c6d5.d2d4.b8c6.b1c3.c8g4": {
           "id": "g1f3.d7d5.e4d5.c6d5.d2d4.b8c6.b1c3.c8g4",
@@ -1756,7 +1910,20 @@
             "eco": "B13",
             "name": "Caro-Kann Defense: Exchange Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bg5",
+              "uci": "c1g5",
+              "share": 0.04141200321993978,
+              "games": 4167,
+              "punish": {
+                "san": "Bxf3",
+                "uci": "g4f3"
+              },
+              "gain": 676
+            }
+          ]
         },
         "g1f3.d7d5.e4d5.c6d5.d2d4.b8c6.b1c3.c8g4.c1e3.e7e6": {
           "id": "g1f3.d7d5.e4d5.c6d5.d2d4.b8c6.b1c3.c8g4.c1e3.e7e6",
@@ -2015,6 +2182,19 @@
             "g1f3.d7d5.e4e5.c8g4.d2d4.e7e6.h2h3.g4f3",
             "g1f3.d7d5.e4e5.c8g4.d2d4.e7e6.c2c3.c6c5",
             "g1f3.d7d5.e4e5.c8g4.d2d4.e7e6.b1c3.c6c5"
+          ],
+          "mistakes": [
+            {
+              "san": "Bg5",
+              "uci": "c1g5",
+              "share": 0.0292987387574105,
+              "games": 13571,
+              "punish": {
+                "san": "Bxf3",
+                "uci": "g4f3"
+              },
+              "gain": 609
+            }
           ]
         },
         "g1f3.d7d5.e4e5.c8g4.d2d4.e7e6.f1e2.c6c5": {
@@ -2040,7 +2220,20 @@
             "eco": "B10",
             "name": "Caro-Kann Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nc3",
+              "uci": "b1c3",
+              "share": 0.04954816112084063,
+              "games": 7073,
+              "punish": {
+                "san": "Nc6",
+                "uci": "b8c6"
+              },
+              "gain": 155
+            }
+          ]
         },
         "g1f3.d7d5.e4e5.c8g4.d2d4.e7e6.h2h3.g4f3": {
           "id": "g1f3.d7d5.e4e5.c8g4.d2d4.e7e6.h2h3.g4f3",
@@ -2115,7 +2308,20 @@
             "eco": "B10",
             "name": "Caro-Kann Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bg5",
+              "uci": "c1g5",
+              "share": 0.052806765023389705,
+              "games": 1761,
+              "punish": {
+                "san": "Bxf3",
+                "uci": "g4f3"
+              },
+              "gain": 377
+            }
+          ]
         },
         "g1f3.d7d5.e4e5.c8g4.f1e2.e7e6": {
           "id": "g1f3.d7d5.e4e5.c8g4.f1e2.e7e6",
@@ -2226,13 +2432,24 @@
             {
               "san": "Neg5",
               "uci": "e4g5",
-              "share": 0.047752688217046535,
-              "games": 125505,
+              "share": 0.0335209190094835,
+              "games": 8363,
               "punish": {
                 "san": "h6",
                 "uci": "h7h6"
               },
               "gain": 108
+            },
+            {
+              "san": "Bc4",
+              "uci": "f1c4",
+              "share": 0.0299856504974227,
+              "games": 7481,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "f6e4"
+              },
+              "gain": 629
             }
           ]
         },
@@ -2420,7 +2637,20 @@
             "eco": "B10",
             "name": "Caro-Kann Defense: Hillbilly Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c4",
+              "uci": "c2c4",
+              "share": 0.021666044079193127,
+              "games": 2146,
+              "punish": {
+                "san": "dxc4",
+                "uci": "d5c4"
+              },
+              "gain": 138
+            }
+          ]
         },
         "f1c4.d7d5.e4d5.c6d5.c4b3.g8f6.g1f3.b8c6": {
           "id": "f1c4.d7d5.e4d5.c6d5.c4b3.g8f6.g1f3.b8c6",
@@ -2445,7 +2675,20 @@
             "eco": "B10",
             "name": "Caro-Kann Defense: Hillbilly Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng5",
+              "uci": "f3g5",
+              "share": 0.0399777068015691,
+              "games": 3730,
+              "punish": {
+                "san": "e5",
+                "uci": "e7e5"
+              },
+              "gain": 117
+            }
+          ]
         },
         "f1c4.d7d5.e4d5.c6d5.c4b3.g8f6.d2d3.b8c6": {
           "id": "f1c4.d7d5.e4d5.c6d5.c4b3.g8f6.d2d3.b8c6",
@@ -2495,7 +2738,42 @@
             "eco": "B10",
             "name": "Caro-Kann Defense: Hillbilly Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c4",
+              "uci": "c2c4",
+              "share": 0.08165157395429064,
+              "games": 7574,
+              "punish": {
+                "san": "dxc4",
+                "uci": "d5c4"
+              },
+              "gain": 254
+            },
+            {
+              "san": "Nh3",
+              "uci": "g1h3",
+              "share": 0.06996550237171194,
+              "games": 6490,
+              "punish": {
+                "san": "e5",
+                "uci": "e7e5"
+              },
+              "gain": 201
+            },
+            {
+              "san": "d4",
+              "uci": "d2d4",
+              "share": 0.04582794307891332,
+              "games": 4251,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "c6d4"
+              },
+              "gain": 170
+            }
+          ]
         },
         "f1c4.d7d5.e4d5.c6d5.c4b3.g8f6.b1c3.b8c6": {
           "id": "f1c4.d7d5.e4d5.c6d5.c4b3.g8f6.b1c3.b8c6",
@@ -2556,8 +2834,8 @@
             {
               "san": "d3",
               "uci": "d2d3",
-              "share": 0.02691523780035906,
-              "games": 62502,
+              "share": 0.02763365182718868,
+              "games": 23189,
               "punish": {
                 "san": "Qa5+",
                 "uci": "d8a5"
@@ -2614,7 +2892,20 @@
             "eco": "B10",
             "name": "Caro-Kann Defense: Hillbilly Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d3",
+              "uci": "d2d3",
+              "share": 0.042286833383549265,
+              "games": 2807,
+              "punish": {
+                "san": "Qa5+",
+                "uci": "d8a5"
+              },
+              "gain": 490
+            }
+          ]
         },
         "f1c4.d7d5.e4d5.c6d5.c4b5.b8c6.d2d4.a7a6": {
           "id": "f1c4.d7d5.e4d5.c6d5.c4b5.b8c6.d2d4.a7a6",
@@ -2639,7 +2930,20 @@
             "eco": "B10",
             "name": "Caro-Kann Defense: Hillbilly Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bd3",
+              "uci": "b5d3",
+              "share": 0.05699988818069999,
+              "games": 2039,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "c6d4"
+              },
+              "gain": 170
+            }
+          ]
         },
         "f1c4.d7d5.e4d5.c6d5.c4b5.b8c6.b1c3.g8f6": {
           "id": "f1c4.d7d5.e4d5.c6d5.c4b5.b8c6.b1c3.g8f6",
@@ -2689,7 +2993,20 @@
             "eco": "B10",
             "name": "Caro-Kann Defense: Hillbilly Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nh3",
+              "uci": "g1h3",
+              "share": 0.07956337386550794,
+              "games": 4541,
+              "punish": {
+                "san": "e5",
+                "uci": "e7e5"
+              },
+              "gain": 194
+            }
+          ]
         },
         "b1c3.d7d5": {
           "id": "b1c3.d7d5",
@@ -2823,7 +3140,20 @@
             "eco": "B10",
             "name": "Caro-Kann Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxd5",
+              "uci": "c3d5",
+              "share": 0.02231398744250749,
+              "games": 3561,
+              "punish": {
+                "san": "Qxd5",
+                "uci": "d8d5"
+              },
+              "gain": 660
+            }
+          ]
         },
         "b1c3.d7d5.g1f3.d5e4": {
           "id": "b1c3.d7d5.g1f3.d5e4",

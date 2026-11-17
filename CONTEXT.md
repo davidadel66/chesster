@@ -35,7 +35,7 @@ The moves from the start position to the end of one path through the tree.
 _Avoid_: variation, game
 
 **Mistake**:
-An opponent move the tree keeps because the engine punishes it: common in players' games, not a reply, and at least a pawn worse for the opponent after your best answer.
+An opponent move the tree keeps because the engine punishes it: common in the games of players under 1400, not a reply, and at least a pawn worse for the opponent after your best answer.
 _Avoid_: blunder, error (those are grades of moves in your own games)
 
 **Punish**:

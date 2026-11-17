@@ -161,6 +161,8 @@ export const AVAILABLE: OpeningId[] = [
 export const SPEEDS = ['blitz', 'rapid', 'classical']
 /** Every Lichess explorer rating group: each opening's one tree pools them all (ADR 0008). */
 export const TREE_RATINGS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500]
+/** The groups under 1400: the opponent's mistakes come from their games alone (ADR 0008 addendum). */
+export const MISTAKE_RATINGS = [0, 1000, 1200]
 
 export interface TreeParams {
   minShare: number

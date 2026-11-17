@@ -159,8 +159,8 @@
             {
               "san": "e4",
               "uci": "e2e4",
-              "share": 0.031667782137261805,
-              "games": 20961,
+              "share": 0.03497501784439686,
+              "games": 931,
               "punish": {
                 "san": "Nxe4",
                 "uci": "f6e4"
@@ -273,6 +273,19 @@
           "children": [
             "c2c4.g8f6.b1c3.e7e6.c1g5.f8e7.g1f3.e8g8.e2e3.b7b6",
             "c2c4.g8f6.b1c3.e7e6.c1g5.f8e7.g1f3.e8g8.g5f6.e7f6"
+          ],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e2e4",
+              "share": 0.04385042799219102,
+              "games": 584,
+              "punish": {
+                "san": "fxe4",
+                "uci": "f5e4"
+              },
+              "gain": 144
+            }
           ]
         },
         "c2c4.g8f6.b1c3.e7e6.c1g5.f8e7.g1f3.e8g8.e2e3.b7b6": {
@@ -2549,7 +2562,20 @@
             "eco": "A80",
             "name": "Dutch Defense: Raphael Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qd2",
+              "uci": "d1d2",
+              "share": 0.13176231112502937,
+              "games": 1683,
+              "punish": {
+                "san": "Ne4",
+                "uci": "f6e4"
+              },
+              "gain": 147
+            }
+          ]
         },
         "b1c3.g8f6.c1f4.e7e6.c3b5.d7d6": {
           "id": "b1c3.g8f6.c1f4.e7e6.c3b5.d7d6",
@@ -2574,7 +2600,20 @@
             "eco": "A80",
             "name": "Dutch Defense: Raphael Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d4d5",
+              "share": 0.02462763604188173,
+              "games": 334,
+              "punish": {
+                "san": "Nxd5",
+                "uci": "f6d5"
+              },
+              "gain": 276
+            }
+          ]
         },
         "b1c3.g8f6.c1f4.e7e6.g1f3.f8b4": {
           "id": "b1c3.g8f6.c1f4.e7e6.g1f3.f8b4",
@@ -2649,7 +2688,20 @@
             "eco": "A80",
             "name": "Dutch Defense: Raphael Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e2e4",
+              "share": 0.05994241340197191,
+              "games": 4122,
+              "punish": {
+                "san": "fxe4",
+                "uci": "f5e4"
+              },
+              "gain": 114
+            }
+          ]
         },
         "b1c3.g8f6.e2e4.f5e4": {
           "id": "b1c3.g8f6.e2e4.f5e4",
@@ -2674,7 +2726,31 @@
             "eco": "A80",
             "name": "Dutch Defense: Raphael Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bc4",
+              "uci": "f1c4",
+              "share": 0.07851084846214108,
+              "games": 2305,
+              "punish": {
+                "san": "e6",
+                "uci": "e7e6"
+              },
+              "gain": 118
+            },
+            {
+              "san": "Nxe4",
+              "uci": "c3e4",
+              "share": 0.0442794373105351,
+              "games": 1300,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "f6e4"
+              },
+              "gain": 508
+            }
+          ]
         },
         "b1c3.g8f6.f2f3.e7e6": {
           "id": "b1c3.g8f6.f2f3.e7e6",
@@ -3066,7 +3142,20 @@
             "eco": "A80",
             "name": "Dutch Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "h3",
+              "uci": "h2h3",
+              "share": 0.05675709992804842,
+              "games": 1341,
+              "punish": {
+                "san": "Ne4",
+                "uci": "f6e4"
+              },
+              "gain": 104
+            }
+          ]
         },
         "e2e3.g8f6.b1c3.e7e6": {
           "id": "e2e3.g8f6.b1c3.e7e6",

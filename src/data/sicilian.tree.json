@@ -367,7 +367,20 @@
             "eco": "B32",
             "name": "Sicilian Defense: Löwenthal Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f4",
+              "uci": "f2f4",
+              "share": 0.023370605419562807,
+              "games": 928,
+              "punish": {
+                "san": "h6",
+                "uci": "h7h6"
+              },
+              "gain": 174
+            }
+          ]
         },
         "g1f3.b8c6.d2d4.c5d4.f3d4.e7e5.d4c6.b7c6.b1c3.g8f6.f1d3.f8b4": {
           "id": "g1f3.b8c6.d2d4.c5d4.f3d4.e7e5.d4c6.b7c6.b1c3.g8f6.f1d3.f8b4",
@@ -427,8 +440,8 @@
             {
               "san": "f3",
               "uci": "f2f3",
-              "share": 0.030277856446080744,
-              "games": 28866,
+              "share": 0.0328192961644919,
+              "games": 3071,
               "punish": {
                 "san": "d5",
                 "uci": "d7d5"
@@ -724,8 +737,8 @@
             {
               "san": "Bb5",
               "uci": "f1b5",
-              "share": 0.03951650557763838,
-              "games": 45194,
+              "share": 0.06252868538957491,
+              "games": 11444,
               "punish": {
                 "san": "Qa5+",
                 "uci": "d8a5"
@@ -757,7 +770,20 @@
             "eco": "B33",
             "name": "Sicilian Defense: Lasker-Pelikan Variation, Retreat Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "a3",
+              "uci": "a2a3",
+              "share": 0.07991927204196729,
+              "games": 11365,
+              "punish": {
+                "san": "Bxc3+",
+                "uci": "b4c3"
+              },
+              "gain": 163
+            }
+          ]
         },
         "g1f3.b8c6.d2d4.c5d4.f3d4.e7e5.d4f3.g8f6.f1d3.f8c5": {
           "id": "g1f3.b8c6.d2d4.c5d4.f3d4.e7e5.d4f3.g8f6.f1d3.f8c5",
@@ -832,7 +858,31 @@
             "eco": "B32",
             "name": "Sicilian Defense: Löwenthal Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng5",
+              "uci": "f3g5",
+              "share": 0.11290072789221,
+              "games": 729,
+              "punish": {
+                "san": "Nxg5",
+                "uci": "e4g5"
+              },
+              "gain": 668
+            },
+            {
+              "san": "Nc3",
+              "uci": "b1c3",
+              "share": 0.08285581539414588,
+              "games": 535,
+              "punish": {
+                "san": "Nxc3",
+                "uci": "e4c3"
+              },
+              "gain": 103
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.e7e6": {
           "id": "g1f3.b8c6.f1c4.e7e6",
@@ -890,6 +940,19 @@
           },
           "children": [
             "g1f3.b8c6.f1c4.e7e6.e1g1.d7d5.e4d5.e6d5"
+          ],
+          "mistakes": [
+            {
+              "san": "Bb3",
+              "uci": "c4b3",
+              "share": 0.02098643836654292,
+              "games": 4986,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 198
+            }
           ]
         },
         "g1f3.b8c6.f1c4.e7e6.e1g1.d7d5.e4d5.e6d5": {
@@ -970,7 +1033,20 @@
             "eco": "B30",
             "name": "Sicilian Defense: Old Sicilian"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bxd5",
+              "uci": "c4d5",
+              "share": 0.026455026455026454,
+              "games": 935,
+              "punish": {
+                "san": "Qxd5",
+                "uci": "d8d5"
+              },
+              "gain": 609
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.e7e6.e1g1.d7d5.e4d5.e6d5.c4e2.g8f6": {
           "id": "g1f3.b8c6.f1c4.e7e6.e1g1.d7d5.e4d5.e6d5.c4e2.g8f6",
@@ -995,7 +1071,20 @@
             "eco": "B30",
             "name": "Sicilian Defense: Old Sicilian"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c4",
+              "uci": "c2c4",
+              "share": 0.036393713813068655,
+              "games": 572,
+              "punish": {
+                "san": "d4",
+                "uci": "d5d4"
+              },
+              "gain": 102
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.e7e6.e1g1.d7d5.e4d5.e6d5.c4b3.g8f6": {
           "id": "g1f3.b8c6.f1c4.e7e6.e1g1.d7d5.e4d5.e6d5.c4b3.g8f6",
@@ -1045,7 +1134,20 @@
             "eco": "B30",
             "name": "Sicilian Defense: Old Sicilian"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng5",
+              "uci": "f3g5",
+              "share": 0.03323417530240702,
+              "games": 13306,
+              "punish": {
+                "san": "Be7",
+                "uci": "f8e7"
+              },
+              "gain": 195
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.e7e6.b1c3.g8f6": {
           "id": "g1f3.b8c6.f1c4.e7e6.b1c3.g8f6",
@@ -1070,7 +1172,20 @@
             "eco": "B30",
             "name": "Sicilian Defense: Old Sicilian"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng5",
+              "uci": "f3g5",
+              "share": 0.023335112861228052,
+              "games": 15692,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 117
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.e7e6.c2c3.d7d5": {
           "id": "g1f3.b8c6.f1c4.e7e6.c2c3.d7d5",
@@ -1095,7 +1210,42 @@
             "eco": "B30",
             "name": "Sicilian Defense: Old Sicilian"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bb3",
+              "uci": "c4b3",
+              "share": 0.060305175915253306,
+              "games": 10987,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 473
+            },
+            {
+              "san": "Bb5",
+              "uci": "c4b5",
+              "share": 0.05886711674625391,
+              "games": 10725,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 125
+            },
+            {
+              "san": "d4",
+              "uci": "d2d4",
+              "share": 0.032295954772490254,
+              "games": 5884,
+              "punish": {
+                "san": "dxc4",
+                "uci": "d5c4"
+              },
+              "gain": 623
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.e7e6.d2d3.d7d5": {
           "id": "g1f3.b8c6.f1c4.e7e6.d2d3.d7d5",
@@ -1120,7 +1270,20 @@
             "eco": "B30",
             "name": "Sicilian Defense: Old Sicilian"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bb5",
+              "uci": "c4b5",
+              "share": 0.05594326079849908,
+              "games": 15744,
+              "punish": {
+                "san": "Qa5+",
+                "uci": "d8a5"
+              },
+              "gain": 222
+            }
+          ]
         },
         "g1f3.b8c6.f1b5.g7g6": {
           "id": "g1f3.b8c6.f1b5.g7g6",
@@ -1255,7 +1418,42 @@
             "eco": "B31",
             "name": "Sicilian Defense: Nyezhmetdinov-Rossolimo Attack, Fianchetto Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be3",
+              "uci": "c1e3",
+              "share": 0.08500286204922725,
+              "games": 891,
+              "punish": {
+                "san": "Bxb2",
+                "uci": "g7b2"
+              },
+              "gain": 137
+            },
+            {
+              "san": "Bg5",
+              "uci": "c1g5",
+              "share": 0.04283533676779241,
+              "games": 449,
+              "punish": {
+                "san": "Bxb2",
+                "uci": "g7b2"
+              },
+              "gain": 283
+            },
+            {
+              "san": "Bd2",
+              "uci": "c1d2",
+              "share": 0.02928830375882465,
+              "games": 307,
+              "punish": {
+                "san": "Bxb2",
+                "uci": "g7b2"
+              },
+              "gain": 256
+            }
+          ]
         },
         "g1f3.b8c6.f1b5.g7g6.b5c6.b7c6.b1c3.f8g7": {
           "id": "g1f3.b8c6.f1b5.g7g6.b5c6.b7c6.b1c3.f8g7",
@@ -1750,7 +1948,31 @@
             "eco": "B30",
             "name": "Sicilian Defense: Old Sicilian"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e5",
+              "uci": "e4e5",
+              "share": 0.0417785735601313,
+              "games": 420,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 195
+            },
+            {
+              "san": "Bb5",
+              "uci": "f1b5",
+              "share": 0.03053814781657217,
+              "games": 307,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "f6e4"
+              },
+              "gain": 116
+            }
+          ]
         },
         "g1f3.b8c6.c2c3.e7e6.f1b5.a7a6": {
           "id": "g1f3.b8c6.c2c3.e7e6.f1b5.a7a6",
@@ -1880,7 +2102,20 @@
             "eco": "B30",
             "name": "Sicilian Defense: Old Sicilian"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d4",
+              "uci": "d2d4",
+              "share": 0.0451630288331986,
+              "games": 5866,
+              "punish": {
+                "san": "cxd4",
+                "uci": "c5d4"
+              },
+              "gain": 191
+            }
+          ]
         },
         "g1f3.b8c6.b1c3.g7g6.d2d3.f8g7": {
           "id": "g1f3.b8c6.b1c3.g7g6.d2d3.f8g7",
@@ -1905,7 +2140,20 @@
             "eco": "B30",
             "name": "Sicilian Defense: Old Sicilian"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d4",
+              "uci": "d3d4",
+              "share": 0.029333493406967205,
+              "games": 4398,
+              "punish": {
+                "san": "cxd4",
+                "uci": "c5d4"
+              },
+              "gain": 190
+            }
+          ]
         },
         "f1c4.e7e6": {
           "id": "f1c4.e7e6",
@@ -1936,6 +2184,19 @@
             "f1c4.e7e6.d2d3.d7d5",
             "f1c4.e7e6.d2d4.c5d4",
             "f1c4.e7e6.c2c3.d7d5"
+          ],
+          "mistakes": [
+            {
+              "san": "Qh5",
+              "uci": "d1h5",
+              "share": 0.029828668865508,
+              "games": 141381,
+              "punish": {
+                "san": "Nc6",
+                "uci": "b8c6"
+              },
+              "gain": 131
+            }
           ]
         },
         "f1c4.e7e6.g1f3.a7a6": {
@@ -1967,6 +2228,19 @@
             "f1c4.e7e6.g1f3.a7a6.e1g1.b7b5",
             "f1c4.e7e6.g1f3.a7a6.a2a3.b8c6",
             "f1c4.e7e6.g1f3.a7a6.c2c3.b7b5"
+          ],
+          "mistakes": [
+            {
+              "san": "Ne5",
+              "uci": "f3e5",
+              "share": 0.03553318145072389,
+              "games": 32878,
+              "punish": {
+                "san": "Nf6",
+                "uci": "g8f6"
+              },
+              "gain": 134
+            }
           ]
         },
         "f1c4.e7e6.g1f3.a7a6.a2a4.b8c6": {
@@ -2197,7 +2471,31 @@
             "eco": "B20",
             "name": "Sicilian Defense: Bowdler Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxb5",
+              "uci": "c3b5",
+              "share": 0.05818076751333036,
+              "games": 2215,
+              "punish": {
+                "san": "axb5",
+                "uci": "a6b5"
+              },
+              "gain": 614
+            },
+            {
+              "san": "Bxb5",
+              "uci": "c4b5",
+              "share": 0.03989913582516876,
+              "games": 1519,
+              "punish": {
+                "san": "axb5",
+                "uci": "a6b5"
+              },
+              "gain": 562
+            }
+          ]
         },
         "f1c4.e7e6.b1c3.a7a6.g1f3.b7b5": {
           "id": "f1c4.e7e6.b1c3.a7a6.g1f3.b7b5",
@@ -2222,7 +2520,20 @@
             "eco": "B20",
             "name": "Sicilian Defense: Bowdler Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxb5",
+              "uci": "c3b5",
+              "share": 0.022990576496674058,
+              "games": 4977,
+              "punish": {
+                "san": "axb5",
+                "uci": "a6b5"
+              },
+              "gain": 434
+            }
+          ]
         },
         "f1c4.e7e6.d2d3.d7d5": {
           "id": "f1c4.e7e6.d2d3.d7d5",
@@ -2297,7 +2608,20 @@
             "eco": "B20",
             "name": "Sicilian Defense: Bowdler Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bb3",
+              "uci": "c4b3",
+              "share": 0.04351053738606838,
+              "games": 2110,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 123
+            }
+          ]
         },
         "b1c3.b8c6": {
           "id": "b1c3.b8c6",
@@ -2433,7 +2757,20 @@
             "eco": "B23",
             "name": "Sicilian Defense: Closed, Traditional"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d4",
+              "uci": "d2d4",
+              "share": 0.0451630288331986,
+              "games": 5866,
+              "punish": {
+                "san": "cxd4",
+                "uci": "c5d4"
+              },
+              "gain": 191
+            }
+          ]
         },
         "b1c3.b8c6.g1f3.g7g6.d2d3.f8g7": {
           "id": "b1c3.b8c6.g1f3.g7g6.d2d3.f8g7",
@@ -2458,7 +2795,20 @@
             "eco": "B23",
             "name": "Sicilian Defense: Closed, Traditional"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d4",
+              "uci": "d3d4",
+              "share": 0.029333493406967205,
+              "games": 4398,
+              "punish": {
+                "san": "cxd4",
+                "uci": "c5d4"
+              },
+              "gain": 190
+            }
+          ]
         },
         "b1c3.b8c6.f2f4.e7e6": {
           "id": "b1c3.b8c6.f2f4.e7e6",
@@ -2695,7 +3045,20 @@
             "eco": "B21",
             "name": "Sicilian Defense: Smith-Morra Gambit Accepted"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng5",
+              "uci": "f3g5",
+              "share": 0.020246478873239437,
+              "games": 483,
+              "punish": {
+                "san": "b5",
+                "uci": "b7b5"
+              },
+              "gain": 102
+            }
+          ]
         },
         "d2d4.c5d4.c2c3.d4c3.b1c3.b8c6.f1c4.e7e6": {
           "id": "d2d4.c5d4.c2c3.d4c3.b1c3.b8c6.f1c4.e7e6",
@@ -2800,7 +3163,31 @@
             "eco": "B21",
             "name": "Sicilian Defense: Smith-Morra Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bb5",
+              "uci": "f1b5",
+              "share": 0.03424628893999582,
+              "games": 15561,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "f6e4"
+              },
+              "gain": 237
+            },
+            {
+              "san": "Nf3",
+              "uci": "g1f3",
+              "share": 0.026475345797066365,
+              "games": 12030,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "f6e4"
+              },
+              "gain": 133
+            }
+          ]
         },
         "d2d4.c5d4.d1d4.b8c6.d4e3.d7d6": {
           "id": "d2d4.c5d4.d1d4.b8c6.d4e3.d7d6",
@@ -2850,7 +3237,20 @@
             "eco": "B21",
             "name": "Sicilian Defense: Smith-Morra Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f3",
+              "uci": "f2f3",
+              "share": 0.06002645747845064,
+              "games": 7124,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 106
+            }
+          ]
         },
         "d2d4.c5d4.d1d4.b8c6.d4d3.g8f6": {
           "id": "d2d4.c5d4.d1d4.b8c6.d4d3.g8f6",
@@ -2875,7 +3275,31 @@
             "eco": "B21",
             "name": "Sicilian Defense: Smith-Morra Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f3",
+              "uci": "f2f3",
+              "share": 0.07867115343309229,
+              "games": 5494,
+              "punish": {
+                "san": "e6",
+                "uci": "e7e6"
+              },
+              "gain": 111
+            },
+            {
+              "san": "Bf4",
+              "uci": "c1f4",
+              "share": 0.02868189303357915,
+              "games": 2003,
+              "punish": {
+                "san": "e5",
+                "uci": "e7e5"
+              },
+              "gain": 102
+            }
+          ]
         },
         "d2d4.c5d4.g1f3.d7d6": {
           "id": "d2d4.c5d4.g1f3.d7d6",
@@ -2961,8 +3385,8 @@
             {
               "san": "Bc4",
               "uci": "f1c4",
-              "share": 0.02135153729831746,
-              "games": 162277,
+              "share": 0.03267752333039321,
+              "games": 24007,
               "punish": {
                 "san": "Nf6",
                 "uci": "g8f6"
@@ -3054,7 +3478,20 @@
             "eco": "B22",
             "name": "Sicilian Defense: Alapin Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bg5",
+              "uci": "c1g5",
+              "share": 0.027466842253786098,
+              "games": 584,
+              "punish": {
+                "san": "Qb6",
+                "uci": "d8b6"
+              },
+              "gain": 162
+            }
+          ]
         },
         "c2c3.b8c6.d2d4.c5d4.c3d4.d7d5.e4e5.c8f5.b1c3.e7e6": {
           "id": "c2c3.b8c6.d2d4.c5d4.c3d4.d7d5.e4e5.c8f5.b1c3.e7e6",
@@ -3229,7 +3666,20 @@
             "eco": "B22",
             "name": "Sicilian Defense: Alapin Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "bxc3",
+              "uci": "b2c3",
+              "share": 0.034521204112813314,
+              "games": 3344,
+              "punish": {
+                "san": "Nf6",
+                "uci": "g8f6"
+              },
+              "gain": 139
+            }
+          ]
         },
         "c2c3.b8c6.g1f3.e7e6": {
           "id": "c2c3.b8c6.g1f3.e7e6",

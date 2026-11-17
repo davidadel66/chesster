@@ -126,8 +126,8 @@
             {
               "san": "Be3",
               "uci": "c1e3",
-              "share": 0.027074858817349983,
-              "games": 1023146,
+              "share": 0.048293206662855956,
+              "games": 277032,
               "punish": {
                 "san": "cxd4",
                 "uci": "c5d4"
@@ -164,6 +164,19 @@
             "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.f1b5.c8d7",
             "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.c1e3.d8b6",
             "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.f2f4.d8b6"
+          ],
+          "mistakes": [
+            {
+              "san": "dxc5",
+              "uci": "d4c5",
+              "share": 0.024834658056674872,
+              "games": 34982,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 117
+            }
           ]
         },
         "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.g1f3.d8b6": {
@@ -228,8 +241,8 @@
             {
               "san": "Nxd4",
               "uci": "f3d4",
-              "share": 0.025616818847694706,
-              "games": 24394,
+              "share": 0.10067519903255064,
+              "games": 4995,
               "punish": {
                 "san": "Nxe5",
                 "uci": "c6e5"
@@ -261,7 +274,42 @@
             "eco": "C02",
             "name": "French Defense: Advance Variation, Milner-Barry Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be3",
+              "uci": "c1e3",
+              "share": 0.174975720297831,
+              "games": 3243,
+              "punish": {
+                "san": "Qxb2",
+                "uci": "b6b2"
+              },
+              "gain": 334
+            },
+            {
+              "san": "b3",
+              "uci": "b2b3",
+              "share": 0.02487320599978418,
+              "games": 461,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "c6d4"
+              },
+              "gain": 189
+            },
+            {
+              "san": "Qb3",
+              "uci": "d1b3",
+              "share": 0.022822920038847522,
+              "games": 423,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "c6d4"
+              },
+              "gain": 194
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.g1f3.d8b6.f1d3.c5d4.e1g1.c8d7": {
           "id": "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.g1f3.d8b6.f1d3.c5d4.e1g1.c8d7",
@@ -286,7 +334,20 @@
             "eco": "C02",
             "name": "French Defense: Advance Variation, Milner-Barry Gambit, Hector Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxd4",
+              "uci": "f3d4",
+              "share": 0.0745700527401972,
+              "games": 1626,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 186
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.g1f3.d8b6.f1e2.c5d4": {
           "id": "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.g1f3.d8b6.f1e2.c5d4",
@@ -411,7 +472,31 @@
             "eco": "C02",
             "name": "French Defense: Advance Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be3",
+              "uci": "c1e3",
+              "share": 0.03084691301354143,
+              "games": 4032,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 191
+            },
+            {
+              "san": "Qa4",
+              "uci": "d1a4",
+              "share": 0.02737357508989366,
+              "games": 3578,
+              "punish": {
+                "san": "cxd4",
+                "uci": "c5d4"
+              },
+              "gain": 131
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.c1e3.d8b6": {
           "id": "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.c1e3.d8b6",
@@ -436,7 +521,42 @@
             "eco": "C02",
             "name": "French Defense: Advance Variation, Kupreichik Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "dxc5",
+              "uci": "d4c5",
+              "share": 0.07636567722624096,
+              "games": 6123,
+              "punish": {
+                "san": "Qxb2",
+                "uci": "b6b2"
+              },
+              "gain": 105
+            },
+            {
+              "san": "Ne2",
+              "uci": "g1e2",
+              "share": 0.032738837615365425,
+              "games": 2625,
+              "punish": {
+                "san": "Qxb2",
+                "uci": "b6b2"
+              },
+              "gain": 112
+            },
+            {
+              "san": "Na3",
+              "uci": "b1a3",
+              "share": 0.023447243701671238,
+              "games": 1880,
+              "punish": {
+                "san": "cxd4",
+                "uci": "c5d4"
+              },
+              "gain": 206
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.f2f4.d8b6": {
           "id": "d2d4.d7d5.e4e5.c7c5.c2c3.b8c6.f2f4.d8b6",
@@ -461,7 +581,31 @@
             "eco": "C02",
             "name": "French Defense: Advance Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be3",
+              "uci": "c1e3",
+              "share": 0.12055931096931792,
+              "games": 5725,
+              "punish": {
+                "san": "Qxb2",
+                "uci": "b6b2"
+              },
+              "gain": 489
+            },
+            {
+              "san": "b3",
+              "uci": "b2b3",
+              "share": 0.04272748331122202,
+              "games": 2029,
+              "punish": {
+                "san": "cxd4",
+                "uci": "c5d4"
+              },
+              "gain": 169
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c7c5.g1f3.c5d4": {
           "id": "d2d4.d7d5.e4e5.c7c5.g1f3.c5d4",
@@ -570,7 +714,42 @@
             "eco": "C02",
             "name": "French Defense: Advance Variation, Nimzowitsch System"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c3",
+              "uci": "c2c3",
+              "share": 0.03957496283868309,
+              "games": 2689,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 182
+            },
+            {
+              "san": "a4",
+              "uci": "a2a4",
+              "share": 0.029890944412556845,
+              "games": 2031,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 171
+            },
+            {
+              "san": "Be3",
+              "uci": "c1e3",
+              "share": 0.02063372923013525,
+              "games": 1402,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 157
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c7c5.g1f3.c5d4.f3d4.b8c6.c2c3.c6e5": {
           "id": "d2d4.d7d5.e4e5.c7c5.g1f3.c5d4.f3d4.b8c6.c2c3.c6e5",
@@ -595,7 +774,20 @@
             "eco": "C02",
             "name": "French Defense: Advance Variation, Nimzowitsch System"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qa4+",
+              "uci": "d1a4",
+              "share": 0.044949352841868316,
+              "games": 639,
+              "punish": {
+                "san": "Bd7",
+                "uci": "c8d7"
+              },
+              "gain": 127
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c7c5.g1f3.c5d4.f3d4.b8c6.c1e3.c6e5": {
           "id": "d2d4.d7d5.e4e5.c7c5.g1f3.c5d4.f3d4.b8c6.c1e3.c6e5",
@@ -620,7 +812,42 @@
             "eco": "C02",
             "name": "French Defense: Advance Variation, Nimzowitsch System"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bf4",
+              "uci": "e3f4",
+              "share": 0.05453177886423467,
+              "games": 1015,
+              "punish": {
+                "san": "Ng6",
+                "uci": "e5g6"
+              },
+              "gain": 147
+            },
+            {
+              "san": "Bd3",
+              "uci": "f1d3",
+              "share": 0.021114274969107612,
+              "games": 393,
+              "punish": {
+                "san": "Bd6",
+                "uci": "f8d6"
+              },
+              "gain": 112
+            },
+            {
+              "san": "Qh5",
+              "uci": "d1h5",
+              "share": 0.020308386611508085,
+              "games": 378,
+              "punish": {
+                "san": "Bd6",
+                "uci": "f8d6"
+              },
+              "gain": 132
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c7c5.g1f3.c5d4.f3d4.b8c6.b1c3.c6e5": {
           "id": "d2d4.d7d5.e4e5.c7c5.g1f3.c5d4.f3d4.b8c6.b1c3.c6e5",
@@ -645,7 +872,20 @@
             "eco": "C02",
             "name": "French Defense: Advance Variation, Nimzowitsch System"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qh5",
+              "uci": "d1h5",
+              "share": 0.020697389885807504,
+              "games": 609,
+              "punish": {
+                "san": "Nc6",
+                "uci": "e5c6"
+              },
+              "gain": 124
+            }
+          ]
         },
         "d2d4.d7d5.e4e5.c7c5.g1f3.c5d4.d1d4.b8c6": {
           "id": "d2d4.d7d5.e4e5.c7c5.g1f3.c5d4.d1d4.b8c6",
@@ -670,7 +910,20 @@
             "eco": "C02",
             "name": "French Defense: Advance Variation, Nimzowitsch System"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qc3",
+              "uci": "d4c3",
+              "share": 0.027354659906329223,
+              "games": 5093,
+              "punish": {
+                "san": "Bb4",
+                "uci": "f8b4"
+              },
+              "gain": 767
+            }
+          ]
         },
         "d2d4.d7d5.e4d5.e6d5": {
           "id": "d2d4.d7d5.e4d5.e6d5",
@@ -1170,6 +1423,19 @@
             "d2d4.d7d5.b1c3.g8f6.e4e5.f6d7",
             "d2d4.d7d5.b1c3.g8f6.c1g5.d5e4",
             "d2d4.d7d5.b1c3.g8f6.e4d5.e6d5"
+          ],
+          "mistakes": [
+            {
+              "san": "Nf3",
+              "uci": "g1f3",
+              "share": 0.05394137716992372,
+              "games": 51793,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "f6e4"
+              },
+              "gain": 132
+            }
           ]
         },
         "d2d4.d7d5.b1c3.g8f6.e4e5.f6d7": {
@@ -1227,6 +1493,19 @@
           "children": [
             "d2d4.d7d5.b1c3.g8f6.e4e5.f6d7.f2f4.c7c5.g1f3.b8c6",
             "d2d4.d7d5.b1c3.g8f6.e4e5.f6d7.f2f4.c7c5.c1e3.b8c6"
+          ],
+          "mistakes": [
+            {
+              "san": "Bb5",
+              "uci": "f1b5",
+              "share": 0.05563205728449463,
+              "games": 1212,
+              "punish": {
+                "san": "cxd4",
+                "uci": "c5d4"
+              },
+              "gain": 111
+            }
           ]
         },
         "d2d4.d7d5.b1c3.g8f6.e4e5.f6d7.f2f4.c7c5.g1f3.b8c6": {
@@ -1261,8 +1540,8 @@
             {
               "san": "Be2",
               "uci": "f1e2",
-              "share": 0.02124783702141881,
-              "games": 32933,
+              "share": 0.04689572031344183,
+              "games": 389,
               "punish": {
                 "san": "cxd4",
                 "uci": "c5d4"
@@ -1447,6 +1726,30 @@
           "children": [
             "d2d4.d7d5.b1c3.g8f6.c1g5.d5e4.c3e4.f8e7",
             "d2d4.d7d5.b1c3.g8f6.c1g5.d5e4.g5f6.g7f6"
+          ],
+          "mistakes": [
+            {
+              "san": "Bb5+",
+              "uci": "f1b5",
+              "share": 0.023227253310551046,
+              "games": 1740,
+              "punish": {
+                "san": "c6",
+                "uci": "c7c6"
+              },
+              "gain": 131
+            },
+            {
+              "san": "Qe2",
+              "uci": "d1e2",
+              "share": 0.021158158906450234,
+              "games": 1585,
+              "punish": {
+                "san": "Qxd4",
+                "uci": "d8d4"
+              },
+              "gain": 276
+            }
           ]
         },
         "d2d4.d7d5.b1c3.g8f6.c1g5.d5e4.c3e4.f8e7": {
@@ -1478,26 +1781,26 @@
           ],
           "mistakes": [
             {
-              "san": "Nf3",
-              "uci": "g1f3",
-              "share": 0.0257307149718927,
-              "games": 39561,
-              "punish": {
-                "san": "Nxe4",
-                "uci": "f6e4"
-              },
-              "gain": 673
-            },
-            {
               "san": "Qf3",
               "uci": "d1f3",
-              "share": 0.02174177447689465,
-              "games": 33428,
+              "share": 0.09467157904987583,
+              "games": 5833,
               "punish": {
                 "san": "Nxe4",
                 "uci": "f6e4"
               },
               "gain": 414
+            },
+            {
+              "san": "Nf3",
+              "uci": "g1f3",
+              "share": 0.07787317611543018,
+              "games": 4798,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "f6e4"
+              },
+              "gain": 673
             }
           ]
         },
@@ -1524,7 +1827,20 @@
             "eco": "C13",
             "name": "French Defense: Classical Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qf3",
+              "uci": "d1f3",
+              "share": 0.025137225548902197,
+              "games": 403,
+              "punish": {
+                "san": "Qxd4",
+                "uci": "d8d4"
+              },
+              "gain": 103
+            }
+          ]
         },
         "d2d4.d7d5.b1c3.g8f6.c1g5.d5e4.c3e4.f8e7.e4f6.e7f6": {
           "id": "d2d4.d7d5.b1c3.g8f6.c1g5.d5e4.c3e4.f8e7.e4f6.e7f6",
@@ -1549,7 +1865,31 @@
             "eco": "C13",
             "name": "French Defense: Classical Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bf4",
+              "uci": "g5f4",
+              "share": 0.043832153690596565,
+              "games": 867,
+              "punish": {
+                "san": "Qxd4",
+                "uci": "d8d4"
+              },
+              "gain": 167
+            },
+            {
+              "san": "Nf3",
+              "uci": "g1f3",
+              "share": 0.022194135490394337,
+              "games": 439,
+              "punish": {
+                "san": "Bxg5",
+                "uci": "f6g5"
+              },
+              "gain": 659
+            }
+          ]
         },
         "d2d4.d7d5.b1c3.g8f6.c1g5.d5e4.g5f6.g7f6": {
           "id": "d2d4.d7d5.b1c3.g8f6.c1g5.d5e4.g5f6.g7f6",
@@ -1627,6 +1967,30 @@
           "children": [
             "d2d4.d7d5.b1d2.g8f6.e4e5.f6d7",
             "d2d4.d7d5.b1d2.g8f6.f1d3.c7c5"
+          ],
+          "mistakes": [
+            {
+              "san": "f3",
+              "uci": "f2f3",
+              "share": 0.04139939669220901,
+              "games": 1194,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 182
+            },
+            {
+              "san": "Ngf3",
+              "uci": "g1f3",
+              "share": 0.03456884296661004,
+              "games": 997,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 341
+            }
           ]
         },
         "d2d4.d7d5.b1d2.g8f6.e4e5.f6d7": {
@@ -1782,7 +2146,20 @@
             "eco": "C05",
             "name": "French Defense: Tarrasch Variation, Closed Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ngf3",
+              "uci": "g1f3",
+              "share": 0.20032930845225028,
+              "games": 365,
+              "punish": {
+                "san": "c4",
+                "uci": "c5c4"
+              },
+              "gain": 139
+            }
+          ]
         },
         "g1f3.d7d5": {
           "id": "g1f3.d7d5",
@@ -1816,8 +2193,8 @@
             {
               "san": "d4",
               "uci": "d2d4",
-              "share": 0.02093352483105469,
-              "games": 1087638,
+              "share": 0.03224924499335074,
+              "games": 361765,
               "punish": {
                 "san": "dxe4",
                 "uci": "d5e4"
@@ -2482,7 +2859,20 @@
             "eco": "C02",
             "name": "French Defense: Advance Variation, Nimzowitsch System"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qc3",
+              "uci": "d4c3",
+              "share": 0.027354659906329223,
+              "games": 5093,
+              "punish": {
+                "san": "Bb4",
+                "uci": "f8b4"
+              },
+              "gain": 767
+            }
+          ]
         },
         "g1f3.d7d5.e4e5.c7c5.c2c3.b8c6": {
           "id": "g1f3.d7d5.e4e5.c7c5.c2c3.b8c6",
@@ -2557,7 +2947,20 @@
             "eco": "C00",
             "name": "French Defense: Knight Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bd3",
+              "uci": "b5d3",
+              "share": 0.0437316928567655,
+              "games": 7450,
+              "punish": {
+                "san": "Nc6",
+                "uci": "b8c6"
+              },
+              "gain": 105
+            }
+          ]
         },
         "g1f3.d7d5.b1c3.g8f6": {
           "id": "g1f3.d7d5.b1c3.g8f6",
@@ -2612,7 +3015,20 @@
             "eco": "C00",
             "name": "French Defense: Two Knights Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bd3",
+              "uci": "f1d3",
+              "share": 0.020005078109339713,
+              "games": 1497,
+              "punish": {
+                "san": "a6",
+                "uci": "a7a6"
+              },
+              "gain": 130
+            }
+          ]
         },
         "g1f3.d7d5.b1c3.g8f6.e4d5.e6d5": {
           "id": "g1f3.d7d5.b1c3.g8f6.e4d5.e6d5",
@@ -2662,7 +3078,31 @@
             "eco": "C00",
             "name": "French Defense: Two Knights Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d4",
+              "uci": "d3d4",
+              "share": 0.07615066191237346,
+              "games": 3716,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 140
+            },
+            {
+              "san": "Be3",
+              "uci": "c1e3",
+              "share": 0.048915939177835155,
+              "games": 2387,
+              "punish": {
+                "san": "d4",
+                "uci": "d5d4"
+              },
+              "gain": 516
+            }
+          ]
         },
         "g1f3.d7d5.b1c3.g8f6.d2d4.d5e4": {
           "id": "g1f3.d7d5.b1c3.g8f6.d2d4.d5e4",
@@ -2687,7 +3127,31 @@
             "eco": "C00",
             "name": "French Defense: Two Knights Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bb5+",
+              "uci": "f1b5",
+              "share": 0.04161878591056707,
+              "games": 4165,
+              "punish": {
+                "san": "c6",
+                "uci": "c7c6"
+              },
+              "gain": 570
+            },
+            {
+              "san": "Bg5",
+              "uci": "c1g5",
+              "share": 0.02471146640019985,
+              "games": 2473,
+              "punish": {
+                "san": "exf3",
+                "uci": "e4f3"
+              },
+              "gain": 548
+            }
+          ]
         },
         "b1c3.d7d5": {
           "id": "b1c3.d7d5",
@@ -2747,6 +3211,19 @@
             "b1c3.d7d5.e4d5.e6d5.d2d4.g8f6",
             "b1c3.d7d5.e4d5.e6d5.g1f3.g8f6",
             "b1c3.d7d5.e4d5.e6d5.d1e2.f8e7"
+          ],
+          "mistakes": [
+            {
+              "san": "Qh5",
+              "uci": "d1h5",
+              "share": 0.023194880394706036,
+              "games": 24371,
+              "punish": {
+                "san": "Nf6",
+                "uci": "g8f6"
+              },
+              "gain": 139
+            }
           ]
         },
         "b1c3.d7d5.e4d5.e6d5.d2d4.g8f6": {
@@ -2822,7 +3299,20 @@
             "eco": "C00",
             "name": "French Defense: Queen's Knight"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxd5",
+              "uci": "c3d5",
+              "share": 0.0397365146010635,
+              "games": 3161,
+              "punish": {
+                "san": "Qxd5",
+                "uci": "d8d5"
+              },
+              "gain": 593
+            }
+          ]
         },
         "b1c3.d7d5.g1f3.g8f6": {
           "id": "b1c3.d7d5.g1f3.g8f6",
@@ -2872,7 +3362,20 @@
             "eco": "C10",
             "name": "French Defense: Paulsen Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nf3",
+              "uci": "g1f3",
+              "share": 0.05344490737471459,
+              "games": 54492,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "f6e4"
+              },
+              "gain": 132
+            }
+          ]
         },
         "b1c3.d7d5.e4e5.c7c5": {
           "id": "b1c3.d7d5.e4e5.c7c5",
@@ -2922,7 +3425,20 @@
             "eco": "C00",
             "name": "French Defense: Queen's Knight"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Na4",
+              "uci": "c3a4",
+              "share": 0.054123812130929566,
+              "games": 4152,
+              "punish": {
+                "san": "b5",
+                "uci": "b7b5"
+              },
+              "gain": 542
+            }
+          ]
         }
       }
     }
