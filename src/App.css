@@ -1257,7 +1257,6 @@ button:disabled {
   color: var(--success);
 }
 
-/* "All caught up at 1400–1800": the level never breaks at its dash. */
 .practice-sub {
   margin: 0;
   color: var(--muted);
@@ -2815,7 +2814,7 @@ button:disabled {
   font-weight: 500;
 }
 
-/* Due: the moves due across every opening and level. */
+/* Due: the moves due across every opening. */
 .progress-due-card {
   display: flex;
   flex-direction: column;
@@ -4066,7 +4065,7 @@ button:disabled {
   letter-spacing: -0.02em;
 }
 
-/* Black screens: "At this level you play 3…Bc5", under the name. */
+/* Black screens: "You play 3…Bc5", under the name. */
 .g-first-move {
   margin: 0;
   color: var(--muted);
@@ -4161,7 +4160,7 @@ button:disabled {
   line-height: 1.35;
 }
 
-/* Your mastery at this level: "Known N%" with a bar, or "Not started" (no bar, so never a wall of 0%). */
+/* Your readiness: "Ready N" with a bar, or "Not started" (no bar, so never a wall of 0%). */
 .g-mastery {
   display: flex;
   flex-direction: column;

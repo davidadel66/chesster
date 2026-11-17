@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import type { OpeningId, Side } from '../openings'
 import { positionKey, povScore } from './annotations'
 import { playUci } from './format'
-import { ONE_TREE } from './types'
+import { FALLBACK, ONE_TREE } from './types'
 import type { BandTree, EvalTable, Evaluation, ExplorerPosition, Opening, TreeNode } from './types'
 
 /** Shares in `topReplies` and `branches`. */
@@ -49,7 +49,7 @@ export interface OpeningsStatsFile {
 export function openingStats(file: OpeningsStatsFile, id: OpeningId): OpeningBandStats | undefined {
   const entry = file.openings[id]
   if (!entry) return undefined
-  return Object.hasOwn(entry, ONE_TREE) ? entry[ONE_TREE] : Object.hasOwn(entry, '1400-1800') ? entry['1400-1800'] : undefined
+  return Object.hasOwn(entry, ONE_TREE) ? entry[ONE_TREE] : Object.hasOwn(entry, FALLBACK) ? entry[FALLBACK] : undefined
 }
 
 /** A swing of at least this many centipawns for you makes an opponent move punishable. */

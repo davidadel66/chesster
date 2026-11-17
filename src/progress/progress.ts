@@ -316,7 +316,9 @@ export function celebrateGoal(p: Progress, now: number): Progress | null {
  * (and has moves) marked as celebrated, and those openings; otherwise null (nothing to celebrate).
  */
 export function celebrateMastery(p: Progress): { progress: Progress; openings: string[] } | null {
-  const openings = Object.keys(p.openingIndex).filter((id) => !p.celebrated.openings.includes(id) && isAllKnown(p, id))
+  // An opening still awaiting its rebuild is left to the pass, which celebrates it quietly if it was already all Known.
+  const pending = p.rebuild ?? []
+  const openings = Object.keys(p.openingIndex).filter((id) => !pending.includes(id) && !p.celebrated.openings.includes(id) && isAllKnown(p, id))
   if (openings.length === 0) return null
   return { progress: { ...p, celebrated: { ...p.celebrated, openings: [...p.celebrated.openings, ...openings] } }, openings }
 }

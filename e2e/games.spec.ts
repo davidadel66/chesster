@@ -11,7 +11,8 @@ import type { PlayedGame } from '../src/games/match';
 import { sanToUci } from '../src/games/lichess';
 import type { GameSummary } from '../src/progress/progress';
 import { lineMoves, sanLine } from '../src/tree/format';
-import type { BandTree, OpeningTree } from '../src/tree/types';
+import { oneTree } from '../src/tree/types';
+import type { OpeningTree } from '../src/tree/types';
 import { DEFAULT_FILTERS, RESULT_LABEL, SIDE_LABEL, SPEED_LABEL, analysedGames, filterGames, formatPercent, headline, stageMeta, stageRows, stageValue } from '../src/analysis/aggregate';
 import type { AnalysedGame, GamesFilters, StageRow } from '../src/analysis/aggregate';
 import { GRADE_LABEL, SITE_LABEL, gameDate, gameDrill, gameRow, moveNumberAt, moveSentence, openPly } from '../src/analysis/oneGame';
@@ -29,8 +30,7 @@ import { FAKE_ENGINE_URL, fakeEvals, installFakeEngine, mostAtOnce } from './fak
 
 const TREE = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
 const SICILIAN = JSON.parse(readFileSync(new URL('../src/data/sicilian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
-const bandOf = (tree: OpeningTree, id: string): BandTree => tree.bands.find((b) => b.bandId === id)!;
-const band = bandOf(TREE, '1400-1800');
+const band = oneTree(TREE);
 const trunk = sanLine(TREE.trunk);
 const first = band.nodes[band.nodes.root.children[0]];
 const firstLeaf = (() => {
@@ -78,7 +78,7 @@ const EMPTY_RECORD = { version: 1, moves: {}, index: {}, days: {}, goal: 20 };
 
 /** Four games as the server stores them: in book to the end, you left at move 6 (a3), the opponent left, a Sicilian. */
 function fourGames() {
-  const sicBand = bandOf(SICILIAN, '1400-1800');
+  const sicBand = oneTree(SICILIAN);
   const sicFirst = sicBand.nodes[sicBand.nodes.root.children[0]];
   return [
     stored(played('g1inbook', lineMoves(TREE, band, firstLeaf).map((m) => m.san), 'win', 'white', RECENT + 1_000), TREE),

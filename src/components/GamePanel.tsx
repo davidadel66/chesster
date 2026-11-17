@@ -47,13 +47,14 @@ interface GamePanelProps {
  * against Stockfish 19 lite in a Web Worker at the bot's strength; the engine loads only here. When the game
  * ends (mate, draw or Resign) your first eight moves past the book are scored and the game is saved.
  */
+/** The bot's strength: the default rating until it plays at yours (one-tree ticket 04). */
+const strength = strengthFor(DEFAULT_BOT_RATING)
+
 export function GamePanel({ startMoves, rng, engineUrl, onPlayed, onBusy, onExit }: GamePanelProps) {
   const { config, tree } = useOpeningData()
   const side = config.learner
   const opponent: Side = side === 'white' ? 'black' : 'white'
   const yours = side === 'white' ? 'w' : 'b'
-  // The bot's strength, fixed when the game starts: the default rating until it plays at yours (one-tree ticket 04).
-  const strength = useMemo(() => strengthFor(DEFAULT_BOT_RATING), [])
   const [moves, setMoves] = useState<string[]>(startMoves)
   const [status, setStatus] = useState<Status>(() => (engineSupported() ? 'playing' : 'unsupported'))
   const [resigned, setResigned] = useState(false)
@@ -90,7 +91,7 @@ export function GamePanel({ startMoves, rng, engineUrl, onPlayed, onBusy, onExit
       engine.dispose()
       engineRef.current = null
     }
-  }, [supported, engineUrl, strength])
+  }, [supported, engineUrl])
 
   // The analysis queue holds while the bot plays or scores (game-analysis spec), so the bot doesn't slow down.
   const busy = status === 'playing' || status === 'scoring'

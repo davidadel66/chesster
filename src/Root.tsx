@@ -85,7 +85,10 @@ function masteredText(openingId: string): string | null {
 function indexFromTree(id: string): Promise<OpeningIndex | null | undefined> {
   if (!isAvailable(id)) return Promise.resolve(null)
   return loadOpening(id).then(
-    ({ tree }) => ({ moves: yourMoveKeys(tree, oneTree(tree)), punishes: punishKeys(oneTree(tree)) }),
+    ({ tree }) => {
+      const graph = oneTree(tree)
+      return { moves: yourMoveKeys(tree, graph), punishes: punishKeys(graph) }
+    },
     () => undefined,
   )
 }
@@ -182,7 +185,7 @@ export function Root() {
    * record merged; else at once). Quiet: an opening already all Known is marked celebrated without a toast.
    */
   const recordFinal = session.status === 'off' || session.status === 'out' || (session.status === 'in' && mergedUser === session.user.id)
-  const toRebuild = progress.rebuild?.join(' ') ?? ''
+  const toRebuild = progress.rebuild?.join(' ') ?? '' // as a string: a stable effect dependency (ids have no spaces)
   const applyRebuild = useEffectEvent((results: [string, OpeningIndex | null | undefined][]) => {
     let next = progress
     for (const [id, index] of results) if (index !== undefined) next = rebuildOpening(next, id, index)

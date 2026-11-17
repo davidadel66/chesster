@@ -34,15 +34,17 @@ export type Strength = { kind: 'skill'; level: number; label: string } | { kind:
 export const DEFAULT_BOT_RATING = 1100
 /** The lite engine's lowest UCI_Elo; below it the bot plays at Skill 0 (about 1300). */
 const ELO_FLOOR = 1320
+/** About how strong Skill 0 plays. */
+const SKILL_0_RATING = 1300
 
 /** The bot's strength at a rating: Skill 0 ("about 1300") under the engine's UCI_Elo floor, else UCI_Elo at it. */
 export function strengthFor(rating: number): Strength {
-  if (rating < ELO_FLOOR) return { kind: 'skill', level: 0, label: 'about 1300' }
+  if (rating < ELO_FLOOR) return { kind: 'skill', level: 0, label: `about ${SKILL_0_RATING}` }
   return { kind: 'elo', elo: rating, label: `about ${rating}` }
 }
 
 /** The rating a bot game is summarised with: the bot's (1300 at Skill 0). */
-export const botRating = (s: Strength): number => (s.kind === 'elo' ? s.elo : 1300)
+export const botRating = (s: Strength): number => (s.kind === 'elo' ? s.elo : SKILL_0_RATING)
 
 /** How long the bot "thinks" before its move, in ms: 600 to 1500, from one `rng()` call. */
 export const thinkingDelay = (rng: () => number): number => 600 + Math.floor(rng() * 900)

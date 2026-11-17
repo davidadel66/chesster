@@ -863,6 +863,15 @@ describe('rebuilding an opening from its one tree', () => {
     expect(p.moves).toEqual(old().moves);
   });
 
+  it('an opening practised before its rebuild ran never toasts; the rebuild then marks it celebrated quietly', () => {
+    const p = setOpeningIndex(old(), 'italian', [K1, K2]);
+    expect(p.rebuild).toContain('italian');
+    expect(celebrateMastery(p), 'left to the pass').toBeNull();
+    const rebuilt = rebuildOpening(p, 'italian', { moves: [K1, K2], punishes: [] });
+    expect(rebuilt.celebrated.openings).toEqual(['italian']);
+    expect(celebrateMastery(rebuilt)).toBeNull();
+  });
+
   it('the last id leaves no rebuild field; the record round-trips', () => {
     const p = rebuildOpening(rebuildOpening(old(), 'italian', { moves: [K1], punishes: [] }), 'scotch', { moves: [K3], punishes: [] });
     expect(p).not.toHaveProperty('rebuild');

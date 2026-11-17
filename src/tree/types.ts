@@ -89,7 +89,7 @@ export interface OpeningTree {
 /** The id of the tree file's one entry (spec "The tree format"). */
 export const ONE_TREE = 'all'
 /** The entry read until ticket 05 rebuilds the data as one tree: the three-level data's old default. */
-const FALLBACK = '1400-1800'
+export const FALLBACK = '1400-1800'
 
 /**
  * The opening's one tree: the file's `all` entry, or until the data is rebuilt (ticket 05) the three-level
