@@ -16,7 +16,7 @@ import {
 } from './annotations';
 import { readFileSync } from 'node:fs';
 import { AVAILABLE, SPEEDS, TREE_PARAMS } from '../openings';
-import type { BandId, Side } from '../openings';
+import type { Side } from '../openings';
 import type { BandTree, Evaluation, OpeningTree, ShowableMove, TreeNode } from './types';
 
 // ---------------------------------------------------------------------------
@@ -72,7 +72,7 @@ interface Def {
  * learner). Defs must be listed parent-first; node insertion (= Object.keys) order is root, then defs.
  * With `firstMove` (a Black tree), the root carries it as its learnerMove and ids are paths after it.
  */
-function buildBand(bandId: BandId, rootChildren: string[], defs: Def[], firstMove?: string): BandTree {
+function buildBand(bandId: string, rootChildren: string[], defs: Def[], firstMove?: string): BandTree {
   const line = firstMove ? [...TRUNK, firstMove] : TRUNK;
   const nodes: Record<string, TreeNode> = {
     root: {

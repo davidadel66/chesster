@@ -14,7 +14,6 @@ const game = (playedAt: number, over: Partial<GameSummary> = {}): GameSummary =>
   playedAt,
   openingId: 'italian',
   side: 'white',
-  bandId: '1400-1800',
   result: 'loss',
   inBookPlies: 4,
   leftFirst: 'you',

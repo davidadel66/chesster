@@ -14,7 +14,8 @@ import {
   sanLine,
   uciToSan,
 } from './format';
-import { AVAILABLE, DEFAULT_BAND, SPEEDS, TREE_PARAMS } from '../openings';
+import { AVAILABLE, SPEEDS, TREE_PARAMS } from '../openings';
+import { oneTree } from './types';
 import type { BandTree, OpeningTree, TreeNode } from './types';
 
 // ---------------------------------------------------------------------------
@@ -520,14 +521,13 @@ describe('mainLineLeaf', () => {
     expect(mainLineLeaf(band)).toBe('root');
   });
 
-  it('real default band of every AVAILABLE opening: the result is a leaf, and every step on its path is its parent’s children[0]', () => {
+  it('the real one tree of every AVAILABLE opening: the result is a leaf, and every step on its path is its parent’s children[0]', () => {
     // `?? []` keeps the rest of this file runnable if AVAILABLE is missing; this test then fails.
     const ids: readonly string[] = AVAILABLE ?? [];
     expect(ids, 'data: AVAILABLE includes italian').toContain('italian');
     for (const id of ids) {
       const tree = JSON.parse(readFileSync(new URL(`../data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree;
-      const band = tree.bands.find((b) => b.bandId === DEFAULT_BAND);
-      expect(band, `band ${DEFAULT_BAND} in ${id}.tree.json`).toBeDefined();
+      const band = oneTree(tree);
       const nodes = band!.nodes;
       expect(nodes.root.children.length, `data: the real ${id} root has children`).toBeGreaterThan(0);
 

@@ -5,16 +5,15 @@ import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
 import type { Rng } from '../drill'
-import { ENGINE_LABEL, ENGINE_SOURCE_URL, createEngine, engineSupported, strengthFor, thinkingDelay } from '../game/engine'
+import { ENGINE_LABEL, ENGINE_SOURCE_URL, DEFAULT_BOT_RATING, botRating, createEngine, engineSupported, strengthFor, thinkingDelay } from '../game/engine'
 import type { BotEngine } from '../game/engine'
-import { SCORE_DEPTH, lichessUrl, lossOf, outcomeOf, ratingFor, replay, summarise, yourOobPlies } from '../game/score'
+import { SCORE_DEPTH, lichessUrl, lossOf, outcomeOf, replay, summarise, yourOobPlies } from '../game/score'
 import type { GameScore, MoveScore } from '../game/score'
 import { matchGame } from '../games/match'
 import type { Side } from '../openings'
 import type { GameSummary } from '../progress/progress'
 import { formatEval } from '../tree/annotations'
 import { formatLine, moveLabel } from '../tree/format'
-import type { BandTree } from '../tree/types'
 import { MaterialRow } from './MaterialRow'
 import { MiniBoard } from './MiniBoard'
 import { MoveRows } from './MoveRows'
@@ -32,7 +31,6 @@ type Status =
   | 'error' // the engine failed
 
 interface GamePanelProps {
-  band: BandTree
   startMoves: string[] // the line so far (standard UCI from the initial position): the game plays on from here
   rng: Rng
   engineUrl?: string // Playwright hands in a scripted worker
@@ -46,15 +44,17 @@ interface GamePanelProps {
 
 /**
  * A bot game from the end of a line (gamification spec "Bot games"): you play your side on the Practice board
- * against Stockfish 19 lite in a Web Worker at the level's strength; the engine loads only here. When the game
+ * against Stockfish 19 lite in a Web Worker at the bot's strength; the engine loads only here. When the game
  * ends (mate, draw or Resign) your first eight moves past the book are scored and the game is saved.
  */
-export function GamePanel({ band, startMoves, rng, engineUrl, onPlayed, onBusy, onExit }: GamePanelProps) {
+/** The bot's strength: the default rating until it plays at yours (one-tree ticket 04). */
+const strength = strengthFor(DEFAULT_BOT_RATING)
+
+export function GamePanel({ startMoves, rng, engineUrl, onPlayed, onBusy, onExit }: GamePanelProps) {
   const { config, tree } = useOpeningData()
   const side = config.learner
   const opponent: Side = side === 'white' ? 'black' : 'white'
   const yours = side === 'white' ? 'w' : 'b'
-  const strength = useMemo(() => strengthFor(band.bandId), [band.bandId])
   const [moves, setMoves] = useState<string[]>(startMoves)
   const [status, setStatus] = useState<Status>(() => (engineSupported() ? 'playing' : 'unsupported'))
   const [resigned, setResigned] = useState(false)
@@ -91,7 +91,7 @@ export function GamePanel({ band, startMoves, rng, engineUrl, onPlayed, onBusy, 
       engine.dispose()
       engineRef.current = null
     }
-  }, [supported, engineUrl, strength])
+  }, [supported, engineUrl])
 
   // The analysis queue holds while the bot plays or scores (game-analysis spec), so the bot doesn't slow down.
   const busy = status === 'playing' || status === 'scoring'
@@ -129,11 +129,11 @@ export function GamePanel({ band, startMoves, rng, engineUrl, onPlayed, onBusy, 
     const summary = summarise(scores)
     setScore(summary)
     const game = matchGame(
-      { id: `bot-${playedAt}`, playedAt: playedAt, side, rating: ratingFor(band.bandId), moves: finalMoves, result: finalOutcome },
+      { id: `bot-${playedAt}`, playedAt: playedAt, side, rating: botRating(strength), moves: finalMoves, result: finalOutcome },
       tree,
       'bot',
     )
-    onPlayed({ ...game, bandId: band.bandId, oobLoss: summary.avgLoss, oobBlunders: summary.blunders, moves: finalMoves })
+    onPlayed({ ...game, oobLoss: summary.avgLoss, oobBlunders: summary.blunders, moves: finalMoves })
     setStatus('scored')
   }
 
@@ -339,7 +339,6 @@ export function GamePanel({ band, startMoves, rng, engineUrl, onPlayed, onBusy, 
         <div className="practice-list">
           <div className="practice-list-head">
             <span>Game</span>
-            <span className="practice-line-name">{band.label}</span>
           </div>
           <ol data-testid="game-line" className="move-rows" data-line={formatLine(sans)}>
             <MoveRows

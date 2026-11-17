@@ -1,9 +1,9 @@
 import { Chess } from 'chess.js'
-import { DEFAULT_BAND } from '../openings'
-import type { BandId, OpeningConfig, Side } from '../openings'
+import type { OpeningConfig, Side } from '../openings'
 import type { GameOutcome, GameRatings, GameSpeed, GameSummary, LeftFirst, NeededMove } from '../progress/progress'
 import { moveKey, positionKey } from '../tree/annotations'
 import { moveLabel, playUci } from '../tree/format'
+import { oneTree } from '../tree/types'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
 
 /**
@@ -15,20 +15,12 @@ export interface PlayedGame {
   id: string
   playedAt: number
   side: Side // the side you played
-  rating: number | null // your rating in the game, when known
+  rating: number | null // your rating in the game, when known (the matcher doesn't read it: one tree for every rating)
   moves: string[] // standard UCI from the initial position
   result: GameOutcome
   speed?: GameSpeed | null // the imports read these from the site; a bot game has none
   clock?: string | null // "initial+increment" in seconds
   ratings?: GameRatings
-}
-
-/** The level whose games shape the tree for a rating: under 1400, 1400–1800, 1800+; the default level without one. */
-export function bandForRating(rating: number | null): BandId {
-  if (rating === null) return DEFAULT_BAND
-  if (rating < 1400) return 'u1400'
-  if (rating < 1800) return '1400-1800'
-  return '1800plus'
 }
 
 /** The position keys after 0, 1, …, n plies of `moves`, and the FEN at each. */
@@ -96,12 +88,11 @@ function indexBand(tree: OpeningTree, band: BandTree): { taught: Map<string, Tre
 const sanOf = (fen: string, uci: string): string => playUci(new Chess(fen), uci).san
 
 /**
- * Walks a game through the opening's tree at the game's level: the taught moves it needed, how many plies
+ * Walks a game through the opening's one tree (whatever the ratings): the taught moves it needed, how many plies
  * stayed in book, and who left first, where, and with what.
  */
 export function matchGame(game: PlayedGame, tree: OpeningTree, source: GameSummary['source']): GameSummary {
-  const bandId = bandForRating(game.rating)
-  const band = tree.bands.find((b) => b.bandId === bandId) ?? tree.bands[0]
+  const band = oneTree(tree)
   const { taught, ends } = indexBand(tree, band)
   const { keys, fens } = positionsAlong(game.moves)
   const needed: NeededMove[] = []
@@ -110,7 +101,6 @@ export function matchGame(game: PlayedGame, tree: OpeningTree, source: GameSumma
     playedAt: game.playedAt,
     openingId: tree.openingId,
     side: game.side,
-    bandId: band.bandId,
     result: game.result,
     needed,
     moves: game.moves, // kept for every game, so a hotspot's popup can replay it (gamification 07)

@@ -1,9 +1,8 @@
-import type { BandId } from '../openings'
-import type { DayTally, GameSummary, Progress } from './progress'
+import type { DayTally, GameSummary, OpeningIndex, Progress } from './progress'
 
 /**
  * Merging two progress records (profiles spec, ticket 01): the browser's and the account's, on sign-in.
- * Per move the later review wins; days are summed per date; indexes and games are unioned; the goal and the
+ * Per move the later review wins; days are summed per date; opening indexes, rebuild lists, celebrated openings and games are unioned; the goal and the
  * accounts come from the account's record; celebration dates take the later. Pure.
  */
 const laterDate = (a: string | null | undefined, b: string | null | undefined): string | null => {
@@ -12,19 +11,15 @@ const laterDate = (a: string | null | undefined, b: string | null | undefined): 
   return a > b ? a : b
 }
 
-function unionIndex(
-  local: Record<string, Partial<Record<BandId, string[]>>>,
-  remote: Record<string, Partial<Record<BandId, string[]>>>,
-): Record<string, Partial<Record<BandId, string[]>>> {
-  const out: Record<string, Partial<Record<BandId, string[]>>> = {}
+const union = (a: readonly string[], b: readonly string[]): string[] => [...new Set([...a, ...b])]
+
+/** Per opening, the remote's keys then the local's (deduplicated), moves and punishes alike. */
+function unionIndex(local: Record<string, OpeningIndex>, remote: Record<string, OpeningIndex>): Record<string, OpeningIndex> {
+  const out: Record<string, OpeningIndex> = {}
   for (const id of new Set([...Object.keys(remote), ...Object.keys(local)])) {
-    const levels: Partial<Record<BandId, string[]>> = {}
-    const r = remote[id] ?? {}
-    const l = local[id] ?? {}
-    for (const band of new Set([...Object.keys(r), ...Object.keys(l)]) as Set<BandId>) {
-      levels[band] = [...new Set([...(r[band] ?? []), ...(l[band] ?? [])])]
-    }
-    out[id] = levels
+    const r = Object.hasOwn(remote, id) ? remote[id] : { moves: [], punishes: [] }
+    const l = Object.hasOwn(local, id) ? local[id] : { moves: [], punishes: [] }
+    out[id] = { moves: union(r.moves, l.moves), punishes: union(r.punishes, l.punishes) }
   }
   return out
 }
@@ -52,21 +47,18 @@ export function mergeProgress(local: Progress, remote: Progress | null): Progres
       ...(games > 0 ? { games } : {}),
     }
   }
-  const mastered: Record<string, BandId[]> = { ...remote.celebrated.mastered }
-  for (const [id, levels] of Object.entries(local.celebrated.mastered)) {
-    mastered[id] = [...new Set([...(mastered[id] ?? []), ...levels])]
-  }
+  const rebuild = union(remote.rebuild ?? [], local.rebuild ?? [])
   const games: Record<string, GameSummary> = { ...local.games, ...remote.games }
   return {
     version: 1,
     moves,
-    index: unionIndex(local.index, remote.index),
-    punishIndex: unionIndex(local.punishIndex, remote.punishIndex),
+    openingIndex: unionIndex(local.openingIndex, remote.openingIndex),
+    ...(rebuild.length > 0 ? { rebuild } : {}),
     days,
     goal: remote.goal,
     celebrated: {
       goalDay: laterDate(local.celebrated.goalDay, remote.celebrated.goalDay),
-      mastered,
+      openings: union(remote.celebrated.openings, local.celebrated.openings),
       fullDay: laterDate(local.celebrated.fullDay, remote.celebrated.fullDay),
     },
     lichess: remote.lichess ?? local.lichess,

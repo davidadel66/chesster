@@ -1,6 +1,6 @@
 import { Chess } from 'chess.js'
 import { OPENINGS, openingById } from '../openings'
-import type { BandId, Side } from '../openings'
+import type { Side } from '../openings'
 import { moveKey } from '../tree/annotations'
 import { playUci } from '../tree/format'
 import { formatPawns, headline } from './aggregate'
@@ -97,7 +97,7 @@ export interface Hotspot {
   moveNumber: number
   san: string
   bestSan: string | null // the engine's best move there (the newest game's)
-  exit: { node: string; band: BandId } | null // where the book ended, in the newest game that has the node: Practise's target
+  exit: { node: string } | null // where the book ended, in the newest game that has the node: Practise's target
 }
 
 const BAD = new Set(['inaccuracy', 'error', 'blunder'])
@@ -147,7 +147,7 @@ export function hotspots(list: AnalysedGame[]): Hotspot[] {
       moveNumber: Math.floor(ply / 2) + 1,
       san,
       bestSan,
-      exit: withNode ? { node: withNode.game.nodeId!, band: withNode.game.bandId } : null,
+      exit: withNode ? { node: withNode.game.nodeId! } : null,
     }
   })
   return spots.sort((a, b) => b.count * b.cost - a.count * a.cost)

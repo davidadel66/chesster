@@ -11,20 +11,18 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 (none)
 
 ## Next
-- Auto-level (`.scratch/auto-level/spec.md`, tickets 01–06, ADRs 0006–0007): your level picked from your rating (Chess.com converted), a label to set it; then six levels with progress carried over. Two owner's calls open in its decisions.md.
+- One tree per opening (`.scratch/one-tree/spec.md`, tickets 01–06, ADRs 0008–0009; supersedes auto-level): no levels; 01 (revert) and 03 (the app on one tree, progress carried over) built; 02, 04–06 to go.
 - Before a public launch: move the Supabase project (E4Pawn) to a paid plan. The free plan pauses a project after about a week without activity, and with the daily backstop gone (ADR 0004, 2026-11-11) only visits keep it awake; David chose on 2026-11-11 to accept pauses until launch and restore by hand.
 - Profiles: the human steps (`bash scripts/setup-account.sh`: Supabase project, Google OAuth client, keys; then `vercel link`, env, `vercel --prod`, `npm run smoke-account`), then a hand check of sign-in, a Lichess connection and a sync against the real project
 - The simple engine verdict (ticket 09 candidate, parked by David on 2026-10-09 pending the profiles work): store the engine's best move per taught position, "Engine prefers" in Explore at ≥ 0.3, Practice accepts it, builder veto 0.5 / candidates 1%
 - The coaching harness (`.scratch/harness/spec.md`, tickets 01–06): a `server/` coach (Socratic hint, game debrief, weekly plan, note writer) with OpenRouter + Anthropic adapters, Langfuse tracing, golden sets, a model matrix and gates, online outcomes
-- Band switch keeps your place: preserve the selected line + expanded branches across levels (fall back to the nearest existing ancestor) instead of resetting
 - Hands-on UX pass: tree-node legibility in the 380px sidebar, Practice flow feel
 - Deploy the static `dist/` somewhere shareable
 
 ## Ideas
 - Punish notes for the other eleven openings (hand-written, or harness 05's note writer); a mistake's own note must not name the punish
 - Punish mode could animate the line to the node instead of showing it at once; "Skip line" reads oddly there
-- Relabel the level dropdown's "Rating band" to "Level" (CONTEXT.md term)
-- build-tree could refuse to write a tree whose level has < 2 replies (today only the data test catches it)
+- build-tree could refuse to write a tree whose root has < 2 replies (today only the data test catches it)
 - Some taught moves lose ground in the evals without tripping the veto (e.g. Scandinavian 6.Bd2 Nc6, Caro-Kann 5.Ng3 Bg6): consider a lower veto threshold or a wider candidate floor
 - Code-split the bundle (Vite >500 kB warning)
 

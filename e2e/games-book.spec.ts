@@ -31,8 +31,8 @@ const SPECS: FixtureSpec[] = [
   { ...base, id: 'ib', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'win', daysAgo: 10, book: 8, drift: [0.1, 0, 0] },
 ];
 
-/** `learnHash(id, { node, band }, 'practice')` (src/route.ts needs the DOM's types, so written out here). */
-const learnHash = (id: string, at: { node: string; band: string }, mode: 'practice') => `#/learn/${id}?node=${at.node}&band=${at.band}&mode=${mode}`;
+/** `learnHash(id, { node }, 'practice')` (src/route.ts needs the DOM's types, so written out here). */
+const learnHash = (id: string, at: { node: string }, mode: 'practice') => `#/learn/${id}?node=${at.node}&mode=${mode}`;
 
 const fresh = (): FakeConnection => ({ platform: 'lichess', username: 'DavidOnLichess', verified: true, last_synced_at: new Date().toISOString(), last_error: null });
 const EMPTY_RECORD = { version: 1, moves: {}, index: {}, days: {}, goal: 20 };
@@ -134,10 +134,10 @@ test('Book & after book: the openings, the chosen one’s numbers, its costliest
   }
 });
 
-test('the costliest habit: Show game opens the newest such game at that move; Practise this line goes to its book exit at its level', async ({ page }) => {
+test('the costliest habit: Show game opens the newest such game at that move; Practise this line goes to its book exit', async ({ page }) => {
   const list = await seededPage(page);
   const qa = list.find((g) => g.id === 'qa')!;
-  await expect(page.getByTestId('book-habit-practise')).toHaveAttribute('href', learnHash('queens-gambit', { node: 'qg-exit-a', band: '1400-1800' }, 'practice'));
+  await expect(page.getByTestId('book-habit-practise')).toHaveAttribute('href', learnHash('queens-gambit', { node: 'qg-exit-a' }, 'practice'));
 
   await page.getByTestId('book-habit-show').click();
   const dialog = page.getByTestId('game-dialog');
@@ -151,7 +151,7 @@ test('the costliest habit: Show game opens the newest such game at that move; Pr
   await page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]').click();
   const [kp] = hotspots(list.filter((g) => g.game.openingId === 'kings-pawn'));
   const spot = page.getByTestId('book-hotspot');
-  await expect(spot.getByRole('link', { name: 'Practise' })).toHaveAttribute('href', learnHash('kings-pawn', { node: 'kp-exit', band: '1400-1800' }, 'practice'));
+  await expect(spot.getByRole('link', { name: 'Practise' })).toHaveAttribute('href', learnHash('kings-pawn', { node: 'kp-exit' }, 'practice'));
   await spot.getByRole('button', { name: 'Show game' }).click();
   await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(gameDrill(list.find((g) => g.id === kp.game)!).moves[kp.ply]));
 });

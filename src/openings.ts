@@ -158,7 +158,10 @@ export const AVAILABLE: OpeningId[] = [
   'dutch',
 ]
 
-export type BandId = 'u1400' | '1400-1800' | '1800plus' | 'all' // 'all': the one pooled tree (ADR 0008)
+// The three-level data's rating groups plus 'all', the one pooled tree (ADR 0008). The app has no levels: only the
+// builder, its tests and the data tests read these until ticket 05 rebuilds the data as one 'all' entry; the app
+// reads the files through `oneTree` / `openingStats`.
+export type BandId = 'u1400' | '1400-1800' | '1800plus' | 'all'
 export interface BandConfig {
   id: BandId
   label: string

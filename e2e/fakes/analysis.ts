@@ -69,7 +69,6 @@ function summaryOf(spec: FixtureSpec, now: number): GameSummary {
     playedAt: now - spec.daysAgo * DAY,
     openingId: spec.openingId,
     side: spec.side,
-    bandId: '1400-1800',
     result: spec.result,
     inBookPlies: spec.book,
     leftFirst: spec.leftFirst ?? 'you',

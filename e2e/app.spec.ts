@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { BANDS, DEFAULT_BAND, OPENINGS } from '../src/openings';
-import type { BandId, OpeningConfig, OpeningId } from '../src/openings';
+import { OPENINGS } from '../src/openings';
+import type { OpeningConfig, OpeningId } from '../src/openings';
+import { openingStats } from '../src/tree/stats';
 import type { OpeningBandStats, OpeningsStatsFile } from '../src/tree/stats';
+import { oneTree } from '../src/tree/types';
 import type { BandTree, OpeningTree, TreeNode } from '../src/tree/types';
 import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } from '../src/drill';
 import { bandLine, formatLine, formatPercent, lineMoves, moveLabel, sanLine } from '../src/tree/format';
@@ -18,12 +20,6 @@ const TREE = JSON.parse(
 ) as OpeningTree;
 
 const OPPONENT_WAIT = { timeout: 10_000 }; // opponent replies take 550ms each (design-v2 §4.3)
-
-function bandOf(id: BandId): BandTree {
-  const band = TREE.bands.find((b) => b.bandId === id);
-  if (!band) throw new Error(`band ${id} missing from italian.tree.json`);
-  return band;
-}
 
 async function renderedNodeIds(page: Page): Promise<string[]> {
   const ids = await page
@@ -90,51 +86,6 @@ const lineMoveLabels = (page: Page): Promise<string[]> =>
 const trunkLabels = (tree: OpeningTree): string[] => tree.trunkSan.map((san, i) => moveLabel(i, san));
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-// ---------------------------------------------------------------------------------------------
-// design-v2 §4.2 study header band chip: `band-menu` opens a role="menu" of `band-<id>` menuitemradios
-// (aria-checked) that exist only while it is open (§8.1); select, Escape or an outside click closes it.
-// ---------------------------------------------------------------------------------------------
-
-const bandLabel = (id: BandId): string => {
-  const b = BANDS.find((x) => x.id === id);
-  if (!b) throw new Error(`BANDS has no ${id}`);
-  return b.label;
-};
-const bandMenu = (page: Page) => page.getByTestId('band-menu');
-
-async function openBandMenu(page: Page): Promise<void> {
-  await bandMenu(page).click();
-  await expect(bandMenu(page)).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByRole('menu')).toBeVisible();
-}
-
-/** Asserts the band menu is closed: aria-expanded false, no menu and no `band-<id>` item in the DOM. */
-async function expectBandMenuClosed(page: Page): Promise<void> {
-  await expect(bandMenu(page)).toHaveAttribute('aria-expanded', 'false');
-  await expect(page.getByRole('menu')).toHaveCount(0);
-  for (const b of BANDS) await expect(page.getByTestId(`band-${b.id}`), `band-${b.id} while the menu is closed`).toHaveCount(0);
-}
-
-/** Opens the menu, asserts `band-<checked>` is the only aria-checked item, then closes it with Escape. */
-async function expectCheckedBand(page: Page, checked: BandId): Promise<void> {
-  await openBandMenu(page);
-  for (const b of BANDS) {
-    const item = page.getByTestId(`band-${b.id}`);
-    await expect(item).toHaveAttribute('role', 'menuitemradio');
-    await expect(item, `band-${b.id} aria-checked`).toHaveAttribute('aria-checked', String(b.id === checked));
-  }
-  await page.keyboard.press('Escape');
-  await expectBandMenuClosed(page);
-}
-
-/** Switches band via the header chip: open band-menu, pick band-<id>; the menu closes and the chip shows the label. */
-async function switchBand(page: Page, id: BandId): Promise<void> {
-  await openBandMenu(page);
-  await page.getByTestId(`band-${id}`).click();
-  await expectBandMenuClosed(page);
-  await expect(bandMenu(page)).toContainText(bandLabel(id));
-}
 
 // ---------------------------------------------------------------------------------------------
 // design-v2 §1 "Note card title" / §4.2 centre: `{moveLabel} — {opening name}`, the name being that of
@@ -214,14 +165,14 @@ async function seededLine(tree: OpeningTree, band: BandTree, seed: number): Prom
   const { newSession, pickLine } = await sessionModule();
   const { emptyProgress } = await progressModule();
   const rng = mulberry32(seed);
-  const { leafId } = pickLine(newSession(band.bandId), tree, band, emptyProgress(), Date.now(), rng);
+  const { leafId } = pickLine(newSession(), tree, emptyProgress(), Date.now(), rng);
   if (leafId === null) throw new Error('a fresh record always has New moves to pick');
   return lineTo(tree, band, leafId, rng);
 }
 
 /** The line to `leafId` as Practice drills it: `startDrill(tree, band, leafId)`, whose opponent moves follow the path to that leaf (§4.3 drill change). */
 function lineTo(tree: OpeningTree, band: BandTree, leafId: string, rng = mulberry32(0)): SeededLine {
-  let s = startDrill(tree, band, leafId);
+  let s = startDrill(tree, leafId);
   const steps: PracticeStep[] = [];
   let endsOnLearner = false;
   for (let guard = 0; s.status !== 'complete'; guard++) {
@@ -253,8 +204,8 @@ function lineTo(tree: OpeningTree, band: BandTree, leafId: string, rng = mulberr
   };
 }
 
-test('loads: header without the trunk (it is in the moves panel), only root + its children rendered, readable root card, default band checked', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+test('loads: header without the trunk (it is in the moves panel), only root + its children rendered, readable root card', async ({ page }) => {
+  const band = oneTree(TREE);
   const initial = rootAndChildren(band);
   await page.goto('/#/italian');
 
@@ -264,10 +215,6 @@ test('loads: header without the trunk (it is in the moves panel), only root + it
   await expect.poll(() => lineMoveLabels(page), { message: 'moves panel lists the trunk at load' }).toEqual(trunkLabels(TREE));
   await expect(page.locator('.moves-panel').getByTestId('line-move')).toHaveCount(TREE.trunkSan.length);
 
-  // design-v2 §4.2: the band is a dropdown chip; the default band is its label and the checked item.
-  await expect(bandMenu(page)).toContainText(bandLabel(DEFAULT_BAND));
-  await expectBandMenuClosed(page);
-  await expectCheckedBand(page, DEFAULT_BAND);
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'false');
 
@@ -292,7 +239,7 @@ test('loads: header without the trunk (it is in the moves panel), only root + it
 });
 
 test("explore: clicking a node shows its line, step-prev moves the cursor, opening is shown", async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const id = band.nodes.root.children[0];
   const node = band.nodes[id];
   const expected = lineMoves(TREE, band, id);
@@ -321,31 +268,35 @@ test("explore: clicking a node shows its line, step-prev moves the cursor, openi
   await page.screenshot({ path: 'test-results/explore.png' });
 });
 
-test('band switch: 1800+ shows its root + children, then expand-all shows every node', async ({ page }) => {
-  const defaultBand = bandOf(DEFAULT_BAND);
-  const band = bandOf('1800plus');
-  await page.goto('/#/italian');
+// one-tree spec "The app on one tree": no level control in the study header, and an old link's band= is ignored.
+test('no levels: the study header has no level control nor level label, as White and as Black', async ({ page }) => {
+  for (const id of ['italian', 'sicilian']) {
+    await page.goto(`/#/learn/${id}`);
+    await expect(page.getByTestId('tree-node').first(), id).toBeVisible();
+    await expect(page.locator('[data-testid^="band-"]'), `${id}: no band-* element`).toHaveCount(0);
+    const header = page.locator('.app-header');
+    await expect(header, id).toBeVisible();
+    await expect(header, `${id}: no level label`).not.toContainText(/1400|1800|Under 1400|1800\+/);
+  }
+});
 
-  // Before the switch: the default band's root + children.
-  await expectRendered(page, rootAndChildren(defaultBand));
+test('old links: #/learn/italian?node=<id>&band=1800plus opens Explore on that node; ?band=u1400 opens the root', async ({ page }) => {
+  const band = oneTree(TREE);
+  const C = firstRootChildWithChildren(band);
+  await page.goto(`/#/learn/italian?node=${C}&band=1800plus`);
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rfNode(page, C)).toHaveClass(/is-selected/);
+  await expect(page.getByTestId('line-move')).toHaveCount(lineMoves(TREE, band, C).length);
 
-  // Expand the default band fully so the switch has expansion state to reset (§4.9 band change).
-  await page.getByTestId('expand-all').click();
-  await expectRendered(page, Object.keys(defaultBand.nodes));
-
-  await switchBand(page, '1800plus');
-
-  await expectCheckedBand(page, '1800plus');
-  await expect(page.getByTestId('tree-node')).toHaveCount(1 + band.nodes.root.children.length);
+  await page.goto('/#/learn/italian?band=u1400');
+  await page.reload();
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rfNode(page, 'root')).toHaveClass(/is-selected/);
   await expectRendered(page, rootAndChildren(band));
-
-  await page.getByTestId('expand-all').click();
-  await expect(page.getByTestId('tree-node')).toHaveCount(Object.keys(band.nodes).length);
-  await expectRendered(page, Object.keys(band.nodes));
 });
 
 test('expand and collapse in Explore: node click, toggle, expand-all, collapse-all', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const initial = rootAndChildren(band);
   const C = firstRootChildWithChildren(band);
   const cChildren = band.nodes[C].children;
@@ -499,7 +450,7 @@ test('board-first layout: 620 board right of the tree sidebar, eval bar flush le
 
 test('explore eval and note: bar and why-note follow the cursor; step-start/step-end and Home/End jump', async ({ page }) => {
   const { whiteShare } = await annotations();
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const id = band.nodes.root.children[0];
   const moves = lineMoves(TREE, band, id);
   const last = moves.length - 1;
@@ -593,7 +544,7 @@ interface ReplayCase {
  * the JSON at test time (the tree may be regenerated; never hardcode ids or SANs).
  */
 function replayCase(): ReplayCase {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const parent = band.nodes.root.children[0];
   const id = band.nodes[parent].children.find((c) => band.nodes[c].learnerMove !== null);
   if (!id) throw new Error(`band ${band.bandId}: no child of ${parent} has a learnerMove`);
@@ -907,7 +858,7 @@ const hashOf = (page: Page): string => new URL(page.url()).hash;
 // Site header: the nav's Openings is the one link to the gallery; cta-start and nav-start ("Start learning") go
 // straight into study, the Italian for a fresh visitor (e2e/header.spec.ts covers the rest).
 test('navigation: nav-openings opens the gallery, back returns to the landing, nav-start and cta-start open the Italian study, brand-link goes home', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   await page.goto('/');
   await expect(page.getByTestId('landing')).toBeVisible();
 
@@ -1029,7 +980,7 @@ test('light theme: landing — light opaque page and opening cards, dark text', 
 });
 
 test('light theme: study — light opaque surfaces, dark text, React Flow in light mode, 64px header, white material chip in dark ink', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const id = band.nodes.root.children[0];
   const moves = lineMoves(TREE, band, id);
   await page.goto('/#/learn/italian');
@@ -1258,53 +1209,8 @@ test('zoom control: tree header bar has zoom-out / zoom-level / zoom-in (no Reac
   await expect.poll(() => zoomLevel(page), { message: `zoom-out lowers zoom-level below ${z2}%` }).toBeLessThan(z2);
 });
 
-test('band menu: band-menu opens a menu of menuitemradio items; Escape and an outside click close it; picking a band closes it and switches the tree', async ({ page }) => {
-  const def = bandOf(DEFAULT_BAND);
-  const other = bandOf('1800plus');
-  await page.goto('/#/italian');
-  await expectRendered(page, rootAndChildren(def));
-
-  // A header chip "{label} ▾" with a menu popup, closed at load (items exist only while open, §8.1).
-  const chip = bandMenu(page);
-  await expect(page.locator('.app-header').getByTestId('band-menu')).toHaveCount(1);
-  await expect(chip).toHaveRole('button');
-  await expect(chip).toHaveAttribute('aria-haspopup', 'menu');
-  await expect(chip).toContainText(bandLabel(DEFAULT_BAND));
-  await expect(chip).toContainText('▾');
-  await expectBandMenuClosed(page);
-
-  // Open: role="menu" with the 3 bands in BANDS order as menuitemradio, the current one aria-checked.
-  await openBandMenu(page);
-  const items = page.getByRole('menu').getByRole('menuitemradio');
-  await expect(items).toHaveCount(BANDS.length);
-  await expect(items).toHaveText(BANDS.map((b) => new RegExp(escapeRe(b.label))));
-  for (const b of BANDS) {
-    await expect(page.getByTestId(`band-${b.id}`)).toHaveAttribute('role', 'menuitemradio');
-    await expect(page.getByTestId(`band-${b.id}`), `band-${b.id} aria-checked`).toHaveAttribute('aria-checked', String(b.id === DEFAULT_BAND));
-  }
-
-  // Escape closes it; nothing changes.
-  await page.keyboard.press('Escape');
-  await expectBandMenuClosed(page);
-
-  // An outside click closes it; the band is unchanged.
-  await openBandMenu(page);
-  await page.getByTestId('move-note').click();
-  await expectBandMenuClosed(page);
-  await expect(chip).toContainText(bandLabel(DEFAULT_BAND));
-  await expectRendered(page, rootAndChildren(def));
-
-  // Picking a band closes the menu and switches: chip label, tree and the checked item follow.
-  await openBandMenu(page);
-  await page.getByTestId('band-1800plus').click();
-  await expectBandMenuClosed(page);
-  await expect(chip).toContainText(bandLabel('1800plus'));
-  await expectRendered(page, rootAndChildren(other));
-  await expectCheckedBand(page, '1800plus');
-});
-
 test('main-line badge: on the root\'s first child line, not on its second child, nor on trunk plies or at the start; titles are `{label} — {opening name}`', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const [first, second] = band.nodes.root.children;
   expect(second, 'data: root has at least two children').toBeDefined();
   const items = page.getByTestId('line-move');
@@ -1536,24 +1442,27 @@ interface NoteTarget {
   note: string;
 }
 
-/** §5.2 test 19: the showable move with the longest note (first in notes order on ties), and the first node — default band first — whose line contains it. */
+/** §5.2 test 19: the move on one of the one tree's lines with the longest note (first in notes order on ties), and the first node whose line contains it. */
 async function longestNoteTarget(): Promise<NoteTarget> {
-  const { moveKey, showableMoves } = await annotations();
+  const { moveKey } = await annotations();
+  const band = oneTree(TREE);
   // The tree's own moves: a mistake's or punish's note (gamification 03) belongs to no node's line.
-  const showable = new Set(showableMoves(TREE).map((m) => m.key));
+  const keyOf = (moves: { fen: string; uci: string }[], k: number): string => moveKey(k > 0 ? moves[k - 1].fen : DEFAULT_POSITION, moves[k].uci);
+  const onTree = new Set<string>();
+  for (const id of Object.keys(band.nodes)) {
+    const moves = lineMoves(TREE, band, id);
+    moves.forEach((_, k) => onTree.add(keyOf(moves, k)));
+  }
   let key: string | undefined;
   let note = '';
   for (const [k, v] of Object.entries(noteTable().notes)) {
-    if (showable.has(k) && (key === undefined || v.length > note.length)) [key, note] = [k, v];
+    if (onTree.has(k) && (key === undefined || v.length > note.length)) [key, note] = [k, v];
   }
   if (key === undefined) throw new Error('italian.notes.json has no notes');
-  const bands = [bandOf(DEFAULT_BAND), ...TREE.bands.filter((b) => b.bandId !== DEFAULT_BAND)];
-  for (const band of bands) {
-    for (const id of Object.keys(band.nodes)) {
-      const moves = lineMoves(TREE, band, id);
-      const i = moves.findIndex((m, k) => moveKey(k > 0 ? moves[k - 1].fen : DEFAULT_POSITION, m.uci) === key);
-      if (i >= 0) return { band, id, i, note };
-    }
+  for (const id of Object.keys(band.nodes)) {
+    const moves = lineMoves(TREE, band, id);
+    const i = moves.findIndex((_, k) => keyOf(moves, k) === key);
+    if (i >= 0) return { band, id, i, note };
   }
   throw new Error(`no node's lineMoves contains the longest-note move ${key}`);
 }
@@ -1578,7 +1487,7 @@ async function selectAfterExpandAll(page: Page, band: BandTree, id: string): Pro
 
 test('fits one screen, Explore: no page scroll, moves panel and note never scroll sideways, step row fits, longest note unscrolled, current move kept in view', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const first = band.nodes.root.children[0];
   const items = page.getByTestId('line-move');
   await page.goto('/#/italian');
@@ -1597,7 +1506,6 @@ test('fits one screen, Explore: no page scroll, moves panel and note never scrol
 
   // Longest note: select a node whose line contains it, step to it; the note cell shows it all.
   const target = await longestNoteTarget();
-  if (target.band.bandId !== DEFAULT_BAND) await switchBand(page, target.band.bandId);
   await selectAfterExpandAll(page, target.band, target.id);
   await items.nth(target.i).click();
   await expect(items.nth(target.i)).toHaveAttribute('aria-current', 'step');
@@ -1614,7 +1522,6 @@ test('fits one screen, Explore: no page scroll, moves panel and note never scrol
     lineMoves(TREE, band, id).length > lineMoves(TREE, band, best).length ? id : best,
   );
   expect(lineMoves(TREE, band, deep).length, 'data: the longest default-band line has ≥ 13 moves').toBeGreaterThanOrEqual(13);
-  if (target.band.bandId !== DEFAULT_BAND) await switchBand(page, DEFAULT_BAND);
   const n = await selectAfterExpandAll(page, band, deep);
   await page.setViewportSize({ width: 1440, height: 520 });
   const listOverflow = (): Promise<number> =>
@@ -1802,7 +1709,7 @@ async function playLine(
 
 test('practice happy path: the seed-42 line (newSession + pickLine + startDrill to its leaf) played by clicks → done chip, 1 done at 100%, line name shown, New this session counts its moves; Line 2 starts 2.2s later', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   expect(L.steps.length, 'at least the learner trunk moves').toBeGreaterThanOrEqual(3);
   expect(L.steps.length, 'a first line fits the 10 New moves of a session').toBeLessThanOrEqual(10);
@@ -1824,7 +1731,7 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   await clickMove(page, L.steps[0].uci);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr([L.steps[0].uci]));
   await expect(drillStatus(page)).toHaveText('Black replies…');
-  await expect(practicePanel(page)).toContainText(`A common reply at ${bandLabel(DEFAULT_BAND)} is on its way.`);
+  await expect(practicePanel(page)).toContainText('A common reply is on its way.');
   await expect.poll(() => thinkingShown(page), { message: 'Thinking… while the opponent replies' }).toBe(true);
   await page.clock.runFor(OPPONENT_MS - 50);
   await page.waitForTimeout(COMMIT_MS);
@@ -1868,7 +1775,7 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
 
 test('practice wrong move: a wrong target says Not quite, flashes red and keeps the selection; the right move then completes the line with 1 slip (0%, it will come back sooner)', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   expect(L.steps[0].uci, 'the Italian starts 1.e4').toBe('e2e4');
 
@@ -1910,7 +1817,7 @@ test('practice wrong move: a wrong target says Not quite, flashes red and keeps 
 
 test('practice illegal move: an illegal attempt also says Not quite; it and a legal wrong move at the same move count one slip', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   expect(L.steps[0].uci, 'the Italian starts 1.e4').toBe('e2e4');
 
@@ -1950,7 +1857,7 @@ test('practice slip card: a wrong move with an eval in the data shows its conseq
   test.setTimeout(60_000);
   // Along the seed-42 line, find a move of yours where some other legal move leads to a position the evals
   // cover (a move taught at another level, typically), so the card can say what it costs.
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const { positionKey, moveKey } = await annotations();
   const { consequence } = await import('../src/practice/consequence');
@@ -1999,7 +1906,7 @@ test('practice slip card: a wrong move with an eval in the data shows its conseq
 
 test("practice hint: Hint rings the expected move's from-square (computed inset 4px --hint-ring box-shadow), only that square; it counts one slip per move however often it's pressed", async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const [first, second] = L.steps;
   const hint = page.getByTestId('practice-hint');
@@ -2031,7 +1938,7 @@ test("practice hint: Hint rings the expected move's from-square (computed inset 
 
 test('practice show move: Show move rings from and to, auto-plays the move 700ms later and counts a slip', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const [first] = L.steps;
   const show = page.getByTestId('practice-show');
@@ -2057,7 +1964,7 @@ test('practice show move: Show move rings from and to, auto-plays the move 700ms
 });
 
 test('practice skip line: Skip line starts the next line at once — the line number +1, nothing else', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const skip = page.getByTestId('practice-skip');
 
@@ -2111,7 +2018,7 @@ test('practice hides the tree, eval bar, material and note: 680 board on the lef
 
   // Label rows around the board.
   const body = page.locator('body');
-  await expect(body).toContainText(`Opponent · typical replies at ${bandLabel(DEFAULT_BAND)}`);
+  await expect(body).toContainText('Opponent · typical replies');
   await expect(body).toContainText('You · White');
   await expect(body).toContainText('Click a piece, then its square — or drag it.');
 
@@ -2138,7 +2045,7 @@ test('practice hides the tree, eval bar, material and note: 680 board on the lef
 
 test('fits one screen, Practice: at the start, after a wrong move, and at Line complete!', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const panels = [PRACTICE_PANEL];
   const bottoms = ['drill-status', 'practice-hint', 'practice-show', 'practice-skip', 'drill-line', 'practice-done', 'practice-accuracy', 'practice-due', 'practice-new'];
@@ -2188,7 +2095,7 @@ test('practice board does not jump: the board stays put while Thinking…, the s
 });
 
 test('practice drag: dropping a piece back on its own square is not a move; dragging e2→e4 plays 1.e4 and Black replies', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   expect(L.steps[0].uci, 'the Italian starts 1.e4').toBe('e2e4');
   await page.goto('/?seed=42#/italian');
@@ -2233,7 +2140,7 @@ async function dragPiece(page: Page, from: string, to: string): Promise<void> {
 // black-side ticket 05 (spec "Practice UI"): only your pieces can be clicked or dragged, on both sides.
 test('practice, your pieces only: a black piece can be neither selected nor dragged, which does nothing and counts no slip; the seed-42 line then completes clean', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   await page.goto('/?seed=42#/italian');
   await enterPractice(page);
@@ -2259,7 +2166,7 @@ test('practice, your pieces only: a black piece can be neither selected nor drag
 
 test('practice review: at Line complete!, Review this line opens Explore on the completed leaf (ancestors expanded) with its why-note; Practice again starts a fresh session', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const moves = lineMoves(TREE, band, L.leafId);
   const last = moves.length - 1;
@@ -2294,35 +2201,8 @@ test('practice review: at Line complete!, Review this line opens Explore on the 
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
 });
 
-test('practice band change resets the session: after a completed line, 1800+ starts Line 1 with empty counters and none of its New moves introduced, and the old line never auto-advances it', async ({ page }) => {
-  test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
-  const L = await seededLine(TREE, band, 42);
-
-  await page.goto('/?seed=42#/italian');
-  await enterPractice(page);
-  await playLine(page, L);
-  await expectCounters(page, 1, '100%');
-
-  await switchBand(page, '1800plus');
-  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
-  await expect(lineNo(page)).toHaveText('Line 1');
-  await expectCounters(page, 0, '—');
-  await expect(drillStatus(page)).toHaveText('Your move');
-  await expect(drillLine(page)).toHaveAttribute('data-line', '');
-  await expect(lineName(page)).toHaveText('Hidden until complete');
-  await expect(doneChip(page)).toBeHidden();
-  await expect(page.locator('body')).toContainText(`Opponent · typical replies at ${bandLabel('1800plus')}`);
-  await expectProgressCounters(page, 0, 0);
-
-  // The completed line's 2.2s auto-advance must not start a Line 2 in the new session.
-  await page.waitForTimeout(AUTO_NEXT_MS + 500);
-  await expect(lineNo(page)).toHaveText('Line 1');
-  await expectCounters(page, 0, '—');
-});
-
 test('mode toggle: Practice hides the tree; back in Explore the tree returns (root + children) and a node toggle reveals its children', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const initial = rootAndChildren(band);
   const C = firstRootChildWithChildren(band);
   await page.goto('/#/italian');
@@ -2395,8 +2275,8 @@ function landingConfig(id: OpeningId): OpeningConfig {
 }
 
 function landingStats(id: OpeningId): OpeningBandStats {
-  const s = LANDING_STATS.openings[id]?.[DEFAULT_BAND];
-  if (!s) throw new Error(`${id}/${DEFAULT_BAND} missing from openings.stats.json`);
+  const s = openingStats(LANDING_STATS, id);
+  if (!s) throw new Error(`${id} missing from openings.stats.json`);
   return s;
 }
 
@@ -2493,7 +2373,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   await expect(title).toHaveText('Learn chess openings the way they’re actually played.');
   await expect(title.locator('em')).toHaveText('actually played');
   await expect(
-    hero.getByText('See every reply your opponents really make at your level, understand why each move works, then drill it until it’s automatic.', {
+    hero.getByText('See every reply your opponents really make, understand why each move works, then drill it until it’s automatic.', {
       exact: true,
     }),
   ).toBeVisible();
@@ -2568,7 +2448,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   await expect(engine.getByText(`Why ${lastLabel}`, { exact: true })).toBeVisible();
   await expect(engine.getByText(note, { exact: true })).toBeVisible();
 
-  // §01 branches: the BranchTree for the Italian at DEFAULT_BAND (cards and pills from openings.stats.json).
+  // §01 branches: the BranchTree for the Italian's one tree (cards and pills from openings.stats.json).
   const branches = landingSection(page, 'branches');
   await branches.scrollIntoViewIfNeeded();
   await expect(branches).toHaveAttribute('data-active', 'true');
@@ -2647,7 +2527,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   await expect(openingsSection.locator('h2')).toHaveText('Your openings, both sides.');
   await expect(openingsSection.locator('h2 em')).toHaveText('both sides.');
   await expect(
-    openingsSection.getByText('Pick your level, from under 1400 to 1800+. The tree adapts to what’s played there.', { exact: true }),
+    openingsSection.getByText('One tree per opening, from games at every rating.', { exact: true }),
   ).toBeVisible();
   const openingCards = page.getByTestId('opening-card');
   await expect(openingCards).toHaveCount(cards.length);
@@ -2838,7 +2718,7 @@ interface ChipProbeEl {
 
 test('material: the rows in the moves panel show captures and the +N lead; level at the start; tree nodes carry a +N chip', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
 
   // The first node (Object.keys order) whose line passes through a position that isn't level.
   let target: { id: string; moves: LineMove[]; i: number } | undefined;
@@ -2929,7 +2809,7 @@ type StyleGlobals = { getComputedStyle(e: unknown): { getPropertyValue(name: str
 
 test('opening name: panel-opening shows the full name without the ECO, wrapped (no ellipsis), in the moves panel above the step row', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
 
   // f8c5.c2c3, and the default-band node with the longest name (first in Object.keys order on ties).
   // design-v2 §4.2 right panel: the serif opening name, no ECO (was `${eco} ${name}`).
@@ -3000,11 +2880,6 @@ function readTreeJson(id: string): OpeningTree {
   return JSON.parse(readFileSync(new URL(`../src/data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree;
 }
 
-function defaultBandOf(tree: OpeningTree): BandTree {
-  const band = tree.bands.find((b) => b.bandId === DEFAULT_BAND);
-  if (!band) throw new Error(`band ${DEFAULT_BAND} missing from ${tree.openingId}.tree.json`);
-  return band;
-}
 
 test('24a routes: #/learn/<unknown or unavailable> shows not-found; nav-openings lists exactly the AVAILABLE White openings', async ({ page }) => {
   test.setTimeout(60_000); // one full page load per unavailable id (none today; a new opening's data lands one at a time)
@@ -3085,7 +2960,7 @@ test('24b another opening: #/learn/ruy-lopez renders Ruy Lopez with its trunk an
   await expect(page.getByTestId('tree-node').first()).toBeVisible();
 
   // The canvas shows the Ruy Lopez tree: the default band's root + its children.
-  await expectRendered(page, rootAndChildren(defaultBandOf(ruy)));
+  await expectRendered(page, rootAndChildren(oneTree(ruy)));
 
   // Via the gallery (openings-gallery §5): ArrowRight until the title is Queen's Gambit, then its gallery-cta.
   await page.goto('/#/openings');
@@ -3109,7 +2984,7 @@ test('24b another opening: #/learn/ruy-lopez renders Ruy Lopez with its trunk an
 test('25 practice another opening: the seed-42 London line played by clicks completes, named after its leaf, 1 done at 100%', async ({ page }) => {
   test.setTimeout(60_000);
   const london = readTreeJson('london');
-  const band = defaultBandOf(london);
+  const band = oneTree(london);
   const L = await seededLine(london, band, 42);
   expect(L.steps.length).toBeGreaterThanOrEqual(2); // at least the learner's trunk moves d4, Bf4
   expect(L.steps[0].uci, 'London starts 1.d4').toBe('d2d4');
@@ -3133,7 +3008,7 @@ test('25 practice another opening: the seed-42 London line played by clicks comp
 test("black-side smoke: #/learn/sicilian shows the Sicilian Defense, a tree of White's replies under a root card with no first move, and clicking a reply card plays its line", async ({ page }) => {
   const tree = readTreeJson('sicilian');
   expect(tree.learner, 'data: sicilian is a Black tree').toBe('black');
-  const band = defaultBandOf(tree);
+  const band = oneTree(tree);
   const root = band.nodes.root;
   expect(root.learnerMove, 'data: the root carries no first move').toBeNull();
   const rootMoves = lineMoves(tree, band, 'root');
@@ -3239,7 +3114,7 @@ async function expectSideChip(page: Page, name: string, side: 'White' | 'Black')
 test("black-side study: #/learn/sicilian faces Black — h1 at the board's top-left with flipped coordinates, flipped mini boards, the eval bar filling Black's share from the bottom (number in White's view), White's material row on top, 'as Black', root card 1…c5 · Start with no reply row", async ({ page }) => {
   const tree = readTreeJson('sicilian');
   expect(tree.learner, 'data: sicilian is a Black tree').toBe('black');
-  const band = defaultBandOf(tree);
+  const band = oneTree(tree);
   const root = band.nodes.root;
   expect(root.learnerMove, 'data: the root carries no first move').toBeNull();
   const last = tree.trunk.length - 1;
@@ -3338,7 +3213,7 @@ test("white side chip: #/learn/italian reads 'as White' beside the h1 (outside i
 test("black-side practice: #/learn/sicilian, seed 42 — White plays 1.e4 first; on a board facing Black you play c5, then the rest of the line; only black pieces respond to clicks and drags; the line completes, the counters update, and Review this line opens Explore as Black at that line", async ({ page }) => {
   test.setTimeout(60_000);
   const tree = readTreeJson('sicilian');
-  const band = defaultBandOf(tree);
+  const band = oneTree(tree);
   expect(band.nodes.root.learnerMove, 'data: the root carries no first move').toBeNull();
   const L = await seededLine(tree, band, 42);
   expect(L.steps[0].before, 'White moves first: 1.e4').toEqual(['e2e4']);
@@ -3351,7 +3226,7 @@ test("black-side practice: #/learn/sicilian, seed 42 — White plays 1.e4 first;
 
   // White moves first: "White replies…" over an empty line, and no Hint, until 1.e4 lands 550ms later.
   await expect(drillStatus(page)).toHaveText('White replies…');
-  await expect(practicePanel(page)).toContainText(`A common reply at ${band.label} is on its way.`);
+  await expect(practicePanel(page)).toContainText('A common reply is on its way.');
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
   await expect.poll(() => thinkingShown(page), { message: 'Thinking… while White moves first' }).toBe(true);
   await expect(page.getByTestId('practice-hint')).toBeDisabled();
@@ -3361,7 +3236,7 @@ test("black-side practice: #/learn/sicilian, seed 42 — White plays 1.e4 first;
   await expectSquareAt(page, 'a8', { col: 7, row: 7 });
   const [top, bottom] = [page.locator('.practice-side').first(), page.locator('.practice-side').last()];
   await expect(page.locator('.practice-side')).toHaveCount(2);
-  await expect(top).toHaveText(`Opponent · typical replies at ${band.label}`);
+  await expect(top).toHaveText('Opponent · typical replies');
   await expect(top.locator('.side-swatch')).toHaveAttribute('data-side', 'white');
   await expect(bottom).toHaveText('You · Black');
   await expect(bottom.locator('.side-swatch')).toHaveAttribute('data-side', 'black');
@@ -3434,7 +3309,7 @@ test("sicilian study: #/learn/sicilian shows the Sicilian Defense on a board fac
   const tree = readTreeJson('sicilian');
   expect(tree.learner, 'data: sicilian is a Black tree').toBe('black');
   expect(tree.trunkSan, 'data: the Sicilian trunk').toEqual(['e4', 'c5']);
-  const band = defaultBandOf(tree);
+  const band = oneTree(tree);
   const root = band.nodes.root;
   expect(root.learnerMove, 'data: the root carries no first move').toBeNull();
 
@@ -3460,7 +3335,7 @@ test("sicilian study: #/learn/sicilian shows the Sicilian Defense on a board fac
 test('sicilian practice: seed 42 — White plays 1.e4 first, you play c5, and the line goes on and completes; the counters update', async ({ page }) => {
   test.setTimeout(60_000);
   const tree = readTreeJson('sicilian');
-  const band = defaultBandOf(tree);
+  const band = oneTree(tree);
   const L = await seededLine(tree, band, 42);
   expect(L.steps[0].before, 'White moves first: 1.e4').toEqual(['e2e4']);
   expect(L.steps[0].uci, 'then you play c5').toBe('c7c5');
@@ -3563,12 +3438,12 @@ test('failed demo load: with italian.tree aborted the landing still renders its 
 // level with its side, "Known x of y", the Learning moves and the due count.
 // ---------------------------------------------------------------------------------------------
 
-/** The level rows you've practised (ticket 04: each practised opening lists all three levels, the others "Not started"). */
-const progressLevels = (page: Page) => page.locator('[data-testid="progress-level"][data-started="true"]');
-const progressLevel = (page: Page, openingId: string, bandId: BandId) =>
-  page.locator(`[data-testid="progress-level"][data-opening="${openingId}"][data-band="${bandId}"]`);
+/** The openings you've practised (one-tree: one card each, only started openings are listed). */
+const progressLevels = (page: Page) => page.getByTestId('progress-opening');
 const progressOpening = (page: Page, openingId: string) =>
   page.locator(`[data-testid="progress-opening"][data-opening="${openingId}"]`);
+/** An opening card's one mastery block (one-tree: no per-level rows). */
+const progressLevel = (page: Page, openingId: string) => progressOpening(page, openingId).getByTestId('progress-mastery');
 const progressGroup = (page: Page, side: 'white' | 'black') =>
   page.locator(`[data-testid="progress-group"][data-side="${side}"]`);
 const storageNotice = (page: Page) => page.getByTestId('progress-storage-notice');
@@ -3583,7 +3458,7 @@ const goHash = (page: Page, hash: string): Promise<void> =>
 const progressKey = (before: string[], uci: string): string =>
   `${fenAfter(before).split(' ').slice(0, 4).join(' ')}|${uci}`;
 
-/** Every distinct move of yours at a level: on each node's line, the plies of your side. */
+/** Every distinct move of yours in a tree: on each node's line, the plies of your side. */
 function yourKeysAt(tree: OpeningTree, band: BandTree): Set<string> {
   const keys = new Set<string>();
   const yours = tree.learner === 'white' ? 0 : 1;
@@ -3600,27 +3475,26 @@ function yourKeysAt(tree: OpeningTree, band: BandTree): Set<string> {
 const lineKeys = (line: SeededLine): Set<string> => new Set(line.steps.map((s) => progressKey(s.before, s.uci)));
 
 /**
- * One practised level: its side, level label, mastery, Learning count and due count. Ticket 04 groups the
- * openings by side (the row sits in its side's group) and gives the due count per opening (here, one level).
+ * One practised opening: its side, mastery, Learning count and due count. Ticket 04 groups the openings by
+ * side (the card sits in its side's group); one-tree: one mastery block per opening, no level label.
  */
 async function expectLevelCard(
   page: Page,
-  want: { openingId: string; bandId: BandId; side: 'White' | 'Black'; known: number; total: number; learning: number; due: number },
+  want: { openingId: string; side: 'White' | 'Black'; known: number; total: number; learning: number; due: number },
 ): Promise<void> {
-  const card = progressLevel(page, want.openingId, want.bandId);
-  const label = `${want.openingId} ${want.bandId}`;
+  const card = progressLevel(page, want.openingId);
+  const label = want.openingId;
   await expect(card, label).toHaveCount(1);
   const group = progressGroup(page, want.side === 'White' ? 'white' : 'black');
   await expect(group.locator('h2'), label).toHaveText(`As ${want.side}`);
-  await expect(group.locator(`[data-testid="progress-level"][data-opening="${want.openingId}"][data-band="${want.bandId}"]`), label).toHaveCount(1);
-  await expect(card.getByTestId('progress-band'), label).toHaveText(bandLabel(want.bandId));
+  await expect(group.locator(`[data-testid="progress-opening"][data-opening="${want.openingId}"]`), label).toHaveCount(1);
   await expect(card.getByTestId('progress-known'), label).toHaveText(`Known ${want.known} of ${want.total}`);
   await expect(card.getByTestId('progress-learning'), label).toHaveText(`Learning ${want.learning}`);
   await expect(progressOpening(page, want.openingId).getByTestId('progress-opening-due'), label).toHaveText(`${want.due} due`);
 }
 
 test('progress empty state: browsing in Explore records nothing; #/progress says "Practise any opening to start your streak" and its button opens the openings', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   await page.goto('/#/italian');
   await treeNode(page, band.nodes.root.children[0]).click();
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
@@ -3643,9 +3517,9 @@ test('progress empty state: browsing in Explore records nothing; #/progress says
   await expect.poll(() => hashOf(page)).toBe('#/openings');
 });
 
-test("progress survives a reload: after a clean seeded Practice line, #/progress lists the Italian Game as White at 1400–1800 — Known 0 of the level's moves, the line's moves Learning, none due until tomorrow", async ({ page }) => {
+test("progress survives a reload: after a clean seeded Practice line, #/progress lists the Italian Game as White — Known 0 of its moves, the line's moves Learning, none due until tomorrow", async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const total = yourKeysAt(TREE, band).size;
   const played = lineKeys(L).size;
@@ -3663,19 +3537,19 @@ test("progress survives a reload: after a clean seeded Practice line, #/progress
   await page.reload();
   await expect(page.getByTestId('progress-page')).toBeVisible();
   await expect(storageNotice(page)).toHaveCount(0);
-  await expect(progressLevels(page), 'only the practised opening and level').toHaveCount(1);
+  await expect(progressLevels(page), 'only the practised opening').toHaveCount(1);
   // Opponent moves count for nothing; each of your moves is Learning after one clean review, due tomorrow.
-  await expectLevelCard(page, { openingId: 'italian', bandId: DEFAULT_BAND, side: 'White', known: 0, total, learning: played, due: 0 });
+  await expectLevelCard(page, { openingId: 'italian', side: 'White', known: 0, total, learning: played, due: 0 });
 
   // The next day, the whole line is due.
   await page.clock.setSystemTime(day0 + 24 * 3600_000);
   await page.reload();
-  await expectLevelCard(page, { openingId: 'italian', bandId: DEFAULT_BAND, side: 'White', known: 0, total, learning: played, due: played });
+  await expectLevelCard(page, { openingId: 'italian', side: 'White', known: 0, total, learning: played, due: played });
 });
 
 test('progress slip: a wrong attempt on 1.e4 leaves that move Learning and due again today, unlike the clean moves, also after a reload', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   expect(L.steps[0].uci, 'the Italian starts 1.e4').toBe('e2e4');
   const total = yourKeysAt(TREE, band).size;
@@ -3695,9 +3569,9 @@ test('progress slip: a wrong attempt on 1.e4 leaves that move Learning and due a
 
   await goHash(page, '#/progress');
   // Every move of the line is Learning; only the slipped 1.e4 is due now.
-  await expectLevelCard(page, { openingId: 'italian', bandId: DEFAULT_BAND, side: 'White', known: 0, total, learning: played, due: 1 });
+  await expectLevelCard(page, { openingId: 'italian', side: 'White', known: 0, total, learning: played, due: 1 });
   await page.reload();
-  await expectLevelCard(page, { openingId: 'italian', bandId: DEFAULT_BAND, side: 'White', known: 0, total, learning: played, due: 1 });
+  await expectLevelCard(page, { openingId: 'italian', side: 'White', known: 0, total, learning: played, due: 1 });
 });
 
 test('progress with storage blocked: Practice still works, and #/progress shows the storage notice with the line kept in memory', async ({ page }) => {
@@ -3713,7 +3587,7 @@ test('progress with storage blocked: Practice still works, and #/progress shows 
       },
     });
   });
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
 
   await page.goto('/?seed=42#/italian');
@@ -3726,7 +3600,6 @@ test('progress with storage blocked: Practice still works, and #/progress shows 
   await expect(storageNotice(page)).toContainText('Progress can’t be saved in this browser');
   await expectLevelCard(page, {
     openingId: 'italian',
-    bandId: DEFAULT_BAND,
     side: 'White',
     known: 0,
     total: yourKeysAt(TREE, band).size,
@@ -3738,7 +3611,7 @@ test('progress with storage blocked: Practice still works, and #/progress shows 
 
 // ---------------------------------------------------------------------------------------------
 // Progress, ticket 02 (.scratch/progress, spec "Practice line picking"): Practice picks a line through your due
-// moves first, then lines that introduce New moves (10 a session), else "All caught up at {level}" with
+// moves first, then lines that introduce New moves (10 a session), else "All caught up" with
 // "Review anyway". A slipped line still comes back after two others. The panel shows "Due today: N" and
 // "New this session: x/10" in place of the round bar.
 // ---------------------------------------------------------------------------------------------
@@ -3793,7 +3666,7 @@ const keyAt = (moves: string[], i: number): string => progressKey(moves.slice(0,
 
 test('progress due first: the next day Practice serves the line you played first, "Due today" counting its moves; New this session starts again at 0/10', async ({ page }) => {
   test.setTimeout(90_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const day0 = new Date(2026, 9, 5, 10, 0).getTime();
   await page.clock.install({ time: day0 });
@@ -3818,7 +3691,7 @@ test('progress due first: the next day Practice serves the line you played first
 
 test('progress slip comes back: a hint on the last move of your seeded line queues it and Due today shows 1; the next lines bring that move back, the line itself by Line 4', async ({ page }) => {
   test.setTimeout(120_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const last = L.steps.length - 1;
   const slipped = progressKey(L.steps[last].before, L.steps[last].uci);
@@ -3859,9 +3732,9 @@ function introducedSoFar(first: SeededLine, lines: string[][]): number {
   return keys.size;
 }
 
-test('progress caught up: with every move of the level Known and none due, Practice says "All caught up at 1400–1800"; Review anyway plays on, line after line', async ({ page }) => {
+test('progress caught up: with every move of the tree Known and none due, Practice says "All caught up"; Review anyway plays on, line after line', async ({ page }) => {
   test.setTimeout(90_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const day0 = new Date(2026, 9, 5, 10, 0).getTime();
   // Every move of yours at this level Known, next due in three weeks.
   const record = {
@@ -3876,9 +3749,9 @@ test('progress caught up: with every move of the level Known and none due, Pract
   const { newSession, pickLine, reviewAnyway } = await sessionModule();
   const { parseProgress } = await progressModule();
   const rng = mulberry32(42);
-  const first = pickLine(newSession(band.bandId), TREE, band, parseProgress(text), day0, rng);
+  const first = pickLine(newSession(), TREE, parseProgress(text), day0, rng);
   expect(first.leafId, 'nothing to pick').toBeNull();
-  const anyway = pickLine(reviewAnyway(first.session), TREE, band, parseProgress(text), day0, rng);
+  const anyway = pickLine(reviewAnyway(first.session), TREE, parseProgress(text), day0, rng);
   const R = lineTo(TREE, band, anyway.leafId!);
 
   await page.clock.install({ time: day0 });
@@ -3890,7 +3763,7 @@ test('progress caught up: with every move of the level Known and none due, Pract
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
 
   // Caught up: the message, Review anyway, the counters; nothing to play (no line card, buttons disabled).
-  await expect(drillStatus(page)).toHaveText('All caught up at 1400–1800');
+  await expect(drillStatus(page)).toHaveText('All caught up');
   await expect(page.getByTestId('practice-sub')).toHaveText('Nothing is due right now. Come back tomorrow, or review anyway.');
   await expect(reviewAnywayButton(page)).toHaveText('Review anyway');
   await expect(learnMoreButton(page), 'no New move is left to learn').toHaveCount(0);
@@ -3918,7 +3791,7 @@ test('progress caught up: with every move of the level Known and none due, Pract
 
 test('progress New allowance: a fresh seeded session stops at its 10 New moves with "Learn 10 more", not "All caught up"; clicking it goes on with a new line, the counter reading /20', async ({ page }) => {
   test.setTimeout(120_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   await page.clock.install({ time: new Date(2026, 9, 5, 10, 0).getTime() });
 
@@ -4014,7 +3887,7 @@ const toastsSeen = (page: Page): Promise<string[]> => page.evaluate(() => (globa
 
 test('progress daily goal: a seeded tally one line short of 20, the seed-42 line meets the goal on its last move of yours — "Daily goal reached · 1-day streak" toasts politely, once (not on the next line, nor after a reload), and the study header shows a 1-day streak chip, still there the next day', async ({ page }) => {
   test.setTimeout(120_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const n = L.steps.length;
   const day0 = new Date(2026, 9, 5, 10, 0).getTime();
@@ -4151,10 +4024,10 @@ test('progress goal picker: 12 reviews today against the default 20; picking 10 
 });
 
 // ---------------------------------------------------------------------------------------------
-// Progress, ticket 04 (.scratch/progress, spec "Surfaces"): the gallery shows your mastery at the selected level
-// ("Known N%", rounded down) or "Not started", without loading any tree; #/progress groups your practised openings
-// by side, each with its mastery per level, due count and a Practise link, plus the total due and Reset progress
-// behind a confirmation; "{Opening} · {level}: every move Known" toasts once per opening and level.
+// Progress, ticket 04 (.scratch/progress, spec "Surfaces"; one-tree: no levels): the gallery shows your readiness
+// ("Ready N") or "Not started", without loading any tree; #/progress groups your practised openings by side, each
+// with its mastery, due count and a Practise link, plus the total due and Reset progress behind a confirmation;
+// "{Opening}: every move Known" toasts once per opening.
 // ---------------------------------------------------------------------------------------------
 
 const DAY0 = new Date(2026, 9, 5, 10, 0).getTime(); // 5 Oct 2026, 10:00 local
@@ -4167,39 +4040,39 @@ const KNOWN: SeededMemory = { state: 'known', clean: 3, due: '2026-10-26', last:
 /** Slipped on yesterday: Learning, due since then. */
 const SLIPPED: SeededMemory = { state: 'learning', clean: 0, due: '2026-10-04', last: DAY0 - DAY_MS };
 
-/** A stored progress record (spec "Record"): your moves by key, the index of each practised level, the tallies. */
+/** A stored progress record (spec "Record"; one-tree "Progress carried over"): your moves by key, the index of each practised opening, the tallies. */
 const progressRecord = (
   moves: Record<string, SeededMemory>,
-  index: Record<string, Partial<Record<BandId, string[]>>>,
+  index: Record<string, string[]>,
   days: Record<string, { reviews: number; goal: number }> = {},
-): string => JSON.stringify({ version: 1, moves, index, days, goal: 20 });
+): string =>
+  JSON.stringify({
+    version: 1,
+    moves,
+    openingIndex: Object.fromEntries(Object.entries(index).map(([id, keys]) => [id, { moves: keys, punishes: [] }])),
+    days,
+    goal: 20,
+  });
 
-/** The keys of your moves at one level of an opening's tree, as a list. */
-const levelKeys = (tree: OpeningTree, bandId: BandId): string[] => {
-  const band = tree.bands.find((b) => b.bandId === bandId);
-  if (!band) throw new Error(`band ${bandId} missing from ${tree.openingId}.tree.json`);
-  return [...yourKeysAt(tree, band)];
-};
+/** The keys of your moves in an opening's one tree, as a list. */
+const levelKeys = (tree: OpeningTree): string[] => [...yourKeysAt(tree, oneTree(tree))];
 
 const storedProgress = (page: Page): Promise<string | null> =>
   page.evaluate(() =>
     (globalThis as unknown as { localStorage: { getItem(k: string): string | null } }).localStorage.getItem('chess-tree:progress'),
   );
 
-test('progress in the gallery: "Not started" at every level on a fresh record; after a clean seeded Italian line, "Ready 0" at 1400–1800 only; with 10 of its moves Known, "Ready N" (the Known share alone, rounded), on a load that requests no tree', async ({ page }) => {
+test('progress in the gallery: "Not started" on a fresh record; after a clean seeded Italian line, "Ready 0" for the Italian only; with 10 of its moves Known, "Ready N" (the Known share alone, rounded), on a load that requests no tree', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   await page.clock.install({ time: DAY0 });
 
   await page.goto('/#/openings');
   await expect(page.getByTestId('gallery-title')).toHaveText('Italian Game');
-  for (const b of BANDS) {
-    await page.getByTestId(`band-${b.id}`).click();
-    await expect(galleryMastery(page), b.id).toHaveText('Not started');
-  }
+  await expect(galleryMastery(page)).toHaveText('Not started');
 
-  // One clean line in Practice: your moves are Learning, none Known yet, so the level is started at 0%.
+  // One clean line in Practice: your moves are Learning, none Known yet, so the opening is started at 0%.
   await page.goto('/?seed=42#/italian');
   await enterPractice(page);
   await playLine(page, L);
@@ -4207,16 +4080,14 @@ test('progress in the gallery: "Not started" at every level on a fresh record; a
   await goHash(page, '#/openings');
   await expect(page.getByTestId('gallery-title')).toHaveText('Italian Game');
   await expect(galleryMastery(page)).toHaveText('Ready 0');
-  await page.getByTestId('band-u1400').click();
-  await expect(galleryMastery(page), 'another level').toHaveText('Not started');
   await page.getByTestId('gallery-next').click();
   await expect(page.getByTestId('gallery-title')).toHaveText('Ruy Lopez');
   await expect(galleryMastery(page), 'another opening, though it shares 1.e4 and 2.Nf3').toHaveText('Not started');
 
-  // 10 of the level's moves Known: 10 of N, rounded down. A fresh load of the gallery reads it without any tree.
-  const keys = levelKeys(TREE, DEFAULT_BAND);
+  // 10 of the opening's moves Known: 10 of N, rounded. A fresh load of the gallery reads it without any tree.
+  const keys = levelKeys(TREE);
   const known = Object.fromEntries(keys.slice(0, 10).map((k) => [k, KNOWN]));
-  await storeProgress(page, progressRecord(known, { italian: { [DEFAULT_BAND]: keys } }));
+  await storeProgress(page, progressRecord(known, { italian: keys }));
   const trees: string[] = [];
   page.on('request', (req) => {
     if (/\.tree\.json$/.test(new URL(req.url()).pathname)) trees.push(req.url());
@@ -4225,42 +4096,36 @@ test('progress in the gallery: "Not started" at every level on a fresh record; a
   await expect(page.getByTestId('gallery-title')).toHaveText('Italian Game');
   await expect(galleryMastery(page)).toHaveText(`Ready ${Math.round((10 * 100) / keys.length)}`);
   await page.screenshot({ path: 'test-results/progress-gallery-mastery.png' });
-  await page.getByTestId('band-1800plus').click();
-  await expect(galleryMastery(page)).toHaveText('Not started');
   expect(trees, 'the gallery loads no tree').toEqual([]);
 });
 
-test('progress page, filled: your openings grouped by side (White: Italian Game, London System; Black: Sicilian Defense), each with three level rows (Known x of y and Learning, or "Not started"), its due count and a Practise link to #/learn/<id>; the total due counts a move shared by two levels once', async ({ page }) => {
+test('progress page, filled: your openings grouped by side (White: Italian Game, London System; Black: Sicilian Defense), each with one mastery block (Known x of y and Learning), its due count and a Practise link to #/learn/<id>; the total due adds them up', async ({ page }) => {
   test.setTimeout(60_000);
   const sicilian = readTreeJson('sicilian');
   const london = readTreeJson('london');
-  const itMid = levelKeys(TREE, '1400-1800');
-  const itLow = levelKeys(TREE, 'u1400');
-  const sicMid = levelKeys(sicilian, '1400-1800');
-  const lonHigh = levelKeys(london, '1800plus');
-  // Italian at 1400–1800: 10 Known, 5 slipped (due); Sicilian: 3 Known, 4 slipped; London indexed only. The
-  // Italian under 1400 shares some of these moves (the trunk at least), so they count there too.
+  const it = levelKeys(TREE);
+  const sic = levelKeys(sicilian);
+  const lon = levelKeys(london);
+  // Italian: 10 Known, 5 slipped (due); Sicilian: 3 Known, 4 slipped; London indexed only.
   const moves: Record<string, SeededMemory> = {};
-  for (const k of itMid.slice(0, 10)) moves[k] = KNOWN;
-  for (const k of itMid.slice(10, 15)) moves[k] = SLIPPED;
-  for (const k of sicMid.slice(0, 3)) moves[k] = KNOWN;
-  for (const k of sicMid.slice(3, 7)) moves[k] = SLIPPED;
-  const index = { italian: { '1400-1800': itMid, u1400: itLow }, sicilian: { '1400-1800': sicMid }, london: { '1800plus': lonHigh } };
-  const shared = itLow.filter((k) => itMid.includes(k));
-  expect(shared.length, 'data: the two Italian levels share moves').toBeGreaterThan(0);
+  for (const k of it.slice(0, 10)) moves[k] = KNOWN;
+  for (const k of it.slice(10, 15)) moves[k] = SLIPPED;
+  for (const k of sic.slice(0, 3)) moves[k] = KNOWN;
+  for (const k of sic.slice(3, 7)) moves[k] = SLIPPED;
+  const index = { italian: it, sicilian: sic, london: lon };
   const counts = (keys: string[]) => ({
     known: keys.filter((k) => moves[k] === KNOWN).length,
     learning: keys.filter((k) => moves[k] === SLIPPED).length,
     total: keys.length,
   });
-  const dueIn = (...levels: string[][]) => new Set(levels.flat().filter((k) => moves[k] === SLIPPED)).size;
+  const dueIn = (...openings: string[][]) => new Set(openings.flat().filter((k) => moves[k] === SLIPPED)).size;
   await page.clock.install({ time: DAY0 });
   await storeProgress(page, progressRecord(moves, index));
 
   await page.goto('/#/progress');
   await expect(page.getByTestId('progress-today'), 'practised: Today shows').toBeVisible();
   await expect(page.getByTestId('progress-empty')).toHaveCount(0);
-  const totalDue = dueIn(itMid, itLow, sicMid, lonHigh);
+  const totalDue = dueIn(it, sic, lon);
   expect(totalDue, 'data: something is due').toBeGreaterThan(1);
   await expect(page.getByTestId('progress-due-total')).toHaveText(`${totalDue} moves due`);
 
@@ -4274,32 +4139,25 @@ test('progress page, filled: your openings grouped by side (White: Italian Game,
   await expect(progressGroup(page, 'white').getByTestId('progress-opening-name')).toHaveText(['Italian Game', 'London System']);
   await expect(progressGroup(page, 'black').getByTestId('progress-opening-name')).toHaveText(['Sicilian Defense']);
 
-  // Each opening: its three levels, practised or "Not started"; its due count; Practise.
-  const want: { id: string; due: number; levels: Partial<Record<BandId, string[]>> }[] = [
-    { id: 'italian', due: dueIn(itMid, itLow), levels: index.italian },
-    { id: 'london', due: 0, levels: index.london },
-    { id: 'sicilian', due: dueIn(sicMid), levels: index.sicilian },
+  // Each opening: one mastery block, no level label; its due count; Practise.
+  const want: { id: string; due: number; keys: string[] }[] = [
+    { id: 'italian', due: dueIn(it), keys: it },
+    { id: 'london', due: 0, keys: lon },
+    { id: 'sicilian', due: dueIn(sic), keys: sic },
   ];
   for (const o of want) {
     const card = progressOpening(page, o.id);
     await expect(card.getByTestId('progress-opening-due'), o.id).toHaveText(`${o.due} due`);
     await expect(card.getByTestId('progress-practice'), o.id).toHaveText('Practise');
     await expect(card.getByTestId('progress-practice'), o.id).toHaveAttribute('href', `#/learn/${o.id}?mode=practice`);
-    await expect(card.getByTestId('progress-band'), o.id).toHaveText(BANDS.map((b) => b.label));
-    for (const b of BANDS) {
-      const row = progressLevel(page, o.id, b.id);
-      const keys = o.levels[b.id];
-      if (keys === undefined) {
-        await expect(row.getByTestId('progress-known'), `${o.id} ${b.id}`).toHaveText('Not started');
-        await expect(row.getByTestId('progress-learning'), `${o.id} ${b.id}`).toHaveCount(0);
-      } else {
-        const c = counts(keys);
-        await expect(row.getByTestId('progress-known'), `${o.id} ${b.id}`).toHaveText(`Known ${c.known} of ${c.total}`);
-        await expect(row.getByTestId('progress-learning'), `${o.id} ${b.id}`).toHaveText(`Learning ${c.learning}`);
-      }
-    }
+    await expect(card.getByTestId('progress-mastery'), o.id).toHaveCount(1);
+    for (const gone of ['progress-band', 'progress-level']) await expect(card.getByTestId(gone), `${o.id}: no ${gone}`).toHaveCount(0);
+    const c = counts(o.keys);
+    const row = progressLevel(page, o.id);
+    await expect(row.getByTestId('progress-known'), o.id).toHaveText(`Known ${c.known} of ${c.total}`);
+    await expect(row.getByTestId('progress-learning'), o.id).toHaveText(`Learning ${c.learning}`);
   }
-  await expect(progressLevels(page), 'four levels practised').toHaveCount(4);
+  await expect(progressLevels(page), 'three openings practised').toHaveCount(3);
   await page.screenshot({ path: 'test-results/progress-page-filled.png', fullPage: true });
 
   // Practise opens that opening's study app, in Practice.
@@ -4311,10 +4169,10 @@ test('progress page, filled: your openings grouped by side (White: Italian Game,
 
 test('progress reset: Reset progress asks first — Cancel or Escape keeps everything, stored too; confirming clears the record and saves it: the empty state, also after a reload, and the gallery says "Not started"', async ({ page }) => {
   test.setTimeout(60_000);
-  const keys = levelKeys(TREE, DEFAULT_BAND);
+  const keys = levelKeys(TREE);
   const record = progressRecord(
     Object.fromEntries(keys.slice(0, 10).map((k) => [k, KNOWN])),
-    { italian: { [DEFAULT_BAND]: keys } },
+    { italian: keys },
     { '2026-10-05': { reviews: 7, goal: 20 } },
   );
   await page.clock.install({ time: DAY0 });
@@ -4353,14 +4211,14 @@ test('progress reset: Reset progress asks first — Cancel or Escape keeps every
   await expect(galleryMastery(page)).toHaveText('Not started');
 });
 
-test('progress mastery toast: every move of the Italian Game at 1400–1800 Known but 1.e4 (two clean reviews, due today); its clean review in the due-first line completes the level — "Italian Game · 1400–1800: every move Known" toasts, then the goal toast that same review earned; never again (another line, a reload); the gallery reads Ready', async ({ page }) => {
+test('progress mastery toast: every move of the Italian Game Known but 1.e4 (two clean reviews, due today); its clean review in the due-first line completes the opening — "Italian Game: every move Known" toasts, then the goal toast that same review earned; never again (another line, a reload); the gallery reads Ready', async ({ page }) => {
   test.setTimeout(90_000);
-  const MASTERED = 'Italian Game · 1400–1800: every move Known';
+  const MASTERED = 'Italian Game: every move Known';
   const GOAL = 'Daily goal reached · 1-day streak';
-  const band = bandOf(DEFAULT_BAND);
-  const keys = levelKeys(TREE, DEFAULT_BAND);
+  const band = oneTree(TREE);
+  const keys = levelKeys(TREE);
   const e4 = progressKey([], 'e2e4');
-  expect(keys, 'data: 1.e4 is yours at this level').toContain(e4);
+  expect(keys, 'data: 1.e4 is yours in the tree').toContain(e4);
   const almost: SeededMemory = { state: 'learning', clean: 2, due: '2026-10-05', last: DAY0 - 3 * DAY_MS };
   const moves = Object.fromEntries(keys.map((k) => [k, k === e4 ? almost : KNOWN]));
   // 19 reviews today: the review of 1.e4 also meets the daily goal.
@@ -4368,7 +4226,7 @@ test('progress mastery toast: every move of the Italian Game at 1400–1800 Know
   // The app's first pick with ?seed=42: due first, and 1.e4 is in every line (the heaviest wins; rng on a tie).
   const { newSession, pickLine } = await sessionModule();
   const { parseProgress } = await progressModule();
-  const first = pickLine(newSession(band.bandId), TREE, band, parseProgress(text), DAY0, mulberry32(42));
+  const first = pickLine(newSession(), TREE, parseProgress(text), DAY0, mulberry32(42));
   if (first.leafId === null) throw new Error('1.e4 is due, so a line is picked');
   const L = lineTo(TREE, band, first.leafId);
   expect(L.steps[0].uci).toBe('e2e4');
@@ -4381,7 +4239,7 @@ test('progress mastery toast: every move of the Italian Game at 1400–1800 Know
   await expectProgressCounters(page, 1, 0);
   expect(await toastsSeen(page), 'starting Practice writes the index: not 100% yet').toEqual([]);
 
-  // 1.e4, cleanly: Known, so every move of the level is; the toast shows at once, the goal toast after it.
+  // 1.e4, cleanly: Known, so every move of the opening is; the toast shows at once, the goal toast after it.
   await expect(drillStatus(page)).toHaveText('Your move');
   await clickMove(page, 'e2e4');
   await expect(toast(page)).toHaveText(MASTERED);
@@ -4391,15 +4249,15 @@ test('progress mastery toast: every move of the Italian Game at 1400–1800 Know
   expect(await toastsSeen(page)).toEqual([MASTERED, GOAL]);
 
   // Caught up; another line anyway, the same day: no toast.
-  await expect(drillStatus(page)).toHaveText('All caught up at 1400–1800', { timeout: AUTO_NEXT_MS + 5_000 });
+  await expect(drillStatus(page)).toHaveText('All caught up', { timeout: AUTO_NEXT_MS + 5_000 });
   await reviewAnywayButton(page).click();
   await playCurrentLine(page, TREE, band);
-  expect(await toastsSeen(page), 'once per opening and level').toEqual([MASTERED, GOAL]);
+  expect(await toastsSeen(page), 'once per opening').toEqual([MASTERED, GOAL]);
 
-  // After a reload: Practice rewrites the index of a level already celebrated, and another line: no toast.
+  // After a reload: Practice rewrites the index of an opening already celebrated, and another line: no toast.
   await page.reload();
   await page.getByTestId('mode-practice').click();
-  await expect(drillStatus(page)).toHaveText('All caught up at 1400–1800');
+  await expect(drillStatus(page)).toHaveText('All caught up');
   await reviewAnywayButton(page).click();
   await playCurrentLine(page, TREE, band);
   expect(await toastsSeen(page), 'not after a reload').toEqual([]);
@@ -4407,7 +4265,7 @@ test('progress mastery toast: every move of the Italian Game at 1400–1800 Know
   await goHash(page, '#/openings');
   await expect(galleryMastery(page)).toHaveText(/^Ready \d+$/);
   await goHash(page, '#/progress');
-  await expect(progressLevel(page, 'italian', DEFAULT_BAND).getByTestId('progress-known')).toHaveText(`Known ${keys.length} of ${keys.length}`);
+  await expect(progressLevel(page, 'italian').getByTestId('progress-known')).toHaveText(`Known ${keys.length} of ${keys.length}`);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -4482,7 +4340,7 @@ function pickCase(band: BandTree, id: string): ReplayCase {
 }
 
 test('reply chips at the root: one per root reply — its label, share and your move — under the board and above the note, with one ink arrow each on the board, more opaque the more popular', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const want = expectedChips(band, 'root');
   expect(want.length, 'data: the root has ≥ 3 replies').toBeGreaterThanOrEqual(3);
   await page.goto('/#/italian');
@@ -4507,7 +4365,7 @@ test('reply chips at the root: one per root reply — its label, share and your 
 });
 
 test('reply chips: hovering one turns its arrow the accent colour (only its); moving off restores ink; keyboard focus does the same', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const want = expectedChips(band, 'root');
   await page.goto('/#/italian');
   await expectArrows(page, want);
@@ -4531,7 +4389,7 @@ test('reply chips: hovering one turns its arrow the accent colour (only its); mo
 });
 
 test("reply chips: clicking one selects that child in the tree and the moves panel, replaying only its two moves from the parent's position; its own replies follow", async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const first = band.nodes.root.children[0];
   const c = pickCase(band, first);
   expect(c.start, "data: replayStart is the root's position").toBe(bandLine(TREE, band).length - 1);
@@ -4567,7 +4425,7 @@ test("reply chips: clicking one selects that child in the tree and the moves pan
 });
 
 test('reply chips: keyboard — Enter or Space on a focused chip picks it; under reduced motion the cursor jumps to the end at once', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const second = band.nodes.root.children[1];
   const c = pickCase(band, second);
   const items = page.getByTestId('line-move');
@@ -4594,7 +4452,7 @@ test('reply chips: keyboard — Enter or Space on a focused chip picks it; under
 
 test('end of line: a leaf shows End of line and Practise this line (no chips, no arrows); stepping back shows the replies there; Practise this line opens Practice on that line, and Review this line brings it back', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   // A leaf that the seed-42 session would not pick first, so Practice can only be on it because it was chosen.
   const seeded = await seededLine(TREE, band, 42);
   const leaf = Object.keys(band.nodes)
@@ -4721,7 +4579,7 @@ async function settledTransform(page: Page): Promise<string> {
 }
 
 test('tree focus: after picking a deep node by chips, its line is in focus — path cards opaque with accent, thicker edges; its replies at 0.75; every other card and edge at 0.35; no opacity transition under reduced motion', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const deep = Object.keys(band.nodes)
     .filter((id) => band.nodes[id].children.length > 0)
     .sort((a, b) => band.nodes[b].depth - band.nodes[a].depth)[0];
@@ -4779,7 +4637,7 @@ test('tree focus: after picking a deep node by chips, its line is in focus — p
 });
 
 test('tree focus: hovering a reply chip rings its card in the tree (accent outline, fully opaque); moving off clears it; keyboard focus does the same; opacity transitions when motion is allowed', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const [first, second] = band.nodes.root.children;
   await page.goto('/#/italian');
 
@@ -4806,7 +4664,7 @@ test('tree focus: hovering a reply chip rings its card in the tree (accent outli
 });
 
 test('tree focus: a hovered chip that leaves the row (the cursor stepped back by keyboard, the pointer still) leaves no ring behind in the tree; the new row starts unhovered', async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const first = band.nodes.root.children[0];
   const replies = band.nodes[first].children;
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -4835,7 +4693,7 @@ test('tree focus: a hovered chip that leaves the row (the cursor stepped back by
 
 test('tree focus: the selected card is kept in view — a branch picked by chip after the tree was panned away glides into view; a line end already in view leaves the tree still; one panned away glides in', async ({ page }) => {
   test.setTimeout(60_000);
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   // P: a node with 2–4 replies, two of them line ends (leaves) with your move after the reply.
   const P = Object.keys(band.nodes).find((id) => {
     const kids = band.nodes[id].children;
@@ -4883,7 +4741,7 @@ test('tree focus: the selected card is kept in view — a branch picked by chip 
 });
 
 test("tree focus: a pick while you're zooming the tree leaves your view alone (the focus glide never fights a gesture in progress)", async ({ page }) => {
-  const band = bandOf(DEFAULT_BAND);
+  const band = oneTree(TREE);
   const pick = firstRootChildWithChildren(band); // its pick would normally glide the tree to it and its replies
   await page.goto('/#/italian');
   await expect(replyChip(page, pick)).toBeVisible();

@@ -93,7 +93,7 @@ export interface SiteFigures {
  */
 export function profileStats(p: Progress, now: number): { streak: number; known: number; openings: number; days: PracticeDay[] } {
   const known = Object.values(p.moves).filter((m) => m.state === 'known').length
-  const openings = Object.values(p.index).filter((levels) => Object.values(levels).some((keys) => keys?.some((k) => Object.hasOwn(p.moves, k)))).length
+  const openings = Object.values(p.openingIndex).filter((entry) => entry.moves.some((k) => Object.hasOwn(p.moves, k))).length
   const today = new Date(now)
   const days: PracticeDay[] = []
   for (let back = PRACTICE_GRID_DAYS - 1; back >= 0; back--) {

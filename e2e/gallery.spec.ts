@@ -3,15 +3,16 @@ import { test, expect } from '@playwright/test';
 import { Chess } from 'chess.js';
 import type { Square } from 'chess.js';
 import type { Page } from '@playwright/test';
-import { AVAILABLE, BANDS, DEFAULT_BAND, OPENINGS } from '../src/openings';
-import type { BandId, OpeningConfig, OpeningId } from '../src/openings';
+import { AVAILABLE, OPENINGS } from '../src/openings';
+import type { OpeningConfig, OpeningId } from '../src/openings';
+import { openingStats } from '../src/tree/stats';
 import type { OpeningBandStats, OpeningsStatsFile } from '../src/tree/stats';
 import { formatLine, formatPercent, moveLabel, sanLine } from '../src/tree/format';
 import { formatEval } from '../src/tree/annotations';
 
 // design-v2 (docs/active/design-v2.spec.md §4.4, §6 gallery.spec.ts, §8.8, §8.15, §8.18): the openings
 // gallery as a three.js stage. Pixels are never asserted (§3): the stage's testable surface is the wrapper's
-// data attributes (data-opening-id, data-band, data-phase, data-played, data-fallback), its overlays, and
+// data attributes (data-opening-id, data-phase, data-played, data-fallback), its overlays, and
 // the visually hidden `gallery-replies` list.
 // src/gallery/stage/timeline is imported lazily, inside the tests that need it, so this file loads (and
 // the tests that don't need it run) before that module exists.
@@ -28,16 +29,10 @@ const LIST: OpeningConfig[] = OPENINGS.filter(
   (o) => o.learner === 'white' && AVAILABLE.includes(o.id) && STATS.openings[o.id] !== undefined,
 );
 
-function statsOf(id: OpeningId, band: BandId): OpeningBandStats {
-  const s = STATS.openings[id]?.[band];
-  if (!s) throw new Error(`openings.stats.json has no ${id} / ${band}`);
+function statsOf(id: OpeningId): OpeningBandStats {
+  const s = openingStats(STATS, id);
+  if (!s) throw new Error(`openings.stats.json has no ${id}`);
   return s;
-}
-
-function bandLabel(id: BandId): string {
-  const b = BANDS.find((x) => x.id === id);
-  if (!b) throw new Error(`no band ${id}`);
-  return b.label;
 }
 
 const hashOf = (page: Page): string => new URL(page.url()).hash;
@@ -104,10 +99,10 @@ function expectedReplies(o: OpeningConfig, st: OpeningBandStats): string[] {
   );
 }
 
-async function expectReplies(page: Page, o: OpeningConfig, band: BandId): Promise<void> {
-  const st = statsOf(o.id, band);
-  await expect(page.getByTestId('gallery-replies'), `${o.id} / ${band}: one reply list`).toHaveCount(1);
-  await expect(replyEls(page), `${o.id} / ${band}: gallery-reply texts = stats branches, in order`).toHaveText(
+async function expectReplies(page: Page, o: OpeningConfig): Promise<void> {
+  const st = statsOf(o.id);
+  await expect(page.getByTestId('gallery-replies'), `${o.id}: one reply list`).toHaveCount(1);
+  await expect(replyEls(page), `${o.id}: gallery-reply texts = stats branches, in order`).toHaveText(
     expectedReplies(o, st),
   );
 }
@@ -123,13 +118,12 @@ const replyListStyle = (page: Page) =>
   });
 
 /**
- * §4.4 overlays: "Most played replies · {band.label}" plus the trunk, and "Move your cursor to look around".
+ * §4.4 overlays: "Most played replies" plus the trunk, and "Move your cursor to look around".
  * Coordinator decision: the WebGL fallback keeps every overlay except the cursor hint (no 3D to look around).
  */
-async function expectOverlays(page: Page, o: OpeningConfig, band: BandId, { fallback = false } = {}): Promise<void> {
+async function expectOverlays(page: Page, o: OpeningConfig, { fallback = false } = {}): Promise<void> {
   const gallery = galleryEl(page);
-  const label = bandLabel(band).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  await expect(gallery.getByText(new RegExp(`most played replies · ${label}`, 'i')), `${o.id}: replies label`).toBeVisible();
+  await expect(gallery.getByText('Most played replies', { exact: true }), `${o.id}: replies label`).toBeVisible();
   const hint = gallery.getByText('Move your cursor to look around');
   if (fallback) await expect(hint, `${o.id}: no cursor hint in the 2D fallback`).toHaveCount(0);
   else await expect(hint, `${o.id}: cursor hint`).toBeVisible();
@@ -139,10 +133,10 @@ async function expectOverlays(page: Page, o: OpeningConfig, band: BandId, { fall
   expect(await trunk.count(), `${o.id}: trunk in the stage overlay and in the stats panel`).toBeGreaterThanOrEqual(2);
 }
 
-/** §4.4 stats panel for opening `o` at list position `index` with band `band`. */
-async function expectStats(page: Page, o: OpeningConfig, index: number, band: BandId): Promise<void> {
-  const st = statsOf(o.id, band);
-  const tag = `${o.id} / ${band}`;
+/** §4.4 stats panel for opening `o` at list position `index`. */
+async function expectStats(page: Page, o: OpeningConfig, index: number): Promise<void> {
+  const st = statsOf(o.id);
+  const tag = o.id;
   await expect(page.getByTestId('gallery-title'), tag).toHaveText(o.name);
   await expect(page.locator('.g-eco'), tag).toHaveText(
     `${st.opening?.eco ? `${st.opening.eco} · ` : ''}${index + 1} / ${LIST.length}`,
@@ -169,7 +163,7 @@ test('G1 stage timeline: #/openings shows gallery-stage for the first opening; d
   const { stageTimeline } = await stageTimelineModule();
   expect(LIST.length, 'at least one AVAILABLE opening with stats').toBeGreaterThan(0);
   const o = LIST[0];
-  const st = statsOf(o.id, DEFAULT_BAND);
+  const st = statsOf(o.id);
   const tl = stageTimeline(o.trunk.length, st.branches.length);
 
   await openGalleryWithClock(page);
@@ -179,11 +173,10 @@ test('G1 stage timeline: #/openings shows gallery-stage for the first opening; d
   await expect(gallery).toHaveAttribute('data-count', String(LIST.length));
   await expect(page.getByTestId('gallery-title')).toHaveText(o.name);
   await expect(stage).toHaveAttribute('data-opening-id', o.id);
-  await expect(stage).toHaveAttribute('data-band', DEFAULT_BAND);
   // WebGL works headless (SwiftShader): a real canvas, not the 2D fallback.
   await expect(stage.locator('canvas'), 'one WebGL canvas in the stage').toHaveCount(1);
   await expect(stage).not.toHaveAttribute('data-fallback', 'true');
-  await expectOverlays(page, o, DEFAULT_BAND);
+  await expectOverlays(page, o);
 
   // Mounted ≤ 500ms ago, before the first move at 700ms: pieces dropping, nothing played.
   await expect(stage).toHaveAttribute('data-phase', 'drop');
@@ -206,10 +199,10 @@ test('G1 stage timeline: #/openings shows gallery-stage for the first opening; d
   await expect(stage).toHaveAttribute('data-opening-id', o.id);
 });
 
-test('G2 replies at done: gallery-reply texts equal the default-band stats branches in order, in a visually hidden list; screenshot gallery.png after done + runFor(1000)', async ({ page }) => {
+test('G2 replies at done: gallery-reply texts equal the opening stats branches in order, in a visually hidden list; screenshot gallery.png after done + runFor(1000)', async ({ page }) => {
   const { stageTimeline } = await stageTimelineModule();
   const o = LIST[0];
-  const st = statsOf(o.id, DEFAULT_BAND);
+  const st = statsOf(o.id);
   await openGalleryWithClock(page);
   await stageClock(page).to(stageTimeline(o.trunk.length, st.branches.length).doneAt + 50);
   await expect(stageEl(page)).toHaveAttribute('data-phase', 'done');
@@ -219,8 +212,8 @@ test('G2 replies at done: gallery-reply texts equal the default-band stats branc
   await expect(stageEl(page)).toHaveAttribute('data-phase', 'done');
   await page.screenshot({ path: 'test-results/gallery.png' });
 
-  await expectReplies(page, o, DEFAULT_BAND);
-  expect(st.branches.length, 'the default band has 3–5 branches').toBeGreaterThanOrEqual(3);
+  await expectReplies(page, o);
+  expect(st.branches.length, 'the opening has 3–5 branches').toBeGreaterThanOrEqual(3);
 
   const s = await replyListStyle(page);
   const visuallyHidden =
@@ -233,7 +226,7 @@ test('G3 arrows and buttons: ArrowRight → next opening, remounted at drop; pre
   expect(LIST.length, 'needs ≥ 2 AVAILABLE openings with stats').toBeGreaterThanOrEqual(2);
   const [first, second] = LIST;
   const last = LIST[LIST.length - 1];
-  const doneOf = (o: OpeningConfig) => stageTimeline(o.trunk.length, statsOf(o.id, DEFAULT_BAND).branches.length).doneAt;
+  const doneOf = (o: OpeningConfig) => stageTimeline(o.trunk.length, statsOf(o.id).branches.length).doneAt;
   const gallery = galleryEl(page);
   const stage = stageEl(page);
   const prev = page.getByTestId('gallery-prev');
@@ -267,7 +260,7 @@ test('G3 arrows and buttons: ArrowRight → next opening, remounted at drop; pre
   await stageClock(page).to(doneOf(second) + 50);
   await expect(stage).toHaveAttribute('data-phase', 'done');
   await expect(stage).toHaveAttribute('data-played', String(second.trunk.length));
-  await expectReplies(page, second, DEFAULT_BAND);
+  await expectReplies(page, second);
 
   // gallery-prev → back to the first.
   await prev.click();
@@ -399,56 +392,23 @@ test('G4 gallery-cta: renders exactly "Study the Italian Game →" (spacing inta
   await expect(page.getByTestId('tree-node').first()).toBeVisible();
 });
 
-test('G5 band switch: band-1800plus restarts the stage at drop with that band\'s reach, label and replies; the band carries over to the next opening', async ({ page }) => {
-  const { stageTimeline } = await stageTimelineModule();
-  const o = LIST[0];
+test('G5 no level anywhere: no level switcher, no level in the stage label or the stats; Ready N is the opening\'s', async ({ page }) => {
+  await page.goto('/#/openings');
   const stage = stageEl(page);
-  const doneOf = (band: BandId) => stageTimeline(o.trunk.length, statsOf(o.id, band).branches.length).doneAt;
-  expect(statsOf(o.id, '1800plus').reach, 'fixture: the bands differ in reach').not.toBe(statsOf(o.id, DEFAULT_BAND).reach);
-  expect(expectedReplies(o, statsOf(o.id, '1800plus')), 'fixture: the bands differ in replies').not.toEqual(
-    expectedReplies(o, statsOf(o.id, DEFAULT_BAND)),
-  );
-
-  await openGalleryWithClock(page);
-  await expect(page.getByTestId(`band-${DEFAULT_BAND}`)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('band-1800plus')).toHaveAttribute('aria-pressed', 'false');
-  await expect(stage).toHaveAttribute('data-band', DEFAULT_BAND);
-  await expectStats(page, o, 0, DEFAULT_BAND);
-  await stageClock(page).to(doneOf(DEFAULT_BAND) + 50);
-  await expect(stage).toHaveAttribute('data-phase', 'done');
-  await expectReplies(page, o, DEFAULT_BAND);
-
-  await page.getByTestId('band-1800plus').click();
-  await expect(page.getByTestId('band-1800plus')).toHaveAttribute('aria-pressed', 'true');
-  await expect(stage).toHaveAttribute('data-band', '1800plus');
-  await expect(stage).toHaveAttribute('data-opening-id', o.id);
-  await expect(stage, 'remounted: back to drop').toHaveAttribute('data-phase', 'drop');
-  await expect(stage, 'remounted: nothing played').toHaveAttribute('data-played', '0');
-  await expect(page.getByTestId('gallery-reach')).toHaveText(formatPercent(statsOf(o.id, '1800plus').reach));
-  await expectStats(page, o, 0, '1800plus');
-  await expectOverlays(page, o, '1800plus');
-  await stageClock(page).to(doneOf('1800plus') + 50);
-  await expect(stage).toHaveAttribute('data-phase', 'done');
-  await expectReplies(page, o, '1800plus');
-
-  await page.getByTestId('band-u1400').click();
-  await expect(stage).toHaveAttribute('data-band', 'u1400');
-  await expect(stage).toHaveAttribute('data-phase', 'drop');
-  await expectStats(page, o, 0, 'u1400');
-
-  // Band state lives in Gallery, so the next opening opens on the same band.
-  expect(LIST.length, 'needs ≥ 2 AVAILABLE openings with stats').toBeGreaterThanOrEqual(2);
-  await page.keyboard.press('ArrowRight');
-  await expect(stage).toHaveAttribute('data-opening-id', LIST[1].id);
-  await expect(stage).toHaveAttribute('data-band', 'u1400');
-  await expect(page.getByTestId('band-u1400')).toHaveAttribute('aria-pressed', 'true');
-  await expectStats(page, LIST[1], 1, 'u1400');
+  await expect(stage).toBeVisible();
+  await expect(page.locator('[data-testid^="band-"]'), 'no level switcher').toHaveCount(0);
+  await expect(stage).not.toHaveAttribute('data-band', /.*/);
+  await expect(galleryEl(page).getByText(/1400|1800|level/i)).toHaveCount(0);
+  await page.goto('/#/openings/black');
+  await expect(stageEl(page)).toHaveAttribute('data-opening-id', BLACK_LIST[0].id);
+  await expect(page.locator('[data-testid^="band-"]')).toHaveCount(0);
+  await expect(galleryEl(page).getByText(/1400|1800|level/i)).toHaveCount(0);
 });
 
 test('G6 stats panel: every opening shows its stats; gallery-punish is the count stats.punishable (London "0") under "opponent replies you can punish"; eval caption "engine eval"', async ({ page }) => {
   const london = LIST.findIndex((o) => o.id === 'london');
   expect(london, 'London is in the gallery').toBeGreaterThan(0);
-  expect(statsOf('london', DEFAULT_BAND).punishable, 'fixture: London has no punishable replies').toBe(0);
+  expect(statsOf('london').punishable, 'fixture: London has no punishable replies').toBe(0);
 
   await page.goto('/#/openings');
   await expect(stageEl(page)).toBeVisible();
@@ -456,7 +416,7 @@ test('G6 stats panel: every opening shows its stats; gallery-punish is the count
     if (i > 0) await page.keyboard.press('ArrowRight');
     await expect(galleryEl(page)).toHaveAttribute('data-index', String(i));
     await expect(stageEl(page)).toHaveAttribute('data-opening-id', o.id);
-    await expectStats(page, o, i, DEFAULT_BAND);
+    await expectStats(page, o, i);
     await expect(page.getByText('opponent replies you can punish', { exact: true })).toBeVisible();
     await expect(page.getByText('engine eval', { exact: true }), 'the eval caption is just "engine eval"').toBeVisible();
     if (o.id === 'london') {
@@ -481,7 +441,7 @@ test('G7 reduced motion: every listed opening shows data-phase=done, every ply p
     // The final state is rendered by the WebGL stage itself, not the fallback.
     await expect(stage.locator('canvas'), `${o.id}: still a WebGL canvas`).toHaveCount(1);
     await expect(stage, o.id).not.toHaveAttribute('data-fallback', 'true');
-    await expectReplies(page, o, DEFAULT_BAND);
+    await expectReplies(page, o);
   }
 });
 
@@ -516,14 +476,13 @@ test('G9 WebGL unavailable: the stage falls back to a 2D MiniBoard with data-fal
   await expect(stage).toBeVisible();
   await expect(stage).toHaveAttribute('data-fallback', 'true');
   await expect(stage).toHaveAttribute('data-opening-id', o.id);
-  await expect(stage).toHaveAttribute('data-band', DEFAULT_BAND);
   await expect(stage, 'fallback is the final state at once').toHaveAttribute('data-phase', 'done');
   await expect(stage.locator('.mini-board'), 'a MiniBoard of the trunk end').toHaveCount(1);
-  await expectOverlays(page, o, DEFAULT_BAND, { fallback: true });
+  await expectOverlays(page, o, { fallback: true });
 
-  await expectReplies(page, o, DEFAULT_BAND);
+  await expectReplies(page, o);
   await expect(page.getByTestId('gallery-replies')).toBeVisible();
-  for (let i = 0; i < statsOf(o.id, DEFAULT_BAND).branches.length; i++) await expect(replyEls(page).nth(i)).toBeVisible();
+  for (let i = 0; i < statsOf(o.id).branches.length; i++) await expect(replyEls(page).nth(i)).toBeVisible();
   const s = await replyListStyle(page);
   expect(
     s.width > 1 && s.height > 1 && (s.clipPath === 'none' || s.clipPath === '') && (s.clip === 'auto' || s.clip === '') && s.opacity !== '0',
@@ -536,7 +495,7 @@ test('G9 WebGL unavailable: the stage falls back to a 2D MiniBoard with data-fal
   await expect(stage).toHaveAttribute('data-opening-id', LIST[1].id);
   await expect(stage).toHaveAttribute('data-fallback', 'true');
   await expect(stage).toHaveAttribute('data-phase', 'done');
-  await expectReplies(page, LIST[1], DEFAULT_BAND);
+  await expectReplies(page, LIST[1]);
   await expect(page.getByTestId('gallery-title')).toHaveText(LIST[1].name);
 });
 
@@ -625,13 +584,12 @@ function expectedBlackReplies(o: OpeningConfig, st: OpeningBandStats): string[] 
   );
 }
 
-async function expectBlackScreen(page: Page, o: OpeningConfig, index: number, band: BandId): Promise<void> {
-  const st = statsOf(o.id, band);
-  const tag = `${o.id} / ${band}`;
+async function expectBlackScreen(page: Page, o: OpeningConfig, index: number): Promise<void> {
+  const st = statsOf(o.id);
+  const tag = o.id;
   const lineText = formatLine(sanLine(bandLineOf(o, st)));
   await expect(page.getByTestId('gallery-title'), tag).toHaveText(o.name);
   await expect(stageEl(page), tag).toHaveAttribute('data-opening-id', o.id);
-  await expect(stageEl(page), tag).toHaveAttribute('data-band', band);
   await expect(page.locator('.g-eco'), tag).toContainText(`${index + 1} / ${BLACK_LIST.length}`);
   expect(st.rootLearnerSan, `${tag}: data: no first move in the stats`).toBeUndefined();
   await expect(page.getByTestId('gallery-first-move'), `${tag}: no first move, so no first-move line`).toHaveCount(0);
@@ -639,7 +597,7 @@ async function expectBlackScreen(page: Page, o: OpeningConfig, index: number, ba
   await expect(page.locator('.g-overlay-trunk'), `${tag}: the overlay's trunk text is the band line`).toHaveText(lineText);
   await expect(page.getByTestId('gallery-reach'), tag).toHaveText(formatPercent(st.reach));
   await expect(page.getByTestId('gallery-punish'), tag).toHaveText(String(st.punishable));
-  await expect(replyEls(page), `${tag}: gallery-reply texts = that level's Black stats branches, after the band line`).toHaveText(
+  await expect(replyEls(page), `${tag}: gallery-reply texts = the opening's Black stats branches, after the band line`).toHaveText(
     expectedBlackReplies(o, st),
   );
   await expect(page.getByTestId('gallery-cta'), tag).toHaveAttribute('href', `#/learn/${o.id}`);
@@ -657,7 +615,7 @@ test('B1 side toggle: White / Black after the gallery label, White by default; g
 
   await page.goto('/#/openings');
   await expect(stageEl(page)).toBeVisible();
-  // Same markup as the level switcher: a button group of aria-pressed buttons, in the header beside it.
+  // A button group of aria-pressed buttons, in the header.
   const toggle = page.locator('[data-testid="gallery-header"] .header-centre > .button-group[role="group"][aria-label="Side"]');
   await expect(toggle).toHaveCount(1);
   await expect(toggle.locator('button')).toHaveText(['White', 'Black']);
@@ -679,15 +637,15 @@ test('B1 side toggle: White / Black after the gallery label, White by default; g
   for (const [i, o] of BLACK_LIST.entries()) {
     if (i > 0) await page.keyboard.press('ArrowRight');
     await expect(gallery).toHaveAttribute('data-index', String(i));
-    await expectBlackScreen(page, o, i, DEFAULT_BAND);
+    await expectBlackScreen(page, o, i);
   }
   await expect(page.getByTestId('gallery-next'), 'the last Black screen').toBeDisabled();
 });
 
-test('B2 Black stage: it plays the band line (the King\'s Pawn Game: the trunk, ending on your e5) on the stageTimeline marks, then the replies of that level\'s Black stats', async ({ page }) => {
+test('B2 Black stage: it plays the band line (the King\'s Pawn Game: the trunk, ending on your e5) on the stageTimeline marks, then the replies of its Black stats', async ({ page }) => {
   const { stageTimeline } = await stageTimelineModule();
   const o = BLACK_LIST[0];
-  const st = statsOf(o.id, DEFAULT_BAND);
+  const st = statsOf(o.id);
   const line = bandLineOf(o, st);
   expect(st.rootLearnerUci, "data: Black's own opening has no first move at the root").toBeUndefined();
   expect(line, 'the band line is the trunk').toEqual(o.trunk);
@@ -698,7 +656,7 @@ test('B2 Black stage: it plays the band line (the King\'s Pawn Game: the trunk, 
   await expect(page.getByTestId('gallery-side-black')).toHaveAttribute('aria-pressed', 'true');
   await expect(stage.locator('canvas'), 'one WebGL canvas in the stage').toHaveCount(1);
   await expect(stage).not.toHaveAttribute('data-fallback', 'true');
-  await expectBlackScreen(page, o, 0, DEFAULT_BAND);
+  await expectBlackScreen(page, o, 0);
   await expect(stage).toHaveAttribute('data-phase', 'drop');
   await expect(stage).toHaveAttribute('data-played', '0');
 
@@ -734,7 +692,7 @@ test('B3 Black CTA: "Study the King\'s Pawn Game as Black →" opens #/learn/kin
   await expect(galleryEl(page)).toBeVisible();
   await expect(page.getByTestId('gallery-side-black')).toHaveAttribute('aria-pressed', 'true');
   await expect(galleryEl(page)).toHaveAttribute('data-count', String(BLACK_LIST.length));
-  await expectBlackScreen(page, o, 0, DEFAULT_BAND);
+  await expectBlackScreen(page, o, 0);
 
   await page.getByTestId('gallery-side-white').click();
   await expect.poll(() => hashOf(page)).toBe('#/openings');
@@ -748,7 +706,7 @@ test('black-openings: the Black gallery includes the Sicilian Defense; its scree
   const index = BLACK_LIST.findIndex((o) => o.id === 'sicilian');
   expect(index, 'the Sicilian is an AVAILABLE Black opening with stats').toBeGreaterThanOrEqual(0);
   const o = BLACK_LIST[index];
-  expect(statsOf('sicilian', DEFAULT_BAND).rootLearnerSan, 'data: no first move in the Sicilian stats').toBeUndefined();
+  expect(statsOf('sicilian').rootLearnerSan, 'data: no first move in the Sicilian stats').toBeUndefined();
 
   await page.goto('/#/openings/black');
   const gallery = galleryEl(page);
@@ -763,38 +721,32 @@ test('black-openings: the Black gallery includes the Sicilian Defense; its scree
   const cta = page.getByTestId('gallery-cta');
   await expect(cta).toHaveAttribute('href', '#/learn/sicilian');
   await expect(cta).toHaveText('Study the Sicilian Defense as Black →', { useInnerText: true });
-  await expectBlackScreen(page, o, index, DEFAULT_BAND);
+  await expectBlackScreen(page, o, index);
 });
 
-test('B4 switching sides keeps the level and resets to the first opening, both ways', async ({ page }) => {
+test('B4 switching sides resets to the first opening, both ways', async ({ page }) => {
   expect(LIST.length, 'needs ≥ 2 White openings').toBeGreaterThanOrEqual(2);
   const gallery = galleryEl(page);
   const stage = stageEl(page);
   await page.goto('/#/openings');
   await expect(stage).toBeVisible();
 
-  // White, 1800+, second opening → Black: the first Black opening, still 1800+.
-  await page.getByTestId('band-1800plus').click();
+  // White, second opening → Black: the first Black opening.
   await page.keyboard.press('ArrowRight');
   await expect(gallery).toHaveAttribute('data-index', '1');
   await expect(stage).toHaveAttribute('data-opening-id', LIST[1].id);
   await page.getByTestId('gallery-side-black').click();
   await expect.poll(() => hashOf(page)).toBe('#/openings/black');
   await expect(gallery).toHaveAttribute('data-index', '0');
-  await expect(page.getByTestId('band-1800plus')).toHaveAttribute('aria-pressed', 'true');
-  await expectBlackScreen(page, BLACK_LIST[0], 0, '1800plus');
+  await expectBlackScreen(page, BLACK_LIST[0], 0);
 
-  // A level change on the Black side carries back to White, which starts at its first opening again.
-  await page.getByTestId('band-u1400').click();
-  await expectBlackScreen(page, BLACK_LIST[0], 0, 'u1400');
+  // Back to White, which starts at its first opening again.
   await page.getByTestId('gallery-side-white').click();
   await expect.poll(() => hashOf(page)).toBe('#/openings');
   await expect(gallery).toHaveAttribute('data-index', '0');
   await expect(gallery).toHaveAttribute('data-count', String(LIST.length));
-  await expect(page.getByTestId('band-u1400')).toHaveAttribute('aria-pressed', 'true');
-  await expect(stage).toHaveAttribute('data-band', 'u1400');
-  await expectStats(page, LIST[0], 0, 'u1400');
-  await expectReplies(page, LIST[0], 'u1400');
+  await expectStats(page, LIST[0], 0);
+  await expectReplies(page, LIST[0]);
   await expect(page.getByTestId('gallery-first-move')).toHaveCount(0);
 });
 
@@ -840,7 +792,7 @@ test('B5 the empty state is per side: no White openings with stats → gallery-e
 test('B6 Black stage from Black\'s side: the WebGL stage reaches done with the band line played; settled screenshot gallery-black.png (checked by eye)', async ({ page }) => {
   const { stageTimeline } = await stageTimelineModule();
   const o = BLACK_LIST[0];
-  const st = statsOf(o.id, DEFAULT_BAND);
+  const st = statsOf(o.id);
   const line = bandLineOf(o, st);
   const errors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));
@@ -895,7 +847,7 @@ const blackViewSquare = (i: number): Square => `${'hgfedcba'[i % 8]}${Math.floor
 test('B7 Black WebGL fallback: the 2D board is flipped to Black\'s side (h1 at the top-left) and shows the band-line end with your last move tinted', async ({ page }) => {
   await page.addInitScript({ content: NO_WEBGL });
   const o = BLACK_LIST[0];
-  const st = statsOf(o.id, DEFAULT_BAND);
+  const st = statsOf(o.id);
   const line = bandLineOf(o, st);
   const first = line[line.length - 1];
   const end = new Chess();
@@ -908,7 +860,7 @@ test('B7 Black WebGL fallback: the 2D board is flipped to Black\'s side (h1 at t
   await expect(stage, 'fallback is the final state at once').toHaveAttribute('data-phase', 'done');
   await expect(stage).toHaveAttribute('data-played', String(line.length));
   await expect(stage.locator('.mini-board'), 'one MiniBoard, of the band-line end').toHaveCount(1);
-  await expectOverlays(page, { ...o, trunk: line }, DEFAULT_BAND, { fallback: true });
+  await expectOverlays(page, { ...o, trunk: line }, { fallback: true });
 
   const cells = await fallbackCells(page);
   expect(cells).toHaveLength(64);
@@ -1152,7 +1104,7 @@ test('review: when the WebGL2 probe succeeds but the renderer gets no context, t
   await expect(stage.locator('.mini-board'), 'a MiniBoard of the trunk end').toHaveCount(1);
   await expect(page.locator('canvas'), 'no WebGL canvas left behind').toHaveCount(0);
   await expect(page.getByTestId('load-error')).toHaveCount(0);
-  await expectReplies(page, o, DEFAULT_BAND);
+  await expectReplies(page, o);
   await expect(page.getByTestId('gallery-replies')).toBeVisible();
 
   // The next opening falls back the same way; the gallery stays usable.

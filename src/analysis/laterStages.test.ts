@@ -37,7 +37,6 @@ function game({ id, side = 'white', daysAgo = 1, plies = MOVES.length, marks = {
     playedAt: NOW - daysAgo * DAY,
     openingId: 'queens-gambit',
     side,
-    bandId: '1400-1800',
     result: 'loss',
     inBookPlies: 8,
     leftFirst: 'you',

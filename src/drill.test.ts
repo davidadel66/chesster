@@ -178,7 +178,7 @@ function deepFreeze<T>(o: T): T {
 
 describe('startDrill', () => {
   it('initial position, no moves, nodeId null, your-move, 0 wrong attempts, no lastResult', () => {
-    const s = startDrill(TREE, BAND);
+    const s = startDrill(TREE);
     expect(s.fen).toBe(START_FEN);
     expect(s.fen).toBe(new Chess().fen());
     expect(s.moves).toEqual([]);
@@ -191,7 +191,7 @@ describe('startDrill', () => {
   });
 
   it('first expected move is the first trunk move', () => {
-    expect(expectedMove(startDrill(TREE, BAND))).toBe('e2e4');
+    expect(expectedMove(startDrill(TREE))).toBe('e2e4');
   });
 });
 
@@ -202,7 +202,7 @@ describe('startDrill', () => {
 describe('trunk flow', () => {
   it('learner plays e2e4, g1f3, f1c4; opponent plays e7e5, b8c6 without calling rng', () => {
     const rng = fixed(0.5);
-    let s = startDrill(TREE, BAND);
+    let s = startDrill(TREE);
     const learner: string[] = [];
     const opponent: string[] = [];
 
@@ -238,7 +238,7 @@ describe('trunk flow', () => {
   });
 
   it("after the last trunk move: nodeId 'root', status opponent-to-move, fen = root position", () => {
-    let s = startDrill(TREE, BAND);
+    let s = startDrill(TREE);
     s = submitMove(s, 'e2e4');
     s = playOpponentMove(s, fixed(0));
     s = submitMove(s, 'g1f3');
@@ -250,7 +250,7 @@ describe('trunk flow', () => {
   });
 
   it("after the last trunk move with a childless root: nodeId 'root', status complete", () => {
-    let s = startDrill(BARE_TREE, BARE_BAND);
+    let s = startDrill(BARE_TREE);
     s = submitMove(s, 'e2e4');
     s = playOpponentMove(s, fixed(0));
     s = submitMove(s, 'g1f3');
@@ -336,7 +336,7 @@ describe('playOpponentMove: weighted pick at a tree node', () => {
 
   it('rng is called exactly once per tree opponent move over a whole line (0 in the trunk)', () => {
     const rng = vi.fn<Rng>(() => 0);
-    let s = startDrill(TREE, BAND);
+    let s = startDrill(TREE);
     for (const [learner, opp] of [['e2e4', true], ['g1f3', true], ['f1c4', false]] as const) {
       s = submitMove(s, learner);
       if (opp) s = playOpponentMove(s, rng);
@@ -377,7 +377,7 @@ describe('playOpponentMove: weighted pick at a tree node', () => {
 
 describe('submitMove: wrong / illegal / correct', () => {
   it('legal but not expected → wrongAttempts + 1, lastResult wrong, fen/moves/status unchanged', () => {
-    const s0 = startDrill(TREE, BAND);
+    const s0 = startDrill(TREE);
     const s1 = submitMove(s0, 'd2d4');
     expect(s1).toEqual({ ...s0, wrongAttempts: 1, lastResult: 'wrong' });
     const s2 = submitMove(s1, 'g1f3'); // legal at the start, but the trunk wants e2e4
@@ -389,7 +389,7 @@ describe('submitMove: wrong / illegal / correct', () => {
   });
 
   it("illegal → lastResult 'illegal' only; wrongAttempts, fen, moves unchanged", () => {
-    const s0 = startDrill(TREE, BAND);
+    const s0 = startDrill(TREE);
     const wrong = submitMove(submitMove(s0, 'd2d4'), 'b1c3');
     expect(wrong.wrongAttempts).toBe(2);
 
@@ -400,7 +400,7 @@ describe('submitMove: wrong / illegal / correct', () => {
     const ill2 = submitMove(ill, 'e7e5'); // a Black move with White to move
     expect(ill2).toEqual({ ...wrong, lastResult: 'illegal' });
 
-    const ill3 = submitMove(startDrill(TREE, BAND), 'e2e5');
+    const ill3 = submitMove(startDrill(TREE), 'e2e5');
     expect(ill3.wrongAttempts).toBe(0);
     expect(ill3.lastResult).toBe('illegal');
     expect(ill3.moves).toEqual([]);
@@ -409,7 +409,7 @@ describe('submitMove: wrong / illegal / correct', () => {
   });
 
   it("correct after wrong attempts → move applied, wrongAttempts reset to 0, lastResult 'correct'", () => {
-    const s0 = startDrill(TREE, BAND);
+    const s0 = startDrill(TREE);
     const wrong = submitMove(submitMove(s0, 'd2d4'), 'b1c3');
     const ok = submitMove(wrong, 'e2e4');
     expect(ok.wrongAttempts).toBe(0);
@@ -421,7 +421,7 @@ describe('submitMove: wrong / illegal / correct', () => {
   });
 
   it('correct after an illegal attempt also clears lastResult to correct', () => {
-    const ill = submitMove(startDrill(TREE, BAND), 'e2e5');
+    const ill = submitMove(startDrill(TREE), 'e2e5');
     const ok = submitMove(ill, 'e2e4');
     expect(ok.lastResult).toBe('correct');
     expect(ok.moves).toEqual(['e2e4']);
@@ -516,7 +516,7 @@ describe('guards: calls in the wrong status are no-ops', () => {
 
   it('playOpponentMove when your-move returns the same state and does not call rng', () => {
     const rng = fixed(0);
-    const s = startDrill(TREE, BAND);
+    const s = startDrill(TREE);
     expect(playOpponentMove(s, rng)).toBe(s);
     const t = yourMoveAt(A);
     expect(playOpponentMove(t, rng)).toBe(t);
@@ -533,7 +533,7 @@ describe('guards: calls in the wrong status are no-ops', () => {
 
   it('expectedMove is null unless status is your-move', () => {
     expect(expectedMove(rootState(BAND))).toBeNull();
-    expect(expectedMove(submitMove(startDrill(TREE, BAND), 'e2e4'))).toBeNull();
+    expect(expectedMove(submitMove(startDrill(TREE), 'e2e4'))).toBeNull();
     expect(expectedMove(playOpponentMove(rootState(BAND), fixed(0.999)))).toBeNull();
   });
 });
@@ -564,7 +564,7 @@ describe('purity: deep-frozen inputs are never mutated', () => {
       return frozen;
     };
 
-    let s = keep(startDrill(tree, band));
+    let s = keep(startDrill(tree));
     s = keep(submitMove(s, 'd2d4')); // wrong
     s = keep(submitMove(s, 'e2e5')); // illegal
     s = keep(submitMove(s, 'e2e4'));
@@ -590,7 +590,7 @@ describe('purity: deep-frozen inputs are never mutated', () => {
   });
 
   it('each transition returns a new object (not the input) when something changes', () => {
-    const s0 = deepFreeze(startDrill(TREE, BAND));
+    const s0 = deepFreeze(startDrill(TREE));
     const wrong = submitMove(s0, 'd2d4');
     const ill = submitMove(s0, 'e2e5');
     const ok = submitMove(s0, 'e2e4');
@@ -682,7 +682,7 @@ describe('startDrill with targetLeafId', () => {
     // rng values that would steer the weighted pick away from each target at the root.
     for (const v of [0, 0.5, 0.999]) {
       const rng = fixed(v);
-      const { end, visited, statuses } = playOut(startDrill(TREE, BAND, target), rng);
+      const { end, visited, statuses } = playOut(startDrill(TREE, target), rng);
       expect(rng).not.toHaveBeenCalled();
       expect(visited).toEqual(pathTo(BAND, target));
       expect(end.status).toBe('complete');
@@ -697,7 +697,7 @@ describe('startDrill with targetLeafId', () => {
   });
 
   it('the start state is the same initial position as without a target', () => {
-    const s = startDrill(TREE, BAND, A1);
+    const s = startDrill(TREE, A1);
     expect(s.fen).toBe(START_FEN);
     expect(s.moves).toEqual([]);
     expect(s.nodeId).toBeNull();
@@ -710,7 +710,7 @@ describe('startDrill with targetLeafId', () => {
 
   it('the target survives wrong and illegal attempts along the way', () => {
     const rng = fixed(0); // would pick A at the root
-    const { end, visited } = playOut(startDrill(TREE, BAND, B1), rng, true);
+    const { end, visited } = playOut(startDrill(TREE, B1), rng, true);
     expect(rng).not.toHaveBeenCalled();
     expect(visited).toEqual([B, B1]);
     expect(end.nodeId).toBe(B1);
@@ -719,7 +719,7 @@ describe('startDrill with targetLeafId', () => {
 
   it('target A1 (learner move ends the line): your-move at A1, then complete on 5.d4', () => {
     const rng = fixed(0.999); // would pick C at the root
-    let s = startDrill(TREE, BAND, A1);
+    let s = startDrill(TREE, A1);
     for (const m of ['e2e4', 'g1f3']) s = playOpponentMove(submitMove(s, m), rng);
     s = submitMove(s, 'f1c4');
     s = playOpponentMove(s, rng);
@@ -743,16 +743,16 @@ describe('startDrill with targetLeafId', () => {
     ['f8c5', 'a prefix of a real id'],
     [`${A1}.e8g8`, 'an extension of a leaf id'],
   ])('throws for %j (%s)', (target, _why) => {
-    expect(() => startDrill(TREE, BAND, target)).toThrow();
+    expect(() => startDrill(TREE, target)).toThrow();
   });
 
   it('throws for a leaf id that exists only in another band', () => {
-    expect(() => startDrill(BARE_TREE, BARE_BAND, A1)).toThrow();
+    expect(() => startDrill(BARE_TREE, A1)).toThrow();
   });
 
   it("'root' is a valid target only for a root with no children; the trunk then completes at root", () => {
     const rng = fixed(0.5);
-    const { end, visited } = playOut(startDrill(BARE_TREE, BARE_BAND, 'root'), rng);
+    const { end, visited } = playOut(startDrill(BARE_TREE, 'root'), rng);
     expect(end.status).toBe('complete');
     expect(end.nodeId).toBe('root');
     expect(end.moves).toEqual(TRUNK);
@@ -761,8 +761,8 @@ describe('startDrill with targetLeafId', () => {
   });
 
   it('without a target (omitted or undefined) behaviour is unchanged: weighted pick with one rng call', () => {
-    expect(startDrill(TREE, BAND, undefined)).toEqual(startDrill(TREE, BAND));
-    for (const s0 of [startDrill(TREE, BAND), startDrill(TREE, BAND, undefined)]) {
+    expect(startDrill(TREE, undefined)).toEqual(startDrill(TREE));
+    for (const s0 of [startDrill(TREE), startDrill(TREE, undefined)]) {
       const rng = fixed(0.999);
       let s = s0;
       for (const m of ['e2e4', 'g1f3']) s = playOpponentMove(submitMove(s, m), rng);
@@ -777,8 +777,8 @@ describe('startDrill with targetLeafId', () => {
 
   it('two drills on the same band with different targets do not interfere', () => {
     const rng = fixed(0);
-    const toC = playOut(startDrill(TREE, BAND, C), rng);
-    const toB1 = playOut(startDrill(TREE, BAND, B1), rng);
+    const toC = playOut(startDrill(TREE, C), rng);
+    const toB1 = playOut(startDrill(TREE, B1), rng);
     expect(toC.end.nodeId).toBe(C);
     expect(toB1.end.nodeId).toBe(B1);
     expect(rng).not.toHaveBeenCalled();
@@ -798,7 +798,7 @@ describe('startDrill with targetLeafId', () => {
     const tree = deepFreeze(treeOf(band));
     const bandSnap = structuredClone(band);
     const treeSnap = structuredClone(tree);
-    let s = deepFreeze(startDrill(tree, band, B1));
+    let s = deepFreeze(startDrill(tree, B1));
     for (let step = 0; step < 60 && s.status !== 'complete'; step++) {
       s = deepFreeze(s.status === 'your-move' ? submitMove(s, expectedMove(s)!) : playOpponentMove(s, () => 0));
     }
@@ -835,7 +835,7 @@ const BLACK_TREE = treeOf(BLACK_BAND, 'black');
 
 describe('a Black drill', () => {
   it('starts in the initial position with the opponent to move; its trunk field holds the band line', () => {
-    const s = startDrill(BLACK_TREE, BLACK_BAND);
+    const s = startDrill(BLACK_TREE);
     expect(s.side).toBe('black');
     expect(s.trunk).toEqual(BAND_LINE);
     expect(s.fen).toBe(START_FEN);
@@ -847,7 +847,7 @@ describe('a Black drill', () => {
 
   it('the band line alternates: White plays e4, Nf3, Bc4 without rng; you play e5, Nc6, then your first move', () => {
     const rng = fixed(0.5);
-    let s = startDrill(BLACK_TREE, BLACK_BAND);
+    let s = startDrill(BLACK_TREE);
     const yours: string[] = [];
     const theirs: string[] = [];
     for (let i = 0; i < 3; i++) {
@@ -878,7 +878,7 @@ describe('a Black drill', () => {
     const tree = treeOf(band, 'black');
     for (const target of [undefined, 'root']) {
       const rng = fixed(0);
-      let s = startDrill(tree, band, target);
+      let s = startDrill(tree, target);
       expect(s.trunk).toEqual(TRUNK);
       s = playOpponentMove(s, rng); // 1.e4
       s = submitMove(s, 'e7e5');
@@ -896,7 +896,7 @@ describe('a Black drill', () => {
   });
 
   it('your first move is yours to find: another legal move is wrong, a White move illegal, then 3…Bc5 reaches the root', () => {
-    let s = startDrill(BLACK_TREE, BLACK_BAND);
+    let s = startDrill(BLACK_TREE);
     for (const m of ['e7e5', 'b8c6']) s = submitMove(playOpponentMove(s, fixed(0)), m);
     s = playOpponentMove(s, fixed(0)); // 3.Bc4
     expect(expectedMove(s)).toBe(FIRST);
@@ -914,7 +914,7 @@ describe('a Black drill', () => {
   it.each([W1a, W2, W3])('target %s: White follows the path without rng and the line completes there', (target) => {
     for (const v of [0, 0.5, 0.999]) {
       const rng = fixed(v);
-      const { end, visited, statuses } = playOut(startDrill(BLACK_TREE, BLACK_BAND, target), rng);
+      const { end, visited, statuses } = playOut(startDrill(BLACK_TREE, target), rng);
       expect(rng).not.toHaveBeenCalled();
       expect(visited).toEqual(pathTo(BLACK_BAND, target));
       expect(end.status).toBe('complete');
@@ -926,7 +926,7 @@ describe('a Black drill', () => {
   });
 
   it('a whole line: you answer each White reply with the node\'s move; the last one completes it', () => {
-    let s = startDrill(BLACK_TREE, BLACK_BAND, W1a);
+    let s = startDrill(BLACK_TREE, W1a);
     for (const m of ['e7e5', 'b8c6', FIRST]) s = submitMove(playOpponentMove(s, fixed(0)), m);
     s = playOpponentMove(s, fixed(0)); // 4.c3
     expect(s.nodeId).toBe(W1);
@@ -943,7 +943,7 @@ describe('a Black drill', () => {
   it('without a target, White picks its reply at the root by share with one rng call', () => {
     for (const [v, child] of [[0, W1], [0.5, W2], [0.999, W3]] as const) {
       const rng = fixed(v);
-      let s = startDrill(BLACK_TREE, BLACK_BAND);
+      let s = startDrill(BLACK_TREE);
       for (const m of ['e7e5', 'b8c6', FIRST]) s = submitMove(playOpponentMove(s, rng), m);
       expect(rng).not.toHaveBeenCalled();
       s = playOpponentMove(s, rng);
@@ -956,11 +956,11 @@ describe('a Black drill', () => {
 
 describe('side defaults to White', () => {
   it('a White drill records its side', () => {
-    expect(startDrill(TREE, BAND).side).toBe('white');
+    expect(startDrill(TREE).side).toBe('white');
   });
 
   it('a state without `side` drills as White: you play the trunk and reach the root', () => {
-    const { side: _side, ...noSide } = startDrill(TREE, BAND);
+    const { side: _side, ...noSide } = startDrill(TREE);
     let s: DrillState = noSide;
     expect(s.side).toBeUndefined();
     for (const m of ['e2e4', 'g1f3']) {

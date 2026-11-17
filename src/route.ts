@@ -1,20 +1,18 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { prefersReducedMotion } from './motion'
-import { BANDS } from './openings'
-import type { BandId, Side } from './openings'
+import type { Side } from './openings'
 
 export type Route =
   | { name: 'landing' }
   | { name: 'openings'; side: Side }
-  | { name: 'learn'; openingId: string; node?: string; band?: BandId; mode?: 'practice' }
+  | { name: 'learn'; openingId: string; node?: string; mode?: 'practice' }
   | { name: 'progress' }
   | { name: 'profile' }
   | { name: 'games'; query: string }
 
 const LEARN = /^learn\/([a-z-]+)(?:\?(.*))?$/
 const GAMES = /^games(?:\?(.*))?$/
-const BAND_IDS: string[] = BANDS.map((b) => b.id)
 
 /**
  * Strips one leading `#`, then one leading `/`, then lowercases; exact segments only (a trailing slash is
@@ -38,12 +36,11 @@ export function parseRoute(hash: string): Route {
   const learn = LEARN.exec(rest)
   if (learn) {
     const route: Route = { name: 'learn', openingId: learn[1] }
-    // `?node=<node id>&band=<level>` opens the study app on that line (a hotspot's link from your games).
+    // `?node=<node id>` opens the study app on that line (a hotspot's link from your games). An old link's
+    // `band=<level>` is ignored, whatever its value (there are no levels; ADR 0008).
     const params = new URLSearchParams(learn[2] ?? '')
     const node = params.get('node')
-    const band = params.get('band')
     if (node) route.node = node
-    if (band && BAND_IDS.includes(band)) route.band = band as BandId
     // `?mode=practice` starts the study app in Practice (a Practise link); without it, Explore as ever.
     if (params.get('mode') === 'practice') route.mode = 'practice'
     return route
@@ -51,9 +48,9 @@ export function parseRoute(hash: string): Route {
   return { name: 'landing' }
 }
 
-/** The study app's hash for an opening, optionally opened on a node of a level, and in Practice (`mode`). */
-export function learnHash(openingId: string, at?: { node: string; band: BandId }, mode?: 'practice'): string {
-  const query = [...(at ? [`node=${at.node}`, `band=${at.band}`] : []), ...(mode ? [`mode=${mode}`] : [])]
+/** The study app's hash for an opening, optionally opened on a node, and in Practice (`mode`). */
+export function learnHash(openingId: string, at?: { node: string }, mode?: 'practice'): string {
+  const query = [...(at ? [`node=${at.node}`] : []), ...(mode ? [`mode=${mode}`] : [])]
   return query.length > 0 ? `#/learn/${openingId}?${query.join('&')}` : `#/learn/${openingId}`
 }
 
@@ -82,7 +79,7 @@ function syncFromLocation(): void {
 }
 
 const sameRoute = (a: Route, b: Route): boolean => {
-  if (a.name === 'learn') return b.name === 'learn' && a.openingId === b.openingId && a.node === b.node && a.band === b.band && a.mode === b.mode
+  if (a.name === 'learn') return b.name === 'learn' && a.openingId === b.openingId && a.node === b.node && a.mode === b.mode
   if (a.name === 'openings') return b.name === 'openings' && a.side === b.side
   if (a.name === 'games') return b.name === 'games' && a.query === b.query
   return a.name === b.name

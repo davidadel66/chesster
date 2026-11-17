@@ -1,6 +1,6 @@
 # 03: The app on one tree: no levels, progress carried over
 
-Status: ready-for-agent
+Status: ready-for-human (built on `ot/03-app`; left for a human: the merge into `feat/one-tree`. The level definitions in `src/openings.ts` stay until ticket 02 removes the builder's uses; the data tests still read three levels until ticket 05)
 
 Blocked by: 01
 

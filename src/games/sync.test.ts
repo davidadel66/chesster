@@ -7,35 +7,35 @@ const DAY = 86_400_000
 describe('sync plans', () => {
   it('Lichess: a year and 500 games first, then from the cursor, 100 at a time; the cursor moves to the newest game', () => {
     expect(lichessPlan(NEW_CURSOR, NOW)).toEqual({ since: NOW - 365 * DAY, max: 500, overwrite: false })
-    expect(lichessPlan({ since: 123, summaryVersion: 5 }, NOW)).toEqual({ since: 123, max: 100, overwrite: false })
-    expect(advanceLichess(NEW_CURSOR, [{ playedAt: 10 }, { playedAt: 30 }, { playedAt: 20 }], NOW)).toEqual({ since: 30, summaryVersion: 5 })
-    expect(advanceLichess({ since: 50, summaryVersion: 5 }, [{ playedAt: 30 }], NOW)).toEqual({ since: 50, summaryVersion: 5 })
-    expect(advanceLichess(NEW_CURSOR, [], NOW)).toEqual({ since: NOW - 365 * DAY, summaryVersion: 5 })
+    expect(lichessPlan({ since: 123, summaryVersion: 6 }, NOW)).toEqual({ since: 123, max: 100, overwrite: false })
+    expect(advanceLichess(NEW_CURSOR, [{ playedAt: 10 }, { playedAt: 30 }, { playedAt: 20 }], NOW)).toEqual({ since: 30, summaryVersion: 6 })
+    expect(advanceLichess({ since: 50, summaryVersion: 6 }, [{ playedAt: 30 }], NOW)).toEqual({ since: 50, summaryVersion: 6 })
+    expect(advanceLichess(NEW_CURSOR, [], NOW)).toEqual({ since: NOW - 365 * DAY, summaryVersion: 6 })
   })
 
   it('a cursor without summaryVersion (every connection from before game analysis) re-reads the first-sync window once, overwriting', () => {
     // Lichess: the window again, whatever the cursor says, and the cursor keeps its place.
     expect(lichessPlan({ since: 123 }, NOW)).toEqual({ since: NOW - 365 * DAY, max: 500, overwrite: true })
     expect(lichessPlan({}, NOW)).toEqual({ since: NOW - 365 * DAY, max: 500, overwrite: true })
-    expect(advanceLichess({ since: NOW - 10 }, [{ playedAt: NOW - 100 }], NOW)).toEqual({ since: NOW - 10, summaryVersion: 5 })
+    expect(advanceLichess({ since: NOW - 10 }, [{ playedAt: NOW - 100 }], NOW)).toEqual({ since: NOW - 10, summaryVersion: 6 })
     // Chess.com: the last year's months, 500 games, not only from the last month read.
     const again = chesscomPlan({ lastMonth: '2026/09' }, NOW)
     expect(again.overwrite).toBe(true)
     expect(again.maxGames).toBe(500)
     expect(again.includeMonth('https://api.chess.com/pub/player/x/games/2025/10')).toBe(true)
     expect(again.includeMonth('https://api.chess.com/pub/player/x/games/2025/09')).toBe(false)
-    expect(chesscomPlan({ lastMonth: '2026/09', summaryVersion: 5 }, NOW).overwrite).toBe(false)
+    expect(chesscomPlan({ lastMonth: '2026/09', summaryVersion: 6 }, NOW).overwrite).toBe(false)
   })
 
-  it('the summaries are at version 5, above the 4 the reverted six-level app stored (one-tree 01)', () => {
-    expect(SUMMARY_VERSION).toBe(5)
+  it('the summaries are at version 6, above the 5 the three-level app of one-tree 01 would store (one-tree 03)', () => {
+    expect(SUMMARY_VERSION).toBe(6)
   })
 
-  it.each([2, 3, 4])('a version-%i cursor (stored by an earlier app, version 4 by the reverted six-level one) re-reads the first-sync window once, overwriting (one-tree 01)', (summaryVersion) => {
+  it.each([2, 3, 4, 5])('a version-%i cursor (stored by an earlier app: 4 by the six-level one, 5 at three levels) re-reads the first-sync window once, overwriting, matched on the one tree (one-tree 03)', (summaryVersion) => {
     expect(lichessPlan({ since: 123, summaryVersion }, NOW)).toEqual({ since: NOW - 365 * DAY, max: 500, overwrite: true })
     expect(chesscomPlan({ lastMonth: '2026/09', summaryVersion }, NOW).overwrite).toBe(true)
-    expect(advanceLichess({ since: NOW - 10, summaryVersion }, [{ playedAt: NOW - 100 }], NOW)).toEqual({ since: NOW - 10, summaryVersion: 5 })
-    expect(advanceChesscom(NOW)).toEqual({ lastMonth: '2026/10', summaryVersion: 5 })
+    expect(advanceLichess({ since: NOW - 10, summaryVersion }, [{ playedAt: NOW - 100 }], NOW)).toEqual({ since: NOW - 10, summaryVersion: 6 })
+    expect(advanceChesscom(NOW)).toEqual({ lastMonth: '2026/10', summaryVersion: 6 })
   })
 
   it('Chess.com: the months of the last year first, then from the last month read', () => {
@@ -44,12 +44,12 @@ describe('sync plans', () => {
     expect(first.overwrite).toBe(false)
     expect(first.includeMonth('https://api.chess.com/pub/player/x/games/2025/10')).toBe(true)
     expect(first.includeMonth('https://api.chess.com/pub/player/x/games/2025/09')).toBe(false)
-    const later = chesscomPlan({ lastMonth: '2026/09', summaryVersion: 5 }, NOW)
+    const later = chesscomPlan({ lastMonth: '2026/09', summaryVersion: 6 }, NOW)
     expect(later.maxGames).toBe(100)
     expect(later.includeMonth('https://api.chess.com/pub/player/x/games/2026/09')).toBe(true)
     expect(later.includeMonth('https://api.chess.com/pub/player/x/games/2026/10')).toBe(true)
     expect(later.includeMonth('https://api.chess.com/pub/player/x/games/2026/08')).toBe(false)
-    expect(advanceChesscom(NOW)).toEqual({ lastMonth: '2026/10', summaryVersion: 5 })
+    expect(advanceChesscom(NOW)).toEqual({ lastMonth: '2026/10', summaryVersion: 6 })
     expect(monthKey('https://api.chess.com/pub/player/x/games/2026/10')).toBe('2026/10')
   })
 
@@ -83,7 +83,7 @@ describe('sync plans', () => {
     expect(isStale(new Date(NOW - 10 * 60_000).toISOString(), NOW, VISIT_SYNC_AFTER_MS)).toBe(false)
     expect(isStale(new Date(NOW - 60 * 60_000).toISOString(), NOW, VISIT_SYNC_AFTER_MS)).toBe(true)
     const rows = gameRows('u1', 'lichess', {
-      abc: { source: 'lichess', playedAt: NOW, openingId: 'italian', side: 'white', bandId: 'u1400', result: 'win', inBookPlies: 6, leftFirst: 'line-ended', atKey: null, atPly: null, playedSan: null, taughtSan: null, nodeId: null, needed: [], moves: [] },
+      abc: { source: 'lichess', playedAt: NOW, openingId: 'italian', side: 'white', result: 'win', inBookPlies: 6, leftFirst: 'line-ended', atKey: null, atPly: null, playedSan: null, taughtSan: null, nodeId: null, needed: [], moves: [] },
     })
     expect(rows[0]).toMatchObject({ user_id: 'u1', id: 'abc', platform: 'lichess', played_at: new Date(NOW).toISOString() })
   })

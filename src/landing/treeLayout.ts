@@ -3,7 +3,7 @@ import type { Branch } from '../tree/stats'
 /**
  * The landing §01 diagram (design-v2 §8.7, inventory §2.2): the trunk's end on a root card, one horizontal card
  * per reply, and a column of pills for the replies after each answer. Fixed geometry on an 880×560 canvas,
- * laid out for the Italian at the default band.
+ * laid out for the Italian's one tree.
  */
 export interface LandingTreeNode {
   id: string

@@ -1,4 +1,4 @@
-import { Suspense, lazy, use, useCallback, useEffect, useRef, useState } from 'react'
+import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useAnalysisQueue } from './account/analysisQueue'
 import { saveBotGame } from './account/games'
@@ -15,8 +15,8 @@ import { ProgressPage } from './components/ProgressPage'
 import { Toast } from './components/Toast'
 import type { ToastMessage } from './components/Toast'
 import { OpeningDataContext, loadOpening } from './data/registry'
-import { AVAILABLE, BANDS, openingById } from './openings'
-import type { BandId, OpeningId } from './openings'
+import { AVAILABLE, openingById } from './openings'
+import type { OpeningId } from './openings'
 import {
   addGames,
   celebrateFullDay,
@@ -24,15 +24,18 @@ import {
   celebrateMastery,
   emptyProgress,
   recordGame,
+  rebuildOpening,
   recordReview,
   setGoal,
-  setLevelIndex,
+  setOpeningIndex,
   streak,
 } from './progress/progress'
-import type { GameSummary, Goal, OpeningLevel, Progress, ReviewKind } from './progress/progress'
+import type { GameSummary, Goal, OpeningIndex, Progress, ReviewKind } from './progress/progress'
 import { mergeProgress } from './progress/merge'
 import { loadProgress, saveProgress } from './progress/storage'
 import { useRoute } from './route'
+import { punishKeys, yourMoveKeys } from './tree/annotations'
+import { oneTree } from './tree/types'
 
 // Its own chunk: the landing and the study app never load the gallery.
 const Gallery = lazy(() => import('./gallery/Gallery'))
@@ -43,15 +46,14 @@ interface ProgressReports {
   onReview: (key: string, clean: boolean, kind?: ReviewKind) => void
   /** A bot game finished and scored (gamification 04): saved under its id. */
   onGamePlayed: (game: GameSummary) => void
-  onPractiseLevel: (openingId: string, bandId: BandId, keys: string[], punishKeys: string[]) => void
+  onPractise: (openingId: string, keys: string[], punishKeys: string[]) => void
 }
 
 interface LearnRouteProps extends ProgressReports {
   id: OpeningId
   progress: Progress
   streak: number
-  /** Open on this node of this level (a hotspot's link). */
-  initialBand?: BandId
+  /** Open on this node (a hotspot's link). */
   initialNode?: string
   /** Start in Practice (a Practise link). */
   initialMode?: 'practice'
@@ -70,17 +72,30 @@ function LearnRoute({ id, ...app }: LearnRouteProps) {
 
 const loading = <div data-testid="loading">Loading…</div>
 
-/** The mastery toast's text, "{Opening} · {level}: every move Known"; null for an opening the app no longer has. */
-function masteredText({ openingId, bandId }: OpeningLevel): string | null {
+/** The mastery toast's text, "{Opening}: every move Known"; null for an opening the app no longer has. */
+function masteredText(openingId: string): string | null {
   const opening = openingById(openingId)
-  const band = BANDS.find((b) => b.id === bandId)
-  return opening && band ? `${opening.name} · ${band.label}: every move Known` : null
+  return opening ? `${opening.name}: every move Known` : null
+}
+
+/**
+ * An opening's index entry from its one tree (the rebuild pass): its keys, or null for an opening the app no
+ * longer has; undefined when its tree failed to load (the id waits for the next load).
+ */
+function indexFromTree(id: string): Promise<OpeningIndex | null | undefined> {
+  if (!isAvailable(id)) return Promise.resolve(null)
+  return loadOpening(id).then(
+    ({ tree }) => {
+      const graph = oneTree(tree)
+      return { moves: yourMoveKeys(tree, graph), punishes: punishKeys(graph) }
+    },
+    () => undefined,
+  )
 }
 
 /**
  * Hash routing: `#/learn/<id>` (or `#/italian`) is the study app, `#/openings` (White) or `#/openings/black`
- * the gallery, `#/progress` the progress page, else the landing. Gallery stays mounted across a side switch,
- * so it keeps the level. Progress lives here, above every route: read once at startup, saved on every change.
+ * the gallery, `#/progress` the progress page, else the landing. Progress lives here, above every route: read once at startup, saved on every change.
  * The toasts sit beside every route, so a route change never cuts one short.
  */
 // Back from Lichess's sign-in (profiles 02): the callback lands on the root with `?connect=lichess`; the profile finishes it.
@@ -104,6 +119,8 @@ export function Root() {
   const [{ progress, persisted, at }, setStored] = useState(() => ({ ...loadProgress(), at: Date.now() }))
   // Signing in merges the browser's record with the account's, once per account (profiles spec).
   const mergedFor = useRef<string | null>(null)
+  // The account whose record has merged into this one, so the record is final for this load (the rebuild pass waits for it).
+  const [mergedUser, setMergedUser] = useState<string | null>(null)
   useEffect(() => {
     if (session.status !== 'in') {
       if (session.status === 'out') mergedFor.current = null
@@ -121,6 +138,7 @@ export function Root() {
         void saveRemote(id, merged)
         return { progress: merged, persisted: persistedNow, at: Date.now() }
       })
+      setMergedUser(id)
     })
     return () => {
       live = false
@@ -137,14 +155,20 @@ export function Root() {
 
   /**
    * Applies a change made at `now` and saves it, as one update; once a save fails, progress stays in memory
-   * for the session. A change that meets today's goal, or brings an opening and level to 100% Known, also
-   * marks it celebrated and queues its toast (the mastery toast first).
+   * for the session. A change that meets today's goal, or brings an opening to 100% Known, also marks it
+   * celebrated and queues its toast (the mastery toast first); a `quiet` change (the rebuild pass) celebrates
+   * nothing.
    */
-  const change = (next: Progress, now: number) => {
+  const change = (next: Progress, now: number, { quiet = false } = {}) => {
+    if (quiet) {
+      setStored({ progress: next, persisted: persisted && saveProgress(next), at: now })
+      if (session.status === 'in') remoteSaver.schedule(session.user.id, next)
+      return
+    }
     const goalMet = celebrateGoal(next, now)
     const mastered = celebrateMastery(goalMet ?? next)
-    for (const level of mastered?.levels ?? []) {
-      const text = masteredText(level)
+    for (const openingId of mastered?.openings ?? []) {
+      const text = masteredText(openingId)
       if (text !== null) showToast(text)
     }
     if (goalMet !== null) showToast(`Daily goal reached · ${streak(goalMet, now)}-day streak`)
@@ -155,13 +179,35 @@ export function Root() {
     setStored({ progress: saved, persisted: persisted && saveProgress(saved), at: now })
     if (session.status === 'in') remoteSaver.schedule(session.user.id, saved)
   }
+  /**
+   * The rebuild pass (one-tree spec "Progress carried over"): the openings an earlier app's record names are
+   * re-indexed from their one tree, once the record is final for this load (signed in: after the account's
+   * record merged; else at once). Quiet: an opening already all Known is marked celebrated without a toast.
+   */
+  const recordFinal = session.status === 'off' || session.status === 'out' || (session.status === 'in' && mergedUser === session.user.id)
+  const toRebuild = progress.rebuild?.join(' ') ?? '' // as a string: a stable effect dependency (ids have no spaces)
+  const applyRebuild = useEffectEvent((results: [string, OpeningIndex | null | undefined][]) => {
+    let next = progress
+    for (const [id, index] of results) if (index !== undefined) next = rebuildOpening(next, id, index)
+    if (next !== progress) change(next, Date.now(), { quiet: true })
+  })
+  useEffect(() => {
+    if (!recordFinal || toRebuild === '') return
+    let live = true
+    const ids = toRebuild.split(' ')
+    void Promise.all(ids.map(async (id) => [id, await indexFromTree(id)] as [string, OpeningIndex | null | undefined])).then((results) => {
+      if (live) applyRebuild(results)
+    })
+    return () => {
+      live = false
+    }
+  }, [recordFinal, toRebuild])
   const reports: ProgressReports = {
     onReview: (key, clean, kind = 'move') => {
       const now = Date.now()
       change(recordReview(progress, key, clean, now, kind), now)
     },
-    onPractiseLevel: (openingId, bandId, keys, punishKeys) =>
-      change(setLevelIndex(progress, openingId, bandId, keys, punishKeys), Date.now()),
+    onPractise: (openingId, keys, punishKeys) => change(setOpeningIndex(progress, openingId, keys, punishKeys), Date.now()),
     onGamePlayed: (game) => {
       const now = Date.now()
       const id = `bot-${game.playedAt}`
@@ -196,11 +242,10 @@ export function Root() {
       <ErrorBoundary key={route.openingId}>
         <Suspense fallback={loading}>
           <LearnRoute
-            key={`${route.openingId}:${route.band ?? ''}:${route.node ?? ''}:${route.mode ?? ''}`}
+            key={`${route.openingId}:${route.node ?? ''}:${route.mode ?? ''}`}
             id={route.openingId}
             progress={progress}
             streak={streakNow}
-            initialBand={route.band}
             initialNode={route.node}
             initialMode={route.mode}
             onBotGameBusy={setBotGameBusy}

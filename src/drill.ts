@@ -1,6 +1,7 @@
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Side } from './openings'
 import { bandLine, playUci } from './tree/format'
+import { oneTree } from './tree/types'
 import type { BandTree, OpeningTree, TreeNode } from './tree/types'
 
 export type Rng = () => number // [0,1)
@@ -54,10 +55,11 @@ function afterBandLineMove(state: DrillState, moves: string[]): Pick<DrillState,
 }
 
 /**
- * A drill from the initial position. With `targetLeafId` (a childless node of `band`; 'root' only when the
+ * A drill from the initial position. With `targetLeafId` (a childless node of the opening's tree; 'root' only when the
  * root has no children) the opponent plays the line to that leaf; otherwise it picks replies by share.
  */
-export function startDrill(tree: OpeningTree, band: BandTree, targetLeafId?: string): DrillState {
+export function startDrill(tree: OpeningTree, targetLeafId?: string): DrillState {
+  const band = oneTree(tree)
   if (targetLeafId !== undefined) {
     if (!Object.hasOwn(band.nodes, targetLeafId)) throw new Error(`Unknown target node id: ${targetLeafId}`)
     if (band.nodes[targetLeafId].children.length > 0) throw new Error(`Target ${targetLeafId} is not a leaf`)

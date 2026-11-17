@@ -28,7 +28,7 @@ export interface CanvasFocus {
 }
 
 interface TreeCanvasProps {
-  band: BandTree
+  tree: BandTree // the opening's one tree
   activeNodeId: string
   hoveredOption: string | null // the reply chip under the pointer: its card is highlighted
   expanded: ReadonlySet<string>
@@ -94,15 +94,15 @@ function TreeHeader({ onExpandAll, onCollapseAll }: Pick<TreeCanvasProps, 'onExp
   )
 }
 
-function TreeCanvasInner({ band, activeNodeId, hoveredOption, expanded, focus, onSelect, onToggle }: TreeCanvasProps) {
+function TreeCanvasInner({ tree, activeNodeId, hoveredOption, expanded, focus, onSelect, onToggle }: TreeCanvasProps) {
   const { getViewport, setCenter, setViewport } = useReactFlow()
   const width = useStore(widthSelector)
   const height = useStore(heightSelector)
-  const layout = useMemo(() => layoutBand(band, expanded, 'TB'), [band, expanded])
+  const layout = useMemo(() => layoutBand(tree, expanded, 'TB'), [tree, expanded])
   // Your line in focus: the path opaque, its replies a little dimmed, the rest faded (branch picker 02).
   const { nodes, edges } = useMemo(
-    () => focusLayout(band, layout, activeNodeId, hoveredOption),
-    [band, layout, activeNodeId, hoveredOption],
+    () => focusLayout(tree, layout, activeNodeId, hoveredOption),
+    [tree, layout, activeNodeId, hoveredOption],
   )
 
   // The user's pan or zoom in progress (React Flow passes no event for programmatic moves). It only counts once

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 
@@ -10,8 +11,7 @@ import { installFakeSupabase, presetSignedIn } from './fakes/account';
 
 const PROGRESS_KEY = 'chess-tree:progress';
 const ITALIAN = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
-const MID = '1400-1800';
-const italianMid = ITALIAN.bands.find((b) => b.bandId === MID)!;
+const italianTree = oneTree(ITALIAN);
 
 /** The pages that carry the header, with the link that is the current page on each (null: none). */
 const SURFACES: { name: string; hash: string; ready: string; current: string | null }[] = [
@@ -52,7 +52,7 @@ const DAY = new Date(2026, 9, 6, 10, 0).getTime();
 const SICILIAN_LAST = {
   version: 1,
   moves: { 'it|1': learning(DAY), 'sic|1': learning(DAY + 60_000) },
-  index: { italian: { [MID]: ['it|1'] }, sicilian: { [MID]: ['sic|1'] } },
+  openingIndex: { italian: { moves: ['it|1'], punishes: [] }, sicilian: { moves: ['sic|1'], punishes: [] } },
   days: {},
   goal: 20,
 };
@@ -142,12 +142,12 @@ test('a Practise link opens Practice; the same opening without ?mode=practice op
 
 test('a node link opens Explore on that node; with ?mode=practice it opens Practice on the line through it', async ({ page }) => {
   await installFakeSupabase(page);
-  const node = italianMid.nodes.root.children[1];
-  await open(page, `#/learn/italian?node=${node}&band=${MID}`, 'mode-explore');
+  const node = italianTree.nodes.root.children[1];
+  await open(page, `#/learn/italian?node=${node}`, 'mode-explore');
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.tree-panel')).toHaveCount(1);
 
-  await open(page, `#/learn/italian?node=${node}&band=${MID}&mode=practice`, 'mode-practice');
+  await open(page, `#/learn/italian?node=${node}&mode=practice`, 'mode-practice');
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('practice-line-no')).toBeVisible();
 });

@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import type { BandId, Side } from '../openings'
+import type { Side } from '../openings'
 import type { GameOutcome } from '../progress/progress'
 import { povScore } from '../tree/annotations'
 import { playUci } from '../tree/format'
@@ -87,7 +87,3 @@ export function lichessUrl(fen: string, side: Side): string {
   return `https://lichess.org/?fen=${fen.replaceAll(' ', '_')}&color=${side}#ai`
 }
 
-/** A representative rating for a level, so a bot game's summary lands on that level (the matcher maps ratings to levels). */
-export function ratingFor(bandId: BandId): number {
-  return bandId === 'u1400' ? 1200 : bandId === '1400-1800' ? 1600 : 2000
-}

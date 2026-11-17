@@ -2,8 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { DEFAULT_POSITION } from 'chess.js'
 import { MiniBoard } from '../../components/MiniBoard'
 import { prefersReducedMotion } from '../../motion'
-import { BANDS } from '../../openings'
-import type { BandId, OpeningConfig } from '../../openings'
+import type { OpeningConfig } from '../../openings'
 import { formatLine, formatPercent, moveLabel, replayUcis, sanLine } from '../../tree/format'
 import type { OpeningBandStats } from '../../tree/stats'
 import { statsBandLine } from '../screens'
@@ -24,18 +23,17 @@ function hasWebGL2(): boolean {
 
 interface GalleryStage3DProps {
   config: OpeningConfig
-  band: BandId
   stats: OpeningBandStats
 }
 
 /**
- * One opening × band on the three.js stage; the gallery remounts it per `${id}:${band}` (§8.8). It plays the
- * band line (the trunk, plus your first move at this level as Black), then the replies, seen from your side
+ * One opening on the three.js stage; the gallery remounts it per opening (§8.8). It plays the band line (the
+ * trunk, plus your first move if the stats have one), then the replies, seen from your side
  * (the opening's `learner`). The wrapper mirrors the WebGL animation in `data-phase` / `data-played` (timers
  * from the same `stageTimeline`), and a visually hidden list carries the replies for screen readers and e2e.
  * Without WebGL it shows a 2D fallback, flipped to your side.
  */
-export function GalleryStage3D({ config, band, stats }: GalleryStage3DProps) {
+export function GalleryStage3D({ config, stats }: GalleryStage3DProps) {
   const [reduced] = useState(prefersReducedMotion)
   const [noWebGL] = useState(() => !hasWebGL2())
   const [rendererFailed, setRendererFailed] = useState(false) // WebGL2 exists, but this renderer couldn't get a context
@@ -92,7 +90,6 @@ export function GalleryStage3D({ config, band, stats }: GalleryStage3DProps) {
     return () => ids.forEach((id) => window.clearTimeout(id))
   }, [reduced, fallback, line.length, branches.length])
 
-  const bandLabel = BANDS.find((b) => b.id === band)?.label ?? band
   const plyBefore = line.length
 
   return (
@@ -100,7 +97,6 @@ export function GalleryStage3D({ config, band, stats }: GalleryStage3DProps) {
       className="g-stage"
       data-testid="gallery-stage"
       data-opening-id={config.id}
-      data-band={band}
       data-phase={fallback ? 'done' : phase}
       data-played={fallback ? line.length : played}
       data-fallback={fallback ? 'true' : undefined}
@@ -114,7 +110,7 @@ export function GalleryStage3D({ config, band, stats }: GalleryStage3DProps) {
         <div className="g-canvas" ref={mountStage} aria-hidden="true" />
       )}
       <div className="g-overlay g-overlay-top">
-        <span className="micro-label">Most played replies · {bandLabel}</span>
+        <span className="micro-label">Most played replies</span>
         <span className="g-overlay-trunk">{formatLine(lineSan)}</span>
       </div>
       <ol className={fallback ? 'g-replies' : 'g-replies visually-hidden'} data-testid="gallery-replies">

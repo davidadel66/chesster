@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
 import { DUTCH, ITALIAN, LONDON, OPENINGS, SCOTCH, SICILIAN } from '../openings';
-import type { BandId, OpeningId } from '../openings';
+import type { OpeningId } from '../openings';
 import type { OpeningBandStats, OpeningsStatsFile } from '../tree/stats';
 import { ctaText, firstMoveLabel, galleryList, statsBandLine } from './screens';
 
@@ -15,9 +15,8 @@ const ITALIAN_TRUNK = ITALIAN.trunk;
 const SCOTCH_TRUNK = SCOTCH.trunk;
 const LONDON_TRUNK = LONDON.trunk;
 
-/** Only the fields these helpers read; the rest of a band's stats is irrelevant here. */
-const levels = (): Record<BandId, OpeningBandStats> =>
-  ({ u1400: {}, '1400-1800': {}, '1800plus': {} }) as unknown as Record<BandId, OpeningBandStats>;
+/** Only the fields these helpers read; the rest of an opening's stats is irrelevant here. */
+const levels = (): Record<string, OpeningBandStats> => ({ all: {} }) as unknown as Record<string, OpeningBandStats>;
 
 /** A stats file listing these openings (in the given order, which the gallery must ignore). */
 const statsFor = (...ids: OpeningId[]): OpeningsStatsFile['openings'] =>

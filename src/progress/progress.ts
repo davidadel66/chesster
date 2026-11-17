@@ -5,8 +5,7 @@
  * are local calendar dates (YYYY-MM-DD).
  */
 
-import { BANDS } from '../openings'
-import type { BandId, Side } from '../openings'
+import type { Side } from '../openings'
 
 /** CONTEXT.md "New / Learning / Known". */
 export type MoveState = 'new' | 'learning' | 'known'
@@ -71,7 +70,6 @@ export interface GameSummary {
   playedAt: number // ms since the epoch
   openingId: string
   side: Side
-  bandId: BandId
   result: GameOutcome
   inBookPlies: number // half-moves from the initial position that stayed in the tree
   leftFirst: LeftFirst
@@ -93,10 +91,13 @@ export interface GameSummary {
 export interface Progress {
   version: 1
   moves: Record<string, MoveMemory> // by moveKey
-  /** The membership index: per opening id and level, the keys of your moves in that level's tree. */
-  index: Record<string, Partial<Record<BandId, string[]>>>
-  /** Per opening id and level, the keys of your punishing moves there (gamification "Deviation drills"); written with the index. */
-  punishIndex: Record<string, Partial<Record<BandId, string[]>>>
+  /**
+   * The membership index: per opening id, the keys of your moves in the opening's tree and of your punishing
+   * moves there (gamification "Deviation drills"); written when Practice starts and by the rebuild.
+   */
+  openingIndex: Record<string, OpeningIndex>
+  /** Openings whose index must be rebuilt from the tree (named by an earlier app's record); absent when none. */
+  rebuild?: string[]
   /** Per-day tallies, by local date (YYYY-MM-DD); a day with no review has none. */
   days: Record<string, DayTally>
   /** The daily goal: each new day's tally is judged by it. */
@@ -105,8 +106,8 @@ export interface Progress {
   celebrated: {
     /** The last local date the goal toast showed. */
     goalDay: string | null
-    /** Per opening id, the levels whose "every move Known" toast has shown. */
-    mastered: Record<string, BandId[]>
+    /** The openings whose "every move Known" toast has shown (or that were already all Known when rebuilt). */
+    openings: string[]
     /** The last local date the "Full day" toast showed. */
     fullDay?: string | null
   }
@@ -118,15 +119,20 @@ export interface Progress {
   games: Record<string, GameSummary>
 }
 
+/** One opening's entry in the index: your moves' keys and your punishes' keys in its tree. */
+export interface OpeningIndex {
+  moves: string[]
+  punishes: string[]
+}
+
 export function emptyProgress(): Progress {
   return {
     version: 1,
     moves: {},
-    index: {},
-    punishIndex: {},
+    openingIndex: {},
     days: {},
     goal: DEFAULT_GOAL,
-    celebrated: { goalDay: null, mastered: {}, fullDay: null },
+    celebrated: { goalDay: null, openings: [], fullDay: null },
     lichess: null,
     chesscom: null,
     games: {},
@@ -305,29 +311,22 @@ export function celebrateGoal(p: Progress, now: number): Progress | null {
   return { ...p, celebrated: { ...p.celebrated, goalDay: date } }
 }
 
-/** An opening at one level. */
-export interface OpeningLevel {
-  openingId: string
-  bandId: BandId
+/**
+ * The mastery toast, once per opening: the record with every started opening that has just reached 100% Known
+ * (and has moves) marked as celebrated, and those openings; otherwise null (nothing to celebrate).
+ */
+export function celebrateMastery(p: Progress): { progress: Progress; openings: string[] } | null {
+  // An opening still awaiting its rebuild is left to the pass, which celebrates it quietly if it was already all Known.
+  const pending = p.rebuild ?? []
+  const openings = Object.keys(p.openingIndex).filter((id) => !pending.includes(id) && !p.celebrated.openings.includes(id) && isAllKnown(p, id))
+  if (openings.length === 0) return null
+  return { progress: { ...p, celebrated: { ...p.celebrated, openings: [...p.celebrated.openings, ...openings] } }, openings }
 }
 
-/**
- * The mastery toast, once per opening and level: the record with every started level that has just reached
- * 100% Known (and has moves) marked as celebrated, and those levels; otherwise null (nothing to celebrate).
- */
-export function celebrateMastery(p: Progress): { progress: Progress; levels: OpeningLevel[] } | null {
-  const levels: OpeningLevel[] = []
-  const mastered = { ...p.celebrated.mastered }
-  for (const openingId of Object.keys(p.index)) {
-    for (const { id: bandId } of BANDS) {
-      const { known, total } = mastery(p, openingId, bandId)
-      const done = Object.hasOwn(mastered, openingId) ? mastered[openingId] : []
-      if (total === 0 || known < total || done.includes(bandId)) continue
-      mastered[openingId] = [...done, bandId]
-      levels.push({ openingId, bandId })
-    }
-  }
-  return levels.length === 0 ? null : { progress: { ...p, celebrated: { ...p.celebrated, mastered } }, levels }
+/** Whether the opening has moves of yours and every one of them is Known. */
+function isAllKnown(p: Progress, openingId: string): boolean {
+  const { known, total } = mastery(p, openingId)
+  return total > 0 && known === total
 }
 
 /** Today's reviews (by local date) against today's goal, and whether the goal is met. */
@@ -336,28 +335,34 @@ export function todayTally(p: Progress, now: number): { reviews: number; goal: G
   return { reviews, goal, met: reviews >= goal }
 }
 
-/** Whether you've ever practised: a level started, a move reviewed or a day tallied (a changed goal alone isn't). */
+/** Whether you've ever practised: an opening started (or awaiting its rebuild), a move reviewed or a day tallied (a changed goal alone isn't). */
 export function hasPractised(p: Progress): boolean {
-  return Object.keys(p.index).length > 0 || Object.keys(p.moves).length > 0 || Object.keys(p.days).length > 0
+  return (
+    Object.keys(p.openingIndex).length > 0 ||
+    (p.rebuild?.length ?? 0) > 0 ||
+    Object.keys(p.moves).length > 0 ||
+    Object.keys(p.days).length > 0
+  )
 }
 
+/** The opening's entry, or undefined when it was never practised. */
+const entryOf = (p: Progress, openingId: string): OpeningIndex | undefined =>
+  Object.hasOwn(p.openingIndex, openingId) ? p.openingIndex[openingId] : undefined
+
 /**
- * The opening you practised last, out of `openingIds`: the one whose indexed moves (any level) hold the latest
- * review. A move two openings share (1.e4) counts for both, and the earlier in `openingIds` wins the tie.
- * Null when none of them has a reviewed move.
+ * The opening you practised last, out of `openingIds`: the one whose indexed moves hold the latest review. A
+ * move two openings share (1.e4) counts for both, and the earlier in `openingIds` wins the tie. Null when none
+ * of them has a reviewed move.
  */
 export function lastPractisedOpening(p: Progress, openingIds: readonly string[]): string | null {
   let best: string | null = null
   let latest = -Infinity
   for (const id of openingIds) {
-    if (!Object.hasOwn(p.index, id)) continue
-    for (const keys of Object.values(p.index[id])) {
-      for (const key of keys) {
-        const last = memoryOf(p, key)?.last
-        if (last !== undefined && last > latest) {
-          latest = last
-          best = id
-        }
+    for (const key of entryOf(p, id)?.moves ?? []) {
+      const last = memoryOf(p, key)?.last
+      if (last !== undefined && last > latest) {
+        latest = last
+        best = id
       }
     }
   }
@@ -365,95 +370,104 @@ export function lastPractisedOpening(p: Progress, openingIds: readonly string[])
 }
 
 /**
- * Writes (or refreshes) an opening and level's index entry: the keys of your moves in that level's tree, and
- * (when given) of your punishing moves there.
+ * Writes (or refreshes) an opening's index entry: the keys of your moves in its tree, and (when given) of your
+ * punishing moves there (else the punishes it had).
  */
-export function setLevelIndex(p: Progress, openingId: string, bandId: BandId, keys: string[], punishKeys?: string[]): Progress {
-  const levels = Object.hasOwn(p.index, openingId) ? p.index[openingId] : {}
-  const next = { ...p, index: { ...p.index, [openingId]: { ...levels, [bandId]: [...keys] } } }
-  if (punishKeys === undefined) return next
-  const punishLevels = Object.hasOwn(p.punishIndex, openingId) ? p.punishIndex[openingId] : {}
-  return { ...next, punishIndex: { ...p.punishIndex, [openingId]: { ...punishLevels, [bandId]: [...punishKeys] } } }
+export function setOpeningIndex(p: Progress, openingId: string, keys: string[], punishKeys?: string[]): Progress {
+  const punishes = punishKeys ?? entryOf(p, openingId)?.punishes ?? []
+  return { ...p, openingIndex: { ...p.openingIndex, [openingId]: { moves: [...keys], punishes: [...punishes] } } }
 }
 
-/** The level's keys from the index; [] when it was never practised. */
-function levelKeys(p: Progress, openingId: string, bandId: BandId): string[] {
-  return (Object.hasOwn(p.index, openingId) && p.index[openingId][bandId]) || []
-}
-
-/** The level's punish keys from the punish index; [] when it has none or was never practised. */
-function levelPunishKeys(p: Progress, openingId: string, bandId: BandId): string[] {
-  return (Object.hasOwn(p.punishIndex, openingId) && p.punishIndex[openingId][bandId]) || []
-}
-
-/** Your punishing moves at the opening and level: Known out of all, from the punish index (0 of 0 without any). */
-export function punishMastery(p: Progress, openingId: string, bandId: BandId): { known: number; total: number } {
-  const keys = levelPunishKeys(p, openingId, bandId)
-  return { known: keys.filter((k) => moveState(p, k) === 'known').length, total: keys.length }
-}
-
-/** Whether you have practised this opening at this level (it has an index entry). */
-export function isStarted(p: Progress, openingId: string, bandId: BandId): boolean {
-  return Object.hasOwn(p.index, openingId) && p.index[openingId][bandId] !== undefined
+/** The record with `openingId` out of the rebuild list (the field gone when the list is empty). */
+function withoutRebuild(p: Progress, openingId: string): Progress {
+  const { rebuild = [], ...rest } = p
+  const left = rebuild.filter((id) => id !== openingId)
+  return left.length > 0 ? { ...rest, rebuild: left } : rest
 }
 
 /**
- * CONTEXT.md "Mastery": your Known moves out of all your moves for the opening at this level, from its index.
- * Remembered moves outside the index (no longer in the tree) never count.
+ * The rebuild step for one opening an earlier app's record named (spec "Progress carried over"): `index` is
+ * its keys from the one tree, or null for an opening the app no longer has. Writes the entry, marks the opening
+ * celebrated when it is already all Known (no toast: nothing new was learnt), and clears its id.
  */
-export function mastery(p: Progress, openingId: string, bandId: BandId): { known: number; total: number } {
-  const keys = levelKeys(p, openingId, bandId)
+export function rebuildOpening(p: Progress, openingId: string, index: OpeningIndex | null): Progress {
+  const cleared = withoutRebuild(p, openingId)
+  if (index === null) return cleared
+  const next = setOpeningIndex(cleared, openingId, index.moves, index.punishes)
+  if (!isAllKnown(next, openingId) || next.celebrated.openings.includes(openingId)) return next
+  return { ...next, celebrated: { ...next.celebrated, openings: [...next.celebrated.openings, openingId] } }
+}
+
+/** Your punishing moves in the opening: Known out of all, from the index (0 of 0 without any). */
+export function punishMastery(p: Progress, openingId: string): { known: number; total: number } {
+  const keys = entryOf(p, openingId)?.punishes ?? []
+  return { known: keys.filter((k) => moveState(p, k) === 'known').length, total: keys.length }
+}
+
+/** Whether you have practised this opening (it has an index entry). */
+export function isStarted(p: Progress, openingId: string): boolean {
+  return entryOf(p, openingId) !== undefined
+}
+
+/**
+ * CONTEXT.md "Mastery": your Known moves out of all your moves for the opening, from its index. Remembered
+ * moves outside the index (no longer in the tree) never count.
+ */
+export function mastery(p: Progress, openingId: string): { known: number; total: number } {
+  const keys = entryOf(p, openingId)?.moves ?? []
   return { known: keys.filter((k) => moveState(p, k) === 'known').length, total: keys.length }
 }
 
 /**
- * Mastery as a whole percentage, rounded down so 100 means every move is Known; null when the level was never
- * practised ("Not started").
+ * Mastery as a whole percentage, rounded down so 100 means every move is Known; null when the opening was
+ * never practised ("Not started").
  */
-export function knownPercent(p: Progress, openingId: string, bandId: BandId): number | null {
-  if (!isStarted(p, openingId, bandId)) return null
-  const { known, total } = mastery(p, openingId, bandId)
+export function knownPercent(p: Progress, openingId: string): number | null {
+  if (!isStarted(p, openingId)) return null
+  const { known, total } = mastery(p, openingId)
   return total === 0 ? 0 : Math.floor((100 * known) / total)
 }
 
-/** The level's moves (from its index) by state. */
-export function stateCounts(p: Progress, openingId: string, bandId: BandId): Record<MoveState, number> {
+/** The opening's moves (from its index) by state. */
+export function stateCounts(p: Progress, openingId: string): Record<MoveState, number> {
   const counts: Record<MoveState, number> = { new: 0, learning: 0, known: 0 }
-  for (const k of levelKeys(p, openingId, bandId)) counts[moveState(p, k)]++
+  for (const k of entryOf(p, openingId)?.moves ?? []) counts[moveState(p, k)]++
   return counts
 }
 
-/** How many of the level's moves, punishes included, are due at `now` (from its indexes). */
-export function dueCount(p: Progress, openingId: string, bandId: BandId, now: number): number {
-  const keys = new Set([...levelKeys(p, openingId, bandId), ...levelPunishKeys(p, openingId, bandId)])
-  return [...keys].filter((k) => isDue(p, k, now)).length
+/** How many of the opening's moves, punishes included, are due at `now` (from its index). */
+export function dueCount(p: Progress, openingId: string, now: number): number {
+  return dueTotal(p, now, openingId)
 }
 
 /**
- * How many of your moves are due at `now` across the index: every opening and level, or only `openingId`'s
- * levels. A move in several openings or levels counts once.
+ * How many of your moves (punishes included) are due at `now` across the index: every opening, or only
+ * `openingId`. A move in several openings counts once.
  */
 export function dueTotal(p: Progress, now: number, openingId?: string): number {
   const keys = new Set<string>()
-  for (const id of Object.keys(p.index)) {
+  for (const [id, entry] of Object.entries(p.openingIndex)) {
     if (openingId !== undefined && id !== openingId) continue
-    for (const { id: bandId } of BANDS) {
-      for (const k of levelKeys(p, id, bandId)) keys.add(k)
-      for (const k of levelPunishKeys(p, id, bandId)) keys.add(k)
-    }
+    for (const k of entry.moves) keys.add(k)
+    for (const k of entry.punishes) keys.add(k)
   }
   return [...keys].filter((k) => isDue(p, k, now)).length
 }
 
-/** The record as stored: JSON. */
+/**
+ * The record as stored: JSON. For an older app still open in another tab (to be removed in a later cleanup),
+ * the level-keyed fields it requires are written present and empty, and each game at level 'all': its reader
+ * then drops those parts instead of rejecting the record (and saving a fresh one over the account's).
+ */
 export function serializeProgress(p: Progress): string {
-  return JSON.stringify(p)
+  const games: Record<string, GameSummary & { bandId: 'all' }> = {}
+  for (const [id, g] of Object.entries(p.games)) games[id] = { ...g, bandId: 'all' }
+  return JSON.stringify({ ...p, index: {}, punishIndex: {}, celebrated: { ...p.celebrated, mastered: {} }, games })
 }
 
 type Json = Record<string, unknown>
 const isObject = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x)
 const DATE = /^\d{4}-\d{2}-\d{2}$/
-const LEVELS: string[] = BANDS.map((b) => b.id)
 
 const isMemory = (x: unknown): x is MoveMemory =>
   isObject(x) &&
@@ -464,55 +478,25 @@ const isMemory = (x: unknown): x is MoveMemory =>
   DATE.test(x.due) &&
   Number.isFinite(x.last)
 
-const isLevels = (x: unknown): boolean =>
-  isObject(x) && Object.values(x).every((keys) => Array.isArray(keys) && keys.every((k) => typeof k === 'string'))
+const isStrings = (x: unknown): x is string[] => Array.isArray(x) && x.every((k) => typeof k === 'string')
+
+/** The opening ids an old level-keyed field names (an index, a punish index, mastery celebrations); none when damaged. */
+const namedIn = (x: unknown): string[] => (isObject(x) ? Object.keys(x) : [])
 
 /**
- * The six-level app's ids (auto-level phase 2, ADR 0007), each on the old level containing its range. The
- * auto-level app was reverted (one-tree ticket 01, ADR 0008), but records it saved, here and on the account,
- * still name them.
+ * The stored opening index, and the ids of entries too damaged to keep (they are rebuilt). A missing
+ * punish list reads as none.
  */
-const SIX_LEVELS: Readonly<Record<string, BandId>> = {
-  u1000: 'u1400',
-  '1000-1200': 'u1400',
-  '1200-1400': 'u1400',
-  '1400-1600': '1400-1800',
-  '1600-1800': '1400-1800',
-  '1800plus': '1800plus',
-}
-
-/** A stored level id as one of this app's: its own as it is, a six-level one folded, any other null. */
-export function foldLevel(id: string): BandId | null {
-  if (LEVELS.includes(id)) return id as BandId
-  return Object.hasOwn(SIX_LEVELS, id) ? SIX_LEVELS[id] : null
-}
-
-type Index = Progress['index']
-/** A stored index (validated by `isLevels`) at this app's levels: six-level ids folded, keys unioned, others dropped. */
-function foldIndex(x: Json, into: Index = {}): Index {
-  const out: Index = { ...into }
-  for (const [id, levels] of Object.entries(x)) {
-    const folded: Partial<Record<BandId, string[]>> = { ...(Object.hasOwn(out, id) ? out[id] : {}) }
-    for (const [level, keys] of Object.entries(levels as Record<string, string[]>)) {
-      const to = foldLevel(level)
-      if (to !== null) folded[to] = [...new Set([...(folded[to] ?? []), ...keys])]
-    }
-    out[id] = folded
+function readOpeningIndex(x: unknown): { index: Progress['openingIndex']; damaged: string[] } {
+  const index: Progress['openingIndex'] = {}
+  const damaged: string[] = []
+  if (!isObject(x)) return { index, damaged }
+  for (const [id, entry] of Object.entries(x)) {
+    const punishes = isObject(entry) ? (entry.punishes ?? []) : null
+    if (isObject(entry) && isStrings(entry.moves) && isStrings(punishes)) index[id] = { moves: entry.moves, punishes }
+    else damaged.push(id)
   }
-  return out
-}
-
-/**
- * The six-level app's `legacy` hold: the index and punish index it held at the three old ids (valid here again),
- * until it could map them. Anything damaged reads as none; its `set` is ignored, like the `level` field.
- */
-function heldIndexes(x: unknown): { index: Json; punishIndex: Json } {
-  const none = { index: {}, punishIndex: {} }
-  if (!isObject(x)) return none
-  const { index = {}, punishIndex = {} } = x
-  if (!isObject(index) || !Object.values(index).every(isLevels)) return none
-  if (!isObject(punishIndex) || !Object.values(punishIndex).every(isLevels)) return none
-  return { index, punishIndex }
+  return { index, damaged }
 }
 
 const isGoal = (x: unknown): x is Goal => (GOALS as readonly unknown[]).includes(x)
@@ -532,36 +516,23 @@ const isDays = (x: unknown): boolean =>
       isCount(tally.games),
   )
 
-const isMastered = (x: unknown): boolean =>
-  isObject(x) && Object.values(x).every((levels) => Array.isArray(levels) && levels.every((level) => typeof level === 'string'))
-
-/**
- * Celebrations at this app's levels: a six-level one folded onto the old level containing it (its moves are
- * folded there too, so no stale "every move Known" toast), any other unknown id dropped.
- */
-const foldMastered = (x: Record<string, string[]>): Record<string, BandId[]> =>
-  Object.fromEntries(
-    Object.entries(x).map(([id, levels]) => [id, [...new Set(levels.map(foldLevel).filter((l): l is BandId => l !== null))]]),
-  )
-
 const OUTCOMES: readonly unknown[] = ['win', 'draw', 'loss']
 const LEFT: readonly unknown[] = ['you', 'opponent', 'line-ended']
 const optional = (x: unknown, ok: (v: unknown) => boolean): boolean => x === undefined || ok(x)
 const isStringOrNull = (x: unknown): boolean => x === null || typeof x === 'string'
 const isNumberOrNull = (x: unknown): boolean => x === null || Number.isFinite(x)
-const isStrings = (x: unknown): boolean => Array.isArray(x) && x.every((k) => typeof k === 'string')
 const isNeeded = (x: unknown): boolean =>
   Array.isArray(x) && x.every((m) => isObject(m) && typeof m.key === 'string' && typeof m.label === 'string')
 
 const isRatings = (x: unknown): boolean => isObject(x) && isNumberOrNull(x.white) && isNumberOrNull(x.black)
 
+/** A stored game; its level field (`bandId`, any value or none) is not read. */
 const isGame = (x: unknown): x is GameSummary =>
   isObject(x) &&
   (x.source === 'lichess' || x.source === 'chesscom' || x.source === 'bot') &&
   Number.isFinite(x.playedAt) &&
   typeof x.openingId === 'string' &&
   (x.side === 'white' || x.side === 'black') &&
-  typeof x.bandId === 'string' &&
   OUTCOMES.includes(x.result) &&
   Number.isInteger(x.inBookPlies) &&
   LEFT.includes(x.leftFirst) &&
@@ -580,30 +551,11 @@ const isGame = (x: unknown): x is GameSummary =>
 
 const isGames = (x: unknown): x is Record<string, GameSummary> => isObject(x) && Object.values(x).every(isGame)
 
-/** A game at this app's levels: a six-level id folded onto the old level containing it; null at any other id. */
-export function foldGame(g: GameSummary): GameSummary | null {
-  const to = foldLevel(g.bandId)
-  if (to === null) return null
-  return to === g.bandId ? g : { ...g, bandId: to }
-}
-
-/**
- * An account game row's summary (`loadAccountGames`): a six-level id folded; anything else as it is, as before
- * (a row at an unknown id never makes the account's games fail to load).
- */
-export function foldAccountGame(g: GameSummary): GameSummary {
-  if (!isObject(g) || typeof g.bandId !== 'string') return g
-  return foldGame(g) ?? g
-}
-
-/** The games at this app's levels (folded); a game at an id no era knew is skipped, never the record. */
-function foldGames(x: Record<string, GameSummary>): Record<string, GameSummary> {
-  const out: Record<string, GameSummary> = {}
-  for (const [id, g] of Object.entries(x)) {
-    const folded = foldGame(g)
-    if (folded !== null) out[id] = folded
-  }
-  return out
+/** A game without the level field earlier apps stored on it (an account row's summary may still carry one). */
+export function withoutLevel(g: GameSummary): GameSummary {
+  if (!isObject(g) || !Object.hasOwn(g, 'bandId')) return g
+  const { bandId: _level, ...rest } = g as GameSummary & { bandId?: unknown }
+  return rest
 }
 
 const isLichess = (x: unknown): x is Progress['lichess'] =>
@@ -611,22 +563,18 @@ const isLichess = (x: unknown): x is Progress['lichess'] =>
 
 const isDateOrNull = (x: unknown): boolean => x === undefined || x === null || (typeof x === 'string' && DATE.test(x))
 
-const isCelebrated = (
-  x: unknown,
-): x is { goalDay?: string | null; mastered?: Record<string, string[]>; fullDay?: string | null } =>
-  isObject(x) && isDateOrNull(x.goalDay) && (x.mastered === undefined || isMastered(x.mastered)) && isDateOrNull(x.fullDay)
+const isCelebrated = (x: unknown): x is { goalDay?: string | null; openings?: unknown; mastered?: unknown; fullDay?: string | null } =>
+  isObject(x) && isDateOrNull(x.goalDay) && isDateOrNull(x.fullDay)
 
 /**
- * The stored record (`null`: nothing stored yet). Anything unreadable, damaged or of an unknown version is
- * ignored, so the app starts fresh (and overwrites it on the next save). Parts added after a record was saved
- * (the tallies, the goal and the celebration flags came after the moves and the index; the mastery
- * celebrations after the goal's) take their defaults.
+ * The stored record (`null`: nothing stored yet), of any era. Unparseable JSON, an unknown version or a damaged
+ * move map start fresh (overwritten on the next save), as do damaged tallies, goal, celebration dates, accounts
+ * or games. Parts added after a record was saved take their defaults.
  *
- * A level id never rejects the record (one-tree ticket 01; ADR 0008): the reverted auto-level app saved records
- * with six-level ids, a `legacy` hold and a `level` field, here and on the account. A six-level id folds onto the
- * old level containing it (index and punish index, keys unioned; a game's level); the hold's entries, at the old
- * ids, fold back into the index; the `level` field is ignored; a celebration at a six-level id is dropped; any
- * other unknown id is dropped (an entry, a celebration) or its game skipped.
+ * A level id never rejects the record (one-tree spec "Progress carried over"; ADR 0008). The old level-keyed
+ * fields (the index and punish index at any ids, a `legacy` hold's, the mastery celebrations) only name
+ * openings, which go into `rebuild` (the pass in Root re-indexes them from the one tree); damaged, they are
+ * ignored. The `level` and `legacy` fields are dropped, and a game's level field is ignored whatever it holds.
  */
 export function parseProgress(text: string | null): Progress {
   if (text === null) return emptyProgress()
@@ -640,8 +588,6 @@ export function parseProgress(text: string | null): Progress {
   const fresh = emptyProgress()
   const {
     moves,
-    index,
-    punishIndex = fresh.punishIndex,
     days = fresh.days,
     goal = fresh.goal,
     celebrated = fresh.celebrated,
@@ -650,21 +596,35 @@ export function parseProgress(text: string | null): Progress {
     games = fresh.games,
   } = x
   if (!isObject(moves) || !Object.values(moves).every(isMemory)) return fresh
-  if (!isObject(index) || !Object.values(index).every(isLevels)) return fresh
-  if (!isObject(punishIndex) || !Object.values(punishIndex).every(isLevels)) return fresh
   if (!isDays(days) || !isGoal(goal) || !isCelebrated(celebrated)) return fresh
   if (!isLichess(lichess) || !isLichess(chesscom) || !isGames(games)) return fresh
-  const held = heldIndexes(x.legacy)
+  const { index, damaged } = readOpeningIndex(x.openingIndex)
+  const held = isObject(x.legacy) ? x.legacy : {}
+  const rebuild = [
+    ...new Set([
+      ...(isStrings(x.rebuild) ? x.rebuild : []),
+      ...damaged,
+      ...namedIn(x.index),
+      ...namedIn(x.punishIndex),
+      ...namedIn(held.index),
+      ...namedIn(held.punishIndex),
+      ...namedIn(celebrated.mastered),
+    ]),
+  ]
   return {
     version: 1,
     moves: moves as Progress['moves'],
-    index: foldIndex(held.index, foldIndex(index)),
-    punishIndex: foldIndex(held.punishIndex, foldIndex(punishIndex)),
+    openingIndex: index,
+    ...(rebuild.length > 0 ? { rebuild } : {}),
     days: days as Progress['days'],
     goal,
-    celebrated: { goalDay: celebrated.goalDay ?? null, mastered: foldMastered(celebrated.mastered ?? {}), fullDay: celebrated.fullDay ?? null },
+    celebrated: {
+      goalDay: celebrated.goalDay ?? null,
+      openings: isStrings(celebrated.openings) ? [...new Set(celebrated.openings)] : [],
+      fullDay: celebrated.fullDay ?? null,
+    },
     lichess,
     chesscom,
-    games: foldGames(games),
+    games: Object.fromEntries(Object.entries(games).map(([id, g]) => [id, withoutLevel(g)])),
   }
 }

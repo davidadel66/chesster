@@ -16,7 +16,7 @@ interface SiteHeaderProps {
   testId?: string
   /** Page controls after the account chip (the streak, the mode toggle, the landing's button). */
   end?: ReactNode
-  /** Page controls in the centre (the opening's name and level, the gallery's side and level). */
+  /** Page controls in the centre (the opening's name and side, the gallery's side). */
   children?: ReactNode
 }
 

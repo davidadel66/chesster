@@ -52,7 +52,6 @@ function game(spec: Spec = {}): AnalysedGame {
     playedAt: NOW - (spec.daysAgo ?? 1) * DAY,
     openingId: spec.openingId ?? 'italian',
     side: spec.side ?? 'white',
-    bandId: '1400-1800',
     result: spec.result ?? 'win',
     inBookPlies: bounds.book,
     leftFirst: 'you',

@@ -22,7 +22,7 @@ describe('consequence', () => {
   it('is also playable under 0.3, naming the taught move', () => {
     expect(consequence({ cp: 24 }, { cp: 11 }, 'white', 'd3', 'Ng5')).toEqual({
       kind: 'playable',
-      text: 'Ng5 is also playable, but the tree teaches d3 because it’s what works at your level.',
+      text: 'Ng5 is also playable, but the tree teaches d3.',
     })
     // Better than the taught move is also playable.
     expect(consequence({ cp: 10 }, { cp: 40 }, 'white', 'd3', 'Ng5')?.kind).toBe('playable')

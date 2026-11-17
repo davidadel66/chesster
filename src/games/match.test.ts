@@ -5,8 +5,9 @@ import { Chess } from 'chess.js'
 import { ITALIAN, OPENINGS, RUY_LOPEZ } from '../openings'
 import { positionKey } from '../tree/annotations'
 import { lineMoves } from '../tree/format'
+import { oneTree } from '../tree/types'
 import type { OpeningTree } from '../tree/types'
-import { bandForRating, matchGame, openingOf } from './match'
+import { matchGame, openingOf } from './match'
 import type { PlayedGame } from './match'
 
 const readTree = (id: string): OpeningTree =>
@@ -23,27 +24,15 @@ const game = (moves: string[], side: 'white' | 'black' = 'white', rating: number
   result: 'win',
 })
 
-/** A line of the Italian at 1400–1800 to `leafId`, as UCI, and the leaf's path of taught moves. */
-const bandOf = (tree: OpeningTree, id: string) => tree.bands.find((b) => b.bandId === id)!
-const lineUci = (tree: OpeningTree, bandId: string, nodeId: string) =>
-  lineMoves(tree, bandOf(tree, bandId), nodeId).map((m) => m.uci)
+/** A line of the opening's tree to `nodeId`, as UCI. */
+const lineUci = (tree: OpeningTree, nodeId: string) => lineMoves(tree, oneTree(tree), nodeId).map((m) => m.uci)
 
-/** A leaf of the band with at least two taught moves after the trunk and a child-bearing parent. */
-function deepLeaf(tree: OpeningTree, bandId: string): string {
-  const band = bandOf(tree, bandId)
+/** A leaf of the tree with at least two taught moves after the trunk and a child-bearing parent. */
+function deepLeaf(tree: OpeningTree): string {
+  const band = oneTree(tree)
   const leaves = Object.values(band.nodes).filter((n) => n.children.length === 0 && n.learnerMove && n.depth >= 2)
   return leaves.sort((a, b) => b.depth - a.depth)[0].id
 }
-
-describe('bandForRating', () => {
-  it('maps a rating to the level whose games shape the tree', () => {
-    expect(bandForRating(1399)).toBe('u1400')
-    expect(bandForRating(1400)).toBe('1400-1800')
-    expect(bandForRating(1799)).toBe('1400-1800')
-    expect(bandForRating(1800)).toBe('1800plus')
-    expect(bandForRating(null)).toBe('1400-1800')
-  })
-})
 
 describe('openingOf', () => {
   it('finds the opening whose trunk the game reaches, the longest trunk winning', () => {
@@ -68,18 +57,17 @@ describe('openingOf', () => {
 
 describe('matchGame', () => {
   it('carries the speed, clock and ratings into the summary; a game without them (a bot game) gets nulls', () => {
-    const moves = lineUci(italian, '1400-1800', deepLeaf(italian, '1400-1800'))
+    const moves = lineUci(italian, deepLeaf(italian))
     const s = matchGame({ ...game(moves), speed: 'blitz', clock: '180+2', ratings: { white: 1500, black: 1620 } }, italian, 'lichess')
     expect(s).toMatchObject({ speed: 'blitz', clock: '180+2', ratings: { white: 1500, black: 1620 } })
     expect(matchGame(game(moves), italian, 'bot')).toMatchObject({ speed: null, clock: null, ratings: { white: null, black: null } })
   })
 
   it('a game that follows a whole line stays in book until the line ends', () => {
-    const leaf = deepLeaf(italian, '1400-1800')
-    const moves = lineUci(italian, '1400-1800', leaf)
+    const moves = lineUci(italian, deepLeaf(italian))
     const s = matchGame(game([...moves, 'a7a6', 'a2a3'], 'white', 1500), italian, 'lichess')
     expect(s.openingId).toBe('italian')
-    expect(s.bandId).toBe('1400-1800')
+    expect(s).not.toHaveProperty('bandId')
     expect(s.leftFirst).toBe('line-ended')
     expect(s.atKey).toBeNull()
     expect(s.inBookPlies).toBeGreaterThanOrEqual(moves.length - 1)
@@ -95,8 +83,8 @@ describe('matchGame', () => {
   })
 
   it('you left: the taught move, what you played, the key and the node', () => {
-    // After the first reply at 1400–1800 the tree teaches a move; 4.a3 is not it.
-    const band = bandOf(italian, '1400-1800')
+    // After the first reply the tree teaches a move; 4.a3 is not it.
+    const band = oneTree(italian)
     const first = band.nodes[band.nodes.root.children[0]]
     const before = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', first.opponentMove!.uci]
     expect(first.learnerMove!.uci).not.toBe('a2a3')
@@ -135,7 +123,7 @@ describe('matchGame', () => {
   })
 
   it('as Black in the Sicilian, the root has no move of yours; White leaving off-tree is the opponent', () => {
-    const band = bandOf(sicilian, '1400-1800')
+    const band = oneTree(sicilian)
     const reply = band.nodes[band.nodes.root.children[0]]
     const s = matchGame(game(['e2e4', 'c7c5', reply.opponentMove!.uci, reply.learnerMove!.uci, 'a2a3'], 'black', 1500), sicilian, 'lichess')
     expect(s.side).toBe('black')
@@ -148,8 +136,11 @@ describe('matchGame', () => {
     expect(off.playedSan).toBe('h4')
   })
 
-  it('uses the level of your rating in the game, falling back to the default', () => {
-    expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', 1200), italian, 'lichess').bandId).toBe('u1400')
-    expect(matchGame(game(['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6'], 'white', null), italian, 'bot').bandId).toBe('1400-1800')
+  it('matches every game against the one tree, whatever the rating; no level is stored', () => {
+    const moves = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6']
+    const at = (rating: number | null) => matchGame(game(moves, 'white', rating), italian, 'lichess')
+    expect(at(900)).toEqual(at(2400))
+    expect(at(null)).toEqual(at(1500))
+    expect(at(1200)).not.toHaveProperty('bandId')
   })
 })
