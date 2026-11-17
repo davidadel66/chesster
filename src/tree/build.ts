@@ -147,19 +147,26 @@ async function findTreeMistakes(
   const root = band.nodes[band.rootId]
   const rootLine = root.learnerMove ? [...opening.trunk, root.learnerMove.uci] : opening.trunk
   const learnerTurn = opening.learner === 'white' ? 'w' : 'b'
+  const samePool = mistakeRatings.join(',') === band.ratings.join(',')
   for (const node of Object.values(band.nodes)) {
     delete node.mistakes
     if (node.fen.split(' ')[1] === learnerTurn) continue // your move: nothing for the opponent to get wrong
     const line = node.id === band.rootId ? rootLine : [...rootLine, ...node.id.split('.')]
     let replies: string[]
+    let pooled: ExplorerPosition | undefined
     if (node.children.length > 0) {
-      replies = node.children.map((id) => band.nodes[id].opponentMove?.san ?? '')
+      replies = node.children.map((id) => {
+        const reply = band.nodes[id].opponentMove
+        if (!reply) throw new Error(`${id}: a child without the opponent's move`)
+        return reply.san
+      })
     } else {
       const size = node.id === band.rootId ? node.games : (node.learnerMove?.games ?? 0)
       if (size < params.minGames) continue
-      replies = keptReplies(await position(node.id, line, band.ratings), params).map((k) => k.m.san)
+      pooled = await position(node.id, line, band.ratings)
+      replies = keptReplies(pooled, params).map((k) => k.m.san)
     }
-    const low = await position(node.id, line, mistakeRatings)
+    const low = samePool && pooled ? pooled : await position(node.id, line, mistakeRatings)
     const mistakes = await mistakesAt(opening.learner, node.fen, line, low, replies, params, analyse, log)
     if (mistakes.length > 0) node.mistakes = mistakes
   }
@@ -303,11 +310,11 @@ export async function buildTree(
   const band: BandTree = { ...POOL, ratings, rootId: 'root', nodes }
   const analyse = evaluator?.analyseMany
   if (analyse) {
-    const at = (id: string, line: string[], at: number[]): Promise<ExplorerPosition> => {
+    const positionAt = (id: string, line: string[], at: number[]): Promise<ExplorerPosition> => {
       const pos = known.get(id)
       return pos && at.join(',') === ratings.join(',') ? Promise.resolve(pos) : client.position(line, at)
     }
-    await findTreeMistakes(band, opening, params, mistakeRatings, at, (fens) => analyse.call(evaluator, fens), log)
+    await findTreeMistakes(band, opening, params, mistakeRatings, positionAt, (fens) => analyse.call(evaluator, fens), log)
   }
   return band
 }

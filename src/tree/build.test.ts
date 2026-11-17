@@ -1860,6 +1860,9 @@ describe('buildTree: mistakes from the games under 1400', () => {
     const pooledOnly = splitClient(fx.pooled, fx.low);
     const band = await buildTree(ITALIAN, RATINGS, pooledOnly.client, lparams, undefined, fakeAnalyser(LOW_ANALYSIS()).evaluator);
     expect(pooledOnly.lowKeys()).toEqual([]);
+    // One call per leaf, not one for the replies and another for the mistakes.
+    const keys = pooledOnly.calls.map((c) => c.play.join(','));
+    expect(keys.length).toBe(new Set(keys).size);
     expect(band.nodes.root.mistakes).toBeUndefined(); // h6 is 1% pooled
   });
 

@@ -1,12 +1,11 @@
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { MISTAKE_RATINGS, SPEEDS, TREE_RATINGS, treeParams } from '../src/openings'
 import { buildOpeningTree } from '../src/tree/build'
-import { createCachedEvaluator } from './engine-cache'
+import { CACHE_DIR, createCachedEvaluator } from './engine-cache'
 import { createHttpExplorer } from './explorer-http'
 import { dataPath, selectOpenings } from './openings-cli'
 
 const OUT_DIR = 'src/data'
-const CACHE_DIR = 'scripts/.cache'
 
 const openings = selectOpenings() // before the key check, so an unknown id fails fast
 

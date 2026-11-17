@@ -5,7 +5,8 @@ import type { Analysis, Evaluation, PositionEvaluator } from '../src/tree/types'
 import { dataPath } from './openings-cli'
 import { analyseAll, gameOverResult } from './stockfish'
 
-const CACHE_DIR = 'scripts/.cache'
+/** The git-ignored cache of explorer calls and engine results the data scripts share. */
+export const CACHE_DIR = 'scripts/.cache'
 const DEPTH = 20 // search depth for your move's candidates and the mistakes; also names the cache, so a depth change starts a fresh one
 const EVAL_CACHE = `${CACHE_DIR}/evals-d${DEPTH}.json` // positionKey → Evaluation (Stockfish 19)
 const BEST_CACHE = `${CACHE_DIR}/best-d${DEPTH}.json` // positionKey → best move (standard UCI), for the mistakes
