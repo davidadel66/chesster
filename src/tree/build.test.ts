@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { Chess } from 'chess.js';
-import { buildTree, buildOpeningTree } from './build';
-import { ITALIAN, SPEEDS, TREE_PARAMS, TREE_RATINGS, treeParams } from '../openings';
+import { addMistakes, buildTree, buildOpeningTree } from './build';
+import { ITALIAN, MISTAKE_RATINGS, SPEEDS, TREE_PARAMS, TREE_RATINGS, treeParams } from '../openings';
 import type { TreeParams } from '../openings';
 import type { BandTree, Evaluation, ExplorerClient, ExplorerMove, ExplorerPosition, Opening, PositionEvaluator, TreeNode } from './types';
 
@@ -27,6 +27,8 @@ const params =(over: Partial<TreeParams> = {}): TreeParams => ({ ...BASE, ...ove
 const TRUNK = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4'];
 /** The nine Lichess rating groups, pooled (spelled out so the tests don't depend on TREE_RATINGS being right). */
 const RATINGS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500];
+/** The groups under 1400, where the mistakes come from (spelled out like RATINGS). */
+const LOW = [0, 1000, 1200];
 
 /** 1.e4 e5 2.Nf3 Nc6 3.Bc4, Black to move. */
 const ROOT_FEN = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3';
@@ -203,6 +205,7 @@ describe('openings constants', () => {
   it('ITALIAN, TREE_RATINGS (the nine groups, pooled), SPEEDS and TREE_PARAMS match the spec', () => {
     expect(ITALIAN).toEqual({ id: 'italian', name: 'Italian Game', learner: 'white', trunk: TRUNK, blurb: expect.any(String) });
     expect(TREE_RATINGS).toEqual(RATINGS);
+    expect(MISTAKE_RATINGS).toEqual(LOW);
     expect(SPEEDS).toEqual(['blitz', 'rapid', 'classical']);
     expect(TREE_PARAMS).toEqual(BASE);
   });
@@ -1631,7 +1634,7 @@ describe('buildOpeningTree: a Black opening', () => {
 /** Fake evaluator with `analyseMany`: fen → { ev, best }; an unknown fen throws. Records each call's fens. */
 function fakeAnalyser(table: Map<string, { ev: Evaluation; best: string | null }>) {
   const calls: string[][] = [];
-  const evaluator: PositionEvaluator = {
+  const evaluator: Required<PositionEvaluator> = {
     async evaluateMany(fens) {
       return fens.map((fen) => {
         const a = table.get(fen);
@@ -1735,5 +1738,166 @@ describe('buildTree: mistakes', () => {
     const plain = fakeEvaluator(evalMap([[['f8c5', 'c2c3'], { cp: 0 }], [['g8f6', 'd2d3'], { cp: 0 }]]));
     const none = await buildTree(ITALIAN, RATINGS, fakeClient(mistakesFixture().map).client, mparams, undefined, plain.evaluator);
     expect(none.nodes.root.mistakes).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Mistakes from the games under 1400 (one-tree 07)
+// ---------------------------------------------------------------------------
+
+/** Fake explorer with two tables: `low` answers MISTAKE_RATINGS calls, `pooled` every other; records each call. */
+function splitClient(pooled: Map<string, ExplorerPosition>, low: Map<string, ExplorerPosition>) {
+  const calls: Call[] = [];
+  const client: ExplorerClient = {
+    async position(play, ratings) {
+      calls.push({ play: [...play], ratings: [...ratings] });
+      const table = ratings.join(',') === LOW.join(',') ? low : pooled;
+      const pos = table.get(play.join(','));
+      if (!pos) throw new Error(`fake explorer: unexpected position ${play.join(',')} at ${ratings.join(',')}`);
+      return structuredClone(pos);
+    },
+  };
+  return { client, calls, lowKeys: () => calls.filter((c) => c.ratings.join(',') === LOW.join(',')).map((c) => c.play.join(',')) };
+}
+
+/**
+ * Pooled: 3…h6 is 1% at the root (under the 2% floor), so the pooled games have no mistake candidate. Under 1400
+ * it is 10%, 3…Nd4 7.5%; after 3…Bc5 4.c3 4…h6 is 20%; after 3…Nf6 4.d3 4…h6 has too few games (100 < 150).
+ */
+function lowRatedFixture() {
+  const pooled = fixtures(TRUNK);
+  pooled.add([], P(10000, [M('f8c5', 'Bc5', 6000), M('g8f6', 'Nf6', 2500), M('h7h6', 'h6', 100)]));
+  pooled.add(['f8c5'], P(6000, [M('c2c3', 'c3', 6000)]));
+  pooled.add(['f8c5', 'c2c3'], P(6000, [M('g8f6', 'Nf6', 5000), M('d7d6', 'd6', 1000)]));
+  pooled.add(['f8c5', 'c2c3', 'g8f6'], P(5000, [M('d2d4', 'd4', 5000)]));
+  pooled.add(['f8c5', 'c2c3', 'd7d6'], P(1000, [M('d2d4', 'd4', 1000)]));
+  pooled.add(['g8f6'], P(2500, [M('d2d3', 'd3', 2500)]));
+  pooled.add(['g8f6', 'd2d3'], P(2500, [M('f8c5', 'Bc5', 2500)]));
+  pooled.add(['g8f6', 'd2d3', 'f8c5'], P(2500, [M('c2c3', 'c3', 2500)]));
+  const low = fixtures(TRUNK);
+  low.add([], P(4000, [M('f8c5', 'Bc5', 2000), M('g8f6', 'Nf6', 1000), M('h7h6', 'h6', 400), M('c6d4', 'Nd4', 300)]));
+  low.add(['f8c5', 'c2c3'], P(1000, [M('g8f6', 'Nf6', 600), M('h7h6', 'h6', 200), M('d7d6', 'd6', 200)]));
+  low.add(['g8f6', 'd2d3'], P(500, [M('f8c5', 'Bc5', 400), M('h7h6', 'h6', 100)]));
+  return { pooled: pooled.map, low: low.map };
+}
+
+/** Your moves' positions (any eval) and the mistakes' analyses; 3…Nf6, a reply, would read as a mistake too. */
+const LOW_ANALYSIS = () =>
+  analysisTable([
+    [[], { cp: 20 }, 'f8c5'],
+    [['g8f6'], { cp: 400 }, 'f3g5'], // a reply, never a mistake
+    [['h7h6'], { cp: 160 }, 'd2d4'], // +140
+    [['c6d4'], { cp: 300 }, 'f3d4'], // +280
+    [['f8c5', 'c2c3'], { cp: 30 }, 'g8f6'],
+    [['f8c5', 'c2c3', 'h7h6'], { cp: 200 }, 'd2d4'], // +170
+    [['f8c5', 'c2c3', 'g8f6', 'd2d4'], { cp: 0 }, null],
+    [['f8c5', 'c2c3', 'd7d6', 'd2d4'], { cp: 0 }, null],
+    [['g8f6', 'd2d3'], { cp: 0 }, null],
+    [['g8f6', 'd2d3', 'f8c5', 'c2c3'], { cp: 0 }, null],
+  ]);
+
+/** The band without its mistakes. */
+const withoutMistakes = (band: BandTree): BandTree => ({
+  ...band,
+  nodes: Object.fromEntries(
+    Object.entries(band.nodes).map(([id, n]) => {
+      const copy = { ...n };
+      delete copy.mistakes;
+      return [id, copy];
+    }),
+  ),
+});
+
+describe('buildTree: mistakes from the games under 1400', () => {
+  const lparams = params({ maxDepth: 2, maxChildren: 2, minGames: 150 });
+
+  it("finds the mistakes in MISTAKE_RATINGS' games at the tree's branching positions; replies and your moves stay pooled", async () => {
+    const fx = lowRatedFixture();
+    const fake = splitClient(fx.pooled, fx.low);
+    const an = fakeAnalyser(LOW_ANALYSIS());
+
+    const band = await buildTree(ITALIAN, RATINGS, fake.client, lparams, undefined, an.evaluator, LOW);
+
+    expect(band.ratings).toEqual(RATINGS);
+    expect(band.nodes.root.mistakes).toEqual([
+      { san: 'h6', uci: 'h7h6', share: 0.1, games: 400, punish: { san: 'd4', uci: 'd2d4' }, gain: 140 },
+      { san: 'Nd4', uci: 'c6d4', share: 0.075, games: 300, punish: { san: 'Nxd4', uci: 'f3d4' }, gain: 280 },
+    ]);
+    expect(node(band, 'f8c5.c2c3').mistakes).toEqual([
+      { san: 'h6', uci: 'h7h6', share: 0.2, games: 200, punish: { san: 'd4', uci: 'd2d4' }, gain: 170 },
+    ]);
+    expect(node(band, 'g8f6.d2d3').mistakes).toBeUndefined();
+
+    // The tree is the pooled one: the same as a build without mistakes.
+    const plain = await buildTree(ITALIAN, RATINGS, splitClient(fx.pooled, fx.low).client, lparams, undefined, { evaluateMany: an.evaluator.evaluateMany });
+    expect(withoutMistakes(band)).toEqual(plain);
+    expect(ids(plain)).toEqual(['f8c5.c2c3', 'f8c5.c2c3.d7d6.d2d4', 'f8c5.c2c3.g8f6.d2d4', 'g8f6.d2d3', 'g8f6.d2d3.f8c5.c2c3', 'root']);
+
+    // One low-rated call per branching position, none for a leaf.
+    expect(fake.lowKeys()).toEqual([k(), k('f8c5', 'c2c3'), k('g8f6', 'd2d3')]);
+  });
+
+  it('without analyseMany no low-rated call is made; without mistakeRatings the pooled games give the mistakes', async () => {
+    const fx = lowRatedFixture();
+    const fake = splitClient(fx.pooled, fx.low);
+    await buildTree(ITALIAN, RATINGS, fake.client, lparams, undefined, { evaluateMany: fakeAnalyser(LOW_ANALYSIS()).evaluator.evaluateMany }, LOW);
+    expect(fake.lowKeys()).toEqual([]);
+
+    const pooledOnly = splitClient(fx.pooled, fx.low);
+    const band = await buildTree(ITALIAN, RATINGS, pooledOnly.client, lparams, undefined, fakeAnalyser(LOW_ANALYSIS()).evaluator);
+    expect(pooledOnly.lowKeys()).toEqual([]);
+    expect(band.nodes.root.mistakes).toBeUndefined(); // h6 is 1% pooled
+  });
+
+  it('buildOpeningTree passes mistakeRatings through', async () => {
+    const fx = lowRatedFixture();
+    const tree = await buildOpeningTree(ITALIAN, RATINGS, splitClient(fx.pooled, fx.low).client, lparams, ['rapid'], undefined, fakeAnalyser(LOW_ANALYSIS()).evaluator, LOW);
+    expect(tree.bands[0].nodes.root.mistakes?.map((m) => m.san)).toEqual(['h6', 'Nd4']);
+  });
+});
+
+describe('addMistakes: recomputes the mistakes of a built tree', () => {
+  const lparams = params({ maxDepth: 2, maxChildren: 2, minGames: 150 });
+
+  it("gives the tree a fresh build would have, changing nothing but the mistakes, with low-rated calls only", async () => {
+    const fx = lowRatedFixture();
+    const an = fakeAnalyser(LOW_ANALYSIS());
+    const fresh = await buildOpeningTree(ITALIAN, RATINGS, splitClient(fx.pooled, fx.low).client, lparams, ['rapid'], undefined, an.evaluator, LOW);
+    const old = await buildOpeningTree(ITALIAN, RATINGS, splitClient(fx.pooled, fx.low).client, lparams, ['rapid'], undefined, { evaluateMany: an.evaluator.evaluateMany });
+    // A stale mistake where the low-rated games have none, and one replaced at the root.
+    old.bands[0].nodes['g8f6.d2d3'].mistakes = [{ san: 'h6', uci: 'h7h6', share: 0.04, games: 100, punish: { san: 'd4', uci: 'd2d4' }, gain: 120 }];
+    old.bands[0].nodes.root.mistakes = [{ san: 'd6', uci: 'd7d6', share: 0.03, games: 300, punish: { san: 'd4', uci: 'd2d4' }, gain: 110 }];
+    const before = structuredClone(old);
+    const fake = splitClient(fx.pooled, fx.low);
+
+    const out = await addMistakes(old, fake.client, LOW, an.evaluator);
+
+    expect(out).toEqual({ ...fresh, generatedAt: old.generatedAt });
+    expect(old).toEqual(before); // the input is left alone
+    expect(fake.calls.every((c) => c.ratings.join(',') === LOW.join(','))).toBe(true);
+    expect(fake.lowKeys()).toEqual([k(), k('f8c5', 'c2c3'), k('g8f6', 'd2d3')]);
+  });
+
+  it('walks a Black root after your first move: the line includes it', async () => {
+    const fx = fixtures(TRUNK);
+    fx.add([], P(10000, [Bm('f8c5', 'Bc5', 5000)]));
+    fx.add(['f8c5'], P(5000, [M('c2c3', 'c3', 4000), M('d2d3', 'd3', 1000)]));
+    fx.add(['f8c5', 'c2c3'], P(100, []));
+    fx.add(['f8c5', 'd2d3'], P(100, []));
+    const low = fixtures(TRUNK);
+    low.add(['f8c5'], P(1000, [M('c2c3', 'c3', 500), M('f3g5', 'Ng5', 300)]));
+    const an = fakeAnalyser(
+      analysisTable([
+        [['f8c5'], { cp: 30 }, 'c2c3'],
+        [['f8c5', 'f3g5'], { cp: -200 }, 'd8g5'],
+      ]),
+    );
+    const plain = await buildOpeningTree(ITALIAN_BLACK, RATINGS, fakeClient(fx.map).client, params({ maxDepth: 1 }), ['rapid']);
+
+    const out = await addMistakes(plain, splitClient(fx.map, low.map).client, LOW, an.evaluator);
+
+    expect(out.bands[0].nodes.root.mistakes).toEqual([
+      { san: 'Ng5', uci: 'f3g5', share: 0.3, games: 300, punish: { san: 'Qxg5', uci: 'd8g5' }, gain: 230 },
+    ]);
   });
 });
