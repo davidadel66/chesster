@@ -4526,8 +4526,9 @@ test('end of line: a leaf shows End of line and Practise this line (no chips, no
 test('end of line with mistakes: a Fried Liver leaf shows the "?" chip, which lists the mistakes there; picking one shows its punish; a leaf without mistakes has no chip', async ({ page }) => {
   const band = oneTree(TREE);
   const leaves = Object.keys(band.nodes).filter((id) => band.nodes[id].children.length === 0 && id.includes('g5f7'));
-  const leaf = leaves.find((id) => (band.nodes[id].mistakes ?? []).length > 1)!;
-  const bare = leaves.find((id) => (band.nodes[id].mistakes ?? []).length === 0)!;
+  const leaf = leaves.find((id) => (band.nodes[id].mistakes ?? []).length > 1);
+  const bare = leaves.find((id) => (band.nodes[id].mistakes ?? []).length === 0);
+  if (!leaf || !bare) throw new Error('data: the Italian needs a Fried Liver leaf with mistakes and one without');
   const { ply, fen } = band.nodes[leaf];
   const mistakes = band.nodes[leaf].mistakes!;
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -4560,7 +4561,7 @@ test('end of line with mistakes: a Fried Liver leaf shows the "?" chip, which li
   await expect(mistakesToggle(page)).toBeVisible();
 
   await page.goto(`/#/learn/italian?node=${bare}`);
-  await page.reload();
+  await page.reload(); // a hash-only goto keeps the page; ?node= is read on load
   await expect(endOfLine(page)).toBeVisible();
   await expect(mistakesToggle(page)).toHaveCount(0);
 });

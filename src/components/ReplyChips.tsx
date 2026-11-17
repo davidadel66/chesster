@@ -86,22 +86,19 @@ export function ReplyChips({
     )
   }
   if (options.length === 0) {
-    const end = (
-      <div className="reply-options--end" data-testid="end-of-line">
-        <span className="end-of-line-text">End of line</span>
-        <button type="button" className="btn-primary practise-line" data-testid="practise-line" onClick={onPractise}>
-          Practise this line
-        </button>
-        {onPlayOn && (
-          <button type="button" className="btn-secondary practise-line" data-testid="play-on" data-bot-rating={botRating} onClick={onPlayOn}>
-            Play on
-          </button>
-        )}
-      </div>
-    )
     return (
-      <div className="reply-options reply-options--leaf" data-has-mistakes={mistakes.length > 0 ? 'true' : undefined}>
-        {end}
+      <div className="reply-options reply-options--leaf" role="group" aria-label="End of line">
+        <div className="reply-options--end" data-testid="end-of-line">
+          <span className="end-of-line-text">End of line</span>
+          <button type="button" className="btn-primary practise-line" data-testid="practise-line" onClick={onPractise}>
+            Practise this line
+          </button>
+          {onPlayOn && (
+            <button type="button" className="btn-secondary practise-line" data-testid="play-on" data-bot-rating={botRating} onClick={onPlayOn}>
+              Play on
+            </button>
+          )}
+        </div>
         {toggle}
       </div>
     )
