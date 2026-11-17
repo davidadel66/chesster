@@ -132,8 +132,6 @@
     "r1bqkb1r/p4ppp/2p2n2/nB4N1/4p3/5Q2/PPPP1PPP/RNB1K2R w KQkq -|g5e4": "The knight takes the pawn on e4 for free; Black’s pawn chain is gone and the queen on f3 still eyes c6 and the knight on f6.",
     "r1bqkb1r/p4ppp/2p2n2/nB2p1N1/8/5Q2/PPPP1PPP/RNB1K2R b KQkq -|c8g4": "The bishop chases the queen, but it abandons the defence of c6, where White’s bishop can capture with check.",
     "r2qkb1r/p4ppp/2p2n2/nB2p1N1/6b1/5Q2/PPPP1PPP/RNB1K2R w KQkq -|b5c6": "The bishop takes on c6 with check, forking the king and the rook on a8; Black’s bishop on g4 attacks the queen, but the check comes first.",
-    "r1bqkb1r/p4ppp/2p2n2/nB2p1N1/8/5Q2/PPPP1PPP/RNB1K2R b KQkq -|d8b6": "The queen aims at b2 and f2, but it leaves the attack on c6 unanswered, and White’s bishop finds a better diagonal with tempo.",
-    "r1b1kb1r/p4ppp/1qp2n2/nB2p1N1/8/5Q2/PPPP1PPP/RNB1K2R w KQkq -|b5d3": "The bishop retreats to d3, keeping an eye on h7 and taking the sting out of Black’s queen sortie, and White stays a healthy pawn up.",
     "r1bqkbnr/pppp1pp1/2n4p/4p3/2BPP3/5N2/PPP2PPP/RNBQK2R b KQkq -|g8f6": "Black develops the knight while the centre is under attack, but e5 is attacked twice and defended once, so a pawn drops.",
     "r1bqkb1r/pppp1pp1/2n2n1p/4p3/2BPP3/5N2/PPP2PPP/RNBQK2R w KQkq -|f3e5": "White takes the e5 pawn; the knight on e5 also hits f7, and the pawn on h6 means Black’s kingside is already weakened.",
     "r1bqkbnr/pppp1pp1/7p/8/2BQP3/8/PPP2PPP/RNB1K2R b KQkq -|d8e7": "The queen covers f7 and the e-file, but on e7 it blocks the bishop on f8 and leaves Black’s development stuck.",
