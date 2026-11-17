@@ -61,6 +61,8 @@ interface AppProps {
   onGamePlayed: (game: GameSummary) => void
   /** A bot game's engine is busy (playing or scoring), or no longer: the analysis queue waits meanwhile. */
   onBotGameBusy: (busy: boolean) => void
+  /** The bot's rating for a game started now. */
+  botRating: number
   /** Your streak, for the header chip. */
   streak: number
   /** Open on this node (a hotspot's link from your games); a node the tree lacks is ignored. */
@@ -69,7 +71,7 @@ interface AppProps {
   initialMode?: Mode
 }
 
-export default function App({ progress, onReview, onPractise, onGamePlayed, onBotGameBusy, streak, initialNode, initialMode }: AppProps) {
+export default function App({ progress, onReview, onPractise, onGamePlayed, onBotGameBusy, botRating, streak, initialNode, initialMode }: AppProps) {
   const { config, tree } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const startNode = initialNode !== undefined && Object.hasOwn(graph.nodes, initialNode) ? initialNode : 'root'
@@ -262,6 +264,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
             key={game.seq}
             startMoves={game.startMoves}
             rng={rng}
+            rating={botRating}
             engineUrl={engineUrlParam()}
             onPlayed={onGamePlayed}
             onBusy={onBotGameBusy}

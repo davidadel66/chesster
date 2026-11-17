@@ -1,5 +1,6 @@
-import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import { useAccountGames } from './account/accountGames'
 import { useAnalysisQueue } from './account/analysisQueue'
 import { saveBotGame } from './account/games'
 import { createRemoteSaver, loadRemote, saveRemote } from './account/remote'
@@ -33,6 +34,7 @@ import {
 import type { GameSummary, Goal, OpeningIndex, Progress, ReviewKind } from './progress/progress'
 import { mergeProgress } from './progress/merge'
 import { loadProgress, saveProgress } from './progress/storage'
+import { botRatingFor, yourRating } from './rating/rating'
 import { useRoute } from './route'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
 import { oneTree } from './tree/types'
@@ -57,6 +59,8 @@ interface LearnRouteProps extends ProgressReports {
   initialNode?: string
   /** Start in Practice (a Practise link). */
   initialMode?: 'practice'
+  /** The bot's rating for a game started now (yours, rounded; one-tree spec "Bots at your rating"). */
+  botRating: number
   onBotGameBusy: (busy: boolean) => void
 }
 
@@ -202,6 +206,11 @@ export function Root() {
       live = false
     }
   }, [recordFinal, toRebuild])
+  // The bot plays at your rating: from the account's games when signed in (the record's until they're read), else
+  // from the record's imported games.
+  const accountGames = useAccountGames(session, visitSync)
+  const gamesForRating = accountGames !== null && typeof accountGames === 'object' ? accountGames : progress.games
+  const botRating = useMemo(() => botRatingFor(yourRating(Object.values(gamesForRating), at)), [gamesForRating, at])
   const reports: ProgressReports = {
     onReview: (key, clean, kind = 'move') => {
       const now = Date.now()
@@ -248,6 +257,7 @@ export function Root() {
             streak={streakNow}
             initialNode={route.node}
             initialMode={route.mode}
+            botRating={botRating}
             onBotGameBusy={setBotGameBusy}
             {...reports}
           />

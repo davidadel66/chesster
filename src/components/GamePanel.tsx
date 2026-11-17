@@ -5,13 +5,13 @@ import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
 import type { Rng } from '../drill'
-import { ENGINE_LABEL, ENGINE_SOURCE_URL, DEFAULT_BOT_RATING, botRating, createEngine, engineSupported, strengthFor, thinkingDelay } from '../game/engine'
+import { ENGINE_LABEL, ENGINE_SOURCE_URL, botRating, createEngine, engineSupported, strengthFor, thinkingDelay } from '../game/engine'
 import type { BotEngine } from '../game/engine'
 import { SCORE_DEPTH, lichessUrl, lossOf, outcomeOf, replay, summarise, yourOobPlies } from '../game/score'
 import type { GameScore, MoveScore } from '../game/score'
 import { matchGame } from '../games/match'
 import type { Side } from '../openings'
-import type { GameSummary } from '../progress/progress'
+import type { GameRatings, GameSummary } from '../progress/progress'
 import { formatEval } from '../tree/annotations'
 import { formatLine, moveLabel } from '../tree/format'
 import { MaterialRow } from './MaterialRow'
@@ -33,6 +33,8 @@ type Status =
 interface GamePanelProps {
   startMoves: string[] // the line so far (standard UCI from the initial position): the game plays on from here
   rng: Rng
+  /** The bot's rating: its strength is fixed from it when the game starts. */
+  rating: number
   engineUrl?: string // Playwright hands in a scripted worker
   /** The finished, scored game (once). */
   onPlayed: (summary: GameSummary) => void
@@ -47,10 +49,7 @@ interface GamePanelProps {
  * against Stockfish 19 lite in a Web Worker at the bot's strength; the engine loads only here. When the game
  * ends (mate, draw or Resign) your first eight moves past the book are scored and the game is saved.
  */
-/** The bot's strength: the default rating until it plays at yours (one-tree ticket 04). */
-const strength = strengthFor(DEFAULT_BOT_RATING)
-
-export function GamePanel({ startMoves, rng, engineUrl, onPlayed, onBusy, onExit }: GamePanelProps) {
+export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy, onExit }: GamePanelProps) {
   const { config, tree } = useOpeningData()
   const side = config.learner
   const opponent: Side = side === 'white' ? 'black' : 'white'
@@ -68,6 +67,7 @@ export function GamePanel({ startMoves, rng, engineUrl, onPlayed, onBusy, onExit
   }
   const engineRef = useRef<BotEngine | null>(null)
   const [playedAt] = useState(Date.now) // when the game started: its id and the summary's time
+  const [strength] = useState(() => strengthFor(rating)) // fixed for the game, whatever loads meanwhile
 
   const { fen, sans } = useMemo(() => replay(moves), [moves])
   const chess = useMemo(() => new Chess(fen), [fen])
@@ -91,7 +91,7 @@ export function GamePanel({ startMoves, rng, engineUrl, onPlayed, onBusy, onExit
       engine.dispose()
       engineRef.current = null
     }
-  }, [supported, engineUrl])
+  }, [supported, engineUrl, strength])
 
   // The analysis queue holds while the bot plays or scores (game-analysis spec), so the bot doesn't slow down.
   const busy = status === 'playing' || status === 'scoring'
@@ -103,6 +103,8 @@ export function GamePanel({ startMoves, rng, engineUrl, onPlayed, onBusy, onExit
   }, [busy])
 
   // Game over: score your out-of-book moves (the engine, at SCORE_DEPTH), save the game once.
+  const bot = botRating(strength)
+  const botRatings: GameRatings = side === 'white' ? { white: null, black: bot } : { white: bot, black: null }
   const scoreGame = async (finalMoves: string[], finalOutcome: GameSummary['result']) => {
     const engine = engineRef.current
     const { fens, sans: finalSans } = replay(finalMoves)
@@ -129,7 +131,15 @@ export function GamePanel({ startMoves, rng, engineUrl, onPlayed, onBusy, onExit
     const summary = summarise(scores)
     setScore(summary)
     const game = matchGame(
-      { id: `bot-${playedAt}`, playedAt: playedAt, side, rating: botRating(strength), moves: finalMoves, result: finalOutcome },
+      {
+        id: `bot-${playedAt}`,
+        playedAt: playedAt,
+        side,
+        rating: null, // yours isn't known here
+        ratings: botRatings, // the bot's (1300 at Skill 0)
+        moves: finalMoves,
+        result: finalOutcome,
+      },
       tree,
       'bot',
     )

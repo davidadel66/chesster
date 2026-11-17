@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { lichessUrl, lossOf, outcomeOf, replay, summarise, yourOobPlies } from './score'
 import type { MoveScore } from './score'
 import { parseBestMove, parseScore } from './uci'
-import { DEFAULT_BOT_RATING, botRating, strengthFor, thinkingDelay } from './engine'
+import { DEFAULT_BOT_RATING } from '../rating/rating'
+import { botRating, strengthFor, thinkingDelay } from './engine'
 
 const ms = (loss: number, ply = 10): MoveScore => ({
   ply,
@@ -77,13 +78,18 @@ describe('UCI lines', () => {
 })
 
 describe('strength and delay', () => {
-  it('plays Skill 0 under the 1320 floor (the default 1100 among them), else UCI_Elo at the rating, with an approximate label, and thinks 600–1500 ms', () => {
-    expect(strengthFor(DEFAULT_BOT_RATING)).toEqual({ kind: 'skill', level: 0, label: 'about 1300' })
-    expect(strengthFor(1319)).toEqual({ kind: 'skill', level: 0, label: 'about 1300' })
+  it('plays Skill 0 under the 1320 floor (the default 1100 among them), else UCI_Elo at the rating capped at 3190, with an approximate label, and thinks 600–1500 ms', () => {
+    const skill0 = { kind: 'skill', level: 0, label: 'about 1300' }
+    expect(strengthFor(900)).toEqual(skill0)
+    expect(strengthFor(DEFAULT_BOT_RATING)).toEqual(skill0)
+    expect(strengthFor(1319)).toEqual(skill0)
     expect(strengthFor(1320)).toEqual({ kind: 'elo', elo: 1320, label: 'about 1320' })
-    expect(strengthFor(1600)).toEqual({ kind: 'elo', elo: 1600, label: 'about 1600' })
+    expect(strengthFor(1650)).toEqual({ kind: 'elo', elo: 1650, label: 'about 1650' })
+    expect(strengthFor(3190)).toEqual({ kind: 'elo', elo: 3190, label: 'about 3190' })
+    expect(strengthFor(3500)).toEqual({ kind: 'elo', elo: 3190, label: 'about 3190' })
     expect(botRating(strengthFor(DEFAULT_BOT_RATING))).toBe(1300)
     expect(botRating(strengthFor(1650))).toBe(1650)
+    expect(botRating(strengthFor(3500))).toBe(3190)
     expect(thinkingDelay(() => 0)).toBe(600)
     expect(thinkingDelay(() => 0.999)).toBe(1499)
   })

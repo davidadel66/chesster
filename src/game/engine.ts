@@ -30,17 +30,21 @@ export class EngineLoadError extends Error {
 /** How the bot is weakened: Stockfish's Skill Level, or its UCI_Elo limit (which can't go below about 1320). */
 export type Strength = { kind: 'skill'; level: number; label: string } | { kind: 'elo'; elo: number; label: string }
 
-/** The bot's rating until it plays at yours (one-tree ticket 04): the default, about 1100. */
-export const DEFAULT_BOT_RATING = 1100
 /** The lite engine's lowest UCI_Elo; below it the bot plays at Skill 0 (about 1300). */
 const ELO_FLOOR = 1320
+/** The engine's highest UCI_Elo. */
+const ELO_CAP = 3190
 /** About how strong Skill 0 plays. */
 const SKILL_0_RATING = 1300
 
-/** The bot's strength at a rating: Skill 0 ("about 1300") under the engine's UCI_Elo floor, else UCI_Elo at it. */
+/**
+ * The bot's strength at a rating (one-tree spec "Bots at your rating"): Skill 0 ("about 1300") under the
+ * engine's UCI_Elo floor, else UCI_Elo at it, capped at the engine's 3190.
+ */
 export function strengthFor(rating: number): Strength {
   if (rating < ELO_FLOOR) return { kind: 'skill', level: 0, label: `about ${SKILL_0_RATING}` }
-  return { kind: 'elo', elo: rating, label: `about ${rating}` }
+  const elo = Math.min(rating, ELO_CAP)
+  return { kind: 'elo', elo, label: `about ${elo}` }
 }
 
 /** The rating a bot game is summarised with: the bot's (1300 at Skill 0). */

@@ -1,8 +1,8 @@
 import type { GameSpeed } from '../progress/progress'
 
 /**
- * A rating on Lichess's scale (auto-level spec, "The conversion"; ADR 0006). The levels are Lichess explorer
- * rating groups, so a Chess.com rating is converted before it picks a level.
+ * A rating on Lichess's scale (auto-level spec, "The conversion"; kept by one-tree for the bot's rating): the
+ * bot's UCI_Elo is set from Lichess ratings, so a Chess.com rating is converted first (`yourRating`).
  *
  * Source: ChessGoals' rating comparison, updated July 2026 (https://chessgoals.com/rating-comparison/), an
  * equipercentile matching of players with accounts on both sites (RD < 150); method at
