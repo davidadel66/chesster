@@ -207,8 +207,8 @@ export function Root() {
     }
   }, [recordFinal, toRebuild])
   // The bot plays at your rating: from the account's games when signed in (the record's until they're read), else
-  // from the record's imported games.
-  const accountGames = useAccountGames(session, visitSync)
+  // from the record's imported games. The profile shows the same read.
+  const { games: accountGames, reload: reloadAccountGames } = useAccountGames(session, visitSync)
   const gamesForRating = accountGames !== null && typeof accountGames === 'object' ? accountGames : progress.games
   const botRating = useMemo(() => botRatingFor(yourRating(Object.values(gamesForRating), at)), [gamesForRating, at])
   const reports: ProgressReports = {
@@ -241,7 +241,9 @@ export function Root() {
       </ErrorBoundary>
     )
   else if (route.name === 'landing') page = <Landing progress={progress} />
-  else if (route.name === 'profile') page = <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} />
+  else if (route.name === 'profile') page = (
+      <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} accountGames={accountGames} onGamesChanged={reloadAccountGames} />
+    )
   else if (route.name === 'games') page = <GamesPage query={route.query} visitSync={visitSync} analysis={analysis} />
   else if (route.name === 'progress')
     page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />

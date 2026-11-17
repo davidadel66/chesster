@@ -66,24 +66,30 @@ const storedBotGame = (page: Page) =>
 
 /** Opens the line's end, plays on, checks the bot's label and the options sent, resigns, and returns the stored game. */
 async function playOnAndResign(page: Page, commands: string[], label: string, options: string[]): Promise<GameSummary> {
-  await page.getByTestId('play-on').click();
-  await expect(page.locator('.practice-side').first()).toHaveText(`Bot · ${label}`);
+  // The strength is fixed when the game starts: until the account's games have been read, a game starts at the
+  // record's rating, so back out and play on again until the label shows yours.
+  await expect(async () => {
+    commands.length = 0;
+    await page.getByTestId('play-on').click();
+    const shown = await page.locator('.practice-side').first().textContent();
+    if (shown !== `Bot · ${label}`) {
+      await page.getByTestId('game-exit').click();
+      throw new Error(`the bot reads "${shown}"`);
+    }
+  }).toPass({ timeout: 10_000 });
   await expect.poll(() => commands.filter((c) => c.startsWith('setoption')), { message: 'the strength sent to the engine' }).toEqual(options);
   await page.getByTestId('game-resign').click();
   await expect.poll(() => storedBotGame(page), { message: 'the bot game is saved' }).not.toBeNull();
   return (await storedBotGame(page))!;
 }
 
-/** Signed in with these games: waits until the account's games have been read before playing on. */
+/** Signed in with these games, at the end of the Italian's first line. */
 async function signedInAt(page: Page, games: FakeGame[]): Promise<string[]> {
   const fake = await installFakeSupabase(page, { games });
   await presetSignedIn(page, fake);
   const commands = await installBotEngine(page);
-  const read = page.waitForResponse((r) => new URL(r.url()).pathname === '/rest/v1/games' && r.request().method() === 'GET');
   await page.goto(`/?engine=${BOT_ENGINE_URL}#/learn/italian?node=${leaf}`);
-  await read;
   await expect(page.getByTestId('end-of-line')).toBeVisible();
-  await page.waitForTimeout(300); // the read lands in Root's state
   return commands;
 }
 

@@ -103,9 +103,9 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
   }, [busy])
 
   // Game over: score your out-of-book moves (the engine, at SCORE_DEPTH), save the game once.
-  const bot = botRating(strength)
-  const botRatings: GameRatings = side === 'white' ? { white: null, black: bot } : { white: bot, black: null }
   const scoreGame = async (finalMoves: string[], finalOutcome: GameSummary['result']) => {
+    const bot = botRating(strength) // the bot's rating (1300 at Skill 0); yours isn't known here
+    const ratings: GameRatings = side === 'white' ? { white: null, black: bot } : { white: bot, black: null }
     const engine = engineRef.current
     const { fens, sans: finalSans } = replay(finalMoves)
     const scores: MoveScore[] = []
@@ -135,8 +135,8 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
         id: `bot-${playedAt}`,
         playedAt: playedAt,
         side,
-        rating: null, // yours isn't known here
-        ratings: botRatings, // the bot's (1300 at Skill 0)
+        rating: null,
+        ratings,
         moves: finalMoves,
         result: finalOutcome,
       },

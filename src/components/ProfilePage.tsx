@@ -5,7 +5,8 @@ import type { AnalysisQueue } from '../account/analysisQueue'
 import { ApiError } from '../account/api'
 import { PLATFORMS, PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, syncNow, useConnections } from '../account/connections'
 import type { Connection, ConnectionsLoad } from '../account/connections'
-import { countSiteGames, loadAccountGames } from '../account/games'
+import type { AccountGames } from '../account/accountGames'
+import { countSiteGames } from '../account/games'
 import { callbackError, finishLichessConnect, forgetLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
 import {
   DELETE_WORD,
@@ -48,6 +49,10 @@ interface ProfilePageProps {
   progress: Progress
   /** When the record was read or last changed (Root's `at`): the card's streak and days are as of then. */
   now: number
+  /** The account's games (Root's read, `useAccountGames`): the ratings and each site's figures. */
+  accountGames: AccountGames
+  /** A tile connected, synced or disconnected a site: Root reads the games again. */
+  onGamesChanged: () => void
 }
 
 /**
@@ -58,7 +63,7 @@ interface ProfilePageProps {
  * by the account, so signing in as someone else starts the page over. `visitSync` (Root): the connected tiles
  * say Syncing while the sync on visit runs, and read again when it finishes.
  */
-export function ProfilePage({ visitSync, analysis, progress, now }: ProfilePageProps) {
+export function ProfilePage({ visitSync, analysis, progress, now, accountGames, onGamesChanged }: ProfilePageProps) {
   const session = useSession()
   // Survives the switch to signed out, so "your account is gone" shows on the Sign in block.
   const [farewell, setFarewell] = useState<Notice | null>(null)
@@ -83,26 +88,20 @@ export function ProfilePage({ visitSync, analysis, progress, now }: ProfilePageP
       )}
       {session.status === 'out' && <SignIn farewell={farewell} />}
       {session.status === 'in' && (
-        <AccountHub key={session.user.id} user={session.user} visitSync={visitSync} analysis={analysis} progress={progress} now={now} onDeleted={setFarewell} />
+        <AccountHub
+          key={session.user.id}
+          user={session.user}
+          visitSync={visitSync}
+          analysis={analysis}
+          progress={progress}
+          now={now}
+          accountGames={accountGames}
+          onGamesChanged={onGamesChanged}
+          onDeleted={setFarewell}
+        />
       )}
     </div>
   )
-}
-
-/** The account's games (for the ratings and each site's figures), read again when `version` moves; null until read or when the read fails. */
-function useAccountGames(userId: string, version: number, tick: number): Record<string, GameSummary> | null {
-  const [games, setGames] = useState<Record<string, GameSummary> | null>(null)
-  useEffect(() => {
-    let live = true
-    loadAccountGames(userId).then(
-      (g) => live && setGames(g),
-      () => live && setGames(null),
-    )
-    return () => {
-      live = false
-    }
-  }, [userId, version, tick])
-  return games
 }
 
 interface HubProps extends ProfilePageProps {
@@ -110,17 +109,16 @@ interface HubProps extends ProfilePageProps {
   onDeleted: (n: Notice) => void
 }
 
-function AccountHub({ user, visitSync, analysis, progress, now: changedAt, onDeleted }: HubProps) {
+function AccountHub({ user, visitSync, analysis, progress, now: changedAt, accountGames, onGamesChanged, onDeleted }: HubProps) {
   // Root's `at` moves only when the record changes: a visit after midnight still reads today from the clock.
   const [visitedAt] = useState(Date.now)
   const now = Math.max(changedAt, visitedAt)
   const { load, reload: reloadConnections } = useConnections(user.id, visitSync.version)
-  // The games are read again after the visit's sync and after a tile's own connect, sync or disconnect.
-  const [gamesTick, setGamesTick] = useState(0)
-  const games = useAccountGames(user.id, visitSync.version, gamesTick)
+  // The games (Root's read) are read again after the visit's sync and after a tile's own connect, sync or disconnect.
+  const games = accountGames !== null && typeof accountGames === 'object' ? accountGames : null
   const reload = () => {
     reloadConnections()
-    setGamesTick((t) => t + 1)
+    onGamesChanged()
   }
   // First run: the connections are read and none is there.
   const fresh = load.status === 'done' && load.connections.length === 0
