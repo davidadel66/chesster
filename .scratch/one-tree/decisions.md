@@ -10,6 +10,8 @@ Spec: [spec.md](spec.md). ADRs: `docs/adr/0008-one-tree-per-opening.md`, `docs/a
 - **2026-11-16 — The bot plays at your rating** (the speed you play most of blitz/rapid/classical over 90 days, the newest game, Lichess preferred, Chess.com converted), about 1100 without one; the engine's floor (Skill 0, about 1300) still applies. David.
 - **2026-11-16 — Revert auto-level (`56de76f..e698835`) in one commit, keeping the tolerant reader, the Chess.com→Lichess conversion and the Stockfish retry.** David.
 
+- **2026-11-17 — Mistakes come from the games under 1400 (rating groups 0, 1000, 1200), at the positions the pooled tree reaches where it's the opponent's move, with the existing rules; the tree's replies and your moves stay pooled.** David (owner's call 2, after ticket 05's comparison: 15 of the old Under 1400 trees' 109 mistakes survived pooling). ADR 0008 addendum. Ticket 07.
+
 ## Decided while writing the spec (two-way doors; agent, 2026-11-16)
 
 - **The tree file keeps `bands` with one entry (`bandId: 'all'`), the stats file one key `all`, each read through one accessor.** Rejected: a flat tree file (a format change across the builder, data tests, the server's trees and every reader, which can't land green beside the data rebuild). Nothing level-shaped reaches the UI, URLs or the progress record's new fields.
@@ -40,4 +42,11 @@ Spec: [spec.md](spec.md). ADRs: `docs/adr/0008-one-tree-per-opening.md`, `docs/a
 ## Owner's calls (open)
 
 1. **Deploying ticket 01 alone.** It is safe for stored records (the reader folds), but it would put the three-level app and its picker back in production for the days the rest takes. Recommendation: don't; merge the branch once, after 04 and 06.
-2. **The pooled tree's low-rated coverage.** The pool leans to 1400–2000; errors frequent only below 1200 can fall under the 2% mistake floor. Recommendation: ship pooled; after the build, compare the pooled mistakes against the old `u1400` trees' and, if many are lost, add a low-rated mistakes pass as a follow-up.
+2. ~~**The pooled tree's low-rated coverage.**~~ Decided 2026-11-17: a low-rated mistakes pass (above; ticket 07).
+
+## Decided while building ticket 07 (two-way doors; agent, 2026-11-17)
+
+- **The mistakes are recomputed over the committed trees (`addMistakes`, `npm run build-mistakes`), not by a full rebuild.** Ticket 05's pooled explorer calls weren't kept in the cache, so a full rebuild would refetch about 1,200 positions (an hour) and could drift with the explorer's new games; the recompute fetches only the branching positions at the low ratings (most already cached from the three-level era) and leaves everything but `mistakes` as it was, `generatedAt` too. `build-tree` passes the same `MISTAKE_RATINGS`, so a later full build agrees.
+- **Every node with the opponent to move gets the pass, the leaves after your move included** (the pooled build only looked where it expanded). The brief's rule is "the positions the pooled tree reaches where it's the opponent's move", and the Fried Liver's 8…Nb4 / Bd7 / Bc5 (and the Scotch's 6.g4 Nf4 / Bc5) sit at leaves at the depth limit. Leaves after a move under `minGames` (300) games are skipped: no move there can reach 300 games.
+- **"Not a reply" = not one of the node's children, by SAN; at a leaf, not one of the moves the tree would keep there** (`keptReplies`: at least 5% of the pooled games, the `maxChildren` most played), which costs one pooled explorer call per leaf. The low-rated games may rank the moves differently; a move the pooled tree has (or would have) as a reply is never a mistake, and a pooled reply cut by `maxChildren` can be one (as before). Rejected: leaving leaves out (the classics stay lost); a leaf's replies from the low-rated games (a common low-rated reply would never be a mistake, but neither would the pooled tree's main reply be protected).
+- **The tree file doesn't record the mistakes' ratings.** A format change for one number; the ADR addendum and `MISTAKE_RATINGS` say it.

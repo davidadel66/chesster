@@ -12,7 +12,8 @@ npm test             # vitest run (pure logic only)
 npm run e2e          # Playwright, Chromium, dev server on :5199
 # Data scripts take an optional opening id (`npm run build-tree -- ruy-lopez`); with none they process every opening
 # (build-tree: all OPENINGS; the others: every opening whose tree file exists; build-stats: only AVAILABLE ones).
-npm run build-tree   # regenerate src/data/<id>.tree.json as one tree from every Lichess explorer rating group pooled (`TREE_RATINGS`; needs LICHESS_API_KEY); your move is Stockfish's best of the moves played ≥ 5% (within 20 cp, the more popular; ADR 0009), `[pick]` logged when it isn't the most played; then run build-evals and notes-todo
+npm run build-tree   # regenerate src/data/<id>.tree.json as one tree from every Lichess explorer rating group pooled (`TREE_RATINGS`; needs LICHESS_API_KEY); your move is Stockfish's best of the moves played ≥ 5% (within 20 cp, the more popular; ADR 0009), `[pick]` logged when it isn't the most played; the opponent's mistakes come from the games under 1400 (`MISTAKE_RATINGS`, ADR 0008 addendum); then run build-evals and notes-todo
+npm run build-mistakes # recompute only the mistakes of the committed trees from the games under 1400 (`addMistakes`); nothing else in the tree changes; then build-evals and notes-todo
 npm run build-evals  # Stockfish 19 evals (depth 20, 4 workers) of the one tree's positions → src/data/<id>.evals.json; only evaluates missing positions
 npm run notes-todo   # JSONL (with openingId) of showable moves missing a note in src/data/<id>.notes.json, then `# <id>: n/m notes missing` per opening (`-- --all`: Markdown review tables)
 npm run audit-moves  # Stockfish's best move vs the taught move at every position → .scratch/audit/taught-moves.md (shares the build-tree caches)

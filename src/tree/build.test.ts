@@ -1770,14 +1770,21 @@ function lowRatedFixture() {
   pooled.add(['f8c5'], P(6000, [M('c2c3', 'c3', 6000)]));
   pooled.add(['f8c5', 'c2c3'], P(6000, [M('g8f6', 'Nf6', 5000), M('d7d6', 'd6', 1000)]));
   pooled.add(['f8c5', 'c2c3', 'g8f6'], P(5000, [M('d2d4', 'd4', 5000)]));
+  pooled.add(['f8c5', 'c2c3', 'g8f6', 'd2d4'], P(5000, [M('e5d4', 'exd4', 4900), M('f6e4', 'Nxe4', 100)]));
   pooled.add(['f8c5', 'c2c3', 'd7d6'], P(1000, [M('d2d4', 'd4', 1000)]));
+  pooled.add(['f8c5', 'c2c3', 'd7d6', 'd2d4'], P(1000, [M('e5d4', 'exd4', 1000)]));
   pooled.add(['g8f6'], P(2500, [M('d2d3', 'd3', 2500)]));
   pooled.add(['g8f6', 'd2d3'], P(2500, [M('f8c5', 'Bc5', 2500)]));
   pooled.add(['g8f6', 'd2d3', 'f8c5'], P(2500, [M('c2c3', 'c3', 2500)]));
+  pooled.add(['g8f6', 'd2d3', 'f8c5', 'c2c3'], P(2500, [M('d7d6', 'd6', 2500)]));
   const low = fixtures(TRUNK);
   low.add([], P(4000, [M('f8c5', 'Bc5', 2000), M('g8f6', 'Nf6', 1000), M('h7h6', 'h6', 400), M('c6d4', 'Nd4', 300)]));
   low.add(['f8c5', 'c2c3'], P(1000, [M('g8f6', 'Nf6', 600), M('h7h6', 'h6', 200), M('d7d6', 'd6', 200)]));
   low.add(['g8f6', 'd2d3'], P(500, [M('f8c5', 'Bc5', 400), M('h7h6', 'h6', 100)]));
+  // Leaves after your move: 5…Nxe4 is 30% under 1400 (2% pooled); 5…exd4 would be the tree's reply there.
+  low.add(['f8c5', 'c2c3', 'g8f6', 'd2d4'], P(1000, [M('e5d4', 'exd4', 600), M('f6e4', 'Nxe4', 300)]));
+  low.add(['f8c5', 'c2c3', 'd7d6', 'd2d4'], P(100, []));
+  low.add(['g8f6', 'd2d3', 'f8c5', 'c2c3'], P(100, []));
   return { pooled: pooled.map, low: low.map };
 }
 
@@ -1791,10 +1798,14 @@ const LOW_ANALYSIS = () =>
     [['f8c5', 'c2c3'], { cp: 30 }, 'g8f6'],
     [['f8c5', 'c2c3', 'h7h6'], { cp: 200 }, 'd2d4'], // +170
     [['f8c5', 'c2c3', 'g8f6', 'd2d4'], { cp: 0 }, null],
+    [['f8c5', 'c2c3', 'g8f6', 'd2d4', 'f6e4'], { cp: 250 }, 'd4d5'], // +250 at a leaf
     [['f8c5', 'c2c3', 'd7d6', 'd2d4'], { cp: 0 }, null],
     [['g8f6', 'd2d3'], { cp: 0 }, null],
     [['g8f6', 'd2d3', 'f8c5', 'c2c3'], { cp: 0 }, null],
   ]);
+
+const LEAF_KEYS = [k('f8c5', 'c2c3', 'g8f6', 'd2d4'), k('f8c5', 'c2c3', 'd7d6', 'd2d4'), k('g8f6', 'd2d3', 'f8c5', 'c2c3')];
+const LOW_KEYS = [k(), k('f8c5', 'c2c3'), LEAF_KEYS[0], LEAF_KEYS[1], k('g8f6', 'd2d3'), LEAF_KEYS[2]];
 
 /** The band without its mistakes. */
 const withoutMistakes = (band: BandTree): BandTree => ({
@@ -1811,7 +1822,7 @@ const withoutMistakes = (band: BandTree): BandTree => ({
 describe('buildTree: mistakes from the games under 1400', () => {
   const lparams = params({ maxDepth: 2, maxChildren: 2, minGames: 150 });
 
-  it("finds the mistakes in MISTAKE_RATINGS' games at the tree's branching positions; replies and your moves stay pooled", async () => {
+  it("finds the mistakes in MISTAKE_RATINGS' games wherever the opponent is to move; replies and your moves stay pooled", async () => {
     const fx = lowRatedFixture();
     const fake = splitClient(fx.pooled, fx.low);
     const an = fakeAnalyser(LOW_ANALYSIS());
@@ -1827,14 +1838,17 @@ describe('buildTree: mistakes from the games under 1400', () => {
       { san: 'h6', uci: 'h7h6', share: 0.2, games: 200, punish: { san: 'd4', uci: 'd2d4' }, gain: 170 },
     ]);
     expect(node(band, 'g8f6.d2d3').mistakes).toBeUndefined();
+    expect(node(band, 'f8c5.c2c3.g8f6.d2d4').mistakes).toEqual([
+      { san: 'Nxe4', uci: 'f6e4', share: 0.3, games: 300, punish: { san: 'd5', uci: 'd4d5' }, gain: 250 },
+    ]);
 
     // The tree is the pooled one: the same as a build without mistakes.
     const plain = await buildTree(ITALIAN, RATINGS, splitClient(fx.pooled, fx.low).client, lparams, undefined, { evaluateMany: an.evaluator.evaluateMany });
     expect(withoutMistakes(band)).toEqual(plain);
     expect(ids(plain)).toEqual(['f8c5.c2c3', 'f8c5.c2c3.d7d6.d2d4', 'f8c5.c2c3.g8f6.d2d4', 'g8f6.d2d3', 'g8f6.d2d3.f8c5.c2c3', 'root']);
 
-    // One low-rated call per branching position, none for a leaf.
-    expect(fake.lowKeys()).toEqual([k(), k('f8c5', 'c2c3'), k('g8f6', 'd2d3')]);
+    // One low-rated call per position with the opponent to move, leaves after your move included, in tree order.
+    expect(fake.lowKeys()).toEqual(LOW_KEYS);
   });
 
   it('without analyseMany no low-rated call is made; without mistakeRatings the pooled games give the mistakes', async () => {
@@ -1874,8 +1888,9 @@ describe('addMistakes: recomputes the mistakes of a built tree', () => {
 
     expect(out).toEqual({ ...fresh, generatedAt: old.generatedAt });
     expect(old).toEqual(before); // the input is left alone
-    expect(fake.calls.every((c) => c.ratings.join(',') === LOW.join(','))).toBe(true);
-    expect(fake.lowKeys()).toEqual([k(), k('f8c5', 'c2c3'), k('g8f6', 'd2d3')]);
+    expect(fake.lowKeys()).toEqual(LOW_KEYS);
+    // Pooled calls only at the leaves, for the replies the tree would keep there.
+    expect(fake.calls.filter((c) => c.ratings.join(',') !== LOW.join(',')).map((c) => c.play.join(','))).toEqual(LEAF_KEYS);
   });
 
   it('walks a Black root after your first move: the line includes it', async () => {

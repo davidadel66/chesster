@@ -118,11 +118,58 @@ async function mistakesAt(
   return mistakes
 }
 
+/** The opponent's moves the tree keeps as replies at `pos`: at least minShare, the maxChildren most played. */
+function keptReplies(pos: ExplorerPosition, params: TreeParams): Array<{ m: ExplorerMove; share: number }> {
+  const posTotal = total(pos)
+  return pos.moves
+    .toSorted((a, b) => games(b) - games(a)) // stable: ties keep explorer order
+    .map((m) => ({ m, share: games(m) / posTotal }))
+    .filter((c) => c.share >= params.minShare)
+    .slice(0, params.maxChildren)
+}
+
+/**
+ * Sets the mistakes (`mistakesAt`) of every node of `band` where the opponent is to move, from the explorer's games
+ * at `mistakeRatings` there (one-tree 07). The replies they must not be are the node's children, or at a leaf the
+ * moves the tree would keep there (`keptReplies` of the tree's own ratings). A leaf after a move with fewer than
+ * minGames games is skipped: no move there can have minGames games. `position(id, line, ratings)` answers the
+ * explorer for the node `id` at `line`.
+ */
+async function findTreeMistakes(
+  band: BandTree,
+  opening: Pick<BuildOpening, 'learner' | 'trunk'>,
+  params: TreeParams,
+  mistakeRatings: number[],
+  position: (id: string, line: string[], ratings: number[]) => Promise<ExplorerPosition>,
+  analyse: (fens: string[]) => Promise<Analysis[]>,
+  log?: (msg: string) => void,
+): Promise<void> {
+  const root = band.nodes[band.rootId]
+  const rootLine = root.learnerMove ? [...opening.trunk, root.learnerMove.uci] : opening.trunk
+  const learnerTurn = opening.learner === 'white' ? 'w' : 'b'
+  for (const node of Object.values(band.nodes)) {
+    delete node.mistakes
+    if (node.fen.split(' ')[1] === learnerTurn) continue // your move: nothing for the opponent to get wrong
+    const line = node.id === band.rootId ? rootLine : [...rootLine, ...node.id.split('.')]
+    let replies: string[]
+    if (node.children.length > 0) {
+      replies = node.children.map((id) => band.nodes[id].opponentMove?.san ?? '')
+    } else {
+      const size = node.id === band.rootId ? node.games : (node.learnerMove?.games ?? 0)
+      if (size < params.minGames) continue
+      replies = keptReplies(await position(node.id, line, band.ratings), params).map((k) => k.m.san)
+    }
+    const low = await position(node.id, line, mistakeRatings)
+    const mistakes = await mistakesAt(opening.learner, node.fen, line, low, replies, params, analyse, log)
+    if (mistakes.length > 0) node.mistakes = mistakes
+  }
+}
+
 /**
  * Builds the one tree of `opening` from the explorer's games at `ratings` (pooled). With an evaluator your move is
  * the engine's pick (ADR 0009) and the tree carries the opponent's mistakes (with `analyseMany`), found in the games
- * at `mistakeRatings` (default `ratings`; the data build passes MISTAKE_RATINGS, the games under 1400) at every
- * position the tree branches from; without one, your move is the most played candidate.
+ * at `mistakeRatings` (default `ratings`; the data build passes MISTAKE_RATINGS, the games under 1400) wherever
+ * the opponent is to move (`findTreeMistakes`); without one, your move is the most played candidate.
  */
 export async function buildTree(
   opening: BuildOpening,
@@ -134,7 +181,7 @@ export async function buildTree(
   mistakeRatings: number[] = ratings,
 ): Promise<BandTree> {
   const nodes: Record<string, TreeNode> = {}
-  const sameRatings = mistakeRatings.join(',') === ratings.join(',')
+  const known = new Map<string, ExplorerPosition>() // node id → the pooled position there, as fetched
 
   /**
    * Your move at `fen` (ADR 0009): one evaluateMany over the candidates' resulting positions. `line` = standard
@@ -156,31 +203,12 @@ export async function buildTree(
     return taught
   }
 
-  /** The mistakes at `node` (see `mistakesAt`), from the games at `mistakeRatings`; `pos` is the pooled position. */
-  async function findMistakes(node: TreeNode, line: string[], pos: ExplorerPosition, replies: ExplorerMove[]): Promise<Mistake[]> {
-    const analyse = evaluator?.analyseMany
-    if (!analyse || replies.length === 0) return [] // a position without replies isn't one the tree branches from
-    const low = sameRatings ? pos : await client.position(line, mistakeRatings)
-    return mistakesAt(opening.learner, node.fen, line, low, replies.map((m) => m.san), params, (fens) => analyse.call(evaluator, fens), log)
-  }
-
   async function expand(node: TreeNode, nodePath: string[], pos: ExplorerPosition): Promise<void> {
     const posTotal = total(pos)
     if (node.depth >= params.maxDepth || posTotal < params.minGames) return
 
-    const kept = pos.moves
-      .toSorted((a, b) => games(b) - games(a)) // stable: ties keep explorer order
-      .map((m) => ({ m, share: games(m) / posTotal }))
-      .filter((c) => c.share >= params.minShare)
-      .slice(0, params.maxChildren)
+    const kept = keptReplies(pos, params)
     const prefix = node.id === 'root' ? '' : node.id + '.'
-    const mistakes = await findMistakes(
-      node,
-      nodePath,
-      pos,
-      kept.map((k) => k.m),
-    )
-    if (mistakes.length > 0) node.mistakes = mistakes
 
     for (const { m, share } of kept) {
       const opp = playSan(node.fen, m.san)
@@ -230,6 +258,7 @@ export async function buildTree(
       if (continues) {
         const childPath = [...nodePath, opp.uci, learn.uci]
         const nextPos = await client.position(childPath, ratings)
+        known.set(child.id, nextPos)
         child.opening = nextPos.opening ?? replyPos.opening ?? node.opening
         await expand(child, childPath, nextPos)
       }
@@ -254,6 +283,7 @@ export async function buildTree(
   nodes.root = root
 
   if (trunkEnd.turn !== opening.learner) {
+    known.set('root', trunkPos)
     await expand(root, opening.trunk, trunkPos)
   } else if (total(trunkPos) >= params.minGames && trunkPos.moves.length > 0) {
     // You're to move after the trunk: the root carries your first move and branches on the replies to it.
@@ -266,10 +296,20 @@ export async function buildTree(
     root.learnerMove = { san: first.san, uci: first.uci, games: games(r), share: games(r) / total(trunkPos) }
     root.games = total(pos)
     root.opening = pos.opening ?? trunkPos.opening
+    known.set('root', pos)
     await expand(root, line, pos)
   }
 
-  return { ...POOL, ratings, rootId: 'root', nodes }
+  const band: BandTree = { ...POOL, ratings, rootId: 'root', nodes }
+  const analyse = evaluator?.analyseMany
+  if (analyse) {
+    const at = (id: string, line: string[], at: number[]): Promise<ExplorerPosition> => {
+      const pos = known.get(id)
+      return pos && at.join(',') === ratings.join(',') ? Promise.resolve(pos) : client.position(line, at)
+    }
+    await findTreeMistakes(band, opening, params, mistakeRatings, at, (fens) => analyse.call(evaluator, fens), log)
+  }
+  return band
 }
 
 /** The opening's tree file: one tree from the explorer's games at `ratings` pooled (`TREE_RATINGS`), as `bands`' one entry. */
@@ -305,9 +345,9 @@ export async function buildOpeningTree(
 }
 
 /**
- * `tree` with its mistakes found again in the games at `mistakeRatings`, everything else unchanged (`generatedAt`
- * too): the mistakes a fresh build would give, at every node the tree branches from (where it expanded), with the
- * tree's own params. Asks the explorer only for those positions at `mistakeRatings`. The input is left alone.
+ * `tree` with its mistakes found again in the games at `mistakeRatings` (`findTreeMistakes`, with the tree's own
+ * params), everything else unchanged (`generatedAt` too): the mistakes a fresh build would give. The input is left
+ * alone.
  */
 export async function addMistakes(
   tree: OpeningTree,
@@ -318,17 +358,7 @@ export async function addMistakes(
 ): Promise<OpeningTree> {
   const out = structuredClone(tree)
   for (const band of out.bands) {
-    const first = band.nodes[band.rootId].learnerMove
-    const rootLine = first ? [...tree.trunk, first.uci] : tree.trunk
-    for (const node of Object.values(band.nodes)) {
-      delete node.mistakes
-      if (node.children.length === 0) continue
-      const line = node.id === band.rootId ? rootLine : [...rootLine, ...node.id.split('.')]
-      const pos = await client.position(line, mistakeRatings)
-      const replies = node.children.map((id) => band.nodes[id].opponentMove?.san ?? '')
-      const mistakes = await mistakesAt(tree.learner, node.fen, line, pos, replies, tree.params, (fens) => evaluator.analyseMany(fens), log)
-      if (mistakes.length > 0) node.mistakes = mistakes
-    }
+    await findTreeMistakes(band, tree, tree.params, mistakeRatings, (_, line, ratings) => client.position(line, ratings), (fens) => evaluator.analyseMany(fens), log)
   }
   return out
 }
