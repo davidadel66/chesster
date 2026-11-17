@@ -67,10 +67,21 @@
           ],
           "mistakes": [
             {
+              "san": "f3",
+              "uci": "f2f3",
+              "share": 0.028659259557264977,
+              "games": 2729808,
+              "punish": {
+                "san": "e5",
+                "uci": "e7e5"
+              },
+              "gain": 137
+            },
+            {
               "san": "d4",
               "uci": "d2d4",
-              "share": 0.02047463014890033,
-              "games": 6153754,
+              "share": 0.025534729108743943,
+              "games": 2432195,
               "punish": {
                 "san": "dxe4",
                 "uci": "d5e4"
@@ -111,8 +122,8 @@
             {
               "san": "c4",
               "uci": "c2c4",
-              "share": 0.024257515101003973,
-              "games": 3462767,
+              "share": 0.02158801289798812,
+              "games": 859116,
               "punish": {
                 "san": "Qe4+",
                 "uci": "d5e4"
@@ -656,7 +667,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense: Valencian Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d4d5",
+              "share": 0.033630069238377844,
+              "games": 476,
+              "punish": {
+                "san": "Nxd5",
+                "uci": "f6d5"
+              },
+              "gain": 169
+            }
+          ]
         },
         "e4d5.d8d5.b1c3.d5d8.g1f3.g8f6.d2d4.e7e6.c1g5.f8e7.f1b5.c8d7": {
           "id": "e4d5.d8d5.b1c3.d5d8.g1f3.g8f6.d2d4.e7e6.c1g5.f8e7.f1b5.c8d7",
@@ -1024,7 +1048,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense: Valencian Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d4d5",
+              "share": 0.033630069238377844,
+              "games": 476,
+              "punish": {
+                "san": "Nxd5",
+                "uci": "f6d5"
+              },
+              "gain": 169
+            }
+          ]
         },
         "e4d5.d8d5.b1c3.d5d8.d2d4.g8f6.g1f3.e7e6.c1g5.f8e7.f1b5.c8d7": {
           "id": "e4d5.d8d5.b1c3.d5d8.d2d4.g8f6.g1f3.e7e6.c1g5.f8e7.f1b5.c8d7",
@@ -1233,8 +1270,8 @@
             {
               "san": "d5",
               "uci": "d4d5",
-              "share": 0.02476029973244975,
-              "games": 10402,
+              "share": 0.04842895442359249,
+              "games": 2258,
               "punish": {
                 "san": "Bb4",
                 "uci": "f8b4"
@@ -1291,7 +1328,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense: Valencian Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qf3",
+              "uci": "d1f3",
+              "share": 0.0663126166212143,
+              "games": 462,
+              "punish": {
+                "san": "Qxd4",
+                "uci": "d8d4"
+              },
+              "gain": 100
+            }
+          ]
         },
         "e4d5.d8d5.b1c3.d5d8.d2d4.g8f6.f1c4.e7e6.g1e2.f8e7": {
           "id": "e4d5.d8d5.b1c3.d5d8.d2d4.g8f6.f1c4.e7e6.g1e2.f8e7",
@@ -1681,7 +1731,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense: Valencian Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d4d5",
+              "share": 0.04842895442359249,
+              "games": 2258,
+              "punish": {
+                "san": "Bb4",
+                "uci": "f8b4"
+              },
+              "gain": 130
+            }
+          ]
         },
         "e4d5.d8d5.b1c3.d5d8.f1c4.g8f6.d1f3.e7e6": {
           "id": "e4d5.d8d5.b1c3.d5d8.f1c4.g8f6.d1f3.e7e6",
@@ -1706,7 +1769,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense: Valencian Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "g4",
+              "uci": "g2g4",
+              "share": 0.02996089500455735,
+              "games": 1019,
+              "punish": {
+                "san": "Nc6",
+                "uci": "b8c6"
+              },
+              "gain": 137
+            }
+          ]
         },
         "e4d5.d8d5.b1c3.d5d8.f1c4.g8f6.h2h3.e7e6": {
           "id": "e4d5.d8d5.b1c3.d5d8.f1c4.g8f6.h2h3.e7e6",
@@ -1996,7 +2072,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense: Mieses-Kotrč Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "h3",
+              "uci": "h2h3",
+              "share": 0.06784660766961652,
+              "games": 1081,
+              "punish": {
+                "san": "Bxf3",
+                "uci": "g4f3"
+              },
+              "gain": 122
+            }
+          ]
         },
         "e4d5.d8d5.g1f3.c8g4.f1e2.b8c6.h2h3.g4f3": {
           "id": "e4d5.d8d5.g1f3.c8g4.f1e2.b8c6.h2h3.g4f3",
@@ -2106,8 +2195,8 @@
             {
               "san": "c4",
               "uci": "c2c4",
-              "share": 0.032507246759181596,
-              "games": 130603,
+              "share": 0.044565283754117814,
+              "games": 33577,
               "punish": {
                 "san": "Qxd4",
                 "uci": "d5d4"
@@ -2145,6 +2234,19 @@
             "e4d5.d8d5.d2d4.b8c6.g1f3.c8g4.c2c3.e8c8",
             "e4d5.d8d5.d2d4.b8c6.g1f3.c8g4.c1e3.e8c8",
             "e4d5.d8d5.d2d4.b8c6.g1f3.c8g4.c2c4.d5h5"
+          ],
+          "mistakes": [
+            {
+              "san": "h3",
+              "uci": "h2h3",
+              "share": 0.02993796447248629,
+              "games": 5656,
+              "punish": {
+                "san": "Bxf3",
+                "uci": "g4f3"
+              },
+              "gain": 324
+            }
           ]
         },
         "e4d5.d8d5.d2d4.b8c6.g1f3.c8g4.f1e2.e8c8": {
@@ -2170,7 +2272,20 @@
             "eco": "B00",
             "name": "Nimzowitsch Defense: Scandinavian Variation, Exchange Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "h3",
+              "uci": "h2h3",
+              "share": 0.06784660766961652,
+              "games": 1081,
+              "punish": {
+                "san": "Bxf3",
+                "uci": "g4f3"
+              },
+              "gain": 122
+            }
+          ]
         },
         "e4d5.d8d5.d2d4.b8c6.g1f3.c8g4.b1c3.d5h5": {
           "id": "e4d5.d8d5.d2d4.b8c6.g1f3.c8g4.b1c3.d5h5",
@@ -2195,7 +2310,20 @@
             "eco": "B00",
             "name": "Nimzowitsch Defense: Scandinavian Variation, Exchange Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "h3",
+              "uci": "h2h3",
+              "share": 0.067090395480226,
+              "games": 380,
+              "punish": {
+                "san": "Bxf3",
+                "uci": "g4f3"
+              },
+              "gain": 202
+            }
+          ]
         },
         "e4d5.d8d5.d2d4.b8c6.g1f3.c8g4.c2c3.e8c8": {
           "id": "e4d5.d8d5.d2d4.b8c6.g1f3.c8g4.c2c3.e8c8",
@@ -2245,7 +2373,20 @@
             "eco": "B00",
             "name": "Nimzowitsch Defense: Scandinavian Variation, Exchange Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "h3",
+              "uci": "h2h3",
+              "share": 0.06681715575620767,
+              "games": 444,
+              "punish": {
+                "san": "Bxf3",
+                "uci": "g4f3"
+              },
+              "gain": 281
+            }
+          ]
         },
         "e4d5.d8d5.d2d4.b8c6.g1f3.c8g4.c2c4.d5h5": {
           "id": "e4d5.d8d5.d2d4.b8c6.g1f3.c8g4.c2c4.d5h5",
@@ -2295,7 +2436,31 @@
             "eco": "B00",
             "name": "Nimzowitsch Defense: Scandinavian Variation, Exchange Variation, Marshall Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bb5",
+              "uci": "f1b5",
+              "share": 0.04874241725495761,
+              "games": 5496,
+              "punish": {
+                "san": "Qxd1+",
+                "uci": "d4d1"
+              },
+              "gain": 158
+            },
+            {
+              "san": "Nb5",
+              "uci": "c3b5",
+              "share": 0.021879101777289012,
+              "games": 2467,
+              "punish": {
+                "san": "Qxd1+",
+                "uci": "d4d1"
+              },
+              "gain": 345
+            }
+          ]
         },
         "e4d5.d8d5.d2d4.b8c6.c2c3.g8f6": {
           "id": "e4d5.d8d5.d2d4.b8c6.c2c3.g8f6",
@@ -2320,7 +2485,42 @@
             "eco": "B00",
             "name": "Nimzowitsch Defense: Scandinavian Variation, Exchange Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f3",
+              "uci": "f2f3",
+              "share": 0.09182613358356513,
+              "games": 2740,
+              "punish": {
+                "san": "e5",
+                "uci": "e7e5"
+              },
+              "gain": 175
+            },
+            {
+              "san": "b3",
+              "uci": "b2b3",
+              "share": 0.050906531720231914,
+              "games": 1519,
+              "punish": {
+                "san": "e5",
+                "uci": "e7e5"
+              },
+              "gain": 168
+            },
+            {
+              "san": "Bd3",
+              "uci": "f1d3",
+              "share": 0.02627433895237776,
+              "games": 784,
+              "punish": {
+                "san": "e5",
+                "uci": "e7e5"
+              },
+              "gain": 243
+            }
+          ]
         },
         "e4d5.d8d5.d2d4.b8c6.c1e3.e7e5": {
           "id": "e4d5.d8d5.d2d4.b8c6.c1e3.e7e5",
@@ -2441,8 +2641,8 @@
             {
               "san": "c3",
               "uci": "c2c3",
-              "share": 0.028891582918842976,
-              "games": 5100,
+              "share": 0.03517248623261258,
+              "games": 2344,
               "punish": {
                 "san": "Qd5",
                 "uci": "d8d5"
@@ -2474,7 +2674,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c3",
+              "uci": "c2c3",
+              "share": 0.052151098012435754,
+              "games": 1451,
+              "punish": {
+                "san": "d3",
+                "uci": "d4d3"
+              },
+              "gain": 135
+            }
+          ]
         },
         "e4e5.d5d4.g1f3.b8c6.f1b5.c8g4.h2h3.g4f3": {
           "id": "e4e5.d5d4.g1f3.b8c6.f1b5.c8g4.h2h3.g4f3",
@@ -2499,7 +2712,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "gxf3",
+              "uci": "g2f3",
+              "share": 0.05930590130326548,
+              "games": 810,
+              "punish": {
+                "san": "Qd5",
+                "uci": "d8d5"
+              },
+              "gain": 158
+            }
+          ]
         },
         "e4e5.d5d4.g1f3.b8c6.f1b5.c8g4.e1g1.e7e6": {
           "id": "e4e5.d5d4.g1f3.b8c6.f1b5.c8g4.e1g1.e7e6",
@@ -2624,7 +2850,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qa4",
+              "uci": "d1a4",
+              "share": 0.022384537030135897,
+              "games": 901,
+              "punish": {
+                "san": "Bxf3",
+                "uci": "g4f3"
+              },
+              "gain": 128
+            }
+          ]
         },
         "e4e5.d5d4.d2d3.b8c6": {
           "id": "e4e5.d5d4.d2d3.b8c6",
@@ -2658,8 +2897,8 @@
             {
               "san": "c3",
               "uci": "c2c3",
-              "share": 0.03477109756171108,
-              "games": 23062,
+              "share": 0.03947801795647506,
+              "games": 12945,
               "punish": {
                 "san": "Nxe5",
                 "uci": "c6e5"
@@ -2716,7 +2955,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "g4",
+              "uci": "g2g4",
+              "share": 0.030037469420617472,
+              "games": 970,
+              "punish": {
+                "san": "Qh4+",
+                "uci": "d8h4"
+              },
+              "gain": 157
+            }
+          ]
         },
         "e4e5.d5d4.d2d3.b8c6.c1f4.e7e6": {
           "id": "e4e5.d5d4.d2d3.b8c6.c1f4.e7e6",
@@ -2741,7 +2993,42 @@
             "eco": "B01",
             "name": "Scandinavian Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "a3",
+              "uci": "a2a3",
+              "share": 0.0544137022397892,
+              "games": 826,
+              "punish": {
+                "san": "g5",
+                "uci": "g7g5"
+              },
+              "gain": 103
+            },
+            {
+              "san": "g3",
+              "uci": "g2g3",
+              "share": 0.039986824769433466,
+              "games": 607,
+              "punish": {
+                "san": "g5",
+                "uci": "g7g5"
+              },
+              "gain": 161
+            },
+            {
+              "san": "Qf3",
+              "uci": "d1f3",
+              "share": 0.020553359683794466,
+              "games": 312,
+              "punish": {
+                "san": "g5",
+                "uci": "g7g5"
+              },
+              "gain": 141
+            }
+          ]
         },
         "e4e5.d5d4.f2f4.c8f5": {
           "id": "e4e5.d5d4.f2f4.c8f5",
@@ -2770,6 +3057,19 @@
             "e4e5.d5d4.f2f4.c8f5.g1f3.e7e6",
             "e4e5.d5d4.f2f4.c8f5.d2d3.e7e6",
             "e4e5.d5d4.f2f4.c8f5.f1c4.e7e6"
+          ],
+          "mistakes": [
+            {
+              "san": "Bd3",
+              "uci": "f1d3",
+              "share": 0.0380311227816647,
+              "games": 2158,
+              "punish": {
+                "san": "Bxd3",
+                "uci": "f5d3"
+              },
+              "gain": 177
+            }
           ]
         },
         "e4e5.d5d4.f2f4.c8f5.g1f3.e7e6": {
@@ -2795,7 +3095,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxd4",
+              "uci": "f3d4",
+              "share": 0.06977920107871229,
+              "games": 414,
+              "punish": {
+                "san": "Qxd4",
+                "uci": "d8d4"
+              },
+              "gain": 619
+            }
+          ]
         },
         "e4e5.d5d4.f2f4.c8f5.d2d3.e7e6": {
           "id": "e4e5.d5d4.f2f4.c8f5.d2d3.e7e6",
@@ -2870,7 +3183,42 @@
             "eco": "B01",
             "name": "Scandinavian Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c3",
+              "uci": "c2c3",
+              "share": 0.03927531064362264,
+              "games": 5838,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 215
+            },
+            {
+              "san": "Bxf7+",
+              "uci": "c4f7",
+              "share": 0.03159247324125589,
+              "games": 4696,
+              "punish": {
+                "san": "Kxf7",
+                "uci": "e8f7"
+              },
+              "gain": 574
+            },
+            {
+              "san": "Bb5",
+              "uci": "c4b5",
+              "share": 0.02787887757916619,
+              "games": 4144,
+              "punish": {
+                "san": "Qd5",
+                "uci": "d8d5"
+              },
+              "gain": 100
+            }
+          ]
         },
         "e4e5.d5d4.c2c3.b8c6": {
           "id": "e4e5.d5d4.c2c3.b8c6",
@@ -2929,13 +3277,24 @@
             {
               "san": "Nd4",
               "uci": "f3d4",
-              "share": 0.026234086256658604,
-              "games": 480207,
+              "share": 0.05535428581937216,
+              "games": 316050,
               "punish": {
                 "san": "Qxd4",
                 "uci": "d8d4"
               },
               "gain": 704
+            },
+            {
+              "san": "Nh4",
+              "uci": "f3h4",
+              "share": 0.029680966304906575,
+              "games": 169466,
+              "punish": {
+                "san": "g5",
+                "uci": "g7g5"
+              },
+              "gain": 570
             }
           ]
         },
@@ -2968,6 +3327,30 @@
             "g1f3.d5e4.f3g5.c8f5.d2d3.e4d3",
             "g1f3.d5e4.f3g5.c8f5.d1e2.b8c6",
             "g1f3.d5e4.f3g5.c8f5.g2g4.f5g6"
+          ],
+          "mistakes": [
+            {
+              "san": "Nxf7",
+              "uci": "g5f7",
+              "share": 0.03442305733781444,
+              "games": 17914,
+              "punish": {
+                "san": "Kxf7",
+                "uci": "e8f7"
+              },
+              "gain": 483
+            },
+            {
+              "san": "Qh5",
+              "uci": "d1h5",
+              "share": 0.02305503192693411,
+              "games": 11998,
+              "punish": {
+                "san": "Bg6",
+                "uci": "f5g6"
+              },
+              "gain": 109
+            }
           ]
         },
         "g1f3.d5e4.f3g5.c8f5.b1c3.g8f6": {
@@ -2993,7 +3376,42 @@
             "eco": "A06",
             "name": "Zukertort Opening: Tennison Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "g4",
+              "uci": "g2g4",
+              "share": 0.060477295326483264,
+              "games": 9123,
+              "punish": {
+                "san": "Bxg4",
+                "uci": "f5g4"
+              },
+              "gain": 303
+            },
+            {
+              "san": "h3",
+              "uci": "h2h3",
+              "share": 0.05242956579383493,
+              "games": 7909,
+              "punish": {
+                "san": "h6",
+                "uci": "h7h6"
+              },
+              "gain": 518
+            },
+            {
+              "san": "d4",
+              "uci": "d2d4",
+              "share": 0.02009943652635068,
+              "games": 3032,
+              "punish": {
+                "san": "h6",
+                "uci": "h7h6"
+              },
+              "gain": 150
+            }
+          ]
         },
         "g1f3.d5e4.f3g5.c8f5.f1c4.e7e6": {
           "id": "g1f3.d5e4.f3g5.c8f5.f1c4.e7e6",
@@ -3018,7 +3436,42 @@
             "eco": "A06",
             "name": "Zukertort Opening: Tennison Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d4",
+              "uci": "d2d4",
+              "share": 0.04375568792918011,
+              "games": 4231,
+              "punish": {
+                "san": "h6",
+                "uci": "h7h6"
+              },
+              "gain": 111
+            },
+            {
+              "san": "f3",
+              "uci": "f2f3",
+              "share": 0.03950525357822454,
+              "games": 3820,
+              "punish": {
+                "san": "Qxg5",
+                "uci": "d8g5"
+              },
+              "gain": 607
+            },
+            {
+              "san": "Nxf7",
+              "uci": "g5f7",
+              "share": 0.03418962521717548,
+              "games": 3306,
+              "punish": {
+                "san": "Kxf7",
+                "uci": "e8f7"
+              },
+              "gain": 429
+            }
+          ]
         },
         "g1f3.d5e4.f3g5.c8f5.d2d3.e4d3": {
           "id": "g1f3.d5e4.f3g5.c8f5.d2d3.e4d3",
@@ -3043,7 +3496,20 @@
             "eco": "A06",
             "name": "Zukertort Opening: Tennison Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxf7",
+              "uci": "g5f7",
+              "share": 0.023860710151432825,
+              "games": 2020,
+              "punish": {
+                "san": "Kxf7",
+                "uci": "e8f7"
+              },
+              "gain": 134
+            }
+          ]
         },
         "g1f3.d5e4.f3g5.c8f5.d1e2.b8c6": {
           "id": "g1f3.d5e4.f3g5.c8f5.d1e2.b8c6",
@@ -3093,7 +3559,42 @@
             "eco": "A06",
             "name": "Zukertort Opening: Tennison Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d3",
+              "uci": "d2d3",
+              "share": 0.08893220103021021,
+              "games": 3194,
+              "punish": {
+                "san": "exd3",
+                "uci": "e4d3"
+              },
+              "gain": 136
+            },
+            {
+              "san": "f4",
+              "uci": "f2f4",
+              "share": 0.06972017262982041,
+              "games": 2504,
+              "punish": {
+                "san": "exf3",
+                "uci": "e4f3"
+              },
+              "gain": 156
+            },
+            {
+              "san": "Bc4",
+              "uci": "f1c4",
+              "share": 0.05120423221495197,
+              "games": 1839,
+              "punish": {
+                "san": "h6",
+                "uci": "h7h6"
+              },
+              "gain": 448
+            }
+          ]
         },
         "g1f3.d5e4.f3e5.g8f6": {
           "id": "g1f3.d5e4.f3e5.g8f6",
@@ -3118,7 +3619,31 @@
             "eco": "A06",
             "name": "Zukertort Opening: Tennison Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f3",
+              "uci": "f2f3",
+              "share": 0.040931554938582644,
+              "games": 12266,
+              "punish": {
+                "san": "Qd4",
+                "uci": "d8d4"
+              },
+              "gain": 100
+            },
+            {
+              "san": "Nxf7",
+              "uci": "e5f7",
+              "share": 0.034778140026896165,
+              "games": 10422,
+              "punish": {
+                "san": "Kxf7",
+                "uci": "e8f7"
+              },
+              "gain": 467
+            }
+          ]
         },
         "g1f3.d5e4.f3g1.g8f6": {
           "id": "g1f3.d5e4.f3g1.g8f6",
@@ -3173,6 +3698,19 @@
             "b1c3.d5d4.c3d5.c7c6",
             "b1c3.d5d4.c3b5.e7e5",
             "b1c3.d5d4.c3b1.g8f6"
+          ],
+          "mistakes": [
+            {
+              "san": "Bb5+",
+              "uci": "f1b5",
+              "share": 0.021749897288193196,
+              "games": 80891,
+              "punish": {
+                "san": "c6",
+                "uci": "c7c6"
+              },
+              "gain": 448
+            }
           ]
         },
         "b1c3.d5d4.c3e2.e7e5": {
@@ -3304,7 +3842,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c3",
+              "uci": "c2c3",
+              "share": 0.04845676588392366,
+              "games": 617,
+              "punish": {
+                "san": "d3",
+                "uci": "d4d3"
+              },
+              "gain": 276
+            }
+          ]
         },
         "b1c3.d5d4.c3e2.e7e5.c2c3.c7c5": {
           "id": "b1c3.d5d4.c3e2.e7e5.c2c3.c7c5",
@@ -3329,7 +3880,31 @@
             "eco": "B01",
             "name": "Scandinavian Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "b4",
+              "uci": "b2b4",
+              "share": 0.042821158690176324,
+              "games": 1377,
+              "punish": {
+                "san": "d3",
+                "uci": "d4d3"
+              },
+              "gain": 331
+            },
+            {
+              "san": "c4",
+              "uci": "c3c4",
+              "share": 0.020057841216531393,
+              "games": 645,
+              "punish": {
+                "san": "Qa5",
+                "uci": "d8a5"
+              },
+              "gain": 135
+            }
+          ]
         },
         "b1c3.d5d4.c3d5.c7c6": {
           "id": "b1c3.d5d4.c3d5.c7c6",
@@ -3354,7 +3929,20 @@
             "eco": "B01",
             "name": "Scandinavian Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bc4",
+              "uci": "f1c4",
+              "share": 0.02296184911021798,
+              "games": 8307,
+              "punish": {
+                "san": "cxd5",
+                "uci": "c6d5"
+              },
+              "gain": 533
+            }
+          ]
         },
         "b1c3.d5d4.c3b5.e7e5": {
           "id": "b1c3.d5d4.c3b5.e7e5",

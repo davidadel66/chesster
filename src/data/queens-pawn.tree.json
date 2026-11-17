@@ -366,6 +366,19 @@
           },
           "children": [
             "c2c4.e7e6.b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6"
+          ],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e2e4",
+              "share": 0.020493293471234648,
+              "games": 2029,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "f6e4"
+              },
+              "gain": 153
+            }
           ]
         },
         "c2c4.e7e6.b1c3.g8f6.c1g5.f8e7.g1f3.e8g8.e2e3.h7h6": {
@@ -416,7 +429,20 @@
             "eco": "D53",
             "name": "Queen's Gambit Declined"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e2e4",
+              "share": 0.023613771718632368,
+              "games": 3168,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 143
+            }
+          ]
         },
         "c2c4.e7e6.b1c3.g8f6.c1g5.f8e7.g5f6.e7f6": {
           "id": "c2c4.e7e6.b1c3.g8f6.c1g5.f8e7.g5f6.e7f6",
@@ -626,7 +652,20 @@
             "eco": "D38",
             "name": "Queen's Gambit Declined: Ragozin Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e2e4",
+              "share": 0.029611419951392576,
+              "games": 2120,
+              "punish": {
+                "san": "Bxc3",
+                "uci": "b4c3"
+              },
+              "gain": 123
+            }
+          ]
         },
         "c2c4.e7e6.b1c3.g8f6.g1f3.f8b4.a2a3.b4c3": {
           "id": "c2c4.e7e6.b1c3.g8f6.g1f3.f8b4.a2a3.b4c3",
@@ -736,6 +775,19 @@
             "c2c4.e7e6.b1c3.g8f6.c4d5.e6d5.c1g5.f8e7.e2e3.e8g8",
             "c2c4.e7e6.b1c3.g8f6.c4d5.e6d5.c1g5.f8e7.g1f3.e8g8",
             "c2c4.e7e6.b1c3.g8f6.c4d5.e6d5.c1g5.f8e7.d1c2.e8g8"
+          ],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e2e4",
+              "share": 0.023613771718632368,
+              "games": 3168,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 143
+            }
           ]
         },
         "c2c4.e7e6.b1c3.g8f6.c4d5.e6d5.c1g5.f8e7.e2e3.e8g8": {
@@ -786,7 +838,20 @@
             "eco": "D35",
             "name": "Queen's Gambit Declined: Exchange Variation, Positional Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e2e4",
+              "share": 0.030566365662900972,
+              "games": 809,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 213
+            }
+          ]
         },
         "c2c4.e7e6.b1c3.g8f6.c4d5.e6d5.c1g5.f8e7.d1c2.e8g8": {
           "id": "c2c4.e7e6.b1c3.g8f6.c4d5.e6d5.c1g5.f8e7.d1c2.e8g8",
@@ -836,7 +901,20 @@
             "eco": "D35",
             "name": "Queen's Gambit Declined: Exchange Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e2e4",
+              "share": 0.020633676385060813,
+              "games": 816,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 108
+            }
+          ]
         },
         "c2c4.e7e6.b1c3.g8f6.c4d5.e6d5.c1f4.c7c6": {
           "id": "c2c4.e7e6.b1c3.g8f6.c4d5.e6d5.c1f4.c7c6",
@@ -1092,7 +1170,20 @@
             "eco": "D35",
             "name": "Queen's Gambit Declined: Harrwitz Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qd2",
+              "uci": "d1d2",
+              "share": 0.026636395327010915,
+              "games": 2980,
+              "punish": {
+                "san": "dxc4",
+                "uci": "d5c4"
+              },
+              "gain": 105
+            }
+          ]
         },
         "c2c4.e7e6.g1f3.g8f6": {
           "id": "c2c4.e7e6.g1f3.g8f6",
@@ -1228,7 +1319,20 @@
             "eco": "D38",
             "name": "Queen's Gambit Declined: Ragozin Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e2e4",
+              "share": 0.029611419951392576,
+              "games": 2120,
+              "punish": {
+                "san": "Bxc3",
+                "uci": "b4c3"
+              },
+              "gain": 123
+            }
+          ]
         },
         "c2c4.e7e6.g1f3.g8f6.b1c3.f8b4.a2a3.b4c3": {
           "id": "c2c4.e7e6.g1f3.g8f6.b1c3.f8b4.a2a3.b4c3",
@@ -1439,7 +1543,20 @@
             "eco": "D35",
             "name": "Queen's Gambit Declined: Exchange Variation, Positional Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e2e4",
+              "share": 0.023613771718632368,
+              "games": 3168,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 143
+            }
+          ]
         },
         "c2c4.e7e6.c4d5.e6d5.b1c3.g8f6.g1f3.c7c6": {
           "id": "c2c4.e7e6.c4d5.e6d5.b1c3.g8f6.g1f3.c7c6",
@@ -1464,7 +1581,20 @@
             "eco": "D30",
             "name": "Queen's Gambit Declined"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e4",
+              "uci": "e2e4",
+              "share": 0.020633676385060813,
+              "games": 816,
+              "punish": {
+                "san": "dxe4",
+                "uci": "d5e4"
+              },
+              "gain": 108
+            }
+          ]
         },
         "c2c4.e7e6.c4d5.e6d5.b1c3.g8f6.c1f4.c7c6": {
           "id": "c2c4.e7e6.c4d5.e6d5.b1c3.g8f6.c1f4.c7c6",
@@ -1770,7 +1900,42 @@
             "eco": "D30",
             "name": "Queen's Gambit Declined"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qa4+",
+              "uci": "d1a4",
+              "share": 0.04991352561167913,
+              "games": 3925,
+              "punish": {
+                "san": "Bd7",
+                "uci": "c8d7"
+              },
+              "gain": 144
+            },
+            {
+              "san": "Nf3",
+              "uci": "g1f3",
+              "share": 0.03450073757566509,
+              "games": 2713,
+              "punish": {
+                "san": "bxc5",
+                "uci": "b6c5"
+              },
+              "gain": 129
+            },
+            {
+              "san": "Nc3",
+              "uci": "b1c3",
+              "share": 0.0284983976804517,
+              "games": 2241,
+              "punish": {
+                "san": "bxc5",
+                "uci": "b6c5"
+              },
+              "gain": 133
+            }
+          ]
         },
         "c1f4.g8f6": {
           "id": "c1f4.g8f6",
@@ -3054,7 +3219,42 @@
             "eco": "D03",
             "name": "Queen's Pawn Game: Torre Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nc3",
+              "uci": "b1c3",
+              "share": 0.12542820507913421,
+              "games": 6554,
+              "punish": {
+                "san": "Nxg5",
+                "uci": "e4g5"
+              },
+              "gain": 124
+            },
+            {
+              "san": "Nbd2",
+              "uci": "b1d2",
+              "share": 0.06945055786270644,
+              "games": 3629,
+              "punish": {
+                "san": "Nxg5",
+                "uci": "e4g5"
+              },
+              "gain": 121
+            },
+            {
+              "san": "Qd3",
+              "uci": "d1d3",
+              "share": 0.054599735900331084,
+              "games": 2853,
+              "punish": {
+                "san": "Nxg5",
+                "uci": "e4g5"
+              },
+              "gain": 202
+            }
+          ]
         },
         "e2e3.g8f6": {
           "id": "e2e3.g8f6",
@@ -3090,8 +3290,8 @@
             {
               "san": "f3",
               "uci": "f2f3",
-              "share": 0.020900930906989842,
-              "games": 444792,
+              "share": 0.04117097989737549,
+              "games": 280305,
               "punish": {
                 "san": "c5",
                 "uci": "c7c5"
@@ -3408,7 +3608,20 @@
             "eco": "D00",
             "name": "Queen's Pawn Game"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "g4",
+              "uci": "g2g4",
+              "share": 0.026698914022857685,
+              "games": 2815,
+              "punish": {
+                "san": "Bxg4",
+                "uci": "f5g4"
+              },
+              "gain": 235
+            }
+          ]
         },
         "e2e3.g8f6.b1c3.b8c6": {
           "id": "e2e3.g8f6.b1c3.b8c6",
@@ -3544,7 +3757,31 @@
             "eco": "D01",
             "name": "Rapport-Jobava System"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qd3",
+              "uci": "d1d3",
+              "share": 0.04150658333480876,
+              "games": 7033,
+              "punish": {
+                "san": "c6",
+                "uci": "c7c6"
+              },
+              "gain": 185
+            },
+            {
+              "san": "Qd2",
+              "uci": "d1d2",
+              "share": 0.022426420684241898,
+              "games": 3800,
+              "punish": {
+                "san": "Ne4",
+                "uci": "f6e4"
+              },
+              "gain": 114
+            }
+          ]
         },
         "b1c3.g8f6.c1f4.e7e6.g1f3.f8d6": {
           "id": "b1c3.g8f6.c1f4.e7e6.g1f3.f8d6",
@@ -3669,7 +3906,42 @@
             "eco": "D00",
             "name": "Queen's Pawn Game: Hübsch Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d4d5",
+              "share": 0.04497669804520508,
+              "games": 94530,
+              "punish": {
+                "san": "c6",
+                "uci": "c7c6"
+              },
+              "gain": 126
+            },
+            {
+              "san": "Qe2",
+              "uci": "d1e2",
+              "share": 0.04123363569968907,
+              "games": 86663,
+              "punish": {
+                "san": "Nc6",
+                "uci": "b8c6"
+              },
+              "gain": 138
+            },
+            {
+              "san": "Nxe4",
+              "uci": "c3e4",
+              "share": 0.020749326158377164,
+              "games": 43610,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "f6e4"
+              },
+              "gain": 579
+            }
+          ]
         },
         "b1c3.g8f6.e2e3.b8c6": {
           "id": "b1c3.g8f6.e2e3.b8c6",

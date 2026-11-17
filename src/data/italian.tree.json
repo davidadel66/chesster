@@ -75,13 +75,24 @@
             {
               "san": "Nd4",
               "uci": "c6d4",
-              "share": 0.0463494879325184,
-              "games": 12076329,
+              "share": 0.04763849983886881,
+              "games": 4033854,
               "punish": {
                 "san": "Nxd4",
                 "uci": "f3d4"
               },
               "gain": 115
+            },
+            {
+              "san": "f6",
+              "uci": "f7f6",
+              "share": 0.023550721556896692,
+              "games": 1994189,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 176
             }
           ]
         },
@@ -114,10 +125,21 @@
           ],
           "mistakes": [
             {
+              "san": "Qe7",
+              "uci": "d8e7",
+              "share": 0.0713964216160911,
+              "games": 845468,
+              "punish": {
+                "san": "Bxf7+",
+                "uci": "c4f7"
+              },
+              "gain": 224
+            },
+            {
               "san": "Nxe4",
               "uci": "f6e4",
-              "share": 0.049246997010579434,
-              "games": 1475357,
+              "share": 0.050795050989361316,
+              "games": 601509,
               "punish": {
                 "san": "Bxf7+",
                 "uci": "c4f7"
@@ -125,15 +147,15 @@
               "gain": 303
             },
             {
-              "san": "Qe7",
-              "uci": "d8e7",
-              "share": 0.03630828490548567,
-              "games": 1087735,
+              "san": "h6",
+              "uci": "h7h6",
+              "share": 0.023295621422338104,
+              "games": 275864,
               "punish": {
-                "san": "Bxf7+",
-                "uci": "c4f7"
+                "san": "Nxf7",
+                "uci": "g5f7"
               },
-              "gain": 224
+              "gain": 672
             }
           ]
         },
@@ -196,13 +218,24 @@
             {
               "san": "Qf6",
               "uci": "d8f6",
-              "share": 0.03528689527837707,
-              "games": 174566,
+              "share": 0.03884595429921829,
+              "games": 80414,
               "punish": {
                 "san": "Bxd5",
                 "uci": "c4d5"
               },
               "gain": 550
+            },
+            {
+              "san": "Qh4",
+              "uci": "d8h4",
+              "share": 0.02094997570135174,
+              "games": 43368,
+              "punish": {
+                "san": "Bxd5",
+                "uci": "c4d5"
+              },
+              "gain": 453
             }
           ]
         },
@@ -239,8 +272,8 @@
             {
               "san": "Ke7",
               "uci": "f7e7",
-              "share": 0.033781561824246555,
-              "games": 152035,
+              "share": 0.037415190287394685,
+              "games": 69787,
               "punish": {
                 "san": "Bxd5",
                 "uci": "c4d5"
@@ -272,7 +305,20 @@
             "eco": "C57",
             "name": "Italian Game: Two Knights Defense, Fried Liver Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qf6",
+              "uci": "d8f6",
+              "share": 0.02934835506491738,
+              "games": 11639,
+              "punish": {
+                "san": "Qxd5+",
+                "uci": "f3d5"
+              },
+              "gain": 273
+            }
+          ]
         },
         "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5": {
           "id": "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.f7e8.c4d5",
@@ -297,7 +343,42 @@
             "eco": "C57",
             "name": "Italian Game: Two Knights Defense, Fried Liver Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ne7",
+              "uci": "c6e7",
+              "share": 0.055319431727560035,
+              "games": 37459,
+              "punish": {
+                "san": "Bf7+",
+                "uci": "d5f7"
+              },
+              "gain": 467
+            },
+            {
+              "san": "Nb4",
+              "uci": "c6b4",
+              "share": 0.05080042531825029,
+              "games": 34399,
+              "punish": {
+                "san": "Qf7#",
+                "uci": "f3f7"
+              },
+              "gain": 1000
+            },
+            {
+              "san": "Bd7",
+              "uci": "c8d7",
+              "share": 0.035422512331275656,
+              "games": 23986,
+              "punish": {
+                "san": "Qf7#",
+                "uci": "f3f7"
+              },
+              "gain": 1000
+            }
+          ]
         },
         "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.d8f6.c4d5": {
           "id": "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3.d8f6.c4d5",
@@ -437,37 +518,26 @@
           ],
           "mistakes": [
             {
-              "san": "e4",
-              "uci": "e5e4",
-              "share": 0.033562518594250045,
-              "games": 40838,
-              "punish": {
-                "san": "Nxe4",
-                "uci": "g5e4"
-              },
-              "gain": 238
-            },
-            {
-              "san": "Qb6",
-              "uci": "d8b6",
-              "share": 0.027197326701589614,
-              "games": 33093,
-              "punish": {
-                "san": "Bd3",
-                "uci": "b5d3"
-              },
-              "gain": 128
-            },
-            {
               "san": "Bg4",
               "uci": "c8g4",
-              "share": 0.02424032729167454,
-              "games": 29495,
+              "share": 0.058584316763111134,
+              "games": 5143,
               "punish": {
                 "san": "Bxc6+",
                 "uci": "b5c6"
               },
               "gain": 157
+            },
+            {
+              "san": "e4",
+              "uci": "e5e4",
+              "share": 0.04162300086572197,
+              "games": 3654,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "g5e4"
+              },
+              "gain": 238
             }
           ]
         },
@@ -494,7 +564,31 @@
             "eco": "C58",
             "name": "Italian Game: Two Knights Defense, Polerio Defense, Bogoljubow Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nd5",
+              "uci": "f6d5",
+              "share": 0.03764783489610329,
+              "games": 799,
+              "punish": {
+                "san": "Qxf7#",
+                "uci": "f3f7"
+              },
+              "gain": 1000
+            },
+            {
+              "san": "e4",
+              "uci": "e5e4",
+              "share": 0.029166470338783397,
+              "games": 619,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "g5e4"
+              },
+              "gain": 199
+            }
+          ]
         },
         "g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c7c6.d5c6.b7c6.d1f3.f8e7.b5d3": {
           "id": "g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c7c6.d5c6.b7c6.d1f3.f8e7.b5d3",
@@ -544,7 +638,31 @@
             "eco": "C58",
             "name": "Italian Game: Two Knights Defense, Polerio Defense, Bogoljubow Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nd5",
+              "uci": "f6d5",
+              "share": 0.03482407990641591,
+              "games": 387,
+              "punish": {
+                "san": "Qxf7#",
+                "uci": "f3f7"
+              },
+              "gain": 1000
+            },
+            {
+              "san": "e4",
+              "uci": "e5e4",
+              "share": 0.027715288400971833,
+              "games": 308,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "g5e4"
+              },
+              "gain": 217
+            }
+          ]
         },
         "g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c7c6.d5c6.b7c6.d1f3.a8b8.b5d3": {
           "id": "g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c7c6.d5c6.b7c6.d1f3.a8b8.b5d3",
@@ -594,7 +712,42 @@
             "eco": "C58",
             "name": "Italian Game: Two Knights Defense, Blackburne Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nc4",
+              "uci": "a5c4",
+              "share": 0.07718573097313325,
+              "games": 859,
+              "punish": {
+                "san": "a4",
+                "uci": "a2a4"
+              },
+              "gain": 340
+            },
+            {
+              "san": "Ng4",
+              "uci": "f6g4",
+              "share": 0.04861173510647857,
+              "games": 541,
+              "punish": {
+                "san": "h3",
+                "uci": "h2h3"
+              },
+              "gain": 260
+            },
+            {
+              "san": "Nd5",
+              "uci": "f6d5",
+              "share": 0.04295084913289604,
+              "games": 478,
+              "punish": {
+                "san": "Nc3",
+                "uci": "b1c3"
+              },
+              "gain": 104
+            }
+          ]
         },
         "g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c7c6.d5c6.a5c6.e1g1": {
           "id": "g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c7c6.d5c6.a5c6.e1g1",
@@ -619,7 +772,31 @@
             "eco": "C58",
             "name": "Italian Game: Two Knights Defense, Polerio Defense, Bishop Check Line"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "a6",
+              "uci": "a7a6",
+              "share": 0.10707478416862877,
+              "games": 955,
+              "punish": {
+                "san": "Bc4",
+                "uci": "b5c4"
+              },
+              "gain": 211
+            },
+            {
+              "san": "Nd5",
+              "uci": "f6d5",
+              "share": 0.07803565422132526,
+              "games": 696,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 132
+            }
+          ]
         },
         "g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c8d7.d1e2": {
           "id": "g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c8d7.d1e2",
@@ -644,7 +821,42 @@
             "eco": "C58",
             "name": "Italian Game: Two Knights Defense, Polerio Defense, Bishop Check Line"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c6",
+              "uci": "c7c6",
+              "share": 0.09402131866242586,
+              "games": 4375,
+              "punish": {
+                "san": "Qxe5+",
+                "uci": "e2e5"
+              },
+              "gain": 108
+            },
+            {
+              "san": "h6",
+              "uci": "h7h6",
+              "share": 0.03952118971890312,
+              "games": 1839,
+              "punish": {
+                "san": "Nf3",
+                "uci": "g5f3"
+              },
+              "gain": 139
+            },
+            {
+              "san": "b6",
+              "uci": "b7b6",
+              "share": 0.021383134187225997,
+              "games": 995,
+              "punish": {
+                "san": "Nf3",
+                "uci": "g5f3"
+              },
+              "gain": 117
+            }
+          ]
         },
         "g8f6.f3g5.d7d5.e4d5.c6d4.c2c3": {
           "id": "g8f6.f3g5.d7d5.e4d5.c6d4.c2c3",
@@ -669,7 +881,42 @@
             "eco": "C57",
             "name": "Italian Game: Two Knights Defense, Fritz Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bg4",
+              "uci": "c8g4",
+              "share": 0.06483265039283671,
+              "games": 11107,
+              "punish": {
+                "san": "f3",
+                "uci": "f2f3"
+              },
+              "gain": 358
+            },
+            {
+              "san": "Nxd5",
+              "uci": "f6d5",
+              "share": 0.05732614202827491,
+              "games": 9821,
+              "punish": {
+                "san": "cxd4",
+                "uci": "c3d4"
+              },
+              "gain": 476
+            },
+            {
+              "san": "Ng4",
+              "uci": "f6g4",
+              "share": 0.020634142355152405,
+              "games": 3535,
+              "punish": {
+                "san": "Nh3",
+                "uci": "g5h3"
+              },
+              "gain": 292
+            }
+          ]
         },
         "g8f6.f3g5.f8c5.c4f7": {
           "id": "g8f6.f3g5.f8c5.c4f7",
@@ -728,8 +975,8 @@
             {
               "san": "a6",
               "uci": "a7a6",
-              "share": 0.02995012240422791,
-              "games": 718093,
+              "share": 0.031137395883440087,
+              "games": 153737,
               "punish": {
                 "san": "d4",
                 "uci": "d2d4"
@@ -768,8 +1015,8 @@
             {
               "san": "Bb6",
               "uci": "c5b6",
-              "share": 0.025109229098805644,
-              "games": 202349,
+              "share": 0.04541659665630513,
+              "games": 86495,
               "punish": {
                 "san": "Nxe5",
                 "uci": "f3e5"
@@ -809,13 +1056,24 @@
             {
               "san": "Nxd4",
               "uci": "c6d4",
-              "share": 0.02744249818406365,
-              "games": 161321,
+              "share": 0.07525977348778062,
+              "games": 108541,
               "punish": {
                 "san": "Nxd4",
                 "uci": "f3d4"
               },
               "gain": 509
+            },
+            {
+              "san": "Bxd4",
+              "uci": "c5d4",
+              "share": 0.04294704406684704,
+              "games": 61939,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "f3d4"
+              },
+              "gain": 612
             }
           ]
         },
@@ -879,8 +1137,8 @@
             {
               "san": "Qe7",
               "uci": "d8e7",
-              "share": 0.023712749635379064,
-              "games": 24404,
+              "share": 0.046784136862100714,
+              "games": 8029,
               "punish": {
                 "san": "O-O",
                 "uci": "e1g1"
@@ -962,7 +1220,20 @@
             "eco": "C54",
             "name": "Italian Game: Classical Variation, Greco Gambit, Traditional Line"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be6",
+              "uci": "c8e6",
+              "share": 0.034603154810150256,
+              "games": 555,
+              "punish": {
+                "san": "d5",
+                "uci": "d4d5"
+              },
+              "gain": 640
+            }
+          ]
         },
         "f8c5.c2c3.g8f6.d2d4.e5d4.c3d4.c5b4.c1d2.f6e4.d2b4": {
           "id": "f8c5.c2c3.g8f6.d2d4.e5d4.c3d4.c5b4.c1d2.f6e4.d2b4",
@@ -1012,7 +1283,20 @@
             "eco": "C54",
             "name": "Italian Game: Classical Variation, Greco Gambit, Traditional Line"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nh5",
+              "uci": "f6h5",
+              "share": 0.050227723027043716,
+              "games": 5856,
+              "punish": {
+                "san": "d5",
+                "uci": "d4d5"
+              },
+              "gain": 314
+            }
+          ]
         },
         "f8c5.c2c3.d7d6.d2d4": {
           "id": "f8c5.c2c3.d7d6.d2d4",
@@ -1040,6 +1324,19 @@
           "children": [
             "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4",
             "f8c5.c2c3.d7d6.d2d4.c5b6.d4e5"
+          ],
+          "mistakes": [
+            {
+              "san": "Bg4",
+              "uci": "c8g4",
+              "share": 0.028382901720172028,
+              "games": 22445,
+              "punish": {
+                "san": "dxc5",
+                "uci": "d4c5"
+              },
+              "gain": 688
+            }
           ]
         },
         "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4": {
@@ -1068,6 +1365,30 @@
           "children": [
             "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b4.b1c3",
             "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1"
+          ],
+          "mistakes": [
+            {
+              "san": "Nxd4",
+              "uci": "c6d4",
+              "share": 0.06568382470015954,
+              "games": 40428,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "f3d4"
+              },
+              "gain": 554
+            },
+            {
+              "san": "Bxd4",
+              "uci": "c5d4",
+              "share": 0.031938572918663706,
+              "games": 19658,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "f3d4"
+              },
+              "gain": 619
+            }
           ]
         },
         "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b4.b1c3": {
@@ -1093,7 +1414,31 @@
             "eco": "C53",
             "name": "Italian Game: Classical Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qf6",
+              "uci": "d8f6",
+              "share": 0.03201613229405613,
+              "games": 5541,
+              "punish": {
+                "san": "O-O",
+                "uci": "e1g1"
+              },
+              "gain": 122
+            },
+            {
+              "san": "Be6",
+              "uci": "c8e6",
+              "share": 0.026815894238714038,
+              "games": 4641,
+              "punish": {
+                "san": "d5",
+                "uci": "d4d5"
+              },
+              "gain": 523
+            }
+          ]
         },
         "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1": {
           "id": "f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b6.e1g1",
@@ -1118,7 +1463,20 @@
             "eco": "C53",
             "name": "Italian Game: Classical Variation, La Bourdonnais Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be6",
+              "uci": "c8e6",
+              "share": 0.032417500124810705,
+              "games": 1948,
+              "punish": {
+                "san": "d5",
+                "uci": "d4d5"
+              },
+              "gain": 633
+            }
+          ]
         },
         "f8c5.c2c3.d7d6.d2d4.c5b6.d4e5": {
           "id": "f8c5.c2c3.d7d6.d2d4.c5b6.d4e5",
@@ -1168,7 +1526,31 @@
             "eco": "C53",
             "name": "Italian Game: Classical Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be7",
+              "uci": "c5e7",
+              "share": 0.04966987510937873,
+              "games": 3122,
+              "punish": {
+                "san": "b5",
+                "uci": "b4b5"
+              },
+              "gain": 403
+            },
+            {
+              "san": "Bxf2+",
+              "uci": "c5f2",
+              "share": 0.021112083366478403,
+              "games": 1327,
+              "punish": {
+                "san": "Kxf2",
+                "uci": "e1f2"
+              },
+              "gain": 388
+            }
+          ]
         },
         "h7h6.d2d4": {
           "id": "h7h6.d2d4",
@@ -1201,8 +1583,8 @@
             {
               "san": "Nf6",
               "uci": "g8f6",
-              "share": 0.04284491267741985,
-              "games": 379548,
+              "share": 0.05874910681178356,
+              "games": 184580,
               "punish": {
                 "san": "Nxe5",
                 "uci": "f3e5"
@@ -1212,8 +1594,8 @@
             {
               "san": "f6",
               "uci": "f7f6",
-              "share": 0.02659593202032635,
-              "games": 235604,
+              "share": 0.04543873246048886,
+              "games": 142761,
               "punish": {
                 "san": "Nh4",
                 "uci": "f3h4"
@@ -1223,8 +1605,8 @@
             {
               "san": "Nxd4",
               "uci": "c6d4",
-              "share": 0.020527285879289932,
-              "games": 181844,
+              "share": 0.027314929014413552,
+              "games": 85819,
               "punish": {
                 "san": "Nxe5",
                 "uci": "f3e5"
@@ -1298,8 +1680,8 @@
             {
               "san": "Qe7",
               "uci": "d8e7",
-              "share": 0.0354297785243876,
-              "games": 115493,
+              "share": 0.03585203797940553,
+              "games": 40750,
               "punish": {
                 "san": "Nc3",
                 "uci": "b1c3"
@@ -1331,7 +1713,42 @@
             "eco": "C50",
             "name": "Italian Game: Anti-Fried Liver Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be7",
+              "uci": "f8e7",
+              "share": 0.06116971993431268,
+              "games": 9573,
+              "punish": {
+                "san": "Qxg7",
+                "uci": "d4g7"
+              },
+              "gain": 733
+            },
+            {
+              "san": "Bd7",
+              "uci": "c8d7",
+              "share": 0.02391069591498987,
+              "games": 3742,
+              "punish": {
+                "san": "Qd5",
+                "uci": "d4d5"
+              },
+              "gain": 166
+            },
+            {
+              "san": "Qe7",
+              "uci": "d8e7",
+              "share": 0.02362954395874734,
+              "games": 3698,
+              "punish": {
+                "san": "Nc3",
+                "uci": "b1c3"
+              },
+              "gain": 140
+            }
+          ]
         },
         "h7h6.d2d4.e5d4.f3d4.c6d4.d1d4.g8f6.e4e5": {
           "id": "h7h6.d2d4.e5d4.f3d4.c6d4.d1d4.g8f6.e4e5",
@@ -1356,7 +1773,20 @@
             "eco": "C50",
             "name": "Italian Game: Anti-Fried Liver Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d7d5",
+              "share": 0.02520948173632016,
+              "games": 3869,
+              "punish": {
+                "san": "exf6",
+                "uci": "e5f6"
+              },
+              "gain": 418
+            }
+          ]
         },
         "h7h6.d2d4.e5d4.f3d4.c6d4.d1d4.c7c5.d4d5": {
           "id": "h7h6.d2d4.e5d4.f3d4.c6d4.d1d4.c7c5.d4d5",
@@ -1381,7 +1811,20 @@
             "eco": "C50",
             "name": "Italian Game: Anti-Fried Liver Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d6",
+              "uci": "d7d6",
+              "share": 0.020646350203050882,
+              "games": 1815,
+              "punish": {
+                "san": "Qxf7#",
+                "uci": "d5f7"
+              },
+              "gain": 1000
+            }
+          ]
         },
         "h7h6.d2d4.e5d4.f3d4.c6d4.d1d4.d8f6.e4e5": {
           "id": "h7h6.d2d4.e5d4.f3d4.c6d4.d1d4.d8f6.e4e5",
@@ -1406,7 +1849,20 @@
             "eco": "C50",
             "name": "Italian Game: Anti-Fried Liver Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c5",
+              "uci": "c7c5",
+              "share": 0.03039649364879672,
+              "games": 749,
+              "punish": {
+                "san": "Qe3",
+                "uci": "d4e3"
+              },
+              "gain": 181
+            }
+          ]
         },
         "h7h6.d2d4.e5d4.f3d4.c6d4.d1d4.b7b6.d4d5": {
           "id": "h7h6.d2d4.e5d4.f3d4.c6d4.d1d4.b7b6.d4d5",
@@ -1431,7 +1887,20 @@
             "eco": "C50",
             "name": "Italian Game: Anti-Fried Liver Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nf6",
+              "uci": "g8f6",
+              "share": 0.024741530658690423,
+              "games": 761,
+              "punish": {
+                "san": "Qxf7#",
+                "uci": "d5f7"
+              },
+              "gain": 1000
+            }
+          ]
         },
         "h7h6.d2d4.e5d4.f3d4.f8c5.c4f7": {
           "id": "h7h6.d2d4.e5d4.f3d4.f8c5.c4f7",
@@ -1481,7 +1950,31 @@
             "eco": "C50",
             "name": "Italian Game: Anti-Fried Liver Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qf6",
+              "uci": "d8f6",
+              "share": 0.027448444348638357,
+              "games": 1528,
+              "punish": {
+                "san": "Nc3",
+                "uci": "b1c3"
+              },
+              "gain": 175
+            },
+            {
+              "san": "a6",
+              "uci": "a7a6",
+              "share": 0.020316878637637422,
+              "games": 1131,
+              "punish": {
+                "san": "f4",
+                "uci": "f2f4"
+              },
+              "gain": 182
+            }
+          ]
         },
         "h7h6.d2d4.e5d4.f3d4.g8f6.d4c6": {
           "id": "h7h6.d2d4.e5d4.f3d4.g8f6.d4c6",
@@ -1531,7 +2024,42 @@
             "eco": "C50",
             "name": "Italian Game: Anti-Fried Liver Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxd4",
+              "uci": "c6d4",
+              "share": 0.04975253972388643,
+              "games": 764,
+              "punish": {
+                "san": "Bxd4",
+                "uci": "e3d4"
+              },
+              "gain": 146
+            },
+            {
+              "san": "d6",
+              "uci": "d7d6",
+              "share": 0.027806720500130243,
+              "games": 427,
+              "punish": {
+                "san": "Nc3",
+                "uci": "b1c3"
+              },
+              "gain": 207
+            },
+            {
+              "san": "a6",
+              "uci": "a7a6",
+              "share": 0.025787965616045846,
+              "games": 396,
+              "punish": {
+                "san": "O-O",
+                "uci": "e1g1"
+              },
+              "gain": 201
+            }
+          ]
         },
         "h7h6.d2d4.d7d6.d4e5": {
           "id": "h7h6.d2d4.d7d6.d4e5",
@@ -1592,8 +2120,8 @@
             {
               "san": "f6",
               "uci": "f7f6",
-              "share": 0.02249625751105363,
-              "games": 113233,
+              "share": 0.040292509745254355,
+              "games": 60923,
               "punish": {
                 "san": "O-O",
                 "uci": "e1g1"
@@ -1625,7 +2153,20 @@
             "eco": "C50",
             "name": "Italian Game: Paris Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be6",
+              "uci": "c8e6",
+              "share": 0.03342854682933994,
+              "games": 13201,
+              "punish": {
+                "san": "Nxe6",
+                "uci": "d4e6"
+              },
+              "gain": 257
+            }
+          ]
         },
         "d7d6.d2d4.c8g4.h2h3": {
           "id": "d7d6.d2d4.c8g4.h2h3",
@@ -1675,7 +2216,31 @@
             "eco": "C56",
             "name": "Italian Game: Scotch Invitation Declined"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxe4",
+              "uci": "f6e4",
+              "share": 0.03081737989172272,
+              "games": 2442,
+              "punish": {
+                "san": "dxc6",
+                "uci": "d5c6"
+              },
+              "gain": 238
+            },
+            {
+              "san": "Bg4",
+              "uci": "c8g4",
+              "share": 0.02256407667747757,
+              "games": 1788,
+              "punish": {
+                "san": "dxc6",
+                "uci": "d5c6"
+              },
+              "gain": 580
+            }
+          ]
         },
         "d7d6.d2d4.h7h6.d4e5": {
           "id": "d7d6.d2d4.h7h6.d4e5",
@@ -1725,7 +2290,20 @@
             "eco": "C50",
             "name": "Italian Game: Paris Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "b5",
+              "uci": "b7b5",
+              "share": 0.02646661259799946,
+              "games": 1958,
+              "punish": {
+                "san": "dxe6",
+                "uci": "d5e6"
+              },
+              "gain": 224
+            }
+          ]
         }
       }
     }

@@ -131,8 +131,8 @@
             {
               "san": "c3",
               "uci": "c2c3",
-              "share": 0.031333537169394514,
-              "games": 2891870,
+              "share": 0.03449706810230969,
+              "games": 1124506,
               "punish": {
                 "san": "Nxe4",
                 "uci": "f6e4"
@@ -166,6 +166,19 @@
           },
           "children": [
             "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5"
+          ],
+          "mistakes": [
+            {
+              "san": "Bxd5",
+              "uci": "c4d5",
+              "share": 0.025823813211823223,
+              "games": 209696,
+              "punish": {
+                "san": "Nxd5",
+                "uci": "f6d5"
+              },
+              "gain": 631
+            }
           ]
         },
         "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5": {
@@ -196,6 +209,30 @@
             "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5.d2d3.h7h6",
             "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5.d1e2.a5c4",
             "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5.c4b3.a5b3"
+          ],
+          "mistakes": [
+            {
+              "san": "Bd3",
+              "uci": "c4d3",
+              "share": 0.03895686966696581,
+              "games": 62858,
+              "punish": {
+                "san": "Nxd5",
+                "uci": "f6d5"
+              },
+              "gain": 170
+            },
+            {
+              "san": "Nxf7",
+              "uci": "g5f7",
+              "share": 0.03555934573183731,
+              "games": 57376,
+              "punish": {
+                "san": "Kxf7",
+                "uci": "e8f7"
+              },
+              "gain": 532
+            }
           ]
         },
         "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c7c6": {
@@ -223,6 +260,19 @@
           },
           "children": [
             "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c7c6.d5c6.b7c6"
+          ],
+          "mistakes": [
+            {
+              "san": "Ba4",
+              "uci": "b5a4",
+              "share": 0.02610924556486957,
+              "games": 16919,
+              "punish": {
+                "san": "b5",
+                "uci": "b7b5"
+              },
+              "gain": 194
+            }
           ]
         },
         "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c7c6.d5c6.b7c6": {
@@ -248,7 +298,20 @@
             "eco": "C58",
             "name": "Italian Game: Two Knights Defense, Polerio Defense, Bishop Check Line"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bxc6+",
+              "uci": "b5c6",
+              "share": 0.023488183764421976,
+              "games": 13023,
+              "punish": {
+                "san": "Nxc6",
+                "uci": "a5c6"
+              },
+              "gain": 659
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5.d2d3.h7h6": {
           "id": "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5.d2d3.h7h6",
@@ -273,7 +336,42 @@
             "eco": "C58",
             "name": "Italian Game: Two Knights Defense, Polerio Defense, Kieseritzky Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxf7",
+              "uci": "g5f7",
+              "share": 0.09383215369059657,
+              "games": 1392,
+              "punish": {
+                "san": "Kxf7",
+                "uci": "e8f7"
+              },
+              "gain": 505
+            },
+            {
+              "san": "Bb5+",
+              "uci": "c4b5",
+              "share": 0.0440175261206606,
+              "games": 653,
+              "punish": {
+                "san": "c6",
+                "uci": "c7c6"
+              },
+              "gain": 365
+            },
+            {
+              "san": "Bd2",
+              "uci": "c1d2",
+              "share": 0.022851365015166835,
+              "games": 339,
+              "punish": {
+                "san": "Nxc4",
+                "uci": "a5c4"
+              },
+              "gain": 516
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5.d1e2.a5c4": {
           "id": "g1f3.b8c6.f1c4.g8f6.f3g5.d7d5.e4d5.c6a5.d1e2.a5c4",
@@ -429,7 +527,31 @@
             "eco": "C50",
             "name": "Italian Game: Giuoco Pianissimo, Normal"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "h4",
+              "uci": "h2h4",
+              "share": 0.031371045339777026,
+              "games": 43362,
+              "punish": {
+                "san": "h6",
+                "uci": "h7h6"
+              },
+              "gain": 141
+            },
+            {
+              "san": "Be3",
+              "uci": "c1e3",
+              "share": 0.02850032194352604,
+              "games": 39394,
+              "punish": {
+                "san": "Bxe3",
+                "uci": "c5e3"
+              },
+              "gain": 120
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.g8f6.d2d3.f8c5.c1g5.h7h6": {
           "id": "g1f3.b8c6.f1c4.g8f6.d2d3.f8c5.c1g5.h7h6",
@@ -584,7 +706,20 @@
             "eco": "C50",
             "name": "Four Knights Game: Italian Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nd5",
+              "uci": "c3d5",
+              "share": 0.0583290339727655,
+              "games": 74618,
+              "punish": {
+                "san": "Nxd5",
+                "uci": "f6d5"
+              },
+              "gain": 494
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.g8f6.b1c3.f8c5.h2h3.d7d6": {
           "id": "g1f3.b8c6.f1c4.g8f6.b1c3.f8c5.h2h3.d7d6",
@@ -639,6 +774,30 @@
             "g1f3.b8c6.f1c4.g8f6.e1g1.f6e4.d2d3.e4f6",
             "g1f3.b8c6.f1c4.g8f6.e1g1.f6e4.d2d4.d7d5",
             "g1f3.b8c6.f1c4.g8f6.e1g1.f6e4.b1c3.e4c3"
+          ],
+          "mistakes": [
+            {
+              "san": "Nxe5",
+              "uci": "f3e5",
+              "share": 0.033139628937660384,
+              "games": 20895,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 386
+            },
+            {
+              "san": "Ng5",
+              "uci": "f3g5",
+              "share": 0.02164741782101587,
+              "games": 13649,
+              "punish": {
+                "san": "Nxg5",
+                "uci": "e4g5"
+              },
+              "gain": 755
+            }
           ]
         },
         "g1f3.b8c6.f1c4.g8f6.e1g1.f6e4.f1e1.d7d5": {
@@ -664,7 +823,42 @@
             "eco": "C55",
             "name": "Italian Game: Two Knights Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bd3",
+              "uci": "c4d3",
+              "share": 0.07265052501868044,
+              "games": 5542,
+              "punish": {
+                "san": "f5",
+                "uci": "f7f5"
+              },
+              "gain": 168
+            },
+            {
+              "san": "Bxd5",
+              "uci": "c4d5",
+              "share": 0.041870403628593525,
+              "games": 3194,
+              "punish": {
+                "san": "Qxd5",
+                "uci": "d8d5"
+              },
+              "gain": 452
+            },
+            {
+              "san": "Nxe5",
+              "uci": "f3e5",
+              "share": 0.03408360971645059,
+              "games": 2600,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 448
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.g8f6.e1g1.f6e4.d2d3.e4f6": {
           "id": "g1f3.b8c6.f1c4.g8f6.e1g1.f6e4.d2d3.e4f6",
@@ -689,7 +883,20 @@
             "eco": "C55",
             "name": "Italian Game: Two Knights Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d4",
+              "uci": "d3d4",
+              "share": 0.036011409555502735,
+              "games": 3939,
+              "punish": {
+                "san": "exd4",
+                "uci": "e5d4"
+              },
+              "gain": 100
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.g8f6.e1g1.f6e4.d2d4.d7d5": {
           "id": "g1f3.b8c6.f1c4.g8f6.e1g1.f6e4.d2d4.d7d5",
@@ -714,7 +921,42 @@
             "eco": "C55",
             "name": "Italian Game: Two Knights Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "dxe5",
+              "uci": "d4e5",
+              "share": 0.054042522932517954,
+              "games": 760,
+              "punish": {
+                "san": "dxc4",
+                "uci": "d5c4"
+              },
+              "gain": 581
+            },
+            {
+              "san": "Bxd5",
+              "uci": "c4d5",
+              "share": 0.047784967645594825,
+              "games": 672,
+              "punish": {
+                "san": "Qxd5",
+                "uci": "d8d5"
+              },
+              "gain": 551
+            },
+            {
+              "san": "Nxe5",
+              "uci": "f3e5",
+              "share": 0.040247457868164686,
+              "games": 566,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 574
+            }
+          ]
         },
         "g1f3.b8c6.f1c4.g8f6.e1g1.f6e4.b1c3.e4c3": {
           "id": "g1f3.b8c6.f1c4.g8f6.e1g1.f6e4.b1c3.e4c3",
@@ -1109,7 +1351,31 @@
             "eco": "C68",
             "name": "Ruy Lopez: Exchange Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f4",
+              "uci": "f2f4",
+              "share": 0.05671350282397047,
+              "games": 32464,
+              "punish": {
+                "san": "Qxe4+",
+                "uci": "d4e4"
+              },
+              "gain": 271
+            },
+            {
+              "san": "O-O",
+              "uci": "e1g1",
+              "share": 0.020406309342249847,
+              "games": 11681,
+              "punish": {
+                "san": "Qxe5",
+                "uci": "d4e5"
+              },
+              "gain": 395
+            }
+          ]
         },
         "g1f3.b8c6.f1b5.a7a6.b5c6.d7c6.d2d3.f8d6": {
           "id": "g1f3.b8c6.f1b5.a7a6.b5c6.d7c6.d2d3.f8d6",
@@ -1218,8 +1484,8 @@
             {
               "san": "Ng5",
               "uci": "f3g5",
-              "share": 0.04788223282548775,
-              "games": 3880869,
+              "share": 0.07211180994554697,
+              "games": 1330836,
               "punish": {
                 "san": "Be7",
                 "uci": "f8e7"
@@ -1291,8 +1557,8 @@
             {
               "san": "Be3",
               "uci": "c1e3",
-              "share": 0.04864710868991203,
-              "games": 161023,
+              "share": 0.10061111537648182,
+              "games": 74695,
               "punish": {
                 "san": "Bxe3",
                 "uci": "c5e3"
@@ -1324,7 +1590,20 @@
             "eco": "C45",
             "name": "Scotch Game: Classical Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f3",
+              "uci": "f2f3",
+              "share": 0.030665341589582857,
+              "games": 12034,
+              "punish": {
+                "san": "O-O",
+                "uci": "e8g8"
+              },
+              "gain": 123
+            }
+          ]
         },
         "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.d4c6.b7c6.f1c4.g8f6": {
           "id": "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.d4c6.b7c6.f1c4.g8f6",
@@ -1428,6 +1707,19 @@
             "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.c1e3.d8f6.c2c3.g8e7",
             "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.c1e3.d8f6.d4c6.c5e3",
             "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.c1e3.d8f6.d4b5.c5e3"
+          ],
+          "mistakes": [
+            {
+              "san": "Nc3",
+              "uci": "b1c3",
+              "share": 0.04715111070352787,
+              "games": 20052,
+              "punish": {
+                "san": "Bxd4",
+                "uci": "c5d4"
+              },
+              "gain": 560
+            }
           ]
         },
         "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.c1e3.d8f6.c2c3.g8e7": {
@@ -1463,8 +1755,8 @@
             {
               "san": "Nxc6",
               "uci": "d4c6",
-              "share": 0.029929683040642138,
-              "games": 53903,
+              "share": 0.12015521570417713,
+              "games": 13160,
               "punish": {
                 "san": "Bxe3",
                 "uci": "c5e3"
@@ -1496,7 +1788,20 @@
             "eco": "C45",
             "name": "Scotch Game: Classical Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nd2",
+              "uci": "b1d2",
+              "share": 0.05312150055991041,
+              "games": 759,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "c6d4"
+              },
+              "gain": 194
+            }
+          ]
         },
         "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.c1e3.d8f6.c2c3.g8e7.f1e2.e8g8": {
           "id": "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.c1e3.d8f6.c2c3.g8e7.f1e2.e8g8",
@@ -1621,7 +1926,20 @@
             "eco": "C45",
             "name": "Scotch Game: Blumenfeld Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxc7+",
+              "uci": "b5c7",
+              "share": 0.21570926143024619,
+              "games": 1840,
+              "punish": {
+                "san": "Kd8",
+                "uci": "e8d8"
+              },
+              "gain": 410
+            }
+          ]
         },
         "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.d4b3.c5b6": {
           "id": "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.d4b3.c5b6",
@@ -1646,7 +1964,20 @@
             "eco": "C45",
             "name": "Scotch Game: Potter Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bc4",
+              "uci": "f1c4",
+              "share": 0.06489533011272142,
+              "games": 2015,
+              "punish": {
+                "san": "Qh4",
+                "uci": "d8h4"
+              },
+              "gain": 117
+            }
+          ]
         },
         "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.c2c3.g8f6": {
           "id": "g1f3.b8c6.d2d4.e5d4.f3d4.f8c5.c2c3.g8f6",
@@ -1671,7 +2002,20 @@
             "eco": "C45",
             "name": "Scotch Game: Classical Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e5",
+              "uci": "e4e5",
+              "share": 0.04211471680038319,
+              "games": 3517,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 176
+            }
+          ]
         },
         "g1f3.b8c6.d2d4.e5d4.f1c4.g8f6": {
           "id": "g1f3.b8c6.d2d4.e5d4.f1c4.g8f6",
@@ -1726,7 +2070,20 @@
             "eco": "C44",
             "name": "Scotch Game: Scotch Gambit, Advance Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bb3",
+              "uci": "c4b3",
+              "share": 0.11354797577303156,
+              "games": 7124,
+              "punish": {
+                "san": "Ne4",
+                "uci": "f6e4"
+              },
+              "gain": 125
+            }
+          ]
         },
         "g1f3.b8c6.d2d4.e5d4.f1c4.g8f6.e1g1.f6e4": {
           "id": "g1f3.b8c6.d2d4.e5d4.f1c4.g8f6.e1g1.f6e4",
@@ -1751,7 +2108,20 @@
             "eco": "C56",
             "name": "Italian Game: Scotch Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c3",
+              "uci": "c2c3",
+              "share": 0.04743373154740357,
+              "games": 4717,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 164
+            }
+          ]
         },
         "g1f3.b8c6.d2d4.e5d4.f1c4.g8f6.f3d4.f6e4": {
           "id": "g1f3.b8c6.d2d4.e5d4.f1c4.g8f6.f3d4.f6e4",
@@ -1801,7 +2171,20 @@
             "eco": "C56",
             "name": "Italian Game: Two Knights Defense, Perreux Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bxd5",
+              "uci": "c4d5",
+              "share": 0.06596094452740396,
+              "games": 14886,
+              "punish": {
+                "san": "Nxd5",
+                "uci": "f6d5"
+              },
+              "gain": 402
+            }
+          ]
         },
         "g1f3.b8c6.d2d4.e5d4.c2c3.d4c3": {
           "id": "g1f3.b8c6.d2d4.e5d4.c2c3.d4c3",
@@ -1861,8 +2244,8 @@
             {
               "san": "Nxe5",
               "uci": "f3e5",
-              "share": 0.027157143829142687,
-              "games": 1723066,
+              "share": 0.022288706690290493,
+              "games": 648941,
               "punish": {
                 "san": "Nxe5",
                 "uci": "c6e5"
@@ -1974,7 +2357,20 @@
             "eco": "C50",
             "name": "Four Knights Game: Italian Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nd5",
+              "uci": "c3d5",
+              "share": 0.0583290339727655,
+              "games": 74618,
+              "punish": {
+                "san": "Nxd5",
+                "uci": "f6d5"
+              },
+              "gain": 494
+            }
+          ]
         },
         "g1f3.b8c6.b1c3.g8f6.f1c4.f8c5.h2h3.d7d6": {
           "id": "g1f3.b8c6.b1c3.g8f6.f1c4.f8c5.h2h3.d7d6",
@@ -2211,7 +2607,20 @@
             "eco": "C24",
             "name": "Bishop's Opening: Berlin Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "g4",
+              "uci": "g2g4",
+              "share": 0.04611794180988254,
+              "games": 5375,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 134
+            }
+          ]
         },
         "f1c4.g8f6.d2d3.f8c5.b1c3.d7d6": {
           "id": "f1c4.g8f6.d2d3.f8c5.b1c3.d7d6",
@@ -2236,7 +2645,20 @@
             "eco": "C26",
             "name": "Bishop's Opening: Vienna Hybrid, Spielmann Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nge2",
+              "uci": "g1e2",
+              "share": 0.021462721657535214,
+              "games": 5167,
+              "punish": {
+                "san": "Ng4",
+                "uci": "f6g4"
+              },
+              "gain": 135
+            }
+          ]
         },
         "f1c4.g8f6.d2d3.f8c5.c1e3.c5e3": {
           "id": "f1c4.g8f6.d2d3.f8c5.c1e3.c5e3",
@@ -2297,13 +2719,24 @@
             {
               "san": "Bxf7+",
               "uci": "c4f7",
-              "share": 0.0483321124828295,
-              "games": 363360,
+              "share": 0.02954141866763226,
+              "games": 97901,
               "punish": {
                 "san": "Kxf7",
                 "uci": "e8f7"
               },
               "gain": 521
+            },
+            {
+              "san": "Ng5",
+              "uci": "f3g5",
+              "share": 0.023008577183334464,
+              "games": 76251,
+              "punish": {
+                "san": "Nxg5",
+                "uci": "e4g5"
+              },
+              "gain": 746
             }
           ]
         },
@@ -2330,7 +2763,20 @@
             "eco": "C42",
             "name": "Petrov's Defense: Italian Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qh5",
+              "uci": "d1h5",
+              "share": 0.04287889917430381,
+              "games": 22299,
+              "punish": {
+                "san": "g6",
+                "uci": "g7g6"
+              },
+              "gain": 113
+            }
+          ]
         },
         "f1c4.g8f6.g1f3.f6e4.e1g1.d7d5": {
           "id": "f1c4.g8f6.g1f3.f6e4.e1g1.d7d5",
@@ -2355,7 +2801,42 @@
             "eco": "C42",
             "name": "Petrov's Defense: Italian Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d3",
+              "uci": "d2d3",
+              "share": 0.033562996091703934,
+              "games": 2499,
+              "punish": {
+                "san": "dxc4",
+                "uci": "d5c4"
+              },
+              "gain": 129
+            },
+            {
+              "san": "Nxe5",
+              "uci": "f3e5",
+              "share": 0.030823159676054635,
+              "games": 2295,
+              "punish": {
+                "san": "dxc4",
+                "uci": "d5c4"
+              },
+              "gain": 182
+            },
+            {
+              "san": "Bxd5",
+              "uci": "c4d5",
+              "share": 0.02109942651463261,
+              "games": 1571,
+              "punish": {
+                "san": "Qxd5",
+                "uci": "d8d5"
+              },
+              "gain": 431
+            }
+          ]
         },
         "f1c4.g8f6.g1f3.f6e4.d1e2.d7d5": {
           "id": "f1c4.g8f6.g1f3.f6e4.d1e2.d7d5",
@@ -2380,7 +2861,20 @@
             "eco": "C42",
             "name": "Petrov's Defense: Italian Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bxd5",
+              "uci": "c4d5",
+              "share": 0.029113204482702614,
+              "games": 4302,
+              "punish": {
+                "san": "Qxd5",
+                "uci": "d8d5"
+              },
+              "gain": 516
+            }
+          ]
         },
         "f1c4.g8f6.g1f3.f6e4.d2d3.e4c5": {
           "id": "f1c4.g8f6.g1f3.f6e4.d2d3.e4c5",
@@ -2405,7 +2899,31 @@
             "eco": "C42",
             "name": "Petrov's Defense: Italian Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be3",
+              "uci": "c1e3",
+              "share": 0.03916835148918193,
+              "games": 2596,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 207
+            },
+            {
+              "san": "b4",
+              "uci": "b2b4",
+              "share": 0.024819698844262047,
+              "games": 1645,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 159
+            }
+          ]
         },
         "f1c4.g8f6.g1f3.f6e4.b1c3.e4c3": {
           "id": "f1c4.g8f6.g1f3.f6e4.b1c3.e4c3",
@@ -2484,7 +3002,20 @@
             "eco": "C26",
             "name": "Bishop's Opening: Vienna Hybrid, Spielmann Attack"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nge2",
+              "uci": "g1e2",
+              "share": 0.021462721657535214,
+              "games": 5167,
+              "punish": {
+                "san": "Ng4",
+                "uci": "f6g4"
+              },
+              "gain": 135
+            }
+          ]
         },
         "f1c4.g8f6.b1c3.f8c5.g1f3.d7d6": {
           "id": "f1c4.g8f6.b1c3.f8c5.g1f3.d7d6",
@@ -2559,7 +3090,20 @@
             "eco": "C24",
             "name": "Bishop's Opening: Berlin Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qb3",
+              "uci": "f3b3",
+              "share": 0.03886299103944237,
+              "games": 87870,
+              "punish": {
+                "san": "O-O",
+                "uci": "e8g8"
+              },
+              "gain": 229
+            }
+          ]
         },
         "f1c4.g8f6.d2d4.e5d4": {
           "id": "f1c4.g8f6.d2d4.e5d4",
@@ -2584,7 +3128,20 @@
             "eco": "C24",
             "name": "Bishop's Opening: Ponziani Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "c3",
+              "uci": "c2c3",
+              "share": 0.043047065954134364,
+              "games": 21733,
+              "punish": {
+                "san": "Nxe4",
+                "uci": "f6e4"
+              },
+              "gain": 143
+            }
+          ]
         },
         "d2d4.e5d4": {
           "id": "d2d4.e5d4",
@@ -2649,8 +3206,8 @@
             {
               "san": "Qc3",
               "uci": "d4c3",
-              "share": 0.03255671033946857,
-              "games": 666546,
+              "share": 0.04594761392084518,
+              "games": 423404,
               "punish": {
                 "san": "Bb4",
                 "uci": "f8b4"
@@ -2682,7 +3239,20 @@
             "eco": "C22",
             "name": "Center Game: Paulsen Attack Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f4",
+              "uci": "f2f4",
+              "share": 0.02162371050441212,
+              "games": 24005,
+              "punish": {
+                "san": "Nb4",
+                "uci": "c6b4"
+              },
+              "gain": 126
+            }
+          ]
         },
         "d2d4.e5d4.d1d4.b8c6.d4d1.g8f6": {
           "id": "d2d4.e5d4.d1d4.b8c6.d4d1.g8f6",
@@ -2707,7 +3277,20 @@
             "eco": "C22",
             "name": "Center Game: Normal Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e5",
+              "uci": "e4e5",
+              "share": 0.020708157684931526,
+              "games": 32156,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 122
+            }
+          ]
         },
         "d2d4.e5d4.d1d4.b8c6.d4a4.f8c5": {
           "id": "d2d4.e5d4.d1d4.b8c6.d4a4.f8c5",
@@ -2732,7 +3315,31 @@
             "eco": "C22",
             "name": "Center Game: Normal Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Be3",
+              "uci": "c1e3",
+              "share": 0.08490772086928033,
+              "games": 6220,
+              "punish": {
+                "san": "Bxe3",
+                "uci": "c5e3"
+              },
+              "gain": 107
+            },
+            {
+              "san": "Bc4",
+              "uci": "f1c4",
+              "share": 0.036775144698045215,
+              "games": 2694,
+              "punish": {
+                "san": "Qh4",
+                "uci": "d8h4"
+              },
+              "gain": 327
+            }
+          ]
         },
         "d2d4.e5d4.d1d4.b8c6.d4d3.g8f6": {
           "id": "d2d4.e5d4.d1d4.b8c6.d4d3.g8f6",
@@ -2757,7 +3364,31 @@
             "eco": "C22",
             "name": "Center Game: Normal Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f4",
+              "uci": "f2f4",
+              "share": 0.045365543366630776,
+              "games": 12766,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 248
+            },
+            {
+              "san": "e5",
+              "uci": "e4e5",
+              "share": 0.029996126551600374,
+              "games": 8441,
+              "punish": {
+                "san": "Qe7",
+                "uci": "d8e7"
+              },
+              "gain": 180
+            }
+          ]
         },
         "d2d4.e5d4.d1d4.b8c6.d4c4.g8f6": {
           "id": "d2d4.e5d4.d1d4.b8c6.d4c4.g8f6",
@@ -2782,7 +3413,42 @@
             "eco": "C22",
             "name": "Center Game: Hall Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "e5",
+              "uci": "e4e5",
+              "share": 0.04165425009993822,
+              "games": 11462,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "c6e5"
+              },
+              "gain": 173
+            },
+            {
+              "san": "Bf4",
+              "uci": "c1f4",
+              "share": 0.03007595304720718,
+              "games": 8276,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 153
+            },
+            {
+              "san": "f4",
+              "uci": "f2f4",
+              "share": 0.023371007013845986,
+              "games": 6431,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 325
+            }
+          ]
         },
         "d2d4.e5d4.c2c3.d4c3": {
           "id": "d2d4.e5d4.c2c3.d4c3",
@@ -2885,7 +3551,20 @@
             "eco": "C21",
             "name": "Center Game: Kieseritzky Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng5",
+              "uci": "f3g5",
+              "share": 0.07808621712353066,
+              "games": 1560369,
+              "punish": {
+                "san": "Be7",
+                "uci": "f8e7"
+              },
+              "gain": 188
+            }
+          ]
         },
         "f2f4.e5f4": {
           "id": "f2f4.e5f4",
@@ -2913,6 +3592,19 @@
           "children": [
             "f2f4.e5f4.g1f3.g7g5",
             "f2f4.e5f4.f1c4.d8h4"
+          ],
+          "mistakes": [
+            {
+              "san": "d3",
+              "uci": "d2d3",
+              "share": 0.020796462970849115,
+              "games": 148214,
+              "punish": {
+                "san": "Qh4+",
+                "uci": "d8h4"
+              },
+              "gain": 105
+            }
           ]
         },
         "f2f4.e5f4.g1f3.g7g5": {
@@ -2972,6 +3664,19 @@
             "f2f4.e5f4.g1f3.g7g5.f1c4.g5g4.e1g1.g4f3",
             "f2f4.e5f4.g1f3.g7g5.f1c4.g5g4.f3e5.d8h4",
             "f2f4.e5f4.g1f3.g7g5.f1c4.g5g4.c4f7.e8f7"
+          ],
+          "mistakes": [
+            {
+              "san": "Nd4",
+              "uci": "f3d4",
+              "share": 0.03719114518805956,
+              "games": 1591,
+              "punish": {
+                "san": "Qh4+",
+                "uci": "d8h4"
+              },
+              "gain": 222
+            }
           ]
         },
         "f2f4.e5f4.g1f3.g7g5.f1c4.g5g4.e1g1.g4f3": {
@@ -2997,7 +3702,20 @@
             "eco": "C37",
             "name": "King's Gambit Accepted: Muzio Gambit, Wild Muzio Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Rxf3",
+              "uci": "f1f3",
+              "share": 0.06584457887389483,
+              "games": 849,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 141
+            }
+          ]
         },
         "f2f4.e5f4.g1f3.g7g5.f1c4.g5g4.f3e5.d8h4": {
           "id": "f2f4.e5f4.g1f3.g7g5.f1c4.g5g4.f3e5.d8h4",
@@ -3022,7 +3740,20 @@
             "eco": "C37",
             "name": "King's Gambit Accepted: Salvio Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ke2",
+              "uci": "e1e2",
+              "share": 0.07096429525420711,
+              "games": 797,
+              "punish": {
+                "san": "f3+",
+                "uci": "f4f3"
+              },
+              "gain": 264
+            }
+          ]
         },
         "f2f4.e5f4.g1f3.g7g5.f1c4.g5g4.c4f7.e8f7": {
           "id": "f2f4.e5f4.g1f3.g7g5.f1c4.g5g4.c4f7.e8f7",
@@ -3072,7 +3803,31 @@
             "eco": "C39",
             "name": "King's Gambit Accepted: King's Knight's Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nd4",
+              "uci": "f3d4",
+              "share": 0.030525457299312594,
+              "games": 1310,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 137
+            },
+            {
+              "san": "Bc4",
+              "uci": "f1c4",
+              "share": 0.02614470464872422,
+              "games": 1122,
+              "punish": {
+                "san": "gxf3",
+                "uci": "g4f3"
+              },
+              "gain": 404
+            }
+          ]
         },
         "f2f4.e5f4.g1f3.g7g5.d2d4.g5g4": {
           "id": "f2f4.e5f4.g1f3.g7g5.d2d4.g5g4",
@@ -3097,7 +3852,31 @@
             "eco": "C37",
             "name": "King's Gambit Accepted: Rosentreter Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nfd2",
+              "uci": "f3d2",
+              "share": 0.062089334306763125,
+              "games": 1871,
+              "punish": {
+                "san": "Qh4+",
+                "uci": "d8h4"
+              },
+              "gain": 228
+            },
+            {
+              "san": "Ng1",
+              "uci": "f3g1",
+              "share": 0.06089467047189222,
+              "games": 1835,
+              "punish": {
+                "san": "Qh4+",
+                "uci": "d8h4"
+              },
+              "gain": 158
+            }
+          ]
         },
         "f2f4.e5f4.g1f3.g7g5.h2h3.d7d6": {
           "id": "f2f4.e5f4.g1f3.g7g5.h2h3.d7d6",
@@ -3147,7 +3926,31 @@
             "eco": "C33",
             "name": "King's Gambit Accepted: Bishop's Gambit"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "g3",
+              "uci": "g2g3",
+              "share": 0.15031190950741594,
+              "games": 5807,
+              "punish": {
+                "san": "fxg3",
+                "uci": "f4g3"
+              },
+              "gain": 649
+            },
+            {
+              "san": "Ke2",
+              "uci": "e1e2",
+              "share": 0.033417026894106076,
+              "games": 1291,
+              "punish": {
+                "san": "f5",
+                "uci": "f7f5"
+              },
+              "gain": 167
+            }
+          ]
         },
         "b1c3.b8c6": {
           "id": "b1c3.b8c6",
@@ -3212,8 +4015,8 @@
             {
               "san": "Nxe5",
               "uci": "f3e5",
-              "share": 0.027157143829142687,
-              "games": 1723066,
+              "share": 0.02240708552139354,
+              "games": 694301,
               "punish": {
                 "san": "Nxe5",
                 "uci": "c6e5"
@@ -3395,7 +4198,20 @@
             "eco": "C25",
             "name": "Vienna Game: Max Lange Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f3",
+              "uci": "f2f3",
+              "share": 0.022662101399255535,
+              "games": 28103,
+              "punish": {
+                "san": "d5",
+                "uci": "d7d5"
+              },
+              "gain": 116
+            }
+          ]
         }
       }
     }

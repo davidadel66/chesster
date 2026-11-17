@@ -33,13 +33,6 @@ const EXPECTED_ANSWERS: Partial<Record<OpeningId, string[]>> = {
   dutch: ['Nf6', 'e6', 'fxe4', 'g6', 'd6'],
 };
 
-/**
- * Openings whose pooled tree has no opponent mistakes (one-tree spec, Risks: the pool leans to mid ratings, so an
- * error common only at low ratings falls under the 2% floor). London: the three-level tree's only one, Under 1400's
- * 4…e5 (2.4%), is diluted below 2% when every rating is pooled.
- */
-const WITHOUT_MISTAKES: OpeningId[] = ['london'];
-
 const treeUrl = (id: string): URL => new URL(`./${id}.tree.json`, import.meta.url);
 /** OPENINGS entries with a committed tree file. */
 const PRESENT: OpeningConfig[] = OPENINGS.filter((o) => existsSync(treeUrl(o.id)));
@@ -409,10 +402,9 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
       }
     });
 
-    it('keeps at least one mistake (the engine finds punishable moves in nearly every opening), unless listed', () => {
+    it('keeps at least one mistake (from the games under 1400, every opening has punishable moves)', () => {
       const all = Object.values(oneTree(TREE).nodes).flatMap((n) => n.mistakes ?? []);
-      if (WITHOUT_MISTAKES.includes(cfg.id)) expect(all, 'listed as without mistakes').toHaveLength(0);
-      else expect(all.length).toBeGreaterThan(0);
+      expect(all.length).toBeGreaterThan(0);
     });
 
     it('opening is null or a non-empty { eco, name }', () => {

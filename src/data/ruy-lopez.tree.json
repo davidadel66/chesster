@@ -132,6 +132,19 @@
             "a7a6.b5a4.g8f6.e1g1.f8c5.c2c3",
             "a7a6.b5a4.g8f6.e1g1.f6e4.f1e1",
             "a7a6.b5a4.g8f6.e1g1.d7d6.f1e1"
+          ],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d7d5",
+              "share": 0.03399048636336434,
+              "games": 18743,
+              "punish": {
+                "san": "exd5",
+                "uci": "e4d5"
+              },
+              "gain": 246
+            }
           ]
         },
         "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3": {
@@ -163,6 +176,30 @@
             "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.d7d6.f1e1",
             "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.f6e4.f1e1",
             "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.c8b7.f1e1"
+          ],
+          "mistakes": [
+            {
+              "san": "Nd4",
+              "uci": "c6d4",
+              "share": 0.03469960060051554,
+              "games": 14700,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "f3d4"
+              },
+              "gain": 328
+            },
+            {
+              "san": "a5",
+              "uci": "a6a5",
+              "share": 0.02710817777525989,
+              "games": 11484,
+              "punish": {
+                "san": "a4",
+                "uci": "a2a4"
+              },
+              "gain": 144
+            }
           ]
         },
         "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.f8e7.f1e1": {
@@ -213,7 +250,42 @@
             "eco": "C78",
             "name": "Ruy Lopez: Morphy Defense, Neo-Arkhangelsk Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bb7",
+              "uci": "c8b7",
+              "share": 0.03163965943422137,
+              "games": 2880,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 140
+            },
+            {
+              "san": "h6",
+              "uci": "h7h6",
+              "share": 0.021334798132381216,
+              "games": 1942,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 213
+            },
+            {
+              "san": "a5",
+              "uci": "a6a5",
+              "share": 0.021093106289480912,
+              "games": 1920,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 269
+            }
+          ]
         },
         "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.d7d6.f1e1": {
           "id": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.d7d6.f1e1",
@@ -238,7 +310,31 @@
             "eco": "C78",
             "name": "Ruy Lopez: Morphy Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d6d5",
+              "share": 0.04664366248043975,
+              "games": 2325,
+              "punish": {
+                "san": "exd5",
+                "uci": "e4d5"
+              },
+              "gain": 428
+            },
+            {
+              "san": "g6",
+              "uci": "g7g6",
+              "share": 0.03934117080608274,
+              "games": 1961,
+              "punish": {
+                "san": "Ng5",
+                "uci": "f3g5"
+              },
+              "gain": 206
+            }
+          ]
         },
         "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.f6e4.f1e1": {
           "id": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.f6e4.f1e1",
@@ -263,7 +359,20 @@
             "eco": "C78",
             "name": "Ruy Lopez: Morphy Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng5",
+              "uci": "e4g5",
+              "share": 0.06610023429294698,
+              "games": 4909,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 336
+            }
+          ]
         },
         "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.c8b7.f1e1": {
           "id": "a7a6.b5a4.g8f6.e1g1.b7b5.a4b3.c8b7.f1e1",
@@ -288,7 +397,42 @@
             "eco": "C78",
             "name": "Ruy Lopez: Morphy Defense, Arkhangelsk Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nd4",
+              "uci": "c6d4",
+              "share": 0.11237661351556567,
+              "games": 1924,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "f3d4"
+              },
+              "gain": 180
+            },
+            {
+              "san": "d5",
+              "uci": "d7d5",
+              "share": 0.0554290053151101,
+              "games": 949,
+              "punish": {
+                "san": "exd5",
+                "uci": "e4d5"
+              },
+              "gain": 180
+            },
+            {
+              "san": "Qe7",
+              "uci": "d8e7",
+              "share": 0.02213655744407453,
+              "games": 379,
+              "punish": {
+                "san": "a4",
+                "uci": "a2a4"
+              },
+              "gain": 136
+            }
+          ]
         },
         "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1": {
           "id": "a7a6.b5a4.g8f6.e1g1.f8e7.f1e1",
@@ -338,7 +482,20 @@
             "eco": "C78",
             "name": "Ruy Lopez: Morphy Defense, Møller Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d7d5",
+              "share": 0.040287394748472934,
+              "games": 3555,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "f3e5"
+              },
+              "gain": 383
+            }
+          ]
         },
         "a7a6.b5a4.g8f6.e1g1.f6e4.f1e1": {
           "id": "a7a6.b5a4.g8f6.e1g1.f6e4.f1e1",
@@ -363,7 +520,31 @@
             "eco": "C80",
             "name": "Ruy Lopez: Open"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "f5",
+              "uci": "f7f5",
+              "share": 0.06970420571712516,
+              "games": 5050,
+              "punish": {
+                "san": "d3",
+                "uci": "d2d3"
+              },
+              "gain": 142
+            },
+            {
+              "san": "Ng5",
+              "uci": "e4g5",
+              "share": 0.046529282667807696,
+              "games": 3371,
+              "punish": {
+                "san": "Nxg5",
+                "uci": "f3g5"
+              },
+              "gain": 165
+            }
+          ]
         },
         "a7a6.b5a4.g8f6.e1g1.d7d6.f1e1": {
           "id": "a7a6.b5a4.g8f6.e1g1.d7d6.f1e1",
@@ -424,8 +605,8 @@
             {
               "san": "Nd4",
               "uci": "c6d4",
-              "share": 0.04806256371542477,
-              "games": 285986,
+              "share": 0.08004213436192036,
+              "games": 146048,
               "punish": {
                 "san": "Nxd4",
                 "uci": "f3d4"
@@ -457,7 +638,31 @@
             "eco": "C70",
             "name": "Ruy Lopez: Morphy Defense, Caro Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nd4",
+              "uci": "c6d4",
+              "share": 0.03469960060051554,
+              "games": 14700,
+              "punish": {
+                "san": "Nxd4",
+                "uci": "f3d4"
+              },
+              "gain": 328
+            },
+            {
+              "san": "a5",
+              "uci": "a6a5",
+              "share": 0.02710817777525989,
+              "games": 11484,
+              "punish": {
+                "san": "a4",
+                "uci": "a2a4"
+              },
+              "gain": 144
+            }
+          ]
         },
         "a7a6.b5a4.b7b5.a4b3.f8c5.c2c3": {
           "id": "a7a6.b5a4.b7b5.a4b3.f8c5.c2c3",
@@ -532,7 +737,42 @@
             "eco": "C70",
             "name": "Ruy Lopez: Morphy Defense, Caro Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Qf6",
+              "uci": "d8f6",
+              "share": 0.028111566530040988,
+              "games": 1406,
+              "punish": {
+                "san": "a4",
+                "uci": "a2a4"
+              },
+              "gain": 125
+            },
+            {
+              "san": "Qe7",
+              "uci": "d8e7",
+              "share": 0.024032790162951116,
+              "games": 1202,
+              "punish": {
+                "san": "a4",
+                "uci": "a2a4"
+              },
+              "gain": 130
+            },
+            {
+              "san": "Nb4",
+              "uci": "c6b4",
+              "share": 0.021013695891232632,
+              "games": 1051,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "f3e5"
+              },
+              "gain": 485
+            }
+          ]
         },
         "a7a6.b5a4.b7b5.a4b3.h7h6.e1g1": {
           "id": "a7a6.b5a4.b7b5.a4b3.h7h6.e1g1",
@@ -557,7 +797,31 @@
             "eco": "C70",
             "name": "Ruy Lopez: Morphy Defense, Caro Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nd4",
+              "uci": "c6d4",
+              "share": 0.0249853916057144,
+              "games": 1240,
+              "punish": {
+                "san": "Bxf7+",
+                "uci": "b3f7"
+              },
+              "gain": 279
+            },
+            {
+              "san": "a5",
+              "uci": "a6a5",
+              "share": 0.02423985975941486,
+              "games": 1203,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 116
+            }
+          ]
         },
         "a7a6.b5a4.d7d6.e1g1": {
           "id": "a7a6.b5a4.d7d6.e1g1",
@@ -664,6 +928,30 @@
           },
           "children": [
             "d7d6.d2d4.e5d4.f3d4.c8d7.b1c3"
+          ],
+          "mistakes": [
+            {
+              "san": "a6",
+              "uci": "a7a6",
+              "share": 0.07464311142299555,
+              "games": 29145,
+              "punish": {
+                "san": "Bxc6+",
+                "uci": "b5c6"
+              },
+              "gain": 111
+            },
+            {
+              "san": "Nf6",
+              "uci": "g8f6",
+              "share": 0.03462600330893464,
+              "games": 13520,
+              "punish": {
+                "san": "Nxc6",
+                "uci": "d4c6"
+              },
+              "gain": 533
+            }
           ]
         },
         "d7d6.d2d4.e5d4.f3d4.c8d7.b1c3": {
@@ -744,7 +1032,42 @@
             "eco": "C62",
             "name": "Ruy Lopez: Steinitz Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "g6",
+              "uci": "g7g6",
+              "share": 0.027084369787246494,
+              "games": 1851,
+              "punish": {
+                "san": "Re1",
+                "uci": "f1e1"
+              },
+              "gain": 200
+            },
+            {
+              "san": "Ne5",
+              "uci": "c6e5",
+              "share": 0.021480202510901058,
+              "games": 1468,
+              "punish": {
+                "san": "Bxd7+",
+                "uci": "b5d7"
+              },
+              "gain": 102
+            },
+            {
+              "san": "Qe7",
+              "uci": "d8e7",
+              "share": 0.02076322027450177,
+              "games": 1419,
+              "punish": {
+                "san": "Bxc6",
+                "uci": "b5c6"
+              },
+              "gain": 266
+            }
+          ]
         },
         "d7d6.d2d4.e5d4.f3d4.c8d7.b1c3.a7a6.b5c6": {
           "id": "d7d6.d2d4.e5d4.f3d4.c8d7.b1c3.a7a6.b5c6",
@@ -854,10 +1177,21 @@
           ],
           "mistakes": [
             {
+              "san": "Qf6",
+              "uci": "d8f6",
+              "share": 0.028605263695203872,
+              "games": 2802,
+              "punish": {
+                "san": "O-O",
+                "uci": "e1g1"
+              },
+              "gain": 104
+            },
+            {
               "san": "Be7",
               "uci": "f8e7",
-              "share": 0.02079700660958328,
-              "games": 5069,
+              "share": 0.023878555240214795,
+              "games": 2339,
               "punish": {
                 "san": "dxe5",
                 "uci": "d4e5"
@@ -865,15 +1199,15 @@
               "gain": 158
             },
             {
-              "san": "Qf6",
-              "uci": "d8f6",
-              "share": 0.020333392139888485,
-              "games": 4956,
+              "san": "d5",
+              "uci": "d6d5",
+              "share": 0.023613124527839598,
+              "games": 2313,
               "punish": {
-                "san": "O-O",
-                "uci": "e1g1"
+                "san": "Nxe5",
+                "uci": "f3e5"
               },
-              "gain": 104
+              "gain": 154
             }
           ]
         },
@@ -900,7 +1234,31 @@
             "eco": "C62",
             "name": "Ruy Lopez: Steinitz Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d6d5",
+              "share": 0.047018110986779396,
+              "games": 2269,
+              "punish": {
+                "san": "exd5",
+                "uci": "e4d5"
+              },
+              "gain": 294
+            },
+            {
+              "san": "Qe7",
+              "uci": "d8e7",
+              "share": 0.04554685233536408,
+              "games": 2198,
+              "punish": {
+                "san": "O-O",
+                "uci": "e1g1"
+              },
+              "gain": 126
+            }
+          ]
         },
         "d7d6.d2d4.c8d7.b5c6.d7c6.b1c3.g8f6.d1d3": {
           "id": "d7d6.d2d4.c8d7.b5c6.d7c6.b1c3.g8f6.d1d3",
@@ -975,7 +1333,20 @@
             "eco": "C62",
             "name": "Ruy Lopez: Steinitz Defense"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "d5",
+              "uci": "d6d5",
+              "share": 0.05258223964547469,
+              "games": 617,
+              "punish": {
+                "san": "exd5",
+                "uci": "e4d5"
+              },
+              "gain": 105
+            }
+          ]
         },
         "d7d6.d2d4.a7a6.b5c6": {
           "id": "d7d6.d2d4.a7a6.b5c6",
@@ -1058,15 +1429,37 @@
           ],
           "mistakes": [
             {
+              "san": "d5",
+              "uci": "d7d5",
+              "share": 0.04060340974862812,
+              "games": 77588,
+              "punish": {
+                "san": "Nxe5",
+                "uci": "f3e5"
+              },
+              "gain": 426
+            },
+            {
               "san": "Bd6",
               "uci": "f8d6",
-              "share": 0.02663859345231502,
-              "games": 223421,
+              "share": 0.03127417087678204,
+              "games": 59761,
               "punish": {
                 "san": "d4",
                 "uci": "d2d4"
               },
               "gain": 191
+            },
+            {
+              "san": "Ng4",
+              "uci": "f6g4",
+              "share": 0.021980517815408027,
+              "games": 42002,
+              "punish": {
+                "san": "h3",
+                "uci": "h2h3"
+              },
+              "gain": 149
             }
           ]
         },
@@ -1103,13 +1496,35 @@
             {
               "san": "Ng5",
               "uci": "e4g5",
-              "share": 0.036525018469088066,
-              "games": 50479,
+              "share": 0.08391508800214967,
+              "games": 31229,
               "punish": {
                 "san": "Nxg5",
                 "uci": "f3g5"
               },
               "gain": 276
+            },
+            {
+              "san": "Nc5",
+              "uci": "e4c5",
+              "share": 0.031057369340319763,
+              "games": 11558,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 459
+            },
+            {
+              "san": "Nxf2",
+              "uci": "e4f2",
+              "share": 0.023176138653768642,
+              "games": 8625,
+              "punish": {
+                "san": "Kxf2",
+                "uci": "g1f2"
+              },
+              "gain": 317
             }
           ]
         },
@@ -1136,7 +1551,20 @@
             "eco": "C67",
             "name": "Ruy Lopez: Berlin Defense, Rio Gambit Accepted"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Nxb5",
+              "uci": "d6b5",
+              "share": 0.2364995635839247,
+              "games": 6232,
+              "punish": {
+                "san": "Nxc6+",
+                "uci": "e5c6"
+              },
+              "gain": 903
+            }
+          ]
         },
         "g8f6.e1g1.f6e4.f1e1.e4f6.f3e5": {
           "id": "g8f6.e1g1.f6e4.f1e1.e4f6.f3e5",
@@ -1161,7 +1589,42 @@
             "eco": "C67",
             "name": "Ruy Lopez: Berlin Defense, Rio Gambit Accepted"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bd6",
+              "uci": "f8d6",
+              "share": 0.04005598629809021,
+              "games": 2175,
+              "punish": {
+                "san": "Nxc6+",
+                "uci": "e5c6"
+              },
+              "gain": 980
+            },
+            {
+              "san": "Bc5",
+              "uci": "f8c5",
+              "share": 0.025009668686347814,
+              "games": 1358,
+              "punish": {
+                "san": "Nxc6+",
+                "uci": "e5c6"
+              },
+              "gain": 988
+            },
+            {
+              "san": "d6",
+              "uci": "d7d6",
+              "share": 0.02432825650564467,
+              "games": 1321,
+              "punish": {
+                "san": "Nxc6+",
+                "uci": "e5c6"
+              },
+              "gain": 968
+            }
+          ]
         },
         "g8f6.e1g1.f6e4.f1e1.d7d5.d2d3": {
           "id": "g8f6.e1g1.f6e4.f1e1.d7d5.d2d3",
@@ -1186,7 +1649,20 @@
             "eco": "C67",
             "name": "Ruy Lopez: Berlin Defense, Rio Gambit Accepted"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng5",
+              "uci": "e4g5",
+              "share": 0.06646583161566513,
+              "games": 2096,
+              "punish": {
+                "san": "Bxg5",
+                "uci": "c1g5"
+              },
+              "gain": 412
+            }
+          ]
         },
         "g8f6.e1g1.f6e4.f1e1.f7f5.b5c6": {
           "id": "g8f6.e1g1.f6e4.f1e1.f7f5.b5c6",
@@ -1211,7 +1687,20 @@
             "eco": "C67",
             "name": "Ruy Lopez: Berlin Defense, Rio Gambit Accepted"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Bc5",
+              "uci": "f8c5",
+              "share": 0.027848101265822784,
+              "games": 374,
+              "punish": {
+                "san": "Bxe4",
+                "uci": "c6e4"
+              },
+              "gain": 477
+            }
+          ]
         },
         "g8f6.e1g1.f8c5.c2c3": {
           "id": "g8f6.e1g1.f8c5.c2c3",
@@ -1236,7 +1725,31 @@
             "eco": "C65",
             "name": "Ruy Lopez: Berlin Defense, Beverwijk Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng4",
+              "uci": "f6g4",
+              "share": 0.04629421440658912,
+              "games": 11736,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 256
+            },
+            {
+              "san": "d5",
+              "uci": "d7d5",
+              "share": 0.03274439960711454,
+              "games": 8301,
+              "punish": {
+                "san": "exd5",
+                "uci": "e4d5"
+              },
+              "gain": 178
+            }
+          ]
         },
         "g8f6.e1g1.d7d6.f1e1": {
           "id": "g8f6.e1g1.d7d6.f1e1",
@@ -1341,7 +1854,31 @@
             "eco": "C64",
             "name": "Ruy Lopez: Classical Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ne7",
+              "uci": "g8e7",
+              "share": 0.03665606882363942,
+              "games": 3528,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 471
+            },
+            {
+              "san": "Be6",
+              "uci": "c8e6",
+              "share": 0.022390540905596078,
+              "games": 2155,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 630
+            }
+          ]
         },
         "f8c5.e1g1.g8f6.c2c3": {
           "id": "f8c5.e1g1.g8f6.c2c3",
@@ -1366,7 +1903,31 @@
             "eco": "C65",
             "name": "Ruy Lopez: Berlin Defense, Beverwijk Variation"
           },
-          "children": []
+          "children": [],
+          "mistakes": [
+            {
+              "san": "Ng4",
+              "uci": "f6g4",
+              "share": 0.04629421440658912,
+              "games": 11736,
+              "punish": {
+                "san": "d4",
+                "uci": "d2d4"
+              },
+              "gain": 256
+            },
+            {
+              "san": "d5",
+              "uci": "d7d5",
+              "share": 0.03274439960711454,
+              "games": 8301,
+              "punish": {
+                "san": "exd5",
+                "uci": "e4d5"
+              },
+              "gain": 178
+            }
+          ]
         },
         "f8c5.e1g1.g8e7.c2c3": {
           "id": "f8c5.e1g1.g8e7.c2c3",
@@ -1479,8 +2040,8 @@
             {
               "san": "c5",
               "uci": "c7c5",
-              "share": 0.024812305809579674,
-              "games": 48985,
+              "share": 0.020888281232996242,
+              "games": 10557,
               "punish": {
                 "san": "d3",
                 "uci": "d2d3"
