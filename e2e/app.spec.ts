@@ -4301,6 +4301,7 @@ const boardArrows = (page: Page) => page.locator('.board-wrapper svg path[marker
 const arrowOf = (page: Page, uci: string) =>
   page.locator(`.board-wrapper svg path[marker-end$="-${uci.slice(0, 2)}-${uci.slice(2, 4)})"]`);
 const endOfLine = (page: Page) => page.getByTestId('end-of-line');
+const mistakesToggle = (page: Page) => page.getByTestId('mistakes-toggle');
 const practiseLineButton = (page: Page) => page.getByTestId('practise-line');
 const ACCENT_STROKE = /^rgba\(29, 78, 216, [\d.]+\)$/; // --accent #1d4ed8
 const INK_STROKE = /^rgba\(28, 25, 23, [\d.]+\)$/; // --text #1c1917
@@ -4520,6 +4521,48 @@ test('end of line: a leaf shows End of line and Practise this line (no chips, no
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
   await expect(rfNode(page, leaf)).toHaveClass(/is-selected/);
   await expect(endOfLine(page)).toBeVisible();
+});
+
+test('end of line with mistakes: a Fried Liver leaf shows the "?" chip, which lists the mistakes there; picking one shows its punish; a leaf without mistakes has no chip', async ({ page }) => {
+  const band = oneTree(TREE);
+  const leaves = Object.keys(band.nodes).filter((id) => band.nodes[id].children.length === 0 && id.includes('g5f7'));
+  const leaf = leaves.find((id) => (band.nodes[id].mistakes ?? []).length > 1)!;
+  const bare = leaves.find((id) => (band.nodes[id].mistakes ?? []).length === 0)!;
+  const { ply, fen } = band.nodes[leaf];
+  const mistakes = band.nodes[leaf].mistakes!;
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+
+  await page.goto(`/#/learn/italian?node=${leaf}`);
+  await expect(endOfLine(page)).toBeVisible();
+  await expect(mistakesToggle(page)).toHaveAttribute('aria-label', `Common mistakes: ${mistakes.length}`);
+  await softly.poll(() => oneScreenViolations(page, ['end-of-line', 'mistakes-toggle', 'move-note']), { ...LAYOUT_POLL, message: 'Explore fits one screen at a leaf with mistakes' }).toEqual([]);
+  await page.screenshot({ path: 'test-results/leaf-mistakes-chip.png' });
+
+  await mistakesToggle(page).click();
+  await expect(endOfLine(page)).toHaveCount(0);
+  await expect(page.getByTestId('mistake-move')).toHaveText(mistakes.map((m) => `${moveLabel(ply, m.san)}?`));
+  await expect(page.getByTestId('mistake-punish')).toHaveText(mistakes.map((m) => `→ ${moveLabel(ply + 1, m.punish.san)}!`));
+
+  // Picking one plays the mistake, then your punish, with its note.
+  const m = mistakes[0];
+  await page.locator(`[data-testid="mistake-option"][data-uci="${m.uci}"]`).click();
+  await expect(page.locator(`[data-testid="mistake-option"][data-uci="${m.uci}"]`)).toHaveAttribute('aria-pressed', 'true');
+  await expect(noteTitle(page)).toContainText(moveLabel(ply + 1, m.punish.san));
+  const after = new Chess(fen);
+  after.move({ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), promotion: m.uci[4] });
+  const { moveKey } = await annotations();
+  await expect(noteText(page)).toHaveText(noteTable().notes[moveKey(after.fen(), m.punish.uci)] ?? 'No note yet.');
+  await page.screenshot({ path: 'test-results/leaf-mistakes.png' });
+
+  // Back to the end of the line.
+  await page.getByTestId('mistakes-back').click();
+  await expect(endOfLine(page)).toBeVisible();
+  await expect(mistakesToggle(page)).toBeVisible();
+
+  await page.goto(`/#/learn/italian?node=${bare}`);
+  await page.reload();
+  await expect(endOfLine(page)).toBeVisible();
+  await expect(mistakesToggle(page)).toHaveCount(0);
 });
 
 // ---------------------------------------------------------------------------------------------

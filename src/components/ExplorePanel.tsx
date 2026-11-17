@@ -38,6 +38,7 @@ interface ExplorePanelProps {
   onSelect: (id: string) => void // a reply chip picks that child node
   onPractise: (leafId: string) => void // "Practise this line" at the end of a line
   onPlayOn: (moves: string[]) => void // "Play on" at the end of a line: a bot game from the line's last position
+  botRating?: number // the rating that game's bot would play at now (on "Play on" as `data-bot-rating`)
 }
 
 /**
@@ -45,7 +46,7 @@ interface ExplorePanelProps {
  * replays on mount: the parent's position, then Black's move, then White's reply (unless reduced motion).
  * Under the board, the replies at the cursor: picking one selects that child, so its two moves replay the same way.
  */
-export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSelect, onPractise, onPlayOn }: ExplorePanelProps) {
+export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSelect, onPractise, onPlayOn, botRating }: ExplorePanelProps) {
   const { config, evals, notes } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const node = graph.nodes[nodeId]
@@ -190,6 +191,7 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
           onPick={onSelect}
           onPractise={() => onPractise(at.node.id)}
           onPlayOn={() => onPlayOn(moves.map((m) => m.uci))}
+          botRating={botRating}
           mistakes={mistakes}
           ply={at.node.ply}
           showMistakes={showMistakes}

@@ -9,6 +9,7 @@ interface ReplyChipsProps {
   onPick: (id: string) => void // select that child node
   onPractise: () => void // Practice on this line (shown only at its end)
   onPlayOn?: () => void // a bot game from this position (shown only at the end of a line)
+  botRating?: number // the rating that bot would play at now: it follows your games as they load (`data-bot-rating`)
   /** The opponent's common mistakes at the board's position (gamification "Deviation drills"); [] when the board shows another position. */
   mistakes?: Mistake[]
   ply?: number // the ply of that position, for the mistakes' labels
@@ -21,8 +22,8 @@ interface ReplyChipsProps {
 /**
  * The row under the Explore board: one chip per reply at the cursor (`{reply} {share}` over `→ {your move}`),
  * or, at the end of a line, "End of line" with "Practise this line". Hover or focus highlights a chip's arrow.
- * With mistakes at the position, a dimmed "?" chip ends the row; it swaps the row for the mistakes (`{mistake}?
- * {share}` over `→ {punish}!`) and a Replies chip back. The row keeps one height either way (Explore fits one screen).
+ * With mistakes at the position (a leaf's too), a dimmed "?" chip ends the row; it swaps the row for the mistakes
+ * (`{mistake}? {share}` over `→ {punish}!`) and a chip back. The row keeps one height either way (Explore fits one screen).
  */
 export function ReplyChips({
   options,
@@ -31,6 +32,7 @@ export function ReplyChips({
   onPick,
   onPractise,
   onPlayOn,
+  botRating,
   mistakes = [],
   ply = 0,
   showMistakes = false,
@@ -38,6 +40,20 @@ export function ReplyChips({
   activeUci = null,
   onPickMistake,
 }: ReplyChipsProps) {
+  // The "?" chip ends the row (the replies, or the end of the line) when the position has mistakes.
+  const toggle = mistakes.length > 0 && (
+    <button
+      type="button"
+      className="reply-option mistakes-toggle"
+      data-testid="mistakes-toggle"
+      aria-label={`Common mistakes: ${mistakes.length}`}
+      title="Common mistakes"
+      onClick={onToggleMistakes}
+    >
+      <span className="mistakes-toggle-mark">?</span>
+      <span className="mistakes-toggle-count">{mistakes.length}</span>
+    </button>
+  )
   if (showMistakes && mistakes.length > 0) {
     return (
       <div className="reply-options reply-options--mistakes" role="group" aria-label="Common mistakes" data-testid="mistake-options">
@@ -63,24 +79,30 @@ export function ReplyChips({
           </button>
         ))}
         <button type="button" className="reply-option mistakes-back" data-testid="mistakes-back" onClick={onToggleMistakes}>
-          <span className="reply-option-move">← Replies</span>
+          <span className="reply-option-move">{options.length === 0 ? '← End of line' : '← Replies'}</span>
           <span className="reply-option-yours">Common mistakes shown</span>
         </button>
       </div>
     )
   }
   if (options.length === 0) {
-    return (
-      <div className="reply-options reply-options--end" data-testid="end-of-line">
+    const end = (
+      <div className="reply-options--end" data-testid="end-of-line">
         <span className="end-of-line-text">End of line</span>
         <button type="button" className="btn-primary practise-line" data-testid="practise-line" onClick={onPractise}>
           Practise this line
         </button>
         {onPlayOn && (
-          <button type="button" className="btn-secondary practise-line" data-testid="play-on" onClick={onPlayOn}>
+          <button type="button" className="btn-secondary practise-line" data-testid="play-on" data-bot-rating={botRating} onClick={onPlayOn}>
             Play on
           </button>
         )}
+      </div>
+    )
+    return (
+      <div className="reply-options reply-options--leaf" data-has-mistakes={mistakes.length > 0 ? 'true' : undefined}>
+        {end}
+        {toggle}
       </div>
     )
   }
@@ -119,19 +141,7 @@ export function ReplyChips({
           </span>
         </button>
       ))}
-      {mistakes.length > 0 && (
-        <button
-          type="button"
-          className="reply-option mistakes-toggle"
-          data-testid="mistakes-toggle"
-          aria-label={`Common mistakes: ${mistakes.length}`}
-          title="Common mistakes"
-          onClick={onToggleMistakes}
-        >
-          <span className="mistakes-toggle-mark">?</span>
-          <span className="mistakes-toggle-count">{mistakes.length}</span>
-        </button>
-      )}
+      {toggle}
     </div>
   )
 }

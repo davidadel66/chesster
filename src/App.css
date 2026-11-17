@@ -1349,6 +1349,15 @@ button:disabled {
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+/* The end of a line: the End of line box, then the "?" chip when the leaf has mistakes. */
+.reply-options--leaf {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.reply-options--leaf[data-has-mistakes='true'] {
+  grid-template-columns: minmax(0, 1fr) 44px;
+}
+
 .reply-option.mistakes-toggle {
   align-items: center;
   padding: 0;

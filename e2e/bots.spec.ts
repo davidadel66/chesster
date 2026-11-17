@@ -64,19 +64,15 @@ const storedBotGame = (page: Page) =>
     return Object.entries(games).find(([id]) => id.startsWith('bot-'))?.[1] ?? null;
   }, RECORD_KEY);
 
-/** Opens the line's end, plays on, checks the bot's label and the options sent, resigns, and returns the stored game. */
-async function playOnAndResign(page: Page, commands: string[], label: string, options: string[]): Promise<GameSummary> {
-  // The strength is fixed when the game starts: until the account's games have been read, a game starts at the
-  // record's rating, so back out and play on again until the label shows yours.
-  await expect(async () => {
-    commands.length = 0;
-    await page.getByTestId('play-on').click();
-    const shown = await page.locator('.practice-side').first().textContent();
-    if (shown !== `Bot · ${label}`) {
-      await page.getByTestId('game-exit').click();
-      throw new Error(`the bot reads "${shown}"`);
-    }
-  }).toPass({ timeout: 10_000 });
+/**
+ * At the line's end: waits until Play on carries `rating` (signed in, the bot's rating follows the account's
+ * games once they're read, and the strength is fixed when the game starts), plays on, checks the bot's label and
+ * the options sent, resigns, and returns the stored game.
+ */
+async function playOnAndResign(page: Page, commands: string[], rating: number, label: string, options: string[]): Promise<GameSummary> {
+  await expect(page.getByTestId('play-on'), { message: "the bot's rating, once your games are read" }).toHaveAttribute('data-bot-rating', String(rating), { timeout: 20_000 });
+  await page.getByTestId('play-on').click();
+  await expect(page.locator('.practice-side').first()).toHaveText(`Bot · ${label}`);
   await expect.poll(() => commands.filter((c) => c.startsWith('setoption')), { message: 'the strength sent to the engine' }).toEqual(options);
   await page.getByTestId('game-resign').click();
   await expect.poll(() => storedBotGame(page), { message: 'the bot game is saved' }).not.toBeNull();
@@ -95,14 +91,14 @@ async function signedInAt(page: Page, games: FakeGame[]): Promise<string[]> {
 
 test('bots at your rating: signed in with a Lichess rapid 1650 game, the bot plays at "about 1650" (UCI_Elo 1650) and the game is summarised at 1650', async ({ page }) => {
   const commands = await signedInAt(page, [imported('lichess-1', 'lichess', 'rapid', 1650)]);
-  const game = await playOnAndResign(page, commands, 'about 1650', ['setoption name UCI_LimitStrength value true', 'setoption name UCI_Elo value 1650']);
+  const game = await playOnAndResign(page, commands, 1650, 'about 1650', ['setoption name UCI_LimitStrength value true', 'setoption name UCI_Elo value 1650']);
   expect(game.source).toBe('bot');
   expect(game.ratings).toEqual({ white: null, black: 1650 });
 });
 
 test('bots at your rating: signed in with a Chess.com rapid 1100 game, the bot plays at "about 1500" (0.74 · 1100 + 690 = 1504, to the nearest 50)', async ({ page }) => {
   const commands = await signedInAt(page, [imported('chesscom-1', 'chesscom', 'rapid', 1100)]);
-  const game = await playOnAndResign(page, commands, 'about 1500', ['setoption name UCI_LimitStrength value true', 'setoption name UCI_Elo value 1500']);
+  const game = await playOnAndResign(page, commands, 1500, 'about 1500', ['setoption name UCI_LimitStrength value true', 'setoption name UCI_Elo value 1500']);
   expect(game.ratings).toEqual({ white: null, black: 1500 });
 });
 
@@ -111,6 +107,6 @@ test('bots at your rating: signed out with no games, the bot plays at Skill 0, "
   const commands = await installBotEngine(page);
   await page.goto(`/?engine=${BOT_ENGINE_URL}#/learn/italian?node=${leaf}`);
   await expect(page.getByTestId('end-of-line')).toBeVisible();
-  const game = await playOnAndResign(page, commands, 'about 1300', ['setoption name Skill Level value 0']);
+  const game = await playOnAndResign(page, commands, 1100, 'about 1300', ['setoption name Skill Level value 0']);
   expect(game.ratings).toEqual({ white: null, black: 1300 });
 });

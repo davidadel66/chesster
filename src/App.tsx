@@ -296,6 +296,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
             onSelect={select}
             onPractise={practiseLine}
             onPlayOn={playOn}
+            botRating={botRating}
           />
         </main>
       ) : (
