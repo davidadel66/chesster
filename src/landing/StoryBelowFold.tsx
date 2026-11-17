@@ -2,7 +2,8 @@ import { Suspense } from 'react'
 import type { ReactNode } from 'react'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import stats from '../data/openings.stats.json'
-import { DEFAULT_BAND, OPENINGS } from '../openings'
+import { OPENINGS } from '../openings'
+import { openingStats } from '../tree/stats'
 import type { OpeningConfig } from '../openings'
 import { BranchTree } from './BranchTree'
 import { EngineShowcase } from './EngineShowcase'
@@ -23,7 +24,7 @@ function WithData({ children }: { children: ReactNode }) {
 
 /** Everything below the hero (§01–§03, the openings strip, the footer): one lazy chunk (design-v2 §4.5). */
 export default function StoryBelowFold() {
-  const branches = stats.openings.italian?.[DEFAULT_BAND]?.branches ?? []
+  const branches = openingStats(stats, 'italian')?.branches ?? []
   return (
     <>
       <StorySection name="branches" className="story-branches">
@@ -90,7 +91,7 @@ export default function StoryBelowFold() {
           <>
             <div className="story-centre reveal">
               <SectionText title="Your openings," italic="both sides." after="">
-                <p className="story-body">Pick your level, from under 1400 to 1800+. The tree adapts to what’s played there.</p>
+                <p className="story-body">One tree per opening, from games at every rating.</p>
               </SectionText>
             </div>
             <div className="reveal reveal-visual story-openings-body">

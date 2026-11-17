@@ -1,4 +1,4 @@
-import { foldAccountGame } from '../progress/progress'
+import { withoutLevel } from '../progress/progress'
 import type { GameSummary } from '../progress/progress'
 import type { Connection } from './connections'
 import { fetchAllPages } from './paging'
@@ -6,8 +6,8 @@ import { supabase } from './supabase'
 
 /**
  * The account's games (profiles 03): read through row-level security, every row in pages ordered by id (the
- * Data API caps each response); bot games written by the browser. A row at a six-level id (the reverted
- * auto-level app's) reads at the old level containing it; any other row as it is (one-tree 01).
+ * Data API caps each response); bot games written by the browser. A row's stored level field (earlier apps'
+ * rows keep theirs) is not read (one-tree 03).
  * Rejects when a page fails.
  */
 export async function loadAccountGames(userId: string): Promise<Record<string, GameSummary>> {
@@ -19,7 +19,7 @@ export async function loadAccountGames(userId: string): Promise<Record<string, G
     return (data ?? []) as { id: string; summary: GameSummary }[]
   })
   const out: Record<string, GameSummary> = {}
-  for (const row of rows) out[row.id] = foldAccountGame(row.summary)
+  for (const row of rows) out[row.id] = withoutLevel(row.summary)
   return out
 }
 

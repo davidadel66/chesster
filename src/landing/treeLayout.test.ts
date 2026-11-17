@@ -1,8 +1,7 @@
 /// <reference types="node" />
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { DEFAULT_BAND } from '../openings';
-import type { BandId } from '../openings';
+import { openingStats } from '../tree/stats';
 import type { Branch, OpeningsStatsFile } from '../tree/stats';
 import { layoutLandingTree } from './treeLayout';
 import type { LandingTreeLayout, LandingTreeNode } from './treeLayout';
@@ -35,14 +34,14 @@ const STATS = JSON.parse(
   readFileSync(new URL('../data/openings.stats.json', import.meta.url), 'utf8'),
 ) as OpeningsStatsFile;
 
-function italianBranches(band: BandId): Branch[] {
-  const s = STATS.openings.italian?.[band];
-  if (!s) throw new Error(`italian/${band} missing from openings.stats.json`);
+function italianBranches(): Branch[] {
+  const s = openingStats(STATS, 'italian');
+  if (!s) throw new Error('italian missing from openings.stats.json');
   return s.branches;
 }
 
-/** What the landing §01 renders (§4.5): the Italian at DEFAULT_BAND. */
-const LANDING = italianBranches(DEFAULT_BAND);
+/** What the landing §01 renders (§4.5): the Italian's one tree. */
+const LANDING = italianBranches();
 
 const childCount = (branches: Branch[]): number => branches.reduce((s, b) => s + b.children.length, 0);
 const ofKind = (l: LandingTreeLayout, kind: LandingTreeNode['kind']): LandingTreeNode[] => l.nodes.filter((n) => n.kind === kind);
@@ -204,7 +203,7 @@ function expectStructure(l: LandingTreeLayout, branches: Branch[], label: string
   }
 }
 
-describe('layoutLandingTree: the landing §01 diagram (Italian, DEFAULT_BAND) per inventory §2.2', () => {
+describe('layoutLandingTree: the landing §01 diagram (the Italian, one tree) per inventory §2.2', () => {
   it('data: the landing input is the Italian default band with 5 branches, each with ≤ 5 children', () => {
     expect(LANDING.length).toBe(5);
     for (const b of LANDING) expect(b.children.length).toBeLessThanOrEqual(5);
@@ -212,7 +211,7 @@ describe('layoutLandingTree: the landing §01 diagram (Italian, DEFAULT_BAND) pe
   });
 
   it('counts, unique ids, inside 880×560, no overlap, left-to-right levels, branches order, edge endpoints', () => {
-    expectStructure(layoutLandingTree(LANDING), LANDING, `italian/${DEFAULT_BAND}`);
+    expectStructure(layoutLandingTree(LANDING), LANDING, 'italian');
   });
 
   it('root card: 232×232 at (0, 164), so its right-middle is (232, 280)', () => {
@@ -295,8 +294,8 @@ describe('layoutLandingTree: the landing §01 diagram (Italian, DEFAULT_BAND) pe
   });
 });
 
-// Only the Italian at DEFAULT_BAND is ever laid out (§4.5), so other bands aren't tested: the inventory's
-// fixed geometry (pills 30px apart around cy) would put Italian u1400's first pill above the canvas.
+// Only the Italian's one tree is ever laid out (§4.5); the inventory's fixed geometry (pills 30px apart
+// around cy) can't fit many more root branches (spec: ticket 05 fixes the layout if the pooled tree needs it).
 describe('layoutLandingTree: structural guarantees on edge inputs', () => {
   it('a branch with no children gets a card and no pills', () => {
     const branches: Branch[] = [LANDING[0], { ...LANDING[1], children: [] }];

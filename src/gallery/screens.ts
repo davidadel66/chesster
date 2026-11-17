@@ -15,13 +15,13 @@ export function galleryList(
 
 /**
  * The band line from a level's stats (the gallery has stats but no tree): the trunk, plus your first move
- * (`rootLearnerUci`) when the level has one. Standard UCI from the initial position.
+ * (`rootLearnerUci`) when the stats have one. Standard UCI from the initial position.
  */
 export function statsBandLine(trunk: string[], stats: Pick<OpeningBandStats, 'rootLearnerUci'>): string[] {
   return stats.rootLearnerUci ? [...trunk, stats.rootLearnerUci] : [...trunk]
 }
 
-/** Your first move at this level, numbered after the trunk ("3…Bc5"); null when the level has none (White). */
+/** Your first move after the trunk, numbered ("3…Bc5"); null when the stats have none. */
 export function firstMoveLabel(trunk: string[], stats: Pick<OpeningBandStats, 'rootLearnerSan'>): string | null {
   return stats.rootLearnerSan ? moveLabel(trunk.length, stats.rootLearnerSan) : null
 }

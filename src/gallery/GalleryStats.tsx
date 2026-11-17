@@ -9,19 +9,19 @@ interface GalleryStatsProps {
   stats: OpeningBandStats
   index: number
   count: number
-  /** Your mastery at this level, as a whole percentage; null when you've never practised it here. */
+  /** Your readiness for the opening (0–100); null when you've never practised it. */
   known: number | null
 }
 
 /**
- * The right column: identity (with your first move as Black), W/D/L, four numbers, your mastery at this level
- * ("Known N%", or "Not started") and the study CTA.
+ * The right column: identity (with your first move as Black), W/D/L, four numbers, your readiness
+ * ("Ready N", or "Not started") and the study CTA.
  */
 export function GalleryStats({ config, stats, index, count, known }: GalleryStatsProps) {
   const { opening, white, draws, black } = stats
   const firstMove = firstMoveLabel(config.trunk, stats)
   const cells = [
-    { id: 'gallery-reach', value: formatPercent(stats.reach), caption: 'of games at this level' },
+    { id: 'gallery-reach', value: formatPercent(stats.reach), caption: 'of games' },
     { id: 'gallery-lines', value: String(stats.lines), caption: 'lines to learn' },
     { id: 'gallery-punish', value: String(stats.punishable), caption: 'opponent replies you can punish' },
     { id: 'gallery-eval', value: formatEval(stats.evalAtRoot), caption: 'engine eval' },
@@ -36,7 +36,7 @@ export function GalleryStats({ config, stats, index, count, known }: GalleryStat
         <h1 data-testid="gallery-title">{config.name}</h1>
         {firstMove && (
           <p className="g-first-move" data-testid="gallery-first-move">
-            At this level you play <strong>{firstMove}</strong>
+            You play <strong>{firstMove}</strong>
           </p>
         )}
         <p className="g-trunk">{formatLine(sanLine(statsBandLine(config.trunk, stats)))}</p>
@@ -70,7 +70,7 @@ export function GalleryStats({ config, stats, index, count, known }: GalleryStat
             {known === null ? 'Not started' : `Ready ${known}`}
           </span>
           <span className="g-mastery-caption">
-            {known === null ? 'You haven’t practised it at this level' : 'of 100: your moves, punishes and games at this level'}
+            {known === null ? 'You haven’t practised it' : 'of 100: your moves, punishes and games'}
           </span>
         </div>
         <div className="g-mastery-bar" aria-hidden="true">

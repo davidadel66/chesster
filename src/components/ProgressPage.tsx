@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { BANDS, OPENINGS } from '../openings'
+import { OPENINGS } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import {
   GOALS,
@@ -36,7 +36,7 @@ const SIDES: { side: Side; label: string }[] = [
 
 /**
  * `#/progress`: today (your reviews against your daily goal, the goal picker and your streak), the moves due,
- * then each opening you've practised, grouped by side, with its mastery per level, due count and a Practise
+ * then each opening you've practised, grouped by side, with its mastery, due count and a Practise
  * link; Reset progress at the end. Until you've practised anything, only the empty state.
  */
 export function ProgressPage({ progress, persisted, onGoalChange, onReset }: ProgressPageProps) {
@@ -45,7 +45,7 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
   const groups = SIDES.map(({ side, label }) => ({
     side,
     label,
-    openings: OPENINGS.filter((o) => o.learner === side && BANDS.some((b) => isStarted(progress, o.id, b.id))),
+    openings: OPENINGS.filter((o) => o.learner === side && isStarted(progress, o.id)),
   })).filter((g) => g.openings.length > 0)
 
   return (
@@ -221,7 +221,7 @@ function Today({ progress, now, onGoalChange }: TodayProps) {
   )
 }
 
-/** Your moves due now, across every opening and level (a move shared by several counts once). */
+/** Your moves due now, across every opening (a move shared by several counts once). */
 function DueTotal({ due }: { due: number }) {
   return (
     <section className="progress-due-card progress-card" aria-label="Due" data-due={due > 0 ? 'some' : 'none'}>
@@ -239,9 +239,15 @@ interface OpeningProgressProps {
   now: number
 }
 
-/** One practised opening: mastery at each level as a small bar (Known, then Learning), its due count, Practise. */
+/** One practised opening: its mastery as a small bar (Known, then Learning), its due count, Practise. */
 function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
   const due = dueTotal(progress, now, opening.id)
+  const { known, total } = mastery(progress, opening.id)
+  const { learning } = stateCounts(progress, opening.id)
+  const punish = punishMastery(progress, opening.id)
+  const parts = readinessParts(progress, opening.id)
+  const ready = readiness(progress, opening.id)
+  const share = (n: number) => (total === 0 ? 0 : (100 * n) / total)
   return (
     <li className="progress-opening progress-card" data-testid="progress-opening" data-opening={opening.id}>
       <div className="progress-opening-head">
@@ -255,64 +261,41 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
           Practise
         </a>
       </div>
-      <ul className="progress-levels">
-        {BANDS.map((band) => {
-          const started = isStarted(progress, opening.id, band.id)
-          const { known, total } = mastery(progress, opening.id, band.id)
-          const { learning } = stateCounts(progress, opening.id, band.id)
-          const punish = punishMastery(progress, opening.id, band.id)
-          const parts = readinessParts(progress, opening.id, band.id)
-          const ready = readiness(progress, opening.id, band.id)
-          const share = (n: number) => (total === 0 ? 0 : (100 * n) / total)
-          return (
-            <li
-              key={band.id}
-              className="progress-level"
-              data-testid="progress-level"
-              data-opening={opening.id}
-              data-band={band.id}
-              data-started={started}
-            >
-              <span className="progress-level-band" data-testid="progress-band">
-                {band.label}
-              </span>
-              <span className="progress-level-bars">
-                <span className="progress-level-bar" aria-hidden="true" title="Known moves">
-                  <span className="progress-level-known" style={{ width: `${share(known)}%` }} />
-                  <span className="progress-level-learning" style={{ width: `${share(learning)}%` }} />
-                </span>
-                {parts?.punish != null && (
-                  <span className="progress-level-bar progress-level-bar--sub" aria-hidden="true" title="Punishes Known">
-                    <span className="progress-level-punish" style={{ width: `${100 * parts.punish}%` }} />
-                  </span>
-                )}
-                {parts?.games != null && (
-                  <span className="progress-level-bar progress-level-bar--sub" aria-hidden="true" title="Out-of-book accuracy">
-                    <span className="progress-level-games" style={{ width: `${100 * parts.games}%` }} />
-                  </span>
-                )}
-              </span>
-              <span className="progress-level-stats">
-                {ready !== null && (
-                  <span className="progress-ready" data-testid="progress-ready">
-                    Ready {ready}
-                  </span>
-                )}
-                <span className="progress-known" data-testid="progress-known">
-                  {started ? `Known ${known} of ${total}` : 'Not started'}
-                </span>
-                {started && <span data-testid="progress-learning">Learning {learning}</span>}
-                {started && punish.total > 0 && (
-                  <span data-testid="progress-punish">
-                    Punish {punish.known} of {punish.total}
-                  </span>
-                )}
-                {parts?.games != null && <span data-testid="progress-games-accuracy">Games {Math.round(100 * parts.games)}%</span>}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
+      <div className="progress-mastery" data-testid="progress-mastery">
+        <span className="progress-mastery-bars">
+          <span className="progress-mastery-bar" aria-hidden="true" title="Known moves">
+            <span className="progress-mastery-known" style={{ width: `${share(known)}%` }} />
+            <span className="progress-mastery-learning" style={{ width: `${share(learning)}%` }} />
+          </span>
+          {parts?.punish != null && (
+            <span className="progress-mastery-bar progress-mastery-bar--sub" aria-hidden="true" title="Punishes Known">
+              <span className="progress-mastery-punish" style={{ width: `${100 * parts.punish}%` }} />
+            </span>
+          )}
+          {parts?.games != null && (
+            <span className="progress-mastery-bar progress-mastery-bar--sub" aria-hidden="true" title="Out-of-book accuracy">
+              <span className="progress-mastery-games" style={{ width: `${100 * parts.games}%` }} />
+            </span>
+          )}
+        </span>
+        <span className="progress-mastery-stats">
+          {ready !== null && (
+            <span className="progress-ready" data-testid="progress-ready">
+              Ready {ready}
+            </span>
+          )}
+          <span className="progress-known" data-testid="progress-known">
+            Known {known} of {total}
+          </span>
+          <span data-testid="progress-learning">Learning {learning}</span>
+          {punish.total > 0 && (
+            <span data-testid="progress-punish">
+              Punish {punish.known} of {punish.total}
+            </span>
+          )}
+          {parts?.games != null && <span data-testid="progress-games-accuracy">Games {Math.round(100 * parts.games)}%</span>}
+        </span>
+      </div>
     </li>
   )
 }

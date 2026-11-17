@@ -12,7 +12,8 @@ import { NEW_PER_SESSION, accuracy } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
 import { moveKey, positionKey } from '../tree/annotations'
 import { formatLine, formatPercent, moveLabel, playUci, replayUcis } from '../tree/format'
-import type { BandTree, Evaluation } from '../tree/types'
+import { oneTree } from '../tree/types'
+import type { Evaluation } from '../tree/types'
 import { MoveNote } from './MoveNote'
 import { MoveRows } from './MoveRows'
 import { Board } from './StudyBoard'
@@ -41,13 +42,12 @@ export interface CompletedLine {
 export type PracticeKind = 'lines' | 'punish'
 
 interface PracticePanelProps {
-  band: BandTree
   /** Lines or Punish; the toggle in the panel switches, which starts a fresh session. */
   kind: PracticeKind
   onKindChange: (kind: PracticeKind) => void
   drill: DrillState
   session: PracticeSession
-  /** How many of your moves at this level are due (progress spec "Panel changes"). */
+  /** How many of the opening's moves are due (progress spec "Panel changes"). */
   dueToday: number
   completed: CompletedLine | null
   rng: Rng
@@ -99,7 +99,6 @@ function tryMove(fen: string, uci: string): { san: string; fenAfter: string } | 
  * nothing plays on it.
  */
 export function PracticePanel({
-  band,
   kind,
   onKindChange,
   drill,
@@ -117,7 +116,8 @@ export function PracticePanel({
   onReview,
   onPlayOn,
 }: PracticePanelProps) {
-  const { config, evals, notes } = useOpeningData()
+  const { config, tree, evals, notes } = useOpeningData()
+  const graph = useMemo(() => oneTree(tree), [tree])
   const side = config.learner // you; the opponent plays the other side
   const opponent: Side = side === 'white' ? 'black' : 'white'
   const yours = side === 'white' ? 'w' : 'b' // chess.js colour and react-chessboard pieceType prefix
@@ -249,9 +249,9 @@ export function PracticePanel({
     if (showPly === ply) paint(expected.slice(2, 4), RING)
   }
 
-  // In Punish mode the drill's band is the two-node punish band: its 'm' node is the mistake and the punish.
+  // In Punish mode the drill's tree is the two-node punish tree: its 'm' node is the mistake and the punish.
   const punish = kind === 'punish' ? (drill.band.nodes.m ?? null) : null
-  const leaf = completed ? (punish ?? band.nodes[completed.leafId]) : null
+  const leaf = completed ? (punish ?? graph.nodes[completed.leafId]) : null
   const lineName = leaf ? (leaf.opening?.name ?? config.name) : null
 
   // The slip card (gamification spec "Slips teach"): after a wrong attempt, the taught move's note and what
@@ -276,15 +276,11 @@ export function PracticePanel({
     tone = 'success'
     sub = 'Learn more now, or let them settle and come back tomorrow.'
   } else if (stop === 'caught-up') {
-    title = (
-      <>
-        All caught up at <span className="practice-title-level">{band.label}</span>
-      </>
-    )
+    title = 'All caught up'
     tone = 'success'
     sub =
-      kind === 'punish' && drill.band.nodes.m === undefined && Object.values(band.nodes).every((n) => !n.mistakes?.length)
-        ? 'This level has no mistakes to punish yet.'
+      kind === 'punish' && drill.band.nodes.m === undefined && Object.values(graph.nodes).every((n) => !n.mistakes?.length)
+        ? 'No mistakes to punish here yet.'
         : `Nothing is due right now. Come back tomorrow, or review anyway.`
   } else if (drill.status === 'complete') {
     title = kind === 'punish' ? 'Punished!' : 'Line complete!'
@@ -298,7 +294,7 @@ export function PracticePanel({
     }
   } else if (opponentToMove) {
     title = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
-    sub = kind === 'punish' ? `A common mistake at ${band.label} is on its way.` : `A common reply at ${band.label} is on its way.`
+    sub = kind === 'punish' ? 'A common mistake is on its way.' : 'A common reply is on its way.'
   } else if (wrong) {
     title = 'Not quite'
     tone = 'danger'
@@ -320,7 +316,7 @@ export function PracticePanel({
           <div className="practice-label-row">
             <span className="practice-side">
               <span className="side-swatch" data-side={opponent} aria-hidden="true" />
-              Opponent · typical replies at {band.label}
+              Opponent · typical replies
             </span>
             {opponentToMove && (
               <span className="practice-thinking" data-testid="practice-thinking">

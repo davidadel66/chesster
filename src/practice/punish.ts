@@ -4,7 +4,7 @@ import { isDue, moveState } from '../progress/progress'
 import type { Progress } from '../progress/progress'
 import { punishKey } from '../tree/annotations'
 import { lineMoves } from '../tree/format'
-import { mistakesOf } from '../tree/types'
+import { mistakesOf, oneTree } from '../tree/types'
 import type { BandTree, Mistake, OpeningTree, TreeNode } from '../tree/types'
 import { chooseLine } from './session'
 import type { PracticeSession, Stop } from './session'
@@ -23,7 +23,7 @@ export interface Punish {
   weight: number // the node's path share times the mistake's share
 }
 
-/** Every punish of a level, in node order then mistake order. */
+/** Every punish of the tree, in node order then mistake order. */
 export function punishesOf(band: BandTree): Punish[] {
   const out: Punish[] = []
   for (const node of Object.values(band.nodes)) {
@@ -67,16 +67,16 @@ function weighted(punishes: Punish[], rng: Rng): Punish {
  * The next punish, by your progress at `now`, in the spirit of `pickLine`: a queued retry once two others
  * have started; else a due punish (the heaviest); else, within the session's New allowance, a New one; else,
  * after "Review anyway", one by weight; else a waiting retry early; else none, `stop` saying why ('cap' while
- * New punishes remain, else 'caught-up'; a level without mistakes is caught up at once).
+ * New punishes remain, else 'caught-up'; an opening without mistakes is caught up at once).
  */
 export function pickPunish(
   s: PracticeSession,
-  band: BandTree,
+  tree: OpeningTree,
   progress: Progress,
   now: number,
   rng: Rng,
 ): { session: PracticeSession; punish: Punish | null } {
-  const all = punishesOf(band)
+  const all = punishesOf(oneTree(tree))
   const byId = new Map(all.map((p) => [p.id, p]))
   let picked: Punish | null = null
   let newLeft = false
@@ -102,17 +102,18 @@ export function pickPunish(
   return { session: chooseLine(s, picked.id), punish: picked }
 }
 
-/** The punish's node in its level, or null for an id the level doesn't have. */
-export function punishById(band: BandTree, id: string): Punish | null {
-  return punishesOf(band).find((p) => p.id === id) ?? null
+/** The punish with this id in the opening's tree, or null for an id the tree doesn't have. */
+export function punishById(tree: OpeningTree, id: string): Punish | null {
+  return punishesOf(oneTree(tree)).find((p) => p.id === id) ?? null
 }
 
 /**
- * A drill for one punish: a two-node band (the node's position as root; the mistake as the one reply, answered
+ * A drill for one punish: a two-node tree (the node's position as root; the mistake as the one reply, answered
  * by the punish), already at the node's position with the line so far on the board, the opponent to move.
  * The panel's usual flow then plays the mistake, takes your attempt (Hint and Show move included) and completes.
  */
-export function punishDrill(tree: OpeningTree, band: BandTree, punish: Punish): DrillState {
+export function punishDrill(tree: OpeningTree, punish: Punish): DrillState {
+  const band = oneTree(tree)
   const node = band.nodes[punish.nodeId]
   const line = lineMoves(tree, band, punish.nodeId)
   const moves = line.map((m) => m.uci)

@@ -321,7 +321,7 @@ button:disabled {
   height: 100%;
 }
 
-/* Brand + nav | opening name + band chip | mode (inventory §1.9). One geometry on every page (SiteHeader): a
+/* Brand + nav | opening name + side chip | mode (inventory §1.9). One geometry on every page (SiteHeader): a
    full-width 64px bar, 32px gutters, the surface and its border, stuck to the top while a page scrolls. */
 .app-header {
   position: sticky;
@@ -607,7 +607,7 @@ button:disabled {
   line-height: 1.55;
 }
 
-/* ---- Segmented controls (gallery bands, mode toggle; inventory §1.5) ---- */
+/* ---- Segmented controls (gallery side, mode toggle; inventory §1.5) ---- */
 
 .button-group {
   display: inline-flex;
@@ -656,81 +656,6 @@ button:disabled {
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;
-}
-
-/* ---- Band chip and menu (study header) ---- */
-
-.band-menu {
-  position: relative;
-}
-
-.band-chip {
-  padding: 3px 8px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.band-chip:hover,
-.band-chip[aria-expanded='true'] {
-  color: var(--text);
-}
-
-.band-menu-list {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 50%;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  min-width: 140px;
-  padding: 4px;
-  transform: translateX(-50%);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  background: var(--surface);
-  box-shadow: var(--shadow-md);
-}
-
-.band-menu-list button {
-  padding: 7px 10px;
-  border: none;
-  border-radius: 6px;
-  background: none;
-  font-size: 13px;
-  font-weight: 500;
-  text-align: left;
-  white-space: nowrap;
-}
-
-.band-menu-list button:hover {
-  background: var(--surface-2);
-}
-
-.band-menu-list button[aria-checked='true'] {
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.band-menu-list button[aria-checked='true']::after {
-  content: ' ✓';
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .band-menu-list {
-    animation: menu-in 140ms var(--ease-out);
-  }
-}
-
-@keyframes menu-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, -4px);
-  }
 }
 
 /* ---- Tree panel: header bar over the canvas ---- */
@@ -1333,10 +1258,6 @@ button:disabled {
 }
 
 /* "All caught up at 1400–1800": the level never breaks at its dash. */
-.practice-title-level {
-  white-space: nowrap;
-}
-
 .practice-sub {
   margin: 0;
   color: var(--muted);
@@ -2929,8 +2850,7 @@ button:disabled {
   text-transform: uppercase;
 }
 
-.progress-openings,
-.progress-levels {
+.progress-openings {
   display: flex;
   flex-direction: column;
   margin: 0;
@@ -2979,28 +2899,17 @@ button:disabled {
   font-size: 13px;
 }
 
-/* Mastery at each level: the label, a small bar (Known, then Learning) and the counts. */
-.progress-levels {
-  gap: 8px;
-}
-
-.progress-level {
+/* The opening's mastery: a small bar (Known, then Learning) and the counts. */
+.progress-mastery {
   display: grid;
-  grid-template-areas: 'band bar stats';
-  grid-template-columns: 92px minmax(0, 1fr) 260px;
+  grid-template-areas: 'bar stats';
+  grid-template-columns: minmax(0, 1fr) 260px;
   align-items: center;
   gap: 14px;
   font-size: 13px;
 }
 
-.progress-level-band {
-  grid-area: band;
-  color: var(--muted);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.progress-level-bar {
+.progress-mastery-bar {
   grid-area: bar;
   display: flex;
   height: 6px;
@@ -3009,15 +2918,15 @@ button:disabled {
   background: var(--surface-2);
 }
 
-.progress-level-known {
+.progress-mastery-known {
   background: var(--success);
 }
 
-.progress-level-learning {
+.progress-mastery-learning {
   background: var(--success-border);
 }
 
-.progress-level-stats {
+.progress-mastery-stats {
   grid-area: stats;
   display: flex;
   flex-wrap: wrap;
@@ -3033,23 +2942,18 @@ button:disabled {
   font-weight: 600;
 }
 
-.progress-level[data-started='false'] .progress-known {
-  color: var(--muted);
-  font-weight: 500;
-}
-
-/* Narrow: the label and the counts, then the bar under them. */
+/* Narrow: the counts, then the bar under them. */
 @media (max-width: 640px) {
-  .progress-levels {
-    gap: 12px;
+  .progress-mastery {
+    grid-template-areas:
+      'stats'
+      'bar';
+    grid-template-columns: minmax(0, 1fr);
+    gap: 6px 12px;
   }
 
-  .progress-level {
-    grid-template-areas:
-      'band stats'
-      'bar bar';
-    grid-template-columns: auto minmax(0, 1fr);
-    gap: 6px 12px;
+  .progress-mastery-stats {
+    justify-content: flex-start;
   }
 }
 
@@ -3084,7 +2988,7 @@ button:disabled {
   font-weight: 600;
 }
 
-.progress-level-bars {
+.progress-mastery-bars {
   grid-area: bar;
   display: flex;
   flex-direction: column;
@@ -3092,18 +2996,18 @@ button:disabled {
   min-width: 0;
 }
 
-.progress-level-bar--sub {
+.progress-mastery-bar--sub {
   height: 4px;
 }
 
-.progress-level-punish {
+.progress-mastery-punish {
   display: block;
   height: 100%;
   background: var(--danger);
   opacity: 0.7;
 }
 
-.progress-level-games {
+.progress-mastery-games {
   display: block;
   height: 100%;
   background: var(--accent);

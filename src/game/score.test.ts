@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { lichessUrl, lossOf, outcomeOf, ratingFor, replay, summarise, yourOobPlies } from './score'
+import { lichessUrl, lossOf, outcomeOf, replay, summarise, yourOobPlies } from './score'
 import type { MoveScore } from './score'
 import { parseBestMove, parseScore } from './uci'
-import { strengthFor, thinkingDelay } from './engine'
+import { DEFAULT_BOT_RATING, botRating, strengthFor, thinkingDelay } from './engine'
 
 const ms = (loss: number, ply = 10): MoveScore => ({
   ply,
@@ -51,11 +51,10 @@ describe('scoring', () => {
     expect(outcomeOf(stalemate, 'white', false)).toBe('draw')
   })
 
-  it('builds the Lichess link and a level’s representative rating', () => {
+  it('builds the Lichess link', () => {
     expect(lichessUrl('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', 'white')).toBe(
       'https://lichess.org/?fen=rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR_b_KQkq_-_0_1&color=white#ai',
     )
-    expect([ratingFor('u1400'), ratingFor('1400-1800'), ratingFor('1800plus')]).toEqual([1200, 1600, 2000])
   })
 })
 
@@ -78,10 +77,13 @@ describe('UCI lines', () => {
 })
 
 describe('strength and delay', () => {
-  it('maps the level to Skill 0, 1600 or 2000 Elo with an approximate label, and thinks 600–1500 ms', () => {
-    expect(strengthFor('u1400')).toEqual({ kind: 'skill', level: 0, label: 'about 1300' })
-    expect(strengthFor('1400-1800')).toEqual({ kind: 'elo', elo: 1600, label: 'about 1600' })
-    expect(strengthFor('1800plus')).toEqual({ kind: 'elo', elo: 2000, label: 'about 2000' })
+  it('plays Skill 0 under the 1320 floor (the default 1100 among them), else UCI_Elo at the rating, with an approximate label, and thinks 600–1500 ms', () => {
+    expect(strengthFor(DEFAULT_BOT_RATING)).toEqual({ kind: 'skill', level: 0, label: 'about 1300' })
+    expect(strengthFor(1319)).toEqual({ kind: 'skill', level: 0, label: 'about 1300' })
+    expect(strengthFor(1320)).toEqual({ kind: 'elo', elo: 1320, label: 'about 1320' })
+    expect(strengthFor(1600)).toEqual({ kind: 'elo', elo: 1600, label: 'about 1600' })
+    expect(botRating(strengthFor(DEFAULT_BOT_RATING))).toBe(1300)
+    expect(botRating(strengthFor(1650))).toBe(1650)
     expect(thinkingDelay(() => 0)).toBe(600)
     expect(thinkingDelay(() => 0.999)).toBe(1499)
   })

@@ -13,11 +13,12 @@ export const FIRST_SYNC_DAYS = 365
 export const FIRST_SYNC_GAMES = 500
 /**
  * The summaries' shape the cursor's games were stored with: 2 = with speed, clock and ratings; 5 = matched at
- * this app's three levels again. It exceeds production's 4 (the reverted auto-level app stored 3 and 4 with games
- * at six levels, ADR 0008), so every connection's next sync re-matches its games here; the comparison is `<`, so
- * each step must exceed what any deployed app wrote.
+ * three levels again (one-tree 01); 6 = matched on each opening's one tree, with no level (one-tree 03, ADR 0008).
+ * It exceeds production's 4 (the reverted auto-level app stored 3 and 4 with games at six levels), so every
+ * connection's next sync re-matches its games here; the comparison is `<`, so each step must exceed what any
+ * deployed app wrote.
  */
-export const SUMMARY_VERSION = 5
+export const SUMMARY_VERSION = 6
 export const LATER_SYNC_GAMES = 100
 export const VISIT_SYNC_AFTER_MS = 15 * 60_000 // a visit syncs a site older than this (ADR 0004)
 export const USER_SYNC_THROTTLE_MS = 60_000

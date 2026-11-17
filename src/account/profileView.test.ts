@@ -132,7 +132,8 @@ describe('the player card', () => {
       c: { state: 'known', clean: 4, due: '2026-12-01', last: NOW },
     }
     // The French was opened in Practice (indexed) but never reviewed: it doesn't count.
-    p.index = { italian: { '1400-1800': ['a', 'b'] }, french: { u1400: ['z'] }, scotch: { u1400: ['c'] }, dutch: { u1400: [] } }
+    const entry = (moves: string[]) => ({ moves, punishes: [] })
+    p.openingIndex = { italian: entry(['a', 'b']), french: entry(['z']), scotch: entry(['c']), dutch: entry([]) }
     p.days = {
       '2026-11-10': { reviews: 20, goal: 20 },
       '2026-11-09': { reviews: 25, goal: 20 },

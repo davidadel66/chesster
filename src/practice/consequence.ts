@@ -45,6 +45,6 @@ export function consequence(
   if (loss >= EDGE_CP) return { kind: 'edge', text: `${triedSan} gives up some of your edge.` }
   return {
     kind: 'playable',
-    text: `${triedSan} is also playable, but the tree teaches ${taughtSan} because it’s what works at your level.`,
+    text: `${triedSan} is also playable, but the tree teaches ${taughtSan}.`,
   }
 }

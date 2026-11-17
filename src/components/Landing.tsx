@@ -44,7 +44,7 @@ export function Landing({ progress }: { progress: Progress }) {
                   Learn chess openings the way they’re <em>actually played</em>.
                 </h1>
                 <p className="hero-sub">
-                  See every reply your opponents really make at your level, understand why each move works, then drill it
+                  See every reply your opponents really make, understand why each move works, then drill it
                   until it’s automatic.
                 </p>
                 <div className="hero-ctas">

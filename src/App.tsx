@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import './App.css'
-import { BandMenu } from './components/BandMenu'
 import { ExplorePanel } from './components/ExplorePanel'
 import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
@@ -16,8 +15,6 @@ import { mulberry32, startDrill } from './drill'
 import type { DrillState, Rng } from './drill'
 import { engineUrlParam } from './game/engine'
 import { expandAll, expandPath } from './layout'
-import { DEFAULT_BAND } from './openings'
-import type { BandId } from './openings'
 import {
   chooseLine,
   completeLine,
@@ -34,13 +31,8 @@ import { pickPunish, punishDrill } from './practice/punish'
 import { dueCount } from './progress/progress'
 import type { GameSummary, Progress, ReviewKind } from './progress/progress'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
-import type { BandTree, OpeningTree } from './tree/types'
-
-function bandOf(tree: OpeningTree, bandId: BandId): BandTree {
-  const band = tree.bands.find((b) => b.bandId === bandId)
-  if (!band) throw new Error(`Unknown band ${bandId}`)
-  return band
-}
+import { oneTree } from './tree/types'
+import type { BandTree } from './tree/types'
 
 /** `?seed=<int>` makes practice deterministic (e2e); otherwise Math.random. */
 function createRng(): Rng {
@@ -48,11 +40,11 @@ function createRng(): Rng {
   return Number.isFinite(seed) ? mulberry32(seed) : Math.random
 }
 
-const rootAndChildren = (band: BandTree) => ['root', ...band.nodes.root.children]
+const rootAndChildren = (graph: BandTree) => ['root', ...graph.nodes.root.children]
 
 /** True iff `ancestorId` is a strict ancestor of `nodeId`. */
-function isStrictDescendant(band: BandTree, nodeId: string, ancestorId: string): boolean {
-  for (let p = band.nodes[nodeId]?.parentId ?? null; p !== null; p = band.nodes[p].parentId) {
+function isStrictDescendant(graph: BandTree, nodeId: string, ancestorId: string): boolean {
+  for (let p = graph.nodes[nodeId]?.parentId ?? null; p !== null; p = graph.nodes[p].parentId) {
     if (p === ancestorId) return true
   }
   return false
@@ -63,66 +55,61 @@ interface AppProps {
   progress: Progress
   /** One review of your move `key` in Practice, clean or a slip (a punish's says so); Explore never reports any. */
   onReview: (key: string, clean: boolean, kind?: ReviewKind) => void
-  /** Practice started on an opening and level: the keys of your moves there, and of your punishes (progress's index entries). */
-  onPractiseLevel: (openingId: string, bandId: BandId, keys: string[], punishKeys: string[]) => void
+  /** Practice started on an opening: the keys of your moves in its tree, and of your punishes (its index entry). */
+  onPractise: (openingId: string, keys: string[], punishKeys: string[]) => void
   /** A bot game finished and scored (gamification 04). */
   onGamePlayed: (game: GameSummary) => void
   /** A bot game's engine is busy (playing or scoring), or no longer: the analysis queue waits meanwhile. */
   onBotGameBusy: (busy: boolean) => void
   /** Your streak, for the header chip. */
   streak: number
-  /** Open on this level and node (a hotspot's link from your games); a node the level lacks is ignored. */
-  initialBand?: BandId
+  /** Open on this node (a hotspot's link from your games); a node the tree lacks is ignored. */
   initialNode?: string
   /** Start in Practice (a Practise link, `?mode=practice`): on the line through `initialNode` if there is one. */
   initialMode?: Mode
 }
 
-export default function App({ progress, onReview, onPractiseLevel, onGamePlayed, onBotGameBusy, streak, initialBand, initialNode, initialMode }: AppProps) {
+export default function App({ progress, onReview, onPractise, onGamePlayed, onBotGameBusy, streak, initialNode, initialMode }: AppProps) {
   const { config, tree } = useOpeningData()
-  const startBand = initialBand ?? DEFAULT_BAND
-  const startNode = initialNode !== undefined && Object.hasOwn(bandOf(tree, startBand).nodes, initialNode) ? initialNode : 'root'
-  const [bandId, setBandId] = useState<BandId>(startBand)
+  const graph = useMemo(() => oneTree(tree), [tree])
+  const startNode = initialNode !== undefined && Object.hasOwn(graph.nodes, initialNode) ? initialNode : 'root'
   const [mode, setMode] = useState<Mode>(initialMode ?? 'explore')
   const [kind, setKind] = useState<PracticeKind>('lines') // Lines or Punish (gamification "Deviation drills")
   // A bot game from the end of a line (gamification "Bot games"): the moves it starts from, and its number (a new key per game).
   const [game, setGame] = useState<{ startMoves: string[]; seq: number } | null>(null)
   const [selectedNodeId, setSelectedNodeId] = useState(startNode)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['root']))
-  const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(bandOf(tree, startBand)), seq: 0 }))
-  const [rng] = useState<Rng>(createRng) // created once per mount; band/mode changes keep it
+  const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(graph), seq: 0 }))
+  const [rng] = useState<Rng>(createRng) // created once per mount; mode changes keep it
   // Practice (design-v2 §4.3): the session, the line being drilled, and the line just completed.
   // A Practise link (`?mode=practice`) starts its session with the app, as pressing Practice would: on the line
   // through the link's node and on down its main line, else a line picked from your progress.
   const [linked] = useState(() => {
     if (initialMode !== 'practice') return null
-    const inBand = bandOf(tree, startBand)
     const now = Date.now()
     let chosen: string | undefined
     if (startNode !== 'root') {
       chosen = startNode
-      while (inBand.nodes[chosen].children.length > 0) chosen = inBand.nodes[chosen].children[0]
+      while (graph.nodes[chosen].children.length > 0) chosen = graph.nodes[chosen].children[0]
     }
-    const first = newSession(startBand)
+    const first = newSession()
     const { session, leafId } =
-      chosen === undefined ? pickLine(first, tree, inBand, progress, now, rng) : { session: chooseLine(first, chosen), leafId: chosen }
-    return { session, drill: startDrill(tree, inBand, leafId ?? undefined), now }
+      chosen === undefined ? pickLine(first, tree, progress, now, rng) : { session: chooseLine(first, chosen), leafId: chosen }
+    return { session, drill: startDrill(tree, leafId ?? undefined), now }
   })
-  const [session, setSession] = useState<PracticeSession>(() => linked?.session ?? newSession(startBand))
-  const [drill, setDrill] = useState<DrillState>(() => linked?.drill ?? startDrill(tree, bandOf(tree, startBand)))
+  const [session, setSession] = useState<PracticeSession>(() => linked?.session ?? newSession())
+  const [drill, setDrill] = useState<DrillState>(() => linked?.drill ?? startDrill(tree))
   const [completed, setCompleted] = useState<CompletedLine | null>(null)
   const [pickedAt, setPickedAt] = useState(() => linked?.now ?? Date.now()) // when the last line was picked: "Due today" is as of then
-  // …and reports the level to progress once mounted (its index entry), which a render may not do.
-  const reportLevel = useRef(onPractiseLevel)
+  // …and reports the opening to progress once mounted (its index entry), which a render may not do.
+  const reportPractice = useRef(onPractise)
   useEffect(() => {
     if (initialMode !== 'practice') return
-    const inBand = bandOf(tree, startBand)
-    reportLevel.current(config.id, startBand, yourMoveKeys(tree, inBand), punishKeys(inBand))
-  }, [initialMode, config.id, startBand, tree])
-  const band = useMemo(() => bandOf(tree, bandId), [tree, bandId])
-  // The reply chip hovered under the Explore board, for the panel it was hovered in: a new selection or band
-  // (a new panel key) drops it without an effect.
-  const panelKey = `${bandId}:${selectedNodeId}`
+    reportPractice.current(config.id, yourMoveKeys(tree, graph), punishKeys(graph))
+  }, [initialMode, config.id, tree, graph])
+  // The reply chip hovered under the Explore board, for the panel it was hovered in: a new selection (a new
+  // panel key) drops it without an effect.
+  const panelKey = selectedNodeId
   const [hover, setHover] = useState<{ key: string; id: string } | null>(null)
   const hoveredOption = hover !== null && hover.key === panelKey ? hover.id : null
   const hoverOption = (id: string | null) => setHover(id === null ? null : { key: panelKey, id })
@@ -132,29 +119,29 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
     setFocus((f) => ({ ids, seq: f.seq + 1, ...how }))
 
   // Derived, never written back: the selected node is always visible.
-  const visibleExpanded = useMemo(() => expandPath(band, expanded, selectedNodeId), [band, expanded, selectedNodeId])
+  const visibleExpanded = useMemo(() => expandPath(graph, expanded, selectedNodeId), [graph, expanded, selectedNodeId])
 
   /**
-   * Picks the next line of `from` on `inBand` from your progress (or takes the line to `chosen`) and starts its
+   * Picks the next line of `from` from your progress (or takes the line to `chosen`) and starts its
    * drill; when the session stops (the New allowance used up, or caught up), the board rests at the start. The only place `rng` and the time are read, and only from event
    * handlers and timer callbacks (§8.4), so StrictMode's double renders never consume them.
    */
-  const startLine = (from: PracticeSession, inBand: BandTree, chosen?: string, inKind: PracticeKind = kind) => {
+  const startLine = (from: PracticeSession, chosen?: string, inKind: PracticeKind = kind) => {
     const now = Date.now()
     setPickedAt(now)
     setCompleted(null)
     if (inKind === 'punish') {
-      const { session: next, punish } = pickPunish(from, inBand, progress, now, rng)
+      const { session: next, punish } = pickPunish(from, tree, progress, now, rng)
       setSession(next)
-      setDrill(punish === null ? startDrill(tree, inBand) : punishDrill(tree, inBand, punish))
+      setDrill(punish === null ? startDrill(tree) : punishDrill(tree, punish))
       return
     }
     const { session: next, leafId } =
       chosen === undefined
-        ? pickLine(from, tree, inBand, progress, now, rng)
+        ? pickLine(from, tree, progress, now, rng)
         : { session: chooseLine(from, chosen), leafId: chosen }
     setSession(next)
-    setDrill(startDrill(tree, inBand, leafId ?? undefined))
+    setDrill(startDrill(tree, leafId ?? undefined))
   }
 
   /** One review of your move: progress records it; a New move also counts toward "New this session". */
@@ -163,40 +150,30 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
     onReview(key, clean, kind === 'punish' ? 'punish' : 'move')
   }
 
-  /** A fresh Practice session on `inBand`, from the line to `chosen` if given; writes the level's index entry first (progress spec). */
-  const startSession = (inBand: BandTree, chosen?: string, inKind: PracticeKind = kind) => {
-    onPractiseLevel(config.id, inBand.bandId, yourMoveKeys(tree, inBand), punishKeys(inBand))
-    startLine(newSession(inBand.bandId), inBand, chosen, inKind)
+  /** A fresh Practice session, from the line to `chosen` if given; writes the opening's index entry first (progress spec). */
+  const startSession = (chosen?: string, inKind: PracticeKind = kind) => {
+    onPractise(config.id, yourMoveKeys(tree, graph), punishKeys(graph))
+    startLine(newSession(), chosen, inKind)
   }
 
   /** Lines ↔ Punish: a fresh session of the other kind. */
   const changeKind = (next: PracticeKind) => {
     if (next === kind) return
     setKind(next)
-    startSession(band, undefined, next)
-  }
-
-  const changeBand = (next: BandId) => {
-    if (next === bandId) return
-    const nextBand = bandOf(tree, next)
-    setBandId(next)
-    setSelectedNodeId('root')
-    setExpanded(new Set(['root']))
-    focusOn(rootAndChildren(nextBand))
-    if (mode === 'practice') startSession(nextBand) // a band change resets the session
+    startSession(undefined, next)
   }
 
   const changeMode = (next: Mode) => {
     if (next === mode) return
     setGame(null)
     setMode(next)
-    if (next === 'practice') startSession(band) // every visit is a fresh session
-    else focusOn(rootAndChildren(band))
+    if (next === 'practice') startSession() // every visit is a fresh session
+    else focusOn(rootAndChildren(graph))
   }
 
   const select = (id: string) => {
     setSelectedNodeId(id)
-    const { children } = band.nodes[id]
+    const { children } = graph.nodes[id]
     if (children.length > 0) {
       setExpanded((prev) => new Set(prev).add(id))
       focusOn([id, ...children])
@@ -214,22 +191,22 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
       })
       focusOn([id])
       // Otherwise expandPath would immediately re-reveal the collapsed branch.
-      if (isStrictDescendant(band, selectedNodeId, id)) setSelectedNodeId(id)
+      if (isStrictDescendant(graph, selectedNodeId, id)) setSelectedNodeId(id)
     } else {
       setExpanded((prev) => new Set(prev).add(id))
-      focusOn([id, ...band.nodes[id].children])
+      focusOn([id, ...graph.nodes[id].children])
     }
   }
 
   const expandAllNodes = () => {
-    setExpanded(expandAll(band))
-    focusOn(Object.keys(band.nodes), { overview: true })
+    setExpanded(expandAll(graph))
+    focusOn(Object.keys(graph.nodes), { overview: true })
   }
 
   const collapseAll = () => {
     setExpanded(new Set(['root']))
     setSelectedNodeId('root')
-    focusOn(rootAndChildren(band))
+    focusOn(rootAndChildren(graph))
   }
 
   /** A new drill state; reaching 'complete' completes the session's line (once). */
@@ -247,8 +224,8 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
     const { leafId } = completed
     setMode('explore')
     setSelectedNodeId(leafId)
-    setExpanded((prev) => expandPath(band, prev, leafId))
-    const parentId = band.nodes[leafId].parentId
+    setExpanded((prev) => expandPath(graph, prev, leafId))
+    const parentId = graph.nodes[leafId].parentId
     focusOn(parentId === null ? [leafId] : [parentId, leafId])
   }
 
@@ -259,7 +236,7 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
   const practiseLine = (leafId: string) => {
     setMode('practice')
     setKind('lines')
-    startSession(band, leafId, 'lines')
+    startSession(leafId, 'lines')
   }
 
   return (
@@ -278,13 +255,11 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
           <span className="side-swatch" data-side={config.learner} aria-hidden="true" />
           as {config.learner === 'white' ? 'White' : 'Black'}
         </span>
-        <BandMenu bands={tree.bands} active={bandId} onChange={changeBand} />
       </SiteHeader>
       {game !== null ? (
         <main className="app-body app-body--practice">
           <GamePanel
             key={game.seq}
-            band={band}
             startMoves={game.startMoves}
             rng={rng}
             engineUrl={engineUrlParam()}
@@ -298,8 +273,7 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
         <main className="app-body app-body--explore">
           <aside className="tree-panel">
             <TreeCanvas
-              key={bandId}
-              band={band}
+              tree={graph}
               activeNodeId={selectedNodeId}
               hoveredOption={hoveredOption}
               expanded={visibleExpanded}
@@ -313,7 +287,6 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
           <ExplorePanel
             key={panelKey}
             tree={tree}
-            band={band}
             nodeId={selectedNodeId}
             hoveredOption={hoveredOption}
             onHoverOption={hoverOption}
@@ -326,21 +299,20 @@ export default function App({ progress, onReview, onPractiseLevel, onGamePlayed,
         // board area | practice panel, both rendered by PracticePanel; remounted for every line.
         <main className="app-body app-body--practice">
           <PracticePanel
-            key={`${bandId}:${kind}:${session.lineNo}:${session.stop}`}
-            band={band}
+            key={`${kind}:${session.lineNo}:${session.stop}`}
             kind={kind}
             onKindChange={changeKind}
             drill={drill}
             session={session}
-            dueToday={dueCount(progress, config.id, bandId, pickedAt)}
+            dueToday={dueCount(progress, config.id, pickedAt)}
             completed={completed}
             rng={rng}
             onDrill={updateDrill}
             onSlip={() => setSession(recordSlip)}
-            onSkip={() => startLine(skipLine(session), band)}
-            onNextLine={() => startLine(session, band)}
-            onLearnMore={() => startLine(learnMore(session), band)}
-            onReviewAnyway={() => startLine(reviewAnyway(session), band)}
+            onSkip={() => startLine(skipLine(session))}
+            onNextLine={() => startLine(session)}
+            onLearnMore={() => startLine(learnMore(session))}
+            onReviewAnyway={() => startLine(reviewAnyway(session))}
             onReviewLine={reviewLine}
             onReview={review}
             onPlayOn={() => playOn(drill.moves)}

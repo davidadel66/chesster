@@ -1,9 +1,9 @@
 import type { Rng } from '../drill'
-import type { BandId } from '../openings'
 import { isDue, moveState } from '../progress/progress'
 import type { Progress } from '../progress/progress'
 import { bandLineKeys, learnerMoveKey } from '../tree/annotations'
-import type { BandTree, OpeningTree } from '../tree/types'
+import { oneTree } from '../tree/types'
+import type { OpeningTree } from '../tree/types'
 
 /**
  * A focused Practice session (design-v2 §4.3; progress spec "Practice line picking"): whole lines picked up
@@ -11,7 +11,6 @@ import type { BandTree, OpeningTree } from '../tree/types'
  * function is pure.
  */
 export interface PracticeSession {
-  bandId: BandId
   lineNo: number
   done: number
   clean: number
@@ -27,7 +26,7 @@ export interface PracticeSession {
 
 /**
  * Why a pick found no line: 'cap', nothing is due and this session has introduced its allowance of New moves
- * though New moves remain; 'caught-up', nothing is due and no New move is left at this level.
+ * though New moves remain; 'caught-up', nothing is due and no New move is left in the opening.
  */
 export type Stop = 'cap' | 'caught-up'
 
@@ -37,9 +36,8 @@ const RETRY_AFTER = 2
 /** How many New moves a session introduces, and how many more each "Learn 10 more" allows (CONTEXT.md "New"). */
 export const NEW_PER_SESSION = 10
 
-export function newSession(bandId: BandId): PracticeSession {
+export function newSession(): PracticeSession {
   return {
-    bandId,
     lineNo: 0,
     done: 0,
     clean: 0,
@@ -54,7 +52,7 @@ export function newSession(bandId: BandId): PracticeSession {
   }
 }
 
-/** One line of a level: its leaf, its weight (`pathShare`) and the keys of your moves along it, trunk included. */
+/** One line of the tree: its leaf, its weight (`pathShare`) and the keys of your moves along it, trunk included. */
 export interface Line {
   leafId: string
   weight: number
@@ -62,7 +60,8 @@ export interface Line {
 }
 
 /** Every childless node as a line, depth-first in `children` order. A root-only band is one line: the band line. */
-export function linesOf(tree: OpeningTree, band: BandTree): Line[] {
+export function linesOf(tree: OpeningTree): Line[] {
+  const band = oneTree(tree)
   const bandLine = bandLineKeys(tree, band)
   const root = band.nodes[band.rootId]
   if (root.children.length === 0) return [{ leafId: band.rootId, weight: 1, keys: bandLine }]
@@ -78,14 +77,12 @@ export function linesOf(tree: OpeningTree, band: BandTree): Line[] {
   return out
 }
 
-/** `linesOf` per tree and band, so picking (once per line) replays each level's moves only once. */
-const linesCache = new WeakMap<OpeningTree, WeakMap<BandTree, Line[]>>()
+/** `linesOf` per tree, so picking (once per line) replays the tree's moves only once. */
+const linesCache = new WeakMap<OpeningTree, Line[]>()
 
-function cachedLinesOf(tree: OpeningTree, band: BandTree): Line[] {
-  let byBand = linesCache.get(tree)
-  if (byBand === undefined) linesCache.set(tree, (byBand = new WeakMap()))
-  let lines = byBand.get(band)
-  if (lines === undefined) byBand.set(band, (lines = linesOf(tree, band)))
+function cachedLinesOf(tree: OpeningTree): Line[] {
+  let lines = linesCache.get(tree)
+  if (lines === undefined) linesCache.set(tree, (lines = linesOf(tree)))
   return lines
 }
 
@@ -138,7 +135,6 @@ function weighted(lines: Line[], rng: Rng): Line {
 export function pickLine(
   s: PracticeSession,
   tree: OpeningTree,
-  band: BandTree,
   progress: Progress,
   now: number,
   rng: Rng,
@@ -148,7 +144,7 @@ export function pickLine(
   if (s.retry.length > 0 && s.sinceRetry >= RETRY_AFTER) {
     leafId = s.retry[0]
   } else {
-    const lines = cachedLinesOf(tree, band)
+    const lines = cachedLinesOf(tree)
     // Queued lines come back through the queue only.
     const open = lines.filter((l) => !s.retry.includes(l.leafId))
     const counted = (count: (key: string) => boolean): Scored[] =>

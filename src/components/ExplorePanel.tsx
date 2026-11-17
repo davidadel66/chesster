@@ -4,8 +4,8 @@ import { useOpeningData } from '../data/registry'
 import { prefersReducedMotion } from '../motion'
 import { Chess } from 'chess.js'
 import { formatPercent, lineMoves, moveLabel, playUci } from '../tree/format'
-import { mistakesOf } from '../tree/types'
-import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
+import { mistakesOf, oneTree } from '../tree/types'
+import type { OpeningTree, TreeNode } from '../tree/types'
 import { isMainLine, lineView, nodeAtPly, openingNameAt } from './lineView'
 import { MaterialRow } from './MaterialRow'
 import { MoveNote } from './MoveNote'
@@ -32,7 +32,6 @@ function replayStart(node: TreeNode, lineLength: number): number | null {
 
 interface ExplorePanelProps {
   tree: OpeningTree
-  band: BandTree
   nodeId: string
   hoveredOption: string | null // the reply chip under the pointer (or focused): its arrow is highlighted
   onHoverOption: (id: string | null) => void
@@ -42,14 +41,15 @@ interface ExplorePanelProps {
 }
 
 /**
- * Remounted (via `key`) whenever the band or selected node changes, which resets the cursor. A branch node
+ * Remounted (via `key`) whenever the selected node changes, which resets the cursor. A branch node
  * replays on mount: the parent's position, then Black's move, then White's reply (unless reduced motion).
  * Under the board, the replies at the cursor: picking one selects that child, so its two moves replay the same way.
  */
-export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption, onSelect, onPractise, onPlayOn }: ExplorePanelProps) {
+export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSelect, onPractise, onPlayOn }: ExplorePanelProps) {
   const { config, evals, notes } = useOpeningData()
-  const node = band.nodes[nodeId]
-  const moves = useMemo(() => lineMoves(tree, band, nodeId), [tree, band, nodeId])
+  const graph = useMemo(() => oneTree(tree), [tree])
+  const node = graph.nodes[nodeId]
+  const moves = useMemo(() => lineMoves(tree, graph, nodeId), [tree, graph, nodeId])
   const last = moves.length - 1
   const start = replayStart(node, moves.length)
   const [reducedMotion] = useState(prefersReducedMotion)
@@ -65,7 +65,7 @@ export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption,
    * pointer, and no pointer event says so (the tree would keep ringing its card).
    */
   const moveCursor = (next: number) => {
-    const rowOf = (c: number) => optionsAt(tree, band, nodeId, c).node.id
+    const rowOf = (c: number) => optionsAt(tree, graph, nodeId, c).node.id
     if (hoveredOption !== null && rowOf(next) !== rowOf(cursor)) onHoverOption(null)
     setPeek(null)
     setShowMistakes(false)
@@ -133,9 +133,9 @@ export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption,
 
   const openingName = node.opening ? node.opening.name : 'Unnamed line'
   // The note card names the opening reached at the cursor, and badges the most-played reply.
-  const atCursor = nodeAtPly(tree, band, nodeId, cursor)
+  const atCursor = nodeAtPly(tree, graph, nodeId, cursor)
   // The replies at the cursor: chips under the board, and arrows when the board shows their position.
-  const at = optionsAt(tree, band, nodeId, cursor)
+  const at = optionsAt(tree, graph, nodeId, cursor)
   const hovered = at.options.some((o) => o.id === hoveredOption) ? hoveredOption : null
   // The mistakes at the cursor's position, shown only when the board shows that position.
   const mistakes = at.onBoard ? mistakesOf(at.node) : []
@@ -201,8 +201,8 @@ export function ExplorePanel({ tree, band, nodeId, hoveredOption, onHoverOption,
           className="note-below"
           label={view.label}
           note={view.note}
-          name={peek !== null ? (at.node.opening?.name ?? config.name) : atCursor ? openingNameAt(band, atCursor, config.name) : undefined}
-          mainLine={peek === null && atCursor !== null && isMainLine(band, atCursor)}
+          name={peek !== null ? (at.node.opening?.name ?? config.name) : atCursor ? openingNameAt(graph, atCursor, config.name) : undefined}
+          mainLine={peek === null && atCursor !== null && isMainLine(graph, atCursor)}
         />
       </section>
 

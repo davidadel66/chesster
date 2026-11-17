@@ -18,7 +18,6 @@ function lichessGame(side: GameSummary['side'], result: GameSummary['result'], b
     playedAt: Date.UTC(2026, 10, 1),
     openingId: 'queens-gambit',
     side,
-    bandId: '1400-1800',
     result,
     inBookPlies: book,
     leftFirst: 'you',

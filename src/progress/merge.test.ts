@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mergeProgress } from './merge'
-import { emptyProgress, recordGame, recordReview, setGoal, setLevelIndex, setLichess } from './progress'
+import { emptyProgress, recordGame, recordReview, setGoal, setLichess, setOpeningIndex } from './progress'
 
 const t = (h: number) => new Date(2026, 9, 6, h).getTime()
 
@@ -35,16 +35,19 @@ describe('mergeProgress', () => {
     expect(m.chesscom).toBeNull()
   })
 
-  it('indexes and mastered levels are unioned; celebration dates take the later', () => {
-    let local = setLevelIndex(emptyProgress(), 'italian', 'u1400', ['a', 'b'], ['p'])
-    local = { ...local, celebrated: { goalDay: '2026-10-05', mastered: { italian: ['u1400'] }, fullDay: null } }
-    let remote = setLevelIndex(emptyProgress(), 'italian', 'u1400', ['b', 'c'])
-    remote = setLevelIndex(remote, 'sicilian', '1800plus', ['s'])
-    remote = { ...remote, celebrated: { goalDay: '2026-10-04', mastered: { italian: ['1800plus'] }, fullDay: '2026-10-01' } }
+  it('opening indexes, rebuild lists and celebrated openings are unioned; celebration dates take the later', () => {
+    let local = setOpeningIndex(emptyProgress(), 'italian', ['a', 'b'], ['p'])
+    local = { ...local, rebuild: ['scotch'], celebrated: { goalDay: '2026-10-05', openings: ['italian'], fullDay: null } }
+    let remote = setOpeningIndex(emptyProgress(), 'italian', ['b', 'c'], ['q'])
+    remote = setOpeningIndex(remote, 'sicilian', ['s'])
+    remote = { ...remote, rebuild: ['scotch', 'london'], celebrated: { goalDay: '2026-10-04', openings: ['sicilian'], fullDay: '2026-10-01' } }
     const m = mergeProgress(local, remote)
-    expect(m.index.italian.u1400).toEqual(['b', 'c', 'a'])
-    expect(m.index.sicilian['1800plus']).toEqual(['s'])
-    expect(m.punishIndex.italian.u1400).toEqual(['p'])
-    expect(m.celebrated).toEqual({ goalDay: '2026-10-05', mastered: { italian: ['1800plus', 'u1400'] }, fullDay: '2026-10-01' })
+    expect(m.openingIndex).toEqual({ italian: { moves: ['b', 'c', 'a'], punishes: ['q', 'p'] }, sicilian: { moves: ['s'], punishes: [] } })
+    expect(m.rebuild).toEqual(['scotch', 'london'])
+    expect(m.celebrated).toEqual({ goalDay: '2026-10-05', openings: ['sicilian', 'italian'], fullDay: '2026-10-01' })
+  })
+
+  it('no rebuild field when neither side has one', () => {
+    expect(mergeProgress(emptyProgress(), emptyProgress())).not.toHaveProperty('rebuild')
   })
 })

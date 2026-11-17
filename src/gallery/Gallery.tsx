@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { BandSwitcher } from '../components/BandSwitcher'
 import { SiteHeader } from '../components/SiteHeader'
 import { StreakChip } from '../components/StreakChip'
 import stats from '../data/openings.stats.json'
-import { BANDS, DEFAULT_BAND } from '../openings'
-import type { BandId, OpeningConfig, Side } from '../openings'
+import type { OpeningConfig, Side } from '../openings'
 import { readiness } from '../progress/readiness'
 import type { Progress } from '../progress/progress'
 import { openingsHash } from '../route'
+import { openingStats } from '../tree/stats'
 import { GalleryStats } from './GalleryStats'
 import { galleryList } from './screens'
 import { GalleryStage3D } from './stage/GalleryStage3D'
@@ -21,7 +20,6 @@ const SIDES: { side: Side; label: string }[] = [
   { side: 'white', label: 'White' },
   { side: 'black', label: 'Black' },
 ]
-const BAND_OPTIONS = BANDS.map((b) => ({ bandId: b.id, label: b.label }))
 const WHEEL_STEP = 60 // accumulated |deltaY| px per opening
 const WHEEL_LOCK_MS = 900
 const LINE_PX = 40 // deltaMode !== 0 (lines/pages) → px
@@ -31,30 +29,22 @@ const clampIndex = (i: number, count: number) => Math.max(0, Math.min(count - 1,
 
 interface GalleryProps {
   side: Side
-  /** Your progress (read only): each screen's mastery at the selected level, from its index (no tree loads). */
+  /** Your progress (read only): each screen's readiness, from its index (no tree loads). */
   progress: Progress
   /** Your streak, for the header chip. */
   streak: number
 }
 
 /**
- * `#/openings` (White) and `#/openings/black`: the level lives here and survives a side switch; the side's
- * screens are keyed by side, so switching goes back to its first opening.
+ * `#/openings` (White) and `#/openings/black`: the side's screens are keyed by side, so switching goes back to
+ * its first opening.
  */
 export default function Gallery({ side, progress, streak }: GalleryProps) {
-  const [band, setBand] = useState<BandId>(DEFAULT_BAND)
-  return (
-    <GalleryScreens key={side} side={side} band={band} onBandChange={setBand} progress={progress} streak={streak} />
-  )
-}
-
-interface GalleryScreensProps extends GalleryProps {
-  band: BandId
-  onBandChange: (band: BandId) => void
+  return <GalleryScreens key={side} side={side} progress={progress} streak={streak} />
 }
 
 /** One opening per screen; ← / →, the arrows or a scroll step through them (no wrap). */
-function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryScreensProps) {
+function GalleryScreens({ side, progress, streak }: GalleryProps) {
   const [index, setIndex] = useState(0)
   const mainRef = useRef<HTMLElement>(null)
   const list = LISTS[side]
@@ -91,7 +81,7 @@ function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryS
   }, [count])
 
   const config = list[index]
-  const bandStats = config ? stats.openings[config.id]?.[band] : undefined
+  const openingData = config ? openingStats(stats, config.id) : undefined
 
   return (
     <main className="gallery" data-testid="gallery" data-index={index} data-count={count} ref={mainRef}>
@@ -152,17 +142,16 @@ function GalleryScreens({ side, band, onBandChange, progress, streak }: GalleryS
             </button>
           ))}
         </div>
-        <BandSwitcher bands={BAND_OPTIONS} active={band} onChange={onBandChange} />
       </SiteHeader>
-      {config && bandStats ? (
+      {config && openingData ? (
         <div className="gallery-body">
-          <GalleryStage3D key={`${config.id}:${band}`} config={config} band={band} stats={bandStats} />
+          <GalleryStage3D key={config.id} config={config} stats={openingData} />
           <GalleryStats
             config={config}
-            stats={bandStats}
+            stats={openingData}
             index={index}
             count={count}
-            known={readiness(progress, config.id, band)}
+            known={readiness(progress, config.id)}
           />
         </div>
       ) : (

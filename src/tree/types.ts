@@ -1,4 +1,4 @@
-import type { BandId, Side, TreeParams } from '../openings'
+import type { Side, TreeParams } from '../openings'
 
 export interface Opening {
   eco: string
@@ -66,8 +66,9 @@ export interface TreeNode {
 /** A node's mistakes, [] when the tree carries none there (older data, or a position that doesn't branch). */
 export const mistakesOf = (node: Pick<TreeNode, 'mistakes'>): Mistake[] => node.mistakes ?? []
 
+/** An opening's one tree: its node graph (read it with `oneTree`). */
 export interface BandTree {
-  bandId: BandId
+  bandId: string // 'all' (one pooled tree); the three-level data's ids until ticket 05 rebuilds it
   label: string
   ratings: number[]
   rootId: 'root'
@@ -82,7 +83,22 @@ export interface OpeningTree {
   speeds: string[]
   params: TreeParams
   generatedAt: string // ISO timestamp (changes on every build-tree run)
-  bands: BandTree[] // in BANDS order
+  bands: BandTree[] // one entry, 'all' (the three-level data's three until ticket 05); read it with `oneTree`
+}
+
+/** The id of the tree file's one entry (spec "The tree format"). */
+export const ONE_TREE = 'all'
+/** The entry read until ticket 05 rebuilds the data as one tree: the three-level data's old default. */
+const FALLBACK = '1400-1800'
+
+/**
+ * The opening's one tree: the file's `all` entry, or until the data is rebuilt (ticket 05) the three-level
+ * data's 1400–1800 entry. Nothing else reads `bands`.
+ */
+export function oneTree(tree: Pick<OpeningTree, 'openingId' | 'bands'>): BandTree {
+  const found = tree.bands.find((b) => b.bandId === ONE_TREE) ?? tree.bands.find((b) => b.bandId === FALLBACK)
+  if (!found) throw new Error(`No tree in ${tree.openingId}'s file`)
+  return found
 }
 
 export type GameResult = '1-0' | '0-1' | '1/2-1/2'
