@@ -114,7 +114,7 @@ export interface Analysis {
   best: string | null
 }
 
-/** Evaluates positions for the builder's engine veto; results in the same order, White's point of view. */
+/** Evaluates positions for the builder's choice of your move (ADR 0009); results in the same order, White's point of view. */
 export interface PositionEvaluator {
   /** With best moves, for the builder's mistakes; without it, trees carry no mistakes. */
   analyseMany?(fens: string[]): Promise<Analysis[]>

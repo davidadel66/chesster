@@ -31,7 +31,7 @@ export function explorerUrl(play: string[], ratings: number[], speeds: string[])
   return `${EXPLORER}?${params}`
 }
 
-/** Minimal shape check: numeric white/draws/black and a `moves` array (what buildBandTree relies on). */
+/** Minimal shape check: numeric white/draws/black and a `moves` array (what buildTree relies on). */
 function isExplorerPosition(body: unknown): body is ExplorerPosition {
   if (typeof body !== 'object' || body === null) return false
   const b = body as Record<string, unknown>

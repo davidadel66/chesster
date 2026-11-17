@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { BANDS, OPENINGS, SPEEDS, treeParams } from '../src/openings'
+import { OPENINGS, SPEEDS, TREE_RATINGS, treeParams } from '../src/openings'
 import { positionKey } from '../src/tree/annotations'
 import { buildOpeningTree } from '../src/tree/build'
 import type { Analysis, Evaluation, PositionEvaluator } from '../src/tree/types'
@@ -9,7 +9,7 @@ import { analyseAll, gameOverResult } from './stockfish'
 
 const OUT_DIR = 'src/data'
 const CACHE_DIR = 'scripts/.cache'
-const DEPTH = 20 // engine-veto search depth; also names the cache, so a depth change starts a fresh one
+const DEPTH = 20 // search depth for your move's candidates and the mistakes; also names the cache, so a depth change starts a fresh one
 const EVAL_CACHE = `${CACHE_DIR}/evals-d${DEPTH}.json` // positionKey → Evaluation (Stockfish 19)
 const BEST_CACHE = `${CACHE_DIR}/best-d${DEPTH}.json` // positionKey → best move (standard UCI), for the mistakes
 
@@ -81,7 +81,7 @@ function writeCache(file: string, data: unknown): void {
 }
 
 /**
- * Engine evaluator: Stockfish 19 at DEPTH, cached by positionKey; only misses hit the engine. The veto needs
+ * Engine evaluator: Stockfish 19 at DEPTH, cached by positionKey; only misses hit the engine. Your move needs
  * evals alone (seeded from every committed evals file); the mistakes need best moves too, which only the
  * best-move cache holds, so a position evaluated before the mistakes existed is analysed once more.
  */
@@ -118,7 +118,7 @@ const evaluator: PositionEvaluator = {
 
 for (const opening of openings) {
   console.log(`=== ${opening.name} ===`)
-  const tree = await buildOpeningTree(opening, BANDS, client, treeParams(opening), SPEEDS, console.log, evaluator)
+  const tree = await buildOpeningTree(opening, TREE_RATINGS, client, treeParams(opening), SPEEDS, console.log, evaluator)
   mkdirSync(OUT_DIR, { recursive: true })
   writeFileSync(dataPath(opening.id, 'tree'), JSON.stringify(tree, null, 2) + '\n')
 }

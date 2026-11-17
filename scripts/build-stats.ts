@@ -1,8 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { AVAILABLE, BANDS, SPEEDS } from '../src/openings'
-import type { BandId } from '../src/openings'
+import { AVAILABLE, SPEEDS, TREE_RATINGS } from '../src/openings'
 import { computeOpeningStats } from '../src/tree/stats'
-import type { OpeningBandStats, OpeningsStatsFile } from '../src/tree/stats'
+import type { OpeningsStatsFile } from '../src/tree/stats'
 import type { EvalTable, OpeningTree } from '../src/tree/types'
 import { createHttpExplorer } from './explorer-http'
 import { dataPath, selectOpenings } from './openings-cli'
@@ -49,20 +48,16 @@ for (const opening of openings) {
   console.log(`=== ${opening.name} ===`)
   const tree = readJson<OpeningTree>(dataPath(opening.id, 'tree'))
   const evals = readJson<EvalTable>(dataPath(opening.id, 'evals'))
-  const bands = {} as Record<BandId, OpeningBandStats>
-  for (const config of BANDS) {
-    const band = tree.bands.find((b) => b.bandId === config.id)
-    if (!band) throw new Error(`${opening.id}: band ${config.id} missing from its tree`)
-    const startPos = await client.position([], config.ratings)
-    const rootPos = await client.position(opening.trunk, config.ratings)
-    const s = computeOpeningStats({ tree: band, evals, startPos, rootPos, side: opening.learner })
-    bands[config.id] = s
-    console.log(
-      `${config.label}: reach ${(s.reach * 100).toFixed(2)}%, ${s.games} games, ${s.lines} lines, ` +
-        `punishable ${s.punishable}/${s.opponentMoves}`,
-    )
-  }
-  out.openings[opening.id] = bands
+  // One tree per opening (ADR 0008): the tree file's single entry, with the start and root positions pooled the same way.
+  const one = tree.bands.find((b) => b.bandId === 'all')
+  if (!one) throw new Error(`${opening.id}: its tree has no 'all' entry — rebuild it with build-tree`)
+  const startPos = await client.position([], TREE_RATINGS)
+  const rootPos = await client.position(opening.trunk, TREE_RATINGS)
+  const s = computeOpeningStats({ tree: one, evals, startPos, rootPos, side: opening.learner })
+  console.log(
+    `reach ${(s.reach * 100).toFixed(2)}%, ${s.games} games, ${s.lines} lines, punishable ${s.punishable}/${s.opponentMoves}`,
+  )
+  out.openings[opening.id] = { all: s } as NonNullable<OpeningsStatsFile['openings'][typeof opening.id]>
 }
 
 writeFileSync(OUT, JSON.stringify(out, null, 2) + '\n')

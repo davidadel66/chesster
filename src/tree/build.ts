@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import type { BandConfig, OpeningConfig, Side, TreeParams } from '../openings'
+import type { OpeningConfig, Side, TreeParams } from '../openings'
 import { povScore } from './annotations'
 import { formatLine, sanLine } from './format'
 import type {
@@ -15,8 +15,9 @@ import type {
 
 const total = (p: ExplorerPosition) => p.white + p.draws + p.black
 const games = (m: ExplorerMove) => m.white + m.draws + m.black
-/** (your wins + draws/2) / games, from `side`'s view. */
-const learnerScore = (m: ExplorerMove, side: Side) => ((side === 'white' ? m.white : m.black) + m.draws / 2) / games(m)
+
+/** The first of the most played moves (explorer order breaks equal games). */
+const mostPlayed = (moves: ExplorerMove[]): ExplorerMove => moves.reduce((best, m) => (games(m) > games(best) ? m : best))
 
 /** Replays standard-UCI moves from the initial position; `turn` is the side to move after them. */
 function replayUci(moves: string[]): { sans: string[]; fen: string; turn: Side } {
@@ -38,22 +39,47 @@ function playSan(fen: string, san: string): { san: string; uci: string; fen: str
 /** What the builder needs from an opening (tests build castle-test fixtures that aren't real OPENINGS). */
 export type BuildOpening = Pick<OpeningConfig, 'name' | 'learner' | 'trunk'> & { id: string }
 
+/** The one pooled tree's entry in the tree file's `bands` (ADR 0008). */
+const POOL = { bandId: 'all', label: 'All ratings' } as const
+
 /**
- * Your move (ADR 0001): the most-played move among those played in at least minLearnerShare of the position's
- * games that score at least minLearnerScore for `side`; falls back to the most-played overall. Ties go to the first.
+ * The candidates for your move (ADR 0009), in explorer order: the moves played in at least minLearnerShare of the
+ * position's games. Where the line `continues` after your move, those with at least minGames games when there are
+ * any, so the line has games to grow from. No move at the share: the most played move alone.
  */
-function pickLearnerMove(pos: ExplorerPosition, params: TreeParams, side: Side): ExplorerMove {
+function yourMoveCandidates(pos: ExplorerPosition, params: TreeParams, continues: boolean): ExplorerMove[] {
   const posTotal = total(pos)
-  const qualified = pos.moves.filter(
-    (m) => games(m) / posTotal >= params.minLearnerShare && learnerScore(m, side) >= params.minLearnerScore,
-  )
-  const pool = qualified.length > 0 ? qualified : pos.moves
-  return pool.reduce((best, m) => (games(m) > games(best) ? m : best))
+  const common = pos.moves.filter((m) => games(m) / posTotal >= params.minLearnerShare)
+  if (common.length === 0) return [mostPlayed(pos.moves)]
+  const grown = continues ? common.filter((m) => games(m) >= params.minGames) : []
+  return grown.length > 0 ? grown : common
 }
 
-export async function buildBandTree(
+/**
+ * Your move among `candidates` (ADR 0009), given each one's score from your side (`povScore`; a missing or
+ * non-finite score never wins): the most played of those within pickMargin (inclusive) of the best score, equal
+ * games to explorer order. No usable score at all: the most played candidate.
+ */
+function pickYourMove(candidates: ExplorerMove[], scores: Array<number | undefined>, params: TreeParams): ExplorerMove {
+  const usable = (s: number | undefined): s is number => typeof s === 'number' && Number.isFinite(s)
+  const valid = scores.filter(usable)
+  if (valid.length === 0) return mostPlayed(candidates)
+  const best = Math.max(...valid)
+  const near = candidates.filter((_, i) => {
+    const s = scores[i]
+    return usable(s) && s >= best - params.pickMargin
+  })
+  return mostPlayed(near)
+}
+
+/**
+ * Builds the one tree of `opening` from the explorer's games at `ratings` (pooled). With an evaluator your move is
+ * the engine's pick (ADR 0009) and the tree carries the opponent's mistakes (with `analyseMany`); without one,
+ * your move is the most played candidate.
+ */
+export async function buildTree(
   opening: BuildOpening,
-  band: BandConfig,
+  ratings: number[],
   client: ExplorerClient,
   params: TreeParams,
   log?: (msg: string) => void,
@@ -62,31 +88,23 @@ export async function buildBandTree(
   const nodes: Record<string, TreeNode> = {}
 
   /**
-   * The usual pick; with an evaluator, replaced by the best commonly played move (share >= minCandidateShare)
-   * when that scores at least maxLearnerLoss better from your side. `line` = standard UCIs up to `fen`.
+   * Your move at `fen` (ADR 0009): one evaluateMany over the candidates' resulting positions. `line` = standard
+   * UCIs up to `fen`; `continues` = the line will be expanded after your move. Logs `[pick]` when the taught move
+   * isn't the position's most played.
    */
-  async function chooseLearnerMove(replyPos: ExplorerPosition, fen: string, line: string[]): Promise<ExplorerMove> {
-    const popular = pickLearnerMove(replyPos, params, opening.learner)
-    if (!evaluator) return popular
-
-    const replyTotal = total(replyPos)
-    const candidates = replyPos.moves.filter((m) => games(m) / replyTotal >= params.minCandidateShare)
-    if (!candidates.includes(popular)) candidates.push(popular)
-    const played = candidates.map((c) => playSan(fen, c.san))
-    const scores = (await evaluator.evaluateMany(played.map((p) => p.fen))).map((ev) => povScore(ev, opening.learner))
-
-    // Max score; ties go to more games, then to the earlier candidate (explorer order).
-    let best = 0
-    for (let i = 1; i < candidates.length; i++) {
-      const better = scores[i] > scores[best] || (scores[i] === scores[best] && games(candidates[i]) > games(candidates[best]))
-      if (better) best = i
+  async function chooseYourMove(pos: ExplorerPosition, fen: string, line: string[], continues: boolean): Promise<ExplorerMove> {
+    const candidates = yourMoveCandidates(pos, params, continues)
+    let scores: Array<number | undefined> = []
+    if (evaluator) {
+      const evals = await evaluator.evaluateMany(candidates.map((c) => playSan(fen, c.san).fen))
+      scores = candidates.map((_, i) => (evals[i] ? povScore(evals[i], opening.learner) : undefined))
     }
-    const usual = candidates.indexOf(popular)
-    const gain = scores[best] - scores[usual]
-    if (!(gain >= params.maxLearnerLoss)) return popular // written so a NaN score never vetoes
-
-    log?.(`[veto] ${band.label} ${formatLine(sanLine(line))}: ${played[usual].san} → ${played[best].san}`)
-    return candidates[best]
+    const taught = pickYourMove(candidates, scores, params)
+    const popular = mostPlayed(pos.moves)
+    if (taught !== popular) {
+      log?.(`[pick] ${formatLine(sanLine(line))}: ${popular.san} → ${taught.san}`)
+    }
+    return taught
   }
 
   /**
@@ -120,7 +138,7 @@ export async function buildBandTree(
         punish: { san: punish.san, uci: punish.uci },
         gain,
       })
-      log?.(`[mistake] ${band.label} ${formatLine(sanLine(line))}: ${played[i].san}? ${punish.san}! (+${gain})`)
+      log?.(`[mistake] ${formatLine(sanLine(line))}: ${played[i].san}? ${punish.san}! (+${gain})`)
     }
     return mistakes
   }
@@ -145,7 +163,7 @@ export async function buildBandTree(
 
     for (const { m, share } of kept) {
       const opp = playSan(node.fen, m.san)
-      const replyPos = await client.position([...nodePath, opp.uci], band.ratings)
+      const replyPos = await client.position([...nodePath, opp.uci], ratings)
       const opponentMove = { san: opp.san, uci: opp.uci, share, games: games(m) }
       const pathShare = node.pathShare * share
       const depth = node.depth + 1
@@ -169,7 +187,8 @@ export async function buildBandTree(
         continue
       }
 
-      const r = await chooseLearnerMove(replyPos, opp.fen, [...nodePath, opp.uci])
+      const continues = pathShare >= params.minPathShare && depth < params.maxDepth
+      const r = await chooseYourMove(replyPos, opp.fen, [...nodePath, opp.uci], continues)
       const learn = playSan(opp.fen, r.san)
       const child: TreeNode = {
         id: prefix + opp.uci + '.' + learn.uci,
@@ -187,9 +206,9 @@ export async function buildBandTree(
       nodes[child.id] = child
       node.children.push(child.id)
 
-      if (child.pathShare >= params.minPathShare && child.depth < params.maxDepth) {
+      if (continues) {
         const childPath = [...nodePath, opp.uci, learn.uci]
-        const nextPos = await client.position(childPath, band.ratings)
+        const nextPos = await client.position(childPath, ratings)
         child.opening = nextPos.opening ?? replyPos.opening ?? node.opening
         await expand(child, childPath, nextPos)
       }
@@ -197,7 +216,7 @@ export async function buildBandTree(
   }
 
   const trunkEnd = replayUci(opening.trunk)
-  const trunkPos = await client.position(opening.trunk, band.ratings)
+  const trunkPos = await client.position(opening.trunk, ratings)
   const root: TreeNode = {
     id: 'root',
     parentId: null,
@@ -217,10 +236,10 @@ export async function buildBandTree(
     await expand(root, opening.trunk, trunkPos)
   } else if (total(trunkPos) >= params.minGames && trunkPos.moves.length > 0) {
     // You're to move after the trunk: the root carries your first move and branches on the replies to it.
-    const r = await chooseLearnerMove(trunkPos, trunkEnd.fen, opening.trunk)
+    const r = await chooseYourMove(trunkPos, trunkEnd.fen, opening.trunk, true) // the root always branches on
     const first = playSan(trunkEnd.fen, r.san)
     const line = [...opening.trunk, first.uci]
-    const pos = await client.position(line, band.ratings)
+    const pos = await client.position(line, ratings)
     root.ply = line.length
     root.fen = first.fen
     root.learnerMove = { san: first.san, uci: first.uci, games: games(r), share: games(r) / total(trunkPos) }
@@ -229,12 +248,13 @@ export async function buildBandTree(
     await expand(root, line, pos)
   }
 
-  return { bandId: band.id, label: band.label, ratings: band.ratings, rootId: 'root', nodes }
+  return { ...POOL, ratings, rootId: 'root', nodes }
 }
 
+/** The opening's tree file: one tree from the explorer's games at `ratings` pooled (`TREE_RATINGS`), as `bands`' one entry. */
 export async function buildOpeningTree(
   opening: BuildOpening,
-  bands: BandConfig[],
+  ratings: number[],
   client: ExplorerClient,
   params: TreeParams,
   speeds: string[],
@@ -242,18 +262,13 @@ export async function buildOpeningTree(
   evaluator?: PositionEvaluator,
 ): Promise<OpeningTree> {
   const { sans: trunkSan } = replayUci(opening.trunk)
-  const built: BandTree[] = []
-  for (const band of bands) {
-    log?.(`Building band ${band.label}…`)
-    const tree = await buildBandTree(opening, band, client, params, log, evaluator)
-    const all = Object.values(tree.nodes)
-    const leaves = all.filter((n) => n.children.length === 0).length
-    const maxDepth = Math.max(...all.map((n) => n.depth))
-    const first = tree.nodes[tree.rootId].learnerMove
-    if (first) log?.(`${band.label}: first move ${first.san}`)
-    log?.(`${band.label}: ${all.length} nodes, ${leaves} leaves, max depth ${maxDepth}`)
-    built.push(tree)
-  }
+  const tree = await buildTree(opening, ratings, client, params, log, evaluator)
+  const all = Object.values(tree.nodes)
+  const leaves = all.filter((n) => n.children.length === 0).length
+  const maxDepth = Math.max(...all.map((n) => n.depth))
+  const first = tree.nodes[tree.rootId].learnerMove
+  if (first) log?.(`First move ${first.san}`)
+  log?.(`${all.length} nodes, ${leaves} leaves, max depth ${maxDepth}`)
   return {
     openingId: opening.id,
     name: opening.name,
@@ -263,6 +278,6 @@ export async function buildOpeningTree(
     speeds,
     params,
     generatedAt: new Date().toISOString(),
-    bands: built,
+    bands: [tree],
   }
 }

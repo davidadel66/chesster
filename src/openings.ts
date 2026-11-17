@@ -158,7 +158,7 @@ export const AVAILABLE: OpeningId[] = [
   'dutch',
 ]
 
-export type BandId = 'u1400' | '1400-1800' | '1800plus'
+export type BandId = 'u1400' | '1400-1800' | '1800plus' | 'all' // 'all': the one pooled tree (ADR 0008)
 export interface BandConfig {
   id: BandId
   label: string
@@ -171,6 +171,8 @@ export const BANDS: BandConfig[] = [
 ]
 export const DEFAULT_BAND: BandId = '1400-1800'
 export const SPEEDS = ['blitz', 'rapid', 'classical']
+/** Every Lichess explorer rating group: each opening's one tree pools them all (ADR 0008). */
+export const TREE_RATINGS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500]
 
 export interface TreeParams {
   minShare: number
@@ -178,10 +180,8 @@ export interface TreeParams {
   minPathShare: number
   minGames: number
   maxDepth: number
-  minLearnerScore: number
-  minLearnerShare: number // your move must be played in at least this share of the position's games (ADR 0001)
-  maxLearnerLoss: number // centipawns: veto the usual pick for your move when a candidate scores at least this much better
-  minCandidateShare: number // moves below this share of the position's games are never engine candidates for your move
+  minLearnerShare: number // a candidate for your move is played in at least this share of the position's games (ADR 0009)
+  pickMargin: number // centipawns: of the candidates within this of the engine's best (inclusive), the most played is taught
   minMistakeShare: number // an opponent move this common (and with minGames games), not a reply, is a mistake candidate
   minMistakeGain: number // centipawns: a candidate is a mistake when your best answer leaves you at least this much better
   maxMistakes: number // mistakes kept per position, most played first
@@ -192,10 +192,8 @@ export const TREE_PARAMS: TreeParams = {
   minPathShare: 0.05,
   minGames: 300,
   maxDepth: 6,
-  minLearnerScore: 0.45,
   minLearnerShare: 0.05,
-  maxLearnerLoss: 100,
-  minCandidateShare: 0.02,
+  pickMargin: 20,
   minMistakeShare: 0.02,
   minMistakeGain: 100,
   maxMistakes: 3,

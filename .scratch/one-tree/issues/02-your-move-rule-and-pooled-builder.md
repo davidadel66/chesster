@@ -1,6 +1,6 @@
 # 02: Your move is the engine's best played move; one pooled tree per opening in the builder
 
-Status: ready-for-agent
+Status: ready-for-human (built on `ot/02-rule`; left for a human: the merge into `feat/one-tree`. Built as specified, plus: `BandId` gains `'all'` (one additive line in `src/openings.ts`, so `BandTree.bandId` and the stats file type the one entry without touching the app); `src/data/opening-tree.test.ts` compares the committed trees' params minus `pickMargin` with `toMatchObject` until ticket 05 rebuilds the data (restore `toEqual` there); `notes-todo`, `audit-moves` and `build-evals` keep looping over `bands`, which reads the one entry and still runs on the three-level data until ticket 05)
 
 Blocked by: 01
 
@@ -16,11 +16,11 @@ The builder teaches your move by the new rule and builds one tree per opening fr
 
 ## Acceptance criteria
 
-- [ ] Unit (`src/tree/build.test.ts`, fixture explorer + fake evaluator): best wins; a within-20 cp candidate with more games wins; exactly 20 within, 21 not; anchored at the best (A best, B −15 more popular than A, C −30 most popular → B); a 4% engine-best move is never taught; where the line continues a 6%-share move under `minGames` loses to a 300+-game move, and at a leaf it may win; no 5% candidate → most played; NaN / missing scores; a mate for you beats any cp; no evaluator → most played; one `evaluateMany` per your-move position.
-- [ ] Unit: the built tree has one `all` entry with the nine ratings; every explorer call passes them.
-- [ ] The veto tests are replaced, not left skipped; the engine-veto behaviour no longer exists.
-- [ ] `TreeParams` has no `minLearnerScore` / `maxLearnerLoss` / `minCandidateShare`; `tsc -b` (the tools config too) passes.
-- [ ] Full check green (the app and data are untouched).
+- [x] Unit (`src/tree/build.test.ts`, fixture explorer + fake evaluator): best wins; a within-20 cp candidate with more games wins; exactly 20 within, 21 not; anchored at the best (A best, B −15 more popular than A, C −30 most popular → B); a 4% engine-best move is never taught; where the line continues a 6%-share move under `minGames` loses to a 300+-game move, and at a leaf it may win; no 5% candidate → most played; NaN / missing scores; a mate for you beats any cp; no evaluator → most played; one `evaluateMany` per your-move position.
+- [x] Unit: the built tree has one `all` entry with the nine ratings; every explorer call passes them.
+- [x] The veto tests are replaced, not left skipped; the engine-veto behaviour no longer exists.
+- [x] `TreeParams` has no `minLearnerScore` / `maxLearnerLoss` / `minCandidateShare`; `tsc -b` (the tools config too) passes.
+- [x] Full check green (the app and data are untouched).
 
 ## Files likely touched
 

@@ -17,14 +17,14 @@ const all = process.argv.includes('--all')
 
 /**
  * Per tree move key: the opening name to ground its note in, and (opponent moves, and your first move after the
- * trunk) the max Lichess share over the levels.
+ * trunk) the max Lichess share over the tree's entries (one per opening since ADR 0008; the three-level data has three).
  */
 function treeMoveInfo(tree: OpeningTree): Map<string, { opening: string | null; share?: number }> {
   const treeMoves = new Map<string, { opening: string | null; share?: number }>()
   const trunk = replayUcis(tree.trunk)
   const trunkFen = trunk.length > 0 ? trunk[trunk.length - 1].fen : new Chess().fen()
   for (const band of tree.bands) {
-    // Your first move after the trunk (a level's root learnerMove): the root's name, which is the one after it.
+    // Your first move after the trunk (an entry's root learnerMove): the root's name, which is the one after it.
     const first = band.nodes[band.rootId].learnerMove
     if (first) {
       const key = moveKey(trunkFen, first.uci)
