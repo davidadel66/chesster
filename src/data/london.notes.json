@@ -86,6 +86,20 @@
     "rnbqkbnr/pp2pppp/8/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq -|c5d4": "Black releases the central tension right away, trading the c-pawn to open the c-file and clarify the pawn structure early.",
     "rnbqkbnr/pp2pppp/8/3p4/3p1B2/4P3/PPP2PPP/RN1QKBNR w KQkq -|e3d4": "White recaptures with the e-pawn, keeping a pawn in the centre and opening the e-file for White's rook and queen.",
     "rnbqkbnr/pp2pppp/8/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq -|e7e6": "Black backs up d5 and frees the dark-squared bishop, keeping the tension against d4 in a solid, flexible setup.",
-    "rnbqkbnr/pp2pppp/8/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq -|g8f6": "Black develops the kingside knight, keeping the pressure on d4 and preparing to add more with Nc6 and Qb6."
+    "rnbqkbnr/pp2pppp/8/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR b KQkq -|g8f6": "Black develops the kingside knight, keeping the pressure on d4 and preparing to add more with Nc6 and Qb6.",
+    "r1bqkb1r/ppp1pppp/2n2n2/3p4/3P1B2/4PN2/PPP2PPP/RN1QKB1R b KQkq -|e7e5": "Black strikes in the centre with the e-pawn, but it is a mistake: e5 is guarded only by the c6 knight while White's d-pawn, knight and bishop all hit it.",
+    "r1bqkb1r/ppp2ppp/2n2n2/3pp3/3P1B2/4PN2/PPP2PPP/RN1QKB1R w KQkq -|d4e5": "White takes on e5 with the pawn and hits the f6 knight; Black can't win the pawn back, because …Nxe5 Nxe5 just loses the knight.",
+    "r2qkb1r/ppp1pppp/2n2n2/3p4/3P1Bb1/4PN2/PPP1BPPP/RN1QK2R b KQkq -|e7e5": "Black pushes the e-pawn to free the game, but with the knight on f3 no longer pinned, e5 is attacked three times and guarded only by the c6 knight.",
+    "r2qkb1r/ppp2ppp/2n2n2/3pp3/3P1Bb1/4PN2/PPP1BPPP/RN1QK2R w KQkq -|f3e5": "The knight grabs the e5 pawn and now hits the g4 bishop and the c6 knight; …Nxe5 Bxe5 still leaves Black a clean pawn down.",
+    "r2qkbnr/ppp1pppp/2n5/5b2/2BP1B2/4P3/PP3PPP/RN1QK1NR b KQkq -|f7f6": "Black prepares a big …e5 push, but it is a mistake: f6 takes the knight's best square and weakens the light squares on the c4 bishop's diagonal to g8.",
+    "r2qkbnr/ppp1p1pp/2n2p2/5b2/2BP1B2/4P3/PP3PPP/RN1QK1NR w KQkq -|f4g3": "The bishop steps back to g3 before …e5 can hit it with tempo, and Black is left with a loose e6 square and a king that can't castle quickly.",
+    "r2qkb1r/ppp1pppp/2n2n2/3p1b2/2PP1B2/2N1P3/PP3PPP/R2QKBNR b KQkq -|e7e5": "Black tries the freeing …e5 break, but it simply loses a pawn, since e5 is attacked by the bishop and d-pawn and defended only by the c6 knight.",
+    "r2qkb1r/ppp2ppp/2n2n2/3ppb2/2PP1B2/2N1P3/PP3PPP/R2QKBNR w KQkq -|d4e5": "White takes on e5 with the pawn and hits the f6 knight; …Nxe5 runs into Bxe5, so Black is simply a pawn down.",
+    "r2qkbnr/ppp1pppp/8/3p1b2/QnPP1B2/4P3/PP3PPP/RN2KBNR b KQkq -|d8d7": "Black blocks the check with the queen to offer a trade, but it is a blunder: the knight on b4 is still attacked and nothing defends it.",
+    "r3kbnr/pppqpppp/8/3p1b2/QnPP1B2/4P3/PP3PPP/RN2KBNR w KQkq -|a4b4": "The queen simply takes the undefended knight on b4, and Black has nothing to win it back with, so White is a whole piece up.",
+    "rn1qkb1r/ppp2ppp/4pn2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq -|c7c5": "Black hits the centre with the c-pawn, a standard idea, but with the bishops facing each other it loosens b5 and leaves Black's pawns easy targets.",
+    "rn1qkb1r/pp3ppp/4pn2/2pp1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R w KQkq -|d3f5": "White trades on f5 so the e-pawn must recapture, leaving Black with doubled f-pawns, while the queen heads to d3 to hit f5 and eye b5.",
+    "r2qkbnr/ppp2ppp/2n1p3/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R b KQkq -|d8f6": "The queen comes to f6 to press on the f4 bishop and the long diagonal, but it is a mistake that leaves the c7 pawn without its only defender.",
+    "r3kbnr/ppp2ppp/2n1pq2/3p1b2/3P1B2/3BPN2/PPP2PPP/RN1QK2R w KQkq -|f4c7": "The bishop simply takes the pawn on c7, which the queen left behind, and it can drop back to g3 when Black tries to chase it."
   }
 }
