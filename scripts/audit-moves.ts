@@ -3,6 +3,7 @@ import { Chess } from 'chess.js'
 import { AVAILABLE, OPENINGS } from '../src/openings'
 import { formatEval, positionKey, povScore } from '../src/tree/annotations'
 import { bandLine, lineMoves, playUci } from '../src/tree/format'
+import { oneTree } from '../src/tree/types'
 import type { Analysis, Evaluation, OpeningTree } from '../src/tree/types'
 import { dataPath } from './openings-cli'
 import { analyseAll } from './stockfish'
@@ -49,24 +50,23 @@ for (const o of openings) {
   const tree = JSON.parse(readFileSync(dataPath(o.id, 'tree'), 'utf8')) as OpeningTree
   const committed = JSON.parse(readFileSync(dataPath(o.id, 'evals'), 'utf8')) as { evals: Record<string, Evaluation> }
   Object.assign(evalCache, committed.evals)
-  for (const band of tree.bands) {
-    for (const node of Object.values(band.nodes)) {
-      if (!node.learnerMove) continue
-      let before: string
-      if (node.parentId === null) {
-        const line = bandLine(tree, band).slice(0, -1) // the trunk: the root's first move is the last band-line move
-        const c = new Chess()
-        for (const u of line) playUci(c, u)
-        before = c.fen()
-      } else {
-        const c = new Chess(band.nodes[node.parentId].fen)
-        playUci(c, node.opponentMove!.uci)
-        before = c.fen()
-      }
-      taughtPositions.push({ fen: before, openingId: o.id, band: band.bandId, nodeId: node.id })
-      const key = positionKey(before)
-      if (!Object.hasOwn(bestCache, key) || !Object.hasOwn(evalCache, key)) toAnalyse.set(key, before)
+  const band = oneTree(tree)
+  for (const node of Object.values(band.nodes)) {
+    if (!node.learnerMove) continue
+    let before: string
+    if (node.parentId === null) {
+      const line = bandLine(tree, band).slice(0, -1) // the trunk: the root's first move is the last band-line move
+      const c = new Chess()
+      for (const u of line) playUci(c, u)
+      before = c.fen()
+    } else {
+      const c = new Chess(band.nodes[node.parentId].fen)
+      playUci(c, node.opponentMove!.uci)
+      before = c.fen()
     }
+    taughtPositions.push({ fen: before, openingId: o.id, band: band.bandId, nodeId: node.id })
+    const key = positionKey(before)
+    if (!Object.hasOwn(bestCache, key) || !Object.hasOwn(evalCache, key)) toAnalyse.set(key, before)
   }
 }
 console.log(`${taughtPositions.length} taught moves; ${toAnalyse.size} positions to analyse at depth ${DEPTH}`)
@@ -96,30 +96,29 @@ if (toAnalyse.size > 0) {
 
 for (const o of openings) {
   const tree = JSON.parse(readFileSync(dataPath(o.id, 'tree'), 'utf8')) as OpeningTree
-  for (const band of tree.bands) {
-    for (const node of Object.values(band.nodes)) {
-      if (!node.learnerMove) continue
-      const tp = taughtPositions.find((t) => t.openingId === o.id && t.band === band.bandId && t.nodeId === node.id)!
-      const key = positionKey(tp.fen)
-      const best = bestCache[key]
-      const bestEval = evalCache[key] // the position's eval is the eval of its best line
-      const taughtEval = evalCache[positionKey(node.fen)]
-      if (!best || !bestEval || !taughtEval) continue
-      const bestSan = playUci(new Chess(tp.fen), best).san
-      const loss = Math.max(0, povScore(bestEval, tree.learner) - povScore(taughtEval, tree.learner))
-      const line = lineMoves(tree, band, node.id).map((m) => m.san)
-      rows.push({
-        opening: tree.name,
-        band: band.label,
-        line: line.slice(0, -1).join(' '),
-        taught: node.learnerMove.san,
-        taughtEval,
-        best: bestSan,
-        bestEval,
-        loss: Math.min(loss, 1000),
-        games: node.games,
-      })
-    }
+  const band = oneTree(tree)
+  for (const node of Object.values(band.nodes)) {
+    if (!node.learnerMove) continue
+    const tp = taughtPositions.find((t) => t.openingId === o.id && t.band === band.bandId && t.nodeId === node.id)!
+    const key = positionKey(tp.fen)
+    const best = bestCache[key]
+    const bestEval = evalCache[key] // the position's eval is the eval of its best line
+    const taughtEval = evalCache[positionKey(node.fen)]
+    if (!best || !bestEval || !taughtEval) continue
+    const bestSan = playUci(new Chess(tp.fen), best).san
+    const loss = Math.max(0, povScore(bestEval, tree.learner) - povScore(taughtEval, tree.learner))
+    const line = lineMoves(tree, band, node.id).map((m) => m.san)
+    rows.push({
+      opening: tree.name,
+      band: band.label,
+      line: line.slice(0, -1).join(' '),
+      taught: node.learnerMove.san,
+      taughtEval,
+      best: bestSan,
+      bestEval,
+      loss: Math.min(loss, 1000),
+      games: node.games,
+    })
   }
 }
 

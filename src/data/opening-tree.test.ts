@@ -2,9 +2,10 @@
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
-import { AVAILABLE, BANDS, OPENINGS, SPEEDS, treeParams } from '../openings';
-import type { BandConfig, OpeningConfig, OpeningId } from '../openings';
+import { AVAILABLE, OPENINGS, SPEEDS, TREE_RATINGS, treeParams } from '../openings';
+import type { OpeningConfig, OpeningId } from '../openings';
 import { bandLine, lineMoves } from '../tree/format';
+import { oneTree } from '../tree/types';
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types';
 
 // Invariants on the REAL committed data, for every OPENINGS entry whose `src/data/<id>.tree.json`
@@ -32,6 +33,13 @@ const EXPECTED_ANSWERS: Partial<Record<OpeningId, string[]>> = {
   dutch: ['Nf6', 'e6', 'fxe4', 'g6', 'd6'],
 };
 
+/**
+ * Openings whose pooled tree has no opponent mistakes (one-tree spec, Risks: the pool leans to mid ratings, so an
+ * error common only at low ratings falls under the 2% floor). London: the three-level tree's only one, Under 1400's
+ * 4…e5 (2.4%), is diluted below 2% when every rating is pooled.
+ */
+const WITHOUT_MISTAKES: OpeningId[] = ['london'];
+
 const treeUrl = (id: string): URL => new URL(`./${id}.tree.json`, import.meta.url);
 /** OPENINGS entries with a committed tree file. */
 const PRESENT: OpeningConfig[] = OPENINGS.filter((o) => existsSync(treeUrl(o.id)));
@@ -43,12 +51,6 @@ function loadTree(id: string): OpeningTree {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function getBand(tree: OpeningTree, id: BandConfig['id']): BandTree {
-  const band = tree.bands.find((b) => b.bandId === id);
-  if (!band) throw new Error(`band ${id} missing from ${tree.openingId}.tree.json`);
-  return band;
-}
 
 /** Plays a standard-UCI move with chess.js, rethrowing an illegal move with context. */
 function playUci(chess: Chess, uci: string, ctx: string) {
@@ -123,14 +125,13 @@ describe('tree files checked', () => {
 describe.each(PRESENT)('$id.tree.json — top level', (cfg) => {
   const TREE = loadTree(cfg.id);
 
-  it('has exactly 3 bands, in BANDS order, with matching id, label and ratings', () => {
-    expect(TREE.bands).toHaveLength(3);
-    expect(TREE.bands.map((b) => b.bandId)).toEqual(BANDS.map((b) => b.id));
-    TREE.bands.forEach((b, i) => {
-      expect(b.label).toBe(BANDS[i].label);
-      expect(b.ratings).toEqual(BANDS[i].ratings);
-      expect(b.rootId).toBe('root');
-    });
+  it("has one entry, the pooled tree: 'all', every explorer rating group (ADR 0008)", () => {
+    expect(TREE.bands).toHaveLength(1);
+    const [one] = TREE.bands;
+    expect(one.bandId).toBe('all');
+    expect(one.label).toBe('All ratings');
+    expect(one.ratings).toEqual(TREE_RATINGS);
+    expect(one.rootId).toBe('root');
   });
 
   it("records the config's id, name, learner and trunk, and trunkSan = the trunk replayed with chess.js", () => {
@@ -142,11 +143,7 @@ describe.each(PRESENT)('$id.tree.json — top level', (cfg) => {
   });
 
   it("params equal the opening's merged parameters (shared plus its override) and speeds equal SPEEDS", () => {
-    // Until ticket 05 (one-tree) rebuilds the data: it was built under ADR 0001's your-move params, so the new
-    // pickMargin is absent and the retired ones linger; every other param must match. Ticket 05 restores toEqual.
-    const { pickMargin, ...rest } = treeParams(cfg);
-    expect(pickMargin).toBe(20);
-    expect(TREE.params).toMatchObject(rest);
+    expect(TREE.params).toEqual(treeParams(cfg));
     expect(TREE.speeds).toEqual(SPEEDS);
   });
 
@@ -164,16 +161,16 @@ describe.each(PRESENT)('$id.tree.json — top level', (cfg) => {
 });
 
 // ---------------------------------------------------------------------------
-// Per-band invariants
+// The one tree's invariants
 // ---------------------------------------------------------------------------
 
 describe.each(PRESENT)('$id.tree.json', (cfg) => {
   const TREE = loadTree(cfg.id);
   const P = treeParams(cfg); // the cutoffs this opening's tree was built with
 
-  describe.each(BANDS)('band $id', (bandCfg) => {
+  describe('the one tree', () => {
     it('has 15–150 nodes, each keyed by its own id', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       const entries = Object.entries(band.nodes);
       expect(entries.length).toBeGreaterThanOrEqual(15);
       expect(entries.length).toBeLessThanOrEqual(150);
@@ -181,7 +178,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it('root is well-formed: band-line position, ply = band-line length, pathShare 1, no opponent move, ≥ 2 children', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       const root = band.nodes.root;
       expect(root).toBeDefined();
       expect(root.id).toBe('root');
@@ -202,7 +199,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     // No shipped opening has you to move after its trunk (ADR 0002), so every opening takes the first branch today;
     // the second keeps a root that carries your first move checked for future "as White" versions of Black's openings.
     it("root's first move: none when the opponent is to move after the trunk; else present and legal", () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       const first = band.nodes.root.learnerMove;
       if (turnAfter(cfg.trunk) !== cfg.learner) {
         expect(first).toBeNull();
@@ -222,7 +219,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it('only the root lacks a parent or an opponent move', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of Object.values(band.nodes)) {
         if (n.id === 'root') continue;
         expect(n.parentId, n.id).not.toBeNull();
@@ -232,7 +229,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it("every non-root node's parent exists, lists it exactly once, and is one level up", () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of nonRoot(band)) {
         const parent = band.nodes[n.parentId];
         expect(parent, `parent of ${n.id}`).toBeDefined();
@@ -242,7 +239,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it('every listed child exists and points back to its parent; no duplicates', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of Object.values(band.nodes)) {
         expect(new Set(n.children).size, `${n.id} children unique`).toBe(n.children.length);
         for (const c of n.children) {
@@ -254,7 +251,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it('every node is reachable from the root (no orphans, no cycles)', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       const seen = new Set<string>();
       const stack = ['root'];
       while (stack.length) {
@@ -267,7 +264,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it('children are ordered by opponentMove.games descending, at most maxChildren', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of Object.values(band.nodes)) {
         expect(n.children.length, n.id).toBeLessThanOrEqual(P.maxChildren);
         const games = n.children.map((c) => band.nodes[c].opponentMove?.games ?? NaN);
@@ -278,7 +275,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it('minShare ≤ share ≤ 1, and games = opponentMove.games', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of nonRoot(band)) {
         const om = n.opponentMove as NonNullable<TreeNode['opponentMove']>;
         expect(om.share, n.id).toBeGreaterThanOrEqual(P.minShare);
@@ -289,7 +286,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it("siblings' shares are games / the same position total (root children: games / root.games)", () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of Object.values(band.nodes)) {
         const kids = n.children.map((c) => band.nodes[c].opponentMove as NonNullable<TreeNode['opponentMove']>);
         const sum = kids.reduce((s, k) => s + k.share, 0);
@@ -309,7 +306,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it("pathShare = product of the opponent shares from the root's child down to the node (±1e-9)", () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of nonRoot(band)) {
         const product = pathFromRoot(band, n).reduce((p, a) => p * (a.opponentMove?.share ?? NaN), 1);
         expect(Math.abs(n.pathShare - product), n.id).toBeLessThanOrEqual(EPS);
@@ -319,7 +316,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it('depth ≤ maxDepth; only nodes with a learnerMove, depth < maxDepth and pathShare ≥ minPathShare have children', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of Object.values(band.nodes)) {
         expect(n.depth, n.id).toBeLessThanOrEqual(P.maxDepth);
         if (n.id === 'root' || n.children.length === 0) continue;
@@ -330,7 +327,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it("ids are the parent's id prefix plus the node's own '.'-joined UCIs", () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of nonRoot(band)) {
         const prefix = n.parentId === 'root' ? '' : n.parentId + '.';
         expect(n.id).toBe(prefix + ownUcis(n).join('.'));
@@ -338,7 +335,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it('no stored UCI is malformed or king-takes-rook castling (e1h1, e1a1, e8h8, e8a8)', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of nonRoot(band)) {
         for (const u of ownUcis(n)) {
           expect(u, n.id).toMatch(UCI_RE);
@@ -348,7 +345,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it("each node's moves are legal from its parent's fen, opponent then you, with chess.js SAN; fen and ply follow", () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       const you = cfg.learner === 'white' ? 'w' : 'b';
       for (const n of nonRoot(band)) {
         const parent = band.nodes[n.parentId];
@@ -369,7 +366,7 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it("replaying lineMoves(tree, band, id) from the initial position reproduces every node's fen and ply", () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of Object.values(band.nodes)) {
         const line = lineMoves(TREE, band, n.id);
         const expectedUcis = [...bandLine(TREE, band), ...pathFromRoot(band, n).flatMap(ownUcis)];
@@ -386,14 +383,14 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
     });
 
     it('mistakes (gamification "Deviation drills"): legal from the node, not a reply, common enough, most played first, at most maxMistakes, each punish legal and the gain at least minMistakeGain', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of Object.values(band.nodes)) {
         const mistakes = n.mistakes ?? [];
         expect(mistakes.length, n.id).toBeLessThanOrEqual(P.maxMistakes);
         const replies = new Set(n.children.map((id) => band.nodes[id].opponentMove?.uci));
         let lastGames = Infinity;
         for (const m of mistakes) {
-          const ctx = `${bandCfg.id}/${n.id} ${m.san}`;
+          const ctx = `${n.id} ${m.san}`;
           expect(UCI_RE.test(m.uci), ctx).toBe(true);
           expect(ROOK_CASTLING, ctx).not.toContain(m.uci);
           expect(replies.has(m.uci), `${ctx}: a mistake is never a reply`).toBe(false);
@@ -412,13 +409,14 @@ describe.each(PRESENT)('$id.tree.json', (cfg) => {
       }
     });
 
-    it('at least one level of the opening keeps a mistake (the engine finds punishable moves at every level in practice)', () => {
-      const all = TREE.bands.flatMap((b) => Object.values(b.nodes).flatMap((n) => n.mistakes ?? []));
-      expect(all.length).toBeGreaterThan(0);
+    it('keeps at least one mistake (the engine finds punishable moves in nearly every opening), unless listed', () => {
+      const all = Object.values(oneTree(TREE).nodes).flatMap((n) => n.mistakes ?? []);
+      if (WITHOUT_MISTAKES.includes(cfg.id)) expect(all, 'listed as without mistakes').toHaveLength(0);
+      else expect(all.length).toBeGreaterThan(0);
     });
 
     it('opening is null or a non-empty { eco, name }', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       for (const n of Object.values(band.nodes)) {
         if (n.opening === null) continue;
         expect(typeof n.opening.eco, n.id).toBe('string');
@@ -444,23 +442,23 @@ describe.each(BLACK_OWN)("$id — Black's own opening's tree", (cfg) => {
     expect(EXPECTED_ANSWERS[cfg.id], `EXPECTED_ANSWERS['${cfg.id}']`).toBeDefined();
   });
 
-  describe.each(BANDS)('band $id', (bandCfg) => {
+  describe('the one tree', () => {
     it('White is to move at the root, which carries no first move', () => {
-      const root = getBand(TREE, bandCfg.id).nodes.root;
+      const root = oneTree(TREE).nodes.root;
       expect(new Chess(root.fen).turn()).toBe('w');
       expect(root.learnerMove).toBeNull();
       expect(root.ply).toBe(cfg.trunk.length);
     });
 
     it('has at least 2 White replies at the root', () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       const replies = band.nodes.root.children.map((c) => band.nodes[c].opponentMove);
       expect(replies.length).toBeGreaterThanOrEqual(2);
       for (const r of replies) expect(r, 'a root reply has an opponent move').not.toBeNull();
     });
 
     it("your answer to each of White's root replies is in the expected-answers table (drift guard)", () => {
-      const band = getBand(TREE, bandCfg.id);
+      const band = oneTree(TREE);
       const allowed = EXPECTED_ANSWERS[cfg.id] ?? [];
       const drifted = band.nodes.root.children
         .map((c) => band.nodes[c])

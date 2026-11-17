@@ -3,6 +3,7 @@ import { Chess } from 'chess.js'
 import { formatEval, learnerRepliesTo, mistakeMoves, moveKey, positionKey, showableMoves } from '../src/tree/annotations'
 import { formatLine, formatPercent, moveLabel, playUci, replayUcis } from '../src/tree/format'
 import type { OpeningConfig } from '../src/openings'
+import { oneTree } from '../src/tree/types'
 import type { EvalTable, NoteTable, OpeningTree, ShowableMove } from '../src/tree/types'
 import { dataPath, selectOpeningsWithTree } from './openings-cli'
 
@@ -17,37 +18,36 @@ const all = process.argv.includes('--all')
 
 /**
  * Per tree move key: the opening name to ground its note in, and (opponent moves, and your first move after the
- * trunk) the max Lichess share over the tree's entries (one per opening since ADR 0008; the three-level data has three).
+ * trunk) the max Lichess share in the one tree (ADR 0008).
  */
 function treeMoveInfo(tree: OpeningTree): Map<string, { opening: string | null; share?: number }> {
   const treeMoves = new Map<string, { opening: string | null; share?: number }>()
   const trunk = replayUcis(tree.trunk)
   const trunkFen = trunk.length > 0 ? trunk[trunk.length - 1].fen : new Chess().fen()
-  for (const band of tree.bands) {
-    // Your first move after the trunk (an entry's root learnerMove): the root's name, which is the one after it.
-    const first = band.nodes[band.rootId].learnerMove
-    if (first) {
-      const key = moveKey(trunkFen, first.uci)
-      const info = treeMoves.get(key) ?? { opening: band.nodes[band.rootId].opening?.name ?? null }
-      if (first.share !== undefined) info.share = Math.max(info.share ?? 0, first.share)
-      treeMoves.set(key, info)
-    }
+  const band = oneTree(tree)
+  // Your first move after the trunk (an entry's root learnerMove): the root's name, which is the one after it.
+  const first = band.nodes[band.rootId].learnerMove
+  if (first) {
+    const key = moveKey(trunkFen, first.uci)
+    const info = treeMoves.get(key) ?? { opening: band.nodes[band.rootId].opening?.name ?? null }
+    if (first.share !== undefined) info.share = Math.max(info.share ?? 0, first.share)
+    treeMoves.set(key, info)
+  }
 
-    for (const node of Object.values(band.nodes)) {
-      if (node.parentId === null || !node.opponentMove) continue
-      const parent = band.nodes[node.parentId]
-      const oppKey = moveKey(parent.fen, node.opponentMove.uci)
-      // Opponent move: the parent's name, which can't reveal your reply (e.g. "…Knight Attack").
-      const opp = treeMoves.get(oppKey) ?? { opening: parent.opening?.name ?? null, share: 0 }
-      opp.share = Math.max(opp.share ?? 0, node.opponentMove.share)
-      treeMoves.set(oppKey, opp)
+  for (const node of Object.values(band.nodes)) {
+    if (node.parentId === null || !node.opponentMove) continue
+    const parent = band.nodes[node.parentId]
+    const oppKey = moveKey(parent.fen, node.opponentMove.uci)
+    // Opponent move: the parent's name, which can't reveal your reply (e.g. "…Knight Attack").
+    const opp = treeMoves.get(oppKey) ?? { opening: parent.opening?.name ?? null, share: 0 }
+    opp.share = Math.max(opp.share ?? 0, node.opponentMove.share)
+    treeMoves.set(oppKey, opp)
 
-      if (node.learnerMove) {
-        const chess = new Chess(parent.fen)
-        playUci(chess, node.opponentMove.uci)
-        const learnerKey = moveKey(chess.fen(), node.learnerMove.uci)
-        if (!treeMoves.has(learnerKey)) treeMoves.set(learnerKey, { opening: node.opening?.name ?? null })
-      }
+    if (node.learnerMove) {
+      const chess = new Chess(parent.fen)
+      playUci(chess, node.opponentMove.uci)
+      const learnerKey = moveKey(chess.fen(), node.learnerMove.uci)
+      if (!treeMoves.has(learnerKey)) treeMoves.set(learnerKey, { opening: node.opening?.name ?? null })
     }
   }
   return treeMoves

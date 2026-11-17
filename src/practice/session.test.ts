@@ -99,7 +99,7 @@ function buildBand(rootChildren: string[], defs: Def[], order?: string[]): BandT
   const nodes: Record<string, TreeNode> = {};
   for (const id of order ?? Object.keys(built)) nodes[id] = built[id];
   if (Object.keys(nodes).length !== Object.keys(built).length) throw new Error('fixture bug: order');
-  return { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes };
+  return { bandId: 'all', label: 'All ratings', ratings: [1400, 1600], rootId: 'root', nodes };
 }
 
 /** The Italian as White around one band (you play e4, Nf3, Bc4 in the trunk). */
@@ -307,8 +307,8 @@ function buildBlackBand(): BandTree {
     children: [],
   });
   return {
-    bandId: '1400-1800',
-    label: '1400–1800',
+    bandId: 'all',
+    label: 'All ratings',
     ratings: [1400, 1600],
     rootId: 'root',
     nodes: {
@@ -1013,7 +1013,7 @@ describe('immutability: deep-frozen inputs are never mutated', () => {
 });
 
 // ---------------------------------------------------------------------------
-// Smoke: the real Italian 1400–1800 band
+// Smoke: the real Italian's one tree
 // ---------------------------------------------------------------------------
 
 describe("smoke: the real Italian's one tree", () => {

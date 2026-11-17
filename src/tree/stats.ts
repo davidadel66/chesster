@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import type { OpeningId, Side } from '../openings'
 import { positionKey, povScore } from './annotations'
 import { playUci } from './format'
-import { FALLBACK, ONE_TREE } from './types'
+import { ONE_TREE } from './types'
 import type { BandTree, EvalTable, Evaluation, ExplorerPosition, Opening, TreeNode } from './types'
 
 /** Shares in `topReplies` and `branches`. */
@@ -42,14 +42,11 @@ export interface OpeningsStatsFile {
   openings: Partial<Record<OpeningId, Record<string, OpeningBandStats>>> // per opening, one key: 'all' (read it with `openingStats`)
 }
 
-/**
- * An opening's stats: its `all` entry, or until ticket 05 rebuilds the data the three-level data's 1400–1800
- * entry; undefined when the file has none. Nothing else reads the key.
- */
+/** An opening's stats: its `all` entry; undefined when the file has none. Nothing else reads the key. */
 export function openingStats(file: OpeningsStatsFile, id: OpeningId): OpeningBandStats | undefined {
   const entry = file.openings[id]
   if (!entry) return undefined
-  return Object.hasOwn(entry, ONE_TREE) ? entry[ONE_TREE] : Object.hasOwn(entry, FALLBACK) ? entry[FALLBACK] : undefined
+  return Object.hasOwn(entry, ONE_TREE) ? entry[ONE_TREE] : undefined
 }
 
 /** A swing of at least this many centipawns for you makes an opponent move punishable. */

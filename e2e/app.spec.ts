@@ -1856,27 +1856,47 @@ function fenAfterMoves(moves: string[]): string {
 test('practice slip card: a wrong move with an eval in the data shows its consequence beside the note; a hint replaces the card', async ({ page }) => {
   test.setTimeout(60_000);
   // Along the seed-42 line, find a move of yours where some other legal move leads to a position the evals
-  // cover (a move taught at another level, typically), so the card can say what it costs.
+  // cover, so the card can say what it costs. The one tree's evals rarely cover a move it doesn't teach, so
+  // when none does, the evals served to the page gain one for an alternative to your first move: 3 pawns worse.
   const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const { positionKey, moveKey } = await annotations();
   const { consequence } = await import('../src/practice/consequence');
-  let found: { k: number; alt: string; altSan: string; taughtSan: string; text: string } | null = null;
-  for (let k = 0; k < L.steps.length && found === null; k++) {
-    const step = L.steps[k];
-    const before = new Chess(fenAfterMoves(step.before));
-    const taughtSan = before.move({ from: step.uci.slice(0, 2), to: step.uci.slice(2, 4), promotion: step.uci[4] }).san;
-    const taughtEval = evalTable().evals[positionKey(before.fen())];
-    before.undo();
-    for (const m of before.moves({ verbose: true })) {
-      const alt = m.from + m.to + (m.promotion ?? '');
-      const altEval = evalTable().evals[positionKey(m.after)];
-      if (alt === step.uci || altEval === undefined) continue;
-      const c = consequence(taughtEval, altEval, 'white', taughtSan, m.san);
-      if (c === null) continue;
-      found = { k, alt, altSan: m.san, taughtSan, text: c.text };
-      break;
+  const evals = { ...evalTable().evals };
+  type Found = { k: number; alt: string; altSan: string; taughtSan: string; text: string };
+  const search = (): Found | null => {
+    for (let k = 0; k < L.steps.length; k++) {
+      const step = L.steps[k];
+      const before = new Chess(fenAfterMoves(step.before));
+      const taughtSan = before.move({ from: step.uci.slice(0, 2), to: step.uci.slice(2, 4), promotion: step.uci[4] }).san;
+      const taughtEval = evals[positionKey(before.fen())];
+      before.undo();
+      for (const m of before.moves({ verbose: true })) {
+        const alt = m.from + m.to + (m.promotion ?? '');
+        const altEval = evals[positionKey(m.after)];
+        if (alt === step.uci || altEval === undefined) continue;
+        const c = consequence(taughtEval, altEval, 'white', taughtSan, m.san);
+        if (c !== null) return { k, alt, altSan: m.san, taughtSan, text: c.text };
+      }
     }
+    return null;
+  };
+  let found = search();
+  if (found === null) {
+    const first = L.steps[0];
+    const before = new Chess(fenAfterMoves(first.before));
+    const taught = await evalOf(fenAfterMoves([...first.before, first.uci]));
+    if (!('cp' in taught)) throw new Error('the seed-42 line starts with a mate or game-over eval');
+    const alt = before.moves({ verbose: true }).find((m) => m.from + m.to !== first.uci && evals[positionKey(m.after)] === undefined);
+    if (!alt) throw new Error('no alternative to your first move');
+    evals[positionKey(alt.after)] = { cp: taught.cp - 300 };
+    await page.route(/\/src\/data\/italian\.evals\.json/, (route) =>
+      route.fulfill({
+        contentType: 'text/javascript',
+        body: `export default ${JSON.stringify({ ...evalTable(), evals })}`,
+      }),
+    );
+    found = search();
   }
   if (found === null) throw new Error('no move of the seed-42 line has a wrong alternative with an eval');
   const step = L.steps[found.k];

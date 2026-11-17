@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { optionArrows, optionsAt } from './replyOptions';
 import type { ReplyOption } from './replyOptions';
+import { oneTree } from '../tree/types';
 import type { BandTree, OpeningTree } from '../tree/types';
 
 // Branch picker spec (.scratch/branch-picker/spec.md), ticket 01: the options at the cursor are the replies
@@ -12,9 +13,9 @@ import type { BandTree, OpeningTree } from '../tree/types';
 const italian = JSON.parse(
   readFileSync(new URL('../data/italian.tree.json', import.meta.url), 'utf8'),
 ) as OpeningTree;
-const band = italian.bands.find((b) => b.bandId === '1400-1800') as BandTree;
+const band = oneTree(italian);
 
-// 3…Bc5 4.c3, the root's first reply; its own replies are 4…Nf6 5.d4, 4…d6 5.d4 and 4…h6 5.d4.
+// 3…Bc5 4.c3, the root's second reply; its own replies are 4…Nf6 5.d4, 4…d6 5.d4 and 4…h6 5.b4.
 const BC5 = 'f8c5.c2c3';
 
 describe('optionsAt', () => {
@@ -23,13 +24,12 @@ describe('optionsAt', () => {
     expect(at.node.id).toBe('root');
     expect(at.onBoard).toBe(true);
     expect(at.options.map(({ id, reply, replySan, yourMove, yourMoveSan, from, to }) => ({ id, reply, replySan, yourMove, yourMoveSan, from, to }))).toEqual([
-      { id: 'f8c5.c2c3', reply: '3…Bc5', replySan: 'Bc5', yourMove: '4.c3', yourMoveSan: 'c3', from: 'f8', to: 'c5' },
       { id: 'g8f6.f3g5', reply: '3…Nf6', replySan: 'Nf6', yourMove: '4.Ng5', yourMoveSan: 'Ng5', from: 'g8', to: 'f6' },
+      { id: 'f8c5.c2c3', reply: '3…Bc5', replySan: 'Bc5', yourMove: '4.c3', yourMoveSan: 'c3', from: 'f8', to: 'c5' },
       { id: 'h7h6.d2d4', reply: '3…h6', replySan: 'h6', yourMove: '4.d4', yourMoveSan: 'd4', from: 'h7', to: 'h6' },
-      { id: 'd7d6.d2d3', reply: '3…d6', replySan: 'd6', yourMove: '4.d3', yourMoveSan: 'd3', from: 'd7', to: 'd6' },
-      { id: 'c6d4.f3d4', reply: '3…Nd4', replySan: 'Nd4', yourMove: '4.Nxd4', yourMoveSan: 'Nxd4', from: 'c6', to: 'd4' },
+      { id: 'd7d6.d2d4', reply: '3…d6', replySan: 'd6', yourMove: '4.d4', yourMoveSan: 'd4', from: 'd7', to: 'd6' },
     ]);
-    expect(at.options.map((o) => Math.round(o.share * 100))).toEqual([33, 29, 17, 7, 5]);
+    expect(at.options.map((o) => Math.round(o.share * 100))).toEqual([32, 32, 15, 7]);
   });
 
   it("earlier band-line plies and the initial position (−1) give the root's replies too, off the board (their arrows would not fit it)", () => {
@@ -48,9 +48,9 @@ describe('optionsAt', () => {
     expect(at.options.map(({ id, reply, yourMove, from, to }) => ({ id, reply, yourMove, from, to }))).toEqual([
       { id: 'f8c5.c2c3.g8f6.d2d4', reply: '4…Nf6', yourMove: '5.d4', from: 'g8', to: 'f6' },
       { id: 'f8c5.c2c3.d7d6.d2d4', reply: '4…d6', yourMove: '5.d4', from: 'd7', to: 'd6' },
-      { id: 'f8c5.c2c3.h7h6.d2d4', reply: '4…h6', yourMove: '5.d4', from: 'h7', to: 'h6' },
+      { id: 'f8c5.c2c3.h7h6.b2b4', reply: '4…h6', yourMove: '5.b4', from: 'h7', to: 'h6' },
     ]);
-    expect(at.options.map((o) => Math.round(o.share * 100))).toEqual([56, 26, 7]);
+    expect(at.options.map((o) => Math.round(o.share * 100))).toEqual([57, 26, 5]);
   });
 
   it("between a node's reply and your move: still that node's replies, but off the board", () => {
@@ -69,7 +69,7 @@ describe('optionsAt', () => {
   });
 
   it('a leaf: no options (the end of the line), at its reply and at your move alike', () => {
-    const leaf = 'f8c5.c2c3.h7h6.d2d4';
+    const leaf = 'f8c5.c2c3.h7h6.b2b4';
     expect(band.nodes[leaf].children).toEqual([]);
     for (const cursor of [7, 8]) {
       const at = optionsAt(italian, band, leaf, cursor);
@@ -82,14 +82,14 @@ describe('optionsAt', () => {
     const sicilian = JSON.parse(
       readFileSync(new URL('../data/sicilian.tree.json', import.meta.url), 'utf8'),
     ) as OpeningTree;
-    const sBand = sicilian.bands.find((b) => b.bandId === '1400-1800') as BandTree;
+    const sBand = oneTree(sicilian);
     const at = optionsAt(sicilian, sBand, 'root', 1);
     expect(at.onBoard).toBe(true);
     expect(at.options.map(({ reply, yourMove, from, to }) => ({ reply, yourMove, from, to }))).toEqual([
       { reply: '2.Nf3', yourMove: '2…Nc6', from: 'g1', to: 'f3' },
       { reply: '2.Bc4', yourMove: '2…e6', from: 'f1', to: 'c4' },
-      { reply: '2.d4', yourMove: '2…cxd4', from: 'd2', to: 'd4' },
       { reply: '2.Nc3', yourMove: '2…Nc6', from: 'b1', to: 'c3' },
+      { reply: '2.d4', yourMove: '2…cxd4', from: 'd2', to: 'd4' },
       { reply: '2.c3', yourMove: '2…Nc6', from: 'c2', to: 'c3' },
     ]);
   });
