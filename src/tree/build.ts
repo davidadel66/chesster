@@ -236,7 +236,7 @@ export async function buildTree(
     await expand(root, opening.trunk, trunkPos)
   } else if (total(trunkPos) >= params.minGames && trunkPos.moves.length > 0) {
     // You're to move after the trunk: the root carries your first move and branches on the replies to it.
-    const r = await chooseYourMove(trunkPos, trunkEnd.fen, opening.trunk, true) // the root always branches on
+    const r = await chooseYourMove(trunkPos, trunkEnd.fen, opening.trunk, true) // the line always continues from the root
     const first = playSan(trunkEnd.fen, r.san)
     const line = [...opening.trunk, first.uci]
     const pos = await client.position(line, ratings)
