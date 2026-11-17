@@ -1,6 +1,6 @@
 # e4pawn
 
-Teaches chess openings as a branching tree of the moves real Lichess players make at your level, with one engine-checked move for you at each turn.
+Teaches chess openings as one branching tree per opening: the replies Lichess players of all ratings make, and one move for you at each turn, the engine's best among the moves players actually choose.
 
 ## Language
 
@@ -20,11 +20,11 @@ The person studying an opening; you always play one side.
 _Avoid_: learner, user, player
 
 **Opponent**:
-The other side, played by the app from what Lichess players at your level actually play.
+The other side, played by the app from what Lichess players actually play, all ratings together.
 
 **Your move**:
-The one move the tree teaches you at a position: the most-played move (of those played in at least 5% of games) that scores at least 45% for you, unless the engine finds it a clear mistake.
-_Avoid_: learner move, learner reply, best move, answer
+The one move the tree teaches you at a position: the engine's best among the moves played in at least 5% of the position's games; when another of them is within 0.2 pawns of it, the more popular one.
+_Avoid_: learner move, learner reply, best move, answer, engine move
 
 **Reply**:
 One of the opponent's common moves at a position; the tree keeps up to five.
@@ -35,28 +35,18 @@ The moves from the start position to the end of one path through the tree.
 _Avoid_: variation, game
 
 **Mistake**:
-An opponent move the tree keeps because the engine punishes it: common at the level, not a reply, and at least a pawn worse for the opponent after your best answer.
+An opponent move the tree keeps because the engine punishes it: common in players' games, not a reply, and at least a pawn worse for the opponent after your best answer.
 _Avoid_: blunder, error (those are grades of moves in your own games)
 
 **Punish**:
 Your move that exploits a mistake, the engine's best answer. One of your moves: it is New, Learning or Known like any other, and Punish mode in Practice drills it.
 _Avoid_: refutation
 
-**Level**:
-A rating range of Lichess players (under 1000, 1000–1200, 1200–1400, 1400–1600, 1600–1800, 1800+) whose games shape the tree's moves and percentages. The default level, used without a rating, is 1000–1200.
-_Avoid_: band (code name only), rating band
-
-**Your level**:
-The level the app teaches you at: the one your rating falls in, unless you set one yourself. Without a rating, the default level.
-_Avoid_: chosen level, selected band
-
 **Your rating**:
-Your rating in the speed you play most (blitz, rapid or classical), on Lichess's scale: your Lichess rating when you have one, else your Chess.com rating converted to it.
-_Avoid_: Elo, strength
+Your rating in the speed you play most (blitz, rapid or classical), on Lichess's scale: your Lichess rating when you have one, else your Chess.com rating converted to it. The bot plays at it; without one, at about 1100.
+_Avoid_: Elo, strength, level
 
-**Auto**:
-Your level as picked from your rating, as opposed to a level you set yourself, which holds until you go back to Auto.
-_Avoid_: default (that is the level used when there is no rating)
+There are no levels: every opening has one tree, built from the games of all ratings. "Level", "rating band" and "your level" are retired words.
 
 ## Progress
 
@@ -78,7 +68,7 @@ The three states of one of your moves. New: never reviewed. Learning: seen, or s
 One of your moves whose next review has come.
 
 **Mastery**:
-The share of an opening's moves for you, at one level and side, that are Known.
+The share of an opening's moves for you that are Known.
 _Avoid_: completion, score
 
 **Daily goal**:
@@ -94,7 +84,7 @@ A day with the goal met, at least one punish drill and at least one bot game. It
 Your moves after the line ends, in a bot game; the engine scores the first eight.
 
 **Readiness**:
-One score from 0 to 100 per opening and level: your Known share of the taught moves (half), of the punishes (a quarter, when the level has some) and your out-of-book accuracy over the last five bot games (a quarter, when there are any), re-weighted over the parts present.
+One score from 0 to 100 per opening: your Known share of the taught moves (half), of the punishes (a quarter, when the tree has some) and your out-of-book accuracy over the last five bot games (a quarter, when there are any), re-weighted over the parts present.
 _Avoid_: rating, grade (a grade is a verdict on one move)
 
 **Hotspot**:
@@ -114,7 +104,7 @@ One of the four consecutive parts of a game: Book, After book, Middlegame, Endga
 _Avoid_: phase, chapter
 
 **Book**:
-The moves of a game, from the start, that stayed inside your tree at your level.
+The moves of a game, from the start, that stayed inside the opening's tree.
 _Avoid_: theory
 
 **After book**:
@@ -142,7 +132,7 @@ How close your moves came to the engine's, 0–100%, from how much winning chanc
 _Avoid_: score (that is your result: wins plus half the draws)
 
 **Best move**:
-The engine's choice in a position of one of your games. Not always your move: the tree teaches what scores well at your level, the engine picks what is strongest.
+The engine's choice in a position of one of your games. Usually your move, but not always: your move is the best among the moves players commonly choose (the more popular when two are close), while the engine's choice in a game may be a move few play.
 
 **Grade**:
 The verdict on one move played in a game: best, good, inaccuracy (gave away at least 5% of winning chances), error (10%) or blunder (15%), with special rules when a forced mate is created or let go.

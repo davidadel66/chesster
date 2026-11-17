@@ -1,5 +1,7 @@
 # Your level comes from your rating, on Lichess's scale
 
+Status: superseded by ADR 0008 (one tree per opening, no levels) on 2026-11-16.
+
 The player no longer picks a level. The app picks it from their own stored games (no new API): the speed they play most over the last 90 days among blitz, rapid and classical (the trees' speeds), on Lichess when they have rated games there, else Chess.com; the rating of their newest game in that speed; and a hysteresis rule over that speed's games in time order, so the level moves only when the rating has stayed clearly across a boundary for three games in a row (`.scratch/auto-level/spec.md`, "The level rule"). No rating means the default level, Under 1400. The player can set a level themselves; it sticks until they choose Auto again. Decided by David on 2026-11-11.
 
 Levels are Lichess explorer rating groups, so a Chess.com rating is converted to Lichess's scale first, by one pure, versioned module fitted to ChessGoals' rating comparison (https://chessgoals.com/rating-comparison/ , updated July 2026; equipercentile matching of players with both accounts, RD < 150; method at https://chessgoals.com/rating-comparison-explained/): Lichess rapid ≈ 0.74 · Chess.com rapid + 690, Lichess blitz ≈ 0.66 · Chess.com blitz + 765, Chess.com daily and classical as rapid. The same conversion fixes the game matcher, which until now applied Lichess thresholds to Chess.com ratings unconverted (a Chess.com 1100 rapid player, about Lichess 1500, was matched against the Under 1400 tree).

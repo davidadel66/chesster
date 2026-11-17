@@ -1,6 +1,6 @@
 # Six levels, and old level ids read as new ones
 
-Status: accepted for phase 2 of auto-level (`.scratch/auto-level/spec.md`); built in tickets 04–06 (the old-id map and carry-over: `LEGACY_BANDS` in `src/openings.ts`, `src/progress/migrate.ts`).
+Status: superseded by ADR 0008 (one tree per opening, no levels) on 2026-11-16; was accepted for phase 2 of auto-level (`.scratch/auto-level/spec.md`); built in tickets 04–06 (the old-id map and carry-over: `LEGACY_BANDS` in `src/openings.ts`, `src/progress/migrate.ts`).
 
 The three levels (Under 1400, 1400–1800, 1800+) become six Lichess explorer rating groups: Under 1000 (group 0), 1000–1200, 1200–1400, 1400–1600, 1600–1800 and 1800+ (1800, 2000, 2200, 2500). The default level becomes 1000–1200. Lichess's explorer has no group below 0, so nothing finer exists at the bottom. Every opening's tree, evals, notes and gallery stats are rebuilt for six levels with the existing scripts. Decided by David on 2026-11-11.
 

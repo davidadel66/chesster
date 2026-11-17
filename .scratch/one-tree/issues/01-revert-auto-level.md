@@ -1,0 +1,38 @@
+# 01: Revert auto-level, keeping the tolerant reader, the conversion and the Stockfish retry
+
+Status: ready-for-agent
+
+Blocked by: none
+
+Size: S–M (one commit; most of it is git, the reader is the only hand-written code)
+
+## Spec
+
+`.scratch/one-tree/spec.md` ("Ticket 01: the revert, keeping three pieces"); decisions.md; ADR 0008.
+
+## What to build
+
+The branch is back at the three-level app of `56de76f` (three levels, the band picker, the three-level data and notes), plus three pieces of auto-level, and green. Steps, in one commit:
+
+1. Restore code and data from `56de76f`: `git restore --source=56de76f --staged --worktree -- src scripts api e2e` (this also deletes what the range added: `src/level/`, `src/progress/migrate.ts`, `src/components/LevelMenu.tsx`, `src/account/accountGames.ts`, `e2e/level*.spec.ts`, …). Leave `docs/`, `.scratch/`, `CONTEXT.md`, `CLAUDE.md` alone. Check `git diff --stat 56de76f -- src scripts api e2e` is empty before step 2.
+2. Restore from `e698835`: `src/level/convert.ts`, `src/level/convert.test.ts`, `scripts/stockfish.ts`, `scripts/stockfish.test.ts`, `scripts/__fixtures__/flaky-engine.mjs`.
+3. Re-add the tolerant reader in the progress module and the account games reader: a record with six-level ids, a `legacy` hold or a `level` field loads, six-level ids folded onto the three-level id containing them, the hold folded back into the index, `level` ignored, any other unknown id dropped (an entry, a celebration) or skipped (a game); never the record rejected. Adapt `e698835`'s `knownIndex` / `knownMastered` / game handling.
+4. `SUMMARY_VERSION` 5 (with its doc comment: why it exceeds production's 4).
+
+Commit message: `Revert auto-level (56de76f..e698835), keeping the tolerant reader, the conversion and the Stockfish retry`.
+
+## Acceptance criteria
+
+- [ ] `git diff 56de76f -- src scripts api e2e` shows only: the five restored files, the reader changes (+ tests), the account games fold, `SUMMARY_VERSION`.
+- [ ] Unit: a phase-2 record (index at `1000-1200` and `1800plus`, a `legacy` hold at `u1400`, `level: { set: '1200-1400', … }`, bot games at `u1000`, `celebrated.mastered` at `1600-1800`) parses with every move kept, its index at `u1400` / `1800plus` (keys unioned), its games at `u1400`, nothing rejected; a record with an id no era knew loses only that entry.
+- [ ] Unit: a three-level record parses exactly as before (existing tests).
+- [ ] `src/level/convert.test.ts` and the Stockfish retry test pass.
+- [ ] `npm run lint && npm test && npm run build && npm run e2e` green.
+
+## Files likely touched
+
+Everything under `src`, `scripts`, `api`, `e2e` by the restore; by hand: `src/progress/progress.ts` (+ test), `src/account/games.ts`, `src/games/sync.ts` (+ test).
+
+## Tests
+
+The reader's era fixtures in `src/progress/progress.test.ts`; `src/games/sync.test.ts` on the version.
