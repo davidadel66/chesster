@@ -80,7 +80,7 @@ export function ReplyChips({
         ))}
         <button type="button" className="reply-option mistakes-back" data-testid="mistakes-back" onClick={onToggleMistakes}>
           <span className="reply-option-move">{options.length === 0 ? '← End of line' : '← Replies'}</span>
-          <span className="reply-option-yours">Common mistakes shown</span>
+          <span className="reply-option-yours">Mistakes</span>
         </button>
       </div>
     )
