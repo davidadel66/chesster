@@ -158,21 +158,6 @@ export const AVAILABLE: OpeningId[] = [
   'dutch',
 ]
 
-// The three-level data's rating groups plus 'all', the one pooled tree (ADR 0008). The app has no levels: only the
-// builder, its tests and the data tests read these until ticket 05 rebuilds the data as one 'all' entry; the app
-// reads the files through `oneTree` / `openingStats`.
-export type BandId = 'u1400' | '1400-1800' | '1800plus' | 'all'
-export interface BandConfig {
-  id: BandId
-  label: string
-  ratings: number[]
-}
-export const BANDS: BandConfig[] = [
-  { id: 'u1400', label: 'Under 1400', ratings: [0, 1000, 1200] },
-  { id: '1400-1800', label: '1400–1800', ratings: [1400, 1600] },
-  { id: '1800plus', label: '1800+', ratings: [1800, 2000, 2200, 2500] },
-]
-export const DEFAULT_BAND: BandId = '1400-1800'
 export const SPEEDS = ['blitz', 'rapid', 'classical']
 /** Every Lichess explorer rating group: each opening's one tree pools them all (ADR 0008). */
 export const TREE_RATINGS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500]

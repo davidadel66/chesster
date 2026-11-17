@@ -1,35 +1,24 @@
 /// <reference types="node" />
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { AVAILABLE, BANDS, OPENINGS } from '../openings';
-import type { BandId, OpeningId } from '../openings';
+import { AVAILABLE, OPENINGS } from '../openings';
 import { positionKey } from '../tree/annotations';
-import type { OpeningBandStats } from '../tree/stats';
+import type { OpeningBandStats, OpeningsStatsFile } from '../tree/stats';
+import { oneTree } from '../tree/types';
 import type { BandTree, EvalTable, OpeningTree, TreeNode } from '../tree/types';
 
 // Invariants on the REAL committed `src/data/openings.stats.json` (multi-opening spec §4.4, §4.5, §5):
-// every AVAILABLE opening × every band is present, the numbers are sane, and the tree-derived numbers
+// every AVAILABLE opening has its one entry ('all', ADR 0008), the numbers are sane, and the tree-derived numbers
 // agree with that opening's committed `<id>.tree.json` (and the root eval with `<id>.evals.json`).
 
 const EPS = 1e-9;
 const MAX_BRANCHES = 5;
 
-interface StatsFile {
-  generatedAt: string;
-  openings: Partial<Record<OpeningId, Record<BandId, OpeningBandStats>>>;
-}
-
 const readJson = <T>(name: string): T => JSON.parse(readFileSync(new URL(`./${name}`, import.meta.url), 'utf8')) as T;
 
-const STATS = readJson<StatsFile>('openings.stats.json');
+const STATS = readJson<OpeningsStatsFile>('openings.stats.json');
 const loadTree = (id: string): OpeningTree => readJson<OpeningTree>(`${id}.tree.json`);
 const loadEvals = (id: string): EvalTable => readJson<EvalTable>(`${id}.evals.json`);
-
-function getBand(tree: OpeningTree, id: BandId): BandTree {
-  const band = tree.bands.find((b) => b.bandId === id);
-  if (!band) throw new Error(`band ${id} missing from ${tree.openingId}.tree.json`);
-  return band;
-}
 
 function getNode(band: BandTree, id: string): TreeNode {
   const n = band.nodes[id];
@@ -59,7 +48,7 @@ const opp = (n: TreeNode): { san: string; share: number } => {
   return { san: n.opponentMove.san, share: n.opponentMove.share };
 };
 
-const CASES = AVAILABLE.flatMap((id) => BANDS.map((b) => ({ id, bandId: b.id })));
+const CASES = AVAILABLE.map((id) => ({ id }));
 
 describe('openings.stats.json — file', () => {
   it('has a generatedAt ISO timestamp and an openings map', () => {
@@ -68,29 +57,28 @@ describe('openings.stats.json — file', () => {
     expect(typeof STATS.openings).toBe('object');
   });
 
-  it('every AVAILABLE opening × every BANDS band is present', () => {
+  it("every AVAILABLE opening has its one 'all' entry", () => {
     const missing: string[] = [];
-    for (const { id, bandId } of CASES) if (!STATS.openings[id]?.[bandId]) missing.push(`${id}/${bandId}`);
+    for (const { id } of CASES) if (!STATS.openings[id]?.all) missing.push(id);
     expect(missing).toEqual([]);
   });
 
-  it('only known opening ids and band ids appear', () => {
+  it("only known opening ids appear, each with the one key 'all'", () => {
     const ids = OPENINGS.map((o) => o.id as string);
-    const bands = BANDS.map((b) => b.id as string);
-    for (const [id, byBand] of Object.entries(STATS.openings)) {
+    for (const [id, entry] of Object.entries(STATS.openings)) {
       expect(ids).toContain(id);
-      for (const bandId of Object.keys(byBand ?? {})) expect(bands).toContain(bandId);
+      expect(Object.keys(entry ?? {}), id).toEqual(['all']);
     }
   });
 });
 
-describe.each(CASES)('openings.stats.json — $id / $bandId', ({ id, bandId }) => {
+describe.each(CASES)('openings.stats.json — $id', ({ id }) => {
   const entry = (): OpeningBandStats => {
-    const s = STATS.openings[id]?.[bandId];
-    if (!s) throw new Error(`${id}/${bandId} missing from openings.stats.json`);
+    const s = STATS.openings[id]?.all;
+    if (!s) throw new Error(`${id} missing from openings.stats.json`);
     return s;
   };
-  const band = (): BandTree => getBand(loadTree(id), bandId);
+  const band = (): BandTree => oneTree(loadTree(id));
 
   it('W/D/L fractions are in [0, 1] and sum to 1 (±1e-9)', () => {
     const s = entry();

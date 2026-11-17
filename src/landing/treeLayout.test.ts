@@ -204,8 +204,8 @@ function expectStructure(l: LandingTreeLayout, branches: Branch[], label: string
 }
 
 describe('layoutLandingTree: the landing §01 diagram (the Italian, one tree) per inventory §2.2', () => {
-  it('data: the landing input is the Italian default band with 5 branches, each with ≤ 5 children', () => {
-    expect(LANDING.length).toBe(5);
+  it("data: the landing input is the Italian's one tree with 4 branches, each with ≤ 5 children", () => {
+    expect(LANDING.length).toBe(4);
     for (const b of LANDING) expect(b.children.length).toBeLessThanOrEqual(5);
     expect(childCount(LANDING)).toBeGreaterThan(0);
   });

@@ -86,7 +86,7 @@ function buildBand(rootChildren: string[], defs: Def[], first?: string): BandTre
       children: d.children,
     };
   }
-  return { bandId: '1400-1800', label: '1400–1800', ratings: [1400, 1600], rootId: 'root', nodes };
+  return { bandId: 'all', label: 'All ratings', ratings: [1400, 1600], rootId: 'root', nodes };
 }
 
 function treeOf(band: BandTree, learner: Side = 'white'): OpeningTree {
