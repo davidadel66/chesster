@@ -7,7 +7,7 @@
     "page": "docs/vision.html",
     "fonts": "system",
     "changelog": "docs/CHANGELOG.md",
-    "commit": "d914aa20b4bd8067f528364221ceca20080d892d",
+    "commit": "61d4b5a37eda57d9a6be996431a90ae1ed202dd7",
     "stamped": "2026-11-19 (with uncommitted work)"
   },
   "kinds": [
@@ -136,19 +136,13 @@
             {
               "id": "ex-replies",
               "name": "Replies on the board",
-              "sub": "options + ? chip",
-              "what": "At a node, the opponent's replies show as chips and arrows; a ? chip swaps in the mistakes at that node, leaves included.",
+              "sub": "chips + arrows",
+              "what": "At a node, the opponent's replies show as chips and arrows; at a leaf the row reads End of line, with Practise this line and Play on.",
               "in": "tree, node id, cursor",
               "out": "ReplyOption[]",
               "shape": "replies",
               "code": {"key": "optionsAt"},
-              "refs": ["ReplyChips", "mistakesOf"],
-              "triggers": [
-                {
-                  "flow": "punish",
-                  "when": "the ? chip shows the opponent's mistakes and your punish"
-                }
-              ]
+              "refs": ["ReplyChips"]
             },
             {
               "id": "ex-material",
@@ -941,7 +935,7 @@
     {
       "id": "punish",
       "name": "Punish mistakes",
-      "trigger": "Practice's Lines / Punish toggle, or Explore's ? chip at a node.",
+      "trigger": "Practice's Lines / Punish toggle.",
       "what": "The opponent leaves the book with a common mistake from the games under 1400; you must find the engine's punishing answer, which is one of your moves like any other.",
       "steps": [
         {
@@ -955,7 +949,7 @@
           "code": {"key": "punishesOf", "highlight": ["key: punishKey(node, mistake),"]},
           "kind": "drill",
           "size": 65,
-          "refs": ["punishKey"],
+          "refs": ["punishKey", "mistakesOf"],
           "values": [
             {
               "type": "bars",
@@ -1759,11 +1753,11 @@
     "bandLine": {"file": "src/tree/format.ts", "symbol": "bandLine", "hash": "c83537dff5b8"},
     "layoutBand": {"file": "src/layout.ts", "symbol": "layoutBand", "hash": "9453b2f26b14"},
     "TreeCanvas": {"file": "src/components/TreeCanvas.tsx", "symbol": "TreeCanvas", "hash": "e58bf538d39d"},
-    "ExplorePanel": {"file": "src/components/ExplorePanel.tsx", "symbol": "ExplorePanel", "hash": "900a31da2c54"},
+    "ExplorePanel": {"file": "src/components/ExplorePanel.tsx", "symbol": "ExplorePanel", "hash": "f341e27abac7"},
     "StudyBoard": {"file": "src/components/StudyBoard.tsx", "symbol": "StudyBoard", "hash": "6791a8447fe9"},
     "EvalBar": {"file": "src/components/EvalBar.tsx", "symbol": "EvalBar", "hash": "8e147d0f0caa"},
     "optionsAt": {"file": "src/components/replyOptions.ts", "symbol": "optionsAt", "hash": "4513bb5c8d21"},
-    "ReplyChips": {"file": "src/components/ReplyChips.tsx", "symbol": "ReplyChips", "hash": "b16878dd54ea"},
+    "ReplyChips": {"file": "src/components/ReplyChips.tsx", "symbol": "ReplyChips", "hash": "f0540484fbe9"},
     "nodeCard": {"file": "src/components/lineView.ts", "symbol": "nodeCard", "hash": "6e31a2849df5"},
     "materialDiff": {"file": "src/tree/material.ts", "symbol": "materialDiff", "hash": "cbd98275c220"},
     "startDrill": {"file": "src/drill.ts", "symbol": "startDrill", "hash": "41400f75e0c5"},
@@ -1963,6 +1957,11 @@
     "gameDrill": {"file": "src/analysis/oneGame.ts", "symbol": "gameDrill", "hash": "a4eef928fdbc"}
   },
   "history": [
+    {
+      "date": "2026-11-19",
+      "summary": "Explore no longer shows the opponent's mistakes (the ? chip is gone); Punish mode in Practice drills them",
+      "changed": ["ex-replies"]
+    },
     {
       "date": "2026-11-19",
       "summary": "The app is renamed chesster (from e4pawn); the analysis queue's Web Lock is now chesster-analysis",

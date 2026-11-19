@@ -4301,7 +4301,6 @@ const boardArrows = (page: Page) => page.locator('.board-wrapper svg path[marker
 const arrowOf = (page: Page, uci: string) =>
   page.locator(`.board-wrapper svg path[marker-end$="-${uci.slice(0, 2)}-${uci.slice(2, 4)})"]`);
 const endOfLine = (page: Page) => page.getByTestId('end-of-line');
-const mistakesToggle = (page: Page) => page.getByTestId('mistakes-toggle');
 const practiseLineButton = (page: Page) => page.getByTestId('practise-line');
 const ACCENT_STROKE = /^rgba\(29, 78, 216, [\d.]+\)$/; // --accent #1d4ed8
 const INK_STROKE = /^rgba\(28, 25, 23, [\d.]+\)$/; // --text #1c1917
@@ -4523,47 +4522,47 @@ test('end of line: a leaf shows End of line and Practise this line (no chips, no
   await expect(endOfLine(page)).toBeVisible();
 });
 
-test('end of line with mistakes: a Fried Liver leaf shows the "?" chip, which lists the mistakes there; picking one shows its punish; a leaf without mistakes has no chip', async ({ page }) => {
+test('Explore shows no mistakes: no "?" chip in the reply row at the root (which has mistakes) nor at the end of a Fried Liver line that has them', async ({ page }) => {
   const band = oneTree(TREE);
-  const leaves = Object.keys(band.nodes).filter((id) => band.nodes[id].children.length === 0 && id.includes('g5f7'));
-  const leaf = leaves.find((id) => (band.nodes[id].mistakes ?? []).length > 1);
-  const bare = leaves.find((id) => (band.nodes[id].mistakes ?? []).length === 0);
-  if (!leaf || !bare) throw new Error('data: the Italian needs a Fried Liver leaf with mistakes and one without');
-  const { ply, fen } = band.nodes[leaf];
-  const mistakes = band.nodes[leaf].mistakes!;
+  const leaf = Object.keys(band.nodes).find((id) => band.nodes[id].children.length === 0 && id.includes('g5f7') && (band.nodes[id].mistakes ?? []).length > 0);
+  if (!leaf || (band.nodes[band.rootId].mistakes ?? []).length === 0) throw new Error('data: the Italian root and a Fried Liver leaf need mistakes');
   await page.emulateMedia({ reducedMotion: 'reduce' });
 
+  await page.goto('/#/italian');
+  await expectChips(page, expectedChips(band, band.rootId));
+  await expect(page.getByTestId('reply-options').locator('button')).toHaveCount(band.nodes[band.rootId].children.length);
+  await expect(page.getByText('?', { exact: true })).toHaveCount(0);
+
   await page.goto(`/#/learn/italian?node=${leaf}`);
-  await expect(endOfLine(page)).toBeVisible();
-  await expect(mistakesToggle(page)).toHaveAttribute('aria-label', `Common mistakes: ${mistakes.length}`);
-  await softly.poll(() => oneScreenViolations(page, ['end-of-line', 'mistakes-toggle', 'move-note']), { ...LAYOUT_POLL, message: 'Explore fits one screen at a leaf with mistakes' }).toEqual([]);
-  await page.screenshot({ path: 'test-results/leaf-mistakes-chip.png' });
-
-  await mistakesToggle(page).click();
-  await expect(endOfLine(page)).toHaveCount(0);
-  await expect(page.getByTestId('mistake-move')).toHaveText(mistakes.map((m) => `${moveLabel(ply, m.san)}?`));
-  await expect(page.getByTestId('mistake-punish')).toHaveText(mistakes.map((m) => `→ ${moveLabel(ply + 1, m.punish.san)}!`));
-
-  // Picking one plays the mistake, then your punish, with its note.
-  const m = mistakes[0];
-  await page.locator(`[data-testid="mistake-option"][data-uci="${m.uci}"]`).click();
-  await expect(page.locator(`[data-testid="mistake-option"][data-uci="${m.uci}"]`)).toHaveAttribute('aria-pressed', 'true');
-  await expect(noteTitle(page)).toContainText(moveLabel(ply + 1, m.punish.san));
-  const after = new Chess(fen);
-  after.move({ from: m.uci.slice(0, 2), to: m.uci.slice(2, 4), promotion: m.uci[4] });
-  const { moveKey } = await annotations();
-  await expect(noteText(page)).toHaveText(noteTable().notes[moveKey(after.fen(), m.punish.uci)] ?? 'No note yet.');
-  await page.screenshot({ path: 'test-results/leaf-mistakes.png' });
-
-  // Back to the end of the line.
-  await page.getByTestId('mistakes-back').click();
-  await expect(endOfLine(page)).toBeVisible();
-  await expect(mistakesToggle(page)).toBeVisible();
-
-  await page.goto(`/#/learn/italian?node=${bare}`);
   await page.reload(); // a hash-only goto keeps the page; ?node= is read on load
   await expect(endOfLine(page)).toBeVisible();
-  await expect(mistakesToggle(page)).toHaveCount(0);
+  await expect(endOfLine(page).locator('button')).toHaveText(['Practise this line', 'Play on']);
+  await expect(page.getByText('?', { exact: true })).toHaveCount(0);
+});
+
+test('Punish mode still drills a leaf mistake: with the Fried Liver punish due, Practice → Punish plays 8…Nb4 and 9.Qf7# punishes it', async ({ page }) => {
+  const band = oneTree(TREE);
+  const node = Object.values(band.nodes).find((n) => n.children.length === 0 && (n.mistakes ?? []).some((m) => m.san === 'Nb4' && m.punish.san === 'Qf7#'));
+  if (!node) throw new Error('data: the Italian needs the Fried Liver leaf with 8…Nb4 → 9.Qf7#');
+  const mistake = node.mistakes!.find((m) => m.san === 'Nb4')!;
+  const { punishKey } = await annotations();
+  const record = { version: 1, moves: { [punishKey(node, mistake)]: { state: 'learning', clean: 1, due: '2020-01-01', last: 0 } }, openingIndex: {}, days: {}, goal: 20 };
+  await page.addInitScript((stored) => {
+    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', stored);
+  }, JSON.stringify(record));
+  const line = lineMoves(TREE, band, node.id).map((m) => m.uci);
+
+  await page.goto('/#/italian');
+  await page.getByTestId('mode-practice').click();
+  await page.getByTestId('practice-kind-punish').click();
+  await expect(page.getByTestId('practice-kind-punish')).toHaveAttribute('aria-pressed', 'true');
+  await expect(lineNo(page)).toHaveText('Punish 1');
+  await expect(drillStatus(page)).toHaveText('Punish it', OPPONENT_WAIT);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr([...line, mistake.uci]));
+
+  await clickMove(page, mistake.punish.uci);
+  await expect(drillStatus(page)).toHaveText('Punished!');
+  await expect(page.getByTestId('practice-sub')).toContainText('Nb4? Qf7#');
 });
 
 // ---------------------------------------------------------------------------------------------

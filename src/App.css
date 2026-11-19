@@ -1350,67 +1350,6 @@ button:disabled {
   font-size: 12px;
 }
 
-/* Explore: the mistakes share the fixed-height reply row (one screen): a "?" chip ends it; toggled, the row shows the mistakes. */
-.reply-options[data-has-mistakes='true'] {
-  grid-template-columns: repeat(5, minmax(0, 1fr)) 44px;
-}
-
-.reply-options--mistakes {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-
-/* The end of a line: the End of line box, then the "?" chip (44px) when the leaf has mistakes. */
-.reply-options.reply-options--leaf {
-  grid-template-columns: minmax(0, 1fr) auto;
-}
-
-.reply-options--leaf .mistakes-toggle {
-  width: 44px;
-}
-
-.reply-option.mistakes-toggle {
-  align-items: center;
-  padding: 0;
-  color: var(--muted);
-  opacity: 0.7;
-}
-
-.mistakes-toggle-mark {
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 16px;
-}
-
-.mistakes-toggle-count {
-  font-size: 11px;
-  line-height: 14px;
-}
-
-.reply-option.mistakes-toggle:hover,
-.reply-option.mistakes-toggle:focus-visible {
-  border-color: var(--danger);
-  color: var(--danger);
-  opacity: 1;
-}
-
-.reply-option.mistake-option {
-  opacity: 0.55;
-}
-
-.reply-option.mistake-option:hover,
-.reply-option.mistake-option:focus-visible,
-.reply-option.mistake-option[aria-pressed='true'] {
-  opacity: 1;
-}
-
-.reply-option.mistake-option[aria-pressed='true'] {
-  border-color: var(--danger);
-}
-
-.reply-option.mistakes-back {
-  color: var(--muted);
-}
-
 .slip-card {
   display: flex;
   flex-direction: column;
