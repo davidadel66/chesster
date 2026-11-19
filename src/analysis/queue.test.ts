@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { GameSummary } from '../progress/progress'
 import type { Evaluation } from '../tree/types'
 import { ANALYSIS_VERSION, deriveAnalysis } from './derive'
-import { ANALYSIS_ENGINE, ANALYSIS_NODES, analysisRow, gamesDelta, recomputeRow, sameMoves, workList } from './queue'
+import { ANALYSIS_ENGINE, ANALYSIS_NODES, analysisRow, currentRows, gamesDelta, recomputeRow, sameMoves, workList } from './queue'
 import type { AnalysisRow } from './queue'
 
 const ITALIAN = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6']
@@ -153,5 +153,28 @@ describe('sameMoves', () => {
     expect(sameMoves(ITALIAN, [...ITALIAN.slice(0, 5), 'd7d6'])).toBe(false)
     expect(sameMoves(undefined, undefined)).toBe(true)
     expect(sameMoves(undefined, [])).toBe(true)
+  })
+})
+
+describe('currentRows', () => {
+  const before = { a: game(1000), b: game(2000) }
+  const rows = { a: row('a', before.a), b: row('b', before.b) }
+
+  it('is the same rows while every game is there with the same moves (read again, a new book depth, a new game)', () => {
+    expect(currentRows(rows, before, { a: game(1000, { moves: [...ITALIAN] }), b: game(2000, { inBookPlies: 2 }), c: game(3000) })).toBe(rows)
+  })
+
+  it('drops the rows of games that are gone', () => {
+    expect(currentRows(rows, before, { b: game(2000) })).toEqual({ b: rows.b })
+  })
+
+  it('drops the row of a game whose moves changed, also to as many moves (its evals are another game’s)', () => {
+    const now = { a: game(1000, { moves: [...ITALIAN.slice(0, 5), 'd7d6'] }), b: game(2000) }
+    expect(currentRows(rows, before, now)).toEqual({ b: rows.b })
+    expect(workList(now, currentRows(rows, before, now)).analyse).toEqual(['a'])
+  })
+
+  it('keeps the row of a game that wasn’t known before (another tab analysed it first)', () => {
+    expect(currentRows(rows, { b: before.b }, before)).toBe(rows)
   })
 })

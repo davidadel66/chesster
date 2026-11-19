@@ -6,7 +6,7 @@ import { combineOutcomes, createWorkQueue, poolSize, runPool } from '../analysis
 import type { LaneOutcome, Pool, WorkQueue } from '../analysis/pool'
 import { createPositionCache } from '../analysis/positionCache'
 import type { PositionCache } from '../analysis/positionCache'
-import { ANALYSIS_ENGINE, ANALYSIS_NODES, analysisRow, gamesDelta, recomputeRow, sameMoves, workList } from '../analysis/queue'
+import { ANALYSIS_ENGINE, ANALYSIS_NODES, analysisRow, currentRows, gamesDelta, recomputeRow, sameMoves, workList } from '../analysis/queue'
 import type { AnalysisRow, WorkList } from '../analysis/queue'
 import { EngineLoadError, createEngine, engineSupported, engineUrlParam } from '../game/engine'
 import type { BotEngine } from '../game/engine'
@@ -42,7 +42,7 @@ export interface AnalysisQueue {
   status: 'idle' | 'running' | 'paused' | 'elsewhere' | 'done' | 'unavailable' | 'failed'
   done: number // games with a current analysis
   total: number // games that can be analysed
-  pace: Pace // the engine's games on this start and the active time they took, for the time left
+  pace: Pace // the engine's games on this run and the active time they took, for the time left
   retry: () => void // starts the queue over (after 'failed')
 }
 
@@ -54,7 +54,8 @@ type Rows = Record<string, AnalysisRow>
 type QueueState = Omit<AnalysisQueue, 'retry'>
 
 const QUEUE_IDLE: QueueState = { status: 'idle', done: 0, total: 0, pace: { games: 0, ms: 0 } }
-const QUEUE_UNREAD: QueueState = { ...QUEUE_IDLE, status: 'failed' }
+/** The store's rows couldn't be read: nothing can start, and Retry reads them. */
+const ROWS_FAILED: QueueState = { ...QUEUE_IDLE, status: 'failed' }
 const LOCK_NAME = 'chesster-analysis'
 
 export function useAnalysisQueue(
@@ -72,7 +73,9 @@ export function useAnalysisQueue(
     return () => document.removeEventListener('visibilitychange', update)
   }, [gate, botGameBusy])
 
-  // The store's games and rows as the run reads them: kept current here (before the run's own effect), the run told of each change of the games.
+  // The store's games and rows as the run reads them: kept current here (before the run's own effect), the run told
+  // of each change of the games. Not state synced in an effect (CLAUDE.md): the run is outside React and outlives
+  // renders, so the effects are what hands it the store.
   const { putAnalysisRow, setAnalysis, reload } = account
   const games = account.games.status === 'done' ? account.games.value : null
   const rows = account.analysis.status === 'done' ? account.analysis.value : null
@@ -96,7 +99,7 @@ export function useAnalysisQueue(
     const publish = (queue: QueueState) => {
       if (!abort.signal.aborted) setState({ userId, queue })
     }
-    const store: RunStore = { games: () => feed.games ?? {}, rows: () => feed.rows ?? {}, onGames: feed.onGames, putRow: putAnalysisRow, setRows: setAnalysis }
+    const store: RunStore = { ...feed.read, putRow: putAnalysisRow, setRows: setAnalysis }
     // The run handles a game's failures (its engine, its write) itself; a failed read or anything else stops it: say so, log it.
     runQueue(userId, store, gate, abort.signal, publish).catch((e: unknown) => {
       if (abort.signal.aborted) return
@@ -105,7 +108,7 @@ export function useAnalysisQueue(
     })
     return () => abort.abort()
   }, [userId, ready, starts, gate, feed, putAnalysisRow, setAnalysis])
-  const queue = unread ? QUEUE_UNREAD : userId !== null && state.userId === userId ? state.queue : QUEUE_IDLE
+  const queue = unread ? ROWS_FAILED : userId !== null && state.userId === userId ? state.queue : QUEUE_IDLE
   return useMemo(() => ({ ...queue, retry }), [queue, retry])
 }
 
@@ -119,25 +122,28 @@ interface RunStore {
   setRows(rows: Rows): void
 }
 
-/** The store's games and rows outside React, for a run that outlives renders: set from the hook's effects. */
+/** The store's games and rows outside React, for a run that outlives renders: set from the hook's effects, `read` by the run. */
 function createFeed() {
   const listeners = new Set<() => void>()
-  const feed = {
-    games: null as Games | null,
-    rows: null as Rows | null,
-    setGames(games: Games | null) {
-      feed.games = games
+  let games: Games = {}
+  let rows: Rows = {}
+  return {
+    setGames(next: Games | null) {
+      games = next ?? {}
       for (const listener of [...listeners]) listener()
     },
-    setRows(rows: Rows | null) {
-      feed.rows = rows
+    setRows(next: Rows | null) {
+      rows = next ?? {}
     },
-    onGames(listener: () => void) {
-      listeners.add(listener)
-      return () => void listeners.delete(listener)
-    },
+    read: {
+      games: () => games,
+      rows: () => rows,
+      onGames(listener: () => void) {
+        listeners.add(listener)
+        return () => void listeners.delete(listener)
+      },
+    } satisfies Pick<RunStore, 'games' | 'rows' | 'onGames'>,
   }
-  return feed
 }
 
 /** Open while the tab is visible and no bot game is busy; `wait` resolves once it is (or the run is cancelled). */
@@ -186,7 +192,7 @@ function createGate(): Gate {
 async function runQueue(userId: string, store: RunStore, gate: Gate, signal: AbortSignal, publish: (q: QueueState) => void): Promise<void> {
   let games = store.games()
   let rows = store.rows() // the run's own copy from here on: each row it writes or reads goes to the store too
-  let rowsAt = gate.closes
+  let closesAtRead = gate.closes // the gate's closes when the rows were last read: more since, and other tabs may have analysed
   const skipped = new Set<string>() // failed: they wait for games to be added, or the next start
   let status: QueueState['status'] = 'running'
   const pace = createPaceClock()
@@ -194,7 +200,8 @@ async function runQueue(userId: string, store: RunStore, gate: Gate, signal: Abo
     const { done, total } = workList(games, rows)
     publish({ status, done, total, pace: pace.now() })
   }
-  const left = (plan: WorkList): string[] => [...plan.recompute, ...plan.analyse].filter((id) => !skipped.has(id))
+  /** The games still to do, without the ones that failed. */
+  const todo = (plan: WorkList): string[] => [...plan.recompute, ...plan.analyse].filter((id) => !skipped.has(id))
   /** The lanes at work and their queue, while there are any: games added meanwhile join it. */
   let atWork: { queue: WorkQueue; pool: Pool } | null = null
   let wake: (() => void) | null = null
@@ -207,14 +214,15 @@ async function runQueue(userId: string, store: RunStore, gate: Gate, signal: Abo
   const unsubscribe = store.onGames(() => {
     const next = store.games()
     const delta = gamesDelta(games, next)
+    rows = currentRows(rows, games, next)
     games = next
-    if (delta.drop.length > 0) rows = Object.fromEntries(Object.entries(rows).filter(([id]) => !delta.drop.includes(id)))
     if (delta.add.length > 0) skipped.clear()
     if (atWork && !atWork.pool.ended) {
       atWork.queue.remove(delta.drop)
-      // Not the ones another tab has analysed meanwhile (their rows were read after waiting for the lock).
-      const wanted = new Set(workList(games, rows).analyse)
-      atWork.queue.add(delta.add.filter((id) => wanted.has(id)))
+      // In the order of all the work, newest first; not the games another tab has analysed meanwhile (their
+      // rows were read after waiting for the lock).
+      const order = workList(games, rows).analyse
+      atWork.queue.add(delta.add.filter((id) => order.includes(id)), order)
       atWork.pool.topUp()
     }
     show()
@@ -229,7 +237,7 @@ async function runQueue(userId: string, store: RunStore, gate: Gate, signal: Abo
     for (;;) {
       if (signal.aborted) return
       const plan = workList(games, rows)
-      if (left(plan).length === 0) {
+      if (todo(plan).length === 0) {
         status = 'done'
         show()
         await change()
@@ -246,33 +254,35 @@ async function runQueue(userId: string, store: RunStore, gate: Gate, signal: Abo
         status = 'running'
         // Another tab may have written rows while this one waited for the lock, or was hidden. A failed read
         // rejects: the queue shows as failed, and Retry starts it over.
-        if (waited || gate.closes !== rowsAt) {
-          rowsAt = gate.closes
-          rows = await loadAnalysisRows(userId)
+        if (waited || gate.closes !== closesAtRead) {
+          closesAtRead = gate.closes
+          const read = await loadAnalysisRows(userId)
+          rows = currentRows(read, {}, games) // not for a game that went meanwhile
           store.setRows(rows)
         }
-        const next = workList(games, rows)
         show()
-        return work(next.recompute, next.analyse)
+        return work()
       })
       if (outcome === 'stopped') return
       if (outcome !== 'unavailable') continue
       // No engine: nothing more to try until the work itself changes.
       status = 'unavailable'
       show()
-      const stuck = left(workList(games, rows)).join()
-      while (!signal.aborted && left(workList(games, rows)).join() === stuck) await change()
+      const stuck = todo(workList(games, rows)).join()
+      while (!signal.aborted && todo(workList(games, rows)).join() === stuck) await change()
     }
   } finally {
     signal.removeEventListener('abort', stop)
     unsubscribe()
   }
 
-  async function work(recompute: string[], analyse: string[]): Promise<LaneOutcome> {
-    for (const id of recompute) {
+  /** One pass with the lock held: the recomputes, then the pool over the games to analyse as they are by then. */
+  async function work(): Promise<LaneOutcome> {
+    for (const id of workList(games, rows).recompute) {
       if (signal.aborted) return 'stopped'
       if (!gate.open) return 'paused'
-      if (skipped.has(id) || !games[id] || !rows[id]) continue
+      // The games may have changed during the writes before this one: only what still wants a recompute.
+      if (skipped.has(id) || !workList(games, rows).recompute.includes(id)) continue
       try {
         const row = recomputeRow(rows[id], games[id], Date.now())
         await saveAnalysisRow(userId, row)
@@ -281,7 +291,7 @@ async function runQueue(userId: string, store: RunStore, gate: Gate, signal: Abo
         skipped.add(id)
       }
     }
-    const queue = createWorkQueue(analyse.filter((id) => !skipped.has(id) && games[id]))
+    const queue = createWorkQueue(workList(games, rows).analyse.filter((id) => !skipped.has(id)))
     pace.resume()
     try {
       // Before loading any engine: a lock taken while hidden loads nothing.
@@ -327,12 +337,12 @@ async function runQueue(userId: string, store: RunStore, gate: Gate, signal: Abo
             queue.putBack(id)
             return 'unavailable'
           }
-          const taken = id
-          const game = games[taken]
+          const gameId = id
+          const game = games[gameId]
           if (!game) continue
           // The game as the store has it now, while it is still this game: null once it is gone or its moves changed (it is queued again).
           const current = (): GameSummary | null => {
-            const now = games[taken]
+            const now = games[gameId]
             return now && sameMoves(now.moves, game.moves) ? now : null
           }
           let analysed: Awaited<ReturnType<typeof analyseGame>>

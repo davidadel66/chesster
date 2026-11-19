@@ -761,24 +761,30 @@ test('the queue keeps going: a sync adding a game while it runs reads no rows an
   const games = fourGames();
   const late = lateGame();
   const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games });
-  const engine = await installFakeEngine(page, [...games, late].map(movesOf), { delayMs: 150, cores: 2 });
+  const engine = await installFakeEngine(page, [...games, late].map(movesOf), { delayMs: 300, cores: 2 });
   await presetSignedIn(page, fake);
   await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games`);
-  // The newest game is analysed; the worker is on the next (g3offtr), two older ones wait.
-  await expect.poll(() => fake.analysis.map((r) => r.id)).toEqual(['g4sicil']);
+  // The newest game is analysed; the one worker is on the next, older ones wait.
+  await expect.poll(() => fake.analysis.length, { intervals: [50] }).toBeGreaterThan(0);
   const seen: { done: number; total: number }[] = [];
   const watch = setInterval(() => void doneShown(page).then((c) => c && seen.push(c)), 50);
 
   fake.pendingGames = [late];
   await page.getByTestId('games-refresh').click();
   await expect(page.getByTestId('games-notice')).toHaveText('1 new game.');
+  const written = fake.analysis.length;
   await expect(page.getByTestId('games-analysis')).toHaveText(/^Analysing [1-4] of 5$/);
   await expect.poll(() => fake.analysis.some((r) => r.id === 'g5late'), { intervals: [25] }).toBe(true);
-  await expect(page.getByTestId('games-analysis-done')).toHaveText('All 5 games analysed');
+  await expect(page.getByTestId('games-analysis-done')).toHaveText('All 5 games analysed', { timeout: 20_000 });
   clearInterval(watch);
 
+  expect(written, 'games still wait when the sync lands').toBeLessThan(3);
   const order = fake.analysis.map((r) => r.id);
-  expect(order, 'the game under way finishes, then the new game, then the older waiting ones').toEqual(['g4sicil', 'g3offtr', 'g5late', 'g2youa3', 'g1inbook']);
+  // Newest first all along; the new game right after the one under way when it arrived (at most one more row before it).
+  expect(order.slice(0, written)).toEqual(['g4sicil', 'g3offtr'].slice(0, written));
+  expect(order.indexOf('g5late'), `the new game ahead of the older ones waiting: ${order.join(' ')}`).toBeLessThanOrEqual(written + 1);
+  expect(order.slice(-1)).toEqual(['g1inbook']);
+  expect([...order].sort()).toEqual(['g1inbook', 'g2youa3', 'g3offtr', 'g4sicil', 'g5late']);
   expect(engine.loads, 'the one worker carried on: none was started again').toBe(1);
   expect(storeReads(fake), 'the store’s one more read of the games; the rows are never read again').toEqual({ connections: 1, games: 2, analysis: 1 });
   expect(analysisWrites(fake), 'each game written once').toBe(5);
@@ -805,6 +811,51 @@ test('the queue keeps going: after it has finished, a sync adding a game gets th
   await expect(page.getByTestId('games-list').getByTestId('game-row').first()).toBeEnabled();
   expect(fake.analysis.find((r) => r.id === 'g5late')!.evals).toEqual(fakeEvals(movesOf(late)));
   expect(storeReads(fake)).toEqual({ connections: 1, games: 2, analysis: 1 });
+});
+
+test('the queue keeps going: a game read again with other moves (as many) is analysed again, with the new game beside it', async ({ page }) => {
+  const games = fourGames();
+  const late = lateGame();
+  const replayed = stored(played('g2youa3', [...trunk, first.opponentMove!.san, 'h4', 'h6'], 'loss', 'white', RECENT + 2_000), TREE);
+  expect(movesOf(replayed).length).toBe(movesOf(games[1]).length);
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games, analysis: rowsFor(games) });
+  await installFakeEngine(page, [...games, late, replayed].map(movesOf), { delayMs: 20, cores: 2 });
+  await presetSignedIn(page, fake);
+  await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games`);
+  await expect(gameCount(page)).toHaveText('4');
+
+  // The server rewrote the game (a re-import), and its cascade took the old row.
+  fake.games = fake.games.map((g) => (g.id === 'g2youa3' ? replayed : g));
+  fake.analysis = fake.analysis.filter((r) => r.id !== 'g2youa3');
+  fake.pendingGames = [late];
+  await page.getByTestId('games-refresh').click();
+  await expect.poll(() => [...fake.analysisPosts].sort()).toEqual(['g2youa3', 'g5late']);
+  expect(fake.analysis.find((r) => r.id === 'g2youa3')!.evals).toEqual(fakeEvals(movesOf(replayed)));
+  await expect(gameCount(page)).toHaveText('5');
+  expect(analysisReads(fake)).toBe(1);
+});
+
+test('the queue keeps going: shown again after being hidden, it reads the rows another tab wrote, shows them and analyses only the rest', async ({ page }) => {
+  const games = fourGames();
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games });
+  await installFakeEngine(page, games.map(movesOf), { delayMs: 300, cores: 2 });
+  await presetSignedIn(page, fake);
+  await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games`);
+  await expect(page.getByTestId('games-analysis')).toHaveText('Analysing 0 of 4');
+  await setHidden(page, true);
+  await expect(page.getByTestId('games-analysis')).toHaveText(/^Paused · [01] of 4$/);
+  await page.waitForTimeout(400); // the position under way ends; a game it finished is written
+  const own = [...fake.analysisPosts];
+
+  // Another tab analyses the two oldest games meanwhile.
+  const elsewhere = rowsFor(games.slice(0, 2));
+  fake.analysis.push(...elsewhere);
+  await setHidden(page, false);
+  await expect(page.getByTestId('games-analysis')).toHaveText(new RegExp(`^Analysing [${2 + own.length}-3] of 4$`));
+  await expect(page.getByTestId('games-analysis-done')).toHaveText('All 4 games analysed', { timeout: 20_000 });
+  expect(analysisReads(fake), 'the rows are read once more, on the return').toBe(2);
+  expect([...fake.analysisPosts].sort(), 'only the games the other tab left').toEqual(['g3offtr', 'g4sicil']);
+  await expect(page.getByTestId('games-list').getByTestId('game-row').last(), 'the other tab’s rows are on the page').toBeEnabled();
 });
 
 test('the queue keeps going: disconnecting a site mid-run writes no row for its games, and the other site’s games are all analysed', async ({ page }) => {

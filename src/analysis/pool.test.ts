@@ -48,18 +48,19 @@ function deferred() {
 }
 
 describe('createWorkQueue: games arriving and leaving', () => {
-  it('puts added games first in line, in the order given (newest first)', () => {
-    const q = createWorkQueue(['g3', 'g2', 'g1'])
+  it('puts added games among the waiting ones in the order given for them all (newest first)', () => {
+    const q = createWorkQueue(['g5', 'g3', 'g1'])
     q.take()
-    q.add(['g5', 'g4'])
+    q.add(['g6', 'g2'], ['g6', 'g5', 'g4', 'g3', 'g2', 'g1'])
     expect(q.size).toBe(4)
-    expect(q.drain()).toEqual(['g5', 'g4', 'g2', 'g1'])
+    expect(q.drain()).toEqual(['g6', 'g3', 'g2', 'g1'])
   })
 
-  it('never holds a game twice: one already waiting keeps its place', () => {
+  it('never holds a game twice; a waiting game the order leaves out stays first in line (one put back)', () => {
     const q = createWorkQueue(['g3', 'g2', 'g1'])
-    q.add(['g4', 'g2', 'g4'])
-    expect(q.drain()).toEqual(['g4', 'g3', 'g2', 'g1'])
+    q.putBack('gx')
+    q.add(['g4', 'g2', 'g4'], ['g4', 'g3', 'g2', 'g1'])
+    expect(q.drain()).toEqual(['gx', 'g4', 'g3', 'g2', 'g1'])
   })
 
   it('removes waiting games; one not waiting is no matter', () => {
@@ -122,7 +123,7 @@ describe('runPool', () => {
     const t = stepped(['g1'])
     const pool = runPool(3, t.queue, t.lane)
     expect(t.started).toEqual(['0:g1'])
-    t.queue.add(['g5', 'g4', 'g3', 'g2'])
+    t.queue.add(['g5', 'g4', 'g3', 'g2'], ['g5', 'g4', 'g3', 'g2'])
     pool.topUp()
     expect(t.started, 'two more lanes, the newest first; the first lane still on its game').toEqual(['0:g1', '1:g5', '2:g4'])
     for (const id of ['g1', 'g5', 'g4']) t.gates[id].resolve()
@@ -137,7 +138,7 @@ describe('runPool', () => {
     const pool = runPool(2, ended.queue, ended.lane)
     ended.gates.g1.resolve()
     await pool.done
-    ended.queue.add(['g2'])
+    ended.queue.add(['g2'], ['g2'])
     pool.topUp()
     expect(ended.lanes()).toBe(1)
 
@@ -146,7 +147,7 @@ describe('runPool', () => {
       const winding = runPool(2, t.queue, t.lane)
       t.gates.g2.resolve() // lane 0 would take another, but none waits: it ends with `outcome`
       await t.tick()
-      t.queue.add(['g3'])
+      t.queue.add(['g3'], ['g3'])
       winding.topUp()
       expect(t.lanes(), outcome).toBe(2)
       t.gates.g1.resolve()

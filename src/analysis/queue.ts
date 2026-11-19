@@ -22,7 +22,7 @@ export interface AnalysisRow extends DerivedAnalysis {
 }
 
 /**
- * What the queue does on this start: the games to analyse (no row first, newest first; then the rows by another
+ * What the queue has to do: the games to analyse (no row first, newest first; then the rows by another
  * engine, or whose evals don't fit the moves, newest first) and the rows to recompute without the engine (an
  * older derivation version, or other book plies than the game has today). `total` counts the games that can be
  * analysed (moves, not a bot game); `done` those with a current row.
@@ -82,6 +82,16 @@ export function gamesDelta(before: Record<string, GameSummary>, now: Record<stri
     .sort((a, b) => now[b].playedAt - now[a].playedAt)
   const drop = Object.keys(before).filter((id) => known(id) && !(now[id] !== undefined && analysable(now[id])))
   return { add, drop }
+}
+
+/**
+ * The rows that still stand after the games changed from `before` to `now`: not those of games that are gone (the
+ * database's cascade removes them), nor of games whose moves changed (the evals were another game's, and with as
+ * many moves `workList` couldn't tell). The same object when every row stands.
+ */
+export function currentRows(rows: Record<string, AnalysisRow>, before: Record<string, GameSummary>, now: Record<string, GameSummary>): Record<string, AnalysisRow> {
+  const stands = (id: string): boolean => now[id] !== undefined && (before[id] === undefined || sameMoves(before[id].moves, now[id].moves))
+  return Object.keys(rows).every(stands) ? rows : Object.fromEntries(Object.entries(rows).filter(([id]) => stands(id)))
 }
 
 /** The row for a game the engine has just analysed: its evals and best moves, derived, stamped with `now`. */

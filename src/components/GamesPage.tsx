@@ -189,7 +189,7 @@ function useFoldedRows(live: Rows, running: boolean): Rows {
   const [shown, setShown] = useState<Rows>(live)
   const waitingSince = useRef<number | null>(null)
   // Not a state reset (CLAUDE.md's "keys, never syncing in useEffect"): a deliberate delay buffer, the shown rows
-  // lagging the queue's on a timer, which only an effect can hold.
+  // lagging the store's on a timer, which only an effect can hold.
   useEffect(() => {
     const waiting = Object.keys(live).filter((id) => live[id] !== shown[id]).length
     if (waiting === 0) {
@@ -198,7 +198,7 @@ function useFoldedRows(live: Rows, running: boolean): Rows {
     }
     waitingSince.current ??= Date.now()
     const waitedMs = Date.now() - waitingSince.current
-    if (foldDue({ waiting, shown: Object.keys(shown).length, running, waitedMs })) {
+    if (foldDue({ waiting, shown: Object.keys(shown).filter((id) => id in live).length, running, waitedMs })) {
       waitingSince.current = null
       setShown(live)
       return

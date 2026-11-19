@@ -80,13 +80,27 @@ describe('accountReducer', () => {
   })
 
   it('puts one analysis row among the loaded ones, and sets them all', () => {
-    const s = run([{ type: 'putAnalysisRow', userId: 'u1', row: row('g2') }, { type: 'putAnalysisRow', userId: 'u1', row: row('g1', 2) }], loaded())
+    const two = run([{ type: 'loaded', userId: 'u1', part: 'games', value: { g1: game('italian'), g2: game('italian') } }], loaded())
+    const s = run([{ type: 'putAnalysisRow', userId: 'u1', row: row('g2') }, { type: 'putAnalysisRow', userId: 'u1', row: row('g1', 2) }], two)
     expect(s.data.analysis).toEqual({ status: 'done', value: { g1: row('g1', 2), g2: row('g2') } })
-    expect(run([{ type: 'setAnalysis', userId: 'u1', rows: { g9: row('g9') } }], s).data.analysis).toEqual({ status: 'done', value: { g9: row('g9') } })
+    expect(run([{ type: 'setAnalysis', userId: 'u1', rows: { g2: row('g2', 3) } }], s).data.analysis).toEqual({ status: 'done', value: { g2: row('g2', 3) } })
     // Before the rows are read there is nothing to put one among: the read brings it.
     const early = run([{ type: 'start', userId: 'u1' }, { type: 'putAnalysisRow', userId: 'u1', row: row('g2') }])
     expect(early.data.analysis).toEqual({ status: 'loading' })
     expect(run([{ type: 'setAnalysis', userId: 'u1', rows: {} }], early).data.analysis).toEqual({ status: 'done', value: {} })
+  })
+
+  it('never holds a row for a game that is not among the loaded games (written or read as its game went)', () => {
+    const s = run([{ type: 'putAnalysisRow', userId: 'u1', row: row('gone') }], loaded())
+    expect(s.data.analysis).toEqual({ status: 'done', value: { g1: row('g1') } })
+    expect(run([{ type: 'setAnalysis', userId: 'u1', rows: { g1: row('g1', 2), gone: row('gone') } }], s).data.analysis).toEqual({ status: 'done', value: { g1: row('g1', 2) } })
+  })
+
+  it('a game read again with other moves loses its row: the evals were another game’s', () => {
+    const moved = (moves: string[]) => ({ openingId: 'italian', moves }) as GameSummary
+    const from = run([{ type: 'loaded', userId: 'u1', part: 'games', value: { g1: moved(['e2e4', 'e7e5']) } }], loaded())
+    expect(run([{ type: 'loaded', userId: 'u1', part: 'games', value: { g1: moved(['e2e4', 'e7e5']) } }], from).data.analysis).toBe(from.data.analysis)
+    expect(run([{ type: 'loaded', userId: 'u1', part: 'games', value: { g1: moved(['e2e4', 'c7c5']) } }], from).data.analysis).toEqual({ status: 'done', value: {} })
   })
 
   it('games read again without some of them: their analysis rows go too (the database cascades the same way)', () => {

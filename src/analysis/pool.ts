@@ -16,7 +16,8 @@ export function poolSize(cores: number | undefined): number {
 
 /**
  * The games waiting, shared by every lane: `take` the next newest; `putBack` one a lane couldn't start, first in
- * line. Games arriving while the lanes work (`add`, newest first) go ahead of the ones waiting; games gone leave (`remove`).
+ * line. Games arriving while the lanes work join the line where the order of them all puts them (`add`: newest
+ * first, so ahead of the older ones waiting); games gone leave (`remove`).
  */
 export interface WorkQueue {
   /** How many games wait. */
@@ -25,8 +26,8 @@ export interface WorkQueue {
   putBack(id: string): void
   /** Takes every game still waiting. */
   drain(): string[]
-  /** Puts these games first in line, in the order given; one already waiting keeps its place. */
-  add(ids: readonly string[]): void
+  /** Adds these games (none twice) and lines everything waiting up as in `order`; a waiting game `order` leaves out stays first. */
+  add(ids: readonly string[], order: readonly string[]): void
   remove(ids: readonly string[]): void
 }
 
@@ -39,9 +40,9 @@ export function createWorkQueue(ids: readonly string[]): WorkQueue {
     take: () => waiting.shift(),
     putBack: (id) => void waiting.unshift(id),
     drain: () => waiting.splice(0),
-    add: (added) => {
-      const fresh = [...new Set(added)].filter((id) => !waiting.includes(id))
-      waiting = [...fresh, ...waiting]
+    add: (added, order) => {
+      const all = new Set([...waiting, ...added])
+      waiting = [...waiting.filter((id) => !order.includes(id)), ...order.filter((id) => all.has(id))]
     },
     remove: (gone) => {
       waiting = waiting.filter((id) => !gone.includes(id))
@@ -108,7 +109,7 @@ export type LaneOutcome = 'paused' | 'finished' | 'unavailable' | 'stopped' | 'i
  * The run's outcome from its lanes': a cancelled run is stopped; a paused lane pauses the run (it starts again
  * when the gate opens); a lane whose worker wouldn't load puts its game back and ends, and the others take it, so
  * the engine is unavailable only when no lane finished a game (lanes that found nothing to take don't count). A
- * game put back after every other lane had ended waits for the queue's next start (`drain`).
+ * game put back after every other lane had ended waits until games are added (`drain`).
  */
 export function combineOutcomes(outcomes: readonly LaneOutcome[]): Exclude<LaneOutcome, 'idle'> {
   for (const o of ['stopped', 'paused', 'finished', 'unavailable'] as const) if (outcomes.includes(o)) return o
