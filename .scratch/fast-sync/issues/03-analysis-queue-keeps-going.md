@@ -97,3 +97,5 @@ Rejected, with the reason:
 
 First full e2e run (before the fixes): 198 passed, 4 failed: three timing failures in unrelated tests (`app.spec.ts:272`, `header.spec.ts:60` and `:84`, a page not up within 5 s under load) and this ticket's "a sync adding a game while it runs", whose fake engine had finished every game before the test looked. That test's engine is slower now and its order check no longer depends on timing.
 
+Found by the second full e2e run (203 passed, 1 failed, 1 time in 7 alone): **a tab hidden between asking for the lock and getting it read the rows at once, while hidden, and not again on its return**, so it analysed games another tab had done meanwhile. A lock granted while hidden now reads and loads nothing; e2e "hidden while it asks for the lock" holds the lock's grant to make the order certain (red before the fix).
+

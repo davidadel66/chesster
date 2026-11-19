@@ -251,6 +251,8 @@ async function runQueue(userId: string, store: RunStore, gate: Gate, signal: Abo
         status = 'elsewhere'
         show()
       }, async (waited): Promise<LaneOutcome> => {
+        // Hidden since the lock was asked for: nothing is read or loaded, and the rows are read on the return.
+        if (!gate.open) return 'paused'
         status = 'running'
         // Another tab may have written rows while this one waited for the lock, or was hidden. A failed read
         // rejects: the queue shows as failed, and Retry starts it over.

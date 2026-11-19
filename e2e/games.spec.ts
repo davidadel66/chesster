@@ -858,6 +858,34 @@ test('the queue keeps going: shown again after being hidden, it reads the rows a
   await expect(page.getByTestId('games-list').getByTestId('game-row').last(), 'the other tab’s rows are on the page').toBeEnabled();
 });
 
+test('the queue keeps going: hidden while it asks for the lock, it reads nothing until the return, then the rows another tab wrote', async ({ page }) => {
+  const games = fourGames();
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games });
+  await installFakeEngine(page, games.map(movesOf), { delayMs: 20, cores: 2 });
+  // The lock is granted only once the test says so.
+  type HeldLocks = { grantLocks: () => void; navigator: { locks: { request: (...args: unknown[]) => Promise<unknown> } } };
+  await page.addInitScript(() => {
+    const g = globalThis as unknown as HeldLocks;
+    const held = new Promise<void>((r) => (g.grantLocks = r));
+    const real = g.navigator.locks.request.bind(g.navigator.locks);
+    g.navigator.locks.request = (...args) => held.then(() => real(...args));
+  });
+  await presetSignedIn(page, fake);
+  await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games`);
+  await expect(page.getByTestId('games-analysis')).toHaveText('Analysing 0 of 4');
+  await setHidden(page, true);
+  await page.evaluate(() => (globalThis as unknown as HeldLocks).grantLocks());
+  await expect(page.getByTestId('games-analysis')).toHaveText('Paused · 0 of 4');
+  await page.waitForTimeout(300);
+  expect(analysisReads(fake), 'nothing read while hidden').toBe(1);
+
+  fake.analysis.push(...rowsFor(games.slice(0, 2)));
+  await setHidden(page, false);
+  await expect(page.getByTestId('games-analysis-done')).toHaveText('All 4 games analysed');
+  expect(analysisReads(fake)).toBe(2);
+  expect([...fake.analysisPosts].sort(), 'only the games the other tab left').toEqual(['g3offtr', 'g4sicil']);
+});
+
 test('the queue keeps going: disconnecting a site mid-run writes no row for its games, and the other site’s games are all analysed', async ({ page }) => {
   const lichessGames = fourGames();
   // Chess.com's two games are the newest: the worker is on one of them when the site goes.
