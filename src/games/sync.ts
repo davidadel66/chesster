@@ -32,7 +32,15 @@ export interface LichessCursor extends Cursor {
 }
 export interface ChesscomCursor extends Cursor {
   lastMonth?: string // 'YYYY/MM': the newest month read; later syncs read from here on
+  /**
+   * Each month's ETag by 'YYYY/MM', as Chess.com sent it (fast-sync 04): only for a month that was read to its
+   * end and whose games were saved, and only while a later sync can read that month. Absent on older cursors.
+   */
+  etags?: Record<string, string>
 }
+
+/** How many months a later sync reads at most, and so how many ETags a cursor keeps. */
+const LATER_SYNC_MONTHS = 3
 
 /** A new connection's cursor: nothing read yet, and nothing to re-import. */
 export const NEW_CURSOR: LichessCursor & ChesscomCursor = { summaryVersion: SUMMARY_VERSION }
@@ -60,24 +68,43 @@ const monthOf = (ms: number): string => {
   return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }
 
-/** The Chess.com archive months to read (newest first), and how many games at most. */
+/**
+ * The Chess.com archive months to read (newest first), how many games at most, and the ETags to ask with
+ * (`If-None-Match`, by month): the cursor's on a later sync, none on a first sync or the re-read, which must see
+ * every game again.
+ */
 export function chesscomPlan(
   cursor: ChesscomCursor,
   now: number,
-): { includeMonth: (archiveUrl: string) => boolean; maxGames: number; maxMonths: number; overwrite: boolean } {
+): { includeMonth: (archiveUrl: string) => boolean; maxGames: number; maxMonths: number; overwrite: boolean; etags: Record<string, string> } {
   const overwrite = reimportDue(cursor)
   if (cursor.lastMonth === undefined || overwrite) {
     const floor = monthOf(now - FIRST_SYNC_DAYS * DAY_MS)
-    return { includeMonth: (url) => monthKey(url) >= floor, maxGames: FIRST_SYNC_GAMES, maxMonths: 13, overwrite }
+    return { includeMonth: (url) => monthKey(url) >= floor, maxGames: FIRST_SYNC_GAMES, maxMonths: 13, overwrite, etags: {} }
   }
   const last = cursor.lastMonth
-  return { includeMonth: (url) => monthKey(url) >= last, maxGames: LATER_SYNC_GAMES, maxMonths: 3, overwrite }
+  return { includeMonth: (url) => monthKey(url) >= last, maxGames: LATER_SYNC_GAMES, maxMonths: LATER_SYNC_MONTHS, overwrite, etags: cursor.etags ?? {} }
 }
 
 /** 'YYYY/MM' from an archive URL (…/games/2026/09). */
 export const monthKey = (archiveUrl: string): string => archiveUrl.split('/games/')[1] ?? ''
 
-export const advanceChesscom = (now: number): ChesscomCursor => ({ lastMonth: monthOf(now), summaryVersion: SUMMARY_VERSION })
+/**
+ * After a Chess.com sync whose games were saved. `read` is what the reader reports for each month it asked for:
+ * the ETag of a month read to its end (the one sent, on a 304), or null for a month cut short by the game cap
+ * or answered with no ETag. Such a month loses its entry, so it is read plainly next time; an entry is kept only
+ * from the new `lastMonth` on, the newest three at most. Never call it for a sync that failed: the old cursor
+ * stays whole.
+ */
+export function advanceChesscom(now: number, cursor: ChesscomCursor = {}, read: Record<string, string | null> = {}): ChesscomCursor {
+  const lastMonth = monthOf(now)
+  const kept = Object.entries({ ...cursor.etags, ...read })
+    .filter((entry): entry is [string, string] => entry[1] !== null && entry[0] >= lastMonth)
+    .sort(([a], [b]) => (a < b ? 1 : -1))
+    .slice(0, LATER_SYNC_MONTHS)
+    .reverse()
+  return { lastMonth, summaryVersion: SUMMARY_VERSION, ...(kept.length > 0 ? { etags: Object.fromEntries(kept) } : {}) }
+}
 
 /** Whether a site is due a sync: never synced, or not within `afterMs`. */
 export const isStale = (lastSyncedAt: string | null, now: number, afterMs: number): boolean =>

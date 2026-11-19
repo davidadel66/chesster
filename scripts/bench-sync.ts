@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
-import { gameId, toSiteGame as fromChesscom } from '../src/games/chesscom'
+import { gameId, readChesscom, toSiteGame as fromChesscom } from '../src/games/chesscom'
 import type { ChesscomGameJson } from '../src/games/chesscom'
 import { parseNdjson, toSiteGame as fromLichess } from '../src/games/lichess'
 import type { LichessGameJson } from '../src/games/lichess'
@@ -20,6 +20,8 @@ import type { SyncFixture } from './sync-fixture'
  *   npm run bench-sync                                   the seeded fixture (scripts/sync-fixture.ts), both sites' shapes
  *   npm run bench-sync -- --games <file> --user <name>   a local export instead: a Chess.com archive month (JSON) or
  *                                                        a Lichess export (NDJSON); keep it out of git (*.games.json, *.games.ndjson)
+ *   npm run bench-sync -- --month                        also a Chess.com month whose every game is stored, read with
+ *                                                        no ETag (200) and with one (304): fast-sync 04's nothing-new sync
  *   npm run bench-sync -- --write-golden                 rewrite src/games/__fixtures__/walk.golden.json from the
  *                                                        fixture with this matcher (after a tree rebuild; see src/games/import.test.ts)
  */
@@ -94,6 +96,42 @@ for (const site of ['chesscom', 'lichess'] as const) {
   const head = `${site.padEnd(9)} ${String(runs[0].games).padStart(5)} ${String(runs[0].matched).padStart(7)} `
   console.log(`${head} ${'first'.padEnd(6)} ${ms(runs[0].parse)} ${ms(runs[0].detect)} ${ms(runs[0].match)} ${ms(total(runs[0]))}`)
   console.log(`${head} ${'median'.padEnd(6)} ${ms(median(runs.map((r) => r.parse)))} ${ms(median(runs.map((r) => r.detect)))} ${ms(median(runs.map((r) => r.match)))} ${ms(median(runs.map(total)))}`)
+}
+
+if (args.includes('--month')) await monthBench()
+
+/**
+ * A sync with nothing new (fast-sync 04): the reader over a fake Chess.com (no network) that serves the fixture's
+ * games as one month, every game stored. Without an ETag the month answers 200 and its body is downloaded and
+ * decoded, though no PGN is read; with the stored ETag it answers 304 and there is nothing to do.
+ */
+async function monthBench(): Promise<void> {
+  const month = `https://api.chess.com/pub/player/${fixture.username}/games/2026/10`
+  const list = JSON.stringify({ archives: [month] })
+  const body = JSON.stringify({ games: fixture.chesscom })
+  const etag = '"bench"'
+  const known = new Set(fixture.chesscom.map((row) => gameId(row.url)))
+  const run = async (etags: Record<string, string>) => {
+    let requests = 0
+    let bytes = 0
+    const fake: typeof fetch = (input, init) => {
+      requests++
+      if (String(input) !== month) return Promise.resolve(new Response(list))
+      if (new Headers(init?.headers).get('If-None-Match') === etag) return Promise.resolve(new Response(null, { status: 304 }))
+      bytes += body.length
+      return Promise.resolve(new Response(body, { headers: { ETag: etag } }))
+    }
+    const t0 = performance.now()
+    const read = await readChesscom(fixture.username, known, fake, { etags })
+    return { ms: performance.now() - t0, requests, bytes, added: read.games.length }
+  }
+  console.log(`\na Chess.com month of ${fixture.chesscom.length} games, all stored: median of ${ROUNDS} reads (the fake site answers at once)`)
+  console.log(`${'month asked'.padEnd(20)} ${'requests'.padStart(8)} ${'month bytes'.padStart(11)} ${'new'.padStart(4)} ${'ms'.padStart(8)}`)
+  for (const [label, etags] of [['plainly (200)', {}], ['with its ETag (304)', { '2026/10': etag }]] as const) {
+    const runs: Awaited<ReturnType<typeof run>>[] = []
+    for (let i = 0; i < ROUNDS; i++) runs.push(await run(etags))
+    console.log(`${label.padEnd(20)} ${String(runs[0].requests).padStart(8)} ${String(runs[0].bytes).padStart(11)} ${String(runs[0].added).padStart(4)} ${ms(median(runs.map((r) => r.ms)))}`)
+  }
 }
 
 if (args.includes('--write-golden')) {

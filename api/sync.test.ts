@@ -309,6 +309,217 @@ describe('POST /api/sync', () => {
     ])
   })
 
+  describe('Chess.com ETags (fast-sync 04)', () => {
+    const base = 'https://api.chess.com/pub/player/davidb/games/'
+    const HOUR = 3_600_000
+    interface Asked {
+      url: string
+      ifNoneMatch: string | null
+      status: number
+      bytes: number // of the body served
+    }
+    /**
+     * A fake Chess.com (never the real one): each month's ETag and games, changed by the test between syncs. It
+     * honours If-None-Match as the site does (a 304 with no body) and records every request with its header.
+     */
+    function chesscom(months: Record<string, { etag?: string; games: ReturnType<typeof chesscomRow>[]; status?: number }>) {
+      const asked: Asked[] = []
+      const fetchImpl: typeof fetch = (input, init) => {
+        const url = String(input)
+        const ifNoneMatch = new Headers(init?.headers).get('If-None-Match')
+        const answer = (status: number, body: string | null, headers: Record<string, string> = {}) => {
+          asked.push({ url, ifNoneMatch, status, bytes: body?.length ?? 0 })
+          return Promise.resolve(new Response(body, { status, headers }))
+        }
+        if (url.endsWith('/archives')) return answer(200, JSON.stringify({ archives: Object.keys(months).map((m) => base + m) }))
+        const month = months[url.slice(base.length)]
+        if (month.status) return answer(month.status, month.status === 304 ? null : '')
+        if (ifNoneMatch !== null && ifNoneMatch === month.etag) return answer(304, null)
+        return answer(200, JSON.stringify({ games: month.games }), month.etag ? { ETag: month.etag } : {})
+      }
+      return { asked, fetchImpl }
+    }
+    const connection = (cursor: Record<string, unknown>, lastSyncedAt: number | null = NOW - HOUR) => ({
+      user_id: 'u1',
+      platform: 'chesscom',
+      username: 'davidb',
+      verified: false,
+      cursor,
+      last_synced_at: lastSyncedAt === null ? null : new Date(lastSyncedAt).toISOString(),
+      last_error: null,
+    })
+    type Body = { added: number; connections: { cursor: Record<string, unknown>; last_error: string | null; last_synced_at: string | null }[] }
+    const run = async (deps: ReturnType<typeof fakeDeps>) => (await (await sync(req(), deps)).json()) as Body
+
+    it('a sync with nothing new is the archives list and one 304: nothing parsed, no game written, one database write (the connection)', async () => {
+      const d = dbWith([connection({}, null)])
+      const months = { '2026/10': { etag: '"oct-1"', games: [chesscomRow(8, NOW - 1000), chesscomRow(9, NOW - 500)] } }
+      const site = chesscom(months)
+      let now = NOW
+      const deps = fakeDeps(d, site.fetchImpl, () => now)
+
+      // The first sync reads the month plainly and remembers its ETag with the cursor.
+      const first = await run(deps)
+      expect(first.added).toBe(2)
+      expect(site.asked.map((a) => a.ifNoneMatch), 'a first sync is never conditional').toEqual([null, null])
+      expect(first.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-1"' } })
+      const before = site.asked.splice(0)
+
+      now += HOUR
+      d.log = []
+      const stored = structuredClone(d.tables.games)
+      const plies = walkCount.plies
+      const again = await run(deps)
+      expect(again).toMatchObject({ added: 0, skipped: false })
+      expect(site.asked.map(({ url, ifNoneMatch, status }) => ({ url, ifNoneMatch, status }))).toEqual([
+        { url: 'https://api.chess.com/pub/player/davidb/games/archives', ifNoneMatch: null, status: 200 },
+        { url: `${base}2026/10`, ifNoneMatch: '"oct-1"', status: 304 },
+      ])
+      expect(walkCount.plies - plies, 'nothing replayed').toBe(0)
+      expect(d.tables.games, 'no game row written').toEqual(stored)
+      expect(d.log.filter((q) => q.op !== 'select').map((q) => `${q.table} ${q.op}`)).toEqual(['connections upsert'])
+      expect(d.log.map((q) => `${q.table} ${q.op}`)).toEqual(['connections select', 'games select', 'games select', 'connections upsert'])
+      expect(again.connections[0]).toMatchObject({ last_error: null, last_synced_at: new Date(now).toISOString(), cursor: { lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-1"' } } })
+      // The measure the ticket records: the month's body is no longer downloaded.
+      const bytes = (asked: Asked[]) => asked.reduce((n, a) => n + a.bytes, 0)
+      expect(before).toHaveLength(2)
+      expect(bytes(site.asked), 'only the archives list is downloaded').toBe(before[0].bytes)
+      expect(bytes(before) - bytes(site.asked), 'the month no longer is').toBe(JSON.stringify({ games: months['2026/10'].games }).length)
+    })
+
+    it('a changed month answers 200: the one new game is added and the stored ETag replaced', async () => {
+      const d = dbWith([connection({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-1"' } })])
+      d.tables.games.push({ user_id: 'u1', id: 'chesscom-8', platform: 'chesscom', played_at: new Date(NOW - 1000).toISOString(), summary: { marker: 'kept' } })
+      const site = chesscom({ '2026/10': { etag: '"oct-2"', games: [chesscomRow(8, NOW - 1000), chesscomRow(9, NOW - 500)] } })
+      const body = await run(fakeDeps(d, site.fetchImpl, () => NOW))
+      expect(site.asked.map((a) => [a.ifNoneMatch, a.status])).toEqual([[null, 200], ['"oct-1"', 200]]) // prettier-ignore
+      expect(body.added).toBe(1)
+      expect(d.tables.games.map((g) => g.id)).toEqual(['chesscom-8', 'chesscom-9'])
+      expect(d.tables.games[0].summary, 'the stored game is left alone').toEqual({ marker: 'kept' })
+      expect(d.tables.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-2"' } })
+    })
+
+    it('a cursor from before ETags keeps working: a plain read, and the ETag is remembered from then on', async () => {
+      const d = dbWith([connection({ lastMonth: '2026/10', summaryVersion: 6 })])
+      const site = chesscom({ '2026/10': { etag: '"oct-1"', games: [chesscomRow(8, NOW - 1000)] } })
+      const body = await run(fakeDeps(d, site.fetchImpl, () => NOW))
+      expect(site.asked.map((a) => a.ifNoneMatch)).toEqual([null, null])
+      expect(body.added).toBe(1)
+      expect(body.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-1"' } })
+    })
+
+    it('a 200 with no ETag header stores none, and drops the stale one', async () => {
+      const d = dbWith([connection({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-1"' } })])
+      const site = chesscom({ '2026/10': { games: [chesscomRow(8, NOW - 1000)] } })
+      const body = await run(fakeDeps(d, site.fetchImpl, () => NOW))
+      expect(body.added).toBe(1)
+      expect(d.tables.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 6 })
+    })
+
+    it('the game cap cutting a month short stores no ETag for it; the next sync reads it plainly and adds the rest', async () => {
+      const d = dbWith([connection({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-1"' } })])
+      const games = Array.from({ length: 130 }, (_, i) => chesscomRow(1000 + i, NOW - 200_000 + i * 1000))
+      const site = chesscom({ '2026/10': { etag: '"oct-2"', games } })
+      let now = NOW
+      const deps = fakeDeps(d, site.fetchImpl, () => now)
+      const cut = await run(deps)
+      expect(cut.added).toBe(100)
+      expect(cut.connections[0].cursor, 'not read to its end: no ETag, the old one gone too').toEqual({ lastMonth: '2026/10', summaryVersion: 6 })
+
+      now += HOUR
+      site.asked.length = 0
+      const rest = await run(deps)
+      expect(site.asked.map((a) => [a.ifNoneMatch, a.status]), 'read plainly').toEqual([[null, 200], [null, 200]]) // prettier-ignore
+      expect(rest.added).toBe(30)
+      expect(d.tables.games).toHaveLength(130)
+      expect(rest.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-2"' } })
+
+      now += HOUR
+      site.asked.length = 0
+      expect((await run(deps)).added).toBe(0)
+      expect(site.asked.map((a) => a.status)).toEqual([200, 304])
+    })
+
+    it('games that could not be saved leave the cursor and its ETags as they were', async () => {
+      const cursor = { lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-1"' } }
+      const at = NOW - HOUR
+      const d = dbWith([connection(cursor, at)])
+      d.failWrites = { games: 'disk full' }
+      const site = chesscom({ '2026/10': { etag: '"oct-2"', games: [chesscomRow(9, NOW - 500)] } })
+      const deps = fakeDeps(d, site.fetchImpl, () => NOW)
+      const failed = await run(deps)
+      expect(failed.connections[0].last_error).toContain('could not save the games: disk full')
+      expect(d.tables.connections[0]).toMatchObject({ cursor, last_synced_at: new Date(at).toISOString() })
+      expect(d.tables.games).toHaveLength(0)
+
+      // The save works again: the old ETag is sent, the month answers 200 and the game is not lost.
+      d.failWrites = undefined
+      site.asked.length = 0
+      const retried = await run(deps)
+      expect(site.asked[1]).toMatchObject({ ifNoneMatch: '"oct-1"', status: 200 })
+      expect(retried.added).toBe(1)
+      expect(d.tables.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-2"' } })
+    })
+
+    it('the re-read (a cursor behind SUMMARY_VERSION) sends no If-None-Match', async () => {
+      const d = dbWith([connection({ lastMonth: '2026/10', summaryVersion: 5, etags: { '2026/10': '"oct-1"', '2026/09': '"sep-1"' } })])
+      d.tables.games.push(oldGame('chesscom-8', 'chesscom', NOW - 1000))
+      const site = chesscom({ '2026/09': { etag: '"sep-1"', games: [] }, '2026/10': { etag: '"oct-1"', games: [chesscomRow(8, NOW - 1000)] } })
+      const body = await run(fakeDeps(d, site.fetchImpl, () => NOW))
+      expect(site.asked.map((a) => [a.url.replace(base, ''), a.ifNoneMatch, a.status])).toEqual([
+        ['archives', null, 200],
+        ['2026/10', null, 200],
+        ['2026/09', null, 200],
+      ])
+      expect(d.tables.games[0].summary, 'rewritten').toMatchObject({ result: 'win', speed: 'rapid' })
+      expect(body.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-1"' } })
+    })
+
+    it('at a month’s turn the previous month is asked conditionally and the new one plainly, and entries behind the window are pruned', async () => {
+      // Last synced in September; it is now October, and September gained nothing since.
+      const d = dbWith([connection({ lastMonth: '2026/09', summaryVersion: 6, etags: { '2026/08': '"aug-1"', '2026/09': '"sep-1"' } })])
+      const site = chesscom({
+        '2026/08': { etag: '"aug-2"', games: [chesscomRow(1, Date.UTC(2026, 7, 5))] },
+        '2026/09': { etag: '"sep-1"', games: [chesscomRow(2, Date.UTC(2026, 8, 5))] },
+        '2026/10': { etag: '"oct-1"', games: [chesscomRow(3, NOW - 1000)] },
+      })
+      const body = await run(fakeDeps(d, site.fetchImpl, () => NOW))
+      expect(site.asked.slice(1).map((a) => [a.url.replace(base, ''), a.ifNoneMatch, a.status])).toEqual([
+        ['2026/10', null, 200],
+        ['2026/09', '"sep-1"', 304],
+      ])
+      expect(body.added).toBe(1)
+      expect(d.tables.games.map((g) => g.id)).toEqual(['chesscom-3'])
+      expect(body.connections[0].cursor, 'August and September are behind lastMonth now').toEqual({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-1"' } })
+    })
+
+    it('a month that fails after another was read saves nothing: no game, no partial ETag, the cursor and last sync as they were', async () => {
+      const cursor = { lastMonth: '2026/09', summaryVersion: 6, etags: { '2026/09': '"sep-1"' } }
+      const at = NOW - HOUR
+      const d = dbWith([connection(cursor, at)])
+      const site = chesscom({
+        '2026/09': { etag: '"sep-2"', games: [], status: 503 },
+        '2026/10': { etag: '"oct-1"', games: [chesscomRow(3, NOW - 1000)] },
+      })
+      const body = await run(fakeDeps(d, site.fetchImpl, () => NOW))
+      expect(site.asked.map((a) => a.status)).toEqual([200, 200, 503])
+      expect(body.connections[0].last_error).toContain('Chess.com did not answer')
+      expect(d.tables.connections[0]).toMatchObject({ cursor, last_synced_at: new Date(at).toISOString() })
+      expect(d.tables.games).toHaveLength(0)
+    })
+
+    it('a 304 for a month asked plainly (no stored ETag) is a failed sync, never an empty month', async () => {
+      const cursor = { lastMonth: '2026/10', summaryVersion: 6 }
+      const at = NOW - HOUR
+      const d = dbWith([connection(cursor, at)])
+      const site = chesscom({ '2026/10': { games: [], status: 304 } })
+      const body = await run(fakeDeps(d, site.fetchImpl, () => NOW))
+      expect(site.asked[1]).toMatchObject({ ifNoneMatch: null, status: 304 })
+      expect(body.connections[0].last_error).toContain('Chess.com did not answer')
+      expect(d.tables.connections[0]).toMatchObject({ cursor, last_synced_at: new Date(at).toISOString() })
+    })
+  })
+
   it('needs a user', async () => {
     expect((await sync(req('nope'), fakeDeps(dbWith([]), () => Promise.resolve(new Response(''))))).status).toBe(401)
   })

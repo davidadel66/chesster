@@ -53,6 +53,30 @@ describe('sync plans', () => {
     expect(monthKey('https://api.chess.com/pub/player/x/games/2026/10')).toBe('2026/10')
   })
 
+  it('Chess.com ETags: sent only on a later sync, never on a first sync or the re-read', () => {
+    const etags = { '2026/10': 'W/"oct"', '2026/09': '"sep"' }
+    expect(chesscomPlan({ lastMonth: '2026/09', summaryVersion: 6, etags }, NOW).etags, 'verbatim, weak validators included').toEqual(etags)
+    expect(chesscomPlan({ lastMonth: '2026/09', summaryVersion: 6 }, NOW).etags, 'a cursor from before ETags').toEqual({})
+    expect(chesscomPlan({ summaryVersion: 6, etags }, NOW).etags, 'a first sync').toEqual({})
+    expect(chesscomPlan({ lastMonth: '2026/09', summaryVersion: 5, etags }, NOW).etags, 'the re-read').toEqual({})
+    expect(chesscomPlan({ lastMonth: '2026/09', etags }, NOW).etags, 'the re-read of a cursor with no version').toEqual({})
+  })
+
+  it('Chess.com ETags: a month read to its end replaces its entry, a month cut short or with no ETag loses it, and only months a later sync can read are kept', () => {
+    const cursor = { lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"old"' } }
+    expect(advanceChesscom(NOW, cursor, { '2026/10': '"new"' })).toEqual({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"new"' } })
+    expect(advanceChesscom(NOW, cursor, { '2026/10': '"old"' }), 'a 304 keeps it').toEqual({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"old"' } })
+    // Cut short by the game cap, or a 200 with no ETag header: no entry, so the next read is plain.
+    expect(advanceChesscom(NOW, cursor, { '2026/10': null })).toEqual({ lastMonth: '2026/10', summaryVersion: 6 })
+    expect('etags' in advanceChesscom(NOW, cursor, { '2026/10': null }), 'no empty field').toBe(false)
+    // The month's turn: October was read from September's cursor; September is behind the new lastMonth.
+    expect(advanceChesscom(NOW, { lastMonth: '2026/09', summaryVersion: 6, etags: { '2026/09': '"sep"' } }, { '2026/09': '"sep"', '2026/10': '"oct"' })).toEqual({ lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct"' } })
+    // An entry for a month that wasn't asked for this time stays while a later sync can read it; never more than three.
+    expect(advanceChesscom(NOW, { ...cursor, etags: { '2026/11': '"nov"' } }, { '2026/10': '"oct"' }).etags).toEqual({ '2026/10': '"oct"', '2026/11': '"nov"' })
+    const many = advanceChesscom(NOW, cursor, { '2026/10': '"a"', '2026/11': '"b"', '2026/12': '"c"', '2027/01': '"d"' }).etags
+    expect(many, 'the three newest').toEqual({ '2026/11': '"b"', '2026/12': '"c"', '2027/01': '"d"' })
+  })
+
   it('a visit syncs when any connected site is older than 15 minutes or never synced', () => {
     const ago = (min: number) => ({ last_synced_at: new Date(NOW - min * 60_000).toISOString() })
     expect(syncDueOnVisit([], NOW), 'nothing connected').toBe(false)

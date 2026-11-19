@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ChesscomError, archivesUrl, chesscomErrorText, fetchChesscomGames, gameId, outcomeFor, pgnSans, pgnToUci, toSiteGame } from './chesscom'
+import { ChesscomError, archivesUrl, chesscomErrorText, fetchChesscomGames, gameId, readChesscom, outcomeFor, pgnSans, pgnToUci, toSiteGame } from './chesscom'
 import type { ChesscomGameJson } from './chesscom'
 import { sanToUci } from './lichess'
 import { walkCount } from './match'
@@ -147,11 +147,64 @@ describe('chesscom', () => {
     }
     const rows = [unread({ url: 'https://www.chess.com/game/live/1' }), unread({ url: 'https://www.chess.com/game/live/2' }), unread({ url: 'https://www.chess.com/game/live/3', time_class: 'bullet' }), unread({ url: 'https://www.chess.com/game/live/4', rated: false })]
     const fetchImpl: typeof fetch = (input) =>
-      Promise.resolve(String(input).endsWith('/archives') ? new Response(JSON.stringify({ archives: ['https://api.chess.com/pub/player/DavidB/games/2026/09'] })) : ({ ok: true, status: 200, json: () => Promise.resolve({ games: rows }) } as Response))
+      Promise.resolve(String(input).endsWith('/archives') ? new Response(JSON.stringify({ archives: ['https://api.chess.com/pub/player/DavidB/games/2026/09'] })) : ({ ok: true, status: 200, headers: new Headers(), json: () => Promise.resolve({ games: rows }) } as Response))
     const before = walkCount.plies
     expect(await fetchChesscomGames('DavidB', new Set(['chesscom-1', 'chesscom-2']), fetchImpl)).toEqual([])
     expect(walkCount.plies - before).toBe(0)
     await expect(fetchChesscomGames('DavidB', new Set(['chesscom-1']), fetchImpl), 'a game not stored is read').rejects.toThrow('the PGN of https://www.chess.com/game/live/2 was read')
+  })
+
+  describe('conditional months (ETags)', () => {
+    const base = 'https://api.chess.com/pub/player/DavidB/games/'
+    const game = (n: number) => row({ url: `https://www.chess.com/game/live/${n}` })
+    /** A fake Chess.com: each month's ETag and games; honours If-None-Match; records what was asked. */
+    function site(months: Record<string, { etag?: string; games: ChesscomGameJson[] }>) {
+      const asked: { url: string; ifNoneMatch: string | null }[] = []
+      const fetchImpl: typeof fetch = (input, init) => {
+        const url = String(input)
+        const ifNoneMatch = new Headers(init?.headers).get('If-None-Match')
+        asked.push({ url, ifNoneMatch })
+        if (url.endsWith('/archives')) return Promise.resolve(new Response(JSON.stringify({ archives: Object.keys(months).map((m) => base + m) })))
+        const month = months[url.slice(base.length)]
+        if (ifNoneMatch !== null && ifNoneMatch === month.etag) return Promise.resolve(new Response(null, { status: 304 }))
+        return Promise.resolve(new Response(JSON.stringify({ games: month.games }), { headers: month.etag ? { ETag: month.etag } : {} }))
+      }
+      return { asked, fetchImpl }
+    }
+
+    it('asks a month with a stored ETag conditionally and skips it on a 304; the list and other months are asked plainly', async () => {
+      const { asked, fetchImpl } = site({ '2026/08': { etag: '"aug"', games: [game(1)] }, '2026/09': { etag: 'W/"sep"', games: [game(2)] } })
+      const read = await readChesscom('DavidB', new Set(), fetchImpl, { etags: { '2026/09': 'W/"sep"' } })
+      expect(asked).toEqual([
+        { url: archivesUrl('DavidB'), ifNoneMatch: null },
+        { url: `${base}2026/09`, ifNoneMatch: 'W/"sep"' },
+        { url: `${base}2026/08`, ifNoneMatch: null },
+      ])
+      expect(read.games.map((g) => g.id), 'the 304 month gives no games').toEqual(['chesscom-1'])
+      expect(read.etags, 'each month read to its end, with its validator').toEqual({ '2026/09': 'W/"sep"', '2026/08': '"aug"' })
+    })
+
+    it('a changed month answers 200: its games are read and its new ETag reported; a 200 with no ETag reports none', async () => {
+      const { fetchImpl } = site({ '2026/08': { games: [game(1)] }, '2026/09': { etag: '"sep-2"', games: [game(2), game(3)] } })
+      const read = await readChesscom('DavidB', new Set(['chesscom-2']), fetchImpl, { etags: { '2026/09': '"sep-1"', '2026/08': '"aug"' } })
+      expect(read.games.map((g) => g.id)).toEqual(['chesscom-3', 'chesscom-1'])
+      expect(read.etags).toEqual({ '2026/09': '"sep-2"', '2026/08': null })
+    })
+
+    it('a month cut short by the game cap reports no ETag, and months not reached report nothing', async () => {
+      const { asked, fetchImpl } = site({ '2026/08': { etag: '"aug"', games: [game(1)] }, '2026/09': { etag: '"sep"', games: [game(2), game(3), game(4)] } })
+      const read = await readChesscom('DavidB', new Set(), fetchImpl, { maxGames: 2 })
+      expect(read.games.map((g) => g.id)).toEqual(['chesscom-4', 'chesscom-3'])
+      expect(read.etags).toEqual({ '2026/09': null })
+      expect(asked).toHaveLength(2)
+    })
+
+    it('a 304 nobody asked for is a failure, not an empty month', async () => {
+      const fetchImpl: typeof fetch = (input) =>
+        Promise.resolve(String(input).endsWith('/archives') ? new Response(JSON.stringify({ archives: [`${base}2026/09`] })) : new Response(null, { status: 304 }))
+      await expect(readChesscom('DavidB', new Set(), fetchImpl)).rejects.toMatchObject({ kind: 'unavailable' })
+      await expect(readChesscom('DavidB', new Set(), () => Promise.resolve(new Response(null, { status: 304 }))), 'the list is never conditional').rejects.toMatchObject({ kind: 'unavailable' })
+    })
   })
 
   it('maps a 404 to not-found and anything else to unavailable, with the two messages', async () => {

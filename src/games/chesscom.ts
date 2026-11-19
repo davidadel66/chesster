@@ -3,6 +3,7 @@ import type { Side } from '../openings'
 import { isGameSpeed } from '../progress/progress'
 import type { GameOutcome } from '../progress/progress'
 import type { SiteGame } from './match'
+import { monthKey } from './sync'
 
 /**
  * Reading your games from Chess.com (gamification ticket 06): the public, read-only monthly archives, no
@@ -177,39 +178,71 @@ export function toSiteGame(row: ChesscomGameJson, username: string, side: Side |
   }
 }
 
-async function getJson(url: string, fetchImpl: typeof fetch): Promise<unknown> {
+/** What a request answered: the JSON with the response's ETag (null without one), or "not modified". */
+type Answer = { body: unknown; etag: string | null } | 'not-modified'
+
+/**
+ * One GET. With `etag` the request is conditional (`If-None-Match`, the validator sent back as it was stored),
+ * and a 304 is "not modified"; a 304 nobody asked for is a failure like any other non-2xx answer. Chess.com
+ * sends an ETag with every response and honours If-None-Match
+ * (https://www.chess.com/news/view/published-data-api).
+ */
+async function get(url: string, fetchImpl: typeof fetch, etag?: string): Promise<Answer> {
   let response: Response
   try {
-    response = await fetchImpl(url, { headers: { Accept: 'application/json' } })
+    response = await fetchImpl(url, { headers: { Accept: 'application/json', ...(etag === undefined ? {} : { 'If-None-Match': etag }) } })
   } catch {
     throw new ChesscomError('unavailable')
   }
   if (response.status === 404) throw new ChesscomError('not-found')
+  if (response.status === 304 && etag !== undefined) return 'not-modified'
   if (!response.ok) throw new ChesscomError('unavailable')
   try {
-    return await response.json()
+    return { body: await response.json(), etag: response.headers.get('ETag') || null }
   } catch {
     throw new ChesscomError('unavailable')
   }
 }
 
+export interface ChesscomReadOptions {
+  maxGames?: number
+  maxMonths?: number
+  includeMonth?: (archiveUrl: string) => boolean
+  /** By 'YYYY/MM': a month with an entry is asked for with `If-None-Match` and skipped when it hasn't changed. */
+  etags?: Readonly<Record<string, string>>
+}
+
+export interface ChesscomRead {
+  games: SiteGame[]
+  /**
+   * By 'YYYY/MM', every month asked for: the ETag of a month read to its end (on a 304, the one sent), or null
+   * when it came with no ETag or the game cap cut it short. A month the read never reached is absent.
+   */
+  etags: Record<string, string | null>
+}
+
 /**
  * Your recent games, their moves in SAN: the newest months first, until MAX_GAMES games not in `known` are found
- * or MAX_MONTHS months are read. Throws a ChesscomError (not-found for a 404, unavailable otherwise).
+ * or MAX_MONTHS months are read; and what each month's ETag now is, for the caller to keep once the games are
+ * saved. The archives list is always asked plainly, and the requests are serial: Chess.com answers parallel
+ * ones with 429 (https://www.chess.com/news/view/published-data-api). Throws a ChesscomError (not-found for a
+ * 404, unavailable otherwise).
  */
-export async function fetchChesscomGames(
-  username: string,
-  known: ReadonlySet<string>,
-  fetchImpl: typeof fetch = fetch,
-  opts: { maxGames?: number; maxMonths?: number; includeMonth?: (archiveUrl: string) => boolean } = {},
-): Promise<SiteGame[]> {
+export async function readChesscom(username: string, known: ReadonlySet<string>, fetchImpl: typeof fetch = fetch, opts: ChesscomReadOptions = {}): Promise<ChesscomRead> {
   const maxGames = opts.maxGames ?? MAX_GAMES
   const maxMonths = opts.maxMonths ?? MAX_MONTHS
-  const archives = (await getJson(archivesUrl(username), fetchImpl)) as { archives?: unknown }
-  const months = Array.isArray(archives.archives) ? archives.archives.filter((u): u is string => typeof u === 'string') : []
-  const out: SiteGame[] = []
+  const list = (await get(archivesUrl(username), fetchImpl)) as { body: { archives?: unknown } }
+  const months = Array.isArray(list.body.archives) ? list.body.archives.filter((u): u is string => typeof u === 'string') : []
+  const read: ChesscomRead = { games: [], etags: {} }
   for (const month of months.slice().reverse().filter(opts.includeMonth ?? (() => true)).slice(0, maxMonths)) {
-    const body = (await getJson(month, fetchImpl)) as { games?: unknown }
+    const key = monthKey(month)
+    const sent = opts.etags?.[key]
+    const answer = await get(month, fetchImpl, sent)
+    if (answer === 'not-modified') {
+      read.etags[key] = sent ?? null
+      continue
+    }
+    const body = answer.body as { games?: unknown }
     const rows = Array.isArray(body.games) ? (body.games as ChesscomGameJson[]) : []
     for (const row of rows.slice().reverse()) {
       // The filter and the stored ids first: a game we won't keep costs no reading of its PGN.
@@ -217,9 +250,17 @@ export async function fetchChesscomGames(
       if (side === null || known.has(gameId(row.url))) continue
       const game = toSiteGame(row, username, side)
       if (game === null) continue
-      out.push(game)
-      if (out.length >= maxGames) return out
+      read.games.push(game)
+      if (read.games.length >= maxGames) {
+        read.etags[key] = null // cut short: the rest of the month is unseen, so its ETag must not be kept
+        return read
+      }
     }
+    read.etags[key] = answer.etag
   }
-  return out
+  return read
 }
+
+/** `readChesscom`'s games alone. */
+export const fetchChesscomGames = async (username: string, known: ReadonlySet<string>, fetchImpl: typeof fetch = fetch, opts: ChesscomReadOptions = {}): Promise<SiteGame[]> =>
+  (await readChesscom(username, known, fetchImpl, opts)).games

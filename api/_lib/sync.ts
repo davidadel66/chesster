@@ -1,5 +1,5 @@
 import { fetchAllPages } from '../../src/account/paging'
-import { fetchChesscomGames } from '../../src/games/chesscom'
+import { readChesscom } from '../../src/games/chesscom'
 import { matchAll } from '../../src/games/import'
 import { fetchGames } from '../../src/games/lichess'
 import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, lichessPlan, USER_SYNC_THROTTLE_MS } from '../../src/games/sync'
@@ -19,7 +19,8 @@ import { HttpError } from './http'
  * written, the sync finishes the other sites and then fails as a whole (`SyncStateError`, a 500), since nothing
  * stored would say so. The user-triggered sync is throttled to once a minute (from the last sync that worked). A cursor from
  * before game analysis makes its sync the one re-import (`overwrite`, src/games/sync.ts): the first-sync window
- * again, stored games included, upserted over the old summaries.
+ * again, stored games included, upserted over the old summaries. A Chess.com month is asked for with the ETag
+ * the cursor holds for it (fast-sync 04), so a sync with nothing new is the archives list and one 304.
  */
 export interface SyncResult {
   connections: Connection[]
@@ -99,10 +100,12 @@ export async function syncConnection(
       const plan = chesscomPlan(c.cursor as ChesscomCursor, now)
       overwrite = plan.overwrite
       if (overwrite) skip = new Set()
-      const played = await fetchChesscomGames(c.username, skip, deps.fetch, plan)
-      const { games } = await matchAll(played, loadTree, 'chesscom')
+      // A month whose stored ETag still holds answers 304 and is skipped; the months' ETags move with the
+      // cursor, below, only once the games are saved.
+      const read = await readChesscom(c.username, skip, deps.fetch, plan)
+      const { games } = await matchAll(read.games, loadTree, 'chesscom')
       rows = gameRows(c.user_id, 'chesscom', games)
-      cursor = advanceChesscom(now)
+      cursor = advanceChesscom(now, c.cursor as ChesscomCursor, read.etags)
     }
     if (rows.length > 0) {
       const { error } = await deps.supabase.from('games').upsert(rows, { onConflict: 'user_id,id', ignoreDuplicates: !overwrite })
