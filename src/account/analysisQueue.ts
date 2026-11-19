@@ -10,7 +10,6 @@ import { ANALYSIS_ENGINE, ANALYSIS_NODES, analysisRow, recomputeRow, workList } 
 import type { AnalysisRow } from '../analysis/queue'
 import { EngineLoadError, createEngine, engineSupported, engineUrlParam } from '../game/engine'
 import type { BotEngine } from '../game/engine'
-import type { GameSummary } from '../progress/progress'
 import type { Evaluation } from '../tree/types'
 import { loadAnalysisRows, saveAnalysisRow } from './analysis'
 import { onGamesAdded } from './connections'
@@ -29,8 +28,8 @@ import type { VisitSync } from './visitSync'
  * cache), and only in the tab holding the `chesster-analysis` Web Lock, which it lets go while paused. Nothing is
  * kept locally but the cache: each start reads the rows again, so a reload or another device carries on where
  * the rows end. A game the engine fails on is skipped until the next start; a worker that can't load leaves its
- * games to the others, and when none loads the queue stops as 'unavailable'. Anything the run doesn't expect
- * stops it as 'failed' (the counts and rows it had stay) and is logged to the console; `retry`, like any later
+ * games to the others, and when none loads the queue stops as 'unavailable'. A failed read of the games or the
+ * rows, and anything the run doesn't expect, stops it as 'failed' (the counts and rows it had stay) and is logged to the console; `retry`, like any later
  * start, starts it over.
  */
 export interface AnalysisQueue {
@@ -75,7 +74,7 @@ export function useAnalysisQueue(session: Session, visitSync: VisitSync, botGame
     const publish = (queue: QueueState) => {
       if (!abort.signal.aborted) setState({ userId, queue })
     }
-    // The run handles what it expects (failed reads, engines, writes) itself; anything else is a fault: say so, log it.
+    // The run handles a game's failures (its engine, its write) itself; a failed read or anything else stops it: say so, log it.
     runQueue(userId, gate, abort.signal, publish).catch((e: unknown) => {
       if (abort.signal.aborted) return
       console.error('The analysis queue failed', e)
@@ -124,13 +123,9 @@ function createGate(): Gate {
 }
 
 async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish: (q: QueueState) => void): Promise<void> {
-  let games: Record<string, GameSummary>
-  let rows: Record<string, AnalysisRow>
-  try {
-    ;[games, rows] = await Promise.all([loadAccountGames(userId), loadAnalysisRows(userId)])
-  } catch {
-    return // a failed read: the next start tries again
-  }
+  // A failed read (here, or of the rows again below) rejects: the queue shows as failed, and Retry or the next start reads again.
+  const [games, firstRows] = await Promise.all([loadAccountGames(userId), loadAnalysisRows(userId)])
+  let rows = firstRows
   const skipped = new Set<string>() // failed on this start
   let status: QueueState['status'] = 'running'
   const pace = createPaceClock()
@@ -156,13 +151,7 @@ async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish
     }, async (waited): Promise<LaneOutcome> => {
       status = 'running'
       // Another tab (or this one, before a pause) may have written rows since they were read.
-      if (waited || !rowsJustRead) {
-        try {
-          rows = await loadAnalysisRows(userId)
-        } catch {
-          return 'stopped'
-        }
-      }
+      if (waited || !rowsJustRead) rows = await loadAnalysisRows(userId)
       rowsJustRead = false
       const next = workList(games, rows)
       show()
