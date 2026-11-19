@@ -4,6 +4,12 @@ import { createInterface } from 'node:readline'
 import { positionKey } from '../src/tree/annotations'
 import type { Analysis, Evaluation } from '../src/tree/types'
 
+/**
+ * The search depth of the data scripts (build-evals, the build-tree veto and mistakes, audit-moves). It is written
+ * into each evals file and names the shared engine caches, so a change starts fresh ones.
+ */
+export const ENGINE_DEPTH = 20
+
 export interface EngineOptions {
   depth: number
   hashMb?: number // default 64
