@@ -737,6 +737,33 @@ test('engine unavailable with games analysed: the page over them, and the engine
   await expect(page.getByTestId('games-headline')).toBeVisible();
 });
 
+test('the analysis queue failing unexpectedly: “Analysis failed · 10 of 12” with Retry and the error in the console; Retry starts it again', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('console', (m) => {
+    if (m.type() === 'error') errors.push(m.text());
+  });
+  // Nothing in the queue expects the Web Lock request itself to reject.
+  type LockGlobals = { breakLocks: boolean; navigator: { locks: { request: (...args: unknown[]) => Promise<unknown> } } };
+  await page.addInitScript(() => {
+    const g = globalThis as unknown as LockGlobals;
+    g.breakLocks = true;
+    const real = g.navigator.locks.request.bind(g.navigator.locks);
+    g.navigator.locks.request = (...args) => (g.breakLocks ? Promise.reject(new Error('the locks broke')) : real(...args));
+  });
+  await seededPage(page, { analysed: 10, engine: true, path: '?range=1y' });
+  await expect(page.getByTestId('games-analysis')).toHaveText('Analysis failed · 10 of 12');
+  await expect(page.getByTestId('analysis-progress')).toHaveAttribute('data-status', 'failed');
+  await expect(page.getByTestId('games-headline'), 'the analysed games stay').toBeVisible();
+  expect(errors.some((e) => e.includes('the locks broke')), `logged for diagnosis: ${errors.join(' | ')}`).toBe(true);
+
+  await page.evaluate(() => {
+    (globalThis as unknown as LockGlobals).breakLocks = false;
+  });
+  await page.getByTestId('games-analysis-retry').click();
+  await expect(page.getByTestId('games-analysis')).toHaveText('Analysing 10 of 12');
+  await expect(page.getByTestId('games-analysis-retry')).toHaveCount(0);
+});
+
 test('390px wide: one column, the strip a 2×2 grid of tabs, no sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seededPage(page);

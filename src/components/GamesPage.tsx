@@ -185,7 +185,7 @@ function GamesPageBody({
           </section>
         )}
         {withAnalysis && (
-          <GamesAnalysis games={account.games} rows={rows} progress={{ status: analysis.status, pace: analysis.pace, done: count.done, total: count.total }} query={query} />
+          <GamesAnalysis games={account.games} rows={rows} progress={{ status: analysis.status, pace: analysis.pace, done: count.done, total: count.total, onRetry: analysis.retry }} query={query} />
         )}
       </main>
     </div>

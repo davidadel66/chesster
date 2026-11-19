@@ -1806,6 +1806,7 @@ button:disabled {
 .simple-page-body .analysis-progress-text {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
   gap: 4px 12px;
   margin: 0;
@@ -1840,6 +1841,7 @@ button:disabled {
 }
 
 .analysis-progress[data-status='paused'] .analysis-bar-fill,
+.analysis-progress[data-status='failed'] .analysis-bar-fill,
 .analysis-progress[data-status='elsewhere'] .analysis-bar-fill {
   background: var(--edge);
 }

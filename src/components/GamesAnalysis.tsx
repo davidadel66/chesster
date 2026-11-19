@@ -67,7 +67,7 @@ export function GamesAnalysis({ games, rows, progress, query }: GamesAnalysisPro
         ) : (
           progressRow
         )}
-        {!nothing && progress.status !== 'unavailable' && progress.status !== 'done' && <GamesSkeleton />}
+        {!nothing && progress.status !== 'unavailable' && progress.status !== 'done' && progress.status !== 'failed' && <GamesSkeleton />}
       </div>
     )
   }
