@@ -47,8 +47,8 @@ export function syncWait(connections: Pick<Connection, 'last_synced_at'>[], now:
 /** The Disconnect confirmation; `count` is the site's games on the account, null when it couldn't be read. */
 export function disconnectText(platform: Connection['platform'], count: number | null): string {
   const site = PLATFORM_LABEL[platform]
-  if (count === null) return `This removes all of ${site}’s games from e4pawn.`
-  return `This removes ${site}’s ${count} ${count === 1 ? 'game' : 'games'} from e4pawn.`
+  if (count === null) return `This removes all of ${site}’s games from chesster.`
+  return `This removes ${site}’s ${count} ${count === 1 ? 'game' : 'games'} from chesster.`
 }
 
 /** Delete my account asks for the word "delete" typed out. */

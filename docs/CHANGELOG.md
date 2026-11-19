@@ -1,6 +1,13 @@
 # Changelog
 
-What changed in e4pawn and why, newest first. The vision map's History tab (`docs/vision.html`) draws this file; `/flow` adds an entry when work lands. Each entry: a `## YYYY-MM-DD — Title` heading, then `Branch:`, `Merge:` or `Commits:`, `Touches:` and `Sources:` lines, a blank line and the text.
+What changed in chesster (e4pawn until 2026-11-19) and why, newest first. The vision map's History tab (`docs/vision.html`) draws this file; `/flow` adds an entry when work lands. Each entry: a `## YYYY-MM-DD — Title` heading, then `Branch:`, `Merge:` or `Commits:`, `Touches:` and `Sources:` lines, a blank line and the text.
+
+## 2026-11-19 — e4pawn is renamed chesster
+Branch: chore/rename-chesster
+Touches: index.html, src/components, src/landing, src/account, api/_lib
+Sources: doc:CLAUDE.md
+
+The brand everywhere it shows (the header wordmark, the landing footer, the title), the disconnect copy, the Chess.com User-Agent and the analysis queue's Web Lock (`chesster-analysis`). The storage keys keep the `chess-tree:` prefix, and the Supabase project and the old `e4pawn-sync` cron job keep their names.
 
 ## 2026-11-17 — A leaf's mistakes in Explore, and punish notes for every opening
 Branch: feat/leaf-mistakes-chip

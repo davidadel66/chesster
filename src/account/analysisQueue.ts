@@ -26,7 +26,7 @@ import type { VisitSync } from './visitSync'
  * whole game at a time off one queue, newest first, at `ANALYSIS_NODES` a position, through the session's
  * position cache; each finished game's row is upserted as it lands. It runs only while the tab is visible and no
  * bot game is busy (each worker's current position finishes; its game starts over on return, mostly from the
- * cache), and only in the tab holding the `e4pawn-analysis` Web Lock, which it lets go while paused. Nothing is
+ * cache), and only in the tab holding the `chesster-analysis` Web Lock, which it lets go while paused. Nothing is
  * kept locally but the cache: each start reads the rows again, so a reload or another device carries on where
  * the rows end. A game the engine fails on is skipped until the next start; a worker that can't load leaves its
  * games to the others, and when none loads the queue stops as 'unavailable'.
@@ -47,7 +47,7 @@ export interface AnalysisQueue {
 const cache = createPositionCache(ANALYSIS_ENGINE)
 
 const QUEUE_IDLE: AnalysisQueue = { status: 'idle', done: 0, total: 0, rows: {}, pace: { games: 0, ms: 0 } }
-const LOCK_NAME = 'e4pawn-analysis'
+const LOCK_NAME = 'chesster-analysis'
 
 export function useAnalysisQueue(session: Session, visitSync: VisitSync, botGameBusy: boolean): AnalysisQueue {
   const userId = session.status === 'in' ? session.user.id : null

@@ -63,7 +63,7 @@ test('every page has the one header: brand, Openings, Progress, My Games in that
     await open(page, s.hash, s.ready);
     await expect(header(page), s.name).toHaveCount(1);
     const links = header(page).locator('nav a');
-    await expect(links, s.name).toHaveText(['e4pawn', 'Openings', 'Progress', 'My Games']);
+    await expect(links, s.name).toHaveText(['chesster', 'Openings', 'Progress', 'My Games']);
     expect(await links.evaluateAll((as) => as.map((a) => a.getAttribute('href'))), s.name).toEqual(['#/', '#/openings', '#/progress', '#/games']);
     const current = header(page).locator('nav a[aria-current="page"]');
     if (s.current === null) await expect(current, s.name).toHaveCount(0);

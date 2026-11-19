@@ -88,13 +88,13 @@ describe('syncWait', () => {
 
 describe('disconnectText', () => {
   it('names the site and counts its games', () => {
-    expect(disconnectText('lichess', 42)).toBe('This removes Lichess’s 42 games from e4pawn.')
-    expect(disconnectText('chesscom', 1)).toBe('This removes Chess.com’s 1 game from e4pawn.')
-    expect(disconnectText('chesscom', 0)).toBe('This removes Chess.com’s 0 games from e4pawn.')
+    expect(disconnectText('lichess', 42)).toBe('This removes Lichess’s 42 games from chesster.')
+    expect(disconnectText('chesscom', 1)).toBe('This removes Chess.com’s 1 game from chesster.')
+    expect(disconnectText('chesscom', 0)).toBe('This removes Chess.com’s 0 games from chesster.')
   })
 
   it('says all of them when the count is unknown', () => {
-    expect(disconnectText('lichess', null)).toBe('This removes all of Lichess’s games from e4pawn.')
+    expect(disconnectText('lichess', null)).toBe('This removes all of Lichess’s games from chesster.')
   })
 })
 

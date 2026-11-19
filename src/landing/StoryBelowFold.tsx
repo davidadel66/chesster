@@ -107,7 +107,7 @@ export default function StoryBelowFold() {
       <footer className="landing-footer">
         <span>
           <span className="footer-brand">
-            e4<em>pawn</em>
+            chess<em>ter</em>
           </span>{' '}
           · Game data from Lichess. Analysis by Stockfish.
         </span>

@@ -71,7 +71,7 @@ test('Disconnect asks first with the site’s game count: Cancel keeps the conne
   await page.goto('/#/profile');
   await disconnectSite(page, 'lichess');
   await expect(page.getByTestId('disconnect-dialog')).toBeVisible();
-  await expect(page.getByTestId('disconnect-text')).toHaveText('This removes Lichess’s 3 games from e4pawn.');
+  await expect(page.getByTestId('disconnect-text')).toHaveText('This removes Lichess’s 3 games from chesster.');
   await page.getByTestId('disconnect-cancel').click();
   await expect(page.getByTestId('disconnect-dialog')).toBeHidden();
   await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
@@ -96,7 +96,7 @@ test('Disconnect says “all of” the site’s games when they can’t be count
   await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
   fake.gamesDown = true;
   await disconnectSite(page, 'lichess');
-  await expect(page.getByTestId('disconnect-text')).toHaveText('This removes all of Lichess’s games from e4pawn.');
+  await expect(page.getByTestId('disconnect-text')).toHaveText('This removes all of Lichess’s games from chesster.');
 });
 
 test('connecting Chess.com syncs straight away: Syncing…, then the synced text and Your games; a failed sync shows on the row with Retry', async ({ page }) => {

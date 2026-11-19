@@ -1,13 +1,13 @@
 {
   "meta": {
-    "title": "e4pawn",
+    "title": "chesster",
     "subtitle": "Vite + React + TS · 12 openings, one tree each (ADR 0008) · Supabase + Vercel functions · Stockfish 19 offline and in a worker",
     "valuesLabel": "From the code and the committed data",
     "sizeUnit": "nodes",
     "page": "docs/vision.html",
     "fonts": "system",
     "changelog": "docs/CHANGELOG.md",
-    "commit": "11959cedf0a848ee880ce5aee8cd352271b921c1",
+    "commit": "d914aa20b4bd8067f528364221ceca20080d892d",
     "stamped": "2026-11-19 (with uncommitted work)"
   },
   "kinds": [
@@ -1443,7 +1443,7 @@
             "key": "workList",
             "highlight": [".sort((a, b) => games[b].playedAt - games[a].playedAt)"]
           },
-          "facts": [["lock", "e4pawn-analysis", "LOCK_NAME"]],
+          "facts": [["lock", "chesster-analysis", "LOCK_NAME"]],
           "kind": "engine",
           "refs": ["useAnalysisQueue", "withLock", "recomputeRow"],
           "flags": [
@@ -1908,7 +1908,7 @@
     "matchGame": {"file": "src/games/match.ts", "symbol": "matchGame", "hash": "fe9e417cc634"},
     "gameRows": {"file": "src/games/sync.ts", "symbol": "gameRows", "hash": "a43fbc8794d1"},
     "useAnalysisQueue": {"file": "src/account/analysisQueue.ts", "symbol": "useAnalysisQueue", "hash": "abc33e3e452f"},
-    "LOCK_NAME": {"file": "src/account/analysisQueue.ts", "symbol": "LOCK_NAME", "hash": "dbd3fc78cac2"},
+    "LOCK_NAME": {"file": "src/account/analysisQueue.ts", "symbol": "LOCK_NAME", "hash": "797bb339e361"},
     "runQueue": {"file": "src/account/analysisQueue.ts", "symbol": "runQueue", "hash": "81fba868a498"},
     "analyseGame": {"file": "src/account/analysisQueue.ts", "symbol": "analyseGame", "hash": "ebafdbed4c90"},
     "withLock": {"file": "src/account/analysisQueue.ts", "symbol": "withLock", "hash": "d2a5e3992c43"},
@@ -1962,7 +1962,14 @@
     "BLUNDERS_SHOWN": {"file": "src/analysis/laterStages.ts", "symbol": "BLUNDERS_SHOWN", "hash": "66c187ba44fe"},
     "gameDrill": {"file": "src/analysis/oneGame.ts", "symbol": "gameDrill", "hash": "a4eef928fdbc"}
   },
-  "history": [{"date": "2026-11-19", "summary": "Map created"}],
+  "history": [
+    {
+      "date": "2026-11-19",
+      "summary": "The app is renamed chesster (from e4pawn); the analysis queue's Web Lock is now chesster-analysis",
+      "changed": ["ga-start"]
+    },
+    {"date": "2026-11-19", "summary": "Map created"}
+  ],
   "groups": [
     {"id": "data", "label": "Data build", "grid": [0, 0]},
     {"id": "study", "label": "Study app", "grid": [1, 0]},
@@ -1981,10 +1988,10 @@
       }
     },
     {
-      "id": "e4pawn",
+      "id": "chesster",
       "level": "context",
       "kind": "system",
-      "title": "e4pawn",
+      "title": "chesster",
       "summary": {
         "text": "Teaches chess openings as one branching tree per opening, then remembers your moves, plays you at your rating and analyses your own games.",
         "refs": ["doc:CONTEXT.md", "doc:CLAUDE.md"]

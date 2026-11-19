@@ -1,4 +1,4 @@
-# e4pawn
+# chesster
 
 Teaches chess openings as one branching tree per opening: the replies Lichess players of all ratings make, and one move for you at each turn, the engine's best among the moves players actually choose.
 

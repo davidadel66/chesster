@@ -30,7 +30,7 @@ export function SiteHeader({ current, testId, end, children }: SiteHeaderProps) 
     <header className="app-header" data-testid={testId}>
       <nav className="header-start" aria-label="Site">
         <a href="#/" className="brand" data-testid="brand-link">
-          e4<em>pawn</em>
+          chess<em>ter</em>
         </a>
         {LINKS.map((l) => (
           <a
