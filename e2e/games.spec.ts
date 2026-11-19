@@ -380,7 +380,9 @@ test('one store: “synced just now” reads “synced 2 min ago” two minutes 
   await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced 2 min ago');
   await page.clock.fastForward('01:00');
   await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced 3 min ago');
-  expect(fake.requests.slice(made), 'the lines tick on the page’s own clock').toEqual([]);
+  // The debounced save of the progress record may land meanwhile: not the status lines' doing.
+  const since = fake.requests.slice(made).filter((r) => !r.startsWith('POST /rest/v1/progress'));
+  expect(since, 'the lines tick on the page’s own clock').toEqual([]);
 });
 
 test('one store: a sync that adds a game shows it after one read of the games, and none of the connections or the analysis rows', async ({ page }) => {

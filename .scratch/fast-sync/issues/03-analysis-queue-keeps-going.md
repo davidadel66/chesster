@@ -99,3 +99,5 @@ First full e2e run (before the fixes): 198 passed, 4 failed: three timing failur
 
 Found by the second full e2e run (203 passed, 1 failed, 1 time in 7 alone): **a tab hidden between asking for the lock and getting it read the rows at once, while hidden, and not again on its return**, so it analysed games another tab had done meanwhile. A lock granted while hidden now reads and loads nothing; e2e "hidden while it asks for the lock" holds the lock's grant to make the order certain (red before the fix).
 
+Third full e2e run (after that fix): 203 passed, 2 failed, neither in the queue. "synced just now reads synced 2 min ago … with no request made" counted the progress record's debounced save, which used to land while the test waited for the queue's own reads; the test now leaves that save out (6 of 6 alone). `header.spec.ts:211` (1440px, the header in the same place on every page) measures the brand before its font has loaded on some runs (2 of 12 alone, the brand 72 px or 95 px wide); the header isn't touched by this ticket and the test is left as it is.
+
