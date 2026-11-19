@@ -1,0 +1,211 @@
+# Changelog
+
+What changed in e4pawn and why, newest first. The vision map's History tab (`docs/vision.html`) draws this file; `/flow` adds an entry when work lands. Each entry: a `## YYYY-MM-DD — Title` heading, then `Branch:`, `Merge:` or `Commits:`, `Touches:` and `Sources:` lines, a blank line and the text.
+
+## 2026-11-17 — A leaf's mistakes in Explore, and punish notes for every opening
+Branch: feat/leaf-mistakes-chip
+Commits: 6668a39..11959ce
+Touches: src/components, src/data
+Sources: doc:docs/adr/0008-one-tree-per-opening.md, doc:.scratch/one-tree/decisions.md
+
+Explore's End of line row now ends with the "?" chip too, since about three quarters of the mistakes sit at leaves after your move. Every opening got hand-written notes for its mistakes and punishes (`kind: punish` in `npm run notes-todo`).
+
+## 2026-11-17 — The opponent's mistakes come from the games under 1400
+Branch: feat/one-tree
+Commits: 3f79ef9..2d0c414
+Touches: src/tree/build.ts, src/openings.ts, scripts/build-mistakes.ts, src/data
+Sources: doc:docs/adr/0008-one-tree-per-opening.md#addendum-david-2026-11-17-mistakes-from-the-games-under-1400, doc:.scratch/one-tree/issues/07-low-rated-mistakes.md
+
+Pooling all ratings diluted the low-rated errors below the 2% floor (15 of 109 mistakes survived), so `MISTAKE_RATINGS` (groups 0, 1000, 1200) now supplies the mistakes at every position with the opponent to move, leaves included; `npm run build-mistakes` recomputes them over the committed trees.
+
+## 2026-11-17 — Notes for the one tree
+Branch: feat/one-tree
+Commits: 6626e7c..aa878a9
+Touches: src/data
+Sources: doc:.scratch/one-tree/issues/06-notes-for-the-one-tree.md
+
+Notes for the moves the pooled trees teach that had none, one commit per opening.
+
+## 2026-11-16 — One tree per opening, and your move is the engine's best played move
+Branch: feat/one-tree
+Commits: ec7587b..81159a4
+Touches: src/tree, src/openings.ts, src/App.tsx, src/Root.tsx, src/progress, src/rating, src/game, src/data, scripts
+Sources: doc:.scratch/one-tree/spec.md, doc:docs/adr/0008-one-tree-per-opening.md, doc:docs/adr/0009-your-move-is-the-engines-best-played-move.md
+
+Levels are gone. Ticket 01 reverted the auto-level work in one commit, keeping the tolerant progress reader, the Chess.com→Lichess conversion and the Stockfish retry. Each opening now has one tree pooling every rating group; your move is the engine's best among the moves played in at least 5% of games, the most played winning a 20 cp tie (replacing ADR 0001 and the engine veto). The app reads the tree through `oneTree`, progress is per opening and carried over from older records, and the bot plays at your rating.
+
+## 2026-11-12 — Six levels (reverted on 2026-11-16)
+Branch: feat/six-levels
+Commits: 52916c7..e698835
+Touches: src/openings.ts, src/data, src/progress, scripts
+Sources: doc:docs/adr/0007-six-levels.md, doc:.scratch/auto-level/spec.md
+
+The three levels became six Lichess rating groups (Under 1000 to 1800+), with every tree, eval and note rebuilt six times and old level ids mapped onto new ones. Superseded by ADR 0008 four days later: six trees and a picker most players can't answer, for trees that differ mostly in the opponent's frequencies.
+
+## 2026-11-11 — Your level from your rating (reverted on 2026-11-16)
+Branch: master
+Commits: aa43726..06bd642
+Touches: src/level, src/games, src/App.tsx, src/gallery
+Sources: doc:docs/adr/0006-your-level-from-your-rating.md, doc:.scratch/auto-level/spec.md
+
+The app picked your level from your stored games' rating with a hysteresis rule, converting Chess.com ratings to Lichess's scale. Reverted with the six levels; the conversion survives as `src/rating/convert.ts` for the bot's rating.
+
+## 2026-11-11 — The daily sync backstop is removed
+Branch: master
+Commits: 17d8482..17d8482
+Touches: api, vercel.json
+Sources: doc:docs/adr/0004-sync-on-visit.md#2026-11-11-the-daily-backstop-is-removed
+
+Visits, tab returns, Refresh and connecting a site are now the only things that sync; the daily Vercel cron and its secret are gone.
+
+## 2026-11-10 — Games analysed in a pool of workers; My Games
+Branch: feat/analysis-speed
+Commits: 219326d..72a9695
+Touches: src/analysis/pool.ts, src/analysis/positionCache.ts, src/account/analysisQueue.ts, src/components
+Sources: doc:docs/adr/0005-game-analysis-in-the-browser.md
+
+After 255 games proved slow, analysis runs in a pool of workers (cores minus one, at most four) with positions shared across games searched once a session, shows its progress, and the Games page became My Games.
+
+## 2026-11-10 — Your games analysed in the browser
+Branch: feat/game-analysis
+Commits: 8692033..33f5716
+Touches: src/analysis, src/account/analysisQueue.ts, src/account/analysis.ts, src/components, supabase/migrations
+Sources: doc:.scratch/game-analysis/spec.md, doc:docs/adr/0005-game-analysis-in-the-browser.md
+
+Every synced game is analysed by Stockfish lite at a fixed node limit and written to `game_analysis`; stages follow Lichess's Divider and the grades and accuracy port Lichess's formulas. The Games page became stage-first: filters, the headline, the stage strip, Book & after book, Middlegame and Endgame, the games list and one game.
+
+## 2026-11-10 — Games sync when you visit
+Branch: feat/sync-on-visit
+Commits: 392683a..2a7d86f
+Touches: src/account/visitSync.ts, src/games/sync.ts, supabase/cron.sql
+Sources: doc:docs/adr/0004-sync-on-visit.md
+
+The hourly `pg_cron` job gave way to one background sync on a visit or a return to a stale tab, when a site is over 15 minutes old.
+
+## 2026-11-09 — The Profile hub and one site header
+Branch: master
+Commits: 67a566f..4819b2c
+Touches: src/components, api/_lib/sync.ts
+Sources: doc:.scratch/profiles/spec.md
+
+One header on every page, the Profile page as the account hub, and the sync paging its reads past the row cap.
+
+## 2026-10-10 — Chess Tree is renamed e4pawn
+Branch: master
+Commits: cc76d76..cc76d76
+Touches: index.html, src/components
+Sources: doc:CLAUDE.md
+
+The storage keys keep the old `chess-tree:` prefix so nobody loses progress.
+
+## 2026-10-09 — Accounts, connected sites and server sync
+Branch: master
+Commits: 1d61193..ccc2d00
+Touches: src/account, api, supabase, src/games, vercel.json
+Sources: doc:.scratch/profiles/spec.md, doc:docs/decisions.md#2026-10-09--accounts-on-supabase-the-api-as-vercel-functions-games-synced-by-the-server
+
+Supabase accounts hold the merged progress record and your games; Lichess connects by OAuth PKCE and Chess.com by username; Vercel functions sync the games.
+
+## 2026-10-09 — audit-moves
+Branch: master
+Commits: b52a1e9..b52a1e9
+Touches: scripts/audit-moves.ts
+Sources: doc:.scratch/audit/taught-moves.md
+
+The engine's best move against every taught move, written to `.scratch/audit/taught-moves.md`.
+
+## 2026-10-07 — Gamification: slips teach, your games, deviation drills, bots, readiness
+Branch: master
+Commits: dd7c275..5e7894e
+Touches: src/practice, src/game, src/games, src/progress/readiness.ts, src/tree/build.ts
+Sources: doc:.scratch/gamification/spec.md, doc:docs/decisions.md
+
+The slip card, Lichess and Chess.com imports with the Your games report, mistakes in every tree with Punish mode, bot games against Stockfish lite in a worker, readiness and full days.
+
+## 2026-10-06 — Branch picker
+Branch: master
+Commits: 5bbd868..2dfd510
+Touches: src/components, src/treeFocus.ts
+Sources: doc:.scratch/branch-picker/spec.md
+
+The replies at your position on the board, and the tree focusing on your line.
+
+## 2026-10-05 — Progress: your moves remembered
+Branch: master
+Commits: 6a84c20..f8ca86f
+Touches: src/progress, src/practice/session.ts, src/Root.tsx
+Sources: doc:.scratch/progress/spec.md, doc:docs/adr/0003-practice-driven-by-progress.md
+
+New, Learning and Known on a spaced schedule, Practice serving due moves first with a New allowance, the daily goal and streak, mastery everywhere.
+
+## 2026-10-05 — Black's own openings
+Branch: master
+Commits: ee5b6cd..b697f03
+Touches: src/openings.ts, src/data
+Sources: doc:.scratch/black-openings/spec.md, doc:docs/adr/0002-black-chooses-on-move-one.md
+
+The Black menu is seven answers to 1.e4 and 1.d4 with a 2% path share; the five openings "as Black" were removed.
+
+## 2026-10-05 — The openings as Black
+Branch: master
+Commits: 32f806d..a6d2e68
+Touches: src/drill.ts, src/tree, src/gallery
+Sources: doc:.scratch/black-side/spec.md, doc:docs/adr/0001-your-move-share-floor.md
+
+Studying from Black's side, with a 5% share floor for your move.
+
+## 2026-10-04 — Design v2
+Branch: master
+Commits: dc4542e..65e345e
+Touches: src/App.css, src/components, src/gallery, src/landing
+Sources: doc:docs/done/design-v2.spec.md
+
+The light redesign: the 3-column study, focused Practice, the three.js gallery and the landing.
+
+## 2026-10-04 — Openings gallery
+Branch: master
+Commits: 2c965a4..3315460
+Touches: src/gallery
+Sources: doc:docs/done/openings-gallery.spec.md
+
+A full-screen gallery: a tilted board plays the opening and flattens into a branching tree beside its stats.
+
+## 2026-10-04 — Five openings
+Branch: master
+Commits: 655b00d..3d9e6be
+Touches: src/openings.ts, src/data, src/route.ts
+Sources: doc:docs/done/multi-opening.spec.md
+
+The Ruy Lopez, Scotch, London and Queen's Gambit joined the Italian, with lazy per-opening data and `#/learn/<id>`.
+
+## 2026-10-03 — App shell
+Branch: master
+Commits: 036ab68..a22ce5f
+Touches: src/Root.tsx, src/route.ts, src/App.css
+Sources: doc:docs/done/app-shell.spec.md
+
+Hash routing, the landing page and material indicators.
+
+## 2026-10-03 — The engine veto and branch replay
+Branch: master
+Commits: e8cc132..99afb60
+Touches: src/tree/build.ts, src/components
+Sources: doc:docs/done/engine-veto.spec.md, doc:docs/done/branch-replay.spec.md
+
+Stockfish overruled a popular taught move a pawn worse than a played alternative (superseded by ADR 0009), and Explore replays a clicked branch.
+
+## 2026-10-03 — The study board
+Branch: master
+Commits: 336095a..74fa41a
+Touches: src/tree/annotations.ts, scripts/build-evals.ts, scripts/notes-todo.ts, src/data
+Sources: doc:docs/done/study-board.spec.md
+
+Precomputed Stockfish evals, a note for every move, and the board-first layout.
+
+## 2026-10-03 — The first opening tree
+Branch: master
+Commits: f3a4f9c..ec40601
+Touches: src/tree, src/drill.ts, scripts/build-tree.ts, src/components
+Sources: doc:docs/done/opening-tree.spec.md
+
+The Italian Game as a tree from the Lichess explorer, with Explore and Practice.
