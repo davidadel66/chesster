@@ -93,6 +93,24 @@ A position where you went wrong after the book in your own games, with the move 
 **Costliest habit**:
 The top hotspot you fell into in at least two games of an opening: the one thing to fix first.
 
+## Your games
+
+**Connected site**:
+Lichess or Chess.com, linked to your account so the app can read the games you play there.
+_Avoid_: platform, integration, linked account
+
+**Sync**:
+Bringing your new games in from a connected site: the rated blitz, rapid and classical games in your openings, each matched against its opening's tree.
+_Avoid_: import (that is the one-off read of a public username, without an account), refresh, fetch
+
+**First sync**:
+The sync that follows connecting a site: it reaches back a year or 500 games, newest first.
+_Avoid_: initial import
+
+**Re-match**:
+Working out a stored game's opening and book again from its moves, after the trees or the matching rules change. It asks the site for nothing.
+_Avoid_: re-import, re-sync (those read the games from the site again)
+
 ## Game analysis
 
 **Analysis**:
