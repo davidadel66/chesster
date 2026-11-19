@@ -379,7 +379,8 @@ describe('POST /api/sync', () => {
       expect(walkCount.plies - plies, 'nothing replayed').toBe(0)
       expect(d.tables.games, 'no game row written').toEqual(stored)
       expect(d.log.filter((q) => q.op !== 'select').map((q) => `${q.table} ${q.op}`)).toEqual(['connections upsert'])
-      expect(d.log.map((q) => `${q.table} ${q.op}`)).toEqual(['connections select', 'games select', 'games select', 'connections upsert'])
+      // One counted read of the stored ids (fast-sync 02), not a page plus an empty one.
+      expect(d.log.map((q) => `${q.table} ${q.op}`)).toEqual(['connections select', 'games select', 'connections upsert'])
       expect(again.connections[0]).toMatchObject({ last_error: null, last_synced_at: new Date(now).toISOString(), cursor: { lastMonth: '2026/10', summaryVersion: 6, etags: { '2026/10': '"oct-1"' } } })
       // The measure the ticket records: the month's body is no longer downloaded.
       const bytes = (asked: Asked[]) => asked.reduce((n, a) => n + a.bytes, 0)
