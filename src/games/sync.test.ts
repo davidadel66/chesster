@@ -60,6 +60,11 @@ describe('sync plans', () => {
     expect(chesscomPlan({ summaryVersion: 6, etags }, NOW).etags, 'a first sync').toEqual({})
     expect(chesscomPlan({ lastMonth: '2026/09', summaryVersion: 5, etags }, NOW).etags, 'the re-read').toEqual({})
     expect(chesscomPlan({ lastMonth: '2026/09', etags }, NOW).etags, 'the re-read of a cursor with no version').toEqual({})
+    // Stored jsonb that isn't a validator is never sent, and never kept.
+    const odd = { '2026/10': '"oct"', '2026/11': null, '2026/12': 7, '2027/01': '' } as unknown as Record<string, string>
+    expect(chesscomPlan({ lastMonth: '2026/09', summaryVersion: 6, etags: odd }, NOW).etags).toEqual({ '2026/10': '"oct"' })
+    expect(chesscomPlan({ lastMonth: '2026/09', summaryVersion: 6, etags: 'nope' as unknown as Record<string, string> }, NOW).etags).toEqual({})
+    expect(advanceChesscom(NOW, { lastMonth: '2026/10', summaryVersion: 6, etags: odd }, {}).etags).toEqual({ '2026/10': '"oct"' })
   })
 
   it('Chess.com ETags: a month read to its end replaces its entry, a month cut short or with no ETag loses it, and only months a later sync can read are kept', () => {

@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { ChesscomError, archivesUrl, chesscomErrorText, fetchChesscomGames, gameId, readChesscom, outcomeFor, pgnSans, pgnToUci, toSiteGame } from './chesscom'
+import { ChesscomError, archivesUrl, chesscomErrorText, gameId, readChesscom, outcomeFor, pgnSans, pgnToUci, toSiteGame } from './chesscom'
 import type { ChesscomGameJson } from './chesscom'
 import { sanToUci } from './lichess'
 import { walkCount } from './match'
@@ -130,7 +130,7 @@ describe('chesscom', () => {
       const games = Array.from({ length: 60 }, (_, i) => row({ url: `https://www.chess.com/game/live/${month}${String(i).padStart(3, '0')}`, end_time: month * 1000 + i }))
       return Promise.resolve(new Response(JSON.stringify({ games })))
     }
-    const games = await fetchChesscomGames('DavidB', new Set(['chesscom-9059']), fetchImpl)
+    const { games } = await readChesscom('DavidB', new Set(['chesscom-9059']), fetchImpl)
     expect(seen[0]).toBe(archivesUrl('DavidB'))
     expect(seen.slice(1)).toEqual([months[1], months[0]])
     expect(games).toHaveLength(100)
@@ -149,9 +149,9 @@ describe('chesscom', () => {
     const fetchImpl: typeof fetch = (input) =>
       Promise.resolve(String(input).endsWith('/archives') ? new Response(JSON.stringify({ archives: ['https://api.chess.com/pub/player/DavidB/games/2026/09'] })) : ({ ok: true, status: 200, headers: new Headers(), json: () => Promise.resolve({ games: rows }) } as Response))
     const before = walkCount.plies
-    expect(await fetchChesscomGames('DavidB', new Set(['chesscom-1', 'chesscom-2']), fetchImpl)).toEqual([])
+    expect((await readChesscom('DavidB', new Set(['chesscom-1', 'chesscom-2']), fetchImpl)).games).toEqual([])
     expect(walkCount.plies - before).toBe(0)
-    await expect(fetchChesscomGames('DavidB', new Set(['chesscom-1']), fetchImpl), 'a game not stored is read').rejects.toThrow('the PGN of https://www.chess.com/game/live/2 was read')
+    await expect(readChesscom('DavidB', new Set(['chesscom-1']), fetchImpl), 'a game not stored is read').rejects.toThrow('the PGN of https://www.chess.com/game/live/2 was read')
   })
 
   describe('conditional months (ETags)', () => {
@@ -208,10 +208,10 @@ describe('chesscom', () => {
   })
 
   it('maps a 404 to not-found and anything else to unavailable, with the two messages', async () => {
-    await expect(fetchChesscomGames('x', new Set(), () => Promise.resolve(new Response('', { status: 404 })))).rejects.toMatchObject({ kind: 'not-found' })
-    await expect(fetchChesscomGames('x', new Set(), () => Promise.resolve(new Response('', { status: 429 })))).rejects.toMatchObject({ kind: 'unavailable' })
-    await expect(fetchChesscomGames('x', new Set(), () => Promise.reject(new TypeError('offline')))).rejects.toBeInstanceOf(ChesscomError)
-    await expect(fetchChesscomGames('x', new Set(), () => Promise.resolve(new Response('nope', { status: 200 })))).rejects.toMatchObject({ kind: 'unavailable' })
+    await expect(readChesscom('x', new Set(), () => Promise.resolve(new Response('', { status: 404 })))).rejects.toMatchObject({ kind: 'not-found' })
+    await expect(readChesscom('x', new Set(), () => Promise.resolve(new Response('', { status: 429 })))).rejects.toMatchObject({ kind: 'unavailable' })
+    await expect(readChesscom('x', new Set(), () => Promise.reject(new TypeError('offline')))).rejects.toBeInstanceOf(ChesscomError)
+    await expect(readChesscom('x', new Set(), () => Promise.resolve(new Response('nope', { status: 200 })))).rejects.toMatchObject({ kind: 'unavailable' })
     expect(chesscomErrorText('not-found', 'DavidB')).toBe('No Chess.com player called DavidB')
     expect(chesscomErrorText('unavailable', 'DavidB')).toBe('Chess.com didn’t answer, try again in a minute')
   })

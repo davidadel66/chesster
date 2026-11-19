@@ -231,8 +231,10 @@ export interface ChesscomRead {
 export async function readChesscom(username: string, known: ReadonlySet<string>, fetchImpl: typeof fetch = fetch, opts: ChesscomReadOptions = {}): Promise<ChesscomRead> {
   const maxGames = opts.maxGames ?? MAX_GAMES
   const maxMonths = opts.maxMonths ?? MAX_MONTHS
-  const list = (await get(archivesUrl(username), fetchImpl)) as { body: { archives?: unknown } }
-  const months = Array.isArray(list.body.archives) ? list.body.archives.filter((u): u is string => typeof u === 'string') : []
+  const list = await get(archivesUrl(username), fetchImpl)
+  if (list === 'not-modified') throw new ChesscomError('unavailable') // never happens: the list is asked plainly
+  const archives = (list.body as { archives?: unknown }).archives
+  const months = Array.isArray(archives) ? archives.filter((u): u is string => typeof u === 'string') : []
   const read: ChesscomRead = { games: [], etags: {} }
   for (const month of months.slice().reverse().filter(opts.includeMonth ?? (() => true)).slice(0, maxMonths)) {
     const key = monthKey(month)
@@ -260,7 +262,3 @@ export async function readChesscom(username: string, known: ReadonlySet<string>,
   }
   return read
 }
-
-/** `readChesscom`'s games alone. */
-export const fetchChesscomGames = async (username: string, known: ReadonlySet<string>, fetchImpl: typeof fetch = fetch, opts: ChesscomReadOptions = {}): Promise<SiteGame[]> =>
-  (await readChesscom(username, known, fetchImpl, opts)).games

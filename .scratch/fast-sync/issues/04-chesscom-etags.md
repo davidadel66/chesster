@@ -48,7 +48,7 @@ Chess.com's API: every response has `ETag` and `Last-Modified`; serial access is
 
 ### Built (agent, 2026-11-19, branch `fs/04-etags`)
 
-**What changed.** `ChesscomCursor.etags` (additive; a cursor without it works as before). `chesscomPlan` hands the reader the ETags to ask with: the cursor's on a later sync, none on a first sync or the re-read. `readChesscom` (`src/games/chesscom.ts`; `fetchChesscomGames` is now its games alone) asks a month that has an entry with `If-None-Match`, skips it on a 304, and reports for every month it asked the ETag that now holds: the response's on a 200, the one sent on a 304, none when the response had no `ETag` or the game cap cut the month short. `advanceChesscom(now, cursor, read)` merges that into the cursor's entries, drops the months with none, and keeps only entries from the new `lastMonth` on (three at most). `syncConnection` calls it on the success path only, so the ETags go out in the cursor's own connection write after the games are saved; the failure path is untouched (the old cursor, ETags included, and `last_synced_at` stay). The archives list is asked plainly, requests stay serial, Lichess is untouched.
+**What changed.** `ChesscomCursor.etags` (additive; a cursor without it works as before). `chesscomPlan` hands the reader the ETags to ask with: the cursor's on a later sync, none on a first sync or the re-read. `readChesscom` (`src/games/chesscom.ts`; it replaces `fetchChesscomGames`) asks a month that has an entry with `If-None-Match`, skips it on a 304, and reports for every month it asked the ETag that now holds: the response's on a 200, the one sent on a 304, none when the response had no `ETag` or the game cap cut the month short. `advanceChesscom(now, cursor, read)` merges that into the cursor's entries, drops the months with none, and keeps only entries from the new `lastMonth` on (three at most). `syncConnection` calls it on the success path only, so the ETags go out in the cursor's own connection write after the games are saved; the failure path is untouched (the old cursor, ETags included, and `last_synced_at` stay). The archives list is asked plainly, requests stay serial, Lichess is untouched.
 
 **Before → after, a sync with nothing new** (one Chess.com connection, the current month holding 2 games, both stored; "after" is asserted in `api/sync.test.ts` with the fake fetch and the fake database's log, "before" is the same test's first, plain read and ticket 01's baseline test):
 
@@ -77,3 +77,19 @@ The CPU was already small after ticket 01 (decoding the JSON and a set lookup pe
 - The first sync and the re-read send no ETag but do remember the ones they receive for months read to their end; that is what makes the very next sync a 304 (the first acceptance criterion needs it).
 
 **Not changed, noticed.** `advanceChesscom` still sets `lastMonth` to the current UTC month whatever was read, so "at most three" entries is in practice one (the current month).
+
+### Review (agent, 2026-11-19)
+
+One independent read-only review of the commit (correctness, spec, standards). It found no path that stores an ETag for a month whose games were not all seen and saved (the cap, a failure between months, a failed save, the re-read, a reconnect, an unasked 304), and every acceptance criterion covered by a test.
+
+Fixed:
+- **Stored `etags` that aren't validators** (the cursor is jsonb: a null, a number, an empty string) were sent as `If-None-Match` and could survive the merge. Only non-empty strings are sent or kept now; a non-object `etags` reads as none. Tested.
+- `fetchChesscomGames` had no caller left but tests: removed, the tests call `readChesscom`.
+- The archives list's answer is narrowed, not cast.
+- The comments no longer suggest three entries are kept in practice.
+
+Known, accepted:
+- **A 304 also skips games that matched no opening.** They were never stored, and a plain read used to walk them again every sync, so a deploy that adds an opening or changes a trunk without a version bump would pick them up; now only if the month changes again. Ticket 06's `WINDOW_VERSION` is the answer the spec already gives (the window re-read sends no ETag).
+- The "newest three" rule can only be reached with months ahead of the clock, which is how the unit test covers it.
+
+**Checks.** `npm run lint`, `npm run build`, `npm test` green; the full e2e suite (190 tests) passed on the first commit, before the review's fixes, which touch no code the browser runs differently.
