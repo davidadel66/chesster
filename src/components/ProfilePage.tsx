@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom'
 import type { FormEvent, ReactNode } from 'react'
 import type { AnalysisQueue } from '../account/analysisQueue'
 import { ApiError } from '../account/api'
+import { valueOr } from '../account/accountData'
 import type { AccountStore } from '../account/accountData'
 import { PLATFORMS, PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, syncNow } from '../account/connections'
 import type { Connection } from '../account/connections'
@@ -112,7 +113,7 @@ function AccountHub({ user, visitSync, analysis, progress, now: changedAt, accou
   const [visitedAt] = useState(Date.now)
   const now = Math.max(changedAt, visitedAt)
   const load = account.connections
-  const games = account.games.status === 'done' ? account.games.value : null
+  const games = valueOr(account.games, null)
   // First run: the connections are read and none is there.
   const fresh = load.status === 'done' && load.value.length === 0
   return (
@@ -301,7 +302,9 @@ function Connections({ userId, account, games, analysis, visitSync, fresh }: Con
       setRow(platform, { action: 'idle', latest: synced, notice })
     } catch (e) {
       setRow(platform, { action: 'idle', notice: { kind: 'error', text: `The sync failed: ${errorText(e)}`, retry: true } })
-      reload('connections') // no answer to apply: a site just connected is read into the store
+      // No answer to apply: a site just connected is read into the store, and the games too (the sync may have stored some before it failed).
+      reload('connections')
+      reload('games')
     }
   }
 

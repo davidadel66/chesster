@@ -408,6 +408,25 @@ test('one store: a sync that adds a game shows it after one read of the games, a
   expect(storeReads(fake)).toEqual(after);
 });
 
+test('sync on return: a tab shown again long after its visit, but soon after a Refresh, syncs nothing', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames(), analysis: allRows() });
+  await stubVisibility(page);
+  await page.clock.install();
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 5 min ago');
+  // A Refresh: the store's connections now say the site just synced; what the visit's check learned still says 5 minutes ago.
+  await page.getByTestId('games-refresh').click();
+  await expect(page.getByTestId('games-notice')).toHaveText('No new games.');
+  expect(syncs(fake)).toBe(1);
+  // Shown again 12 minutes later: 17 minutes since the sync the tab first knew of, 12 since the Refresh.
+  await setVisible(page, false);
+  await page.clock.fastForward('12:00');
+  await setVisible(page, true);
+  await page.waitForTimeout(500);
+  expect(syncs(fake), 'what the tab first learned is stale, but the store knows of the Refresh').toBe(1);
+});
+
 test('sync on visit: a throttled answer reads as already fresh, with no error', async ({ page }) => {
   const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames(), analysis: allRows() });
   fake.syncThrottleMs = 60 * 60_000; // the server says it synced recently, whatever the page last read
@@ -836,6 +855,12 @@ test('nothing analysed yet: the filters, “Analysing 0 of 12” over an empty b
   await expect(page.getByTestId('games-headline')).toHaveCount(0);
   await expect(page.getByTestId('stage-strip')).toHaveCount(0);
   await expect(page.getByTestId('games-analysis-eta'), 'no estimate before a few games').toHaveCount(0);
+  // The games themselves are listed all the same, with their own facts only; none opens before its analysis.
+  const rows = page.getByTestId('games-list').getByTestId('game-row');
+  await expect(rows).toHaveCount(8);
+  await expect(page.getByTestId('games-show-all')).toHaveText('Show all 10 games'); // the default 3 months hold 10 of the 12
+  await expect(rows.first()).toBeDisabled();
+  await expect(rows.first().getByTestId('game-row-accuracy')).toHaveText('–');
 });
 
 test('the first games land: the placeholders give way to the numbers, the bar moves on, then goes', async ({ page }) => {

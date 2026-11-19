@@ -15,6 +15,9 @@ import type { Session } from './session'
  */
 export type Load<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'done'; value: T }
 
+/** A load's value once it is read, else `fallback`. */
+export const valueOr = <T, F>(load: Load<T>, fallback: F): T | F => (load.status === 'done' ? load.value : fallback)
+
 export interface AccountData {
   connections: Load<Connection[]>
   games: Load<Record<string, GameSummary>>
@@ -85,10 +88,12 @@ export function accountDataOf(state: AccountState, session: Session['status'], u
 }
 
 /**
- * Whether a sync's answer means the stored games changed (added, or rewritten by a re-import), so they are read
- * again. A server from before `changed` that did sync may have rewritten games: read them, as the app always did.
+ * Whether a sync's answer means the stored games may differ from the store's, so they are read again: games were
+ * added, or rewritten by a re-import. Also for a throttled answer (another tab or device synced within the
+ * throttle, and its games aren't in this answer), and for a server from before `changed` that did sync (it may
+ * have rewritten games: read them, as the app always did).
  */
-export const syncChangedGames = (answer: SyncAnswer): boolean => !answer.skipped && (answer.changed === undefined || answer.added + answer.changed > 0)
+export const syncChangedGames = (answer: SyncAnswer): boolean => answer.skipped || answer.changed === undefined || answer.added + answer.changed > 0
 
 /** The store as Root passes it down: the data and its actions. */
 export interface AccountStore extends AccountData {
@@ -110,9 +115,11 @@ export function useAccountData(session: Session): AccountStore {
   const [state, dispatch] = useReducer(accountReducer, { userId: null, data: ACCOUNT_LOADING })
   // Only the latest read of a part lands (a reload can overlap the one before).
   const latest = useRef<Record<AccountPart, number>>({ connections: 0, games: 0, analysis: 0 })
+  // The account the reads were started for: a sync or a Retry of an account since signed out touches nothing.
+  const startedFor = useRef<string | null>(null)
   const read = useCallback(
     (part: AccountPart) => {
-      if (userId === null) return
+      if (userId === null || startedFor.current !== userId) return
       const ticket = ++latest.current[part]
       const current = () => latest.current[part] === ticket
       dispatch({ type: 'reading', userId, part })
@@ -125,7 +132,6 @@ export function useAccountData(session: Session): AccountStore {
   )
   // Signing in reads the three once; signing out (or in as someone else) starts over. Once per account: an effect
   // run again for the same one (StrictMode's second run in development) reads nothing.
-  const startedFor = useRef<string | null>(null)
   useEffect(() => {
     if (startedFor.current === userId) return
     startedFor.current = userId
@@ -138,7 +144,7 @@ export function useAccountData(session: Session): AccountStore {
   const reload = useCallback((part?: AccountPart) => (part ? [part] : PARTS).forEach(read), [read])
   const applySync = useCallback(
     (answer: SyncAnswer) => {
-      if (userId === null) return
+      if (userId === null || startedFor.current !== userId) return
       latest.current.connections++ // a read of the connections still on its way is older than the answer: it no longer lands
       dispatch({ type: 'connections', userId, connections: answer.connections })
       // Also when the last reload failed: the games on show are behind an earlier sync.

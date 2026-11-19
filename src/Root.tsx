@@ -1,6 +1,6 @@
 import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useAccountData } from './account/accountData'
+import { useAccountData, valueOr } from './account/accountData'
 import { useAnalysisQueue } from './account/analysisQueue'
 import { saveBotGame } from './account/games'
 import { createRemoteSaver, loadRemote, saveRemote } from './account/remote'
@@ -231,7 +231,7 @@ export function Root() {
   }, [recordFinal, toRebuild])
   // The bot plays at your rating: from the account's games when signed in (the record's until they're read), else
   // from the record's imported games. The profile and My Games show the same copy.
-  const gamesForRating = session.status === 'in' && account.games.status === 'done' ? account.games.value : progress.games
+  const gamesForRating = session.status === 'in' ? valueOr(account.games, progress.games) : progress.games
   const botRating = useMemo(() => botRatingFor(yourRating(Object.values(gamesForRating), at)), [gamesForRating, at])
   const reports: ProgressReports = {
     onReview: (key, clean, kind = 'move') => {

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { FOLD_WAIT_MS, foldDue, newerRows } from '../analysis/aggregate'
 import { workList } from '../analysis/queue'
 import type { AnalysisRow } from '../analysis/queue'
+import { valueOr } from '../account/accountData'
 import type { AccountStore } from '../account/accountData'
 import type { AnalysisQueue } from '../account/analysisQueue'
 import { PLATFORM_LABEL, syncNow } from '../account/connections'
@@ -49,10 +50,10 @@ const NO_ROWS: Rows = {}
 
 function GamesPageBody({ session, userId, query, account, visitSync, analysis }: GamesPageProps & { session: Session['status']; userId: string | null }) {
   const { connections: connectionsLoad, games: gamesLoad, analysis: rowsLoad, applySync, reload } = account
-  const connections = connectionsLoad.status === 'done' ? connectionsLoad.value : NO_SITES
-  const games = gamesLoad.status === 'done' ? gamesLoad.value : NO_GAMES
+  const connections = valueOr(connectionsLoad, NO_SITES)
+  const games = valueOr(gamesLoad, NO_GAMES)
   // A failed read of the analyses doesn't fail the games: the page shows the queue's rows (the queue reads them itself).
-  const readRows = rowsLoad.status === 'done' ? rowsLoad.value : NO_ROWS
+  const readRows = valueOr(rowsLoad, NO_ROWS)
   const [refreshing, setRefreshing] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -74,9 +75,10 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
       setNotice(result.skipped ? 'Synced less than a minute ago.' : result.added === 0 ? 'No new games.' : `${result.added} new ${result.added === 1 ? 'game' : 'games'}.`)
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'The sync failed.')
+      reload('games') // no answer: the sync may have stored games before it failed
     }
     setRefreshing(false)
-  }, [userId, syncing, applySync])
+  }, [userId, syncing, applySync, reload])
   // A reload that failed after games had landed keeps them on screen and says so; a failed sync on visit shows
   // beside Refresh until a later sync (a Refresh) lands.
   const shownNotice =

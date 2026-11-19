@@ -11,26 +11,15 @@ const FIRST_ROWS = 8
 /**
  * The games list (game-analysis spec "Games"): one row per game of the selection, newest first, with its date,
  * site and speed, opening as side, result, accuracy, a bar of its stages and its turning point; eight, then
- * "Show all". On a phone each row is a card.
+ * "Show all". A game without its analysis yet (the rows are still being read, or the engine hasn't reached it)
+ * shows its own facts with the analysis's cells blank, and doesn't open (fast-sync 02). On a phone each row is a card.
  */
-export function GamesList({ games, now, onOpen }: { games: AnalysedGame[]; now: number; onOpen: (game: AnalysedGame) => void }) {
-  return <List games={games} toRow={gameRow} now={now} onOpen={onOpen} />
-}
-
-/**
- * The same list while the analysis rows are still being read (fast-sync spec "Games before analysis"): each
- * game's own facts, the analysis's cells blank, and no game opens yet.
- */
-export function WaitingGamesList({ games, now }: { games: ListedGame[]; now: number }) {
-  return <List games={games} toRow={waitingRow} now={now} />
-}
-
-function List<T extends ListedGame>({ games, toRow, now, onOpen }: { games: T[]; toRow: (game: T) => GameRow; now: number; onOpen?: (game: T) => void }) {
+export function GamesList({ games, now, onOpen }: { games: (AnalysedGame | ListedGame)[]; now: number; onOpen: (game: AnalysedGame) => void }) {
   const [all, setAll] = useState(false)
   const shown = useMemo(() => (all ? games : games.slice(0, FIRST_ROWS)), [games, all])
-  const rows = useMemo(() => shown.map(toRow), [shown, toRow])
+  const rows = useMemo(() => shown.map((g) => (isAnalysed(g) ? gameRow(g) : waitingRow(g))), [shown])
   return (
-    <section className="games-list-section" aria-labelledby="games-list-title" data-testid="games-list" data-waiting={onOpen ? undefined : ''}>
+    <section className="games-list-section" aria-labelledby="games-list-title" data-testid="games-list">
       <h2 id="games-list-title">Games</h2>
       <div className="games-card games-list">
         <div className="games-list-head" aria-hidden="true">
@@ -44,7 +33,7 @@ function List<T extends ListedGame>({ games, toRow, now, onOpen }: { games: T[];
         <ol className="games-list-rows">
           {rows.map((r, i) => (
             <li key={r.id}>
-              <GameRowButton row={r} now={now} onClick={onOpen && (() => onOpen(shown[i]))} />
+              <GameRowButton row={r} now={now} onClick={openerOf(shown[i], onOpen)} />
             </li>
           ))}
         </ol>
@@ -57,6 +46,9 @@ function List<T extends ListedGame>({ games, toRow, now, onOpen }: { games: T[];
     </section>
   )
 }
+
+const isAnalysed = (g: AnalysedGame | ListedGame): g is AnalysedGame => 'row' in g
+const openerOf = (g: AnalysedGame | ListedGame, onOpen: (game: AnalysedGame) => void) => (isAnalysed(g) ? () => onOpen(g) : undefined)
 
 function GameRowButton({ row, now, onClick }: { row: GameRow; now: number; onClick?: () => void }) {
   const opening = openingById(row.openingId)

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AnalysisRow } from '../analysis/queue'
 import type { GameSummary } from '../progress/progress'
-import { ACCOUNT_EMPTY, ACCOUNT_LOADING, accountDataOf, accountReducer, syncChangedGames } from './accountData'
+import { ACCOUNT_EMPTY, ACCOUNT_LOADING, accountDataOf, accountReducer, syncChangedGames, valueOr } from './accountData'
 import type { AccountAction, AccountState } from './accountData'
 import type { Connection } from './connections'
 
@@ -122,11 +122,21 @@ describe('accountDataOf', () => {
   })
 })
 
+describe('valueOr', () => {
+  it('is the value once read, else the fallback', () => {
+    expect(valueOr({ status: 'done', value: [1] }, null)).toEqual([1])
+    expect(valueOr({ status: 'loading' }, null)).toBeNull()
+    expect(valueOr({ status: 'error', message: 'offline' }, 0)).toBe(0)
+  })
+})
+
 describe('syncChangedGames', () => {
   const answer = { connections: [], added: 0, changed: 0, skipped: false }
-  it('is false when the sync added and rewrote nothing, or was throttled', () => {
+  it('is false when the sync added and rewrote nothing', () => {
     expect(syncChangedGames(answer)).toBe(false)
-    expect(syncChangedGames({ connections: [], added: 0, skipped: true })).toBe(false)
+  })
+  it('is true for a throttled answer: another tab or device synced, and its games aren’t in this answer', () => {
+    expect(syncChangedGames({ ...answer, skipped: true })).toBe(true)
   })
   it('is true when games were added or rewritten', () => {
     expect(syncChangedGames({ ...answer, added: 2 })).toBe(true)

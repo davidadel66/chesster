@@ -27,7 +27,7 @@ export const VISIT_IDLE: VisitSync = { ...IDLE, settled: false }
 // would only make that first sync wait out the server's minute. Read once, before Profile cleans the URL.
 const lichessReturn = typeof window !== 'undefined' && new URLSearchParams(location.search).get('connect') === 'lichess'
 
-export function useVisitSync(session: Session, account: Pick<AccountStore, 'connections' | 'applySync'>): VisitSync {
+export function useVisitSync(session: Session, account: Pick<AccountStore, 'connections' | 'applySync' | 'reload'>): VisitSync {
   // Tagged with the account it ran for: after a sign-out (or in as someone else) it reads as idle.
   // `settledFor`: the sign-in whose first check settled (a session object lasts one sign-in), so signing in again waits for its own.
   const [state, setState] = useState<Omit<VisitSync, 'settled'> & { userId: string | null; settledFor: Session | null }>({ ...IDLE, userId: null, settledFor: null })
@@ -35,7 +35,7 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
   const runs = useRef(0) // only the latest sync lands (signing out and back in starts another)
   const busy = useRef<number | null>(null) // the sync under way: a tab's return waits it out
   const known = useRef<KnownSync | null>(null) // what the first check or the last sync learned, for the tab's return
-  const { connections, applySync } = account
+  const { connections, applySync, reload } = account
 
   /** One sync: Syncing, then its answer applied to the store, or its failure. Each starts from idle, so one cut off by a sign-out leaves nothing behind. */
   const sync = async (signedIn: Session & { status: 'in' }) => {
@@ -53,6 +53,7 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
       settle({ status: 'done' })
     } catch (e) {
       settle({ status: 'error', message: e instanceof Error ? e.message : 'something went wrong', failedAt: Date.now() })
+      if (current()) reload('games') // no answer: the sync may have stored games before it failed
     }
     // Timed by its finish on this tab's clock, not the server's times: a skewed clock can't make every return due.
     if (current()) known.current = { syncedAt: [], checkedAt: Date.now() }
@@ -92,13 +93,14 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
 
   /** A tab coming back into view is a visit too, when what it knows says a site has gone stale since. */
   const onReturn = useEffectEvent(() => {
-    if (session.status !== 'in' || checkedFor.current !== session.user.id) return
-    if (document.visibilityState !== 'visible' || busy.current !== null || syncInFlight()) return
+    if (session.status !== 'in' || document.visibilityState !== 'visible') return
+    // The connections never loaded: read them again; the first check runs when they land.
+    if (connections.status === 'error') return reload('connections')
+    if (checkedFor.current !== session.user.id || busy.current !== null || syncInFlight()) return
     const now = Date.now()
-    if (!checkDueOnReturn(known.current, now)) return
-    // Nothing connected: nothing to sync; look again after the same wait.
-    if (connections.status === 'done' && connections.value.length === 0) known.current = { syncedAt: [], checkedAt: now }
-    else void sync(session)
+    // Both must say so: the tab's own memory (a skewed clock can't make every return due) and the store's
+    // connections (a Refresh or a Profile sync since, or nothing connected, means there is nothing to do).
+    if (checkDueOnReturn(known.current, now) && connections.status === 'done' && syncDueOnVisit(connections.value, now)) void sync(session)
   })
   useEffect(() => {
     const listener = () => onReturn()
