@@ -109,14 +109,19 @@ const noAttemptColumn = (error: { code?: string; message: string }): boolean => 
 
 /**
  * Marks the start of a sync attempt on the connection's row, before any site is asked: a call that dies mid-way
- * still leaves it, and a second tab's call within the throttle leaves the site alone. Resolves to the connection
- * with the stamp, or as it was when the column isn't there yet.
+ * still leaves it, and a second call within the throttle leaves a site that has synced before alone. Resolves to
+ * the connection with the stamp; when the column isn't there (or PostgREST doesn't know of it yet), without the
+ * field, so the state's write names no such column either.
  */
 async function stampAttempt(deps: Deps, c: Connection, now: number): Promise<Connection> {
   const last_attempt_at = new Date(now).toISOString()
   const { error } = await deps.supabase.from('connections').update({ last_attempt_at }).eq('user_id', c.user_id).eq('platform', c.platform)
   if (!error) return { ...c, last_attempt_at }
-  if (noAttemptColumn(error)) return c
+  if (noAttemptColumn(error)) {
+    const { last_attempt_at: unknown, ...rest } = c
+    void unknown
+    return rest
+  }
   throw new SyncStateError(500, `could not save the sync state of ${SITE[c.platform]}: ${error.message}`)
 }
 
@@ -145,12 +150,12 @@ async function storedGames(deps: Deps, userId: string, platform: 'lichess' | 'ch
  */
 export async function syncConnection(
   deps: Deps,
-  read: Connection,
+  asRead: Connection,
   loadTree: (id: OpeningId) => Promise<OpeningTree>,
   wrote: (rows: GameRow[], added: number, changed: number) => void, // called once the rows are saved: how many were new, how many rewritten
 ): Promise<Connection> {
   const now = deps.now()
-  const c = await stampAttempt(deps, read, now)
+  const c = await stampAttempt(deps, asRead, now)
   let from = c.cursor as LichessCursor & ChesscomCursor // what a failure leaves: the cursor as it was, but for a re-match that was saved
   let next: Connection
   try {
@@ -196,7 +201,9 @@ export async function syncConnection(
   } catch (e) {
     // Not synced: the last sync's time and the cursor's place on the site stay, so the next sync reads the same
     // games again; only a re-match that was saved keeps its version (`from`). The failure is counted, for the hold.
-    next = { ...c, cursor: failedCursor(from) as Record<string, unknown>, last_error: e instanceof Error ? e.message : 'sync failed' }
+    // The hold runs from the failure itself: a site that took 20 seconds to fail still waits its 3 afterwards.
+    const failedAt = 'last_attempt_at' in c ? { last_attempt_at: new Date(deps.now()).toISOString() } : {}
+    next = { ...c, ...failedAt, cursor: failedCursor(from) as Record<string, unknown>, last_error: e instanceof Error ? e.message : 'sync failed' }
   }
   await saveState(deps, next)
   return next

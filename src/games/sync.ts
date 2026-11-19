@@ -138,21 +138,21 @@ export interface SyncTimes {
 /** How long a connection waits after its `failures`th failed attempt in a row: 3 s, 6 s, 12 s… up to 2 minutes. */
 export const failureHoldMs = (failures: number): number => Math.min(FAILURE_HOLD_MAX_MS, FAILURE_HOLD_MS * 2 ** (Math.min(Math.max(failures, 1), 16) - 1))
 
-/** The cursor's count of failures in a row, as stored (jsonb: anything may be in it); 1 when it holds none. */
-const failuresOf = (cursor: { failures?: unknown } | undefined): number => (typeof cursor?.failures === 'number' && cursor.failures >= 1 ? cursor.failures : 1)
+/** The cursor's count of failures in a row, as stored (jsonb: anything may be in it); 0 when it holds none. */
+const failuresIn = (cursor: { failures?: unknown } | undefined): number => (typeof cursor?.failures === 'number' && cursor.failures >= 1 ? cursor.failures : 0)
 
 /** The cursor a failed attempt leaves: as it was, with one more failure counted. */
-export const failedCursor = (cursor: LichessCursor & ChesscomCursor): LichessCursor & ChesscomCursor => ({ ...cursor, failures: (typeof cursor.failures === 'number' && cursor.failures >= 1 ? cursor.failures : 0) + 1 })
+export const failedCursor = (cursor: LichessCursor & ChesscomCursor): LichessCursor & ChesscomCursor => ({ ...cursor, failures: failuresIn(cursor) + 1 })
 
 /**
  * The server's throttle, per connection (ADR 0010): whether a sync call leaves this site alone. A site that
  * synced (or whose sync started) within SYNC_THROTTLE_MS is held; one whose last attempt failed is held for
- * `failureHoldMs` from that attempt instead; one never synced, with no failure, is always worked. A failed row
+ * `failureHoldMs` from that attempt (stamped again when the failure is recorded) instead; one never synced, with no failure, is always worked. A failed row
  * with no `last_attempt_at` (the column not there yet) is never held.
  */
 export function syncHeld(c: SyncTimes & { cursor?: { failures?: unknown } }, now: number): boolean {
   const attempted = c.last_attempt_at ? Date.parse(c.last_attempt_at) : null
-  if (c.last_error !== null) return attempted !== null && now - attempted < failureHoldMs(failuresOf(c.cursor))
+  if (c.last_error !== null) return attempted !== null && now - attempted < failureHoldMs(failuresIn(c.cursor))
   if (c.last_synced_at === null) return false
   return now - Math.max(Date.parse(c.last_synced_at), attempted ?? 0) < SYNC_THROTTLE_MS
 }
@@ -189,7 +189,7 @@ export const syncDueOnVisit = (connections: SyncTimes[], now: number): boolean =
  * (nothing connected; a failed read; or the tab's own sync, or Profile's after Lichess, timed on the tab's clock).
  */
 export interface KnownSync {
-  syncedAt: (string | null)[]
+  triedAt: (string | null)[]
   checkedAt: number
 }
 
@@ -200,6 +200,6 @@ export interface KnownSync {
  */
 export const checkDueOnReturn = (known: KnownSync | null, now: number): boolean => {
   if (known === null) return true
-  if (known.syncedAt.length === 0) return now - known.checkedAt > VISIT_SYNC_AFTER_MS
-  return known.syncedAt.some((at) => isStale(at, now, VISIT_SYNC_AFTER_MS))
+  if (known.triedAt.length === 0) return now - known.checkedAt > VISIT_SYNC_AFTER_MS
+  return known.triedAt.some((at) => isStale(at, now, VISIT_SYNC_AFTER_MS))
 }

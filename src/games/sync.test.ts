@@ -131,14 +131,14 @@ describe('sync plans', () => {
     const at = (sec: number) => new Date(NOW - sec * 1000).toISOString()
     const SEC = 1000
     expect(checkDueOnReturn(null, NOW), 'never checked (a failed read, or back from Lichess)').toBe(true)
-    expect(checkDueOnReturn({ syncedAt: [at(119)], checkedAt: NOW - 119 * SEC }, NOW), 'synced 1 min 59 s ago').toBe(false)
-    expect(checkDueOnReturn({ syncedAt: [at(120)], checkedAt: NOW - 60 * SEC }, NOW), 'exactly 2 min: still fresh').toBe(false)
-    expect(checkDueOnReturn({ syncedAt: [at(121)], checkedAt: NOW - 60 * SEC }, NOW), 'synced 2 min 1 s ago').toBe(true)
-    expect(checkDueOnReturn({ syncedAt: [at(30), at(1200)], checkedAt: NOW - 60 * SEC }, NOW), 'one site stale is enough').toBe(true)
-    expect(checkDueOnReturn({ syncedAt: [null], checkedAt: NOW - 60 * SEC }, NOW), 'a site never synced').toBe(true)
+    expect(checkDueOnReturn({ triedAt: [at(119)], checkedAt: NOW - 119 * SEC }, NOW), 'synced 1 min 59 s ago').toBe(false)
+    expect(checkDueOnReturn({ triedAt: [at(120)], checkedAt: NOW - 60 * SEC }, NOW), 'exactly 2 min: still fresh').toBe(false)
+    expect(checkDueOnReturn({ triedAt: [at(121)], checkedAt: NOW - 60 * SEC }, NOW), 'synced 2 min 1 s ago').toBe(true)
+    expect(checkDueOnReturn({ triedAt: [at(30), at(1200)], checkedAt: NOW - 60 * SEC }, NOW), 'one site stale is enough').toBe(true)
+    expect(checkDueOnReturn({ triedAt: [null], checkedAt: NOW - 60 * SEC }, NOW), 'a site never synced').toBe(true)
     // No site times (nothing connected, or after the tab's own sync, timed by its finish): 2 minutes after that.
-    expect(checkDueOnReturn({ syncedAt: [], checkedAt: NOW - 119 * SEC }, NOW)).toBe(false)
-    expect(checkDueOnReturn({ syncedAt: [], checkedAt: NOW - 121 * SEC }, NOW)).toBe(true)
+    expect(checkDueOnReturn({ triedAt: [], checkedAt: NOW - 119 * SEC }, NOW)).toBe(false)
+    expect(checkDueOnReturn({ triedAt: [], checkedAt: NOW - 121 * SEC }, NOW)).toBe(true)
   })
 
   it('the throttle holds a connection synced within 10 seconds; one never synced is always worked', () => {

@@ -50,6 +50,7 @@ Vitest for the rules; Playwright with `page.clock` for the timing and the texts.
 - Stale: a visit, sign-in or tab return syncs when some site was last tried over 2 minutes ago or never (`VISIT_SYNC_AFTER_MS`, `lastTried`: its `last_synced_at`, or its `last_attempt_at` while its last attempt failed).
 - Throttle, per connection (`syncHeld`, `SYNC_THROTTLE_MS` 10 s): a call works every connection not held and returns the held ones as they are; `skipped` only when it worked none. Never synced and not failed: always worked. Synced: held 10 s from the later of its sync and its last attempt's start.
 - Failure: `last_synced_at` and the cursor's place stay; the cursor counts `failures`; the site is held `failureHoldMs` from `last_attempt_at`: 3 s, 6, 12, 24, 48, 96, then 2 minutes. A sync that works drops the count and the error.
+- A failure stamps `last_attempt_at` again as it is recorded, so the hold runs from the failure itself.
 - The server stamps `last_attempt_at` before it asks a site (one more database round trip per site worked: a nothing-new sync of two sites is 7 round trips, was 5).
 
 **Before → after**

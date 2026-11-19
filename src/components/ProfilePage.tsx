@@ -286,9 +286,12 @@ function Connections({ userId, account, games, analysis, visitSync, fresh }: Con
       const result = await syncNow()
       applySync(result) // the store takes the answer's connections and merges its game rows
       const synced = result.connections.find((c) => c.platform === platform) ?? latest
+      // Whether this site was worked: a throttled one comes back as it was, and says nothing.
+      const before = (load.status === 'done' ? load.value.find((c) => c.platform === platform) : null) ?? latest
+      const worked = synced?.last_synced_at !== before?.last_synced_at
       const notice: RowNotice | null = synced?.last_error
         ? { kind: 'error', text: `The sync didn’t reach ${PLATFORM_LABEL[platform]}.`, retry: true }
-        : connected !== null || !result.skipped
+        : connected !== null || worked
           ? { kind: 'info', text: connected ?? 'Synced.' }
           : null
       setRow(platform, { action: 'idle', latest: synced, notice })

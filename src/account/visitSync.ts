@@ -53,7 +53,7 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
       if (current()) reload('games') // no answer: the sync may have stored games before it failed
     }
     // Timed by its finish on this tab's clock, not the server's times: a skewed clock can't make every return due.
-    if (current()) known.current = { syncedAt: [], checkedAt: Date.now() }
+    if (current()) known.current = { triedAt: [], checkedAt: Date.now() }
     if (busy.current === run) busy.current = null
   }
 
@@ -73,7 +73,7 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
     // Back from Lichess, Profile's connect syncs instead: it counts as this tab's sync.
     if (lichessReturn && checkedFor.current === null && runs.current === 0) {
       checkedFor.current = id
-      known.current = { syncedAt: [], checkedAt: Date.now() }
+      known.current = { triedAt: [], checkedAt: Date.now() }
       return
     }
     if (connections.status === 'loading') return
@@ -81,7 +81,7 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
     if (connections.status === 'error') return
     checkedFor.current = id
     const now = Date.now()
-    known.current = { syncedAt: connections.value.map(lastTried), checkedAt: now }
+    known.current = { triedAt: connections.value.map(lastTried), checkedAt: now }
     if (syncDueOnVisit(connections.value, now)) void sync(session)
   })
   useEffect(() => firstCheck(), [session, connections.status])

@@ -315,6 +315,32 @@ describe('POST /api/sync', () => {
       expect(site.asked.length).toBe(asked + 1)
     })
 
+    it('the column added but unknown to PostgREST yet (rows read with it, writes refused): the sync works and its state write leaves the field out', async () => {
+      const d = dbWith([{ ...lichess(3_600_000), last_attempt_at: null }])
+      d.missingColumns = { connections: ['last_attempt_at'] }
+      const { fetchImpl } = sites()
+      const res = await sync(req(), fakeDeps(d, fetchImpl, () => NOW))
+      expect(res.status).toBe(200)
+      expect(d.tables.connections[0]).toMatchObject({ last_synced_at: ago(0), last_error: null, last_attempt_at: null })
+    })
+
+    it('a site that takes long to fail is held from the failure, not from the attempt’s start', async () => {
+      const d = dbWith([lichess(3_600_000)])
+      let now = NOW
+      const asked: string[] = []
+      const slow: typeof fetch = (input) => {
+        asked.push(String(input))
+        now += 20_000 // the site takes 20 s to fail
+        return Promise.resolve(new Response('', { status: 500 }))
+      }
+      const deps = fakeDeps(d, slow, () => now)
+      const failed = (await (await sync(req(), deps)).json()) as Body
+      expect(failed.connections[0]).toMatchObject({ last_attempt_at: new Date(NOW + 20_000).toISOString(), last_synced_at: ago(3_600_000) })
+      now += 1_000
+      expect(((await (await sync(req(), deps)).json()) as Body).skipped, '1 s after the failure landed').toBe(true)
+      expect(asked).toHaveLength(1)
+    })
+
     it('a row whose last_attempt_at is null (from before the column) is throttled by its last sync', async () => {
       const d = dbWith([{ ...lichess(5_000), last_attempt_at: null }, { ...chesscom(60_000), last_attempt_at: null }])
       const { site, fetchImpl } = sites()

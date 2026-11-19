@@ -206,6 +206,22 @@ test('a failed sync shows its message and Retry; Retry within its 3 seconds chan
   expect(fake.games).toHaveLength(2);
 });
 
+test('Sync now on a tile synced seconds ago, beside a site the call does work: that tile says nothing', async ({ page }) => {
+  const at = new Date(Date.now() - 3_000).toISOString();
+  const chesscom: FakeConnection = { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: syncedAgo(1), last_error: null };
+  const fake = await installFakeSupabase(page, { connections: [{ ...lichess(), last_synced_at: at, last_attempt_at: at }, chesscom] });
+  fake.syncThrottle = 'on';
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced 1 min ago');
+  await page.getByTestId('connection-lichess-menu').click();
+  await page.getByTestId('sync-lichess').click();
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced just now');
+  await expect(page.getByTestId('connection-lichess-menu')).toBeEnabled();
+  expect(fake.siteSyncs).toEqual(['chesscom']);
+  await expect(page.getByTestId('connection-lichess-notice'), 'Lichess was held: no “Synced.”').toHaveCount(0);
+});
+
 test('a site whose sync failed a minute ago is not tried again by a page load; Sync now tries it', async ({ page }) => {
   const failed: FakeConnection = { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: syncedAgo(40), last_attempt_at: syncedAgo(1), last_error: 'Chess.com did not answer', cursor: { failures: 1 } };
   const fake = await installFakeSupabase(page, { connections: [failed] });
