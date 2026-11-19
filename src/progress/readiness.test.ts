@@ -68,6 +68,15 @@ describe('readiness', () => {
     expect(readiness(p, 'italian')).toBe(Math.round((100 * (50 + 25 * 0.9)) / 75))
   })
 
+  it('a bot game with no scored move has no accuracy: it is left out, not counted as perfect', () => {
+    let p = setOpeningIndex(emptyProgress(), 'italian', ['a'])
+    const unscored = { ...bot({ playedAt: 1 }), oobLoss: undefined, oobBlunders: undefined }
+    p = addGames(p, { unscored })
+    expect(readinessParts(p, 'italian')?.games).toBeNull()
+    p = addGames(p, { scored: bot({ playedAt: 2, oobLoss: 75 }) })
+    expect(readinessParts(p, 'italian')?.games).toBe(0.5)
+  })
+
   it('accuracy falls from 1 to 0 over 150 centipawns of average loss', () => {
     expect(accuracyOf(0)).toBe(1)
     expect(accuracyOf(75)).toBe(0.5)

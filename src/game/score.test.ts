@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lichessUrl, lossOf, outcomeOf, replay, summarise, yourOobPlies } from './score'
+import { lichessUrl, lossOf, oobFields, outcomeOf, replay, scoreMove, summarise, yourOobPlies } from './score'
 import type { MoveScore } from './score'
 import { parseBestMove, parseScore } from './uci'
 import { DEFAULT_BOT_RATING } from '../rating/rating'
@@ -33,13 +33,26 @@ describe('scoring', () => {
   })
 
   it('summarises the average loss, the blunders and the worst move', () => {
-    expect(summarise([])).toEqual({ avgLoss: 0, blunders: 0, worst: null, scored: 0 })
+    expect(summarise([])).toEqual({ avgLoss: null, blunders: 0, worst: null, scored: 0 })
     const s = summarise([ms(10, 6), ms(250, 8), ms(40, 10), ms(200, 12)])
     expect(s.avgLoss).toBe(125)
     expect(s.blunders).toBe(2)
     expect(s.worst?.ply).toBe(8)
     expect(s.scored).toBe(4)
     expect(summarise([ms(0), ms(0)]).worst).toBeNull()
+  })
+
+  it('a move without an eval on either side of it is not scored (never as 0 cp)', () => {
+    const move = { ply: 6, uci: 'a2a3', san: 'a3', fenBefore: 'x', best: 'd2d4' }
+    expect(scoreMove({ ...move, before: { cp: 300 }, after: null }, 'white')).toBeNull()
+    expect(scoreMove({ ...move, before: null, after: { cp: -300 } }, 'white')).toBeNull()
+    expect(scoreMove({ ...move, before: { cp: 300 }, after: { cp: 0 } }, 'white')).toEqual({ ...move, before: { cp: 300 }, after: { cp: 0 }, loss: 300 })
+  })
+
+  it('a game with no scored move saves no accuracy; a scored one saves its loss and blunders', () => {
+    expect(oobFields(summarise([]))).toEqual({})
+    expect(oobFields(summarise([ms(250), ms(50)]))).toEqual({ oobLoss: 150, oobBlunders: 1 })
+    expect(oobFields(summarise([ms(0)]))).toEqual({ oobLoss: 0, oobBlunders: 0 })
   })
 
   it('reads the result from your side, resigning being a loss', () => {
