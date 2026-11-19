@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
+import { currentRows } from '../analysis/queue'
 import type { AnalysisRow } from '../analysis/queue'
 import type { GameSummary } from '../progress/progress'
 import { loadAnalysisRows } from './analysis'
@@ -67,7 +68,9 @@ export function accountReducer(state: AccountState, action: AccountAction): Acco
     case 'reading':
       return data[action.part].status === 'error' ? next({ [action.part]: LOADING }) : state
     case 'loaded':
-      return next({ [action.part]: { status: 'done', value: action.value }, ...(action.part === 'games' ? { gamesReloadError: null } : {}) })
+      if (action.part !== 'games') return next({ [action.part]: { status: 'done', value: action.value } })
+      // The rows of games that are gone, or whose moves changed, go with them (`currentRows`): a disconnect reads no rows again.
+      return next({ games: { status: 'done', value: action.value }, gamesReloadError: null, analysis: standing(data.analysis, valueOr(data.games, NO_GAMES), action.value) })
     case 'failed':
       if (data[action.part].status !== 'done') return next({ [action.part]: { status: 'error', message: action.message } })
       return action.part === 'games' ? next({ gamesReloadError: action.message }) : state
@@ -75,10 +78,22 @@ export function accountReducer(state: AccountState, action: AccountAction): Acco
       return next({ connections: { status: 'done', value: action.connections } })
     case 'putAnalysisRow':
       // Before the rows are read there is nothing to put one among: the read brings it.
-      return data.analysis.status === 'done' ? next({ analysis: { status: 'done', value: { ...data.analysis.value, [action.row.id]: action.row } } }) : state
+      // Nor for a game that went while its row was written.
+      if (data.analysis.status !== 'done' || (data.games.status === 'done' && !(action.row.id in data.games.value))) return state
+      return next({ analysis: { status: 'done', value: { ...data.analysis.value, [action.row.id]: action.row } } })
     case 'setAnalysis':
-      return next({ analysis: { status: 'done', value: action.rows } })
+      // Read while a game went: its row isn't kept.
+      return next({ analysis: { status: 'done', value: data.games.status === 'done' ? currentRows(action.rows, NO_GAMES, data.games.value) : action.rows } })
   }
+}
+
+const NO_GAMES: Record<string, GameSummary> = {}
+
+/** The loaded rows that still stand for the games read again; the same load when all do. */
+function standing(analysis: AccountData['analysis'], before: Record<string, GameSummary>, now: Record<string, GameSummary>): AccountData['analysis'] {
+  if (analysis.status !== 'done') return analysis
+  const value = currentRows(analysis.value, before, now)
+  return value === analysis.value ? analysis : { status: 'done', value }
 }
 
 /** What the pages see: the data of the account signed in; loading until its reads start; empty when signed out or off. */

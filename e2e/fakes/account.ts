@@ -57,8 +57,11 @@ export interface FakeState {
   /** Reading the games: each GET waits for `gamesHold` when set, and answers 500 while `gamesDown`. */
   gamesHold: Promise<void> | null;
   gamesDown: boolean;
-  /** Reading the analysis rows: each GET waits for `analysisHold` when set. */
+  /** Reading the analysis rows: each GET waits for `analysisHold` when set, and answers 500 while `analysisDown`. */
   analysisHold: Promise<void> | null;
+  analysisDown: boolean;
+  /** The game of every analysis row the app tried to write, in order (also the writes the database refused). */
+  analysisPosts: string[];
   /** Reading the connections: each GET waits for `connectionsHold` when set, and answers 500 while `connectionsDown`. */
   connectionsHold: Promise<void> | null;
   connectionsDown: boolean;
@@ -127,6 +130,8 @@ export async function installFakeSupabase(
     gamesHold: null,
     gamesDown: false,
     analysisHold: null,
+    analysisDown: false,
+    analysisPosts: [],
     connectionsHold: null,
     connectionsDown: false,
     syncHold: null,
@@ -207,12 +212,14 @@ export async function installFakeSupabase(
     if (path === '/rest/v1/game_analysis') {
       if (req.method() === 'GET') {
         if (state.analysisHold) await state.analysisHold;
+        if (state.analysisDown) return json(500, { code: 'XX000', details: null, hint: null, message: 'the database is unavailable' });
         return json(200, pageById(state.analysis, url).map((r) => ({ ...r, user_id: user.id })), exactCount(req.headers(), state.analysis.length));
       }
       if (req.method() === 'POST') {
         // An upsert on (user_id, id); RLS lets a row in only for a game of the account's.
         const body = req.postDataJSON() as (FakeAnalysis & { user_id?: string }) | (FakeAnalysis & { user_id?: string })[];
         const rows = Array.isArray(body) ? body : [body];
+        state.analysisPosts.push(...rows.map((r) => r.id));
         if (rows.some((r) => r.user_id !== user.id || !state.games.some((g) => g.id === r.id))) {
           return json(403, { code: '42501', details: null, hint: null, message: 'new row violates row-level security policy for table "game_analysis"' });
         }

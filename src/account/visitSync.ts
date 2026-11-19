@@ -17,11 +17,9 @@ export interface VisitSync {
   status: 'idle' | 'syncing' | 'done' | 'error'
   message: string | null // the failure, when status is 'error'
   failedAt: number | null // when it failed (a later sync of any site spends the message: `visitFailure`)
-  settled: boolean // this account's first check (and its sync, if one was due) has finished: the analysis queue may start
 }
 
-const IDLE = { status: 'idle', message: null, failedAt: null } as const
-export const VISIT_IDLE: VisitSync = { ...IDLE, settled: false }
+export const VISIT_IDLE: VisitSync = { status: 'idle', message: null, failedAt: null }
 
 // Back from Lichess's sign-in, the Profile page connects the site and syncs it itself; a visit sync beside it
 // would only make that first sync wait out the server's minute. Read once, before Profile cleans the URL.
@@ -29,8 +27,7 @@ const lichessReturn = typeof window !== 'undefined' && new URLSearchParams(locat
 
 export function useVisitSync(session: Session, account: Pick<AccountStore, 'connections' | 'applySync' | 'reload'>): VisitSync {
   // Tagged with the account it ran for: after a sign-out (or in as someone else) it reads as idle.
-  // `settledFor`: the sign-in whose first check settled (a session object lasts one sign-in), so signing in again waits for its own.
-  const [state, setState] = useState<Omit<VisitSync, 'settled'> & { userId: string | null; settledFor: Session | null }>({ ...IDLE, userId: null, settledFor: null })
+  const [state, setState] = useState<VisitSync & { userId: string | null }>({ ...VISIT_IDLE, userId: null })
   const checkedFor = useRef<string | null>(null) // the account whose first check has run
   const runs = useRef(0) // only the latest sync lands (signing out and back in starts another)
   const busy = useRef<number | null>(null) // the sync under way: a tab's return waits it out
@@ -44,7 +41,7 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
     busy.current = run
     const current = () => runs.current === run
     const settle = (next: Partial<VisitSync>) => {
-      if (current()) setState((s) => ({ userId: id, ...IDLE, ...next, settledFor: next.status === 'syncing' ? s.settledFor : signedIn }))
+      if (current()) setState({ userId: id, ...VISIT_IDLE, ...next })
     }
     settle({ status: 'syncing' })
     try {
@@ -73,21 +70,19 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
     }
     const { id } = session.user
     if (checkedFor.current === id) return
-    const settle = () => setState((s) => ({ ...(s.userId === id ? s : { ...IDLE, userId: id }), settledFor: session }))
     // Back from Lichess, Profile's connect syncs instead: it counts as this tab's sync.
     if (lichessReturn && checkedFor.current === null && runs.current === 0) {
       checkedFor.current = id
       known.current = { syncedAt: [], checkedAt: Date.now() }
-      return settle()
+      return
     }
     if (connections.status === 'loading') return
     // A failed read: the pages show it, with their Retry; the check runs when a read lands.
-    if (connections.status === 'error') return settle()
+    if (connections.status === 'error') return
     checkedFor.current = id
     const now = Date.now()
     known.current = { syncedAt: connections.value.map((c) => c.last_synced_at), checkedAt: now }
     if (syncDueOnVisit(connections.value, now)) void sync(session)
-    else settle()
   })
   useEffect(() => firstCheck(), [session, connections.status])
 
@@ -110,5 +105,5 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
 
   const userId = session.status === 'in' ? session.user.id : null
   if (userId === null || state.userId !== userId) return VISIT_IDLE
-  return { status: state.status, message: state.message, failedAt: state.failedAt, settled: state.settledFor === session }
+  return { status: state.status, message: state.message, failedAt: state.failedAt }
 }

@@ -11,7 +11,6 @@ import {
   formatPawns,
   headline,
   insight,
-  newerRows,
   openingLabel,
   openingOnSide,
   parseFilters,
@@ -305,15 +304,5 @@ describe('labels', () => {
     expect(openingLabel('sicilian')).toBe('Sicilian Defense as Black')
     expect(openingLabel('italian')).toBe('Italian Game as White')
     expect(['book', 'afterBook', 'middlegame', 'endgame'].map((s) => focusOf(s as StageName))).toEqual(['opening', 'opening', 'middlegame', 'endgame'])
-  })
-})
-
-describe('newerRows', () => {
-  it('merges by game, the later analysis winning', () => {
-    const at = (id: string, iso: string) => ({ ...game({ id }).row, analysed_at: iso })
-    const a = { x: at('x', '2026-11-02T00:00:00Z'), y: at('y', '2026-11-01T00:00:00Z') }
-    const b = { x: at('x', '2026-11-01T00:00:00Z'), y: at('y', '2026-11-03T00:00:00Z'), z: at('z', '2026-11-01T00:00:00Z') }
-    const merged = newerRows(a, b)
-    expect([merged.x, merged.y, merged.z]).toEqual([a.x, b.y, b.z])
   })
 })

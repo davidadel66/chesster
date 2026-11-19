@@ -13,7 +13,7 @@ export interface AnalysisProgressProps {
   onRetry: () => void
 }
 
-/** The label before the count: 'done' with games left means they failed on this start (they wait for the next). */
+/** The label before the count: 'done' with games left means they failed (they wait until games are added, or the next visit). */
 const LEAD: Record<AnalysisQueue['status'], string> = {
   idle: 'Analysing',
   running: 'Analysing',
@@ -30,7 +30,7 @@ const DONE_SHOWN_MS = 3_000
 /**
  * The analysis's progress on My Games (owner's brief: a bar, short labels only): "Analysing 37 of 255" with the
  * time left once a few games have finished, over a slim bar that eases forward (and shimmers while the engine
- * runs); "Paused", "Analysing in another tab" or (games failed on this start) "Analysed" in place of "Analysing";
+ * runs); "Paused", "Analysing in another tab" or (games failed) "Analysed" in place of "Analysing";
  * the engine's absence on its own; "Analysis failed" with a Retry when the queue itself broke. When the
  * last game lands it says "All 255 games analysed" for a moment and goes; a page opened with everything analysed
  * shows nothing.

@@ -259,10 +259,10 @@ export function formatPawns(pawns: number): string {
 /** `86%`, or `–` without a number. */
 export const formatPercent = (v: number | null): string => (v === null ? '–' : `${Math.round(v)}%`)
 
-// ---- Folding the queue's rows into the page ----
+// ---- Folding the analysis rows into the page ----
 
 /**
- * Whether the page takes the queue's waiting rows now (spec "A few games at a time"): at once when nothing
+ * Whether the page takes the store's waiting rows now (spec "A few games at a time"): at once when nothing
  * shows yet or the queue has stopped, else once 3 rows wait or the first has waited 10 s, so charts don't jitter.
  */
 export function foldDue({ waiting, shown, running, waitedMs }: { waiting: number; shown: number; running: boolean; waitedMs: number }): boolean {
@@ -270,13 +270,6 @@ export function foldDue({ waiting, shown, running, waitedMs }: { waiting: number
   return shown === 0 || !running || waiting >= 3 || waitedMs >= FOLD_WAIT_MS
 }
 export const FOLD_WAIT_MS = 10_000
-
-/** The two sets of rows merged by game, the later `analysed_at` winning (the queue's start may predate a reload's). */
-export function newerRows(a: Record<string, AnalysisRow>, b: Record<string, AnalysisRow>): Record<string, AnalysisRow> {
-  const out = { ...a }
-  for (const [id, row] of Object.entries(b)) if (!out[id] || row.analysed_at >= out[id].analysed_at) out[id] = row
-  return out
-}
 
 // ---- Helpers ----
 

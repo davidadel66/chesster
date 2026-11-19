@@ -31,14 +31,6 @@ let syncing = 0
 /** Whether a `syncNow()` of this tab is under way (the visit sync's, Refresh's, a connect's): a tab's return waits it out. */
 export const syncInFlight = (): boolean => syncing > 0
 
-const gamesAdded = new Set<() => void>()
-
-/** Calls `listener` after each sync of this tab that added games (the analysis queue reads them); returns the unsubscribe. */
-export function onGamesAdded(listener: () => void): () => void {
-  gamesAdded.add(listener)
-  return () => gamesAdded.delete(listener)
-}
-
 /** The sync's answer (`api/_lib/sync.ts`): `changed` (stored games rewritten) is absent from a server before fast-sync 02. */
 export interface SyncAnswer {
   connections: Connection[]
@@ -51,9 +43,7 @@ export interface SyncAnswer {
 export async function syncNow(): Promise<SyncAnswer> {
   syncing++
   try {
-    const result = await api<SyncAnswer>('/api/sync')
-    if (result.added > 0) for (const listener of gamesAdded) listener()
-    return result
+    return await api<SyncAnswer>('/api/sync')
   } finally {
     syncing--
   }
