@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AnalysisRow } from '../analysis/queue'
 import type { GameSummary } from '../progress/progress'
-import { ACCOUNT_EMPTY, ACCOUNT_LOADING, accountDataOf, accountReducer, syncChangedGames, valueOr } from './accountData'
+import { ACCOUNT_EMPTY, ACCOUNT_LOADING, accountDataOf, accountReducer, gamesAfterSync, valueOr } from './accountData'
 import type { AccountAction, AccountState } from './accountData'
 import type { Connection } from './connections'
 
@@ -117,6 +117,58 @@ describe('accountReducer', () => {
     expect(same.data.analysis).toBe(s.data.analysis)
   })
 
+  describe('a sync’s game rows are merged (fast-sync 07)', () => {
+    const moved = (moves: string[], inBookPlies = 2) => ({ openingId: 'italian', moves, inBookPlies }) as GameSummary
+    const carried = (id: string, summary: GameSummary) => ({ id, platform: 'lichess' as const, summary })
+    const from = () =>
+      run(
+        [
+          { type: 'loaded', userId: 'u1', part: 'games', value: { g1: moved(['e2e4', 'e7e5']), g2: moved(['d2d4', 'd7d5']) } },
+          { type: 'loaded', userId: 'u1', part: 'analysis', value: { g1: row('g1'), g2: row('g2') } },
+        ],
+        loaded(),
+      )
+    const gamesOf = (s: AccountState) => (s.data.games as { value: Record<string, GameSummary> }).value
+
+    it('adds a new game beside the others, which stay the same objects, as do the analysis rows and the connections', () => {
+      const before = from()
+      const s = run([{ type: 'mergeGames', userId: 'u1', rows: [carried('g3', moved(['c2c4']))] }], before)
+      expect(Object.keys(gamesOf(s))).toEqual(['g1', 'g2', 'g3'])
+      expect(gamesOf(s).g3).toEqual(moved(['c2c4']))
+      expect(gamesOf(s).g1).toBe(gamesOf(before).g1)
+      expect(gamesOf(s).g2).toBe(gamesOf(before).g2)
+      expect(s.data.games, 'a new load, so the queue and the pages see the change').not.toBe(before.data.games)
+      expect(s.data.analysis).toBe(before.data.analysis)
+      expect(s.data.connections).toBe(before.data.connections)
+    })
+
+    it('replaces a rewritten game; with the same moves its analysis row stands (the queue derives it again)', () => {
+      const before = from()
+      const s = run([{ type: 'mergeGames', userId: 'u1', rows: [carried('g1', moved(['e2e4', 'e7e5'], 1))] }], before)
+      expect(gamesOf(s).g1.inBookPlies).toBe(1)
+      expect(gamesOf(s).g2).toBe(gamesOf(before).g2)
+      expect(s.data.analysis).toBe(before.data.analysis)
+    })
+
+    it('a game rewritten with other moves loses its row, as when the games are read', () => {
+      const s = run([{ type: 'mergeGames', userId: 'u1', rows: [carried('g1', moved(['e2e4', 'c7c5']))] }], from())
+      expect(s.data.analysis).toEqual({ status: 'done', value: { g2: row('g2') } })
+    })
+
+    it('folds a row as the games read does: a stored level field is not kept', () => {
+      const old = { ...moved(['c2c4']), bandId: '1400' } as GameSummary
+      expect(gamesOf(run([{ type: 'mergeGames', userId: 'u1', rows: [carried('g3', old)] }], from())).g3).toEqual(moved(['c2c4']))
+    })
+
+    it('no rows change nothing; nor do rows before the games are read (the read brings them), or another account’s', () => {
+      const before = from()
+      expect(run([{ type: 'mergeGames', userId: 'u1', rows: [] }], before)).toBe(before)
+      const early = run([{ type: 'start', userId: 'u1' }])
+      expect(run([{ type: 'mergeGames', userId: 'u1', rows: [carried('g3', moved(['c2c4']))] }], early)).toBe(early)
+      expect(run([{ type: 'mergeGames', userId: 'u2', rows: [carried('g3', moved(['c2c4']))] }], before)).toBe(before)
+    })
+  })
+
   it('another account starts over, and what was read for the last one no longer lands', () => {
     const next = run([{ type: 'start', userId: 'u2' }], loaded())
     expect(next).toEqual({ userId: 'u2', data: ACCOUNT_LOADING })
@@ -158,19 +210,42 @@ describe('valueOr', () => {
   })
 })
 
-describe('syncChangedGames', () => {
+describe('gamesAfterSync', () => {
   const answer = { connections: [], added: 0, changed: 0, skipped: false }
-  it('is false when the sync added and rewrote nothing', () => {
-    expect(syncChangedGames(answer)).toBe(false)
+  const row = { id: 'g1', platform: 'lichess' as const, summary: { openingId: 'italian' } as GameSummary }
+  const READY = { ready: true, behind: false }
+
+  it('merges the rows the answer carries, with no read', () => {
+    expect(gamesAfterSync({ ...answer, added: 1, games: [row] }, READY)).toBe('merge')
+    expect(gamesAfterSync({ ...answer, changed: 1, games: [row] }, READY)).toBe('merge')
   })
-  it('is true for a throttled answer: another tab or device synced, and its games aren’t in this answer', () => {
-    expect(syncChangedGames({ ...answer, skipped: true })).toBe(true)
+  it('does nothing when the sync wrote no rows', () => {
+    expect(gamesAfterSync({ ...answer, games: [] }, READY)).toBe('none')
   })
-  it('is true when games were added or rewritten', () => {
-    expect(syncChangedGames({ ...answer, added: 2 })).toBe(true)
-    expect(syncChangedGames({ ...answer, changed: 1 })).toBe(true)
+  it('reads on `reload`: more rows than the answer carries', () => {
+    expect(gamesAfterSync({ ...answer, added: 201, reload: true }, READY)).toBe('read')
   })
-  it('is true for a server from before `changed` that did sync: it may have rewritten games', () => {
-    expect(syncChangedGames({ connections: [], added: 0, skipped: false })).toBe(true)
+  it('reads instead of merging while the games aren’t read, or a read of them is on its way (it may be from before the sync)', () => {
+    expect(gamesAfterSync({ ...answer, added: 1, games: [row] }, { ready: false, behind: false })).toBe('read')
+    expect(gamesAfterSync({ ...answer, games: [] }, { ready: false, behind: false })).toBe('none')
+  })
+  it('reads when the last reload failed: the games on show are behind an earlier sync', () => {
+    expect(gamesAfterSync({ ...answer, games: [] }, { ready: true, behind: true })).toBe('read')
+    expect(gamesAfterSync({ ...answer, added: 1, games: [row] }, { ready: true, behind: true })).toBe('read')
+  })
+  describe('an answer without the rows (a throttled one, or a server from before them): ticket 02’s rule', () => {
+    it('reads nothing when the sync added and rewrote nothing', () => {
+      expect(gamesAfterSync(answer, READY)).toBe('none')
+    })
+    it('reads for a throttled answer: another tab or device synced, and its games aren’t in this answer', () => {
+      expect(gamesAfterSync({ ...answer, skipped: true }, READY)).toBe('read')
+    })
+    it('reads when games were added or rewritten', () => {
+      expect(gamesAfterSync({ ...answer, added: 2 }, READY)).toBe('read')
+      expect(gamesAfterSync({ ...answer, changed: 1 }, READY)).toBe('read')
+    })
+    it('reads for a server from before `changed` that did sync: it may have rewritten games', () => {
+      expect(gamesAfterSync({ connections: [], added: 0, skipped: false }, READY)).toBe('read')
+    })
   })
 })

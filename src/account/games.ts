@@ -18,6 +18,11 @@ export async function loadAccountGames(userId: string): Promise<Record<string, G
     if (error) throw new Error(error.message)
     return { rows: (data ?? []) as { id: string; summary: GameSummary }[], total: count }
   })
+  return gamesOfRows(rows)
+}
+
+/** Game rows as the app holds them, by id: what the read of the games and a sync's answer both go through. */
+export function gamesOfRows(rows: readonly { id: string; summary: GameSummary }[]): Record<string, GameSummary> {
   const out: Record<string, GameSummary> = {}
   for (const row of rows) out[row.id] = withoutLevel(row.summary)
   return out

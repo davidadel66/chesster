@@ -49,9 +49,10 @@ export interface FakeState {
   /** Reading the progress record answers 500 while `progressReadDown` (a blip, an error, a paused project). */
   progressReadDown: boolean;
   connections: FakeConnection[];
-  /** The account's games, and the ones the next sync will add. */
+  /** The account's games, the ones the next sync will add, and the stored ones it will rewrite (a re-match: the answer's `changed`). */
   games: FakeGame[];
   pendingGames: FakeGame[];
+  pendingRewrites: FakeGame[];
   /** The account's game analyses: one row per game, gone with its game (as the foreign key cascades). */
   analysis: FakeAnalysis[];
   /** Reading the games: each GET waits for `gamesHold` when set, and answers 500 while `gamesDown`. */
@@ -68,8 +69,10 @@ export interface FakeState {
   /**
    * POST /api/sync, as the server runs it: waits for `syncHold` when set; skips while any site synced within
    * `syncThrottleMs` (0: never); a site that fails (`syncSiteError`) still answers 200 with `last_error` set and its last sync time kept;
-   * while `syncDown` the function itself fails (500).
+   * while `syncDown` the function itself fails (500). Its answer carries the rows it wrote (`syncCarries`
+   * 'games', fast-sync 07), or `reload` in their place (as past 200 rows), or neither (a server from before them).
    */
+  syncCarries: 'games' | 'reload' | 'nothing';
   syncHold: Promise<void> | null;
   syncDown: boolean;
   syncThrottleMs: number;
@@ -125,6 +128,7 @@ export async function installFakeSupabase(
     connections: opts.connections ?? [],
     games: opts.games ?? [],
     pendingGames: opts.pendingGames ?? [],
+    pendingRewrites: [],
     analysis: opts.analysis ?? [],
     progressReadDown: false,
     gamesHold: null,
@@ -138,6 +142,7 @@ export async function installFakeSupabase(
     syncDown: false,
     syncThrottleMs: 0,
     syncSiteError: null,
+    syncCarries: 'games',
     lichessUser: opts.lichessUser ?? 'DavidOnLichess',
     chesscomPlayers: opts.chesscomPlayers ?? ['davidb'],
     otpSentTo: [],
@@ -303,15 +308,21 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
       return json(route, 200, { connections: state.connections, added: 0, changed: 0, skipped: true });
     }
     const at = new Date().toISOString();
+    /** The rows the call wrote, as the server's answer carries them (a throttled answer has none of this). */
+    const carried = (rows: FakeGame[]) =>
+      state.syncCarries === 'games' ? { games: rows.map(({ id, platform, summary }) => ({ id, platform, summary })) } : state.syncCarries === 'reload' ? { reload: true } : {};
     if (state.syncSiteError !== null) {
       state.connections = state.connections.map((c) => ({ ...c, last_error: state.syncSiteError })); // not synced: the time stays
-      return json(route, 200, { connections: state.connections, added: 0, changed: 0, skipped: false });
+      return json(route, 200, { connections: state.connections, added: 0, changed: 0, skipped: false, ...carried([]) });
     }
-    const added = state.pendingGames.length;
-    state.games.push(...state.pendingGames);
+    const rewritten = state.pendingRewrites.filter((g) => state.games.some((x) => x.id === g.id));
+    state.games = state.games.map((g) => rewritten.find((r) => r.id === g.id) ?? g);
+    const added = state.pendingGames;
+    state.games.push(...added);
     state.pendingGames = [];
+    state.pendingRewrites = [];
     state.connections = state.connections.map((c) => ({ ...c, last_synced_at: at, last_error: null }));
-    return json(route, 200, { connections: state.connections, added, changed: 0, skipped: false });
+    return json(route, 200, { connections: state.connections, added: added.length, changed: rewritten.length, skipped: false, ...carried([...rewritten, ...added]) });
   });
   await page.route('**/api/connect/**', async (route) => {
     const req = route.request();

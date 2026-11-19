@@ -6,6 +6,7 @@ import { fetchGames } from '../../src/games/lichess'
 import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, lichessPlan, rematchDue, rereadDue, SUMMARY_VERSION, USER_SYNC_THROTTLE_MS } from '../../src/games/sync'
 import type { ChesscomCursor, LichessCursor } from '../../src/games/sync'
 import type { OpeningId } from '../../src/openings'
+import type { GameSummary } from '../../src/progress/progress'
 import type { OpeningTree } from '../../src/tree/types'
 import { connectionsOf } from './connect'
 import type { Connection } from './connect'
@@ -28,13 +29,31 @@ import { HttpError } from './http'
  * then fails. Two cases read the first-sync window from the site again instead, upserting over the stored
  * summaries (`overwrite`): a stored game inside that window without moves (the fallback, in place of the
  * re-match), and a cursor behind WINDOW_VERSION (src/games/sync.ts).
+ *
+ * The answer carries the game rows the call wrote (fast-sync 07), new and rewritten, so the browser merges them
+ * and reads nothing: at most ANSWER_GAMES_MAX, beyond which `games` is left out and `reload` set. A throttled
+ * answer has neither: it worked nothing and can't say what another tab's sync stored.
  */
 export interface SyncResult {
   connections: Connection[]
   added: number
-  changed: number // stored games rewritten by this sync (the re-match, or the re-read): the browser reads the games again
+  changed: number // stored games rewritten by this sync (the re-match, or the re-read)
   skipped: boolean // throttled: nothing was fetched
+  games?: SyncedGame[] // the rows this call added or rewrote, each once, as they now are
+  reload?: true // more rows than the answer carries: the browser reads the games
 }
+
+/** A game row as the answer carries it: what the browser's read of the games selects, and its site. */
+export interface SyncedGame {
+  id: string
+  platform: 'lichess' | 'chesscom'
+  summary: GameSummary
+}
+
+/** The most game rows an answer carries (decisions.md: a large re-match could pass Vercel's 4.5 MB response cap). */
+export const ANSWER_GAMES_MAX = 200
+
+type GameRow = ReturnType<typeof gameRows>[number]
 
 export async function syncUser(deps: Deps, userId: string, loadTree: (id: OpeningId) => Promise<OpeningTree>): Promise<SyncResult> {
   const connections = await connectionsOf(deps, userId)
@@ -44,12 +63,14 @@ export async function syncUser(deps: Deps, userId: string, loadTree: (id: Openin
 
   let added = 0
   let changed = 0
+  const written = new Map<string, SyncedGame>() // by id: a game re-matched and then read again is carried once, as it ends up
   const out: Connection[] = []
   let unsaved: SyncStateError | null = null
   for (const c of connections) {
     try {
       out.push(
-        await syncConnection(deps, c, loadTree, (n, rewritten) => {
+        await syncConnection(deps, c, loadTree, (rows, n, rewritten) => {
+          for (const { id, platform, summary } of rows) written.set(id, { id, platform, summary })
           added += n
           changed += rewritten
         }),
@@ -60,7 +81,8 @@ export async function syncUser(deps: Deps, userId: string, loadTree: (id: Openin
     }
   }
   if (unsaved) throw unsaved
-  return { connections: out, added, changed, skipped: false }
+  const carried: Pick<SyncResult, 'games' | 'reload'> = written.size > ANSWER_GAMES_MAX ? { reload: true } : { games: [...written.values()] }
+  return { connections: out, added, changed, skipped: false, ...carried }
 }
 
 /** A connection's sync state (cursor, last sync, last error) could not be written: the sync can't claim anything. */
@@ -100,7 +122,7 @@ export async function syncConnection(
   deps: Deps,
   c: Connection,
   loadTree: (id: OpeningId) => Promise<OpeningTree>,
-  count: (added: number, changed: number) => void,
+  wrote: (rows: GameRow[], added: number, changed: number) => void, // called once the rows are saved: how many were new, how many rewritten
 ): Promise<Connection> {
   const now = deps.now()
   let from = c.cursor as LichessCursor & ChesscomCursor // what a failure leaves: the cursor as it was, but for a re-match that was saved
@@ -117,13 +139,13 @@ export async function syncConnection(
         const rows = gameRows(c.user_id, c.platform, await rematchAll(stored, loadTree, c.platform))
         await saveGames(deps, rows, true)
         for (const row of rows) rematched.add(row.id)
-        count(0, rows.length)
+        wrote(rows, 0, rows.length)
         from = { ...from, summaryVersion: SUMMARY_VERSION }
       }
     } else known = await knownIds(deps, c.user_id, c.platform)
 
     let cursor: LichessCursor | ChesscomCursor
-    let rows: ReturnType<typeof gameRows>
+    let rows: GameRow[]
     const skip: ReadonlySet<string> = reread ? new Set() : known // the stored games not to read again (none on the re-read)
     if (c.platform === 'lichess') {
       const plan = lichessPlan(from, now, reread)
@@ -143,7 +165,7 @@ export async function syncConnection(
     }
     await saveGames(deps, rows, reread)
     const stored = rows.filter((r) => known.has(r.id)) // a rewritten game isn't a new one
-    count(rows.length - stored.length, reread ? stored.filter((r) => !rematched.has(r.id)).length : 0)
+    wrote(rows, rows.length - stored.length, reread ? stored.filter((r) => !rematched.has(r.id)).length : 0)
     next = { ...c, cursor: cursor as Record<string, unknown>, last_synced_at: new Date(now).toISOString(), last_error: null }
   } catch (e) {
     // Not synced: the last sync's time and the cursor's place on the site stay, so the next sync reads the same
@@ -155,7 +177,7 @@ export async function syncConnection(
 }
 
 /** Writes game rows in one write: over the stored ones (`overwrite`), or leaving a stored one as it is. */
-async function saveGames(deps: Deps, rows: ReturnType<typeof gameRows>, overwrite: boolean): Promise<void> {
+async function saveGames(deps: Deps, rows: GameRow[], overwrite: boolean): Promise<void> {
   if (rows.length === 0) return
   const { error } = await deps.supabase.from('games').upsert(rows, { onConflict: 'user_id,id', ignoreDuplicates: !overwrite })
   if (error) throw new HttpError(500, `could not save the games: ${error.message}`)

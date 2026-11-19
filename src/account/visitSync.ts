@@ -10,8 +10,8 @@ import type { Session } from './session'
  * are read, a signed-in visitor whose connected sites are stale gets one background sync; when the tab is shown
  * again and what it knows says a site went stale, the sync is posted directly, with no read first (the server's
  * throttle answers if another tab got there first). Root holds it and passes it down; the Games and Profile pages
- * show "Syncing…" while it runs. Its answer is applied to the store (`applySync`), so a sync that changed nothing
- * causes no read. A throttled answer counts as fresh; a failure is a message, shown in place.
+ * show "Syncing…" while it runs. Its answer is applied to the store (`applySync`: the game rows it carries are merged),
+ * so no read follows it. A throttled answer counts as fresh; a failure is a message, shown in place.
  */
 export interface VisitSync {
   status: 'idle' | 'syncing' | 'done' | 'error'

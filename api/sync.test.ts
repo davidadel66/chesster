@@ -179,8 +179,10 @@ describe('POST /api/sync', () => {
       { user_id: 'u1', platform: 'chesscom', username: 'davidb', verified: false, cursor: {}, last_synced_at: null, last_error: null },
     ])
     const deps = fakeDeps(d, (input) => (String(input).includes('chess.com') ? Promise.resolve(new Response('', { status: 500 })) : Promise.resolve(new Response(''))), () => NOW)
-    const throttled = (await (await sync(req(), deps)).json()) as { skipped: boolean }
+    const throttled = (await (await sync(req(), deps)).json()) as { skipped: boolean; games?: unknown; reload?: boolean }
     expect(throttled.skipped).toBe(true)
+    // Nothing was worked, so the answer can't say what another tab's sync stored: no `games`, and the browser reads them (fast-sync 07).
+    expect('games' in throttled || 'reload' in throttled).toBe(false)
     // Older than a minute: both run; Chess.com fails and says so.
     d.tables.connections[0].last_synced_at = new Date(NOW - 120_000).toISOString()
     const body = (await (await sync(req(), deps)).json()) as { skipped: boolean; connections: { platform: string; last_error: string | null }[] }
@@ -298,7 +300,8 @@ describe('POST /api/sync', () => {
     )
     const played = walkCount.plies
     const body = (await (await sync(req(), deps)).json()) as { added: number; skipped: boolean; connections: { last_error: string | null }[] }
-    expect(body).toMatchObject({ added: 0, changed: 0, skipped: false })
+    expect(body).toMatchObject({ added: 0, changed: 0, skipped: false, games: [] })
+    expect('reload' in body).toBe(false)
     expect(walkCount.plies - played, 'a stored game is not replayed, on either site').toBe(0)
     expect(body.connections.map((c) => c.last_error)).toEqual([null, null])
     expect(urls).toHaveLength(3) // Lichess's export, Chess.com's archives list and its current month
@@ -538,7 +541,7 @@ describe('POST /api/sync', () => {
     const MONTHS = ['2025/10', '2025/11', '2025/12', '2026/01', '2026/02', '2026/03', '2026/04', '2026/05', '2026/06', '2026/07', '2026/08', '2026/09', '2026/10', '2026/11']
     type Platform = 'lichess' | 'chesscom'
     type Row = { user_id: string; id: string; platform: string; played_at: string; summary: Record<string, unknown> }
-    type Body = { added: number; changed: number; skipped: boolean; connections: { cursor: Record<string, unknown>; last_error: string | null; last_synced_at: string | null }[] }
+    type Body = { added: number; changed: number; skipped: boolean; games?: { id: string; platform: string; summary: unknown }[]; reload?: boolean; connections: { cursor: Record<string, unknown>; last_error: string | null; last_synced_at: string | null }[] }
 
     /** Fake sites (never the real ones) serving the sample: Lichess honours `since`, Chess.com has it all in October 2026. */
     function sites(down = false) {
@@ -594,6 +597,8 @@ describe('POST /api/sync', () => {
       expect([Number(asked.get('since')), asked.get('max')], 'from the cursor, the later sync’s cap').toEqual([SINCE + 1, '100'])
       expect(d.tables.games).toEqual(today)
       expect(body).toMatchObject({ added: 0, changed: Math.ceil(today.length / 2), skipped: false })
+      // The answer carries exactly the rewritten rows, as they now are (fast-sync 07).
+      expect(body.games).toEqual(today.filter((_, i) => i % 2 === 0).map(({ id, summary }) => ({ id, platform: 'lichess', summary })))
       expect(body.connections[0]).toMatchObject({ cursor: CURRENT.lichess, last_error: null, last_synced_at: new Date(LATER).toISOString() })
       // The stored games are read once (ids and summaries, in place of the ids alone) and the changed rows written in one write.
       expect(d.log.map((q) => `${q.table} ${q.op}`)).toEqual(['connections select', 'games select', 'games upsert', 'connections upsert'])
@@ -723,6 +728,8 @@ describe('POST /api/sync', () => {
       const body = await run(d)
       expect(d.tables.games).toEqual(today)
       expect(body).toMatchObject({ added: 0, changed: today.length })
+      // A game re-matched and then read again is carried once, as it ends up.
+      expect([...body.games!].sort((x, y) => (x.id < y.id ? -1 : 1))).toEqual([...today].sort((x, y) => (x.id < y.id ? -1 : 1)).map(({ id, summary }) => ({ id, platform: 'lichess', summary })))
       expect(body.connections[0].cursor).toEqual(CURRENT.lichess)
     })
 
@@ -734,6 +741,9 @@ describe('POST /api/sync', () => {
       const body = await run(d, site)
       expect(new URL(site.asked[0]).searchParams.get('max'), 'the later sync, not the window').toBe('100')
       expect(body).toMatchObject({ added: 1, changed: Math.ceil(today.length / 2) - 1 })
+      // The rewritten rows and the new one, each once.
+      const carried = [...today.filter((_, i) => i % 2 === 0 && i > 0), today[0]]
+      expect(body.games).toEqual(carried.map(({ id, summary }) => ({ id, platform: 'lichess', summary })))
       expect(d.tables.games).toHaveLength(today.length)
       expect(d.tables.games.slice(0, today.length - 1)).toEqual(today.slice(1))
     })
@@ -781,10 +791,63 @@ describe('POST /api/sync', () => {
       d.tables.games = stale(today)
       const body = await run(d, sites(true))
       expect(body.changed).toBe(Math.ceil(today.length / 2))
+      expect(body.games!.map((g) => g.id), 'the saved re-match is carried, though the site failed').toEqual(today.filter((_, i) => i % 2 === 0).map((g) => g.id))
       expect(d.tables.games).toEqual(today)
       expect(body.connections[0].last_error).toContain('Lichess did not answer')
       expect(d.tables.connections[0]).toMatchObject({ last_synced_at: new Date(at).toISOString() })
       expect(d.tables.connections[0].cursor, 'not synced: `since` stays; re-matched: the version moved').toEqual({ since: SINCE, summaryVersion: 6 })
+    })
+  })
+
+  describe('the answer carries the games (fast-sync 07)', () => {
+    type Carried = { added: number; games?: { id: string; platform: string; summary: unknown }[]; reload?: boolean }
+    const lichess = (cursor: Record<string, unknown> = {}) => ({ user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor, last_synced_at: null, last_error: null })
+    /** A sync whose Lichess hands back `n` new Italian games. */
+    async function syncOf(n: number, d = dbWith([lichess()])) {
+      const rows = Array.from({ length: n }, (_, i) => lichessRow(`g${String(i).padStart(3, '0')}`, NOW - 1000 - i, ITALIAN))
+      const res = await sync(req(), fakeDeps(d, () => Promise.resolve(new Response(rows.join('\n'))), () => NOW))
+      const text = await res.text()
+      return { d, body: JSON.parse(text) as Carried, bytes: new TextEncoder().encode(text).length }
+    }
+
+    it('the rows the call added, each with its id, site and stored summary, and nothing else of the row', async () => {
+      const { d, body } = await syncOf(2)
+      expect(body.added).toBe(2)
+      expect(body.games).toEqual(d.tables.games.map((g) => ({ id: g.id, platform: 'lichess', summary: g.summary })))
+      expect(body.games!.map((g) => g.id)).toEqual(['g000', 'g001'])
+      expect(body.games![0].summary).toMatchObject({ openingId: 'italian', speed: 'blitz' })
+      expect('reload' in body).toBe(false)
+    })
+
+    it('a game already stored that the site hands back is not carried: only what was written', async () => {
+      const d = dbWith([lichess({ since: NOW - 5000, summaryVersion: 6, windowVersion: 1 })])
+      d.tables.games = [{ user_id: 'u1', id: 'g000', platform: 'lichess', played_at: new Date(NOW - 1000).toISOString(), summary: { marker: 'stored' } }]
+      const { body } = await syncOf(2, d)
+      expect(body.added).toBe(1)
+      expect(body.games!.map((g) => g.id)).toEqual(['g001'])
+    })
+
+    it('200 rows are carried; 201 are not: `reload` is set and `games` left out', async () => {
+      const most = await syncOf(200)
+      expect(most.body.games).toHaveLength(200)
+      expect('reload' in most.body).toBe(false)
+      const over = await syncOf(201)
+      expect(over.body.added).toBe(201)
+      expect(over.body.reload).toBe(true)
+      expect('games' in over.body).toBe(false)
+      expect(over.d.tables.games).toHaveLength(201)
+    })
+
+    it('games whose write failed are not carried', async () => {
+      const d = dbWith([lichess()])
+      d.failWrites = { games: 'the database is unavailable' }
+      const { body } = await syncOf(2, d)
+      expect(body).toMatchObject({ added: 0, games: [] })
+    })
+
+    // The ticket's measured answer sizes: `SIZES=1 npx vitest run api/sync.test.ts -t "for 1 and for 200" --reporter=verbose`.
+    it.runIf(process.env.SIZES)('the answer’s size for 1 and for 200 games', async () => {
+      console.log(`answer bytes: 0 games ${(await syncOf(0)).bytes}, 1 game ${(await syncOf(1)).bytes}, 200 games ${(await syncOf(200)).bytes}`)
     })
   })
 

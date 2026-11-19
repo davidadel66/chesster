@@ -1,6 +1,6 @@
 # 06: A version bump re-matches stored games
 
-Status: ready-for-human (built on `fs/06-rematch`; left for a human: the merge into `feat/fast-sync`, and the one Playwright case once ticket 03 is in. See Comments for the numbers and the deviations)
+Status: ready-for-human (merged into `feat/fast-sync`; the owed Playwright case was written with ticket 07 on `fs/07-answer`, see the last comment)
 
 Blocked by: 01 (the single-walk matcher), 02 (`changed` in the answer and the store reading on it)
 
@@ -95,3 +95,6 @@ Not changed: the fallback replacing the re-match (above); no bound on the summar
 
 **Checks.** `npm run lint`, `npm run build`, `npm test` (2514 passed, 1 skipped) green. Full e2e on :5299 before the review's fixes: 194 passed, 3 failed under load (bots.spec.ts:92, gallery.spec.ts:607 and :678); the three passed when run alone. The fixes touch only the re-match, which no browser code calls.
 
+### The Playwright case (agent, 2026-11-19, with ticket 07 on `fs/07-answer`)
+
+Written now that ticket 03's queue is merged: `e2e/games.spec.ts`, "a re-matched game: a sync answering `changed: 1` moves the game’s book depth on the page, with no read, no engine and no reload". The fake's sync rewrites one stored game with a book depth two plies shorter (`pendingRewrites`) and answers `changed: 1` with the row (ticket 07). The page's stage bar for that game takes the new book share, the queue derives its analysis row again from the stored evals (one write, that game's, no engine), and no table is read again and the page doesn't load again. That the re-match asks the sites for nothing but the ordinary sync is the server's side, asserted in `api/sync.test.ts`; the browser can't see it.

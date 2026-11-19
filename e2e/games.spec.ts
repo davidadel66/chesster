@@ -385,23 +385,128 @@ test('one store: “synced just now” reads “synced 2 min ago” two minutes 
   expect(since, 'the lines tick on the page’s own clock').toEqual([]);
 });
 
-test('one store: a sync that adds a game shows it after one read of the games, and none of the connections or the analysis rows', async ({ page }) => {
+// ---- The answer carries the games (fast-sync 07): the rows a sync wrote are merged into the store, not read.
+
+test('the answer carries the games: a sync that adds a game shows it on My Games and on the Profile with nothing read again', async ({ page }) => {
   const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)];
   const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
   await expect(gameCount(page)).toHaveText('4');
+  await expect(page.getByTestId('games-list').getByTestId('game-row')).toHaveCount(4);
   await expect.poll(() => storeReads(fake)).toEqual(readOnce());
 
   fake.pendingGames = pending;
   await page.getByTestId('games-refresh').click();
   await expect(page.getByTestId('games-notice')).toHaveText('1 new game.');
   await expect(gameCount(page)).toHaveText('5');
-  // The store reads the games once more; the queue takes the new game from the store.
-  const after = { connections: 1, games: 2, analysis: 1 };
-  await expect.poll(() => storeReads(fake)).toEqual(after);
+  // The new game heads the list (newest first), with its analysis row from the store.
+  const rows = page.getByTestId('games-list').getByTestId('game-row');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.first()).toHaveAttribute('data-id', 'g5late');
+  // The Profile's figures follow from the same store.
+  await goHash(page, '#/profile');
+  await expect(page.getByTestId('connection-lichess-count')).toHaveText('5games');
   await page.waitForTimeout(500);
-  expect(storeReads(fake)).toEqual(after);
+  expect(storeReads(fake), 'no GET after the visit’s: the answer’s row was merged').toEqual(readOnce());
+});
+
+test('the answer carries the games: past what an answer carries it says `reload`, and the games are read once more', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(gameCount(page)).toHaveText('4');
+  fake.pendingGames = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)];
+  fake.syncCarries = 'reload';
+  await page.getByTestId('games-refresh').click();
+  await expect(gameCount(page)).toHaveText('5');
+  await page.waitForTimeout(300);
+  expect(storeReads(fake)).toEqual({ connections: 1, games: 2, analysis: 1 });
+});
+
+test('the answer carries the games: a server from before the rows still works, the games read again when it added some', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(gameCount(page)).toHaveText('4');
+  fake.syncCarries = 'nothing';
+  await page.getByTestId('games-refresh').click();
+  await expect(page.getByTestId('games-notice')).toHaveText('No new games.');
+  await page.waitForTimeout(300);
+  expect(storeReads(fake), 'nothing added: nothing read').toEqual(readOnce());
+  fake.pendingGames = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)];
+  await page.getByTestId('games-refresh').click();
+  await expect(gameCount(page)).toHaveText('5');
+  await page.waitForTimeout(300);
+  expect(storeReads(fake)).toEqual({ connections: 1, games: 2, analysis: 1 });
+});
+
+test('the answer carries the games: a visit’s sync that began before the games were read still merges its row once they are', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [stale()], games: fourGames(), pendingGames: [lateGame()], analysis: allRows() });
+  let release = () => {};
+  fake.syncHold = new Promise<void>((r) => (release = r));
+  let releaseGames = () => {};
+  fake.gamesHold = new Promise<void>((r) => (releaseGames = r));
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect.poll(() => syncs(fake), 'the sync is posted while the games are still being read').toBe(1);
+  releaseGames();
+  // The list's rows (the headline counts analysed games, and the late game's seeded row went when the games landed without it).
+  const rows = page.getByTestId('games-list').getByTestId('game-row');
+  await expect(rows).toHaveCount(4);
+  release();
+  await expect(rows).toHaveCount(5);
+  await expect(rows.first()).toHaveAttribute('data-id', 'g5late');
+  await page.waitForTimeout(300);
+  expect(storeReads(fake)).toEqual(readOnce());
+});
+
+test('the answer carries the games: an answer landing while the games are still being read is not merged; they are read again', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [stale()], games: fourGames(), pendingGames: [lateGame()], analysis: allRows() });
+  let releaseGames = () => {};
+  fake.gamesHold = new Promise<void>((r) => (releaseGames = r));
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  // The read on its way may be from before the sync wrote: a second one replaces it.
+  await expect.poll(() => storeReads(fake).games).toBe(2);
+  releaseGames();
+  await expect(gameCount(page)).toHaveText('5');
+  await page.waitForTimeout(300);
+  expect(storeReads(fake)).toEqual({ connections: 1, games: 2, analysis: 1 });
+});
+
+// fast-sync 06: the server re-matched a stored game (a summary-version bump; the sites aren't asked, which
+// api/sync.test.ts asserts). The answer's row is merged and the queue derives the game's analysis row again.
+test('a re-matched game: a sync answering `changed: 1` moves the game’s book depth on the page, with no read, no engine and no reload', async ({ page }) => {
+  const games = fourGames();
+  const before = games[1]; // g2youa3
+  const was = before.summary as GameSummary;
+  expect(was.inBookPlies).toBeGreaterThan(2);
+  const now: GameSummary = { ...was, inBookPlies: was.inBookPlies - 2 };
+  const moves = movesOfGame(before);
+  const rowWith = (summary: GameSummary) => analysisRow(before.id, summary, fakeEvals(moves), [...moves, null], Date.now());
+  const bookShare = (summary: GameSummary) => gameRow({ id: before.id, game: summary, row: rowWith(summary) }).stages.find((s) => s.stage === 'book')!.share;
+  expect(bookShare(now)).toBeLessThan(bookShare(was));
+
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games, analysis: rowsFor(games) });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games'); // the real engine is a 404: deriving a row again never needs it
+  const book = page.locator('[data-testid="game-row"][data-id="g2youa3"]').getByTestId('game-row-stages').locator('[data-stage="book"]');
+  const shown = () => book.evaluate((e) => Number((e as unknown as { style: { flexGrow: string } }).style.flexGrow));
+  await expect.poll(shown).toBeCloseTo(bookShare(was), 5);
+  await page.evaluate(() => ((globalThis as unknown as { stayed?: boolean }).stayed = true)); // gone if the page loads again
+
+  fake.pendingRewrites = [{ ...before, summary: now }];
+  await page.getByTestId('games-refresh').click();
+  await expect(page.getByTestId('games-notice')).toHaveText('No new games.');
+  await expect.poll(shown, 'the stage bar follows the new book depth').toBeCloseTo(bookShare(now), 5);
+  await expect(gameCount(page)).toHaveText('4');
+  await expect.poll(() => (fake.analysis.find((r) => r.id === 'g2youa3')!.stages as { book: number }).book).toBe(now.inBookPlies);
+  expect(fake.analysis.find((r) => r.id === 'g2youa3')!.evals, 'the same evals: derived again, not analysed').toEqual(fakeEvals(moves));
+  await page.waitForTimeout(300);
+  expect(fake.analysisPosts, 'only the re-matched game’s row is written').toEqual(['g2youa3']);
+  expect(storeReads(fake), 'nothing read again').toEqual(readOnce());
+  expect(await page.evaluate(() => (globalThis as unknown as { stayed?: boolean }).stayed), 'no page load').toBe(true);
 });
 
 test('sync on return: a tab shown again long after its visit, but soon after a Refresh, syncs nothing', async ({ page }) => {
@@ -523,8 +628,9 @@ test('a reload that fails after a Refresh keeps the games on screen and says so'
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
   await expect(gameCount(page)).toHaveText('4');
-  // The sync adds a game, so the games are read again (a sync that adds nothing reads nothing): that read fails.
+  // The sync adds more games than its answer carries (`reload`), so the games are read again: that read fails.
   fake.pendingGames = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)];
+  fake.syncCarries = 'reload';
   fake.gamesDown = true;
   await page.getByTestId('games-refresh').click();
   await expect(page.getByTestId('games-notice')).toContainText('Your games didn’t reload');
@@ -532,6 +638,7 @@ test('a reload that fails after a Refresh keeps the games on screen and says so'
   await expect(page.getByTestId('games-error')).toHaveCount(0);
   // The next Refresh adds nothing, but the games on show are behind: they are read again, and the note goes.
   fake.gamesDown = false;
+  fake.syncCarries = 'games';
   await page.getByTestId('games-refresh').click();
   await expect(gameCount(page)).toHaveText('5');
   await expect(page.getByTestId('games-notice')).toHaveText('No new games.');
@@ -788,7 +895,7 @@ test('the queue keeps going: a sync adding a game while it runs reads no rows an
   expect(order.slice(-1)).toEqual(['g1inbook']);
   expect([...order].sort()).toEqual(['g1inbook', 'g2youa3', 'g3offtr', 'g4sicil', 'g5late']);
   expect(engine.loads, 'the one worker carried on: none was started again').toBe(1);
-  expect(storeReads(fake), 'the store’s one more read of the games; the rows are never read again').toEqual({ connections: 1, games: 2, analysis: 1 });
+  expect(storeReads(fake), 'the new game came in the sync’s answer: nothing is read again').toEqual(readOnce());
   expect(analysisWrites(fake), 'each game written once').toBe(5);
   expect(seen.length).toBeGreaterThan(3);
   seen.forEach((c, i) => expect(c.done, `the done count at sample ${i}: ${JSON.stringify(seen)}`).toBeGreaterThanOrEqual(i === 0 ? 1 : seen[i - 1].done));
@@ -812,10 +919,10 @@ test('the queue keeps going: after it has finished, a sync adding a game gets th
   await expect(gameCount(page)).toHaveText('5');
   await expect(page.getByTestId('games-list').getByTestId('game-row').first()).toBeEnabled();
   expect(fake.analysis.find((r) => r.id === 'g5late')!.evals).toEqual(fakeEvals(movesOf(late)));
-  expect(storeReads(fake)).toEqual({ connections: 1, games: 2, analysis: 1 });
+  expect(storeReads(fake), 'the queue took the merged game from the store').toEqual(readOnce());
 });
 
-test('the queue keeps going: a game read again with other moves (as many) is analysed again, with the new game beside it', async ({ page }) => {
+test('the queue keeps going: a game rewritten with other moves (as many) is analysed again, with the new game beside it', async ({ page }) => {
   const games = fourGames();
   const late = lateGame();
   const replayed = stored(played('g2youa3', [...trunk, first.opponentMove!.san, 'h4', 'h6'], 'loss', 'white', RECENT + 2_000), TREE);
@@ -826,15 +933,14 @@ test('the queue keeps going: a game read again with other moves (as many) is ana
   await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games`);
   await expect(gameCount(page)).toHaveText('4');
 
-  // The server rewrote the game (a re-import), and its cascade took the old row.
-  fake.games = fake.games.map((g) => (g.id === 'g2youa3' ? replayed : g));
-  fake.analysis = fake.analysis.filter((r) => r.id !== 'g2youa3');
+  // The sync rewrites the game (a re-read) and adds one: both rows come in its answer.
+  fake.pendingRewrites = [replayed];
   fake.pendingGames = [late];
   await page.getByTestId('games-refresh').click();
   await expect.poll(() => [...fake.analysisPosts].sort()).toEqual(['g2youa3', 'g5late']);
   expect(fake.analysis.find((r) => r.id === 'g2youa3')!.evals).toEqual(fakeEvals(movesOf(replayed)));
   await expect(gameCount(page)).toHaveText('5');
-  expect(analysisReads(fake)).toBe(1);
+  expect(storeReads(fake)).toEqual(readOnce());
 });
 
 test('the queue keeps going: shown again after being hidden, it reads the rows another tab wrote, shows them and analyses only the rest', async ({ page }) => {

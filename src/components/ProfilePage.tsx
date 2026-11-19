@@ -287,7 +287,7 @@ function Connections({ userId, account, games, analysis, visitSync, fresh }: Con
     setRow(platform, { action: 'syncing', latest, notice: connected === null ? null : { kind: 'info', text: connected } })
     try {
       const result = await syncNow()
-      applySync(result) // the store takes the answer's connections, and reads the games again only if it changed them
+      applySync(result) // the store takes the answer's connections and merges its game rows
       const synced = result.connections.find((c) => c.platform === platform) ?? latest
       if (result.skipped && !waited) {
         const wait = syncWait(result.connections, Date.now()) + 1_000
