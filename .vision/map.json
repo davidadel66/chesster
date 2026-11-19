@@ -517,18 +517,11 @@
                 "key": "buildTree",
                 "highlight": ["const taught = pickYourMove(candidates, scores, params)"]
               },
-              "facts": [["engine depth", "20", "DEPTH"]],
+              "facts": [["engine depth", "20", "ENGINE_DEPTH"]],
               "triggers": [
                 {
                   "flow": "yourmove",
                   "when": "how your move is chosen: the engine's best among the moves players choose"
-                }
-              ],
-              "flags": [
-                {
-                  "level": "info",
-                  "text": "The depth 20 is written twice: scripts/engine-cache.ts (which also names the cache) and scripts/build-evals.ts. If one changes alone, build-evals stops seeding the cache from the committed evals without saying so.",
-                  "refs": ["DEPTH", "build-evals.DEPTH"]
                 }
               ]
             },
@@ -709,7 +702,7 @@
           "shape": "scores",
           "code": {
             "key": "createCachedEvaluator",
-            "highlight": ["const fresh = await analyseAll([...misses.values()], { depth: DEPTH, workers: 4 })"]
+            "highlight": ["const fresh = await analyseAll([...misses.values()], { depth: ENGINE_DEPTH, workers: 4 })"]
           },
           "kind": "explain"
         },
@@ -1088,9 +1081,9 @@
           "id": "bo-score",
           "name": "Score your play",
           "sub": "first 8 out of book",
-          "what": "At the end, your first eight moves past the book are analysed at depth 12 before and after; each loss is how far your side's score fell, capped at 1000.",
+          "what": "At the end, your first eight moves past the book are analysed at depth 12 before and after; each loss is how far your side's score fell, capped at 1000. A move the engine gives no eval for is left out, and a game with no scored move has no average.",
           "in": "final moves",
-          "out": "GameScore {avgLoss, blunders, worst}",
+          "out": "GameScore {avgLoss | null, blunders, worst, scored}",
           "shape": "GameScore",
           "code": {
             "key": "GamePanel",
@@ -1098,20 +1091,13 @@
           },
           "facts": [["scored moves", "8", "OOB_MOVES"], ["depth", "12", "SCORE_DEPTH"], ["blunder cp", "200", "BLUNDER_CP"]],
           "kind": "engine",
-          "refs": ["lossOf", "summarise", "yourOobPlies"],
-          "flags": [
-            {
-              "level": "info",
-              "text": "BotEngine.analyse falls back to { cp: 0 } when the engine's output has no score, so a missing eval scores as an even position instead of failing; analyseNodes, used by game analysis, throws instead.",
-              "refs": ["createEngine"]
-            }
-          ]
+          "refs": ["lossOf", "scoreMove", "summarise", "yourOobPlies"]
         },
         {
           "id": "bo-save",
           "name": "Save the game",
           "sub": "recordGame",
-          "what": "The game joins your record's games with its out-of-book loss (feeding readiness) and counts toward today's full day.",
+          "what": "The game joins your record's games with its out-of-book loss (feeding readiness; none when no move was scored, and readiness then leaves the game out) and counts toward today's full day.",
           "in": "GameSummary",
           "out": "progress.games + today's games",
           "shape": "Progress",
@@ -1343,20 +1329,13 @@
           "code": {"key": "useVisitSync", "highlight": ["if (!syncDueOnVisit(connections, now)) {"]},
           "facts": [["minutes", "15", "VISIT_SYNC_AFTER_MS"]],
           "kind": "account",
-          "refs": ["syncDueOnVisit", "checkDueOnReturn", "syncNow", "doc:docs/adr/0004-sync-on-visit.md"],
-          "flags": [
-            {
-              "level": "info",
-              "text": "ADR 0004's first paragraph still says Vercel's daily cron stays as the backstop; its 2026-11-11 section removed it, and the code agrees (vercel.json has no crons, there is no api/cron).",
-              "refs": ["doc:docs/adr/0004-sync-on-visit.md#2026-11-11-the-daily-backstop-is-removed"]
-            }
-          ]
+          "refs": ["syncDueOnVisit", "checkDueOnReturn", "syncNow", "doc:docs/adr/0004-sync-on-visit.md"]
         },
         {
           "id": "ac-server",
           "name": "Sync on the server",
           "sub": "POST /api/sync",
-          "what": "The Vercel function checks the user, throttles to once a minute, and reads each site's new games from its cursor: a first sync a year or 500 games, later ones 100 games or three Chess.com months.",
+          "what": "The Vercel function checks the user, throttles to once a minute, and reads each site's new games from its cursor: a first sync a year or 500 games, later ones 100 games or three Chess.com months. A site that fails keeps its cursor and last sync time and gets last_error; if a site's state can't be written, the other sites still sync and the call answers 500.",
           "in": "Bearer token",
           "out": "{connections, added, skipped}",
           "shape": "SyncResult",
@@ -1396,13 +1375,7 @@
             }
           ],
           "kind": "account",
-          "refs": ["handle", "knownIds", "reimportDue"],
-          "flags": [
-            {
-              "text": "syncConnection ignores the result of both connections upserts (the cursor save after success, and the error record), and on a failure still stamps last_synced_at, so a failed site waits 15 minutes like a synced one and a failed cursor save goes unnoticed.",
-              "refs": ["syncConnection"]
-            }
-          ]
+          "refs": ["handle", "knownIds", "reimportDue"]
         },
         {
           "id": "ac-match",
@@ -1429,7 +1402,7 @@
           "id": "ga-start",
           "name": "Plan the work",
           "sub": "newest first · Web Lock",
-          "what": "Reads the account's games and analysis rows, lists what needs analysing (no row, another engine) or recomputing (an older version), and takes the one Web Lock so a single tab works.",
+          "what": "Reads the account's games and analysis rows, lists what needs analysing (no row, another engine) or recomputing (an older version), and takes the one Web Lock so a single tab works. A failed read or an unexpected error stops the queue as 'failed' (logged to the console); My Games shows it with Retry.",
           "in": "games + game_analysis rows",
           "out": "WorkList {analyse, recompute}",
           "shape": "WorkList",
@@ -1439,13 +1412,7 @@
           },
           "facts": [["lock", "chesster-analysis", "LOCK_NAME"]],
           "kind": "engine",
-          "refs": ["useAnalysisQueue", "withLock", "recomputeRow"],
-          "flags": [
-            {
-              "text": "useAnalysisQueue runs runQueue(...).catch(() => {}), and runQueue returns quietly when its first read fails; a failed read or a lock error shows nothing, so the page can't tell 'nothing to do' from 'it broke' and the status may stay as it was.",
-              "refs": ["useAnalysisQueue", "runQueue"]
-            }
-          ]
+          "refs": ["useAnalysisQueue", "withLock", "recomputeRow"]
         },
         {
           "id": "ga-engine",
@@ -1825,6 +1792,7 @@
     "SCORE_DEPTH": {"file": "src/game/score.ts", "symbol": "SCORE_DEPTH", "hash": "cfb3d0f75adb"},
     "BLUNDER_CP": {"file": "src/game/score.ts", "symbol": "BLUNDER_CP", "hash": "f38c47f6a4a1"},
     "lossOf": {"file": "src/game/score.ts", "symbol": "lossOf", "hash": "4f4933e029a9"},
+    "scoreMove": {"file": "src/game/score.ts", "symbol": "scoreMove"},
     "yourOobPlies": {"file": "src/game/score.ts", "symbol": "yourOobPlies", "hash": "49ff7f8e4a1a"},
     "summarise": {"file": "src/game/score.ts", "symbol": "summarise", "hash": "0000326ad97c"},
     "yourRating": {"file": "src/rating/rating.ts", "symbol": "yourRating", "hash": "cb57756def07"},
@@ -1847,11 +1815,10 @@
     "mistakesAt": {"file": "src/tree/build.ts", "symbol": "mistakesAt", "hash": "fa85502a46df"},
     "findTreeMistakes": {"file": "src/tree/build.ts", "symbol": "findTreeMistakes", "hash": "fc1174b03f0f"},
     "addMistakes": {"file": "src/tree/build.ts", "symbol": "addMistakes", "hash": "c9f2b8914bb6"},
-    "DEPTH": {"file": "scripts/engine-cache.ts", "symbol": "DEPTH", "hash": "50edfb9cc997"},
+    "ENGINE_DEPTH": {"file": "scripts/stockfish.ts", "symbol": "ENGINE_DEPTH"},
     "createCachedEvaluator": {"file": "scripts/engine-cache.ts", "symbol": "createCachedEvaluator", "hash": "8432d205c00e"},
     "startEngine": {"file": "scripts/stockfish.ts", "symbol": "startEngine", "hash": "56b62f95fb30"},
     "analyseAll": {"file": "scripts/stockfish.ts", "symbol": "analyseAll", "hash": "ddaf787a2649"},
-    "build-evals.DEPTH": {"file": "scripts/build-evals.ts", "symbol": "DEPTH", "hash": "cc74e99422e5"},
     "WORKERS": {"file": "scripts/build-evals.ts", "symbol": "WORKERS", "hash": "2d83deb6a823"},
     "ENGINE_LABEL": {"file": "scripts/build-evals.ts", "symbol": "ENGINE_LABEL", "hash": "a0fece01605a"},
     "treeMoveInfo": {"file": "scripts/notes-todo.ts", "symbol": "treeMoveInfo", "hash": "38e52190ce70"},
@@ -1957,6 +1924,11 @@
     "gameDrill": {"file": "src/analysis/oneGame.ts", "symbol": "gameDrill", "hash": "a4eef928fdbc"}
   },
   "history": [
+    {
+      "date": "2026-11-19",
+      "summary": "Failures no longer pass as success: a failed sync keeps its cursor and last sync time, a broken analysis queue shows \"Analysis failed\" with Retry, and a bot-game move without an eval is left out of the score",
+      "changed": ["ac-server", "ga-start", "bo-score", "bo-save", "bp-tree-yours", "ac-visit"]
+    },
     {
       "date": "2026-11-19",
       "summary": "Explore no longer shows the opponent's mistakes (the ? chip is gone); Punish mode in Practice drills them",

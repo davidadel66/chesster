@@ -2,6 +2,14 @@
 
 What changed in chesster (e4pawn until 2026-11-19) and why, newest first. The vision map's History tab (`docs/vision.html`) draws this file; `/flow` adds an entry when work lands. Each entry: a `## YYYY-MM-DD — Title` heading, then `Branch:`, `Merge:` or `Commits:`, `Touches:` and `Sources:` lines, a blank line and the text.
 
+## 2026-11-19 — Failures no longer pass as success: sync, game analysis, bot scores
+Branch: fix/silent-errors
+Commits: fc6401c..fb796b4
+Touches: api/_lib/sync.ts, src/account/analysisQueue.ts, src/components, src/game, scripts, docs/adr
+Sources: doc:docs/adr/0004-sync-on-visit.md, doc:docs/adr/0005-game-analysis-in-the-browser.md
+
+Three errors that were swallowed now show. A site whose sync failed keeps its cursor and last sync time and gets `last_error` (it used to be stamped as synced); when a site's sync state can't be written, the other sites still sync and `/api/sync` answers 500, which Games and Profile already show with Retry. The analysis queue no longer stops without a sign: a failed read or an unexpected error is logged to the console and My Games says "Analysis failed · N of M" with a Retry. In bot games a move the engine gave no eval for is left out of the score instead of counting as 0 cp, and a game with no scored move saves no out-of-book loss, so readiness skips it. Two tidy-ups: ADR 0004's opening no longer describes the removed daily cron as current, and the data scripts share one `ENGINE_DEPTH` (`scripts/stockfish.ts`).
+
 ## 2026-11-19 — Explore no longer shows the mistakes chip
 Branch: feat/remove-mistakes-chip
 Touches: src/components, src/App.css, e2e
