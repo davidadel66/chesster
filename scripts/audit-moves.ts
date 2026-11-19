@@ -6,17 +6,16 @@ import { bandLine, lineMoves, playUci } from '../src/tree/format'
 import { oneTree } from '../src/tree/types'
 import type { Analysis, Evaluation, OpeningTree } from '../src/tree/types'
 import { dataPath } from './openings-cli'
-import { analyseAll } from './stockfish'
+import { ENGINE_DEPTH, analyseAll } from './stockfish'
 
 /**
  * Audit of the taught moves: at every position where a tree teaches your move, Stockfish's best move and
- * eval at DEPTH against the eval after the taught move (White's view, flipped to your side). Writes
+ * eval at ENGINE_DEPTH against the eval after the taught move (White's view, flipped to your side). Writes
  * `.scratch/audit/taught-moves.md`. Shares the build-tree caches, so only unseen positions hit the engine.
  */
-const DEPTH = 20
 const CACHE_DIR = 'scripts/.cache'
-const EVAL_CACHE = `${CACHE_DIR}/evals-d${DEPTH}.json`
-const BEST_CACHE = `${CACHE_DIR}/best-d${DEPTH}.json`
+const EVAL_CACHE = `${CACHE_DIR}/evals-d${ENGINE_DEPTH}.json`
+const BEST_CACHE = `${CACHE_DIR}/best-d${ENGINE_DEPTH}.json`
 const OUT = '.scratch/audit/taught-moves.md'
 
 const readJson = (f: string): unknown => (existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {})
@@ -69,11 +68,11 @@ for (const o of openings) {
     if (!Object.hasOwn(bestCache, key) || !Object.hasOwn(evalCache, key)) toAnalyse.set(key, before)
   }
 }
-console.log(`${taughtPositions.length} taught moves; ${toAnalyse.size} positions to analyse at depth ${DEPTH}`)
+console.log(`${taughtPositions.length} taught moves; ${toAnalyse.size} positions to analyse at depth ${ENGINE_DEPTH}`)
 if (toAnalyse.size > 0) {
   let n = 0
   const fresh = await analyseAll([...toAnalyse.values()], {
-    depth: DEPTH,
+    depth: ENGINE_DEPTH,
     workers: 4,
     timeoutMs: 600_000, // a few positions take minutes at depth 20 on the single-threaded build
     onResult: (fen, a: Analysis, done, total) => {
@@ -126,7 +125,7 @@ rows.sort((a, b) => b.loss - a.loss)
 const same = rows.filter((r) => r.best === r.taught).length
 const bucket = (lo: number, hi: number) => rows.filter((r) => r.best !== r.taught && r.loss >= lo && r.loss < hi).length
 const md: string[] = [
-  `# Audit of the taught moves (${new Date().toISOString().slice(0, 10)}, Stockfish 19 depth ${DEPTH})`,
+  `# Audit of the taught moves (${new Date().toISOString().slice(0, 10)}, Stockfish 19 depth ${ENGINE_DEPTH})`,
   '',
   `Positions audited: ${rows.length}. The taught move is the engine's best move in ${same} (${Math.round((100 * same) / rows.length)}%).`,
   `Where it differs: ${bucket(0, 30)} within 0.3 pawns, ${bucket(30, 100)} between 0.3 and 1.0, ${bucket(100, 10_000)} a pawn or more worse.`,

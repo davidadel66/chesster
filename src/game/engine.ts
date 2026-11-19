@@ -1,4 +1,4 @@
-import type { Analysis } from '../tree/types'
+import type { Analysis, Evaluation } from '../tree/types'
 import { finishedEval } from './finished'
 import { parseBestMove, parseScore } from './uci'
 
@@ -62,8 +62,8 @@ export interface BotEngine {
   setStrength(strength: Strength): Promise<void>
   /** The bot's move for `fen` (standard UCI); rejects once the engine is gone. */
   bestMove(fen: string): Promise<string>
-  /** The eval (White's view) and best move at `depth`, for scoring. */
-  analyse(fen: string, depth: number): Promise<Analysis>
+  /** The eval (White's view) and best move at `depth`, for scoring; `ev` is null when the engine answered without a score (the caller leaves the position out). */
+  analyse(fen: string, depth: number): Promise<{ ev: Evaluation | null; best: string | null }>
   /**
    * The eval (White's view) and best move after `nodes` nodes, from a fresh `ucinewgame`, so the answer depends
    * only on the position and the limit. A finished position is scored by `finishedEval` and never sent. Past
@@ -140,7 +140,7 @@ export function createEngine(url: string = ENGINE_URL): BotEngine {
       run(async () => {
         await ready
         const lines = await go(fen, `go depth ${depth}`)
-        return { ev: parseScore(lines, fen) ?? { cp: 0 }, best: parseBestMove(lines.at(-1) ?? '') }
+        return { ev: parseScore(lines, fen), best: parseBestMove(lines.at(-1) ?? '') }
       }),
     analyseNodes: (fen, nodes) => {
       const over = finishedEval(fen)

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { fensAlong } from '../analysis/derive'
 import { createPaceClock } from '../analysis/pace'
 import type { Pace } from '../analysis/pace'
@@ -10,7 +10,6 @@ import { ANALYSIS_ENGINE, ANALYSIS_NODES, analysisRow, recomputeRow, workList } 
 import type { AnalysisRow } from '../analysis/queue'
 import { EngineLoadError, createEngine, engineSupported, engineUrlParam } from '../game/engine'
 import type { BotEngine } from '../game/engine'
-import type { GameSummary } from '../progress/progress'
 import type { Evaluation } from '../tree/types'
 import { loadAnalysisRows, saveAnalysisRow } from './analysis'
 import { onGamesAdded } from './connections'
@@ -29,29 +28,34 @@ import type { VisitSync } from './visitSync'
  * cache), and only in the tab holding the `chesster-analysis` Web Lock, which it lets go while paused. Nothing is
  * kept locally but the cache: each start reads the rows again, so a reload or another device carries on where
  * the rows end. A game the engine fails on is skipped until the next start; a worker that can't load leaves its
- * games to the others, and when none loads the queue stops as 'unavailable'.
+ * games to the others, and when none loads the queue stops as 'unavailable'. A failed read of the games or the
+ * rows, and anything the run doesn't expect, stops it as 'failed' (the counts and rows it had stay) and is logged to the console; `retry`, like any later
+ * start, starts it over.
  */
 export interface AnalysisQueue {
   /**
    * 'paused': the tab is hidden or a bot game is busy; 'elsewhere': another tab holds the lock and analyses; 'done'
-   * with games left: they failed on this start and wait for the next.
+   * with games left: they failed on this start and wait for the next; 'failed': the run itself broke.
    */
-  status: 'idle' | 'running' | 'paused' | 'elsewhere' | 'done' | 'unavailable'
+  status: 'idle' | 'running' | 'paused' | 'elsewhere' | 'done' | 'unavailable' | 'failed'
   done: number // games with a current analysis
   total: number // games that can be analysed
   rows: Record<string, AnalysisRow> // every row read or written on this start
   pace: Pace // the engine's games on this start and the active time they took, for the time left
+  retry: () => void // starts the queue over (after 'failed')
 }
 
 /** One cache for the session: book positions repeat across games, and across the queue's starts. */
 const cache = createPositionCache(ANALYSIS_ENGINE)
 
-const QUEUE_IDLE: AnalysisQueue = { status: 'idle', done: 0, total: 0, rows: {}, pace: { games: 0, ms: 0 } }
+type QueueState = Omit<AnalysisQueue, 'retry'>
+
+const QUEUE_IDLE: QueueState = { status: 'idle', done: 0, total: 0, rows: {}, pace: { games: 0, ms: 0 } }
 const LOCK_NAME = 'chesster-analysis'
 
 export function useAnalysisQueue(session: Session, visitSync: VisitSync, botGameBusy: boolean): AnalysisQueue {
   const userId = session.status === 'in' ? session.user.id : null
-  const [state, setState] = useState<{ userId: string | null; queue: AnalysisQueue }>({ userId: null, queue: QUEUE_IDLE })
+  const [state, setState] = useState<{ userId: string | null; queue: QueueState }>({ userId: null, queue: QUEUE_IDLE })
   const [gate] = useState(createGate)
   useEffect(() => {
     const update = () => gate.set(document.visibilityState === 'visible' && !botGameBusy)
@@ -59,20 +63,31 @@ export function useAnalysisQueue(session: Session, visitSync: VisitSync, botGame
     document.addEventListener('visibilitychange', update)
     return () => document.removeEventListener('visibilitychange', update)
   }, [gate, botGameBusy])
-  // Starts over (from the rows) whenever a sync of this tab added games: the visit sync's, Refresh's, a connect's.
-  const [added, setAdded] = useState(0)
-  useEffect(() => onGamesAdded(() => setAdded((n) => n + 1)), [])
+  // Starts over (from the rows) whenever a sync of this tab added games (the visit sync's, Refresh's, a connect's), and on Retry.
+  const [starts, setStarts] = useState(0)
+  const retry = useCallback(() => {
+    // A failed queue goes back to idle at once, so the Retry shows it was taken; the new run publishes from there.
+    setState((s) => (s.queue.status === 'failed' ? { ...s, queue: { ...s.queue, status: 'idle' } } : s))
+    setStarts((n) => n + 1)
+  }, [])
+  useEffect(() => onGamesAdded(retry), [retry])
   const { settled } = visitSync
   useEffect(() => {
     if (userId === null || !settled) return
     const abort = new AbortController()
-    const publish = (queue: AnalysisQueue) => {
+    const publish = (queue: QueueState) => {
       if (!abort.signal.aborted) setState({ userId, queue })
     }
-    runQueue(userId, gate, abort.signal, publish).catch(() => {}) // anything left over waits for the next start
+    // The run handles a game's failures (its engine, its write) itself; a failed read or anything else stops it: say so, log it.
+    runQueue(userId, gate, abort.signal, publish).catch((e: unknown) => {
+      if (abort.signal.aborted) return
+      console.error('The analysis queue failed', e)
+      setState((s) => ({ userId, queue: { ...(s.userId === userId ? s.queue : QUEUE_IDLE), status: 'failed' } }))
+    })
     return () => abort.abort()
-  }, [userId, settled, added, gate])
-  return userId !== null && state.userId === userId ? state.queue : QUEUE_IDLE
+  }, [userId, settled, starts, gate])
+  const queue = userId !== null && state.userId === userId ? state.queue : QUEUE_IDLE
+  return useMemo(() => ({ ...queue, retry }), [queue, retry])
 }
 
 /** Open while the tab is visible and no bot game is busy; `wait` resolves once it is (or the run is cancelled). */
@@ -111,16 +126,12 @@ function createGate(): Gate {
   }
 }
 
-async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish: (q: AnalysisQueue) => void): Promise<void> {
-  let games: Record<string, GameSummary>
-  let rows: Record<string, AnalysisRow>
-  try {
-    ;[games, rows] = await Promise.all([loadAccountGames(userId), loadAnalysisRows(userId)])
-  } catch {
-    return // a failed read: the next start tries again
-  }
+async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish: (q: QueueState) => void): Promise<void> {
+  // A failed read (here, or of the rows again below) rejects: the queue shows as failed, and Retry or the next start reads again.
+  const [games, firstRows] = await Promise.all([loadAccountGames(userId), loadAnalysisRows(userId)])
+  let rows = firstRows
   const skipped = new Set<string>() // failed on this start
-  let status: AnalysisQueue['status'] = 'running'
+  let status: QueueState['status'] = 'running'
   const pace = createPaceClock()
   const show = () => {
     const { done, total } = workList(games, rows)
@@ -144,13 +155,7 @@ async function runQueue(userId: string, gate: Gate, signal: AbortSignal, publish
     }, async (waited): Promise<LaneOutcome> => {
       status = 'running'
       // Another tab (or this one, before a pause) may have written rows since they were read.
-      if (waited || !rowsJustRead) {
-        try {
-          rows = await loadAnalysisRows(userId)
-        } catch {
-          return 'stopped'
-        }
-      }
+      if (waited || !rowsJustRead) rows = await loadAnalysisRows(userId)
       rowsJustRead = false
       const next = workList(games, rows)
       show()

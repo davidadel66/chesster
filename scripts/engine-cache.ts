@@ -3,13 +3,12 @@ import { OPENINGS } from '../src/openings'
 import { positionKey } from '../src/tree/annotations'
 import type { Analysis, Evaluation, PositionEvaluator } from '../src/tree/types'
 import { dataPath } from './openings-cli'
-import { analyseAll, gameOverResult } from './stockfish'
+import { ENGINE_DEPTH, analyseAll, gameOverResult } from './stockfish'
 
 /** The git-ignored cache of explorer calls and engine results the data scripts share. */
 export const CACHE_DIR = 'scripts/.cache'
-const DEPTH = 20 // search depth for your move's candidates and the mistakes; also names the cache, so a depth change starts a fresh one
-const EVAL_CACHE = `${CACHE_DIR}/evals-d${DEPTH}.json` // positionKey → Evaluation (Stockfish 19)
-const BEST_CACHE = `${CACHE_DIR}/best-d${DEPTH}.json` // positionKey → best move (standard UCI), for the mistakes
+const EVAL_CACHE = `${CACHE_DIR}/evals-d${ENGINE_DEPTH}.json` // positionKey → Evaluation (Stockfish 19)
+const BEST_CACHE = `${CACHE_DIR}/best-d${ENGINE_DEPTH}.json` // positionKey → best move (standard UCI), for the mistakes
 
 function isEvaluation(v: unknown): v is Evaluation {
   if (typeof v !== 'object' || v === null || Array.isArray(v) || Object.keys(v).length !== 1) return false
@@ -34,12 +33,12 @@ function readJson(file: string): unknown {
   }
 }
 
-/** Every opening's committed evals (same engine) at DEPTH; they seed the cache. Evals are keyed by position, so they're shared. */
+/** Every opening's committed evals (same engine) at ENGINE_DEPTH; they seed the cache. Evals are keyed by position, so they're shared. */
 function committedEvals(): Record<string, Evaluation> {
   const seeded: Record<string, Evaluation> = {}
   for (const o of OPENINGS) {
     const committed = readJson(dataPath(o.id, 'evals')) as { depth?: unknown; evals?: unknown } | undefined
-    if (committed?.depth === DEPTH) Object.assign(seeded, validEvals(committed.evals))
+    if (committed?.depth === ENGINE_DEPTH) Object.assign(seeded, validEvals(committed.evals))
   }
   return seeded
 }
@@ -57,7 +56,7 @@ function writeCache(file: string, data: unknown): void {
 }
 
 /**
- * Engine evaluator: Stockfish 19 at DEPTH, cached by positionKey; only misses hit the engine. Your move needs
+ * Engine evaluator: Stockfish 19 at ENGINE_DEPTH, cached by positionKey; only misses hit the engine. Your move needs
  * evals alone (seeded from every committed evals file); the mistakes need best moves too, which only the
  * best-move cache holds, so a position evaluated before the mistakes existed is analysed once more.
  */
@@ -75,7 +74,7 @@ export function createCachedEvaluator(): Required<PositionEvaluator> {
       else misses.set(key, fen)
     }
     if (misses.size > 0) {
-      const fresh = await analyseAll([...misses.values()], { depth: DEPTH, workers: 4 })
+      const fresh = await analyseAll([...misses.values()], { depth: ENGINE_DEPTH, workers: 4 })
       for (const [key, a] of fresh) {
         evalCache[key] = a.ev
         if (a.best !== null) bestCache[key] = a.best

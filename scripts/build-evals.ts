@@ -2,9 +2,8 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { formatEval, positionKey, showablePositions } from '../src/tree/annotations'
 import type { EvalTable, Evaluation, OpeningTree } from '../src/tree/types'
 import { dataPath, selectOpeningsWithTree } from './openings-cli'
-import { evaluateAll, gameOverResult } from './stockfish'
+import { ENGINE_DEPTH, evaluateAll, gameOverResult } from './stockfish'
 
-const DEPTH = 20
 const WORKERS = 4
 const ENGINE_LABEL = 'Stockfish 19 (npm stockfish@19.0.0, single-threaded NNUE)'
 
@@ -17,7 +16,7 @@ for (const opening of selectOpeningsWithTree()) {
   // Keep evals at the same depth for keys still showable; stale keys and other depths are dropped.
   const previous = existsSync(out) ? (JSON.parse(readFileSync(out, 'utf8')) as EvalTable) : null
   const kept = new Map<string, Evaluation>()
-  if (previous?.depth === DEPTH) {
+  if (previous?.depth === ENGINE_DEPTH) {
     for (const { key } of keys) if (Object.hasOwn(previous.evals, key)) kept.set(key, previous.evals[key])
   }
 
@@ -33,7 +32,7 @@ for (const opening of selectOpeningsWithTree()) {
   for (const [key, ev] of fresh) console.log(`[game over] ${formatEval(ev)} ${key}`)
 
   const engineEvals = await evaluateAll(toEvaluate, {
-    depth: DEPTH,
+    depth: ENGINE_DEPTH,
     workers: WORKERS,
     onResult: (fen, ev, done, total) => console.log(`[${done}/${total}] ${formatEval(ev)} ${positionKey(fen)}`),
   })
@@ -45,7 +44,7 @@ for (const opening of selectOpeningsWithTree()) {
     if (!ev) throw new Error(`No eval for ${key}`)
     evals[key] = ev
   }
-  const table: EvalTable = { engine: ENGINE_LABEL, depth: DEPTH, evals }
+  const table: EvalTable = { engine: ENGINE_LABEL, depth: ENGINE_DEPTH, evals }
   writeFileSync(out, JSON.stringify(table, null, 2) + '\n')
   console.log(`${opening.id}: evaluated ${fresh.size} new, kept ${kept.size}, total ${keys.length}`)
 }

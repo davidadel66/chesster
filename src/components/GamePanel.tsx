@@ -7,7 +7,7 @@ import { useOpeningData } from '../data/registry'
 import type { Rng } from '../drill'
 import { ENGINE_LABEL, ENGINE_SOURCE_URL, botRating, createEngine, engineSupported, strengthFor, thinkingDelay } from '../game/engine'
 import type { BotEngine } from '../game/engine'
-import { SCORE_DEPTH, lichessUrl, lossOf, outcomeOf, replay, summarise, yourOobPlies } from '../game/score'
+import { SCORE_DEPTH, lichessUrl, oobFields, outcomeOf, replay, scoreMove, summarise, yourOobPlies } from '../game/score'
 import type { GameScore, MoveScore } from '../game/score'
 import { matchGame } from '../games/match'
 import type { Side } from '../openings'
@@ -114,16 +114,8 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
         if (!engine) break
         const before = await engine.analyse(fens[ply], SCORE_DEPTH)
         const after = await engine.analyse(fens[ply + 1], SCORE_DEPTH)
-        scores.push({
-          ply,
-          uci: finalMoves[ply],
-          san: finalSans[ply],
-          fenBefore: fens[ply],
-          before: before.ev,
-          after: after.ev,
-          best: before.best,
-          loss: lossOf(before.ev, after.ev, side),
-        })
+        const scored = scoreMove({ ply, uci: finalMoves[ply], san: finalSans[ply], fenBefore: fens[ply], before: before.ev, after: after.ev, best: before.best }, side)
+        if (scored) scores.push(scored)
       }
     } catch {
       // the engine went away mid-scoring: score what we have
@@ -143,7 +135,7 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
       tree,
       'bot',
     )
-    onPlayed({ ...game, oobLoss: summary.avgLoss, oobBlunders: summary.blunders, moves: finalMoves })
+    onPlayed({ ...game, ...oobFields(summary), moves: finalMoves })
     setStatus('scored')
   }
 
@@ -312,7 +304,7 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
             <div className="practice-counter-grid">
               <div className="practice-counter">
                 <span className="practice-counter-value" data-testid="game-loss">
-                  {score.scored === 0 ? '—' : (score.avgLoss / 100).toFixed(2)}
+                  {score.avgLoss === null ? '—' : (score.avgLoss / 100).toFixed(2)}
                 </span>
                 <span className="practice-counter-caption">pawns lost per move</span>
               </div>
