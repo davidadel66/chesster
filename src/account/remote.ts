@@ -1,18 +1,25 @@
 import { parseProgress, serializeProgress } from '../progress/progress'
 import type { Progress } from '../progress/progress'
+import type { RemoteRead } from './remoteRead'
 import { supabase } from './supabase'
 
 /**
- * The progress record under the account (profiles spec): read once on sign-in, then written after every
- * change, debounced, with the browser copy as the cache. Reads and writes go through row-level security
- * with the user's own session.
+ * The progress record under the account (profiles spec): read on sign-in (retried until a read succeeds),
+ * then written after every change, debounced, with the browser copy as the cache. Reads and writes go
+ * through row-level security with the user's own session. A failed read is `failed`, never `none`: only a
+ * successful read may lead to a write (see `afterRemoteRead`).
  */
-export async function loadRemote(userId: string): Promise<{ record: Progress; updatedAt: number } | null> {
-  if (!supabase) return null
-  const { data, error } = await supabase.from('progress').select('record, updated_at').eq('user_id', userId).maybeSingle()
-  if (error || !data) return null
-  const record = parseProgress(typeof data.record === 'string' ? data.record : JSON.stringify(data.record))
-  return { record, updatedAt: Date.parse(String(data.updated_at)) || 0 }
+export async function loadRemote(userId: string): Promise<RemoteRead> {
+  if (!supabase) return { status: 'failed' }
+  try {
+    const { data, error } = await supabase.from('progress').select('record, updated_at').eq('user_id', userId).maybeSingle()
+    if (error) return { status: 'failed' }
+    if (!data) return { status: 'none' }
+    const record = parseProgress(typeof data.record === 'string' ? data.record : JSON.stringify(data.record))
+    return { status: 'found', record, updatedAt: Date.parse(String(data.updated_at)) || 0 }
+  } catch {
+    return { status: 'failed' }
+  }
 }
 
 export async function saveRemote(userId: string, record: Progress): Promise<boolean> {

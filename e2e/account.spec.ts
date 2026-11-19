@@ -74,6 +74,42 @@ test('sign in with Google (PKCE): back on the profile signed in; the browser rec
   await expect(italianKnown(page)).toContainText('Known 2 of 2');
 });
 
+test('a failed read of the account record at sign-in never overwrites it: the browser keeps its copy, saves wait, and the merge happens once a retried read succeeds', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: JSON.parse(record({ 'r|1': KNOWN })) });
+  fake.progressReadDown = true;
+  await storeLocal(page, record({ 'l|1': KNOWN }));
+  const progressReads = () => fake.requests.filter((r) => r.startsWith('GET /rest/v1/progress')).length;
+  const progressWrites = () => fake.requests.filter((r) => /^(POST|PATCH) \/rest\/v1\/progress/.test(r));
+  const accountMoves = () => Object.keys((fake.progress[DEFAULT_USER.id]?.record as { moves?: Record<string, unknown> })?.moves ?? {}).sort();
+
+  await page.goto('/#/profile');
+  await page.getByTestId('signin-google').click();
+  await expect(page.getByTestId('profile-signed-in')).toBeVisible();
+  // A change while the account copy is unread stays in the browser (past the save debounce).
+  await page.goto('/#/progress');
+  await expect(italianKnown(page), 'the browser copy is intact').toContainText('Known 1 of 1');
+  await page.getByTestId('goal-30').click();
+  await page.waitForTimeout(2_600);
+  expect(progressWrites(), 'nothing is written before the account copy is read').toEqual([]);
+  expect(accountMoves(), 'the account copy is untouched').toEqual(['r|1']);
+  await expect.poll(progressReads, 'the failed read is retried').toBeGreaterThanOrEqual(2);
+
+  // The project is back: the next read merges both sides and saves the merge.
+  fake.progressReadDown = false;
+  await page.evaluate(() => (globalThis as unknown as { dispatchEvent(e: Event): boolean }).dispatchEvent(new Event('focus')));
+  await expect.poll(accountMoves).toEqual(['l|1', 'r|1']);
+  await expect(italianKnown(page)).toContainText('Known 2 of 2');
+});
+
+test('no account record yet: the first sign-in saves the browser record to the account', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  await storeLocal(page, record({ 'l|1': KNOWN }));
+  await page.goto('/#/profile');
+  await page.getByTestId('signin-google').click();
+  await expect(page.getByTestId('profile-signed-in')).toBeVisible();
+  await expect.poll(() => Object.keys((fake.progress[DEFAULT_USER.id]?.record as { moves?: Record<string, unknown> })?.moves ?? {})).toEqual(['l|1']);
+});
+
 test('a second device: signed in with a stored session, the account record comes down and shows; a change is saved to the account within the debounce', async ({ page }) => {
   const remote = JSON.parse(record({ 'r|1': KNOWN }, { days: { '2026-10-06': { reviews: 5, goal: 20 } } }));
   const fake = await installFakeSupabase(page, { remote });
