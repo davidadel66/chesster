@@ -122,7 +122,7 @@ export function Root() {
   const visitSync = useVisitSync(session, account)
   // Then your games are analysed in the background, while no bot game is busy (game-analysis spec, ADR 0005).
   const [botGameBusy, setBotGameBusy] = useState(false)
-  const analysis = useAnalysisQueue(session, visitSync, botGameBusy)
+  const analysis = useAnalysisQueue(session, account, botGameBusy)
   // `at`: when progress was read or last changed; the headers' streak is as of then.
   const [{ progress, persisted, at }, setStored] = useState(() => ({ ...loadProgress(), at: Date.now() }))
   // Signing in merges the browser's record with the account's, once per sign-in (profiles spec). The account

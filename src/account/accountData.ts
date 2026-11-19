@@ -67,7 +67,9 @@ export function accountReducer(state: AccountState, action: AccountAction): Acco
     case 'reading':
       return data[action.part].status === 'error' ? next({ [action.part]: LOADING }) : state
     case 'loaded':
-      return next({ [action.part]: { status: 'done', value: action.value }, ...(action.part === 'games' ? { gamesReloadError: null } : {}) })
+      if (action.part !== 'games') return next({ [action.part]: { status: 'done', value: action.value } })
+      // The rows of games that are gone go with them, as the database's cascade removes them (a disconnect reads no rows again).
+      return next({ games: { status: 'done', value: action.value }, gamesReloadError: null, analysis: withoutGone(data.analysis, action.value) })
     case 'failed':
       if (data[action.part].status !== 'done') return next({ [action.part]: { status: 'error', message: action.message } })
       return action.part === 'games' ? next({ gamesReloadError: action.message }) : state
@@ -79,6 +81,12 @@ export function accountReducer(state: AccountState, action: AccountAction): Acco
     case 'setAnalysis':
       return next({ analysis: { status: 'done', value: action.rows } })
   }
+}
+
+/** The loaded rows without those of games no longer among `games`; the same object when none is gone. */
+function withoutGone(analysis: AccountData['analysis'], games: Record<string, GameSummary>): AccountData['analysis'] {
+  if (analysis.status !== 'done' || Object.keys(analysis.value).every((id) => id in games)) return analysis
+  return { status: 'done', value: Object.fromEntries(Object.entries(analysis.value).filter(([id]) => id in games)) }
 }
 
 /** What the pages see: the data of the account signed in; loading until its reads start; empty when signed out or off. */

@@ -89,6 +89,20 @@ describe('accountReducer', () => {
     expect(run([{ type: 'setAnalysis', userId: 'u1', rows: {} }], early).data.analysis).toEqual({ status: 'done', value: {} })
   })
 
+  it('games read again without some of them: their analysis rows go too (the database cascades the same way)', () => {
+    const s = run(
+      [
+        { type: 'loaded', userId: 'u1', part: 'analysis', value: { g1: row('g1'), g2: row('g2') } },
+        { type: 'loaded', userId: 'u1', part: 'games', value: { g2: game('italian') } },
+      ],
+      loaded(),
+    )
+    expect(s.data.analysis).toEqual({ status: 'done', value: { g2: row('g2') } })
+    // Nothing gone: the rows are the same object (no render for it).
+    const same = accountReducer(s, { type: 'loaded', userId: 'u1', part: 'games', value: { g2: game('italian'), g3: game('sicilian') } })
+    expect(same.data.analysis).toBe(s.data.analysis)
+  })
+
   it('another account starts over, and what was read for the last one no longer lands', () => {
     const next = run([{ type: 'start', userId: 'u2' }], loaded())
     expect(next).toEqual({ userId: 'u2', data: ACCOUNT_LOADING })

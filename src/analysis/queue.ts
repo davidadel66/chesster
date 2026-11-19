@@ -57,6 +57,33 @@ export function workList(games: Record<string, GameSummary>, rows: Record<string
 /** Bot games are never analysed; games imported before their moves were kept can't be. */
 const analysable = (game: GameSummary): boolean => game.source !== 'bot' && (game.moves?.length ?? 0) > 0
 
+/** Whether two games' moves are the same moves (a game read again is a new object). */
+export function sameMoves(a: readonly string[] | undefined, b: readonly string[] | undefined): boolean {
+  if (a === b) return true
+  const x = a ?? []
+  const y = b ?? []
+  return x.length === y.length && x.every((move, i) => move === y[i])
+}
+
+/**
+ * What a change of the account's games means for a queue at work (fast-sync spec "The analysis queue keeps
+ * going"): the games to add (new, or their moves changed; only ones that can be analysed), newest first, and the
+ * ones to drop (gone, or their moves gone). A changed book depth is neither: the recompute pass takes it.
+ */
+export interface GamesDelta {
+  add: string[]
+  drop: string[]
+}
+
+export function gamesDelta(before: Record<string, GameSummary>, now: Record<string, GameSummary>): GamesDelta {
+  const known = (id: string): boolean => before[id] !== undefined && analysable(before[id])
+  const add = Object.keys(now)
+    .filter((id) => analysable(now[id]) && !(known(id) && sameMoves(before[id].moves, now[id].moves)))
+    .sort((a, b) => now[b].playedAt - now[a].playedAt)
+  const drop = Object.keys(before).filter((id) => known(id) && !(now[id] !== undefined && analysable(now[id])))
+  return { add, drop }
+}
+
 /** The row for a game the engine has just analysed: its evals and best moves, derived, stamped with `now`. */
 export function analysisRow(id: string, game: GameSummary, evals: Evaluation[], best: (string | null)[], now: number): AnalysisRow {
   const derived = deriveAnalysis({ moves: game.moves ?? [], evals, best, bookPlies: game.inBookPlies, side: game.side, result: game.result })

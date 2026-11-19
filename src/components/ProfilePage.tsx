@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import type { FormEvent, ReactNode } from 'react'
 import type { AnalysisQueue } from '../account/analysisQueue'
+import type { AnalysisRow } from '../analysis/queue'
 import { ApiError } from '../account/api'
 import { valueOr } from '../account/accountData'
 import type { AccountStore } from '../account/accountData'
@@ -46,7 +47,7 @@ const errorText = (e: unknown): string => (e instanceof ApiError ? e.message : '
 
 interface ProfilePageProps {
   visitSync: VisitSync
-  /** The background analysis queue (Root): the card's "games analysed" and each site's bar. */
+  /** The background analysis queue (Root): the card's "games analysed"; each site's bar counts the store's rows. */
   analysis: AnalysisQueue
   progress: Progress
   /** When the record was read or last changed (Root's `at`): the card's streak and days are as of then. */
@@ -257,6 +258,7 @@ interface RowStatus {
   notice: RowNotice | null
 }
 const IDLE: RowStatus = { action: 'idle', latest: null, notice: null }
+const NO_ROWS: Record<string, AnalysisRow> = {}
 
 interface ConnectionsProps {
   userId: string
@@ -377,7 +379,10 @@ function Connections({ userId, account, games, analysis, visitSync, fresh }: Con
     try {
       await disconnect(platform)
       setRow(platform, { action: 'idle', latest: 'gone', notice: { kind: 'info', text: `${PLATFORM_LABEL[platform]} disconnected; its games are forgotten.` } })
-      reload() // its games and their analyses went with it: all three are read again
+      // Its games and their analyses went with it: the connections and the games are read again, and the store
+      // drops the rows of the games that are gone (no read of the rows, which the analysis queue may be writing).
+      reload('connections')
+      reload('games')
     } catch (err) {
       setRow(platform, { action: 'idle', notice: { kind: 'error', text: errorText(err) } })
     }
@@ -389,12 +394,13 @@ function Connections({ userId, account, games, analysis, visitSync, fresh }: Con
     if (account.games.status === 'error') reload('games')
   }
 
+  const analysisRows = valueOr(account.analysis, NO_ROWS)
   const view = (platform: Platform): RowView => connectionRow(load, platform, rows[platform].action, rows[platform].latest)
   const lichess = view('lichess')
   const chesscom = view('chesscom')
   const figures = useMemo(
-    () => (games === null ? null : (Object.fromEntries(PLATFORMS.map((p) => [p, siteGames(games, analysis.rows, p)])) as Record<Platform, SiteFigures>)),
-    [games, analysis.rows],
+    () => (games === null ? null : (Object.fromEntries(PLATFORMS.map((p) => [p, siteGames(games, analysisRows, p)])) as Record<Platform, SiteFigures>)),
+    [games, analysisRows],
   )
   const connectFor: Record<Platform, ReactNode> = {
     lichess: (

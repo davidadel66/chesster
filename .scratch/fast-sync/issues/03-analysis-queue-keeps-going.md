@@ -1,6 +1,6 @@
 # 03: The analysis queue keeps going
 
-Status: ready-for-agent
+Status: ready-for-human (built on `fs/03-queue`; left for a human: the merge into `feat/fast-sync`. See Comments for the numbers and the deviations)
 
 Blocked by: 02
 
@@ -22,15 +22,15 @@ Analysis starts as soon as your games are read, and a sync landing never makes i
 
 ## Acceptance criteria
 
-- [ ] Playwright (fake engine): with `syncHold` set and unanalysed games stored, an analysis row is written while the sync is still held.
-- [ ] Playwright: a sync that adds a game while the queue runs makes no GET of `/rest/v1/game_analysis`, and the queue's total goes up by one without its done count dropping; the new game's row is written before the older waiting games' rows.
-- [ ] Playwright: a visit makes exactly one GET each of games and analyses in total (the queue's own reads are gone).
-- [ ] Playwright: after the queue has finished, a sync adding a game gets that game analysed without a reload.
-- [ ] Playwright: disconnecting a site mid-run writes no row for its games afterwards.
-- [ ] Unit: the delta function (added, moves changed, removed, unchanged; bot games and games without moves never added) and the work queue's add (newest first, no duplicates) and remove.
-- [ ] The existing analysis e2e (`games-stages`, `games-book`, the pause and lock cases) pass unchanged in meaning.
-- [ ] Before/after in `## Comments`: reads of games and analyses after a sync that adds a game; whether a row is written while the sync is held.
-- [ ] `npm run lint && npm test && npm run build && npm run e2e` green.
+- [x] Playwright (fake engine): with `syncHold` set and unanalysed games stored, an analysis row is written while the sync is still held.
+- [x] Playwright: a sync that adds a game while the queue runs makes no GET of `/rest/v1/game_analysis`, and the queue's total goes up by one without its done count dropping; the new game's row is written before the older waiting games' rows.
+- [x] Playwright: a visit makes exactly one GET each of games and analyses in total (the queue's own reads are gone).
+- [x] Playwright: after the queue has finished, a sync adding a game gets that game analysed without a reload.
+- [x] Playwright: disconnecting a site mid-run writes no row for its games afterwards.
+- [x] Unit: the delta function (added, moves changed, removed, unchanged; bot games and games without moves never added) and the work queue's add (newest first, no duplicates) and remove.
+- [x] The existing analysis e2e (`games-stages`, `games-book`, the pause and lock cases) pass unchanged in meaning.
+- [x] Before/after in `## Comments`: reads of games and analyses after a sync that adds a game; whether a row is written while the sync is held.
+- [x] `npm run lint && npm test && npm run build && npm run e2e` green.
 
 ## Files likely touched
 
@@ -39,3 +39,38 @@ Analysis starts as soon as your games are read, and a sync landing never makes i
 ## Tests
 
 Vitest for the pure parts; Playwright with the fake engine for the behaviour.
+
+## Comments
+
+### Built (agent, 2026-11-19, branch `fs/03-queue`)
+
+**What changed.** `useAnalysisQueue(session, account, botGameBusy)` takes the account store instead of the visit sync. A run starts when the store's games and analysis rows are both read, and reads nothing itself; it no longer waits for the visit's sync. The hook keeps the store's games and rows current for the run outside React (a small feed set from effects: a getter and a subscription). On each change of the games the run computes `gamesDelta(before, now)` (`src/analysis/queue.ts`): the games to add (new, or their moves changed; newest first; never a bot game or one without moves) and to drop (gone). Added games go first in the work queue (`WorkQueue.add`, no duplicates), dropped ones leave it (`remove`), and the workers finish the games they are on. `runPool` (`src/analysis/pool.ts`, replaces `runLanes`) starts a worker per waiting game up to the pool size and `topUp` starts more when games arrive while some workers have already ended. A queue with nothing left stays 'done' and waits for the next change. A game that went while a worker was on it is given up at its next position and nothing is written for it. Each row written goes to the store (`putAnalysisRow`); rows read again after waiting for another tab's lock, or after the tab was hidden, go to the store too (`setAnalysis`). `AnalysisQueue.rows`, `onGamesAdded`, `VisitSync.settled` and `newerRows` are gone; My Games folds the store's rows and Profile's site bars count them.
+
+**What you see.** Analysis starts as soon as your games show, also while "Syncing…" is still up. When a sync brings a game, "Analysing 2 of 4" becomes "Analysing 2 of 5" and the new game is the next one analysed; nothing starts over. After "All N games analysed", a new game is analysed without a reload. No new text.
+
+**Before / after** (Playwright against the dev server, the fake engine; "before" is `feat/fast-sync` at 728f892 with the same four tests).
+
+| | Before | After |
+| --- | --- | --- |
+| A visit: GETs of `games` / `game_analysis` | 2 / 2 | 1 / 1 |
+| A row written while the visit's sync is held | no (none in 5 s; the queue waited for the sync) | yes |
+| A sync adds a game mid-run: GETs of `games` / `game_analysis` for the visit | 4 / 3 | 2 / 1 |
+| …engine workers loaded (one-worker pool) | 2 (the run restarted) | 1 |
+| …the game under way | given up and started again after the new game (rows: g4 g5 g3 g2 g1) | finished first (rows: g4 g3 g5 g2 g1) |
+| …Refresh click to the new game's row | 1180 ms | 1376–1387 ms (it waits for the game under way; one worker, 150 ms a position) |
+| A sync adds a game after the queue finished: GETs for the visit | 4 / 3 | 2 / 1 |
+| …Refresh click to the new game's row (20 ms a position) | 312 ms | 274–277 ms |
+| Disconnect mid-run: rows posted for the site's games afterwards | 2 (both refused by the database) | 0 |
+| …GETs of `games` / `game_analysis` for the visit | 3 / 3 | 2 / 1 |
+
+The time from a new game to its analysis starting is no longer the sync's length plus two reads: with the queue at work it is the rest of the game a worker is on (with several workers, the first to finish); with the queue finished it is immediate.
+
+**Deviations (small; say if any should go the other way).**
+- **A disconnect no longer reads the analysis rows.** The store's reducer drops the rows of games that are gone when the games land (as the database's cascade does). A read of the rows racing the queue's writes could lose a row from the store.
+- **The rows are read again after the tab was hidden** (as before: "another tab, or this one before a pause"), tracked by a count of the gate's closes, and never otherwise: a finished queue woken by a sync reads nothing.
+- **A failed read of the store's rows shows as "Analysis failed · 0 of N" with Retry** (the queue used to read its own). Retry reads the rows. The e2e "the queue's own read failing" became two: this one, and the re-read after a hidden tab failing.
+- **`runPool` with `topUp`** is not in the ticket: without it, games arriving after some workers had run out of work would all go through the workers still alive (one, at worst) until the pool ended. Ticket 08's month-by-month first sync is that case.
+- **A game the engine failed on is tried again when games are added** (it was "on the next start", and a sync adding games was a start).
+- **Added games go first in the order given**, not merged by date with the ones waiting: a newly connected site's old games go ahead of the first site's waiting ones for that run.
+- Not covered by e2e: the 'elsewhere' path (rows read after another tab's lock, handed to the store). It needs two tabs sharing one fake; the code path is the same read as the hidden-tab one, which is covered.
+

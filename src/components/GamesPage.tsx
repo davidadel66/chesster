@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { FOLD_WAIT_MS, foldDue, newerRows } from '../analysis/aggregate'
+import { FOLD_WAIT_MS, foldDue } from '../analysis/aggregate'
 import { workList } from '../analysis/queue'
 import type { AnalysisRow } from '../analysis/queue'
 import { valueOr } from '../account/accountData'
@@ -25,7 +25,7 @@ interface GamesPageProps {
   account: AccountStore
   /** The sync on visit (Root): "Syncing…" while it runs. */
   visitSync: VisitSync
-  /** The analysis queue (Root): its new rows fold into the page; its progress shows while games wait. */
+  /** The analysis queue (Root): its progress shows while games wait (its rows are the store's). */
   analysis: AnalysisQueue
 }
 
@@ -52,8 +52,8 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
   const { connections: connectionsLoad, games: gamesLoad, analysis: rowsLoad, applySync, reload } = account
   const connections = valueOr(connectionsLoad, NO_SITES)
   const games = valueOr(gamesLoad, NO_GAMES)
-  // A failed read of the analyses doesn't fail the games: the page shows the queue's rows (the queue reads them itself).
-  const readRows = valueOr(rowsLoad, NO_ROWS)
+  // A failed read of the analyses doesn't fail the games: they show without analysis, and the queue reads as failed, with its Retry.
+  const liveRows = valueOr(rowsLoad, NO_ROWS)
   const [refreshing, setRefreshing] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
@@ -84,11 +84,10 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
   const shownNotice =
     (account.gamesReloadError !== null ? `Your games didn’t reload: ${account.gamesReloadError}` : null) ?? notice ?? visitFailure(visitSync, connections.map((c) => c.last_synced_at))
 
-  // The page's rows: the ones the store read and the queue's, the newer of each, the queue's folded in a few at a
-  // time; the count is live. Until the store's rows have landed there are none to show, and no count.
-  const folded = useFoldedRows(analysis, Object.keys(readRows).length)
-  const rows = useMemo(() => newerRows(readRows, folded), [readRows, folded])
-  const count = useMemo(() => workList(games, newerRows(readRows, analysis.rows)), [games, readRows, analysis.rows])
+  // The page's rows: the store's (the ones read, then each the queue writes), folded in a few at a time; the count
+  // is live. Until the store's rows have landed there are none to show, and no count.
+  const rows = useFoldedRows(liveRows, analysis.status === 'running')
+  const count = useMemo(() => workList(games, liveRows), [games, liveRows])
   const { state, analysis: withAnalysis } = gamesView({
     session,
     connections: connectionsLoad.status === 'done' ? connections.length : connectionsLoad.status,
@@ -182,14 +181,13 @@ function StateBlock({ testId, title, busy, children }: { testId: string; title: 
 }
 
 /**
- * The queue's rows as the page shows them (game-analysis spec "A few games at a time"): the first ones at once,
- * then each new batch once 3 rows wait, the first has waited 10 s, or the queue has stopped, so charts don't jitter.
+ * The store's rows as the page shows them (game-analysis spec "A few games at a time"): the first ones at once,
+ * then each new batch once 3 rows wait, the first has waited 10 s, or the queue has stopped, so charts don't
+ * jitter. Rows that left the store (their games went) leave the page at once.
  */
-function useFoldedRows(queue: AnalysisQueue, read: number): Rows {
-  const [shown, setShown] = useState<Rows>(queue.rows)
+function useFoldedRows(live: Rows, running: boolean): Rows {
+  const [shown, setShown] = useState<Rows>(live)
   const waitingSince = useRef<number | null>(null)
-  const live = queue.rows
-  const running = queue.status === 'running'
   // Not a state reset (CLAUDE.md's "keys, never syncing in useEffect"): a deliberate delay buffer, the shown rows
   // lagging the queue's on a timer, which only an effect can hold.
   useEffect(() => {
@@ -200,7 +198,7 @@ function useFoldedRows(queue: AnalysisQueue, read: number): Rows {
     }
     waitingSince.current ??= Date.now()
     const waitedMs = Date.now() - waitingSince.current
-    if (foldDue({ waiting, shown: read + Object.keys(shown).length, running, waitedMs })) {
+    if (foldDue({ waiting, shown: Object.keys(shown).length, running, waitedMs })) {
       waitingSince.current = null
       setShown(live)
       return
@@ -210,8 +208,8 @@ function useFoldedRows(queue: AnalysisQueue, read: number): Rows {
       setShown(live)
     }, FOLD_WAIT_MS - waitedMs)
     return () => clearTimeout(timer)
-  }, [live, shown, running, read])
-  return shown
+  }, [live, shown, running])
+  return useMemo(() => (Object.keys(shown).every((id) => id in live) ? shown : Object.fromEntries(Object.entries(shown).filter(([id]) => id in live))), [shown, live])
 }
 
 function StatusList({ connections }: { connections: Connection[] }) {
