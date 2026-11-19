@@ -65,7 +65,11 @@ export function useAnalysisQueue(session: Session, visitSync: VisitSync, botGame
   }, [gate, botGameBusy])
   // Starts over (from the rows) whenever a sync of this tab added games (the visit sync's, Refresh's, a connect's), and on Retry.
   const [starts, setStarts] = useState(0)
-  const retry = useCallback(() => setStarts((n) => n + 1), [])
+  const retry = useCallback(() => {
+    // A failed queue goes back to idle at once, so the Retry shows it was taken; the new run publishes from there.
+    setState((s) => (s.queue.status === 'failed' ? { ...s, queue: { ...s.queue, status: 'idle' } } : s))
+    setStarts((n) => n + 1)
+  }, [])
   useEffect(() => onGamesAdded(retry), [retry])
   const { settled } = visitSync
   useEffect(() => {

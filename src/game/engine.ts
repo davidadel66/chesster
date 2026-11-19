@@ -62,8 +62,7 @@ export interface BotEngine {
   setStrength(strength: Strength): Promise<void>
   /** The bot's move for `fen` (standard UCI); rejects once the engine is gone. */
   bestMove(fen: string): Promise<string>
-  /** The eval (White's view) and best move at `depth`, for scoring. */
-  /** `ev` is null when the engine answered without a score (the caller leaves the position out). */
+  /** The eval (White's view) and best move at `depth`, for scoring; `ev` is null when the engine answered without a score (the caller leaves the position out). */
   analyse(fen: string, depth: number): Promise<{ ev: Evaluation | null; best: string | null }>
   /**
    * The eval (White's view) and best move after `nodes` nodes, from a fresh `ucinewgame`, so the answer depends
