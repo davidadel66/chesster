@@ -97,7 +97,7 @@ test('a failed read of the account record at sign-in never overwrites it: the br
   // The project is back: the next read merges both sides and saves the merge.
   fake.progressReadDown = false;
   await page.evaluate(() => (globalThis as unknown as { dispatchEvent(e: Event): boolean }).dispatchEvent(new Event('focus')));
-  await expect.poll(accountMoves).toEqual(['l|1', 'r|1']);
+  await expect.poll(accountMoves, { timeout: 15_000 }).toEqual(['l|1', 'r|1']);
   await expect(italianKnown(page)).toContainText('Known 2 of 2');
 });
 

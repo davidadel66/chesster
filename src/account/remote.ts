@@ -1,5 +1,6 @@
-import { parseProgress, serializeProgress } from '../progress/progress'
+import { serializeProgress } from '../progress/progress'
 import type { Progress } from '../progress/progress'
+import { readRecord } from './remoteRead'
 import type { RemoteRead } from './remoteRead'
 import { supabase } from './supabase'
 
@@ -9,14 +10,21 @@ import { supabase } from './supabase'
  * through row-level security with the user's own session. A failed read is `failed`, never `none`: only a
  * successful read may lead to a write (see `afterRemoteRead`).
  */
+/** A read that hasn't answered by then counts as failed, so the retry loop never waits on a hung request. */
+const READ_TIMEOUT_MS = 15_000
+
 export async function loadRemote(userId: string): Promise<RemoteRead> {
   if (!supabase) return { status: 'failed' }
   try {
-    const { data, error } = await supabase.from('progress').select('record, updated_at').eq('user_id', userId).maybeSingle()
+    const { data, error } = await supabase
+      .from('progress')
+      .select('record, updated_at')
+      .eq('user_id', userId)
+      .abortSignal(AbortSignal.timeout(READ_TIMEOUT_MS))
+      .maybeSingle()
     if (error) return { status: 'failed' }
     if (!data) return { status: 'none' }
-    const record = parseProgress(typeof data.record === 'string' ? data.record : JSON.stringify(data.record))
-    return { status: 'found', record, updatedAt: Date.parse(String(data.updated_at)) || 0 }
+    return readRecord(data.record, String(data.updated_at))
   } catch {
     return { status: 'failed' }
   }
