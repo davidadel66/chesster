@@ -46,6 +46,8 @@ export interface FakeState {
   signedIn: boolean;
   deleted: boolean;
   progress: Record<string, { record: unknown; updated_at: string }>;
+  /** Reading the progress record answers 500 while `progressReadDown` (a blip, an error, a paused project). */
+  progressReadDown: boolean;
   connections: FakeConnection[];
   /** The account's games, and the ones the next sync will add. */
   games: FakeGame[];
@@ -119,6 +121,7 @@ export async function installFakeSupabase(
     games: opts.games ?? [],
     pendingGames: opts.pendingGames ?? [],
     analysis: opts.analysis ?? [],
+    progressReadDown: false,
     gamesHold: null,
     gamesDown: false,
     connectionsHold: null,
@@ -227,6 +230,7 @@ export async function installFakeSupabase(
     }
     if (path === '/rest/v1/progress') {
       if (req.method() === 'GET') {
+        if (state.progressReadDown) return json(500, { code: 'XX000', details: null, hint: null, message: 'the database is unavailable' });
         const row = state.progress[user.id];
         const wantsObject = (req.headers()['accept'] ?? '').includes('pgrst.object');
         if (wantsObject) {

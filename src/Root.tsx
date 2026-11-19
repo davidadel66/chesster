@@ -4,7 +4,9 @@ import { useAccountGames } from './account/accountGames'
 import { useAnalysisQueue } from './account/analysisQueue'
 import { saveBotGame } from './account/games'
 import { createRemoteSaver, loadRemote, saveRemote } from './account/remote'
+import { afterRemoteRead, retryDelayMs } from './account/remoteRead'
 import { useSession } from './account/session'
+import type { Session } from './account/session'
 import { useVisitSync } from './account/visitSync'
 import App from './App'
 import { ErrorBoundary } from './components/ErrorBoundary'
@@ -32,7 +34,6 @@ import {
   streak,
 } from './progress/progress'
 import type { GameSummary, Goal, OpeningIndex, Progress, ReviewKind } from './progress/progress'
-import { mergeProgress } from './progress/merge'
 import { loadProgress, saveProgress } from './progress/storage'
 import { botRatingFor, yourRating } from './rating/rating'
 import { useRoute } from './route'
@@ -121,33 +122,52 @@ export function Root() {
   const analysis = useAnalysisQueue(session, visitSync, botGameBusy)
   // `at`: when progress was read or last changed; the headers' streak is as of then.
   const [{ progress, persisted, at }, setStored] = useState(() => ({ ...loadProgress(), at: Date.now() }))
-  // Signing in merges the browser's record with the account's, once per account (profiles spec).
-  const mergedFor = useRef<string | null>(null)
-  // The account whose record has merged into this one, so the record is final for this load (the rebuild pass waits for it).
-  const [mergedUser, setMergedUser] = useState<string | null>(null)
+  // Signing in merges the browser's record with the account's, once per sign-in (profiles spec). The account
+  // whose record has merged is `mergedSession` (the session object is one per sign-in): until then the record
+  // is not final for this load (the rebuild pass waits) and nothing is written to the account, so a failed
+  // read can never let the browser's copy overwrite the account's. A failed read is retried with backoff and
+  // on focus or coming back online; the browser keeps its copy meanwhile.
+  const [mergedSession, setMergedSession] = useState<Session | null>(null)
+  const accountMerged = session.status === 'in' && mergedSession === session
   useEffect(() => {
-    if (session.status !== 'in') {
-      if (session.status === 'out') mergedFor.current = null
-      return
-    }
+    if (session.status !== 'in' || mergedSession === session) return
     const { id } = session.user
-    if (mergedFor.current === id) return
-    mergedFor.current = id
     let live = true
-    void loadRemote(id).then((remote) => {
-      if (!live) return
-      setStored((s) => {
-        const merged = mergeProgress(s.progress, remote?.record ?? null)
-        const persistedNow = s.persisted && saveProgress(merged)
-        void saveRemote(id, merged)
-        return { progress: merged, persisted: persistedNow, at: Date.now() }
+    let inFlight = false
+    let attempt = 0
+    let timer: ReturnType<typeof setTimeout> | null = null
+    const read = () => {
+      if (!live || inFlight) return
+      if (timer !== null) clearTimeout(timer)
+      timer = null
+      inFlight = true
+      void loadRemote(id).then((remote) => {
+        inFlight = false
+        if (!live) return
+        if (remote.status === 'failed') {
+          timer = setTimeout(read, retryDelayMs(attempt++))
+          return
+        }
+        setStored((s) => {
+          const step = afterRemoteRead(s.progress, remote)
+          if (step.kind === 'retry') return s
+          const persistedNow = s.persisted && saveProgress(step.progress)
+          void saveRemote(id, step.progress)
+          return { progress: step.progress, persisted: persistedNow, at: Date.now() }
+        })
+        setMergedSession(session)
       })
-      setMergedUser(id)
-    })
+    }
+    read()
+    window.addEventListener('focus', read)
+    window.addEventListener('online', read)
     return () => {
       live = false
+      if (timer !== null) clearTimeout(timer)
+      window.removeEventListener('focus', read)
+      window.removeEventListener('online', read)
     }
-  }, [session])
+  }, [session, mergedSession])
   // The toasts waiting to show, the first one showing; each goes once it has shown for about 4 s.
   const [toasts, setToasts] = useState<ToastMessage[]>([])
   const lastToastId = useRef(0) // ids never repeat, so each toast gets its own timer
@@ -166,7 +186,7 @@ export function Root() {
   const change = (next: Progress, now: number, { quiet = false } = {}) => {
     if (quiet) {
       setStored({ progress: next, persisted: persisted && saveProgress(next), at: now })
-      if (session.status === 'in') remoteSaver.schedule(session.user.id, next)
+      if (accountMerged) remoteSaver.schedule(session.user.id, next)
       return
     }
     const goalMet = celebrateGoal(next, now)
@@ -181,14 +201,14 @@ export function Root() {
     if (fullDay !== null) showToast('Full day · reviews, a punish and a game')
     const saved = fullDay ?? afterMastery
     setStored({ progress: saved, persisted: persisted && saveProgress(saved), at: now })
-    if (session.status === 'in') remoteSaver.schedule(session.user.id, saved)
+    if (accountMerged) remoteSaver.schedule(session.user.id, saved)
   }
   /**
    * The rebuild pass (one-tree spec "Progress carried over"): the openings an earlier app's record names are
    * re-indexed from their one tree, once the record is final for this load (signed in: after the account's
    * record merged; else at once). Quiet: an opening already all Known is marked celebrated without a toast.
    */
-  const recordFinal = session.status === 'off' || session.status === 'out' || (session.status === 'in' && mergedUser === session.user.id)
+  const recordFinal = session.status === 'off' || session.status === 'out' || accountMerged
   const toRebuild = progress.rebuild?.join(' ') ?? '' // as a string: a stable effect dependency (ids have no spaces)
   const applyRebuild = useEffectEvent((results: [string, OpeningIndex | null | undefined][]) => {
     let next = progress
