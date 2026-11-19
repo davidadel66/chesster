@@ -32,7 +32,9 @@ const hashOf = (page: Page) => page.evaluate(() => (globalThis as unknown as { l
 async function open(page: Page, hash: string, ready: string): Promise<void> {
   await page.goto('about:blank');
   await page.goto(`/${hash}`);
-  await expect(page.getByTestId(ready).first()).toBeVisible();
+  // The gallery's lazy chunk and its three.js stage under SwiftShader can take over 5s when the suite runs in
+  // parallel (5.7s measured), so this wait gets more than the default.
+  await expect(page.getByTestId(ready).first()).toBeVisible({ timeout: 30_000 });
 }
 
 /** Stores `record` as the progress record before the app first loads. */
@@ -58,6 +60,8 @@ const SICILIAN_LAST = {
 };
 
 test('every page has the one header: brand, Openings, Progress, My Games in that order, its own link marked as the current page, then the account chip', async ({ page }) => {
+  // Seven full loads, two of them the gallery's three.js stage under SwiftShader, which is slow.
+  test.setTimeout(120_000);
   await installFakeSupabase(page);
   for (const s of SURFACES) {
     await open(page, s.hash, s.ready);
@@ -82,6 +86,8 @@ test('every page has the one header: brand, Openings, Progress, My Games in that
 });
 
 test('signed in, the account chip reads "Profile" on every page and is the current page on the profile', async ({ page }) => {
+  // Seven full loads, two of them the gallery's three.js stage under SwiftShader, which is slow.
+  test.setTimeout(120_000);
   const fake = await installFakeSupabase(page);
   await presetSignedIn(page, fake);
   for (const s of SURFACES) {
@@ -193,8 +199,33 @@ test('390px wide: the header fits the screen on the landing (with "Start learnin
   }
 });
 
-/** The boxes of the brand and the three links, rounded to whole pixels, and the header's own box. */
+/**
+ * Waits until the header's text is drawn in its real fonts. The faces load with `font-display: swap`, so until
+ * they arrive the brand is drawn in the fallback serif, which is about 23px wider and pushes the links along.
+ * Each face is asked for by the element's own computed font, so a failed load fails the test here.
+ */
+async function headerFontsLoaded(page: Page): Promise<void> {
+  await header(page)
+    .locator('[data-testid="brand-link"], [data-testid="brand-link"] em, a.nav-link')
+    .evaluateAll(async (els) => {
+      type Style = { fontStyle: string; fontWeight: string; fontSize: string; fontFamily: string };
+      const g = globalThis as unknown as {
+        getComputedStyle(e: unknown): Style;
+        document: { fonts: { load(font: string, text: string): Promise<unknown[]>; ready: Promise<unknown> } };
+      };
+      for (const el of els) {
+        const s = g.getComputedStyle(el);
+        const font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        const faces = await g.document.fonts.load(font, el.textContent ?? '');
+        if (faces.length === 0) throw new Error(`no web font face for "${font}"`);
+      }
+      await g.document.fonts.ready;
+    });
+}
+
+/** The boxes of the brand and the three links and the header's own box, measured once the fonts are in. */
 async function headerGeometry(page: Page) {
+  await headerFontsLoaded(page);
   const box = async (id: string) => {
     const b = await header(page).getByTestId(id).boundingBox();
     expect(b, `${id} has a box`).not.toBeNull();
