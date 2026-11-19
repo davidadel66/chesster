@@ -2,6 +2,13 @@
 
 What changed in chesster (e4pawn until 2026-11-19) and why, newest first. The vision map's History tab (`docs/vision.html`) draws this file; `/flow` adds an entry when work lands. Each entry: a `## YYYY-MM-DD — Title` heading, then `Branch:`, `Merge:` or `Commits:`, `Touches:` and `Sources:` lines, a blank line and the text.
 
+## 2026-11-19 — Explore no longer shows the mistakes chip
+Branch: feat/remove-mistakes-chip
+Touches: src/components, src/App.css, e2e
+Sources: doc:CLAUDE.md
+
+The owner's call: the "?" chip that ended Explore's reply row and its End of line row is gone, with the mistakes list, its back chip and the mistake-and-punish replay on the Explore board. The mistakes stay in the trees, and Practice's Punish mode drills them as before.
+
 ## 2026-11-19 — e4pawn is renamed chesster
 Branch: chore/rename-chesster
 Touches: index.html, src/components, src/landing, src/account, api/_lib
