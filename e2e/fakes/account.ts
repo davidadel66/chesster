@@ -57,6 +57,8 @@ export interface FakeState {
   /** Reading the games: each GET waits for `gamesHold` when set, and answers 500 while `gamesDown`. */
   gamesHold: Promise<void> | null;
   gamesDown: boolean;
+  /** Reading the analysis rows: each GET waits for `analysisHold` when set. */
+  analysisHold: Promise<void> | null;
   /** Reading the connections: each GET waits for `connectionsHold` when set, and answers 500 while `connectionsDown`. */
   connectionsHold: Promise<void> | null;
   connectionsDown: boolean;
@@ -124,6 +126,7 @@ export async function installFakeSupabase(
     progressReadDown: false,
     gamesHold: null,
     gamesDown: false,
+    analysisHold: null,
     connectionsHold: null,
     connectionsDown: false,
     syncHold: null,
@@ -195,7 +198,7 @@ export async function installFakeSupabase(
         if (state.gamesDown) {
           return json(500, { code: 'XX000', details: null, hint: null, message: 'the database is unavailable' });
         }
-        return json(200, pageById(state.games, url).map((g) => ({ id: g.id, summary: g.summary })));
+        return json(200, pageById(state.games, url).map((g) => ({ id: g.id, summary: g.summary })), exactCount(req.headers(), state.games.length));
       }
       const body = req.postDataJSON() as FakeGame | FakeGame[];
       for (const g of Array.isArray(body) ? body : [body]) if (!state.games.some((x) => x.id === g.id)) state.games.push(g);
@@ -203,7 +206,8 @@ export async function installFakeSupabase(
     }
     if (path === '/rest/v1/game_analysis') {
       if (req.method() === 'GET') {
-        return json(200, pageById(state.analysis, url).map((r) => ({ ...r, user_id: user.id })));
+        if (state.analysisHold) await state.analysisHold;
+        return json(200, pageById(state.analysis, url).map((r) => ({ ...r, user_id: user.id })), exactCount(req.headers(), state.analysis.length));
       }
       if (req.method() === 'POST') {
         // An upsert on (user_id, id); RLS lets a row in only for a game of the account's.
@@ -252,6 +256,12 @@ export async function installFakeSupabase(
   return state;
 }
 
+/** `select(…, { count: 'exact' })` (the `Prefer: count=exact` header): the table's total rides in Content-Range, as PostgREST sends it. */
+function exactCount(headers: Record<string, string>, total: number): Record<string, string> {
+  if (!(headers['prefer'] ?? '').includes('count=exact')) return {};
+  return { 'content-range': `*/${total}`, 'access-control-expose-headers': 'content-range' };
+}
+
 /** `.order('id').range(from, to)` as PostgREST receives it (offset and limit): the rows in id order, that page of them. */
 function pageById<T extends { id: string }>(rows: T[], url: URL): T[] {
   const offset = Number(url.searchParams.get('offset') ?? 0);
@@ -283,18 +293,18 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
     if (state.syncDown) return json(route, 500, { error: 'the sync is down' });
     const newest = Math.max(0, ...state.connections.map((c) => (c.last_synced_at ? Date.parse(c.last_synced_at) : 0)));
     if (state.syncThrottleMs > 0 && newest > 0 && Date.now() - newest < state.syncThrottleMs) {
-      return json(route, 200, { connections: state.connections, added: 0, skipped: true });
+      return json(route, 200, { connections: state.connections, added: 0, changed: 0, skipped: true });
     }
     const at = new Date().toISOString();
     if (state.syncSiteError !== null) {
       state.connections = state.connections.map((c) => ({ ...c, last_error: state.syncSiteError })); // not synced: the time stays
-      return json(route, 200, { connections: state.connections, added: 0, skipped: false });
+      return json(route, 200, { connections: state.connections, added: 0, changed: 0, skipped: false });
     }
     const added = state.pendingGames.length;
     state.games.push(...state.pendingGames);
     state.pendingGames = [];
     state.connections = state.connections.map((c) => ({ ...c, last_synced_at: at, last_error: null }));
-    return json(route, 200, { connections: state.connections, added, skipped: false });
+    return json(route, 200, { connections: state.connections, added, changed: 0, skipped: false });
   });
   await page.route('**/api/connect/**', async (route) => {
     const req = route.request();

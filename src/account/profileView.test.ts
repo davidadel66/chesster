@@ -23,18 +23,18 @@ describe('connectionRow', () => {
   })
 
   it('is not connected when the site has no row, connecting while the connect call runs', () => {
-    expect(connectionRow({ status: 'done', connections: [lichess] }, 'chesscom', 'idle')).toEqual({ state: 'not-connected', connecting: false })
-    expect(connectionRow({ status: 'done', connections: [] }, 'chesscom', 'connecting')).toEqual({ state: 'not-connected', connecting: true })
+    expect(connectionRow({ status: 'done', value: [lichess] }, 'chesscom', 'idle')).toEqual({ state: 'not-connected', connecting: false })
+    expect(connectionRow({ status: 'done', value: [] }, 'chesscom', 'connecting')).toEqual({ state: 'not-connected', connecting: true })
   })
 
   it('is connected with the site’s row; the games link once it has synced', () => {
-    expect(connectionRow({ status: 'done', connections: [lichess] }, 'lichess', 'idle')).toEqual({
+    expect(connectionRow({ status: 'done', value: [lichess] }, 'lichess', 'idle')).toEqual({
       state: 'connected',
       connection: lichess,
       syncing: false,
       gamesLink: false,
     })
-    expect(connectionRow({ status: 'done', connections: [synced] }, 'lichess', 'syncing')).toEqual({
+    expect(connectionRow({ status: 'done', value: [synced] }, 'lichess', 'syncing')).toEqual({
       state: 'connected',
       connection: synced,
       syncing: true,
@@ -43,23 +43,23 @@ describe('connectionRow', () => {
   })
 
   it('a site just connected shows the connect call’s row until the connections reload', () => {
-    expect(connectionRow({ status: 'done', connections: [] }, 'lichess', 'syncing', lichess)).toEqual({
+    expect(connectionRow({ status: 'done', value: [] }, 'lichess', 'syncing', lichess)).toEqual({
       state: 'connected',
       connection: lichess,
       syncing: true,
       gamesLink: false,
     })
-    expect(connectionRow({ status: 'done', connections: [synced] }, 'lichess', 'idle', lichess), 'the read row wins').toMatchObject({ connection: synced })
+    expect(connectionRow({ status: 'done', value: [synced] }, 'lichess', 'idle', lichess), 'the read row wins').toMatchObject({ connection: synced })
   })
 
   it('a site just disconnected reads as not connected even while the read still has it', () => {
-    expect(connectionRow({ status: 'done', connections: [synced] }, 'lichess', 'idle', 'gone')).toEqual({ state: 'not-connected', connecting: false })
-    expect(connectionRow({ status: 'done', connections: [synced] }, 'lichess', 'disconnecting')).toMatchObject({ state: 'connected', syncing: false })
+    expect(connectionRow({ status: 'done', value: [synced] }, 'lichess', 'idle', 'gone')).toEqual({ state: 'not-connected', connecting: false })
+    expect(connectionRow({ status: 'done', value: [synced] }, 'lichess', 'disconnecting')).toMatchObject({ state: 'connected', syncing: false })
   })
 
   it('no games link after a sync that failed', () => {
     const failed = { ...synced, last_error: 'Chess.com did not answer' }
-    expect(connectionRow({ status: 'done', connections: [failed] }, 'lichess', 'idle')).toMatchObject({ state: 'connected', gamesLink: false })
+    expect(connectionRow({ status: 'done', value: [failed] }, 'lichess', 'idle')).toMatchObject({ state: 'connected', gamesLink: false })
   })
 })
 

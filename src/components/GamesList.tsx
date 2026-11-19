@@ -1,13 +1,12 @@
 import { useMemo, useState } from 'react'
 import { RESULT_LABEL, SIDE_LABEL, SPEED_LABEL, STAGE_LABEL, formatPercent } from '../analysis/aggregate'
-import type { AnalysedGame } from '../analysis/aggregate'
-import { SITE_LABEL, gameDate, gameRow } from '../analysis/oneGame'
+import type { AnalysedGame, ListedGame } from '../analysis/aggregate'
+import { SITE_LABEL, gameDate, gameRow, waitingRow } from '../analysis/oneGame'
 import type { GameRow } from '../analysis/oneGame'
 import { openingById } from '../openings'
 
 /** Rows shown before "Show all {n} games". */
 const FIRST_ROWS = 8
-
 
 /**
  * The games list (game-analysis spec "Games"): one row per game of the selection, newest first, with its date,
@@ -15,11 +14,23 @@ const FIRST_ROWS = 8
  * "Show all". On a phone each row is a card.
  */
 export function GamesList({ games, now, onOpen }: { games: AnalysedGame[]; now: number; onOpen: (game: AnalysedGame) => void }) {
+  return <List games={games} toRow={gameRow} now={now} onOpen={onOpen} />
+}
+
+/**
+ * The same list while the analysis rows are still being read (fast-sync spec "Games before analysis"): each
+ * game's own facts, the analysis's cells blank, and no game opens yet.
+ */
+export function WaitingGamesList({ games, now }: { games: ListedGame[]; now: number }) {
+  return <List games={games} toRow={waitingRow} now={now} />
+}
+
+function List<T extends ListedGame>({ games, toRow, now, onOpen }: { games: T[]; toRow: (game: T) => GameRow; now: number; onOpen?: (game: T) => void }) {
   const [all, setAll] = useState(false)
   const shown = useMemo(() => (all ? games : games.slice(0, FIRST_ROWS)), [games, all])
-  const rows = useMemo(() => shown.map(gameRow), [shown])
+  const rows = useMemo(() => shown.map(toRow), [shown, toRow])
   return (
-    <section className="games-list-section" aria-labelledby="games-list-title" data-testid="games-list">
+    <section className="games-list-section" aria-labelledby="games-list-title" data-testid="games-list" data-waiting={onOpen ? undefined : ''}>
       <h2 id="games-list-title">Games</h2>
       <div className="games-card games-list">
         <div className="games-list-head" aria-hidden="true">
@@ -33,7 +44,7 @@ export function GamesList({ games, now, onOpen }: { games: AnalysedGame[]; now: 
         <ol className="games-list-rows">
           {rows.map((r, i) => (
             <li key={r.id}>
-              <GameRowButton row={r} now={now} onClick={() => onOpen(shown[i])} />
+              <GameRowButton row={r} now={now} onClick={onOpen && (() => onOpen(shown[i]))} />
             </li>
           ))}
         </ol>
@@ -47,10 +58,10 @@ export function GamesList({ games, now, onOpen }: { games: AnalysedGame[]; now: 
   )
 }
 
-function GameRowButton({ row, now, onClick }: { row: GameRow; now: number; onClick: () => void }) {
+function GameRowButton({ row, now, onClick }: { row: GameRow; now: number; onClick?: () => void }) {
   const opening = openingById(row.openingId)
   return (
-    <button type="button" className="game-row" data-testid="game-row" data-id={row.id} onClick={onClick}>
+    <button type="button" className="game-row" data-testid="game-row" data-id={row.id} disabled={!onClick} onClick={onClick}>
       <span className="game-row-date" data-testid="game-row-date">
         {gameDate(row.playedAt, now)} · {SITE_LABEL[row.site]}
         {row.speed && ` · ${SPEED_LABEL[row.speed]}`}

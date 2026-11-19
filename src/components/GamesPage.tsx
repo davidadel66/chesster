@@ -3,11 +3,11 @@ import type { ReactNode } from 'react'
 import { FOLD_WAIT_MS, foldDue, newerRows } from '../analysis/aggregate'
 import { workList } from '../analysis/queue'
 import type { AnalysisRow } from '../analysis/queue'
-import { loadAnalysisRows } from '../account/analysis'
+import type { AccountStore } from '../account/accountData'
 import type { AnalysisQueue } from '../account/analysisQueue'
-import { PLATFORM_LABEL, syncNow, useConnections } from '../account/connections'
+import { PLATFORM_LABEL, syncNow } from '../account/connections'
 import type { Connection } from '../account/connections'
-import { loadAccountGames } from '../account/games'
+import { useNow } from '../account/now'
 import { useSession } from '../account/session'
 import type { Session } from '../account/session'
 import { syncedText, visitFailure } from '../account/synced'
@@ -20,7 +20,9 @@ import { SiteHeader } from './SiteHeader'
 interface GamesPageProps {
   /** The filters' query from the hash (`#/games?range=1y…`). */
   query: string
-  /** The sync on visit (Root): "Syncing…" while it runs; the page reads again when it finishes. */
+  /** The account's connections, games and analysis rows (Root's one copy): the page reads nothing itself. */
+  account: AccountStore
+  /** The sync on visit (Root): "Syncing…" while it runs. */
   visitSync: VisitSync
   /** The analysis queue (Root): its new rows fold into the page; its progress shows while games wait. */
   analysis: AnalysisQueue
@@ -29,69 +31,36 @@ interface GamesPageProps {
 /**
  * `#/games` (profiles spec, ticket 03; game-analysis 04): one state block (accounts off, signed out, loading, a
  * failed load, no site connected, no games yet, or the connection status with Refresh), then the stage-first
- * analysis of the account's games (synced by the server; bot games aren't on the page). Keyed by the account, so
- * signing out (or in as someone else) starts the page over and the last account's games leave the screen.
+ * analysis of the account's games (synced by the server; bot games aren't on the page). The games show as soon as
+ * the connections and the games are read; the analysis rows fill in when they land (fast-sync 02). Keyed by the
+ * account, so signing out (or in as someone else) starts the page over.
  */
-export function GamesPage({ query, visitSync, analysis }: GamesPageProps) {
+export function GamesPage({ query, account, visitSync, analysis }: GamesPageProps) {
   const session = useSession()
   const userId = session.status === 'in' ? session.user.id : null
-  return <GamesPageBody key={userId ?? session.status} session={session.status} userId={userId} query={query} visitSync={visitSync} analysis={analysis} />
+  return <GamesPageBody key={userId ?? session.status} session={session.status} userId={userId} query={query} account={account} visitSync={visitSync} analysis={analysis} />
 }
 
 type Games = Record<string, GameSummary>
 type Rows = Record<string, AnalysisRow>
-type AccountGames = { status: 'loading' | 'done'; games: Games; rows: Rows } | { status: 'error'; message: string; games: Games; rows: Rows }
+const NO_SITES: Connection[] = []
+const NO_GAMES: Games = {}
+const NO_ROWS: Rows = {}
 
-function GamesPageBody({
-  session,
-  userId,
-  query,
-  visitSync,
-  analysis,
-}: {
-  session: Session['status']
-  userId: string | null
-  query: string
-  visitSync: VisitSync
-  analysis: AnalysisQueue
-}) {
-  const { load: connectionsLoad, connections, loading: loadingConnections, reload: reloadConnections } = useConnections(userId, visitSync.version)
-  const [account, setAccount] = useState<AccountGames>({ status: userId === null ? 'done' : 'loading', games: {}, rows: {} })
+function GamesPageBody({ session, userId, query, account, visitSync, analysis }: GamesPageProps & { session: Session['status']; userId: string | null }) {
+  const { connections: connectionsLoad, games: gamesLoad, analysis: rowsLoad, applySync, reload } = account
+  const connections = connectionsLoad.status === 'done' ? connectionsLoad.value : NO_SITES
+  const games = gamesLoad.status === 'done' ? gamesLoad.value : NO_GAMES
+  // A failed read of the analyses doesn't fail the games: the page shows the queue's rows (the queue reads them itself).
+  const readRows = rowsLoad.status === 'done' ? rowsLoad.value : NO_ROWS
   const [refreshing, setRefreshing] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
-  // Only the latest load lands (a Retry or a Refresh can overlap the one before); the returned cancel drops
-  // whatever load is still open (the page's effect calls it on unmount). A reload that fails after games
-  // have landed keeps them on screen and says so; a first load that fails is the error state.
-  const latest = useRef(0)
-  const loadGames = useCallback((): (() => void) => {
-    const ticket = ++latest.current
-    const cancel = () => {
-      latest.current++
-    }
-    if (userId === null) return cancel
-    // A failed read of the analyses doesn't fail the games: the page keeps the rows it had (and the queue's).
-    Promise.all([loadAccountGames(userId), loadAnalysisRows(userId).catch(() => null)]).then(
-      ([games, rows]) => {
-        if (latest.current === ticket) setAccount((a) => ({ status: 'done', games, rows: rows ?? a.rows }))
-      },
-      (e: unknown) => {
-        if (latest.current !== ticket) return
-        const message = e instanceof Error ? e.message : String(e)
-        setAccount((a) => (a.status === 'done' ? a : { status: 'error', message, games: a.games, rows: a.rows }))
-        setNotice(`Your games didn’t reload: ${message}`)
-      },
-    )
-    return cancel
-  }, [userId])
-  // Read on open, and again when the sync on visit has fetched (its version moves).
-  useEffect(() => loadGames(), [loadGames, visitSync.version])
   const retry = () => {
     setNotice(null)
-    if (connectionsLoad.status === 'error') reloadConnections()
-    if (account.status === 'done') return
-    setAccount((a) => ({ status: 'loading', games: a.games, rows: a.rows }))
-    loadGames()
+    if (connectionsLoad.status === 'error') reload('connections')
+    if (gamesLoad.status === 'error') reload('games')
+    if (rowsLoad.status === 'error') reload('analysis')
   }
 
   const syncing = refreshing || visitSync.status === 'syncing'
@@ -101,27 +70,28 @@ function GamesPageBody({
     setNotice(null)
     try {
       const result = await syncNow()
+      applySync(result)
       setNotice(result.skipped ? 'Synced less than a minute ago.' : result.added === 0 ? 'No new games.' : `${result.added} new ${result.added === 1 ? 'game' : 'games'}.`)
-      reloadConnections()
-      loadGames()
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'The sync failed.')
     }
     setRefreshing(false)
-  }, [userId, syncing, reloadConnections, loadGames])
-  // A failed sync on visit shows beside Refresh until a later sync (a Refresh) lands.
-  const shownNotice = notice ?? visitFailure(visitSync, connections.map((c) => c.last_synced_at))
+  }, [userId, syncing, applySync])
+  // A reload that failed after games had landed keeps them on screen and says so; a failed sync on visit shows
+  // beside Refresh until a later sync (a Refresh) lands.
+  const shownNotice =
+    (account.gamesReloadError !== null ? `Your games didn’t reload: ${account.gamesReloadError}` : null) ?? notice ?? visitFailure(visitSync, connections.map((c) => c.last_synced_at))
 
-  // The page's rows: the ones it read and the queue's, the newer of each, the queue's folded in a few at a time;
-  // the count is live.
-  const folded = useFoldedRows(analysis, Object.keys(account.rows).length)
-  const rows = useMemo(() => newerRows(account.rows, folded), [account.rows, folded])
-  const count = useMemo(() => workList(account.games, newerRows(account.rows, analysis.rows)), [account.games, account.rows, analysis.rows])
+  // The page's rows: the ones the store read and the queue's, the newer of each, the queue's folded in a few at a
+  // time; the count is live. Until the store's rows have landed there are none to show, and no count.
+  const folded = useFoldedRows(analysis, Object.keys(readRows).length)
+  const rows = useMemo(() => newerRows(readRows, folded), [readRows, folded])
+  const count = useMemo(() => workList(games, newerRows(readRows, analysis.rows)), [games, readRows, analysis.rows])
   const { state, analysis: withAnalysis } = gamesView({
     session,
-    connections: connectionsLoad.status === 'error' ? 'error' : loadingConnections ? 'loading' : connections.length,
-    accountGames: account.status,
-    games: Object.values(account.games).filter((g) => g.source !== 'bot').length,
+    connections: connectionsLoad.status === 'done' ? connections.length : connectionsLoad.status,
+    accountGames: gamesLoad.status,
+    games: Object.values(games).filter((g) => g.source !== 'bot').length,
   })
   const refreshRow = (
     <div className="games-status-actions">
@@ -157,7 +127,7 @@ function GamesPageBody({
         {state === 'loading' && <StateBlock testId="games-loading" title="Loading your games…" busy />}
         {state === 'error' && (
           <StateBlock testId="games-error" title="Your games didn’t load.">
-            <p className="games-state-detail">{connectionsLoad.status === 'error' ? connectionsLoad.message : account.status === 'error' ? account.message : ''}</p>
+            <p className="games-state-detail">{connectionsLoad.status === 'error' ? connectionsLoad.message : gamesLoad.status === 'error' ? gamesLoad.message : ''}</p>
             <button type="button" className="btn-primary" data-testid="games-retry" onClick={retry}>
               Retry
             </button>
@@ -185,7 +155,12 @@ function GamesPageBody({
           </section>
         )}
         {withAnalysis && (
-          <GamesAnalysis games={account.games} rows={rows} progress={{ status: analysis.status, pace: analysis.pace, done: count.done, total: count.total, onRetry: analysis.retry }} query={query} />
+          <GamesAnalysis
+            games={games}
+            rows={rowsLoad.status === 'loading' ? null : rows}
+            progress={{ status: analysis.status, pace: analysis.pace, done: count.done, total: count.total, onRetry: analysis.retry }}
+            query={query}
+          />
         )}
       </main>
     </div>
@@ -238,13 +213,14 @@ function useFoldedRows(queue: AnalysisQueue, read: number): Rows {
 }
 
 function StatusList({ connections }: { connections: Connection[] }) {
+  const now = useNow() // "synced 3 min ago" keeps counting while the page is open
   return (
     <ul className="games-status-list">
       {connections.map((c) => (
         <li key={c.platform} data-testid={`status-${c.platform}`} data-error={c.last_error !== null}>
           <span className="games-status-name">{PLATFORM_LABEL[c.platform]}</span>
           <span className="games-status-user">{c.username}</span>
-          <span className="games-status-when">{syncedText(c)}</span>
+          <span className="games-status-when">{syncedText(c, now)}</span>
         </li>
       ))}
     </ul>

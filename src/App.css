@@ -2194,8 +2194,12 @@ button:disabled {
   cursor: pointer;
 }
 
-.game-row:hover {
+.game-row:hover:enabled {
   background: var(--surface-2);
+}
+
+.game-row:disabled {
+  cursor: default;
 }
 
 .game-row-date,

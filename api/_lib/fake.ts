@@ -5,6 +5,7 @@ import type { Deps } from './deps'
  * A fake of the slice of Supabase the functions use, for Vitest: tables as arrays of rows, the chainable
  * query builder for select/eq/order/range/upsert/delete/maybeSingle, and auth.getUser by a token→user map.
  * `maxRows`, when set, caps every select the way a project's "Max rows" does: silently, after `range`.
+ * A select asked for `{ count: 'exact' }` also answers `count`: every matching row, whatever the range or the cap.
  * `failWrites` makes every upsert/insert into the named tables answer that error and write nothing.
  * `log`, when given, gets one entry per round trip (each awaited query: its table and operation), in order.
  */
@@ -24,6 +25,7 @@ function builder(db: FakeDb, table: string) {
   let conflict: string[] = []
   let ignoreDuplicates = false
   let single = false
+  let counted = false
   const orders: string[] = []
   let window: [number, number] | null = null
   const run = () => {
@@ -54,10 +56,13 @@ function builder(db: FakeDb, table: string) {
     if (single) return { data: matches[0] ?? null, error: null }
     const sorted = orders.length ? matches.slice().sort(byOrder) : matches
     const ranged = window ? sorted.slice(window[0], window[1] + 1) : sorted
-    return { data: db.maxRows === undefined ? ranged : ranged.slice(0, db.maxRows), error: null }
+    return { data: db.maxRows === undefined ? ranged : ranged.slice(0, db.maxRows), error: null, ...(counted ? { count: matches.length } : {}) }
   }
   const api = {
-    select: () => api,
+    select(_columns?: string, o?: { count?: 'exact' }) {
+      counted = o?.count === 'exact'
+      return api
+    },
     eq(col: string, v: unknown) {
       filters.push((r) => r[col] === v)
       return api
@@ -104,7 +109,7 @@ function builder(db: FakeDb, table: string) {
       payload = Array.isArray(p) ? p : [p]
       return api
     },
-    then(resolve: (v: { data: unknown; error: { message: string } | null }) => unknown, reject?: (e: unknown) => unknown) {
+    then(resolve: (v: { data: unknown; error: { message: string } | null; count?: number }) => unknown, reject?: (e: unknown) => unknown) {
       db.log?.push({ table, op })
       return Promise.resolve(run()).then(resolve, reject)
     },

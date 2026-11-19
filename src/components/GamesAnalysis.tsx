@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { analysedGames, filterGames, filtersQuery, focusOf, formatPercent, headline, parseFilters, stageRows } from '../analysis/aggregate'
+import { analysedGames, filterGames, filtersQuery, focusOf, formatPercent, headline, listedGames, parseFilters, stageRows } from '../analysis/aggregate'
 import type { AnalysedGame, GamesFilters, StageFocus } from '../analysis/aggregate'
 import type { AnalysisRow } from '../analysis/queue'
 import { OPENINGS } from '../openings'
@@ -11,7 +11,7 @@ import type { AnalysisProgressProps } from './AnalysisProgress'
 import { BookBody } from './BookBody'
 import { GameDialog } from './GameDialog'
 import { GamesFilterBar } from './GamesFilterBar'
-import { GamesList } from './GamesList'
+import { GamesList, WaitingGamesList } from './GamesList'
 import { GamesSkeleton } from './GamesSkeleton'
 import { StageStrip } from './StageStrip'
 import { LaterStage } from './StageViews'
@@ -19,8 +19,8 @@ import { LaterStage } from './StageViews'
 interface GamesAnalysisProps {
   /** The account's games. */
   games: Record<string, GameSummary>
-  /** Their analyses, as the page shows them (the queue's new rows folded in a few at a time). */
-  rows: Record<string, AnalysisRow>
+  /** Their analyses, as the page shows them (the queue's new rows folded in a few at a time); null while they are still being read. */
+  rows: Record<string, AnalysisRow> | null
   /** The analysis's progress right now: the bar while games wait. */
   progress: AnalysisProgressProps
   /** The filters' query from the hash (`#/games?…`). */
@@ -33,8 +33,37 @@ const PANEL_TITLE: Record<StageFocus, string> = { opening: 'Book & after book', 
  * The stage-first Games page over your analysed games (game-analysis spec "The page", prototype variant B):
  * the filters (kept in the URL), the analysis's progress while games wait, the headline, the stage strip, then the
  * focused stage. With nothing analysed yet, the page's shape as shimmering placeholders under the progress.
+ * While the analysis rows are still being read (`rows` null): the filters, the placeholders and the games
+ * themselves, with no count of analysed games.
  */
 export function GamesAnalysis({ games, rows, progress, query }: GamesAnalysisProps) {
+  if (rows === null) return <GamesWaiting games={games} query={query} />
+  return <GamesAnalysed games={games} rows={rows} progress={progress} query={query} />
+}
+
+/** A filter change replaces the hash (no history entry); the route re-renders the page with the new query. */
+const setFilters = (next: GamesFilters) => location.replace(gamesHash(filtersQuery(next)))
+const openingsOf = (list: { game: GameSummary }[]) => {
+  const ids = new Set(list.map((g) => g.game.openingId))
+  return OPENINGS.map((o) => o.id).filter((id) => ids.has(id))
+}
+
+function GamesWaiting({ games, query }: Pick<GamesAnalysisProps, 'games' | 'query'>) {
+  const filters = useMemo(() => parseFilters(query), [query])
+  const all = useMemo(() => listedGames(games), [games])
+  const [now] = useState(() => Date.now())
+  const selected = useMemo(() => filterGames(all, filters, now), [all, filters, now])
+  const openings = useMemo(() => openingsOf(all), [all])
+  return (
+    <div className="games-analysis-page" aria-busy="true">
+      <GamesFilterBar filters={filters} openings={openings} onChange={setFilters} />
+      <GamesSkeleton />
+      <WaitingGamesList key={query} games={selected} now={now} />
+    </div>
+  )
+}
+
+function GamesAnalysed({ games, rows, progress, query }: GamesAnalysisProps & { rows: Record<string, AnalysisRow> }) {
   const filters = useMemo(() => parseFilters(query), [query])
   const [focus, setFocus] = useState<StageFocus>('opening')
   // The one game open, at a move: the list opens it at your first graded move in the focused stage; the stage
@@ -44,12 +73,7 @@ export function GamesAnalysis({ games, rows, progress, query }: GamesAnalysisPro
   const all = useMemo(() => analysedGames(games, rows), [games, rows])
   const [now] = useState(() => Date.now()) // the time range runs back from when the page opened
   const selected = useMemo(() => filterGames(all, filters, now), [all, filters, now])
-  const openings = useMemo(() => {
-    const ids = new Set(all.map((g) => g.game.openingId))
-    return OPENINGS.map((o) => o.id).filter((id) => ids.has(id))
-  }, [all])
-  // A filter change replaces the hash (no history entry); the route re-renders the page with the new query.
-  const setFilters = (next: GamesFilters) => location.replace(gamesHash(filtersQuery(next)))
+  const openings = useMemo(() => openingsOf(all), [all])
 
   // The second child of the page in both of its shapes below, so React keeps the one bar (and its state) as the
   // first games land, and it eases forward instead of starting over.

@@ -233,6 +233,7 @@ test('sync on return: a tab shown again after 15 minutes syncs once and the page
   await expect.poll(() => syncs(fake)).toBe(1);
   await expect(gameCount(page)).toHaveText('5');
   await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
+  expect(siteReads(fake), 'the sync is posted from what the tab knows, with no read of the connections').toBe(reads);
 
   // Hidden and shown again within 15 minutes of that sync: nothing.
   await setVisible(page, false);
@@ -281,6 +282,130 @@ test('sync on return: showing the tab while a Refresh still runs starts no secon
   expect(syncs(fake), 'none beside the Refresh').toBe(1);
   release();
   await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
+});
+
+// ---- One account store (fast-sync 02): the connections, the games and the analysis rows are read once, by Root.
+
+/** GETs of a table through the Data API (the Disconnect dialog's count is a HEAD, the queue's writes are POSTs). */
+const gets = (fake: { requests: string[] }, table: 'connections' | 'games' | 'game_analysis') => fake.requests.filter((r) => r.startsWith(`GET /rest/v1/${table}?`)).length;
+/**
+ * The analysis queue's own reads, per start: until fast-sync 03 it reads the games and the analysis rows itself,
+ * once the visit's sync has settled (and again after a sync that added games). Ticket 03 makes this 0.
+ */
+const QUEUE_READS = 1;
+const storeReads = (fake: { requests: string[] }) => ({ connections: gets(fake, 'connections'), games: gets(fake, 'games'), analysis: gets(fake, 'game_analysis') });
+/** The store's one read of each, and the queue's own of the games and the rows after `queueStarts` starts. */
+const readOnce = (queueStarts = 1) => ({ connections: 1, games: 1 + queueStarts * QUEUE_READS, analysis: 1 + queueStarts * QUEUE_READS });
+
+test('one store: a visit with a fresh site reads the connections, the games and the analysis rows once each, and syncs nothing', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(gameCount(page)).toHaveText('4');
+  await expect.poll(() => storeReads(fake), 'one read each from Root; the queue’s own beside them').toEqual(readOnce());
+  await page.waitForTimeout(500);
+  expect(storeReads(fake), 'and no more').toEqual(readOnce());
+  expect(syncs(fake)).toBe(0);
+});
+
+test('one store: a stale site with nothing new costs one sync and no read after it; the status line comes from the answer', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [stale()], games: fourGames(), analysis: allRows() });
+  let release = () => {};
+  fake.syncHold = new Promise<void>((r) => (release = r));
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  // While the sync is held: the store has read each once (the queue waits for the sync until ticket 03).
+  await expect(gameCount(page)).toHaveText('4');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 30 min ago');
+  await expect.poll(() => syncs(fake)).toBe(1);
+  expect(storeReads(fake)).toEqual(readOnce(0));
+
+  release();
+  await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
+  await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
+  await expect.poll(() => storeReads(fake), 'only the queue’s own start reads after the sync').toEqual(readOnce());
+  await page.waitForTimeout(500);
+  expect(storeReads(fake), 'nothing is read again for a sync that changed nothing').toEqual(readOnce());
+  expect(syncs(fake)).toBe(1);
+});
+
+test('one store: Games → Profile → Games reads nothing again', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(gameCount(page)).toHaveText('4');
+  await expect.poll(() => storeReads(fake)).toEqual(readOnce());
+
+  await goHash(page, '#/profile');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced just now');
+  await expect(page.getByTestId('connection-lichess-count')).toContainText('4');
+  await goHash(page, '#/games');
+  await expect(gameCount(page)).toHaveText('4');
+  await expect(page.getByTestId('games-loading'), 'no loading state on the way back').toHaveCount(0);
+  await page.waitForTimeout(500);
+  expect(storeReads(fake)).toEqual(readOnce());
+});
+
+test('one store: the games show while the analysis rows are still being read, with no analysed count; the rows fill in when they land', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
+  let release = () => {};
+  fake.analysisHold = new Promise<void>((r) => (release = r));
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  // The status and the games themselves: no Loading…, no count of analysed games, no numbers yet.
+  await expect(page.getByTestId('games-status')).toBeVisible();
+  const list = page.getByTestId('games-list');
+  await expect(list.getByTestId('game-row')).toHaveCount(4);
+  await expect(list.getByTestId('game-row').first()).toContainText('Sicilian');
+  await expect(list.getByTestId('game-row').first()).toBeDisabled();
+  await expect(list.getByTestId('game-row-accuracy').first()).toHaveText('–');
+  await expect(page.getByTestId('games-loading')).toHaveCount(0);
+  await expect(page.getByTestId('games-analysis'), 'no “Analysing 0 of 4” before the rows are read').toHaveCount(0);
+  await expect(page.getByTestId('analysis-progress')).toHaveCount(0);
+  await expect(report(page)).toHaveCount(0);
+
+  release();
+  await expect(gameCount(page)).toHaveText('4');
+  await expect(list.getByTestId('game-row').first()).toBeEnabled();
+  await expect(list.getByTestId('game-row-accuracy').first()).not.toHaveText('–');
+  await expect(page.getByTestId('games-analysis'), 'every game analysed: still no count').toHaveCount(0);
+});
+
+test('one store: “synced just now” reads “synced 2 min ago” two minutes later, on My Games and on the Profile tile, with no request made', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
+  await page.clock.install();
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
+  await expect.poll(() => storeReads(fake)).toEqual(readOnce());
+  const made = fake.requests.length;
+  await page.clock.fastForward('02:00');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 2 min ago');
+
+  await goHash(page, '#/profile');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced 2 min ago');
+  await page.clock.fastForward('01:00');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced 3 min ago');
+  expect(fake.requests.slice(made), 'the lines tick on the page’s own clock').toEqual([]);
+});
+
+test('one store: a sync that adds a game shows it after one read of the games, and none of the connections or the analysis rows', async ({ page }) => {
+  const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)];
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(gameCount(page)).toHaveText('4');
+  await expect.poll(() => storeReads(fake)).toEqual(readOnce());
+
+  fake.pendingGames = pending;
+  await page.getByTestId('games-refresh').click();
+  await expect(page.getByTestId('games-notice')).toHaveText('1 new game.');
+  await expect(gameCount(page)).toHaveText('5');
+  // The store reads the games once more; the queue starts over for the new game and reads its own (until ticket 03).
+  const after = { connections: 1, games: 2 + 2 * QUEUE_READS, analysis: 1 + 2 * QUEUE_READS };
+  await expect.poll(() => storeReads(fake)).toEqual(after);
+  await page.waitForTimeout(500);
+  expect(storeReads(fake)).toEqual(after);
 });
 
 test('sync on visit: a throttled answer reads as already fresh, with no error', async ({ page }) => {
@@ -383,11 +508,18 @@ test('a reload that fails after a Refresh keeps the games on screen and says so'
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
   await expect(gameCount(page)).toHaveText('4');
+  // The sync adds a game, so the games are read again (a sync that adds nothing reads nothing): that read fails.
+  fake.pendingGames = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)];
   fake.gamesDown = true;
   await page.getByTestId('games-refresh').click();
   await expect(page.getByTestId('games-notice')).toContainText('Your games didn’t reload');
   await expect(gameCount(page)).toHaveText('4');
   await expect(page.getByTestId('games-error')).toHaveCount(0);
+  // The next Refresh adds nothing, but the games on show are behind: they are read again, and the note goes.
+  fake.gamesDown = false;
+  await page.getByTestId('games-refresh').click();
+  await expect(gameCount(page)).toHaveText('5');
+  await expect(page.getByTestId('games-notice')).toHaveText('No new games.');
 });
 
 test('more games than one page: every game is read', async ({ page }) => {
@@ -778,7 +910,9 @@ test('the analysis queue’s own read failing: “Analysis failed” with Retry,
   await page.goto(`/?engine=${FAKE_ENGINE_URL}#/profile`);
   await expect.poll(() => errors.some((e) => e.includes('The analysis queue failed')), 'logged for diagnosis').toBe(true);
   fake.gamesDown = false;
+  // The store's one read of the games failed with it: My Games offers its Retry, which reads the games (not the queue's).
   await page.getByRole('link', { name: 'My Games' }).first().click();
+  await page.getByTestId('games-retry').click();
   await expect(page.getByTestId('games-analysis')).toHaveText('Analysis failed · 10 of 12');
   await page.getByTestId('games-analysis-retry').click();
   await expect(page.getByTestId('games-analysis')).toHaveText('Analysing 10 of 12');

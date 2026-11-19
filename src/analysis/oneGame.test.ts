@@ -5,7 +5,7 @@ import type { AnalysedGame } from './aggregate'
 import { analysisRow } from './queue'
 import { sanToUci } from '../games/lichess'
 import { winPercent } from './winning'
-import { MARKED, gameDate, gameDrill, gameRow, gameUrl, moveSentence, openPly, stepDot } from './oneGame'
+import { MARKED, gameDate, gameDrill, gameRow, gameUrl, moveSentence, openPly, stepDot, waitingRow } from './oneGame'
 import { stageOf } from './stages'
 import type { Grade } from './grades'
 
@@ -65,6 +65,14 @@ describe('gameRow', () => {
     expect(label).toMatch(/^\d+…\S+ · (After book|Middlegame|Endgame)$/)
     expect(label).toContain(gameDrill(black).moves[tp.ply].san)
     expect(gameRow(lichessGame('black', 'win')).turningPoint).toBeNull()
+  })
+})
+
+describe('waitingRow', () => {
+  it('is the game’s own facts with nothing of an analysis: no accuracy, no stages, no turning point', () => {
+    const g = lichessGame('black', 'loss')
+    const analysed = gameRow(g)
+    expect(waitingRow(g)).toEqual({ ...analysed, accuracy: null, stages: [], turningPoint: null })
   })
 })
 

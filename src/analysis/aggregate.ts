@@ -59,9 +59,12 @@ export function filtersQuery(f: GamesFilters): string {
 
 // ---- Games joined with their analysis ----
 
-export interface AnalysedGame {
+export interface ListedGame {
   id: string
   game: GameSummary
+}
+
+export interface AnalysedGame extends ListedGame {
   row: AnalysisRow
 }
 
@@ -85,8 +88,18 @@ export function openingOnSide(id: string, side: GamesFilters['side']): boolean {
   return side === 'both' || openingById(id)?.learner === side
 }
 
+/**
+ * Every game the page is over, newest first, analysed or not (shown while the analysis rows are still being read):
+ * no bot games, none without its moves.
+ */
+export function listedGames(games: Record<string, GameSummary>): ListedGame[] {
+  const out: ListedGame[] = []
+  for (const [id, game] of Object.entries(games)) if (game.source !== 'bot' && (game.moves?.length ?? 0) > 0) out.push({ id, game })
+  return out.sort((a, b) => b.game.playedAt - a.game.playedAt)
+}
+
 /** The games inside the filters, as of `now`. */
-export function filterGames(list: AnalysedGame[], f: GamesFilters, now: number): AnalysedGame[] {
+export function filterGames<T extends ListedGame>(list: T[], f: GamesFilters, now: number): T[] {
   const since = now - RANGE_DAYS[f.range] * 86_400_000
   return list.filter(({ game }) => {
     if (game.playedAt < since) return false

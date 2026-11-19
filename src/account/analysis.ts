@@ -9,15 +9,15 @@ import { supabase } from './supabase'
 export async function loadAnalysisRows(userId: string): Promise<Record<string, AnalysisRow>> {
   const client = supabase
   if (!client) return {}
-  const rows = await fetchAllPages(async (from, to) => {
-    const { data, error } = await client
+  const rows = await fetchAllPages(async (from, to, first) => {
+    const { data, error, count } = await client
       .from('game_analysis')
-      .select('id, engine, version, analysed_at, evals, best, grades, stages, summary')
+      .select('id, engine, version, analysed_at, evals, best, grades, stages, summary', first ? { count: 'exact' } : undefined)
       .eq('user_id', userId)
       .order('id')
       .range(from, to)
     if (error) throw new Error(error.message)
-    return (data ?? []) as AnalysisRow[]
+    return { rows: (data ?? []) as AnalysisRow[], total: count }
   })
   const out: Record<string, AnalysisRow> = {}
   for (const row of rows) out[row.id] = row
