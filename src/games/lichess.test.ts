@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LichessError, fetchGames, gamesUrl, lichessErrorText, parseNdjson, sanToUci, toSiteGame } from './lichess'
+import { LichessError, fetchGames, gamesUrl, readLichess, lichessErrorText, parseNdjson, sanToUci, toSiteGame } from './lichess'
 import type { LichessGameJson } from './lichess'
 
 const row = (over: Partial<LichessGameJson> = {}): LichessGameJson => ({
@@ -22,6 +22,26 @@ describe('gamesUrl', () => {
     expect(url.searchParams.get('opening')).toBe('false')
     expect(url.searchParams.has('since')).toBe(false)
     expect(new URL(gamesUrl('DavidB', 1000)).searchParams.get('since')).toBe('1001')
+  })
+
+  it('`until` bounds an older page (fast-sync 08); without it the parameter is absent', () => {
+    expect(new URL(gamesUrl('DavidB', 1000, 100, 5000)).searchParams.get('until')).toBe('5000')
+    expect(new URL(gamesUrl('DavidB', 1000)).searchParams.has('until')).toBe(false)
+  })
+})
+
+describe('readLichess', () => {
+  it('asks for the page and says when every game the site sent was played, also the ones not kept', async () => {
+    const urls: string[] = []
+    const fetchImpl: typeof fetch = (input) => {
+      urls.push(String(input))
+      return Promise.resolve(new Response([row({ id: 'a', createdAt: 300 }), row({ id: 'b', createdAt: 200, moves: '' }), row({ id: 'c', createdAt: 100 })].map((r) => JSON.stringify(r)).join('\n')))
+    }
+    const read = await readLichess('DavidB', { since: 10, until: 400, max: 50 }, fetchImpl)
+    const asked = new URL(urls[0]).searchParams
+    expect([asked.get('since'), asked.get('until'), asked.get('max')]).toEqual(['11', '400', '50'])
+    expect(read.games.map((g) => g.id)).toEqual(['a', 'c'])
+    expect(read.played).toEqual([{ playedAt: 300 }, { playedAt: 200 }, { playedAt: 100 }])
   })
 })
 

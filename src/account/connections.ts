@@ -1,5 +1,7 @@
 import type { GameSummary } from '../progress/progress'
 import { api } from './api'
+import { syncLoop } from './syncLoop'
+import type { SyncTotal } from './syncLoop'
 import { supabase } from './supabase'
 
 /** A connected chess site as the account has it (the `connections` table, readable by its owner). */
@@ -10,6 +12,8 @@ export interface Connection {
   last_synced_at: string | null
   last_attempt_at?: string | null // when the server last started a sync of it (migration 0005; absent before it)
   last_error: string | null
+  /** Only in a sync's answer, mid first sync (fast-sync 08): the month ('YYYY/MM') the site's next call reads. */
+  next?: string
 }
 
 export const PLATFORM_LABEL = { lichess: 'Lichess', chesscom: 'Chess.com' } as const
@@ -50,6 +54,7 @@ export interface SyncAnswer {
   skipped: boolean
   games?: SyncedGame[]
   reload?: boolean
+  more?: boolean // a first sync has chunks left (fast-sync 08): `syncNow` calls again
 }
 
 /** A game row in the sync's answer. */
@@ -59,11 +64,16 @@ export interface SyncedGame {
   summary: GameSummary
 }
 
-/** Pulls new games for every connected site now (the server leaves alone a site synced within 10 seconds, and says nothing of it); the caller applies the answer to the store. */
-export async function syncNow(): Promise<SyncAnswer> {
+/**
+ * Pulls new games for every connected site now (the server leaves alone a site synced within 10 seconds, and says
+ * nothing of it). A first sync comes in small calls: each answer is handed to `apply` (the store's `applySync`) as
+ * it lands, and the call repeats while the server has more (`syncLoop`); `going` false (a sign-out) ends it.
+ * Resolves to the whole sync's count; rejects when a call fails, with the answers before it already applied.
+ */
+export async function syncNow(apply: (answer: SyncAnswer) => void, going?: () => boolean): Promise<SyncTotal<Connection>> {
   syncing++
   try {
-    return await api<SyncAnswer>('/api/sync')
+    return await syncLoop<Connection, SyncAnswer>(() => api<SyncAnswer>('/api/sync'), apply, going)
   } finally {
     syncing--
   }

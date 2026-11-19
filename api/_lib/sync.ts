@@ -2,8 +2,8 @@ import { fetchAllPages } from '../../src/account/paging'
 import { readChesscom } from '../../src/games/chesscom'
 import { matchAll, rematchAll, rereadNeeded } from '../../src/games/import'
 import type { StoredGame } from '../../src/games/import'
-import { fetchGames } from '../../src/games/lichess'
-import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, lichessPlan, failedCursor, rematchDue, rereadDue, SUMMARY_VERSION, syncHeld } from '../../src/games/sync'
+import { readLichess } from '../../src/games/lichess'
+import { advanceChesscom, advanceLichess, backfillPending, chesscomPlan, gameRows, lichessBackfill, lichessPlan, failedCursor, monthOf, rematchDue, rereadDue, SUMMARY_VERSION, syncHeld } from '../../src/games/sync'
 import type { ChesscomCursor, LichessCursor } from '../../src/games/sync'
 import type { OpeningId } from '../../src/openings'
 import type { GameSummary } from '../../src/progress/progress'
@@ -38,15 +38,27 @@ import { HttpError } from './http'
  * The answer carries the game rows the call wrote (fast-sync 07), new and rewritten, so the browser merges them
  * and reads nothing: at most ANSWER_GAMES_MAX, beyond which `games` is left out and `reload` set. A throttled
  * answer has neither: it worked nothing and can't say what another tab's sync stored.
+ *
+ * A first sync, and the re-read, run in chunks, one a call (fast-sync 08): one Chess.com month, or 100 Lichess
+ * games, newest first. The cursor keeps the place (`backfill`), so any tab, device or old client carries on; a
+ * call does one unit of work per connection, the pending chunk if there is one, else the sync of what is new.
+ * `last_synced_at` is null until the last chunk is read (also on a re-read, which had one), so the throttle never
+ * holds a chunk back and every visit is due. A chunk that fails leaves the cursor at it, with the error on the
+ * connection. The answer says `more` while a connection it worked, and that didn't fail, has chunks left, and
+ * each such connection carries `next`, the month its next chunk reads.
  */
 export interface SyncResult {
-  connections: Connection[]
+  connections: SyncedConnection[]
   added: number
   changed: number // stored games rewritten by this sync (the re-match, or the re-read)
   skipped: boolean // throttled: no connection was worked
   games?: SyncedGame[] // the rows this call added or rewrote, each once, as they now are
   reload?: true // more rows than the answer carries: the browser reads the games
+  more?: true // a first sync or a re-read has chunks left: call again at once
 }
+
+/** A connection in the answer: mid-backfill, with the month ('YYYY/MM') its next chunk reads. */
+export type SyncedConnection = Connection & { next?: string }
 
 /** A game row as the answer carries it: what the browser's read of the games selects, and its site. */
 export interface SyncedGame {
@@ -69,7 +81,7 @@ export async function syncUser(deps: Deps, userId: string, loadTree: (id: Openin
   let added = 0
   let changed = 0
   const written = new Map<string, SyncedGame>() // by id: a game re-matched and then read again is carried once, as it ends up
-  const out: Connection[] = []
+  const out: SyncedConnection[] = []
   let unsaved: SyncStateError | null = null
   for (const c of connections) {
     if (held.has(c)) {
@@ -91,7 +103,9 @@ export async function syncUser(deps: Deps, userId: string, loadTree: (id: Openin
   }
   if (unsaved) throw unsaved
   const carried: Pick<SyncResult, 'games' | 'reload'> = written.size > ANSWER_GAMES_MAX ? { reload: true } : { games: [...written.values()] }
-  return { connections: out, added, changed, skipped: false, ...carried }
+  // Only a connection this call worked: a failed one waits out its hold, and the next visit takes it up.
+  const more = out.some((c) => c.next !== undefined)
+  return { connections: out, added, changed, skipped: false, ...carried, ...(more ? { more } : {}) }
 }
 
 /** A connection's sync state (cursor, last sync, last error) could not be written: the sync can't claim anything. */
@@ -153,16 +167,18 @@ export async function syncConnection(
   asRead: Connection,
   loadTree: (id: OpeningId) => Promise<OpeningTree>,
   wrote: (rows: GameRow[], added: number, changed: number) => void, // called once the rows are saved: how many were new, how many rewritten
-): Promise<Connection> {
+): Promise<SyncedConnection> {
   const now = deps.now()
   const c = await stampAttempt(deps, asRead, now)
   let from = c.cursor as LichessCursor & ChesscomCursor // what a failure leaves: the cursor as it was, but for a re-match that was saved
   let next: Connection
+  let nextMonth: string | undefined
   try {
     let known: Set<string>
     let reread = rereadDue(from)
     const rematched = new Set<string>()
-    if (rematchDue(from)) {
+    // Mid-backfill the call reads its chunk and nothing else: a re-match that came due meanwhile waits for the end.
+    if (!backfillPending(c.platform, from) && rematchDue(from)) {
       const stored = await storedGames(deps, c.user_id, c.platform)
       known = new Set(stored.map((g) => g.id))
       if (rereadNeeded(stored, now)) reread = true
@@ -177,27 +193,33 @@ export async function syncConnection(
 
     let cursor: LichessCursor | ChesscomCursor
     let rows: GameRow[]
-    const skip: ReadonlySet<string> = reread ? new Set() : known // the stored games not to read again (none on the re-read)
+    let overwrite: boolean
     if (c.platform === 'lichess') {
       const plan = lichessPlan(from, now, reread)
-      const played = await fetchGames(c.username, plan.since, deps.fetch, plan.max)
-      // Stored games are dropped by id before any replay.
-      const { games } = await matchAll(played.filter((g) => !skip.has(g.id)), loadTree, 'lichess')
+      overwrite = plan.overwrite
+      const read = await readLichess(c.username, plan, deps.fetch)
+      // Stored games are dropped by id before any replay (none on the re-read, which rewrites them).
+      const { games } = await matchAll(overwrite ? read.games : read.games.filter((g) => !known.has(g.id)), loadTree, 'lichess')
       rows = gameRows(c.user_id, 'lichess', games)
-      cursor = advanceLichess(from, played, now)
+      cursor = advanceLichess(from, read.played, now, plan)
+      const pending = lichessBackfill(cursor)
+      if (pending) nextMonth = monthOf(pending.until)
     } else {
       const plan = chesscomPlan(from, now, reread)
+      overwrite = plan.overwrite
       // A month whose stored ETag still holds answers 304 and is skipped; the months' ETags move with the
       // cursor, below, only once the games are saved.
-      const read = await readChesscom(c.username, skip, deps.fetch, plan)
+      const read = await readChesscom(c.username, overwrite ? new Set() : known, deps.fetch, plan)
       const { games } = await matchAll(read.games, loadTree, 'chesscom')
       rows = gameRows(c.user_id, 'chesscom', games)
-      cursor = advanceChesscom(now, from, read.etags)
+      cursor = advanceChesscom(now, from, read.etags, plan.chunk ? { plan, found: read.games.length, next: read.next } : undefined)
+      if (cursor.backfill && read.next !== null) nextMonth = read.next
     }
-    await saveGames(deps, rows, reread)
+    await saveGames(deps, rows, overwrite)
     const stored = rows.filter((r) => known.has(r.id)) // a rewritten game isn't a new one
-    wrote(rows, rows.length - stored.length, reread ? stored.filter((r) => !rematched.has(r.id)).length : 0)
-    next = { ...c, cursor: cursor as Record<string, unknown>, last_synced_at: new Date(now).toISOString(), last_error: null }
+    wrote(rows, rows.length - stored.length, overwrite ? stored.filter((r) => !rematched.has(r.id)).length : 0)
+    // Synced only once the last chunk is read: until then the site reads as never synced.
+    next = { ...c, cursor: cursor as Record<string, unknown>, last_synced_at: nextMonth === undefined ? new Date(now).toISOString() : null, last_error: null }
   } catch (e) {
     // Not synced: the last sync's time and the cursor's place on the site stay, so the next sync reads the same
     // games again; only a re-match that was saved keeps its version (`from`). The failure is counted, for the hold.
@@ -206,7 +228,7 @@ export async function syncConnection(
     next = { ...c, ...failedAt, cursor: failedCursor(from) as Record<string, unknown>, last_error: e instanceof Error ? e.message : 'sync failed' }
   }
   await saveState(deps, next)
-  return next
+  return next.last_error === null && nextMonth !== undefined ? { ...next, next: nextMonth } : next
 }
 
 /** Writes game rows in one write: over the stored ones (`overwrite`), or leaving a stored one as it is. */

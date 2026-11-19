@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { advanceChesscom, advanceLichess, checkDueOnReturn, chesscomPlan, FAILURE_HOLD_MAX_MS, FAILURE_HOLD_MS, failedCursor, failureHoldMs, gameRows, isStale, lastTried, lichessPlan, monthKey, NEW_CURSOR, rematchDue, rereadDue, SUMMARY_VERSION, SYNC_THROTTLE_MS, syncDueOnVisit, syncHeld, VISIT_SYNC_AFTER_MS, WINDOW_VERSION } from './sync'
+import { advanceChesscom, advanceLichess, backfillPending, checkDueOnReturn, chesscomBackfill, chesscomPlan, lichessBackfill, FAILURE_HOLD_MAX_MS, FAILURE_HOLD_MS, failedCursor, failureHoldMs, gameRows, isStale, lastTried, lichessPlan, monthKey, NEW_CURSOR, rematchDue, rereadDue, SUMMARY_VERSION, SYNC_THROTTLE_MS, syncDueOnVisit, syncHeld, VISIT_SYNC_AFTER_MS, WINDOW_VERSION } from './sync'
 
 const NOW = Date.UTC(2026, 9, 9, 12)
 const DAY = 86_400_000
 
 describe('sync plans', () => {
   it('Lichess: a year and 500 games first, then from the cursor, 100 at a time; the cursor moves to the newest game', () => {
-    expect(lichessPlan(NEW_CURSOR, NOW)).toEqual({ since: NOW - 365 * DAY, max: 500, overwrite: false })
+    expect(lichessPlan(NEW_CURSOR, NOW)).toEqual({ since: NOW - 365 * DAY, max: 100, overwrite: false, chunk: { floor: NOW - 365 * DAY, left: 500 } })
     expect(lichessPlan({ since: 123, summaryVersion: 6, windowVersion: 1 }, NOW)).toEqual({ since: 123, max: 100, overwrite: false })
     expect(advanceLichess(NEW_CURSOR, [{ playedAt: 10 }, { playedAt: 30 }, { playedAt: 20 }], NOW)).toEqual({ since: 30, summaryVersion: 6, windowVersion: 1 })
     expect(advanceLichess({ since: 50, summaryVersion: 6, windowVersion: 1 }, [{ playedAt: 30 }], NOW)).toEqual({ since: 50, summaryVersion: 6, windowVersion: 1 })
@@ -15,8 +15,8 @@ describe('sync plans', () => {
 
   it('a cursor behind WINDOW_VERSION, or a re-read asked for (stored games without moves), reads the first-sync window again, overwriting', () => {
     // Lichess: the window again, whatever the cursor says, and the cursor keeps its place.
-    expect(lichessPlan({ since: 123, summaryVersion: 6, windowVersion: 0 }, NOW)).toEqual({ since: NOW - 365 * DAY, max: 500, overwrite: true })
-    expect(lichessPlan({ since: 123 }, NOW, true)).toEqual({ since: NOW - 365 * DAY, max: 500, overwrite: true })
+    expect(lichessPlan({ since: 123, summaryVersion: 6, windowVersion: 0 }, NOW)).toEqual({ since: NOW - 365 * DAY, max: 100, overwrite: true, chunk: { floor: NOW - 365 * DAY, left: 500 } })
+    expect(lichessPlan({ since: 123 }, NOW, true)).toEqual({ since: NOW - 365 * DAY, max: 100, overwrite: true, chunk: { floor: NOW - 365 * DAY, left: 500 } })
     expect(advanceLichess({ since: NOW - 10, windowVersion: 0 }, [{ playedAt: NOW - 100 }], NOW)).toEqual({ since: NOW - 10, summaryVersion: 6, windowVersion: 1 })
     // Chess.com: the last year's months, 500 games, not only from the last month read.
     for (const again of [chesscomPlan({ lastMonth: '2026/09', windowVersion: 0 }, NOW), chesscomPlan({ lastMonth: '2026/09' }, NOW, true)]) {
@@ -185,5 +185,93 @@ describe('sync plans', () => {
       abc: { source: 'lichess', playedAt: NOW, openingId: 'italian', side: 'white', result: 'win', inBookPlies: 6, leftFirst: 'line-ended', atKey: null, atPly: null, playedSan: null, taughtSan: null, nodeId: null, needed: [], moves: [] },
     })
     expect(rows[0]).toMatchObject({ user_id: 'u1', id: 'abc', platform: 'lichess', played_at: new Date(NOW).toISOString() })
+  })
+})
+
+describe('a first sync in chunks (fast-sync 08)', () => {
+  const FLOOR = NOW - 365 * DAY
+  const page = (n: number, newest: number) => Array.from({ length: n }, (_, i) => ({ playedAt: newest - i * 1000 }))
+
+  it('Lichess: a full first page leaves a backfill from its oldest game; `since` is the newest game', () => {
+    const plan = lichessPlan(NEW_CURSOR, NOW)
+    const cursor = advanceLichess(NEW_CURSOR, page(100, NOW - 5000), NOW, plan)
+    expect(cursor).toEqual({ since: NOW - 5000, summaryVersion: 6, windowVersion: 1, backfill: { until: NOW - 5000 - 99_000, floor: FLOOR, left: 400 } })
+    expect(backfillPending('lichess', cursor)).toBe(true)
+    // The next chunk: between the floor and `until`, 100 at most.
+    expect(lichessPlan(cursor, NOW + 9000)).toEqual({ since: FLOOR, until: NOW - 104_000, max: 100, overwrite: false, chunk: { floor: FLOOR, left: 400 } })
+  })
+
+  it('Lichess: a short page ends it; so does the 500th game; a later chunk never moves `since` back', () => {
+    const first = lichessPlan(NEW_CURSOR, NOW)
+    expect(advanceLichess(NEW_CURSOR, page(99, NOW - 5000), NOW, first), 'a short first page').toEqual({ since: NOW - 5000, summaryVersion: 6, windowVersion: 1 })
+    const mid = { since: NOW - 5000, summaryVersion: 6, windowVersion: 1, backfill: { until: NOW - DAY, floor: FLOOR, left: 150 } }
+    const second = advanceLichess(mid, page(100, NOW - DAY), NOW, lichessPlan(mid, NOW))
+    expect(second).toEqual({ since: NOW - 5000, summaryVersion: 6, windowVersion: 1, backfill: { until: NOW - DAY - 99_000, floor: FLOOR, left: 50 } })
+    const last = lichessPlan(second, NOW)
+    expect(last.max, 'only the games still allowed').toBe(50)
+    expect(advanceLichess(second, page(50, NOW - 2 * DAY), NOW, last), 'the 500th game').toEqual({ since: NOW - 5000, summaryVersion: 6, windowVersion: 1 })
+    expect(advanceLichess(mid, page(40, NOW - DAY), NOW, lichessPlan(mid, NOW)), 'a short page').toEqual({ since: NOW - 5000, summaryVersion: 6, windowVersion: 1 })
+  })
+
+  it('Lichess: the re-read runs in the same chunks, overwriting to its end, and drops the failures counted', () => {
+    const owed = { since: NOW - 10, summaryVersion: 6, windowVersion: 0, failures: 2 }
+    const plan = lichessPlan(owed, NOW)
+    expect(plan).toMatchObject({ max: 100, overwrite: true })
+    const cursor = advanceLichess(owed, page(100, NOW - 5000), NOW, plan)
+    expect(cursor).toEqual({ since: NOW - 10, summaryVersion: 6, windowVersion: 1, backfill: { until: NOW - 104_000, floor: FLOOR, left: 400, overwrite: true } })
+    expect(lichessPlan(cursor, NOW).overwrite).toBe(true)
+  })
+
+  it('a later chunk keeps the versions its cursor has: a bump while the chunks ran is owed once they end', () => {
+    const behind = { since: NOW - 5000, summaryVersion: 5, windowVersion: 1, backfill: { until: NOW - DAY, floor: FLOOR, left: 150 } }
+    expect(advanceLichess(behind, page(3, NOW - DAY), NOW, lichessPlan(behind, NOW))).toEqual({ since: NOW - 5000, summaryVersion: 5, windowVersion: 1 })
+    const month = { lastMonth: '2026/10', summaryVersion: 5, backfill: { before: '2026/10', floor: '2025/10', left: 400 } }
+    expect(advanceChesscom(NOW, month, { '2026/09': '"sep"' }, { plan: chesscomPlan(month, NOW), found: 3, next: null })).toEqual({ lastMonth: '2026/10', summaryVersion: 5 })
+  })
+
+  it('Chess.com: one month a call, the newest of the year first, then the newest month older than the one read', () => {
+    const url = (m: string) => `https://api.chess.com/pub/player/x/games/${m}`
+    const first = chesscomPlan(NEW_CURSOR, NOW)
+    expect(first).toMatchObject({ maxMonths: 1, maxGames: 500, overwrite: false, etags: {}, chunk: { floor: '2025/10', left: 500, first: true } })
+    const cursor = advanceChesscom(NOW, NEW_CURSOR, { '2026/10': '"oct"' }, { plan: first, found: 30, next: '2026/08' })
+    expect(cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1, etags: { '2026/10': '"oct"' }, backfill: { before: '2026/10', floor: '2025/10', left: 470 } })
+    expect(backfillPending('chesscom', cursor)).toBe(true)
+    const second = chesscomPlan(cursor, NOW)
+    expect(second).toMatchObject({ maxMonths: 1, maxGames: 470, overwrite: false, etags: {}, chunk: { floor: '2025/10', left: 470, first: false } })
+    expect(['2026/10', '2026/09', '2026/08', '2025/10', '2025/09'].map((m) => second.includeMonth(url(m)))).toEqual([false, true, true, true, false])
+    // The month read was August (September has no archive): `before` moves to it; an old month's ETag is not kept.
+    const third = advanceChesscom(NOW + 5000, cursor, { '2026/08': '"aug"' }, { plan: second, found: 70, next: '2026/07' })
+    expect(third).toEqual({ lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1, etags: { '2026/10': '"oct"' }, backfill: { before: '2026/08', floor: '2025/10', left: 400 } })
+  })
+
+  it('Chess.com: no month left ends it; so does the 500th game; a window with no month never starts one', () => {
+    const first = chesscomPlan(NEW_CURSOR, NOW)
+    expect(advanceChesscom(NOW, NEW_CURSOR, {}, { plan: first, found: 0, next: null }), 'no archive in the window').toEqual({ lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1 })
+    expect(advanceChesscom(NOW, NEW_CURSOR, { '2026/10': null }, { plan: first, found: 500, next: '2026/09' }), 'the cap, in the first month').toEqual({ lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1 })
+    const mid = { lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1, backfill: { before: '2026/03', floor: '2025/10', left: 20 } }
+    const plan = chesscomPlan(mid, NOW)
+    expect(advanceChesscom(NOW, mid, { '2026/02': '"feb"' }, { plan, found: 5, next: null }), 'the last month').toEqual({ lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1 })
+    expect(advanceChesscom(NOW, mid, { '2026/02': null }, { plan, found: 20, next: '2026/01' }), 'the 500th game').toEqual({ lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1 })
+  })
+
+  it('Chess.com: the re-read runs in the same chunks, overwriting to its end; `lastMonth` stays where the first chunk put it', () => {
+    const owed = { lastMonth: '2026/09', summaryVersion: 6, windowVersion: 0, etags: { '2026/09': '"sep"' } }
+    const first = chesscomPlan(owed, NOW)
+    expect(first).toMatchObject({ overwrite: true, maxMonths: 1, etags: {} })
+    const cursor = advanceChesscom(NOW, owed, { '2026/10': '"oct"' }, { plan: first, found: 10, next: '2026/09' })
+    expect(cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1, etags: { '2026/10': '"oct"' }, backfill: { before: '2026/10', floor: '2025/10', left: 490, overwrite: true } })
+    const next = chesscomPlan(cursor, Date.UTC(2026, 10, 2))
+    expect(next.overwrite).toBe(true)
+    // A month's turn mid-way: the later chunks don't move `lastMonth` past months no sync has read.
+    expect(advanceChesscom(Date.UTC(2026, 10, 2), cursor, { '2026/09': '"sep-2"' }, { plan: next, found: 1, next: null })).toEqual({ lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1, etags: { '2026/10': '"oct"' } })
+  })
+
+  it('a stored backfill that isn’t one is none (the cursor is jsonb)', () => {
+    for (const odd of [null, 7, 'x', {}, { until: '1', floor: 2, left: 3 }, { until: 1, floor: 2, left: 0 }, { before: '2026/10', floor: 'x', left: 3 }]) {
+      expect(lichessBackfill({ backfill: odd })).toBeUndefined()
+      expect(chesscomBackfill({ backfill: odd })).toBeUndefined()
+    }
+    expect(backfillPending('lichess', {})).toBe(false)
+    expect(lichessPlan({ since: 123, summaryVersion: 6, windowVersion: 1, backfill: { before: '2026/10', floor: '2025/10', left: 3 } as never }, NOW)).toEqual({ since: 123, max: 100, overwrite: false })
   })
 })

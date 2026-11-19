@@ -39,8 +39,8 @@ export function lichessErrorText(kind: LichessErrorKind, username: string): stri
   return kind === 'not-found' ? `No Lichess player called ${username}` : 'Lichess didn’t answer, try again in a minute'
 }
 
-/** The export URL: the last `max` rated blitz, rapid and classical games with their moves; `since` (ms) on a re-import. */
-export function gamesUrl(username: string, since: number | null, max = 100): string {
+/** The export URL: the last `max` rated blitz, rapid and classical games with their moves, newest first; `since` (ms) on a re-import; `until` (ms) for games no newer than it. */
+export function gamesUrl(username: string, since: number | null, max = 100, until?: number): string {
   const params = new URLSearchParams({
     max: String(max),
     rated: 'true',
@@ -49,6 +49,7 @@ export function gamesUrl(username: string, since: number | null, max = 100): str
     opening: 'false',
   })
   if (since !== null) params.set('since', String(since + 1))
+  if (until !== undefined) params.set('until', String(until))
   return `${LICHESS_GAMES}${encodeURIComponent(username)}?${params}`
 }
 
@@ -108,20 +109,30 @@ export function toSiteGame(row: LichessGameJson, username: string): SiteGame | n
 }
 
 /** Fetches and parses your games, their moves in SAN; throws a LichessError (not-found for a 404, unavailable otherwise). */
-export async function fetchGames(
+export async function fetchGames(username: string, since: number | null, fetchImpl: typeof fetch = fetch, max = 100): Promise<SiteGame[]> {
+  return (await readLichess(username, { since, max }, fetchImpl)).games
+}
+
+/**
+ * One request of the export: your games in it, and `played`, when each game the site sent was played (also the
+ * ones that aren't kept), which is what says whether the page came back full and where the next one starts.
+ */
+export async function readLichess(
   username: string,
-  since: number | null,
+  ask: { since: number | null; until?: number; max: number },
   fetchImpl: typeof fetch = fetch,
-  max = 100,
-): Promise<SiteGame[]> {
+): Promise<{ games: SiteGame[]; played: { playedAt: number }[] }> {
   let response: Response
   try {
-    response = await fetchImpl(gamesUrl(username, since, max), { headers: { Accept: 'application/x-ndjson' } })
+    response = await fetchImpl(gamesUrl(username, ask.since, ask.max, ask.until), { headers: { Accept: 'application/x-ndjson' } })
   } catch {
     throw new LichessError('unavailable')
   }
   if (response.status === 404) throw new LichessError('not-found')
   if (!response.ok) throw new LichessError('unavailable')
   const rows = parseNdjson(await response.text())
-  return rows.map((row) => toSiteGame(row, username)).filter((g): g is SiteGame => g !== null)
+  return {
+    games: rows.map((row) => toSiteGame(row, username)).filter((g): g is SiteGame => g !== null),
+    played: rows.filter((row) => typeof row.createdAt === 'number').map((row) => ({ playedAt: row.createdAt })),
+  }
 }

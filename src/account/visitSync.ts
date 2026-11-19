@@ -11,7 +11,9 @@ import type { Session } from './session'
  * again and what it knows says a site went stale, the sync is posted directly, with no read first (the server's
  * throttle answers if another tab got there first). Root holds it and passes it down; the Games and Profile pages
  * show "Syncing…" while it runs. Stale is 2 minutes since a site was last tried (`lastTried`: its sync, or a failed attempt). Its answer is applied to the store (`applySync`: the game rows it carries are merged),
- * so no read follows it. A throttled answer counts as fresh; a failure is a message, shown in place.
+ * so no read follows it. A first sync runs in small calls (fast-sync 08, `syncNow`): each answer is applied as it
+ * lands, and one cut short (a closed tab) carries on at the next visit, the site still reading as never synced.
+ * A throttled answer counts as fresh; a failure is a message, shown in place.
  */
 export interface VisitSync {
   status: 'idle' | 'syncing' | 'done' | 'error'
@@ -45,8 +47,10 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
     }
     settle({ status: 'syncing' })
     try {
-      const answer = await syncNow()
-      if (current()) applySync(answer)
+      // Each answer lands in the store as it comes (a first sync's months, newest first); a sign-out ends the loop.
+      await syncNow((answer) => {
+        if (current()) applySync(answer)
+      }, current)
       settle({ status: 'done' })
     } catch (e) {
       settle({ status: 'error', message: e instanceof Error ? e.message : 'something went wrong', failedAt: Date.now() })

@@ -29,6 +29,11 @@ export const SUMMARY_VERSION = 6
  */
 export const WINDOW_VERSION = 1
 export const LATER_SYNC_GAMES = 100
+/**
+ * A first sync (and the re-read) runs in chunks, one a call (fast-sync 08): one Chess.com month, or this many
+ * Lichess games. An estimate of about 5 seconds a call at the export's unauthenticated pace.
+ */
+export const BACKFILL_LICHESS_GAMES = 100
 export const VISIT_SYNC_AFTER_MS = 2 * 60_000 // a visit or a tab's return syncs a site older than this (ADR 0010)
 export const SYNC_THROTTLE_MS = 10_000 // a connection synced within this is not worked again (per connection, never shown)
 export const FAILURE_HOLD_MS = 3_000 // a connection whose last attempt failed waits this long, doubling with each failure in a row…
@@ -40,10 +45,32 @@ interface Cursor {
   windowVersion?: number // absent: current
   failures?: number // sync attempts failed in a row (absent: none); a sync that works drops it
 }
+/**
+ * Where a first sync (or the re-read) stands while its older chunks are still to come (fast-sync 08): `floor` is
+ * where the window ends, `left` the games still allowed of FIRST_SYNC_GAMES, `overwrite` set on the re-read.
+ * Gone once the last chunk is read; until then the connection's `last_synced_at` stays null.
+ */
+interface Backfill {
+  left: number
+  overwrite?: true
+}
+export interface LichessBackfill extends Backfill {
+  // ms: the next chunk asks for games up to this, the time of the oldest one read. Not a millisecond less: whether
+  // the export's `until` includes that instant or not, no game is passed over; at worst the oldest game comes
+  // again, and is skipped as stored.
+  until: number
+  floor: number // ms
+}
+export interface ChesscomBackfill extends Backfill {
+  before: string // 'YYYY/MM': the oldest month read; the next chunk is the newest month older than it
+  floor: string // 'YYYY/MM'
+}
 export interface LichessCursor extends Cursor {
   since?: number // ms: fetch games after this
+  backfill?: LichessBackfill
 }
 export interface ChesscomCursor extends Cursor {
+  backfill?: ChesscomBackfill
   lastMonth?: string // 'YYYY/MM': the newest month read; later syncs read from here on
   /**
    * Each month's ETag by 'YYYY/MM', as Chess.com sent it (fast-sync 04): only for a month that was read to its
@@ -66,21 +93,85 @@ export const rereadDue = (cursor: Cursor): boolean => (cursor.windowVersion ?? W
 
 const DAY_MS = 86_400_000
 
-/** What to ask Lichess for. `reread`: the first-sync window again, overwriting (the cursor owes it, or the caller found stored games without moves). */
-export function lichessPlan(cursor: LichessCursor, now: number, reread = rereadDue(cursor)): { since: number; max: number; overwrite: boolean } {
-  const overwrite = reread
-  if (cursor.since === undefined || overwrite) return { since: now - FIRST_SYNC_DAYS * DAY_MS, max: FIRST_SYNC_GAMES, overwrite }
-  return { since: cursor.since, max: LATER_SYNC_GAMES, overwrite }
+const isCount = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v)
+const isMonth = (v: unknown): v is string => typeof v === 'string' && /^\d{4}\/\d{2}$/.test(v)
+
+/** The Lichess backfill a cursor holds, when it is one (the cursor is jsonb: anything may be in it). */
+export function lichessBackfill(cursor: { backfill?: unknown }): LichessBackfill | undefined {
+  const b = cursor.backfill as Partial<LichessBackfill> | null | undefined
+  return b && isCount(b.until) && isCount(b.floor) && isCount(b.left) && b.left > 0 ? { until: b.until, floor: b.floor, left: b.left, ...(b.overwrite === true ? { overwrite: true } : {}) } : undefined
 }
 
-/** After a Lichess sync: `since` moves to the newest game fetched (the next request asks for games after it). */
-export function advanceLichess(cursor: LichessCursor, fetched: { playedAt: number }[], now: number): LichessCursor {
+/** The Chess.com backfill a cursor holds, when it is one. */
+export function chesscomBackfill(cursor: { backfill?: unknown }): ChesscomBackfill | undefined {
+  const b = cursor.backfill as Partial<ChesscomBackfill> | null | undefined
+  return b && isMonth(b.before) && isMonth(b.floor) && isCount(b.left) && b.left > 0 ? { before: b.before, floor: b.floor, left: b.left, ...(b.overwrite === true ? { overwrite: true } : {}) } : undefined
+}
+
+/** Whether the connection is in the middle of a first sync or a re-read: its next call reads the next chunk, and nothing else. */
+export const backfillPending = (platform: 'lichess' | 'chesscom', cursor: { backfill?: unknown }): boolean =>
+  (platform === 'lichess' ? lichessBackfill(cursor) : chesscomBackfill(cursor)) !== undefined
+
+/** A chunk of a first sync or a re-read: where its window ends and how many games it may still find. */
+interface Chunk {
+  floor: number
+  left: number
+}
+
+export interface LichessPlan {
+  since: number
+  until?: number // a later chunk: only games up to here
+  max: number
+  overwrite: boolean
+  chunk?: Chunk // a chunk of a first sync or a re-read; absent on a later sync
+}
+
+/**
+ * What to ask Lichess for: the cursor's pending chunk (up to BACKFILL_LICHESS_GAMES games between its floor and
+ * `until`); else, on a first sync or the re-read, the first chunk (the newest games of the last year); else what
+ * is new since the cursor. `reread`: the first-sync window again, overwriting (the cursor owes it, or the caller
+ * found stored games without moves).
+ */
+export function lichessPlan(cursor: LichessCursor, now: number, reread = rereadDue(cursor)): LichessPlan {
+  const pending = lichessBackfill(cursor)
+  if (pending) {
+    const { until, floor, left } = pending
+    return { since: floor, until, max: Math.min(BACKFILL_LICHESS_GAMES, left), overwrite: pending.overwrite === true, chunk: { floor, left } }
+  }
+  if (cursor.since === undefined || reread) {
+    const floor = now - FIRST_SYNC_DAYS * DAY_MS
+    return { since: floor, max: BACKFILL_LICHESS_GAMES, overwrite: reread, chunk: { floor, left: FIRST_SYNC_GAMES } }
+  }
+  return { since: cursor.since, max: LATER_SYNC_GAMES, overwrite: false }
+}
+
+/**
+ * After a Lichess sync whose games were saved: `since` moves to the newest game fetched (the next request asks
+ * for games after it). `fetched` is every game the site sent. After a chunk (`plan.chunk`) that came back full,
+ * with games still allowed, the cursor gets the backfill for the next one; a short page, or the 500th game, ends
+ * it. A later chunk keeps the versions the first one set.
+ */
+export function advanceLichess(cursor: LichessCursor, fetched: { playedAt: number }[], now: number, plan?: LichessPlan): LichessCursor {
   const newest = fetched.reduce((m, g) => Math.max(m, g.playedAt), cursor.since ?? 0)
   // Nothing fetched on a first sync: start from a year ago next time too, but don't rescan forever.
-  return { since: newest > 0 ? newest : now - FIRST_SYNC_DAYS * DAY_MS, summaryVersion: SUMMARY_VERSION, windowVersion: WINDOW_VERSION }
+  const since = newest > 0 ? newest : now - FIRST_SYNC_DAYS * DAY_MS
+  const versions = { summaryVersion: SUMMARY_VERSION, windowVersion: WINDOW_VERSION }
+  if (!plan?.chunk) return { since, ...versions }
+  const left = plan.chunk.left - fetched.length
+  const more = fetched.length >= plan.max && left > 0
+  const backfill: LichessBackfill | undefined = more
+    ? { until: fetched.reduce((m, g) => Math.min(m, g.playedAt), Infinity), floor: plan.chunk.floor, left, ...(plan.overwrite ? { overwrite: true } : {}) }
+    : undefined
+  return { since, ...(plan.until === undefined ? versions : keptVersions(cursor)), ...(backfill ? { backfill } : {}) }
 }
 
-const monthOf = (ms: number): string => {
+/** The versions a cursor holds, as a later chunk leaves them: a bump while the chunks ran is owed once they end. */
+const keptVersions = (cursor: Cursor): Cursor => ({
+  ...(cursor.summaryVersion === undefined ? {} : { summaryVersion: cursor.summaryVersion }),
+  ...(cursor.windowVersion === undefined ? {} : { windowVersion: cursor.windowVersion }),
+})
+
+export const monthOf = (ms: number): string => {
   const d = new Date(ms)
   return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }
@@ -89,23 +180,34 @@ const monthOf = (ms: number): string => {
 const validators = (etags: unknown): Record<string, string> =>
   etags !== null && typeof etags === 'object' ? Object.fromEntries(Object.entries(etags).filter((e): e is [string, string] => typeof e[1] === 'string' && e[1] !== '')) : {}
 
+export interface ChesscomPlan {
+  includeMonth: (archiveUrl: string) => boolean
+  maxGames: number
+  maxMonths: number
+  overwrite: boolean
+  etags: Record<string, string>
+  chunk?: { floor: string; left: number; first: boolean } // a chunk of a first sync or a re-read (`first`: its newest month)
+}
+
 /**
  * The Chess.com archive months to read (newest first), how many games at most, and the ETags to ask with
  * (`If-None-Match`, by month): the cursor's on a later sync, none on a first sync or the re-read (`reread`, as
- * for `lichessPlan`), which must see every game again.
+ * for `lichessPlan`), which must see every game again. A first sync or a re-read is one month a call: the newest
+ * month of the last year, then (the cursor's backfill) the newest month older than the last one read.
  */
-export function chesscomPlan(
-  cursor: ChesscomCursor,
-  now: number,
-  reread = rereadDue(cursor),
-): { includeMonth: (archiveUrl: string) => boolean; maxGames: number; maxMonths: number; overwrite: boolean; etags: Record<string, string> } {
-  const overwrite = reread
-  if (cursor.lastMonth === undefined || overwrite) {
+export function chesscomPlan(cursor: ChesscomCursor, now: number, reread = rereadDue(cursor)): ChesscomPlan {
+  const pending = chesscomBackfill(cursor)
+  if (pending) {
+    const { before, floor, left } = pending
+    const includeMonth = (url: string) => monthKey(url) < before && monthKey(url) >= floor
+    return { includeMonth, maxGames: left, maxMonths: 1, overwrite: pending.overwrite === true, etags: {}, chunk: { floor, left, first: false } }
+  }
+  if (cursor.lastMonth === undefined || reread) {
     const floor = monthOf(now - FIRST_SYNC_DAYS * DAY_MS)
-    return { includeMonth: (url) => monthKey(url) >= floor, maxGames: FIRST_SYNC_GAMES, maxMonths: 13, overwrite, etags: {} }
+    return { includeMonth: (url) => monthKey(url) >= floor, maxGames: FIRST_SYNC_GAMES, maxMonths: 1, overwrite: reread, etags: {}, chunk: { floor, left: FIRST_SYNC_GAMES, first: true } }
   }
   const last = cursor.lastMonth
-  return { includeMonth: (url) => monthKey(url) >= last, maxGames: LATER_SYNC_GAMES, maxMonths: LATER_SYNC_MONTHS, overwrite, etags: validators(cursor.etags) }
+  return { includeMonth: (url) => monthKey(url) >= last, maxGames: LATER_SYNC_GAMES, maxMonths: LATER_SYNC_MONTHS, overwrite: false, etags: validators(cursor.etags) }
 }
 
 /** 'YYYY/MM' from an archive URL (…/games/2026/09). */
@@ -117,15 +219,36 @@ export const monthKey = (archiveUrl: string): string => archiveUrl.split('/games
  * or answered with no ETag. Such a month loses its entry, so it is read plainly next time; an entry is kept only
  * from the new `lastMonth` on (the current month, so in practice one entry; never more than a later sync's
  * months). Never call it for a sync that failed: the old cursor stays whole.
+ *
+ * After a chunk (`chunk`: its plan, the `found` games it read and the `next` month the archives still list in the
+ * window, null when none), the cursor gets the backfill for that month while games are still allowed; no month
+ * left, or the 500th game, ends it. A later chunk keeps `lastMonth` and the versions the first one set.
  */
-export function advanceChesscom(now: number, cursor: ChesscomCursor = {}, read: Record<string, string | null> = {}): ChesscomCursor {
-  const lastMonth = monthOf(now)
+export function advanceChesscom(
+  now: number,
+  cursor: ChesscomCursor = {},
+  read: Record<string, string | null> = {},
+  chunk?: { plan: ChesscomPlan; found: number; next: string | null },
+): ChesscomCursor {
+  const part = chunk?.plan.chunk
+  const later = part !== undefined && !part.first
+  const lastMonth = later ? (cursor.lastMonth ?? monthOf(now)) : monthOf(now)
   const kept = Object.entries({ ...validators(cursor.etags), ...read })
     .filter((entry): entry is [string, string] => typeof entry[1] === 'string' && entry[1] !== '' && entry[0] >= lastMonth)
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .slice(0, LATER_SYNC_MONTHS)
     .reverse()
-  return { lastMonth, summaryVersion: SUMMARY_VERSION, windowVersion: WINDOW_VERSION, ...(kept.length > 0 ? { etags: Object.fromEntries(kept) } : {}) }
+  const left = part ? part.left - (chunk?.found ?? 0) : 0
+  const next = chunk?.next ?? null
+  const before = Object.keys(read).sort()[0] // the month this chunk read
+  const backfill: ChesscomBackfill | undefined =
+    part && next !== null && before !== undefined && left > 0 ? { before, floor: part.floor, left, ...(chunk?.plan.overwrite ? { overwrite: true } : {}) } : undefined
+  return {
+    lastMonth,
+    ...(later ? keptVersions(cursor) : { summaryVersion: SUMMARY_VERSION, windowVersion: WINDOW_VERSION }),
+    ...(kept.length > 0 ? { etags: Object.fromEntries(kept) } : {}),
+    ...(backfill ? { backfill } : {}),
+  }
 }
 
 /** A connection's sync times. `last_attempt_at` (migration 0005) is absent or null on a row from before it. */

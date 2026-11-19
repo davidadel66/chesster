@@ -11,7 +11,7 @@ Status board for this project, updated by `/wrap` at session end. One line per s
 (none)
 
 ## Next
-- Fast, seamless sync (`.scratch/fast-sync/spec.md`, tickets 01–08, ADR 0010; amends ADR 0004): faster matching, one account store, Chess.com ETags, stale after 2 minutes with a 10-second throttle, re-match from stored moves, games in the sync's answer, a first sync in small calls with progress. Specified 2026-11-19; starts after `fix/silent-errors` merges.
+- Fast, seamless sync (`.scratch/fast-sync/spec.md`, tickets 01–08, ADR 0010; amends ADR 0004): faster matching, one account store, Chess.com ETags, stale after 2 minutes with a 10-second throttle, re-match from stored moves, games in the sync's answer, a first sync in small calls with progress. Specified 2026-11-19; tickets 01–08 built on `feat/fast-sync` and its ticket branches (08 on `fs/08-first-sync`), left for the owner to merge; migration 0005 to apply first.
 - One tree per opening (`.scratch/one-tree/spec.md`, tickets 01–06, ADRs 0008–0009; supersedes auto-level): no levels; 01 (revert), 03 (the app on one tree, progress carried over) and 04 (bots at your rating) built; 02, 05–06 to go.
 - Before a public launch: move the Supabase project (E4Pawn) to a paid plan. The free plan pauses a project after about a week without activity, and with the daily backstop gone (ADR 0004, 2026-11-11) only visits keep it awake; David chose on 2026-11-11 to accept pauses until launch and restore by hand.
 - Profiles: the human steps (`bash scripts/setup-account.sh`: Supabase project, Google OAuth client, keys; then `vercel link`, env, `vercel --prod`, `npm run smoke-account`), then a hand check of sign-in, a Lichess connection and a sync against the real project

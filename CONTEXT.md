@@ -104,7 +104,7 @@ Bringing your new games in from a connected site: the rated blitz, rapid and cla
 _Avoid_: import (that is the one-off read of a public username, without an account), refresh, fetch
 
 **First sync**:
-The sync that follows connecting a site: it reaches back a year or 500 games, newest first.
+The sync that follows connecting a site: it reaches back a year or 500 games, newest first, a month (Chess.com) or 100 games (Lichess) at a time. Until its last part is read the site counts as not synced yet.
 _Avoid_: initial import
 
 **Re-match**:

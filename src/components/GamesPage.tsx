@@ -12,6 +12,7 @@ import { useNow } from '../account/now'
 import { useSession } from '../account/session'
 import type { Session } from '../account/session'
 import { syncedText, visitFailure } from '../account/synced'
+import { syncingText } from '../account/syncLoop'
 import type { VisitSync } from '../account/visitSync'
 import { gamesView } from '../games/view'
 import type { GameSummary } from '../progress/progress'
@@ -23,7 +24,7 @@ interface GamesPageProps {
   query: string
   /** The account's connections, games and analysis rows (Root's one copy): the page reads nothing itself. */
   account: AccountStore
-  /** The sync on visit (Root): "Syncing…" while it runs. */
+  /** The sync on visit (Root): "Syncing…" while it runs ("Syncing · Oct 2026" while a first sync's months come). */
   visitSync: VisitSync
   /** The analysis queue (Root): its progress shows while games wait (its rows are the store's). */
   analysis: AnalysisQueue
@@ -70,8 +71,7 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
     setRefreshing(true)
     setNotice(null)
     try {
-      const result = await syncNow()
-      applySync(result)
+      const result = await syncNow(applySync)
       setNotice(result.skipped ? null : result.added === 0 ? 'No new games.' : `${result.added} new ${result.added === 1 ? 'game' : 'games'}.`)
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'The sync failed.')
@@ -97,7 +97,7 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
   const refreshRow = (
     <div className="games-status-actions">
       <button type="button" className="btn-secondary" data-testid="games-refresh" disabled={syncing} onClick={() => void refresh()}>
-        {syncing ? 'Syncing…' : 'Refresh'}
+        {syncing ? syncingText(connections.find((c) => c.next !== undefined)?.next) : 'Refresh'}
       </button>
       {shownNotice && (
         <span className="games-status-notice" role="status" data-testid="games-notice">

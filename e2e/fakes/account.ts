@@ -26,6 +26,13 @@ export interface FakeConnection {
   cursor?: { failures?: number };
 }
 
+/** One call of a scripted first sync: the site, the month it reads ('YYYY/MM') and that month's games. */
+export interface FakeChunk {
+  platform: FakeConnection['platform'];
+  month: string;
+  games: FakeGame[];
+}
+
 /** A stored game: its summary is the app's GameSummary (with speed, clock and ratings since game analysis). */
 export interface FakeGame {
   id: string;
@@ -82,6 +89,14 @@ export interface FakeState {
    * 'games', fast-sync 07), or `reload` in their place (as past 200 rows), or neither (a server from before them).
    */
   syncCarries: 'games' | 'reload' | 'nothing';
+  /**
+   * A first sync in small calls (fast-sync 08), scripted: while chunks are left, each POST takes the first, stores
+   * its games and leaves its site not synced (`last_synced_at` null), the answer saying `more` and the site's
+   * `next` month (the following chunk's); the last chunk's call syncs the site. `syncCallHolds`: each POST also
+   * takes the first entry and waits for it (null: no wait), so a test holds one call of the loop.
+   */
+  syncChunks: FakeChunk[];
+  syncCallHolds: (Promise<void> | null)[];
   syncHold: Promise<void> | null;
   syncDown: boolean;
   syncThrottle: 'off' | 'on' | 'skip';
@@ -158,6 +173,8 @@ export async function installFakeSupabase(
     aheadMs: 0,
     noAttemptColumn: false,
     syncCarries: 'games',
+    syncChunks: [],
+    syncCallHolds: [],
     lichessUser: opts.lichessUser ?? 'DavidOnLichess',
     chesscomPlayers: opts.chesscomPlayers ?? ['davidb'],
     otpSentTo: [],
@@ -319,6 +336,8 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
     const req = route.request();
     state.requests.push(`${req.method()} /api/sync`);
     if (!(req.headers()['authorization'] ?? '').startsWith('Bearer ')) return json(route, 401, { error: 'sign in first' });
+    const callHold = state.syncCallHolds.shift();
+    if (callHold) await callHold;
     if (state.syncHold) await state.syncHold;
     if (state.syncDown) return json(route, 500, { error: 'the sync is down' });
     const now = Date.now() + state.aheadMs;
@@ -339,6 +358,18 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
     if (state.syncSiteError !== null) {
       work((c) => ({ ...c, last_error: state.syncSiteError, cursor: { failures: (c.cursor?.failures ?? 0) + 1 } })); // not synced: the time stays
       return json(route, 200, { connections: state.connections, added: 0, changed: 0, skipped: false, ...carried([]) });
+    }
+    const chunk = state.syncChunks.find((k) => state.connections.some((c) => c.platform === k.platform && !held.has(c)));
+    if (chunk) {
+      // One chunk of the site's first sync; any other site the call works syncs as usual, with nothing new.
+      state.syncChunks = state.syncChunks.filter((k) => k !== chunk);
+      const following = state.syncChunks.find((k) => k.platform === chunk.platform);
+      const fresh = chunk.games.filter((g) => !state.games.some((x) => x.id === g.id));
+      state.games.push(...fresh);
+      work((c) => (c.platform === chunk.platform && following ? { ...c, last_synced_at: null, last_error: null, cursor: {} } : { ...c, last_synced_at: at, last_error: null, cursor: {} }));
+      // `next` is the answer's alone, as on the server: the stored row doesn't have it.
+      const connections = state.connections.map((c) => (c.platform === chunk.platform && following ? { ...c, next: following.month } : c));
+      return json(route, 200, { connections, added: fresh.length, changed: 0, skipped: false, ...carried(fresh), ...(state.syncChunks.length > 0 ? { more: true } : {}) });
     }
     const rewritten = state.pendingRewrites.filter((g) => state.games.some((x) => x.id === g.id));
     state.games = state.games.map((g) => rewritten.find((r) => r.id === g.id) ?? g);

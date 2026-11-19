@@ -46,6 +46,20 @@ function attemptedAgo(d: FakeDb, now: number, ms: number): void {
   for (const c of d.tables.connections) if (c.last_attempt_at) c.last_attempt_at = new Date(now - ms).toISOString()
 }
 
+/** A first sync or a re-read to its end (fast-sync 08): calls while the answer says `more`. The last answer, with `added` and `changed` summed over the calls. */
+async function toTheEnd<T extends { added: number; changed?: number; more?: boolean }>(call: () => Promise<T>): Promise<T> {
+  let body = await call()
+  let added = body.added
+  let changed = body.changed ?? 0
+  for (let calls = 1; body.more; calls++) {
+    if (calls >= 40) throw new Error('the backfill never ended')
+    body = await call()
+    added += body.added
+    changed += body.changed ?? 0
+  }
+  return { ...body, added, changed }
+}
+
 function dbWith(connections: Record<string, unknown>[]): FakeDb {
   return { tables: { connections, games: [] }, users: { 'tok-u1': USER } }
 }
@@ -68,7 +82,7 @@ describe('POST /api/sync', () => {
     const body = (await res.json()) as { added: number; skipped: boolean; connections: { cursor: { since: number }; last_error: string | null }[] }
     expect(body.skipped).toBe(false)
     expect(body.added).toBe(1)
-    expect(new URL(urls[0]).searchParams.get('max')).toBe('500')
+    expect(new URL(urls[0]).searchParams.get('max'), 'the first chunk').toBe('100')
     expect(Number(new URL(urls[0]).searchParams.get('since'))).toBe(NOW - 365 * 86_400_000 + 1)
     expect(d.tables.games).toHaveLength(1)
     expect(d.tables.games[0]).toMatchObject({ user_id: 'u1', id: 'g1', platform: 'lichess' })
@@ -98,7 +112,7 @@ describe('POST /api/sync', () => {
     const body = (await (await sync(req(), deps)).json()) as { added: number; changed: number; connections: { cursor: Record<string, unknown> }[] }
     // The window again, not from the cursor; the stored game is rewritten (it counts as changed), and only g2 counts as added.
     expect(Number(new URL(urls[0]).searchParams.get('since'))).toBe(NOW - 365 * 86_400_000 + 1)
-    expect(new URL(urls[0]).searchParams.get('max')).toBe('500')
+    expect(new URL(urls[0]).searchParams.get('max')).toBe('100')
     expect(body.added).toBe(1)
     expect(body.changed).toBe(1)
     expect(d.tables.games.map((g) => g.id)).toEqual(['g1', 'g2'])
@@ -142,8 +156,8 @@ describe('POST /api/sync', () => {
       },
       () => NOW,
     )
-    const body = (await (await sync(req(), deps)).json()) as { added: number; changed: number; connections: { cursor: Record<string, unknown> }[] }
-    expect(read.slice(1), 'the year’s months, newest first, not only the last one read').toEqual([months[3], months[2], months[1]])
+    const body = await toTheEnd(async () => (await (await sync(req(), deps)).json()) as { added: number; changed: number; more?: boolean; connections: { cursor: Record<string, unknown> }[] })
+    expect(read.filter((url) => !url.endsWith('/archives')), 'the year’s months, newest first, one a call, not only the last one read').toEqual([months[3], months[2], months[1]])
     expect(body.added).toBe(1)
     expect(body.changed).toBe(1)
     expect(d.tables.games.find((g) => g.id === 'chesscom-7')?.summary).toMatchObject({ result: 'win', speed: 'rapid', clock: '600+0', ratings: { white: 1480, black: 1510 } })
@@ -644,10 +658,12 @@ describe('POST /api/sync', () => {
       const d = dbWith([connection({ lastMonth: '2026/10', summaryVersion: 5, etags: { '2026/10': '"oct-1"', '2026/09': '"sep-1"' } })])
       d.tables.games.push(oldGame('chesscom-8', 'chesscom', NOW - 1000))
       const site = chesscom({ '2026/09': { etag: '"sep-1"', games: [] }, '2026/10': { etag: '"oct-1"', games: [chesscomRow(8, NOW - 1000)] } })
-      const body = await run(fakeDeps(d, site.fetchImpl, () => NOW))
+      const deps = fakeDeps(d, site.fetchImpl, () => NOW)
+      const body = await toTheEnd(() => run(deps))
       expect(site.asked.map((a) => [a.url.replace(base, ''), a.ifNoneMatch, a.status])).toEqual([
         ['archives', null, 200],
         ['2026/10', null, 200],
+        ['archives', null, 200],
         ['2026/09', null, 200],
       ])
       expect(d.tables.games[0].summary, 'rewritten').toMatchObject({ result: 'win', speed: 'rapid' })
@@ -744,7 +760,8 @@ describe('POST /api/sync', () => {
       last_synced_at: lastSyncedAt === null ? null : new Date(lastSyncedAt).toISOString(),
       last_error: null,
     })
-    const run = async (d: FakeDb, site = sites()) => (await (await sync(req(), fakeDeps(d, site.fetchImpl, () => LATER))).json()) as Body
+    /** One sync, carried to its end when it is a first sync or a re-read in chunks. */
+    const run = (d: FakeDb, site = sites()) => toTheEnd(async () => (await (await sync(req(), fakeDeps(d, site.fetchImpl, () => LATER))).json()) as Body & { more?: boolean })
     /** The rows a first sync stores for the sample today: the site's read, matched by today's matcher. */
     async function firstSync(platform: Platform): Promise<Row[]> {
       const d = dbWith([connection(platform, {}, null)])
@@ -793,7 +810,7 @@ describe('POST /api/sync', () => {
       reread.tables.games = stale(today)
       const again = sites()
       await run(reread, again)
-      expect(again.asked, 'the archives list and 13 months').toHaveLength(14)
+      expect(again.asked, '13 calls: the archives list and one month each').toHaveLength(26)
       expect(reread.tables.games).toEqual(d.tables.games)
     })
 
@@ -858,7 +875,7 @@ describe('POST /api/sync', () => {
       const read = sites()
       const body = await run(inside, read)
       expect(read.asked).toHaveLength(1)
-      expect([Number(new URL(read.asked[0]).searchParams.get('since')), new URL(read.asked[0]).searchParams.get('max')], 'the first-sync window').toEqual([LATER - 365 * 86_400_000 + 1, '500'])
+      expect([Number(new URL(read.asked[0]).searchParams.get('since')), new URL(read.asked[0]).searchParams.get('max')], 'the first-sync window, its first chunk').toEqual([LATER - 365 * 86_400_000 + 1, '100'])
       expect(inside.tables.games, 'overwritten from the site').toEqual(today)
       expect(body).toMatchObject({ added: 0, changed: today.length })
       expect(body.connections[0].cursor).toMatchObject({ summaryVersion: 6, windowVersion: 1 })
@@ -1021,6 +1038,284 @@ describe('POST /api/sync', () => {
     // The ticket's measured answer sizes: `SIZES=1 npx vitest run api/sync.test.ts -t "for 1 and for 200" --reporter=verbose`.
     it.runIf(process.env.SIZES)('the answer’s size for 1 and for 200 games', async () => {
       console.log(`answer bytes: 0 games ${(await syncOf(0)).bytes}, 1 game ${(await syncOf(1)).bytes}, 200 games ${(await syncOf(200)).bytes}`)
+    })
+  })
+
+  describe('a first sync in small calls (fast-sync 08)', () => {
+    const base = 'https://api.chess.com/pub/player/davidb/games/'
+    // October 2025 to October 2026: the 13 months of the window at NOW; September 2025 is behind it.
+    const MONTHS = ['2025/09', '2025/10', '2025/11', '2025/12', '2026/01', '2026/02', '2026/03', '2026/04', '2026/05', '2026/06', '2026/07', '2026/08', '2026/09', '2026/10']
+    const WINDOW = MONTHS.slice(1).reverse() // newest first
+    const monthStart = (month: string) => Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5)) - 1, 2)
+    type Conn = { platform: string; cursor: Record<string, unknown> & { backfill?: Record<string, unknown> }; last_error: string | null; last_synced_at: string | null; next?: string }
+    type Body = { added: number; changed: number; skipped: boolean; more?: boolean; games?: { id: string }[]; connections: Conn[] }
+    const connection = (platform: 'lichess' | 'chesscom', cursor: Record<string, unknown> = { summaryVersion: 6, windowVersion: 1 }, lastSyncedAt: string | null = null) => ({
+      user_id: 'u1',
+      platform,
+      username: platform === 'lichess' ? 'DavidB' : 'davidb',
+      verified: platform === 'lichess',
+      cursor,
+      last_synced_at: lastSyncedAt,
+      last_error: null,
+    })
+    /** A fake Chess.com (never the real one): `perMonth` games in each archive month, numbered by month; `down` months answer 503. */
+    function chesscom(perMonth = 2, down = new Set<string>()) {
+      const asked: string[] = []
+      const gamesOf = (month: string) => Array.from({ length: perMonth }, (_, i) => chesscomRow(Number(month.replace('/', '')) * 1000 + i, monthStart(month) + i * 60_000))
+      const fetchImpl: typeof fetch = (input) => {
+        const url = String(input)
+        asked.push(url.replace(base, ''))
+        if (url.endsWith('/archives')) return Promise.resolve(new Response(JSON.stringify({ archives: MONTHS.map((m) => base + m) })))
+        const month = url.slice(base.length)
+        if (down.has(month)) return Promise.resolve(new Response('', { status: 503 }))
+        return Promise.resolve(new Response(JSON.stringify({ games: gamesOf(month) }), { headers: { ETag: `"${month}"` } }))
+      }
+      return { asked, fetchImpl, down, idsOf: (month: string) => gamesOf(month).map((g) => `chesscom-${g.url.split('/').pop()}`) }
+    }
+    /**
+     * A fake Lichess: `total` games a minute apart, the newest at NOW - 1000; honours `since`, `until` and `max`,
+     * newest first. `until` leaves out a game played at that very instant, or (`inclusive`) includes it: the sync
+     * must lose no game either way.
+     */
+    function lichess(total: number, inclusive = false) {
+      const asked: URLSearchParams[] = []
+      const all = Array.from({ length: total }, (_, i) => ({ id: `g${i}`, at: NOW - 1000 - i * 60_000 }))
+      const fetchImpl: typeof fetch = (input) => {
+        const q = new URL(String(input)).searchParams
+        asked.push(q)
+        const page = all.filter((g) => g.at >= Number(q.get('since') ?? 0) && (inclusive ? g.at <= Number(q.get('until') ?? Infinity) : g.at < Number(q.get('until') ?? Infinity))).slice(0, Number(q.get('max')))
+        return Promise.resolve(new Response(page.map((g) => lichessRow(g.id, g.at, ITALIAN)).join('\n')))
+      }
+      return { asked, fetchImpl, all }
+    }
+    const call = async (deps: ReturnType<typeof fakeDeps>) => (await (await sync(req(), deps)).json()) as Body
+
+    it('a new Chess.com connection with 13 months takes 13 calls: the list and one month each, newest first, each answer carrying that month’s games', async () => {
+      const d = dbWith([connection('chesscom')])
+      const site = chesscom()
+      const deps = fakeDeps(d, site.fetchImpl, () => NOW)
+      for (const [i, month] of WINDOW.entries()) {
+        const from = site.asked.length
+        const body = await call(deps)
+        expect(site.asked.slice(from), `call ${i + 1}: 2 site requests`).toEqual(['archives', month])
+        expect(body.games?.map((g) => g.id).sort(), `call ${i + 1}: that month’s games`).toEqual(site.idsOf(month).sort())
+        expect(body).toMatchObject({ added: 2, skipped: false })
+        const last = i === WINDOW.length - 1
+        expect(body.more ?? false, `call ${i + 1}: more until the last`).toBe(!last)
+        expect(body.connections[0].next, `call ${i + 1}: the following month`).toBe(last ? undefined : WINDOW[i + 1])
+        expect(body.connections[0].last_error).toBeNull()
+        if (!last) {
+          expect(body.connections[0].last_synced_at, 'not synced until the last chunk').toBeNull()
+          expect(body.connections[0].cursor.backfill).toEqual({ before: month, floor: '2025/10', left: 500 - 2 * (i + 1) })
+        } else {
+          expect(body.connections[0].last_synced_at).toBe(new Date(NOW).toISOString())
+          expect(body.connections[0].cursor, 'the backfill is gone; the current month’s ETag is kept').toEqual({ lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1, etags: { '2026/10': '"2026/10"' } })
+        }
+      }
+      expect(d.tables.games).toHaveLength(26)
+      expect(d.tables.connections[0], '`next` is the answer’s, never stored').not.toHaveProperty('next')
+      // A further call at once is throttled; past the throttle it is an ordinary sync: the list and the current month, asked with its ETag.
+      const from = site.asked.length
+      expect(await call(deps)).toMatchObject({ skipped: true, added: 0 })
+      expect(site.asked).toHaveLength(from)
+      attemptedAgo(d, NOW, 60_000)
+      d.tables.connections[0].last_synced_at = new Date(NOW - 60_000).toISOString()
+      const later = await call(deps)
+      expect(site.asked.slice(from)).toEqual(['archives', '2026/10'])
+      expect(later).toMatchObject({ skipped: false, added: 0 })
+      expect(later.more).toBeUndefined()
+    })
+
+    it('Lichess with 250 games: 3 calls of at most 100, the second and third bounded by `until`; `since` ends at the newest game', async () => {
+      const d = dbWith([connection('lichess')])
+      const site = lichess(250)
+      const deps = fakeDeps(d, site.fetchImpl, () => NOW)
+      const first = await call(deps)
+      expect(first).toMatchObject({ added: 100, more: true })
+      expect(first.connections[0]).toMatchObject({ last_synced_at: null, next: '2026/10', cursor: { since: NOW - 1000, backfill: { until: site.all[99].at, floor: NOW - 365 * 86_400_000, left: 400 } } })
+      const second = await call(deps)
+      expect(second).toMatchObject({ added: 100, more: true })
+      const third = await call(deps)
+      expect(third).toMatchObject({ added: 50 })
+      expect(third.more).toBeUndefined()
+      expect(site.asked.map((q) => [q.get('max'), q.get('until')])).toEqual([
+        ['100', null],
+        ['100', String(site.all[99].at)],
+        ['100', String(site.all[199].at)],
+      ])
+      expect(site.asked.every((q) => Number(q.get('since')) === NOW - 365 * 86_400_000 + 1), 'each from the window’s floor').toBe(true)
+      expect(third.connections[0]).toMatchObject({ last_synced_at: new Date(NOW).toISOString(), last_error: null })
+      expect(third.connections[0].cursor).toEqual({ since: NOW - 1000, summaryVersion: 6, windowVersion: 1 })
+      expect(d.tables.games).toHaveLength(250)
+    })
+
+    it('Lichess: no game is lost whether the export’s `until` includes its instant or not (the oldest game of a page may come twice)', async () => {
+      const d = dbWith([connection('lichess')])
+      const site = lichess(250, true)
+      const deps = fakeDeps(d, site.fetchImpl, () => NOW)
+      const done = await toTheEnd(() => call(deps))
+      expect(done.added).toBe(250)
+      expect(new Set(d.tables.games.map((g) => g.id)).size).toBe(250)
+      expect(site.asked).toHaveLength(3)
+      expect(done.connections[0].cursor).toEqual({ since: NOW - 1000, summaryVersion: 6, windowVersion: 1 })
+    })
+
+    it('the 500-game limit ends the backfill early on both sites', async () => {
+      // Lichess: 620 games in the window; five full pages and no more.
+      const l = dbWith([connection('lichess')])
+      const pages = lichess(620)
+      const lichessDeps = fakeDeps(l, pages.fetchImpl, () => NOW)
+      const done = await toTheEnd(() => call(lichessDeps))
+      expect(pages.asked).toHaveLength(5)
+      expect(done.added).toBe(500)
+      expect(done.connections[0].cursor).toEqual({ since: NOW - 1000, summaryVersion: 6, windowVersion: 1 })
+      expect(done.connections[0].last_synced_at).not.toBeNull()
+
+      // Chess.com: 300 games a month; the second month is cut at the 500th game and the rest never read.
+      const c = dbWith([connection('chesscom')])
+      const site = chesscom(300)
+      const chesscomDeps = fakeDeps(c, site.fetchImpl, () => NOW)
+      const first = await call(chesscomDeps)
+      expect(first).toMatchObject({ added: 300, more: true })
+      expect(first.connections[0].cursor.backfill).toMatchObject({ left: 200 })
+      const second = await call(chesscomDeps)
+      expect(second.added).toBe(200)
+      expect(second.more).toBeUndefined()
+      expect(second.connections[0].cursor.backfill).toBeUndefined()
+      expect(second.connections[0].last_synced_at).not.toBeNull()
+      expect(site.asked).toEqual(['archives', '2026/10', 'archives', '2026/09'])
+      expect(c.tables.games).toHaveLength(500)
+    })
+
+    it('a chunk replayed (the cursor put back one step) adds 0 games and leaves the table unchanged', async () => {
+      for (const platform of ['chesscom', 'lichess'] as const) {
+        const d = dbWith([connection(platform)])
+        const fetchImpl = platform === 'chesscom' ? chesscom().fetchImpl : lichess(250).fetchImpl
+        const deps = fakeDeps(d, fetchImpl, () => NOW)
+        await call(deps)
+        const before = structuredClone(d.tables.connections[0])
+        const second = await call(deps)
+        expect(second.added).toBeGreaterThan(0)
+        const stored = structuredClone(d.tables.games)
+        const after = structuredClone(d.tables.connections[0].cursor)
+        // Another tab's call that started from the same place lands late.
+        d.tables.connections[0] = structuredClone(before)
+        const replay = await call(deps)
+        expect(replay, platform).toMatchObject({ added: 0, changed: 0, games: [] })
+        expect(d.tables.games, platform).toEqual(stored)
+        expect((d.tables.connections[0].cursor as Conn['cursor']).backfill, 'the same place as the first run of the chunk, but for the games allowed').toMatchObject(
+          platform === 'chesscom' ? { before: (after as Conn['cursor']).backfill?.before } : { until: (after as Conn['cursor']).backfill?.until },
+        )
+      }
+    })
+
+    it('month 5 failing: months 1–4 stay stored, the error is on the connection, the cursor stays at that chunk; the next call reads month 5', async () => {
+      const d = dbWith([connection('chesscom')])
+      const site = chesscom(2, new Set([WINDOW[4]]))
+      let now = NOW
+      const deps = fakeDeps(d, site.fetchImpl, () => now)
+      let body = await call(deps)
+      for (let i = 1; i < 4; i++) body = await call(deps)
+      expect(body.connections[0].cursor.backfill).toMatchObject({ before: WINDOW[3] })
+      const failed = await call(deps)
+      expect(site.asked.slice(-2)).toEqual(['archives', WINDOW[4]])
+      expect(failed.more, 'a failed site doesn’t ask for another call').toBeUndefined()
+      expect(failed.connections[0]).toMatchObject({ last_synced_at: null })
+      expect(failed.connections[0].last_error).toContain('Chess.com did not answer')
+      expect(failed.connections[0].next).toBeUndefined()
+      expect(failed.connections[0].cursor, 'at the same chunk, the failure counted').toMatchObject({ backfill: { before: WINDOW[3], floor: '2025/10', left: 492 }, failures: 1 })
+      expect(d.tables.games).toHaveLength(8)
+      // Within the failure's hold nothing is asked; after it the same month is read, and the sync runs to its end.
+      const from = site.asked.length
+      expect((await call(deps)).skipped).toBe(true)
+      expect(site.asked).toHaveLength(from)
+      now += 4000
+      site.down.clear()
+      const retried = await call(deps)
+      expect(site.asked.slice(from)).toEqual(['archives', WINDOW[4]])
+      expect(retried).toMatchObject({ added: 2, more: true })
+      expect(retried.connections[0]).toMatchObject({ last_error: null, next: WINDOW[5] })
+      expect(retried.connections[0].cursor.failures).toBeUndefined()
+      const done = await toTheEnd(() => call(deps))
+      expect(done.connections[0].last_synced_at).toBe(new Date(now).toISOString())
+      expect(d.tables.games).toHaveLength(26)
+    })
+
+    it('two connections, one mid-backfill and one synced 5 s ago: the call works only the first and is not skipped; the other site carries on past a failed chunk', async () => {
+      const midway = { lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1, backfill: { before: '2026/10', floor: '2025/10', left: 498 } }
+      const d = dbWith([connection('chesscom', midway), connection('lichess', { since: NOW - 9000, summaryVersion: 6, windowVersion: 1 }, new Date(NOW - 5000).toISOString())])
+      const site = chesscom()
+      const asked: string[] = []
+      const deps = fakeDeps(
+        d,
+        (input, init) => {
+          asked.push(String(input))
+          return String(input).includes('lichess.org') ? Promise.resolve(new Response('')) : site.fetchImpl(input, init)
+        },
+        () => NOW,
+      )
+      const body = await call(deps)
+      expect(body).toMatchObject({ skipped: false, added: 2, more: true })
+      expect(asked.some((url) => url.includes('lichess.org')), 'the fresh site is left alone').toBe(false)
+      expect(site.asked).toEqual(['archives', '2026/09'])
+      expect(body.connections.map((c) => [c.platform, c.next])).toEqual([['chesscom', '2026/08'], ['lichess', undefined]])
+
+      // Chess.com's next chunk fails while Lichess, past its throttle, syncs: its failure stops neither.
+      d.tables.connections[1].last_synced_at = new Date(NOW - 60_000).toISOString()
+      attemptedAgo(d, NOW, 60_000)
+      site.down.add('2026/08')
+      const mixed = await call(deps)
+      expect(mixed.connections[0].last_error).toContain('Chess.com did not answer')
+      expect(mixed.connections[1]).toMatchObject({ last_error: null, last_synced_at: new Date(NOW).toISOString() })
+      expect(mixed.more).toBeUndefined()
+    })
+
+    it('the re-read (a cursor behind WINDOW_VERSION) runs through the same chunks, overwriting, and reads as not synced until its end', async () => {
+      const d = dbWith([connection('chesscom', { lastMonth: '2026/10', summaryVersion: 6, windowVersion: 0, etags: { '2026/10': '"2026/10"' } }, new Date(NOW - 3_600_000).toISOString())])
+      const site = chesscom()
+      const deps = fakeDeps(d, site.fetchImpl, () => NOW)
+      // Stored with an older verdict: the re-read rewrites it.
+      d.tables.games.push({ user_id: 'u1', id: site.idsOf('2026/09')[0], platform: 'chesscom', played_at: new Date(monthStart('2026/09')).toISOString(), summary: { marker: 'old' } })
+      const first = await call(deps)
+      expect(first).toMatchObject({ added: 2, changed: 0, more: true })
+      expect(first.connections[0]).toMatchObject({ last_synced_at: null, next: '2026/09', cursor: { windowVersion: 1, backfill: { before: '2026/10', overwrite: true } } })
+      // The very next call is not held by the throttle, though the attempt was stamped a moment ago.
+      const second = await call(deps)
+      expect(second).toMatchObject({ skipped: false, added: 1, changed: 1, more: true })
+      expect(d.tables.games[0].summary).toMatchObject({ result: 'win' })
+      const done = await toTheEnd(() => call(deps))
+      expect(site.asked.filter((a) => a !== 'archives')).toEqual(WINDOW)
+      expect(done.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1, etags: { '2026/10': '"2026/10"' } })
+      expect(done.connections[0].last_synced_at).toBe(new Date(NOW).toISOString())
+      expect(d.tables.games).toHaveLength(26)
+    })
+
+    it('a first sync with no month in the window, or a short first Lichess page, is one call and synced', async () => {
+      const d = dbWith([connection('chesscom'), connection('lichess')])
+      const deps = fakeDeps(d, (input) => Promise.resolve(new Response(String(input).endsWith('/archives') ? JSON.stringify({ archives: [`${base}2024/01`] }) : lichessRow('g1', NOW - 1000, ITALIAN))), () => NOW)
+      const body = await call(deps)
+      expect(body.more).toBeUndefined()
+      expect(body.connections.map((c) => [c.last_synced_at, c.next, c.cursor.backfill])).toEqual([
+        [new Date(NOW).toISOString(), undefined, undefined],
+        [new Date(NOW).toISOString(), undefined, undefined],
+      ])
+    })
+
+    // The ticket's measurement: `MEASURE=1 npx vitest run api/sync.test.ts -t "13-month first sync" --reporter=verbose`.
+    it.runIf(process.env.MEASURE)('measures a 13-month first sync', async () => {
+      const d = dbWith([connection('chesscom')])
+      const site = chesscom(40)
+      const deps = fakeDeps(d, site.fetchImpl, () => NOW)
+      const perCall: number[] = []
+      const firstGames: number[] = []
+      let body: Body
+      do {
+        const from = site.asked.length
+        body = await call(deps)
+        perCall.push(site.asked.length - from)
+        firstGames.push(body.games?.length ?? 0)
+      } while (body.more)
+      console.log(`calls ${perCall.length}; site requests in the longest call ${Math.max(...perCall)}; games in the first answer ${firstGames[0]}; stored ${d.tables.games.length}`)
     })
   })
 

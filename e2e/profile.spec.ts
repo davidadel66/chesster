@@ -125,6 +125,44 @@ test('connecting Chess.com syncs straight away: Syncing…, then the synced text
   await expect(page).toHaveURL(/#\/games$/);
 });
 
+test('connecting Chess.com syncs month by month: the tile names the month in flight; closing the page mid-way and reopening it carries on and finishes', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  // Games with their site in the summary, as the server stores them: the tile counts by it.
+  const [a, b, c] = games('chesscom', 3).map((g, i) => ({ ...g, summary: { source: 'chesscom', playedAt: Date.now() - (i + 1) * 86_400_000, side: 'white', speed: 'rapid', ratings: { white: 1500, black: 1500 }, inBookPlies: 4, needed: [] } }));
+  fake.syncChunks = [
+    { platform: 'chesscom', month: '2026/11', games: [a] },
+    { platform: 'chesscom', month: '2026/10', games: [b] },
+    { platform: 'chesscom', month: '2026/09', games: [c] },
+  ];
+  let releaseSecond = () => {};
+  fake.syncCallHolds = [null, new Promise<void>((r) => (releaseSecond = r))];
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await page.getByTestId('chesscom-username').fill('davidb');
+  await page.getByTestId('connect-chesscom').click();
+  // The first month has landed; the call for October is held.
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('Syncing · Oct 2026');
+  await expect(page.getByTestId('connection-chesscom-count')).toHaveText('1game');
+  await expect(page.getByTestId('connection-chesscom-games'), 'not synced yet: no link').toHaveCount(0);
+  expect(fake.games).toHaveLength(1);
+  expect(fake.connections[0].last_synced_at, 'a first sync under way reads as never synced').toBeNull();
+
+  // The tab closes mid-way and opens again: the site is still due, so the visit carries on where the server stopped.
+  let releaseLast = () => {};
+  fake.syncCallHolds = [null, new Promise<void>((r) => (releaseLast = r))];
+  const before = fake.requests.filter((r) => r === 'POST /api/sync').length;
+  await page.reload();
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('Syncing · Sep 2026');
+  await expect(page.getByTestId('connection-chesscom-count')).toHaveText('2games');
+  releaseLast();
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced just now');
+  await expect(page.getByTestId('connection-chesscom-count')).toHaveText('3games');
+  await expect(page.getByTestId('connection-chesscom-games')).toHaveText('Your games');
+  expect(fake.games.map((g) => g.id)).toEqual([a.id, b.id, c.id]);
+  expect(fake.requests.filter((r) => r === 'POST /api/sync').length - before, 'the two months left, one call each').toBe(2);
+  releaseSecond(); // the closed page's call: nobody is waiting for it
+});
+
 test('connecting Chess.com shows Syncing… while the first sync runs', async ({ page }) => {
   const fake = await installFakeSupabase(page);
   await presetSignedIn(page, fake);

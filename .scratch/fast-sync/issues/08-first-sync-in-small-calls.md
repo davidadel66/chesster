@@ -1,6 +1,6 @@
 # 08: A first sync in small calls, with progress
 
-Status: ready-for-agent
+Status: ready-for-human (built on `fs/08-first-sync`; left for a human: the merge into `feat/fast-sync`, and timing the 100-game Lichess chunk in production. See Comments)
 
 Blocked by: 04 (the month reader and the ETag rule), 05 (the per-connection throttle), 07 (games in the answer)
 
@@ -49,3 +49,28 @@ Vitest for the protocol (the largest part); Playwright for the page. Never call 
 
 - 100 Lichess games a call is an estimate (about 5 seconds at the export's unauthenticated pace). Keep it one constant; the owner measures it in production.
 - After this ticket `maxDuration` could come down from 60 s; leave it.
+
+## Comments
+
+### Built (agent, 2026-11-19)
+
+**The protocol.** `POST /api/sync`, no body, as before. Per connection a call does one unit: the cursor's pending chunk, else (first sync, or the re-read owed) the first chunk, else the ordinary sync. The cursor's `backfill` is `{ before, floor, left, overwrite? }` (Chess.com, months) or `{ until, floor, left, overwrite? }` (Lichess, ms). The answer adds `more: true` while a connection the call worked, and that did not fail, has chunks left, and that connection carries `next` (`'YYYY/MM'`; in the answer only). `last_synced_at` is null from the first chunk to the last, also on a re-read. A failed chunk: `last_error` set, the cursor at the same chunk with `failures` counted, the failure hold (3 s, doubling) before it is read again, no `more` for it. Inserts ignore duplicates; a replayed chunk adds 0.
+
+**The browser.** `syncNow(apply, going?)` loops while `more` (40 calls at most) over the pure `syncLoop`; each answer goes to `applySync`, so a month's games are on the page, and in the analysis queue, when its call lands. The Refresh button and the Profile tile read "Syncing · Oct 2026" from the store's connections (`syncingText(next)`); the first call and ordinary syncs read as before. Refresh's notice counts every call's `added`. A closed tab: the site is still never-synced, so the next visit is due and carries on from the cursor.
+
+**Before / after, a 13-month Chess.com first sync** (40 games a month in the fake; before: the pre-ticket test "the archives list and 13 months", 14 requests in one call; after: `MEASURE=1 npx vitest run api/sync.test.ts -t "13-month first sync" --reporter=verbose`):
+
+| | before | after |
+| --- | ---: | ---: |
+| calls | 1 | 13 |
+| site requests in the longest single call | 14 | 2 |
+| games visible after the first call | 0 until the one call ends (then all) | the newest month's (40 of 500) |
+| Lichess, 500 games: games asked for in the longest call | 500 | 100 (5 calls) |
+
+Wall-clock time was not measured (no site is called from the tests); the 100-game Lichess chunk is the estimate in Notes.
+
+**Deviations and choices** (decisions.md, "Decided while building ticket 08"): the re-read also nulls `last_synced_at` while it runs; `more` leaves out a failed connection; the Profile tile's ordinary text stays "Syncing your games…".
+
+**Review** (one independent read of the diff: correctness, spec, standards): nothing serious. Fixed: Lichess's `until` is now the oldest game's time (loss-free whether the export includes that instant or not). Rejected, with reasons in decisions.md: a stale `next` after a call that throws, `added` counted twice by two loops on one chunk, no `going` check in Refresh's and the tile's loops.
+
+**Checks.** `npm run lint`, `npm test`, `npm run build` and the full `npm run e2e` pass.

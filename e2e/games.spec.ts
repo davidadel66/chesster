@@ -396,6 +396,47 @@ test('one store: “synced just now” reads “synced 2 min ago” two minutes 
   expect(since, 'the lines tick on the page’s own clock').toEqual([]);
 });
 
+// ---- A first sync in small calls (fast-sync 08): the months land one a call, newest first, with one line of progress.
+
+test('a first sync in small calls: the first month’s games are on the page, and being analysed, while the second call is held; the button names the month; the end counts every game and nothing is read again', async ({ page }) => {
+  const [g1, g2, g3, g4] = fourGames().map((g) => ({ ...g, platform: 'chesscom' as const, summary: { ...(g.summary as GameSummary), source: 'chesscom' as const } }));
+  // Never synced, its one attempt failed a moment ago: the visit leaves it alone, so Refresh starts the first sync.
+  const site: FakeConnection = { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: null, last_attempt_at: new Date().toISOString(), last_error: 'Chess.com did not answer' };
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [site] });
+  fake.syncChunks = [
+    { platform: 'chesscom', month: '2026/11', games: [g4, g3] },
+    { platform: 'chesscom', month: '2026/10', games: [g2] },
+    { platform: 'chesscom', month: '2026/09', games: [g1] },
+  ];
+  let release = () => {};
+  fake.syncCallHolds = [null, new Promise<void>((r) => (release = r))];
+  await installFakeEngine(page, [g1, g2, g3, g4].map(movesOf), { delayMs: 20, cores: 2 });
+  await presetSignedIn(page, fake);
+  await page.goto(`/?engine=${FAKE_ENGINE_URL}#/games`);
+  await expect(page.getByTestId('games-empty')).toBeVisible();
+  await page.waitForTimeout(300);
+  expect(syncs(fake), 'no sync on the visit').toBe(0);
+
+  await page.getByTestId('games-refresh').click();
+  // The first call's games are there while the second call (October) is held.
+  await expect(gameCount(page)).toHaveText('2');
+  await expect(page.getByTestId('games-refresh')).toHaveText('Syncing · Oct 2026');
+  await expect(page.getByTestId('games-refresh')).toBeDisabled();
+  await expect(page.getByTestId('status-chesscom')).toContainText('not synced yet');
+  await expect.poll(() => [...fake.analysisPosts].sort(), 'the newest month is analysed while the older ones are still coming').toEqual(['g3offtr', 'g4sicil']);
+  expect(syncs(fake)).toBe(2);
+  expect(fake.games).toHaveLength(2);
+
+  release();
+  await expect(page.getByTestId('status-chesscom')).toContainText('synced just now');
+  await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
+  await expect(page.getByTestId('games-notice')).toHaveText('4 new games.');
+  await expect(gameCount(page)).toHaveText('4');
+  await expect.poll(() => fake.analysis.length, 'the later months’ games join the queue').toBe(4);
+  expect(syncs(fake), 'one call a month').toBe(3);
+  expect(storeReads(fake), 'no GET of the games after the first').toEqual(readOnce());
+});
+
 // ---- The answer carries the games (fast-sync 07): the rows a sync wrote are merged into the store, not read.
 
 test('the answer carries the games: a sync that adds a game shows it on My Games and on the Profile with nothing read again', async ({ page }) => {

@@ -28,6 +28,7 @@ import type { RatingChip } from '../account/ratings'
 import { deleteAccount, signOut, useSession } from '../account/session'
 import type { SessionUser } from '../account/session'
 import { syncedText, visitFailure } from '../account/synced'
+import { syncingText } from '../account/syncLoop'
 import type { VisitSync } from '../account/visitSync'
 import { SPEED_LABEL } from '../analysis/aggregate'
 import type { AnalysisRow } from '../analysis/queue'
@@ -283,8 +284,7 @@ function Connections({ userId, account, games, analysis, visitSync, fresh }: Con
   const sync = async (platform: Platform, latest: Connection | null, connected: string | null) => {
     setRow(platform, { action: 'syncing', latest, notice: connected === null ? null : { kind: 'info', text: connected } })
     try {
-      const result = await syncNow()
-      applySync(result) // the store takes the answer's connections and merges its game rows
+      const result = await syncNow(applySync) // the store takes each answer's connections and merges its game rows
       const synced = result.connections.find((c) => c.platform === platform) ?? latest
       // Whether this site was worked: a throttled one comes back as it was, and says nothing.
       const before = (load.status === 'done' ? load.value.find((c) => c.platform === platform) : null) ?? latest
@@ -578,7 +578,7 @@ function SiteTile({ platform, view, status, figures, analysing, visitSync, invit
             <span className="pf-tile-synced">
               {syncing ? <Spinner /> : <span className="pf-live-dot" data-error={failed || undefined} />}
               <span className="pf-status-text" data-testid={`${id}-status`} data-error={failed}>
-                {syncing ? 'Syncing your games…' : (visitFailed ?? syncedText(view.connection, now))}
+                {syncing ? syncingText(view.connection.next, 'Syncing your games…') : (visitFailed ?? syncedText(view.connection, now))}
               </span>
             </span>
           </div>

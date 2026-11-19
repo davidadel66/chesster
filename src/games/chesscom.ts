@@ -219,6 +219,8 @@ export interface ChesscomRead {
    * when it came with no ETag or the game cap cut it short. A month the read never reached is absent.
    */
   etags: Record<string, string | null>
+  /** 'YYYY/MM': the newest month within `includeMonth` that `maxMonths` left unasked; null when there is none. */
+  next: string | null
 }
 
 /**
@@ -235,8 +237,9 @@ export async function readChesscom(username: string, known: ReadonlySet<string>,
   if (list === 'not-modified') throw new ChesscomError('unavailable') // never happens: the list is asked plainly
   const archives = (list.body as { archives?: unknown }).archives
   const months = Array.isArray(archives) ? archives.filter((u): u is string => typeof u === 'string') : []
-  const read: ChesscomRead = { games: [], etags: {} }
-  for (const month of months.slice().reverse().filter(opts.includeMonth ?? (() => true)).slice(0, maxMonths)) {
+  const wanted = months.slice().reverse().filter(opts.includeMonth ?? (() => true))
+  const read: ChesscomRead = { games: [], etags: {}, next: wanted.length > maxMonths ? monthKey(wanted[maxMonths]) : null }
+  for (const month of wanted.slice(0, maxMonths)) {
     const key = monthKey(month)
     const sent = opts.etags?.[key]
     const answer = await get(month, fetchImpl, sent)

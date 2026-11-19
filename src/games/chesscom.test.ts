@@ -119,6 +119,20 @@ describe('chesscom', () => {
     expect(bare).toMatchObject({ clock: null, ratings: { white: null, black: 1500 } })
   })
 
+  it('`next` names the newest wanted month the month limit left unasked; null when none is left (fast-sync 08)', async () => {
+    const months = ['2026/06', '2026/07', '2026/08', '2026/09'].map((m) => `https://api.chess.com/pub/player/DavidB/games/${m}`)
+    const seen: string[] = []
+    const fetchImpl: typeof fetch = (input) => {
+      seen.push(String(input))
+      return Promise.resolve(new Response(JSON.stringify(String(input).endsWith('/archives') ? { archives: months } : { games: [] })))
+    }
+    const one = await readChesscom('DavidB', new Set(), fetchImpl, { maxMonths: 1, includeMonth: (url) => url < months[3] && url >= months[1] })
+    expect(seen.slice(1), 'one month: the newest wanted').toEqual([months[2]])
+    expect(one.next).toBe('2026/07')
+    expect((await readChesscom('DavidB', new Set(), fetchImpl, { maxMonths: 1, includeMonth: (url) => url < months[2] && url >= months[1] })).next).toBeNull()
+    expect((await readChesscom('DavidB', new Set(), fetchImpl)).next).toBeNull()
+  })
+
   it('walks the newest months first, skips known ids, and stops at 100', async () => {
     const months = ['https://api.chess.com/pub/player/DavidB/games/2026/08', 'https://api.chess.com/pub/player/DavidB/games/2026/09']
     const seen: string[] = []
