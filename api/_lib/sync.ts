@@ -3,7 +3,7 @@ import { readChesscom } from '../../src/games/chesscom'
 import { matchAll, rematchAll, rereadNeeded } from '../../src/games/import'
 import type { StoredGame } from '../../src/games/import'
 import { fetchGames } from '../../src/games/lichess'
-import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, lichessPlan, rematchDue, rereadDue, SUMMARY_VERSION, USER_SYNC_THROTTLE_MS } from '../../src/games/sync'
+import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, lichessPlan, failedCursor, rematchDue, rereadDue, SUMMARY_VERSION, syncHeld } from '../../src/games/sync'
 import type { ChesscomCursor, LichessCursor } from '../../src/games/sync'
 import type { OpeningId } from '../../src/openings'
 import type { GameSummary } from '../../src/progress/progress'
@@ -19,9 +19,14 @@ import { HttpError } from './http'
  * connection and never stop the others. `last_synced_at` and the cursor move only when a site's games were
  * fetched and stored: a site that failed keeps both and gets `last_error`. When a site's state itself can't be
  * written, the sync finishes the other sites and then fails as a whole (`SyncStateError`, a 500), since nothing
- * stored would say so. The user-triggered sync is throttled to once a minute (from the last sync that worked). A Chess.com
- * month is asked for with the ETag the cursor holds for it (fast-sync 04), so a sync with nothing new is the
- * archives list and one 304.
+ * stored would say so. A Chess.com month is asked for with the ETag the cursor holds for it (fast-sync 04), so a
+ * sync with nothing new is the archives list and one 304.
+ *
+ * The throttle is per connection (fast-sync 05, `syncHeld` in src/games/sync.ts): a call works every site that
+ * didn't sync within 10 seconds and returns the held ones as they are; `skipped` only when it worked none. Each
+ * attempt starts by stamping `last_attempt_at` (migration 0005), and a failure counts itself in the cursor
+ * (`failures`), so a site that keeps failing waits 3 seconds, then twice as long each time up to 2 minutes.
+ * Before the migration is applied the stamp is left out: the sync works, and a failing site is not held back.
  *
  * A cursor behind SUMMARY_VERSION (fast-sync 06): the connection's stored games are re-matched first, from their
  * stored moves, and the ones whose summary changed written in one write; the site is asked for nothing but the
@@ -38,7 +43,7 @@ export interface SyncResult {
   connections: Connection[]
   added: number
   changed: number // stored games rewritten by this sync (the re-match, or the re-read)
-  skipped: boolean // throttled: nothing was fetched
+  skipped: boolean // throttled: no connection was worked
   games?: SyncedGame[] // the rows this call added or rewrote, each once, as they now are
   reload?: true // more rows than the answer carries: the browser reads the games
 }
@@ -58,8 +63,8 @@ type GameRow = ReturnType<typeof gameRows>[number]
 export async function syncUser(deps: Deps, userId: string, loadTree: (id: OpeningId) => Promise<OpeningTree>): Promise<SyncResult> {
   const connections = await connectionsOf(deps, userId)
   const now = deps.now()
-  const newest = connections.reduce((m, c) => Math.max(m, c.last_synced_at ? Date.parse(c.last_synced_at) : 0), 0)
-  if (newest > 0 && now - newest < USER_SYNC_THROTTLE_MS) return { connections, added: 0, changed: 0, skipped: true }
+  const held = new Set(connections.filter((c) => syncHeld(c, now)))
+  if (connections.length > 0 && held.size === connections.length) return { connections, added: 0, changed: 0, skipped: true }
 
   let added = 0
   let changed = 0
@@ -67,6 +72,10 @@ export async function syncUser(deps: Deps, userId: string, loadTree: (id: Openin
   const out: Connection[] = []
   let unsaved: SyncStateError | null = null
   for (const c of connections) {
+    if (held.has(c)) {
+      out.push(c)
+      continue
+    }
     try {
       out.push(
         await syncConnection(deps, c, loadTree, (rows, n, rewritten) => {
@@ -95,6 +104,27 @@ async function saveState(deps: Deps, next: Connection): Promise<void> {
   if (error) throw new SyncStateError(500, `could not save the sync state of ${SITE[next.platform]}: ${error.message}`)
 }
 
+/** PostgREST's answer to a write naming a column the table doesn't have (migration 0005 not applied yet). */
+const noAttemptColumn = (error: { code?: string; message: string }): boolean => error.code === 'PGRST204' && error.message.includes('last_attempt_at')
+
+/**
+ * Marks the start of a sync attempt on the connection's row, before any site is asked: a call that dies mid-way
+ * still leaves it, and a second call within the throttle leaves a site that has synced before alone. Resolves to
+ * the connection with the stamp; when the column isn't there (or PostgREST doesn't know of it yet), without the
+ * field, so the state's write names no such column either.
+ */
+async function stampAttempt(deps: Deps, c: Connection, now: number): Promise<Connection> {
+  const last_attempt_at = new Date(now).toISOString()
+  const { error } = await deps.supabase.from('connections').update({ last_attempt_at }).eq('user_id', c.user_id).eq('platform', c.platform)
+  if (!error) return { ...c, last_attempt_at }
+  if (noAttemptColumn(error)) {
+    const { last_attempt_at: unknown, ...rest } = c
+    void unknown
+    return rest
+  }
+  throw new SyncStateError(500, `could not save the sync state of ${SITE[c.platform]}: ${error.message}`)
+}
+
 /** Every stored id, paged past the project's row cap (ordered by the key, so pages neither overlap nor skip); the first page asks for the exact count, so the read ends without an empty page. */
 async function knownIds(deps: Deps, userId: string, platform: 'lichess' | 'chesscom'): Promise<Set<string>> {
   const rows = await fetchAllPages(async (from, to, first) => {
@@ -120,11 +150,12 @@ async function storedGames(deps: Deps, userId: string, platform: 'lichess' | 'ch
  */
 export async function syncConnection(
   deps: Deps,
-  c: Connection,
+  asRead: Connection,
   loadTree: (id: OpeningId) => Promise<OpeningTree>,
   wrote: (rows: GameRow[], added: number, changed: number) => void, // called once the rows are saved: how many were new, how many rewritten
 ): Promise<Connection> {
   const now = deps.now()
+  const c = await stampAttempt(deps, asRead, now)
   let from = c.cursor as LichessCursor & ChesscomCursor // what a failure leaves: the cursor as it was, but for a re-match that was saved
   let next: Connection
   try {
@@ -169,8 +200,10 @@ export async function syncConnection(
     next = { ...c, cursor: cursor as Record<string, unknown>, last_synced_at: new Date(now).toISOString(), last_error: null }
   } catch (e) {
     // Not synced: the last sync's time and the cursor's place on the site stay, so the next sync reads the same
-    // games again; only a re-match that was saved keeps its version (`from`).
-    next = { ...c, cursor: from as Record<string, unknown>, last_error: e instanceof Error ? e.message : 'sync failed' }
+    // games again; only a re-match that was saved keeps its version (`from`). The failure is counted, for the hold.
+    // The hold runs from the failure itself: a site that took 20 seconds to fail still waits its 3 afterwards.
+    const failedAt = 'last_attempt_at' in c ? { last_attempt_at: new Date(deps.now()).toISOString() } : {}
+    next = { ...c, ...failedAt, cursor: failedCursor(from) as Record<string, unknown>, last_error: e instanceof Error ? e.message : 'sync failed' }
   }
   await saveState(deps, next)
   return next

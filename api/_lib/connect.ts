@@ -18,6 +18,7 @@ export interface Connection {
   verified: boolean
   cursor: Record<string, unknown>
   last_synced_at: string | null
+  last_attempt_at?: string | null // migration 0005; absent until it is applied
   last_error: string | null
 }
 

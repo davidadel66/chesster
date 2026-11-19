@@ -41,6 +41,11 @@ const oldGame = (id: string, platform: string, playedAt: number) => ({
 })
 const req = (token = 'tok-u1') => new Request('http://app/api/sync', { method: 'POST', headers: { authorization: `Bearer ${token}` } })
 
+/** As if every connection's last attempt had started `ms` before `now`: past the throttle, or past a failure's hold. */
+function attemptedAgo(d: FakeDb, now: number, ms: number): void {
+  for (const c of d.tables.connections) if (c.last_attempt_at) c.last_attempt_at = new Date(now - ms).toISOString()
+}
+
 function dbWith(connections: Record<string, unknown>[]): FakeDb {
   return { tables: { connections, games: [] }, users: { 'tok-u1': USER } }
 }
@@ -105,6 +110,7 @@ describe('POST /api/sync', () => {
     // A minute later: from the cursor again, and a game fetched again is not rewritten.
     d.tables.games[0].summary = { marker: 'kept' }
     d.tables.connections[0].last_synced_at = new Date(NOW - 120_000).toISOString()
+    attemptedAgo(d, NOW, 120_000)
     answer = [lichessRow('g1', NOW - 2000, ITALIAN)]
     const again = (await (await sync(req(), deps)).json()) as { added: number; changed: number; connections: { cursor: Record<string, unknown> }[] }
     expect(Number(new URL(urls[1]).searchParams.get('since'))).toBe(NOW - 500 + 1)
@@ -164,31 +170,194 @@ describe('POST /api/sync', () => {
     )
     const failed = (await (await sync(req(), deps)).json()) as { connections: { cursor: Record<string, unknown>; last_error: string | null }[] }
     expect(failed.connections[0].last_error).toContain('Lichess did not answer')
-    expect(failed.connections[0].cursor).toEqual({ since: NOW - 1000 })
+    expect(failed.connections[0].cursor, 'its place stays; the failure is counted').toEqual({ since: NOW - 1000, failures: 1 })
     down = false
     d.tables.connections[0].last_synced_at = new Date(NOW - 120_000).toISOString()
+    attemptedAgo(d, NOW, 120_000)
     const retried = (await (await sync(req(), deps)).json()) as { connections: { cursor: Record<string, unknown> }[] }
     expect(Number(new URL(urls[1]).searchParams.get('since'))).toBe(NOW - 365 * 86_400_000 + 1)
     expect(d.tables.games[0].summary).toMatchObject({ speed: 'blitz', clock: '180+2' })
     expect(retried.connections[0].cursor).toEqual({ since: NOW - 1000, summaryVersion: 6, windowVersion: 1 })
   })
 
-  it('is throttled to once a minute per user, and a failing site lands on its connection without stopping the other', async () => {
-    const d = dbWith([
-      { user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor: { since: NOW - 10_000, summaryVersion: 6, windowVersion: 1 }, last_synced_at: new Date(NOW - 30_000).toISOString(), last_error: null },
-      { user_id: 'u1', platform: 'chesscom', username: 'davidb', verified: false, cursor: {}, last_synced_at: null, last_error: null },
-    ])
-    const deps = fakeDeps(d, (input) => (String(input).includes('chess.com') ? Promise.resolve(new Response('', { status: 500 })) : Promise.resolve(new Response(''))), () => NOW)
-    const throttled = (await (await sync(req(), deps)).json()) as { skipped: boolean; games?: unknown; reload?: boolean }
-    expect(throttled.skipped).toBe(true)
-    // Nothing was worked, so the answer can't say what another tab's sync stored: no `games`, and the browser reads them (fast-sync 07).
-    expect('games' in throttled || 'reload' in throttled).toBe(false)
-    // Older than a minute: both run; Chess.com fails and says so.
-    d.tables.connections[0].last_synced_at = new Date(NOW - 120_000).toISOString()
-    const body = (await (await sync(req(), deps)).json()) as { skipped: boolean; connections: { platform: string; last_error: string | null }[] }
-    expect(body.skipped).toBe(false)
-    expect(body.connections.find((c) => c.platform === 'lichess')?.last_error).toBeNull()
-    expect(body.connections.find((c) => c.platform === 'chesscom')?.last_error).toContain('Chess.com did not answer')
+  describe('the throttle, per connection (fast-sync 05)', () => {
+    const CURRENT = { summaryVersion: 6, windowVersion: 1 }
+    const ago = (ms: number | null) => (ms === null ? null : new Date(NOW - ms).toISOString())
+    const lichess = (syncedMsAgo: number | null) => ({ user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor: { since: NOW - 60_000, ...CURRENT }, last_synced_at: ago(syncedMsAgo), last_attempt_at: ago(syncedMsAgo), last_error: null })
+    const chesscom = (syncedMsAgo: number | null) => ({ user_id: 'u1', platform: 'chesscom', username: 'davidb', verified: false, cursor: syncedMsAgo === null ? { ...CURRENT } : { lastMonth: '2026/10', ...CURRENT }, last_synced_at: ago(syncedMsAgo), last_attempt_at: ago(syncedMsAgo), last_error: null })
+    type Body = { skipped: boolean; added: number; games?: unknown; reload?: boolean; connections: { platform: string; last_synced_at: string | null; last_attempt_at?: string | null; last_error: string | null; cursor: Record<string, unknown> }[] }
+    /** Both sites answer with nothing new (or fail while `down`); `asked` is every site request. */
+    const sites = () => {
+      const site = { asked: [] as string[], down: false }
+      const fetchImpl: typeof fetch = (input) => {
+        const url = String(input)
+        site.asked.push(url)
+        if (site.down) return Promise.resolve(new Response('', { status: 500 }))
+        return Promise.resolve(url.includes('lichess.org') ? new Response('') : new Response(JSON.stringify(url.endsWith('/archives') ? { archives: [] } : { games: [] })))
+      }
+      return { site, fetchImpl }
+    }
+    const hosts = (asked: string[]) => [...new Set(asked.map((u) => new URL(u).host))]
+
+    it('one site synced 5 s ago and one never: the call works only the second, and is not skipped', async () => {
+      const d = dbWith([lichess(5_000), chesscom(null)])
+      const { site, fetchImpl } = sites()
+      const body = (await (await sync(req(), fakeDeps(d, fetchImpl, () => NOW))).json()) as Body
+      expect(body.skipped).toBe(false)
+      expect(hosts(site.asked)).toEqual(['api.chess.com'])
+      expect(body.connections.map((c) => c.platform), 'the held site is answered as it is, in its place').toEqual(['lichess', 'chesscom'])
+      expect(body.connections[0]).toMatchObject({ last_synced_at: ago(5_000), last_attempt_at: ago(5_000) })
+      expect(body.connections[1]).toMatchObject({ last_synced_at: ago(0), last_attempt_at: ago(0), last_error: null })
+    })
+
+    it('both synced 5 s ago: skipped, no site request, no write, and no game rows in the answer', async () => {
+      const d = dbWith([lichess(5_000), chesscom(5_000)])
+      d.log = []
+      const { site, fetchImpl } = sites()
+      const body = (await (await sync(req(), fakeDeps(d, fetchImpl, () => NOW))).json()) as Body
+      expect(body).toMatchObject({ skipped: true, added: 0, changed: 0 })
+      expect(site.asked).toEqual([])
+      expect(d.log.map((q) => `${q.table} ${q.op}`)).toEqual(['connections select'])
+      // Nothing was worked, so the answer can't say what another tab's sync stored: no `games`, and the browser reads them (fast-sync 07).
+      expect('games' in body || 'reload' in body).toBe(false)
+    })
+
+    it('a site synced 11 s ago is worked; one synced 9 s ago beside it is not', async () => {
+      const d = dbWith([lichess(11_000), chesscom(9_000)])
+      const { site, fetchImpl } = sites()
+      const body = (await (await sync(req(), fakeDeps(d, fetchImpl, () => NOW))).json()) as Body
+      expect(body.skipped).toBe(false)
+      expect(hosts(site.asked)).toEqual(['lichess.org'])
+    })
+
+    it('a failing site lands on its connection without stopping the other', async () => {
+      const d = dbWith([lichess(120_000), chesscom(null)])
+      const deps = fakeDeps(d, (input) => (String(input).includes('chess.com') ? Promise.resolve(new Response('', { status: 500 })) : Promise.resolve(new Response(''))), () => NOW)
+      const body = (await (await sync(req(), deps)).json()) as Body
+      expect(body.skipped).toBe(false)
+      expect(body.connections.find((c) => c.platform === 'lichess')?.last_error).toBeNull()
+      expect(body.connections.find((c) => c.platform === 'chesscom')?.last_error).toContain('Chess.com did not answer')
+    })
+
+    it('a site that failed 1 s ago is not requested; 4 s after the failure it is; a success after it clears the error and the count', async () => {
+      const d = dbWith([lichess(3_600_000)])
+      const { site, fetchImpl } = sites()
+      let now = NOW
+      const deps = fakeDeps(d, fetchImpl, () => now)
+      const run = async () => (await (await sync(req(), deps)).json()) as Body
+      site.down = true
+      const failed = await run()
+      expect(failed.connections[0].last_error).toContain('Lichess did not answer')
+      expect(failed.connections[0], 'the attempt is stamped; the last sync stays').toMatchObject({ last_attempt_at: ago(0), last_synced_at: ago(3_600_000), cursor: { since: NOW - 60_000, failures: 1 } })
+      expect(site.asked).toHaveLength(1)
+
+      site.down = false
+      now = NOW + 1_000
+      const held = await run()
+      expect(held.skipped).toBe(true)
+      expect(site.asked, 'Retry 1 s after the failure: no site request').toHaveLength(1)
+      expect(held.connections[0].last_error, 'the failure still shows').toContain('Lichess did not answer')
+
+      now = NOW + 4_000
+      const retried = await run()
+      expect(retried.skipped).toBe(false)
+      expect(site.asked, 'Retry 4 s after the failure: one site request').toHaveLength(2)
+      expect(retried.connections[0]).toMatchObject({ last_error: null, last_synced_at: new Date(now).toISOString(), last_attempt_at: new Date(now).toISOString() })
+      expect(retried.connections[0].cursor).not.toHaveProperty('failures')
+    })
+
+    it('a site that keeps failing waits twice as long each time: 3 s, 6 s, 12 s … never more than 2 minutes', async () => {
+      const d = dbWith([lichess(3_600_000)])
+      const { site, fetchImpl } = sites()
+      site.down = true
+      let now = NOW
+      const deps = fakeDeps(d, fetchImpl, () => now)
+      const worked = async (afterMs: number) => {
+        now += afterMs
+        const before = site.asked.length
+        await sync(req(), deps)
+        return site.asked.length > before
+      }
+      expect(await worked(0)).toBe(true) // the first failure: hold 3 s
+      expect(await worked(2_900)).toBe(false)
+      expect(await worked(200)).toBe(true) // the second: hold 6 s
+      expect(await worked(5_900)).toBe(false)
+      expect(await worked(200)).toBe(true) // the third: hold 12 s
+      expect(await worked(11_900)).toBe(false)
+      expect(await worked(200)).toBe(true)
+      expect((d.tables.connections[0].cursor as { failures: number }).failures).toBe(4)
+      d.tables.connections[0].cursor = { ...(d.tables.connections[0].cursor as object), failures: 30 }
+      d.tables.connections[0].last_attempt_at = new Date(now).toISOString()
+      expect(await worked(119_000)).toBe(false)
+      expect(await worked(1_100), '2 minutes after the attempt, however many failed').toBe(true)
+    })
+
+    it('before migration 0005 (no last_attempt_at column): the sync works and writes no such field; a failing site is not held back', async () => {
+      const row = { user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor: { since: NOW - 60_000, ...CURRENT }, last_synced_at: ago(3_600_000), last_error: null }
+      const d = dbWith([row])
+      d.missingColumns = { connections: ['last_attempt_at'] }
+      const { site, fetchImpl } = sites()
+      let now = NOW
+      const deps = fakeDeps(d, fetchImpl, () => now)
+      const run = async () => (await sync(req(), deps))
+      const res = await run()
+      expect(res.status).toBe(200)
+      expect(((await res.json()) as Body).connections[0]).toMatchObject({ last_error: null, last_synced_at: ago(0) })
+      expect(d.tables.connections[0]).not.toHaveProperty('last_attempt_at')
+      now += 5_000
+      expect(((await (await run()).json()) as Body).skipped, 'the throttle reads the last sync').toBe(true)
+      now += 60_000
+      site.down = true
+      expect(((await (await run()).json()) as Body).connections[0].last_error).toContain('Lichess did not answer')
+      const asked = site.asked.length
+      now += 1_000
+      expect(((await (await run()).json()) as Body).skipped, 'no attempt time to hold a failure by').toBe(false)
+      expect(site.asked.length).toBe(asked + 1)
+    })
+
+    it('the column added but unknown to PostgREST yet (rows read with it, writes refused): the sync works and its state write leaves the field out', async () => {
+      const d = dbWith([{ ...lichess(3_600_000), last_attempt_at: null }])
+      d.missingColumns = { connections: ['last_attempt_at'] }
+      const { fetchImpl } = sites()
+      const res = await sync(req(), fakeDeps(d, fetchImpl, () => NOW))
+      expect(res.status).toBe(200)
+      expect(d.tables.connections[0]).toMatchObject({ last_synced_at: ago(0), last_error: null, last_attempt_at: null })
+    })
+
+    it('a site that takes long to fail is held from the failure, not from the attempt’s start', async () => {
+      const d = dbWith([lichess(3_600_000)])
+      let now = NOW
+      const asked: string[] = []
+      const slow: typeof fetch = (input) => {
+        asked.push(String(input))
+        now += 20_000 // the site takes 20 s to fail
+        return Promise.resolve(new Response('', { status: 500 }))
+      }
+      const deps = fakeDeps(d, slow, () => now)
+      const failed = (await (await sync(req(), deps)).json()) as Body
+      expect(failed.connections[0]).toMatchObject({ last_attempt_at: new Date(NOW + 20_000).toISOString(), last_synced_at: ago(3_600_000) })
+      now += 1_000
+      expect(((await (await sync(req(), deps)).json()) as Body).skipped, '1 s after the failure landed').toBe(true)
+      expect(asked).toHaveLength(1)
+    })
+
+    it('a row whose last_attempt_at is null (from before the column) is throttled by its last sync', async () => {
+      const d = dbWith([{ ...lichess(5_000), last_attempt_at: null }, { ...chesscom(60_000), last_attempt_at: null }])
+      const { site, fetchImpl } = sites()
+      const body = (await (await sync(req(), fakeDeps(d, fetchImpl, () => NOW))).json()) as Body
+      expect(body.skipped).toBe(false)
+      expect(hosts(site.asked)).toEqual(['api.chess.com'])
+    })
+
+    it('an attempt that could not be stamped for any other reason is an error, and the site is not asked', async () => {
+      const d = dbWith([lichess(3_600_000)])
+      d.failUpdates = { connections: 'the database is read-only' }
+      const { site, fetchImpl } = sites()
+      const res = await sync(req(), fakeDeps(d, fetchImpl, () => NOW))
+      expect(res.status).toBe(500)
+      expect(((await res.json()) as { error: string }).error).toContain('could not save the sync state of Lichess: the database is read-only')
+      expect(site.asked).toEqual([])
+    })
   })
 
   it('a site that fails keeps its last sync time and cursor, with the failure on the connection', async () => {
@@ -274,7 +443,7 @@ describe('POST /api/sync', () => {
     expect(d.tables.games[2].summary).toEqual({})
   })
 
-  it('a sync with nothing new makes 5 database round trips: the connections, then per site its stored ids (one page, with the exact count) and its state', async () => {
+  it('a sync with nothing new makes 7 database round trips: the connections, then per site the attempt’s stamp, its stored ids (one page, with the exact count) and its state', async () => {
     // Ticket 01's baseline was 7: each stored-id read ended on an empty page. Each site hands back the one game already stored.
     const connection = (platform: string, username: string, cursor: Record<string, unknown>) => ({ user_id: 'u1', platform, username, verified: true, cursor, last_synced_at: new Date(NOW - 3_600_000).toISOString(), last_error: null })
     const stored = (id: string, platform: string) => ({ user_id: 'u1', id, platform, played_at: new Date(NOW - 2000).toISOString(), summary: { marker: id } })
@@ -308,9 +477,11 @@ describe('POST /api/sync', () => {
     expect(d.tables.games.map((g) => g.summary)).toEqual([{ marker: 'g1' }, { marker: 'chesscom-8' }])
     expect(d.log!.map((q) => `${q.table} ${q.op}`)).toEqual([
       'connections select',
-      'games select', // Lichess's stored ids
+      'connections update', // Lichess: the attempt's stamp (fast-sync 05)
+      'games select', // its stored ids
       'connections upsert',
-      'games select', // Chess.com's stored ids
+      'connections update', // Chess.com: the same three
+      'games select',
       'connections upsert',
     ])
   })
@@ -357,7 +528,7 @@ describe('POST /api/sync', () => {
     type Body = { added: number; connections: { cursor: Record<string, unknown>; last_error: string | null; last_synced_at: string | null }[] }
     const run = async (deps: ReturnType<typeof fakeDeps>) => (await (await sync(req(), deps)).json()) as Body
 
-    it('a sync with nothing new is the archives list and one 304: nothing parsed, no game written, one database write (the connection)', async () => {
+    it('a sync with nothing new is the archives list and one 304: nothing parsed, no game written, two database writes (the connection: the attempt’s stamp and its state)', async () => {
       const d = dbWith([connection({}, null)])
       const months = { '2026/10': { etag: '"oct-1"', games: [chesscomRow(8, NOW - 1000), chesscomRow(9, NOW - 500)] } }
       const site = chesscom(months)
@@ -383,9 +554,9 @@ describe('POST /api/sync', () => {
       ])
       expect(walkCount.plies - plies, 'nothing replayed').toBe(0)
       expect(d.tables.games, 'no game row written').toEqual(stored)
-      expect(d.log.filter((q) => q.op !== 'select').map((q) => `${q.table} ${q.op}`)).toEqual(['connections upsert'])
+      expect(d.log.filter((q) => q.op !== 'select').map((q) => `${q.table} ${q.op}`)).toEqual(['connections update', 'connections upsert'])
       // One counted read of the stored ids (fast-sync 02), not a page plus an empty one.
-      expect(d.log.map((q) => `${q.table} ${q.op}`)).toEqual(['connections select', 'games select', 'connections upsert'])
+      expect(d.log.map((q) => `${q.table} ${q.op}`)).toEqual(['connections select', 'connections update', 'games select', 'connections upsert'])
       expect(again.connections[0]).toMatchObject({ last_error: null, last_synced_at: new Date(now).toISOString(), cursor: { lastMonth: '2026/10', summaryVersion: 6, windowVersion: 1, etags: { '2026/10': '"oct-1"' } } })
       // The measure the ticket records: the month's body is no longer downloaded.
       const bytes = (asked: Asked[]) => asked.reduce((n, a) => n + a.bytes, 0)
@@ -461,6 +632,7 @@ describe('POST /api/sync', () => {
 
       // The save works again: the old ETag is sent, the month answers 200 and the game is not lost.
       d.failWrites = undefined
+      attemptedAgo(d, NOW, 4_000) // past the failure's hold
       site.asked.length = 0
       const retried = await run(deps)
       expect(site.asked[1]).toMatchObject({ ifNoneMatch: '"oct-1"', status: 200 })
@@ -601,7 +773,7 @@ describe('POST /api/sync', () => {
       expect(body.games).toEqual(today.filter((_, i) => i % 2 === 0).map(({ id, summary }) => ({ id, platform: 'lichess', summary })))
       expect(body.connections[0]).toMatchObject({ cursor: CURRENT.lichess, last_error: null, last_synced_at: new Date(LATER).toISOString() })
       // The stored games are read once (ids and summaries, in place of the ids alone) and the changed rows written in one write.
-      expect(d.log.map((q) => `${q.table} ${q.op}`)).toEqual(['connections select', 'games select', 'games upsert', 'connections upsert'])
+      expect(d.log.map((q) => `${q.table} ${q.op}`)).toEqual(['connections select', 'connections update', 'games select', 'games upsert', 'connections upsert'])
     })
 
     it('Chess.com: the archives list and the cursor’s month only, not a year of months', async () => {
@@ -650,7 +822,7 @@ describe('POST /api/sync', () => {
       d.log = []
       const body = await run(d)
       expect(body).toMatchObject({ added: 0, changed: 0 })
-      expect(d.log.map((q) => `${q.table} ${q.op}`)).toEqual(['connections select', 'games select', 'connections upsert'])
+      expect(d.log.map((q) => `${q.table} ${q.op}`)).toEqual(['connections select', 'connections update', 'games select', 'connections upsert'])
       expect(d.tables.connections[0].cursor).toEqual(CURRENT.lichess)
     })
 
@@ -778,6 +950,7 @@ describe('POST /api/sync', () => {
       expect(site.asked, 'the site is not asked after a failed re-match').toHaveLength(0)
 
       d.failWrites = undefined
+      attemptedAgo(d, LATER, 4_000) // past the failure's hold
       const retried = await run(d)
       expect(retried.changed).toBe(Math.ceil(today.length / 2))
       expect(d.tables.games).toEqual(today)
@@ -795,7 +968,7 @@ describe('POST /api/sync', () => {
       expect(d.tables.games).toEqual(today)
       expect(body.connections[0].last_error).toContain('Lichess did not answer')
       expect(d.tables.connections[0]).toMatchObject({ last_synced_at: new Date(at).toISOString() })
-      expect(d.tables.connections[0].cursor, 'not synced: `since` stays; re-matched: the version moved').toEqual({ since: SINCE, summaryVersion: 6 })
+      expect(d.tables.connections[0].cursor, 'not synced: `since` stays; re-matched: the version moved').toEqual({ since: SINCE, summaryVersion: 6, failures: 1 })
     })
   })
 

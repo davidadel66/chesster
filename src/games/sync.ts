@@ -29,13 +29,16 @@ export const SUMMARY_VERSION = 6
  */
 export const WINDOW_VERSION = 1
 export const LATER_SYNC_GAMES = 100
-export const VISIT_SYNC_AFTER_MS = 15 * 60_000 // a visit syncs a site older than this (ADR 0004)
-export const USER_SYNC_THROTTLE_MS = 60_000
+export const VISIT_SYNC_AFTER_MS = 2 * 60_000 // a visit or a tab's return syncs a site older than this (ADR 0010)
+export const SYNC_THROTTLE_MS = 10_000 // a connection synced within this is not worked again (per connection, never shown)
+export const FAILURE_HOLD_MS = 3_000 // a connection whose last attempt failed waits this long, doubling with each failure in a row…
+export const FAILURE_HOLD_MAX_MS = 2 * 60_000 // …up to this
 
 /** What a connection remembers between syncs. */
 interface Cursor {
   summaryVersion?: number // absent: stored before game analysis (behind every version)
   windowVersion?: number // absent: current
+  failures?: number // sync attempts failed in a row (absent: none); a sync that works drops it
 }
 export interface LichessCursor extends Cursor {
   since?: number // ms: fetch games after this
@@ -125,6 +128,41 @@ export function advanceChesscom(now: number, cursor: ChesscomCursor = {}, read: 
   return { lastMonth, summaryVersion: SUMMARY_VERSION, windowVersion: WINDOW_VERSION, ...(kept.length > 0 ? { etags: Object.fromEntries(kept) } : {}) }
 }
 
+/** A connection's sync times. `last_attempt_at` (migration 0005) is absent or null on a row from before it. */
+export interface SyncTimes {
+  last_synced_at: string | null
+  last_attempt_at?: string | null // when the server last started a sync of the site, worked or not
+  last_error: string | null
+}
+
+/** How long a connection waits after its `failures`th failed attempt in a row: 3 s, 6 s, 12 s… up to 2 minutes. */
+export const failureHoldMs = (failures: number): number => Math.min(FAILURE_HOLD_MAX_MS, FAILURE_HOLD_MS * 2 ** (Math.min(Math.max(failures, 1), 16) - 1))
+
+/** The cursor's count of failures in a row, as stored (jsonb: anything may be in it); 0 when it holds none. */
+const failuresIn = (cursor: { failures?: unknown } | undefined): number => (typeof cursor?.failures === 'number' && cursor.failures >= 1 ? cursor.failures : 0)
+
+/** The cursor a failed attempt leaves: as it was, with one more failure counted. */
+export const failedCursor = (cursor: LichessCursor & ChesscomCursor): LichessCursor & ChesscomCursor => ({ ...cursor, failures: failuresIn(cursor) + 1 })
+
+/**
+ * The server's throttle, per connection (ADR 0010): whether a sync call leaves this site alone. A site that
+ * synced (or whose sync started) within SYNC_THROTTLE_MS is held; one whose last attempt failed is held for
+ * `failureHoldMs` from that attempt (stamped again when the failure is recorded) instead; one never synced, with no failure, is always worked. A failed row
+ * with no `last_attempt_at` (the column not there yet) is never held.
+ */
+export function syncHeld(c: SyncTimes & { cursor?: { failures?: unknown } }, now: number): boolean {
+  const attempted = c.last_attempt_at ? Date.parse(c.last_attempt_at) : null
+  if (c.last_error !== null) return attempted !== null && now - attempted < failureHoldMs(failuresIn(c.cursor))
+  if (c.last_synced_at === null) return false
+  return now - Math.max(Date.parse(c.last_synced_at), attempted ?? 0) < SYNC_THROTTLE_MS
+}
+
+/**
+ * When a site was last tried, for the browser's staleness: its last sync, or, while its last attempt failed, that
+ * attempt, so a site that keeps failing is tried again by a visit every VISIT_SYNC_AFTER_MS, not on every load.
+ */
+export const lastTried = (c: SyncTimes): string | null => (c.last_error !== null && c.last_attempt_at ? c.last_attempt_at : c.last_synced_at)
+
 /** Whether a site is due a sync: never synced, or not within `afterMs`. */
 export const isStale = (lastSyncedAt: string | null, now: number, afterMs: number): boolean =>
   lastSyncedAt === null || now - Date.parse(lastSyncedAt) > afterMs
@@ -141,18 +179,17 @@ export function gameRows(userId: string, platform: 'lichess' | 'chesscom', games
 }
 
 /**
- * Whether a visit should start a sync (ADR 0004): some connected site was never synced, or not within
- * VISIT_SYNC_AFTER_MS. Nothing connected: no.
+ * Whether a visit should start a sync (ADR 0004, 0010): some connected site was never tried, or not within
+ * VISIT_SYNC_AFTER_MS (`lastTried`). Nothing connected: no.
  */
-export const syncDueOnVisit = (connections: { last_synced_at: string | null }[], now: number): boolean =>
-  connections.some((c) => isStale(c.last_synced_at, now, VISIT_SYNC_AFTER_MS))
+export const syncDueOnVisit = (connections: SyncTimes[], now: number): boolean => connections.some((c) => isStale(lastTried(c), now, VISIT_SYNC_AFTER_MS))
 
 /**
- * What a tab last learned of its sites, as of `checkedAt`: their `last_synced_at` from its visit check, or none
+ * What a tab last learned of its sites, as of `checkedAt`: when each was last tried (`lastTried`) at its visit check, or none
  * (nothing connected; a failed read; or the tab's own sync, or Profile's after Lichess, timed on the tab's clock).
  */
 export interface KnownSync {
-  syncedAt: (string | null)[]
+  triedAt: (string | null)[]
   checkedAt: number
 }
 
@@ -163,6 +200,6 @@ export interface KnownSync {
  */
 export const checkDueOnReturn = (known: KnownSync | null, now: number): boolean => {
   if (known === null) return true
-  if (known.syncedAt.length === 0) return now - known.checkedAt > VISIT_SYNC_AFTER_MS
-  return known.syncedAt.some((at) => isStale(at, now, VISIT_SYNC_AFTER_MS))
+  if (known.triedAt.length === 0) return now - known.checkedAt > VISIT_SYNC_AFTER_MS
+  return known.triedAt.some((at) => isStale(at, now, VISIT_SYNC_AFTER_MS))
 }

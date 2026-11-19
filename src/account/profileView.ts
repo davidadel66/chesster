@@ -35,16 +35,6 @@ export function connectionRow(load: Load<Connection[]>, platform: Connection['pl
 /** The row's Connect can be used: loaded, not connected, nothing under way. */
 export const canConnect = (view: RowView): boolean => view.state === 'not-connected' && !view.connecting
 
-/**
- * How long until the server takes another sync (it runs at most once a minute per account, counted from the
- * newest sync of any site), clamped to that minute.
- */
-export const SYNC_THROTTLE_MS = 60_000
-export function syncWait(connections: Pick<Connection, 'last_synced_at'>[], now: number): number {
-  const newest = connections.reduce((m, c) => Math.max(m, c.last_synced_at ? Date.parse(c.last_synced_at) : 0), 0)
-  return Math.min(SYNC_THROTTLE_MS, Math.max(0, newest + SYNC_THROTTLE_MS - now))
-}
-
 /** The Disconnect confirmation; `count` is the site's games on the account, null when it couldn't be read. */
 export function disconnectText(platform: Connection['platform'], count: number | null): string {
   const site = PLATFORM_LABEL[platform]

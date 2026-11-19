@@ -179,14 +179,14 @@ test('sync on visit: a stale site syncs once in the background; the stored games
   expect(syncs(fake)).toBe(1);
 });
 
-test('sync on visit: a site synced 5 minutes ago triggers none, on any page', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames(), analysis: allRows() });
+test('sync on visit: a site synced a minute ago triggers none, on any page', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(1) }], games: fourGames(), analysis: allRows() });
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
-  await expect(page.getByTestId('status-lichess')).toContainText('synced 5 min ago');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 1 min ago');
   await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
   await goHash(page, '#/profile');
-  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced 5 min ago');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced 1 min ago');
   await goHash(page, '#/progress');
   await page.waitForTimeout(500);
   expect(syncs(fake)).toBe(0);
@@ -207,40 +207,51 @@ const stubVisibility = (page: Page) =>
 const setVisible = (page: Page, visible: boolean) => page.evaluate((v) => (globalThis as unknown as { __setVisible: (v: boolean) => void }).__setVisible(v), visible);
 const siteReads = (fake: { requests: string[] }) => fake.requests.filter((r) => r.startsWith('GET /rest/v1/connections')).length;
 
-test('sync on return: a tab shown again after 15 minutes syncs once and the page updates; shown again within 15 minutes, nothing, not even a read', async ({ page }) => {
+test('sync on return: a tab shown again 3 minutes after its sync syncs once and the page updates; shown again after 1 minute, nothing, not even a read', async ({ page }) => {
   const pending = [stored(played('g5late', [...trunk, first.opponentMove!.san, 'h3', 'a6'], 'loss', 'white', RECENT + 5_000), TREE)];
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames(), pendingGames: pending, analysis: allRows() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), pendingGames: pending, analysis: allRows() });
+  fake.syncThrottle = 'on';
   await stubVisibility(page);
   await page.clock.install();
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
-  await expect(page.getByTestId('status-lichess')).toContainText('synced 5 min ago');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
   await expect(gameCount(page)).toHaveText('4');
 
-  // Hidden, then shown 5 minutes later: the site is 10 minutes old, so the tab does nothing, without asking the server.
+  // Hidden, then shown 1 minute after its sync: the tab does nothing, without asking the server.
   const reads = siteReads(fake);
   await setVisible(page, false);
-  await page.clock.fastForward('05:00');
+  await page.clock.fastForward('01:00');
   await setVisible(page, true);
   await page.waitForTimeout(500);
   expect(syncs(fake)).toBe(0);
   expect(siteReads(fake)).toBe(reads);
 
-  // Hidden past the 15 minutes: showing it syncs once in the background, and the page reads again.
+  // Hidden until 3 minutes after its sync: showing it syncs once in the background, and the page updates.
   await setVisible(page, false);
-  await page.clock.fastForward('15:00');
+  await page.clock.fastForward('02:00');
+  fake.aheadMs = 3 * 60_000; // the server's clock moves with the page's
   await setVisible(page, true);
   await expect.poll(() => syncs(fake)).toBe(1);
   await expect(gameCount(page)).toHaveText('5');
   await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
   expect(siteReads(fake), 'the sync is posted from what the tab knows, with no read of the connections').toBe(reads);
 
-  // Hidden and shown again within 15 minutes of that sync: nothing.
+  // Hidden and shown again a minute after that sync: nothing.
   await setVisible(page, false);
-  await page.clock.fastForward('10:00');
+  await page.clock.fastForward('01:00');
+  fake.aheadMs = 4 * 60_000;
   await setVisible(page, true);
   await page.waitForTimeout(500);
   expect(syncs(fake)).toBe(1);
+
+  // And 3 minutes after it: once more.
+  await setVisible(page, false);
+  await page.clock.fastForward('02:00');
+  fake.aheadMs = 6 * 60_000;
+  await setVisible(page, true);
+  await expect.poll(() => syncs(fake)).toBe(2);
+  expect(fake.siteSyncs, 'each was worked by the server: the throttle held neither').toEqual(['lichess', 'lichess']);
 });
 
 test('sync on return: showing the tab while the visit sync still runs starts no second one', async ({ page }) => {
@@ -265,12 +276,12 @@ test('sync on return: showing the tab while the visit sync still runs starts no 
 });
 
 test('sync on return: showing the tab while a Refresh still runs starts no second sync', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames(), analysis: allRows() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(1) }], games: fourGames(), analysis: allRows() });
   await stubVisibility(page);
   await page.clock.install();
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
-  await expect(page.getByTestId('status-lichess')).toContainText('synced 5 min ago');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 1 min ago');
   let release = () => {};
   fake.syncHold = new Promise<void>((r) => (release = r));
   await page.getByTestId('games-refresh').click();
@@ -510,19 +521,19 @@ test('a re-matched game: a sync answering `changed: 1` moves the game’s book d
 });
 
 test('sync on return: a tab shown again long after its visit, but soon after a Refresh, syncs nothing', async ({ page }) => {
-  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(5) }], games: fourGames(), analysis: allRows() });
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(1) }], games: fourGames(), analysis: allRows() });
   await stubVisibility(page);
   await page.clock.install();
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
-  await expect(page.getByTestId('status-lichess')).toContainText('synced 5 min ago');
-  // A Refresh: the store's connections now say the site just synced; what the visit's check learned still says 5 minutes ago.
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 1 min ago');
+  // A Refresh: the store's connections now say the site just synced; what the visit's check learned still says a minute ago.
   await page.getByTestId('games-refresh').click();
   await expect(page.getByTestId('games-notice')).toHaveText('No new games.');
   expect(syncs(fake)).toBe(1);
-  // Shown again 12 minutes later: 17 minutes since the sync the tab first knew of, 12 since the Refresh.
+  // Shown again 90 seconds later: 2½ minutes since the sync the tab first knew of, 1½ since the Refresh.
   await setVisible(page, false);
-  await page.clock.fastForward('12:00');
+  await page.clock.fastForward('01:30');
   await setVisible(page, true);
   await page.waitForTimeout(500);
   expect(syncs(fake), 'what the tab first learned is stale, but the store knows of the Refresh').toBe(1);
@@ -530,7 +541,7 @@ test('sync on return: a tab shown again long after its visit, but soon after a R
 
 test('sync on visit: a throttled answer reads as already fresh, with no error', async ({ page }) => {
   const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(20) }], games: fourGames(), analysis: allRows() });
-  fake.syncThrottleMs = 60 * 60_000; // the server says it synced recently, whatever the page last read
+  fake.syncThrottle = 'skip'; // the server says it synced recently, whatever the page last read
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
   await expect.poll(() => syncs(fake)).toBe(1);
@@ -1402,4 +1413,32 @@ test('390px wide: the games as cards, the game full screen, no sideways scroll',
   const best = (await dialog.getByTestId('game-board-best').boundingBox())!;
   expect(best.y, 'played above best').toBeGreaterThan(played.y + played.height - 1);
   await page.screenshot({ path: 'test-results/games-390-game.png' });
+});
+
+test('Refresh pressed twice within 10 seconds: “No new games.”, then nothing at all; no error, no countdown', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [{ ...fresh(), last_synced_at: syncedAgo(1) }], games: fourGames(), analysis: allRows() });
+  fake.syncThrottle = 'on';
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced 1 min ago');
+  await page.getByTestId('games-refresh').click();
+  await expect(page.getByTestId('games-notice')).toHaveText('No new games.');
+  await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
+  await page.getByTestId('games-refresh').click();
+  await expect.poll(() => syncs(fake)).toBe(2);
+  await expect(page.getByTestId('games-refresh')).toHaveText('Refresh');
+  await expect(page.getByTestId('games-notice'), 'a throttled answer says nothing').toHaveCount(0);
+  expect(fake.siteSyncs, 'the second press, within 10 s, asked no site').toEqual(['lichess']);
+  await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
+  await expect(page.getByTestId('status-lichess')).toHaveAttribute('data-error', 'false');
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByText(/starts in|Retry in a minute|less than a minute/)).toHaveCount(0);
+  await expect(gameCount(page)).toHaveText('4');
+});
+
+test('My Games signed out: the line says games sync when you visit, and no longer “once a day”', async ({ page }) => {
+  await installFakeSupabase(page);
+  await page.goto('/#/games');
+  await expect(page.getByText('your games are synced to it whenever you visit.')).toBeVisible();
+  await expect(page.getByText(/once a day/)).toHaveCount(0);
 });

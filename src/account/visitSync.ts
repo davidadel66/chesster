@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react'
-import { checkDueOnReturn, syncDueOnVisit } from '../games/sync'
+import { checkDueOnReturn, lastTried, syncDueOnVisit } from '../games/sync'
 import type { KnownSync } from '../games/sync'
 import type { AccountStore } from './accountData'
 import { syncInFlight, syncNow } from './connections'
@@ -10,7 +10,7 @@ import type { Session } from './session'
  * are read, a signed-in visitor whose connected sites are stale gets one background sync; when the tab is shown
  * again and what it knows says a site went stale, the sync is posted directly, with no read first (the server's
  * throttle answers if another tab got there first). Root holds it and passes it down; the Games and Profile pages
- * show "Syncing…" while it runs. Its answer is applied to the store (`applySync`: the game rows it carries are merged),
+ * show "Syncing…" while it runs. Stale is 2 minutes since a site was last tried (`lastTried`: its sync, or a failed attempt). Its answer is applied to the store (`applySync`: the game rows it carries are merged),
  * so no read follows it. A throttled answer counts as fresh; a failure is a message, shown in place.
  */
 export interface VisitSync {
@@ -22,7 +22,7 @@ export interface VisitSync {
 export const VISIT_IDLE: VisitSync = { status: 'idle', message: null, failedAt: null }
 
 // Back from Lichess's sign-in, the Profile page connects the site and syncs it itself; a visit sync beside it
-// would only make that first sync wait out the server's minute. Read once, before Profile cleans the URL.
+// would only be a second call for the same sites. Read once, before Profile cleans the URL.
 const lichessReturn = typeof window !== 'undefined' && new URLSearchParams(location.search).get('connect') === 'lichess'
 
 export function useVisitSync(session: Session, account: Pick<AccountStore, 'connections' | 'applySync' | 'reload'>): VisitSync {
@@ -53,7 +53,7 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
       if (current()) reload('games') // no answer: the sync may have stored games before it failed
     }
     // Timed by its finish on this tab's clock, not the server's times: a skewed clock can't make every return due.
-    if (current()) known.current = { syncedAt: [], checkedAt: Date.now() }
+    if (current()) known.current = { triedAt: [], checkedAt: Date.now() }
     if (busy.current === run) busy.current = null
   }
 
@@ -73,7 +73,7 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
     // Back from Lichess, Profile's connect syncs instead: it counts as this tab's sync.
     if (lichessReturn && checkedFor.current === null && runs.current === 0) {
       checkedFor.current = id
-      known.current = { syncedAt: [], checkedAt: Date.now() }
+      known.current = { triedAt: [], checkedAt: Date.now() }
       return
     }
     if (connections.status === 'loading') return
@@ -81,7 +81,7 @@ export function useVisitSync(session: Session, account: Pick<AccountStore, 'conn
     if (connections.status === 'error') return
     checkedFor.current = id
     const now = Date.now()
-    known.current = { syncedAt: connections.value.map((c) => c.last_synced_at), checkedAt: now }
+    known.current = { triedAt: connections.value.map(lastTried), checkedAt: now }
     if (syncDueOnVisit(connections.value, now)) void sync(session)
   })
   useEffect(() => firstCheck(), [session, connections.status])
