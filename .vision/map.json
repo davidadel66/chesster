@@ -7,7 +7,7 @@
     "page": "docs/vision.html",
     "fonts": "system",
     "changelog": "docs/CHANGELOG.md",
-    "commit": "61d4b5a37eda57d9a6be996431a90ae1ed202dd7",
+    "commit": "8ba34b755891adb1c2e9bbbe514ec32b722291bb",
     "stamped": "2026-11-19 (with uncommitted work)"
   },
   "kinds": [
@@ -1181,7 +1181,7 @@
     {
       "id": "account",
       "name": "Accounts and sync on visit",
-      "trigger": "Signing in, connecting a site, or any visit (page load, sign-in, a tab coming back) by a signed-in user with a site last synced over 15 minutes ago.",
+      "trigger": "Signing in, connecting a site, or any visit (page load, sign-in, a tab coming back) by a signed-in user with a site last tried over 2 minutes ago.",
       "what": "Supabase accounts hold the progress record and your games; Lichess (OAuth PKCE) and Chess.com (username) are connected sites whose games the server pulls when you visit.",
       "steps": [
         {
@@ -1200,24 +1200,21 @@
           "id": "ac-merge",
           "name": "Merge the record",
           "sub": "browser + account",
-          "what": "Once per sign-in, the account's progress row is read, merged with the browser's record and written back at once.",
+          "what": "Once per sign-in, the account's progress row is read, merged with the browser's record and written back at once. A read that fails is retried (2 s, doubling, up to a minute) and nothing is written until one succeeds.",
           "in": "local Progress + progress row",
           "out": "merged Progress, saved both ways",
           "shape": "Progress",
-          "code": {
-            "key": "Root",
-            "highlight": ["const merged = mergeProgress(s.progress, remote?.record ?? null)"]
-          },
+          "code": {"key": "Root", "highlight": ["const step = afterRemoteRead(s.progress, remote)"]},
           "children": [
             {
               "id": "ac-merge-load",
               "name": "Read the account row",
               "sub": "progress table",
-              "what": "Selects the record and updated_at for the user.",
+              "what": "Selects the record and updated_at for the user: found, none, or failed (an error, a timeout, a record that doesn't parse). Only found or none may lead to a write.",
               "in": "user id",
-              "out": "record or null",
+              "out": "found record, none, or failed",
               "shape": "record?",
-              "code": {"key": "loadRemote", "highlight": ["if (error || !data) return null"]}
+              "code": {"key": "loadRemote", "highlight": ["if (error) return { status: 'failed' }"]}
             },
             {
               "id": "ac-merge-pure",
@@ -1244,13 +1241,7 @@
             }
           ],
           "kind": "account",
-          "refs": ["mergeProgress", "saveRemote"],
-          "flags": [
-            {
-              "text": "loadRemote turns any read error into 'no record' (if (error || !data) return null), and Root then merges against nothing and immediately upserts the browser's record. One failed read at sign-in (a paused free-plan project, a network blip) replaces the account's progress with this browser's, which may be empty.",
-              "refs": ["loadRemote", "Root"]
-            }
-          ]
+          "refs": ["mergeProgress", "saveRemote", "afterRemoteRead"]
         },
         {
           "id": "ac-connect",
@@ -1321,89 +1312,150 @@
         {
           "id": "ac-visit",
           "name": "Decide to sync",
-          "sub": "15-minute staleness",
-          "what": "On a load, a sign-in or a tab coming back, a site never synced or synced over 15 minutes ago gets one background /api/sync; a tab return decides from what it already knows.",
-          "in": "connections' last_synced_at",
-          "out": "one POST /api/sync, or none",
+          "sub": "2-minute staleness",
+          "what": "On a load, a sign-in or a tab coming back, a site never synced or last tried over 2 minutes ago gets a background sync, decided from the store's connections with no read of its own. The sync is a loop: it posts /api/sync again while the answer says more (a first sync's months), at most 40 calls.",
+          "in": "the store's connections (last_synced_at, last_attempt_at, last_error)",
+          "out": "POST /api/sync, repeated while more; or none",
           "shape": "sync?",
-          "code": {"key": "useVisitSync", "highlight": ["if (!syncDueOnVisit(connections, now)) {"]},
-          "facts": [["minutes", "15", "VISIT_SYNC_AFTER_MS"]],
+          "code": {
+            "key": "useVisitSync",
+            "highlight": ["if (syncDueOnVisit(connections.value, now)) void sync(session)"]
+          },
+          "facts": [["minutes", "2", "VISIT_SYNC_AFTER_MS"], ["calls at most", "40", "SYNC_CALLS_MAX"]],
           "kind": "account",
-          "refs": ["syncDueOnVisit", "checkDueOnReturn", "syncNow", "doc:docs/adr/0004-sync-on-visit.md"]
+          "refs": ["syncDueOnVisit", "checkDueOnReturn", "syncNow", "syncLoop", "doc:docs/adr/0004-sync-on-visit.md", "doc:docs/adr/0010-sync-in-small-conditional-steps.md"]
         },
         {
           "id": "ac-server",
           "name": "Sync on the server",
           "sub": "POST /api/sync",
-          "what": "The Vercel function checks the user, throttles to once a minute, and reads each site's new games from its cursor: a first sync a year or 500 games, later ones 100 games or three Chess.com months. A site that fails keeps its cursor and last sync time and gets last_error; if a site's state can't be written, the other sites still sync and the call answers 500.",
+          "what": "The Vercel function checks the user and works each connection that isn't held: a cursor behind the summary version first re-matches its stored games from their moves; then one unit of site work, a pending chunk of a first sync or the sync of what is new. A site that fails keeps its cursor and last sync time and gets last_error; if a site's state can't be written, the other sites still sync and the call answers 500.",
           "in": "Bearer token",
-          "out": "{connections, added, skipped}",
+          "out": "{connections (next), added, changed, skipped, games | reload, more}",
           "shape": "SyncResult",
           "code": {
             "key": "syncUser",
-            "highlight": ["if (newest > 0 && now - newest < USER_SYNC_THROTTLE_MS) return { connections, added: 0, skipped: true }"]
+            "highlight": ["const held = new Set(connections.filter((c) => syncHeld(c, now)))"]
           },
-          "facts": [["throttle ms", "60_000", "USER_SYNC_THROTTLE_MS"], ["first days", "365", "FIRST_SYNC_DAYS"], ["first games", "500", "FIRST_SYNC_GAMES"], ["later games", "100", "LATER_SYNC_GAMES"], ["summary version", "6", "SUMMARY_VERSION"]],
+          "facts": [["throttle ms", "10_000", "SYNC_THROTTLE_MS"], ["failure hold ms", "3_000", "FAILURE_HOLD_MS"], ["first days", "365", "FIRST_SYNC_DAYS"], ["first games", "500", "FIRST_SYNC_GAMES"], ["later games", "100", "LATER_SYNC_GAMES"], ["summary version", "6", "SUMMARY_VERSION"], ["window version", "1", "WINDOW_VERSION"]],
           "children": [
+            {
+              "id": "ac-server-hold",
+              "name": "Hold a fresh site",
+              "sub": "per connection",
+              "what": "A site synced within 10 seconds is left as it is; one whose last attempt failed waits 3 seconds, doubling with each failure in a row up to 2 minutes; one never synced is always worked. The answer is skipped only when no site was worked.",
+              "in": "connection times, cursor.failures, now",
+              "out": "held or worked",
+              "shape": "held?",
+              "code": {"key": "syncHeld", "highlight": ["if (c.last_synced_at === null) return false"]},
+              "facts": [["hold at most ms", "2 * 60_000", "FAILURE_HOLD_MAX_MS"]]
+            },
+            {
+              "id": "ac-server-rematch",
+              "name": "Re-match on a version bump",
+              "sub": "stored moves, no site",
+              "what": "A cursor behind SUMMARY_VERSION has its stored games matched again from their stored moves; the summaries that changed are written in one write and the site is asked for nothing extra. Stored games without moves inside the first-sync window send the connection to the site's re-read instead.",
+              "in": "stored games {id, summary}",
+              "out": "rewritten rows (changed)",
+              "shape": "rows",
+              "code": {"key": "rematchAll"},
+              "refs": ["rematchDue"]
+            },
             {
               "id": "ac-server-li",
               "name": "Lichess export",
               "sub": "NDJSON, rated",
-              "what": "Fetches rated blitz, rapid and classical games with moves since the cursor.",
-              "in": "username, since, max",
-              "out": "PlayedGame[]",
+              "what": "Asks the export for rated blitz, rapid and classical games with moves, newest first: what is new since the cursor, or a chunk of a first sync bounded by until.",
+              "in": "username, since, until, max",
+              "out": "SiteGame[] (SAN, unplayed)",
               "shape": "games",
               "code": {
                 "key": "lichessPlan",
-                "highlight": ["return { since: cursor.since, max: LATER_SYNC_GAMES, overwrite }"]
+                "highlight": ["return { since: cursor.since, max: LATER_SYNC_GAMES, overwrite: false }"]
               },
-              "refs": ["gamesUrl"]
+              "refs": ["gamesUrl", "readLichess", "advanceLichess"]
             },
             {
               "id": "ac-server-cc",
               "name": "Chess.com archives",
-              "sub": "months, newest first",
-              "what": "Walks the monthly archives newest first, skipping known ids, up to the game cap.",
+              "sub": "months · If-None-Match",
+              "what": "Reads the archives list, then each month from the cursor's last one, asked with the ETag the cursor holds for it: an unchanged month answers 304 and nothing is parsed. Stored ids are skipped before any PGN is read.",
               "in": "username, known ids",
-              "out": "PlayedGame[]",
+              "out": "SiteGame[] + each month's ETag",
               "shape": "games",
               "code": {
                 "key": "chesscomPlan",
-                "highlight": ["return { includeMonth: (url) => monthKey(url) >= last, maxGames: LATER_SYNC_GAMES, maxMonths: 3, overwrite }"]
+                "highlight": ["return { includeMonth: (url) => monthKey(url) >= last, maxGames: LATER_SYNC_GAMES, maxMonths: LATER_SYNC_MONTHS, overwrite: false, etags: validators(cursor.etags) }"]
               },
-              "refs": ["fetchChesscomGames"]
+              "refs": ["readChesscom", "advanceChesscom", "pgnSans"]
+            },
+            {
+              "id": "ac-server-chunk",
+              "name": "A first sync in chunks",
+              "sub": "1 month · 100 games a call",
+              "what": "A first sync, and the re-read, is one chunk a call, newest first: one Chess.com month or 100 Lichess games. The cursor's backfill keeps the place, last_synced_at stays null until the last chunk, and the answer says more with the next month. It ends when nothing older is left or 500 games were found; a failed chunk is read again by the next call.",
+              "in": "cursor.backfill {before | until, floor, left}",
+              "out": "that chunk's games, the moved cursor, next",
+              "shape": "chunk",
+              "code": {
+                "key": "syncConnection",
+                "highlight": ["next = { ...c, cursor: cursor as Record<string, unknown>, last_synced_at: nextMonth === undefined ? new Date(now).toISOString() : null, last_error: null }"]
+              },
+              "facts": [["Lichess games a call", "100", "BACKFILL_LICHESS_GAMES"]],
+              "refs": ["advanceChesscom", "advanceLichess", "doc:.scratch/fast-sync/spec.md"]
             }
           ],
           "kind": "account",
-          "refs": ["handle", "knownIds", "reimportDue"]
+          "refs": ["handle", "knownIds", "syncConnection", "rematchDue"]
         },
         {
           "id": "ac-match",
           "name": "Match and store",
-          "sub": "position keys",
-          "what": "Each game is matched to an opening tree by position keys: the opening whose trunk it reaches, then the one tree until someone leaves the book; its summary is upserted into games.",
-          "in": "PlayedGame[] + trees (static JSON)",
+          "sub": "one replay · position keys",
+          "what": "Each game is replayed once: its opening is decided after the longest trunk's plies (a game in none stops there), then it is matched to that opening's tree by position keys until someone leaves the book; its summary is upserted into games, duplicates ignored.",
+          "in": "SiteGame[] + trees (static JSON, indexed once each)",
           "out": "games rows {id, platform, played_at, summary}",
           "shape": "rows",
-          "code": {"key": "matchGame", "highlight": ["if (game.moves[ply] !== here.learnerMove.uci) {"]},
+          "code": {
+            "key": "walkGame",
+            "highlight": ["const opening = openingAlong(replay, game.side, openings)"]
+          },
           "kind": "account",
-          "refs": ["matchAll", "openingOf", "positionsAlong", "gameRows"],
-          "triggers": [{"flow": "analysis", "when": "games were added: the analysis queue starts over"}]
+          "refs": ["matchAll", "openingOf", "matchGame", "treeIndex", "gameRows"]
+        },
+        {
+          "id": "ac-apply",
+          "name": "Apply the answer",
+          "sub": "one store · no re-read",
+          "what": "Root's one store of the account's connections, games and analysis rows takes the answer: the connections are replaced and the game rows it carries are merged by id, so nothing is read again. The games are read only when the answer says reload (over 200 rows) or can't say what changed. While a first sync's chunks come, Refresh and the Profile tile read \"Syncing · Oct 2026\".",
+          "in": "SyncAnswer {connections, games | reload, more}",
+          "out": "the store, merged; the month in flight",
+          "shape": "store",
+          "code": {"key": "gamesAfterSync", "highlight": ["return store.ready ? 'merge' : 'read'"]},
+          "facts": [["rows an answer carries", "200", "ANSWER_GAMES_MAX"]],
+          "kind": "account",
+          "refs": ["useAccountData", "accountReducer", "syncingText", "fetchAllPages"],
+          "triggers": [
+            {
+              "flow": "analysis",
+              "when": "the store's games changed: the queue takes the new ones on, newest first, without starting over"
+            }
+          ]
         }
       ]
     },
     {
       "id": "analysis",
       "name": "Analyse your games",
-      "trigger": "A signed-in, visible tab once the visit sync settles, and again whenever a sync adds games.",
+      "trigger": "A signed-in, visible tab as soon as the store's games and analysis rows are read (no wait for the sync); it then takes on new games as they arrive.",
       "what": "Every synced game is analysed in the browser by Stockfish 19 lite at a fixed 100,000 nodes a position, newest first, and each game's verdict is written to its own game_analysis row (ADR 0005).",
       "steps": [
         {
           "id": "ga-start",
           "name": "Plan the work",
           "sub": "newest first · Web Lock",
-          "what": "Reads the account's games and analysis rows, lists what needs analysing (no row, another engine) or recomputing (an older version), and takes the one Web Lock so a single tab works. A failed read or an unexpected error stops the queue as 'failed' (logged to the console); My Games shows it with Retry.",
-          "in": "games + game_analysis rows",
+          "what": "Takes the games and analysis rows from Root's store, lists what needs analysing (no row, another engine) or recomputing (an older version), and takes the one Web Lock so a single tab works. When the store's games change, the new ones join the queue ahead of the waiting ones and the gone ones leave it; nothing restarts. A failed read or an unexpected error stops the queue as 'failed' (logged to the console); My Games shows it with Retry.",
+          "in": "the store's games + game_analysis rows",
           "out": "WorkList {analyse, recompute}",
           "shape": "WorkList",
           "code": {
@@ -1412,7 +1464,7 @@
           },
           "facts": [["lock", "chesster-analysis", "LOCK_NAME"]],
           "kind": "engine",
-          "refs": ["useAnalysisQueue", "withLock", "recomputeRow"]
+          "refs": ["useAnalysisQueue", "withLock", "recomputeRow", "gamesDelta"]
         },
         {
           "id": "ga-engine",
@@ -1604,8 +1656,8 @@
           "id": "mg-fold",
           "name": "Take in new rows",
           "sub": "a few at a time",
-          "what": "Merges the stored rows with the queue's new ones once 3 wait, the first has waited 10 s, or the queue has stopped.",
-          "in": "rows read + queue rows",
+          "what": "The page shows the store's rows (the ones read, then each the queue writes), folded in once 3 wait, the first has waited 10 s, or the queue has stopped. The games show before the rows arrive.",
+          "in": "the store's rows",
           "out": "shown rows",
           "shape": "rows",
           "code": {
@@ -1776,25 +1828,25 @@
     "saveProgress": {"file": "src/progress/storage.ts", "symbol": "saveProgress", "hash": "ebfd01f562a9"},
     "mergeProgress": {"file": "src/progress/merge.ts", "symbol": "mergeProgress", "hash": "e499a8fca373"},
     "createRemoteSaver": {"file": "src/account/remote.ts", "symbol": "createRemoteSaver", "hash": "f3cb77829e0a"},
-    "Root": {"file": "src/Root.tsx", "symbol": "Root", "hash": "747042de5b26"},
+    "Root": {"file": "src/Root.tsx", "symbol": "Root", "hash": "412fa0bdb7be"},
     "indexFromTree": {"file": "src/Root.tsx", "symbol": "indexFromTree", "hash": "0bf7527a0f0f"},
     "App": {"file": "src/App.tsx", "symbol": "App", "hash": "9a7917ce14b8"},
     "strengthFor": {"file": "src/game/engine.ts", "symbol": "strengthFor", "hash": "ef2388e1a340"},
     "ELO_FLOOR": {"file": "src/game/engine.ts", "symbol": "ELO_FLOOR", "hash": "94e93cbad4f5"},
     "ELO_CAP": {"file": "src/game/engine.ts", "symbol": "ELO_CAP", "hash": "f4b14488167a"},
     "SKILL_0_RATING": {"file": "src/game/engine.ts", "symbol": "SKILL_0_RATING", "hash": "e2badab6fc62"},
-    "createEngine": {"file": "src/game/engine.ts", "symbol": "createEngine", "hash": "fc287d758afc"},
+    "createEngine": {"file": "src/game/engine.ts", "symbol": "createEngine", "hash": "f351092597dc"},
     "MOVE_TIME_MS": {"file": "src/game/engine.ts", "symbol": "MOVE_TIME_MS", "hash": "b605ba214761"},
     "thinkingDelay": {"file": "src/game/engine.ts", "symbol": "thinkingDelay", "hash": "159749645ed6"},
     "ENGINE_URL": {"file": "src/game/engine.ts", "symbol": "ENGINE_URL", "hash": "8d6b42c90670"},
-    "GamePanel": {"file": "src/components/GamePanel.tsx", "symbol": "GamePanel", "hash": "8bdebb6d49c0"},
+    "GamePanel": {"file": "src/components/GamePanel.tsx", "symbol": "GamePanel", "hash": "98cc204593a8"},
     "OOB_MOVES": {"file": "src/game/score.ts", "symbol": "OOB_MOVES", "hash": "8105de5dde52"},
     "SCORE_DEPTH": {"file": "src/game/score.ts", "symbol": "SCORE_DEPTH", "hash": "cfb3d0f75adb"},
     "BLUNDER_CP": {"file": "src/game/score.ts", "symbol": "BLUNDER_CP", "hash": "f38c47f6a4a1"},
     "lossOf": {"file": "src/game/score.ts", "symbol": "lossOf", "hash": "4f4933e029a9"},
-    "scoreMove": {"file": "src/game/score.ts", "symbol": "scoreMove"},
+    "scoreMove": {"file": "src/game/score.ts", "symbol": "scoreMove", "hash": "4bbe36789b66"},
     "yourOobPlies": {"file": "src/game/score.ts", "symbol": "yourOobPlies", "hash": "49ff7f8e4a1a"},
-    "summarise": {"file": "src/game/score.ts", "symbol": "summarise", "hash": "0000326ad97c"},
+    "summarise": {"file": "src/game/score.ts", "symbol": "summarise", "hash": "ccb21150ce11"},
     "yourRating": {"file": "src/rating/rating.ts", "symbol": "yourRating", "hash": "cb57756def07"},
     "botRatingFor": {"file": "src/rating/rating.ts", "symbol": "botRatingFor", "hash": "39adfc5990f3"},
     "mostPlayedSpeed": {"file": "src/rating/rating.ts", "symbol": "mostPlayedSpeed", "hash": "58753d345298"},
@@ -1815,8 +1867,8 @@
     "mistakesAt": {"file": "src/tree/build.ts", "symbol": "mistakesAt", "hash": "fa85502a46df"},
     "findTreeMistakes": {"file": "src/tree/build.ts", "symbol": "findTreeMistakes", "hash": "fc1174b03f0f"},
     "addMistakes": {"file": "src/tree/build.ts", "symbol": "addMistakes", "hash": "c9f2b8914bb6"},
-    "ENGINE_DEPTH": {"file": "scripts/stockfish.ts", "symbol": "ENGINE_DEPTH"},
-    "createCachedEvaluator": {"file": "scripts/engine-cache.ts", "symbol": "createCachedEvaluator", "hash": "8432d205c00e"},
+    "ENGINE_DEPTH": {"file": "scripts/stockfish.ts", "symbol": "ENGINE_DEPTH", "hash": "1c4ec5958f7c"},
+    "createCachedEvaluator": {"file": "scripts/engine-cache.ts", "symbol": "createCachedEvaluator", "hash": "057706ef756f"},
     "startEngine": {"file": "scripts/stockfish.ts", "symbol": "startEngine", "hash": "56b62f95fb30"},
     "analyseAll": {"file": "scripts/stockfish.ts", "symbol": "analyseAll", "hash": "ddaf787a2649"},
     "WORKERS": {"file": "scripts/build-evals.ts", "symbol": "WORKERS", "hash": "2d83deb6a823"},
@@ -1832,7 +1884,7 @@
     "signInWithGoogle": {"file": "src/account/session.ts", "symbol": "signInWithGoogle", "hash": "d817f63953cb"},
     "signInWithEmail": {"file": "src/account/session.ts", "symbol": "signInWithEmail", "hash": "e9be5cfb8142"},
     "api": {"file": "src/account/api.ts", "symbol": "api", "hash": "dc3be79e915c"},
-    "loadRemote": {"file": "src/account/remote.ts", "symbol": "loadRemote", "hash": "498c2dd8377f"},
+    "loadRemote": {"file": "src/account/remote.ts", "symbol": "loadRemote", "hash": "9083813b376b"},
     "saveRemote": {"file": "src/account/remote.ts", "symbol": "saveRemote", "hash": "08d6431bc402"},
     "startLichessConnect": {"file": "src/account/lichessOauth.ts", "symbol": "startLichessConnect", "hash": "266195ccdd1e"},
     "challengeOf": {"file": "src/account/lichessOauth.ts", "symbol": "challengeOf", "hash": "c32841e817c8"},
@@ -1843,35 +1895,31 @@
     },
     "lichessUsernameOf": {"file": "api/_lib/connect.ts", "symbol": "lichessUsernameOf", "hash": "5f804290f7e0"},
     "chesscomUsernameOf": {"file": "api/_lib/connect.ts", "symbol": "chesscomUsernameOf", "hash": "a6f2b2d4cc73"},
-    "saveConnection": {"file": "api/_lib/connect.ts", "symbol": "saveConnection", "hash": "f577b428e169"},
-    "useVisitSync": {"file": "src/account/visitSync.ts", "symbol": "useVisitSync", "hash": "6a39e09a5235"},
-    "syncDueOnVisit": {"file": "src/games/sync.ts", "symbol": "syncDueOnVisit", "hash": "2d99d6a04516"},
-    "VISIT_SYNC_AFTER_MS": {"file": "src/games/sync.ts", "symbol": "VISIT_SYNC_AFTER_MS", "hash": "bf5c655a5744"},
-    "checkDueOnReturn": {"file": "src/games/sync.ts", "symbol": "checkDueOnReturn", "hash": "3a4df8856663"},
-    "syncNow": {"file": "src/account/connections.ts", "symbol": "syncNow", "hash": "4d59528addb0"},
+    "saveConnection": {"file": "api/_lib/connect.ts", "symbol": "saveConnection", "hash": "7de93c25cb22"},
+    "useVisitSync": {"file": "src/account/visitSync.ts", "symbol": "useVisitSync", "hash": "a65226c1fb64"},
+    "syncDueOnVisit": {"file": "src/games/sync.ts", "symbol": "syncDueOnVisit", "hash": "5df89e8240db"},
+    "VISIT_SYNC_AFTER_MS": {"file": "src/games/sync.ts", "symbol": "VISIT_SYNC_AFTER_MS", "hash": "2ee369247b82"},
+    "checkDueOnReturn": {"file": "src/games/sync.ts", "symbol": "checkDueOnReturn", "hash": "bd509ca4b542"},
+    "syncNow": {"file": "src/account/connections.ts", "symbol": "syncNow", "hash": "47b8731559c3"},
     "handle": {"file": "api/sync.ts", "symbol": "handle", "hash": "094fd770908b"},
-    "syncUser": {"file": "api/_lib/sync.ts", "symbol": "syncUser", "hash": "8968a4c8adf0"},
-    "USER_SYNC_THROTTLE_MS": {"file": "src/games/sync.ts", "symbol": "USER_SYNC_THROTTLE_MS", "hash": "88fc281da960"},
-    "knownIds": {"file": "api/_lib/sync.ts", "symbol": "knownIds", "hash": "ec668c0355f2"},
-    "syncConnection": {"file": "api/_lib/sync.ts", "symbol": "syncConnection", "hash": "ebdfec4e36b7"},
-    "lichessPlan": {"file": "src/games/sync.ts", "symbol": "lichessPlan", "hash": "d1db748b5cf3"},
+    "syncUser": {"file": "api/_lib/sync.ts", "symbol": "syncUser", "hash": "72ee4a511e27"},
+    "knownIds": {"file": "api/_lib/sync.ts", "symbol": "knownIds", "hash": "b1d0138f3e0e"},
+    "syncConnection": {"file": "api/_lib/sync.ts", "symbol": "syncConnection", "hash": "5d4277dbb6d2"},
+    "lichessPlan": {"file": "src/games/sync.ts", "symbol": "lichessPlan", "hash": "31f868bcba39"},
     "FIRST_SYNC_DAYS": {"file": "src/games/sync.ts", "symbol": "FIRST_SYNC_DAYS", "hash": "40263107b476"},
     "FIRST_SYNC_GAMES": {"file": "src/games/sync.ts", "symbol": "FIRST_SYNC_GAMES", "hash": "e149c7a302e3"},
     "LATER_SYNC_GAMES": {"file": "src/games/sync.ts", "symbol": "LATER_SYNC_GAMES", "hash": "875bf6c9f0fa"},
-    "gamesUrl": {"file": "src/games/lichess.ts", "symbol": "gamesUrl", "hash": "d940fd485689"},
-    "chesscomPlan": {"file": "src/games/sync.ts", "symbol": "chesscomPlan", "hash": "485d7fd12113"},
-    "fetchChesscomGames": {"file": "src/games/chesscom.ts", "symbol": "fetchChesscomGames", "hash": "d815077a3bd8"},
-    "reimportDue": {"file": "src/games/sync.ts", "symbol": "reimportDue", "hash": "af9171913c5a"},
+    "gamesUrl": {"file": "src/games/lichess.ts", "symbol": "gamesUrl", "hash": "ddefcb04bb69"},
+    "chesscomPlan": {"file": "src/games/sync.ts", "symbol": "chesscomPlan", "hash": "34abd71c644e"},
     "SUMMARY_VERSION": {"file": "src/games/sync.ts", "symbol": "SUMMARY_VERSION", "hash": "2b51f8d0ad72"},
-    "matchAll": {"file": "src/games/import.ts", "symbol": "matchAll", "hash": "d449ae44cdb1"},
-    "openingOf": {"file": "src/games/match.ts", "symbol": "openingOf", "hash": "9ebcd4f4b721"},
-    "positionsAlong": {"file": "src/games/match.ts", "symbol": "positionsAlong", "hash": "2544cba73474"},
-    "matchGame": {"file": "src/games/match.ts", "symbol": "matchGame", "hash": "fe9e417cc634"},
+    "matchAll": {"file": "src/games/import.ts", "symbol": "matchAll", "hash": "3dd3f3bc74ba"},
+    "openingOf": {"file": "src/games/match.ts", "symbol": "openingOf", "hash": "08f034ad8237"},
+    "matchGame": {"file": "src/games/match.ts", "symbol": "matchGame", "hash": "a9e35ea544d2"},
     "gameRows": {"file": "src/games/sync.ts", "symbol": "gameRows", "hash": "a43fbc8794d1"},
-    "useAnalysisQueue": {"file": "src/account/analysisQueue.ts", "symbol": "useAnalysisQueue", "hash": "abc33e3e452f"},
+    "useAnalysisQueue": {"file": "src/account/analysisQueue.ts", "symbol": "useAnalysisQueue", "hash": "00b36e76010b"},
     "LOCK_NAME": {"file": "src/account/analysisQueue.ts", "symbol": "LOCK_NAME", "hash": "797bb339e361"},
-    "runQueue": {"file": "src/account/analysisQueue.ts", "symbol": "runQueue", "hash": "81fba868a498"},
-    "analyseGame": {"file": "src/account/analysisQueue.ts", "symbol": "analyseGame", "hash": "ebafdbed4c90"},
+    "runQueue": {"file": "src/account/analysisQueue.ts", "symbol": "runQueue", "hash": "e5e0ede55553"},
+    "analyseGame": {"file": "src/account/analysisQueue.ts", "symbol": "analyseGame", "hash": "761cf03ec4c9"},
     "withLock": {"file": "src/account/analysisQueue.ts", "symbol": "withLock", "hash": "d2a5e3992c43"},
     "saveAnalysisRow": {"file": "src/account/analysis.ts", "symbol": "saveAnalysisRow", "hash": "9b316622dacc"},
     "workList": {"file": "src/analysis/queue.ts", "symbol": "workList", "hash": "982c9a6c4043"},
@@ -1881,7 +1929,7 @@
     "ANALYSIS_ENGINE": {"file": "src/analysis/queue.ts", "symbol": "ANALYSIS_ENGINE", "hash": "72704d1cfa8e"},
     "poolSize": {"file": "src/analysis/pool.ts", "symbol": "poolSize", "hash": "cf074b513b25"},
     "MAX_WORKERS": {"file": "src/analysis/pool.ts", "symbol": "MAX_WORKERS", "hash": "c63a3c36ec47"},
-    "createWorkQueue": {"file": "src/analysis/pool.ts", "symbol": "createWorkQueue", "hash": "356aae7c3862"},
+    "createWorkQueue": {"file": "src/analysis/pool.ts", "symbol": "createWorkQueue", "hash": "12d51ada25c5"},
     "createPositionCache": {
       "file": "src/analysis/positionCache.ts",
       "symbol": "createPositionCache",
@@ -1909,10 +1957,10 @@
     "backrankSparse": {"file": "src/analysis/divider.ts", "symbol": "backrankSparse", "hash": "64f4a2e14757"},
     "remainingMs": {"file": "src/analysis/pace.ts", "symbol": "remainingMs", "hash": "b8aeb9c82266"},
     "PACE_MIN_GAMES": {"file": "src/analysis/pace.ts", "symbol": "PACE_MIN_GAMES", "hash": "d8e0ac616159"},
-    "GamesAnalysis": {"file": "src/components/GamesAnalysis.tsx", "symbol": "GamesAnalysis", "hash": "c5c4474ad1c7"},
+    "GamesAnalysis": {"file": "src/components/GamesAnalysis.tsx", "symbol": "GamesAnalysis", "hash": "6676d205beb4"},
     "foldDue": {"file": "src/analysis/aggregate.ts", "symbol": "foldDue", "hash": "990f060e0ecb"},
     "FOLD_WAIT_MS": {"file": "src/analysis/aggregate.ts", "symbol": "FOLD_WAIT_MS", "hash": "099ba5b7c8b3"},
-    "filterGames": {"file": "src/analysis/aggregate.ts", "symbol": "filterGames", "hash": "5a4db689f43b"},
+    "filterGames": {"file": "src/analysis/aggregate.ts", "symbol": "filterGames", "hash": "d5031b2dfc41"},
     "RANGE_DAYS": {"file": "src/analysis/aggregate.ts", "symbol": "RANGE_DAYS", "hash": "ff9fcd428e31"},
     "stageRows": {"file": "src/analysis/aggregate.ts", "symbol": "stageRows", "hash": "0d27513df215"},
     "MIN_STAGE_GAMES": {"file": "src/analysis/aggregate.ts", "symbol": "MIN_STAGE_GAMES", "hash": "d3988540168a"},
@@ -1921,9 +1969,40 @@
     "habitAndMore": {"file": "src/analysis/book.ts", "symbol": "habitAndMore", "hash": "de86b37726ad"},
     "errorsByMove": {"file": "src/analysis/laterStages.ts", "symbol": "errorsByMove", "hash": "7f9369da9c89"},
     "BLUNDERS_SHOWN": {"file": "src/analysis/laterStages.ts", "symbol": "BLUNDERS_SHOWN", "hash": "66c187ba44fe"},
-    "gameDrill": {"file": "src/analysis/oneGame.ts", "symbol": "gameDrill", "hash": "a4eef928fdbc"}
+    "gameDrill": {"file": "src/analysis/oneGame.ts", "symbol": "gameDrill", "hash": "a4eef928fdbc"},
+    "SYNC_THROTTLE_MS": {"file": "src/games/sync.ts", "symbol": "SYNC_THROTTLE_MS", "hash": "ca0683aaf2ae"},
+    "FAILURE_HOLD_MS": {"file": "src/games/sync.ts", "symbol": "FAILURE_HOLD_MS", "hash": "2d9f25f0a128"},
+    "syncHeld": {"file": "src/games/sync.ts", "symbol": "syncHeld", "hash": "f0b6d8c9488f"},
+    "BACKFILL_LICHESS_GAMES": {"file": "src/games/sync.ts", "symbol": "BACKFILL_LICHESS_GAMES", "hash": "0f1e86e119b6"},
+    "advanceChesscom": {"file": "src/games/sync.ts", "symbol": "advanceChesscom", "hash": "d7456be12187"},
+    "advanceLichess": {"file": "src/games/sync.ts", "symbol": "advanceLichess", "hash": "bccd66339a06"},
+    "rematchDue": {"file": "src/games/sync.ts", "symbol": "rematchDue", "hash": "8cbc9f562822"},
+    "WINDOW_VERSION": {"file": "src/games/sync.ts", "symbol": "WINDOW_VERSION", "hash": "016d22c00c2f"},
+    "readChesscom": {"file": "src/games/chesscom.ts", "symbol": "readChesscom", "hash": "151467b9b824"},
+    "readLichess": {"file": "src/games/lichess.ts", "symbol": "readLichess", "hash": "059184ff25a6"},
+    "pgnSans": {"file": "src/games/chesscom.ts", "symbol": "pgnSans", "hash": "12bd8ffa228c"},
+    "rematchAll": {"file": "src/games/import.ts", "symbol": "rematchAll", "hash": "2e9f75473a45"},
+    "walkGame": {"file": "src/games/match.ts", "symbol": "walkGame", "hash": "29485271ef42"},
+    "treeIndex": {"file": "src/games/match.ts", "symbol": "treeIndex", "hash": "6bd112883e16"},
+    "ANSWER_GAMES_MAX": {"file": "api/_lib/sync.ts", "symbol": "ANSWER_GAMES_MAX", "hash": "2e0443bf9413"},
+    "useAccountData": {"file": "src/account/accountData.ts", "symbol": "useAccountData", "hash": "d105c5305955"},
+    "gamesAfterSync": {"file": "src/account/accountData.ts", "symbol": "gamesAfterSync", "hash": "87b2a80d4343"},
+    "accountReducer": {"file": "src/account/accountData.ts", "symbol": "accountReducer", "hash": "c6177d8470cb"},
+    "syncLoop": {"file": "src/account/syncLoop.ts", "symbol": "syncLoop", "hash": "710f9ae76c4d"},
+    "syncingText": {"file": "src/account/syncLoop.ts", "symbol": "syncingText", "hash": "c97f651dd955"},
+    "SYNC_CALLS_MAX": {"file": "src/account/syncLoop.ts", "symbol": "SYNC_CALLS_MAX", "hash": "718fad9e373a"},
+    "gamesDelta": {"file": "src/analysis/queue.ts", "symbol": "gamesDelta", "hash": "18ddbbe8f1a5"},
+    "afterRemoteRead": {"file": "src/account/remoteRead.ts", "symbol": "afterRemoteRead", "hash": "b8762d282618"},
+    "fetchAllPages": {"file": "src/account/paging.ts", "symbol": "fetchAllPages", "hash": "056c9ec24c09"},
+    "FAILURE_HOLD_MAX_MS": {"file": "src/games/sync.ts", "symbol": "FAILURE_HOLD_MAX_MS", "hash": "f672444626b6"}
   },
   "history": [
+    {
+      "date": "2026-11-19",
+      "summary": "Fast sync: a visit syncs a site 2 minutes stale; the server throttles per site for 10 seconds, asks Chess.com months with ETags, re-matches stored games on a version bump, answers with the game rows, and runs a first sync a month a call; one store in Root holds the account's data and the analysis queue no longer waits for the sync or restarts",
+      "added": ["ac-apply", "ac-server-hold", "ac-server-rematch", "ac-server-chunk"],
+      "changed": ["ac-merge", "ac-merge-load", "ac-visit", "ac-server", "ac-server-li", "ac-server-cc", "ac-match", "ga-start", "mg-fold"]
+    },
     {
       "date": "2026-11-19",
       "summary": "Failures no longer pass as success: a failed sync keeps its cursor and last sync time, a broken analysis queue shows \"Analysis failed\" with Retry, and a bot-game move without an eval is left out of the score",
@@ -1994,8 +2073,8 @@
       "kind": "external-system",
       "title": "Chess.com public API",
       "summary": {
-        "text": "Public player profiles and monthly game archives, read by the server sync.",
-        "refs": ["chesscomUsernameOf", "fetchChesscomGames"]
+        "text": "Public player profiles and monthly game archives, read by the server sync; a month is asked with its ETag and answers 304 when unchanged.",
+        "refs": ["chesscomUsernameOf", "readChesscom"]
       }
     },
     {
@@ -2289,8 +2368,8 @@
       "title": "Account client",
       "group": "account",
       "summary": {
-        "text": "Supabase in the browser: the session, the progress row, connections, Lichess OAuth PKCE and the visit sync.",
-        "refs": ["supabase", "useVisitSync", "startLichessConnect"]
+        "text": "Supabase in the browser: the session, the progress row, Lichess OAuth PKCE, the one store of the account's connections, games and analysis rows, and the visit sync with its loop of small calls.",
+        "refs": ["supabase", "useVisitSync", "startLichessConnect", "useAccountData", "syncLoop"]
       },
       "paths": ["src/account"],
       "refs": ["supabase"]
@@ -2302,8 +2381,8 @@
       "title": "Games import and matching",
       "group": "account",
       "summary": {
-        "text": "Lichess and Chess.com fetchers, the sync plans and cursors, and the matcher that places a game in an opening's tree by position keys.",
-        "refs": ["matchGame", "lichessPlan"]
+        "text": "Lichess and Chess.com readers, the sync plans and cursors (ETags, the first sync's chunks, the throttle), the one-replay matcher that places a game in an opening's tree by position keys, and the re-match of stored games.",
+        "refs": ["matchGame", "lichessPlan", "walkGame", "rematchAll", "syncHeld"]
       },
       "paths": ["src/games"],
       "refs": ["matchGame"]
@@ -2328,7 +2407,7 @@
       "title": "Database schema",
       "group": "account",
       "summary": {
-        "text": "The migrations: profiles, progress, connections, games and game_analysis, each with row-level security.",
+        "text": "The migrations: profiles, progress, connections (with last_attempt_at, 0005), games and game_analysis, each with row-level security.",
         "refs": ["doc:supabase/migrations"]
       },
       "paths": ["supabase"]
@@ -2379,8 +2458,8 @@
       "title": "Analysis queue",
       "group": "games",
       "summary": {
-        "text": "Runs the analysis in the browser: the Web Lock, the worker pool over a shared queue, the position cache, and the game_analysis upserts.",
-        "refs": ["useAnalysisQueue", "runQueue"]
+        "text": "Runs the analysis in the browser from Root's store: the Web Lock, the worker pool over a shared queue that takes new games on as they arrive, the position cache, and the game_analysis upserts.",
+        "refs": ["useAnalysisQueue", "runQueue", "gamesDelta"]
       },
       "paths": ["src/account/analysisQueue.ts", "src/account/analysis.ts"],
       "refs": ["useAnalysisQueue"]
@@ -2453,8 +2532,8 @@
       "from": "functions",
       "to": "chesscom-api",
       "via": "http",
-      "label": "profile, archives",
-      "refs": ["chesscomUsernameOf", "fetchChesscomGames"]
+      "label": "profile, archives (If-None-Match)",
+      "refs": ["chesscomUsernameOf", "readChesscom"]
     },
     {
       "from": "build-cli",
@@ -2606,8 +2685,8 @@
       "id": "visit-sync",
       "title": "A visit syncs a stale site",
       "summary": {
-        "text": "A signed-in visit with a site over 15 minutes stale makes one POST /api/sync; the server throttles, reads new games from the cursor, matches and stores them, and the analysis queue starts over.",
-        "refs": ["useVisitSync", "syncUser"]
+        "text": "A signed-in visit with a site over 2 minutes stale posts /api/sync; the server leaves a site synced within 10 seconds alone, reads what is new (or one chunk of a first sync), matches and stores it, and answers with the rows it wrote; the store merges them and the analysis queue takes the new games on. While the answer says more, the browser posts again.",
+        "refs": ["useVisitSync", "syncUser", "syncLoop"]
       },
       "trigger": {
         "text": "A page load, sign-in or tab return by a signed-in user.",
@@ -2619,7 +2698,7 @@
           "from": "account-client",
           "to": "account-client",
           "kind": "note",
-          "label": "syncDueOnVisit: a site never synced or > 15 min",
+          "label": "syncDueOnVisit: a site never synced or tried > 2 min ago",
           "refs": ["syncDueOnVisit"]
         },
         {
@@ -2632,14 +2711,14 @@
         {
           "from": "api",
           "to": "postgres",
-          "label": "connections; skip if one synced < 60 s ago",
+          "label": "connections; hold a site synced < 10 s ago; stamp last_attempt_at",
           "via": "sql",
-          "refs": ["syncUser"]
+          "refs": ["syncUser", "syncHeld"]
         },
         {
           "from": "api",
           "to": "games-sync",
-          "label": "plan from the cursor, fetch, matchGame",
+          "label": "plan from the cursor (a chunk, or what is new), read, walkGame",
           "refs": ["syncConnection", "matchAll"]
         },
         {
@@ -2653,15 +2732,22 @@
           "from": "api",
           "to": "account-client",
           "kind": "return",
-          "label": "{connections, added, skipped}",
+          "label": "{connections, added, changed, games, more}",
           "refs": ["handle"]
+        },
+        {
+          "from": "account-client",
+          "to": "account-client",
+          "kind": "note",
+          "label": "applySync merges the rows; more: post again",
+          "refs": ["gamesAfterSync", "syncLoop"]
         },
         {
           "from": "account-client",
           "to": "analysis-queue",
           "kind": "async",
-          "label": "games added: the queue starts over",
-          "refs": ["useAnalysisQueue"]
+          "label": "new games join the queue, newest first",
+          "refs": ["gamesDelta"]
         }
       ]
     },

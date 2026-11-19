@@ -2,6 +2,14 @@
 
 What changed in chesster (e4pawn until 2026-11-19) and why, newest first. The vision map's History tab (`docs/vision.html`) draws this file; `/flow` adds an entry when work lands. Each entry: a `## YYYY-MM-DD — Title` heading, then `Branch:`, `Merge:` or `Commits:`, `Touches:` and `Sources:` lines, a blank line and the text.
 
+## 2026-11-19 — Fast sync: small conditional steps, one store, games as they arrive
+Branch: feat/fast-sync
+Commits: 9abda20..8ba34b7
+Touches: api/_lib/sync.ts, src/games, src/account, src/analysis, src/components, supabase/migrations, scripts, docs/adr
+Sources: doc:docs/adr/0010-sync-in-small-conditional-steps.md, doc:.scratch/fast-sync/spec.md, doc:.scratch/fast-sync/decisions.md
+
+Syncing your games costs what is new, and the page stays still while it happens (tickets 01–08). The server checks which games it already has before parsing, replays each game once and indexes each tree once. Root reads the account's connections, games and analysis rows once into one store that every page uses; a sync's answer carries the game rows it wrote and the store merges them, so no read follows a sync. The analysis queue starts as soon as the games are read and takes new games on without starting over. Chess.com months are asked with their ETags, so a sync with nothing new is the archives list and one 304. A site is stale after 2 minutes (was 15); the throttle is 10 seconds per site and never shows; a failed site waits 3 seconds, doubling up to 2 minutes, timed by the new `connections.last_attempt_at` (migration 0005, to apply before use). When matching changes (`SUMMARY_VERSION`), stored games are re-matched from their stored moves with no site calls; the site is read again only for games stored without moves or when `WINDOW_VERSION` is bumped. A first sync runs in small calls, one Chess.com month or 100 Lichess games each, newest first: the newest games show and are analysed while the rest comes, the Refresh button and the Profile tile read "Syncing · Oct 2026", and a closed tab carries on at the next visit. The longest call of a 13-month first sync went from 14 site requests to 2.
+
 ## 2026-11-19 — Failures no longer pass as success: sync, game analysis, bot scores
 Branch: fix/silent-errors
 Commits: fc6401c..fb796b4
