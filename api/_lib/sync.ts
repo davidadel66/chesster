@@ -1,8 +1,9 @@
 import { fetchAllPages } from '../../src/account/paging'
 import { readChesscom } from '../../src/games/chesscom'
-import { matchAll } from '../../src/games/import'
+import { matchAll, rematchAll, rereadNeeded } from '../../src/games/import'
+import type { StoredGame } from '../../src/games/import'
 import { fetchGames } from '../../src/games/lichess'
-import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, lichessPlan, USER_SYNC_THROTTLE_MS } from '../../src/games/sync'
+import { advanceChesscom, advanceLichess, chesscomPlan, gameRows, lichessPlan, rematchDue, rereadDue, SUMMARY_VERSION, USER_SYNC_THROTTLE_MS } from '../../src/games/sync'
 import type { ChesscomCursor, LichessCursor } from '../../src/games/sync'
 import type { OpeningId } from '../../src/openings'
 import type { OpeningTree } from '../../src/tree/types'
@@ -17,15 +18,21 @@ import { HttpError } from './http'
  * connection and never stop the others. `last_synced_at` and the cursor move only when a site's games were
  * fetched and stored: a site that failed keeps both and gets `last_error`. When a site's state itself can't be
  * written, the sync finishes the other sites and then fails as a whole (`SyncStateError`, a 500), since nothing
- * stored would say so. The user-triggered sync is throttled to once a minute (from the last sync that worked). A cursor from
- * before game analysis makes its sync the one re-import (`overwrite`, src/games/sync.ts): the first-sync window
- * again, stored games included, upserted over the old summaries. A Chess.com month is asked for with the ETag
- * the cursor holds for it (fast-sync 04), so a sync with nothing new is the archives list and one 304.
+ * stored would say so. The user-triggered sync is throttled to once a minute (from the last sync that worked). A Chess.com
+ * month is asked for with the ETag the cursor holds for it (fast-sync 04), so a sync with nothing new is the
+ * archives list and one 304.
+ *
+ * A cursor behind SUMMARY_VERSION (fast-sync 06): the connection's stored games are re-matched first, from their
+ * stored moves, and the ones whose summary changed written in one write; the site is asked for nothing but the
+ * sync that follows in the same call. Once that write worked the cursor keeps the new version even if the site
+ * then fails. Two cases read the first-sync window from the site again instead, upserting over the stored
+ * summaries (`overwrite`): a stored game inside that window without moves (the fallback, in place of the
+ * re-match), and a cursor behind WINDOW_VERSION (src/games/sync.ts).
  */
 export interface SyncResult {
   connections: Connection[]
   added: number
-  changed: number // stored games rewritten by this sync (the re-import): the browser reads the games again
+  changed: number // stored games rewritten by this sync (the re-match, or the re-read): the browser reads the games again
   skipped: boolean // throttled: nothing was fetched
 }
 
@@ -76,6 +83,15 @@ async function knownIds(deps: Deps, userId: string, platform: 'lichess' | 'chess
   return new Set(rows.map((g) => g.id))
 }
 
+/** Every stored game of a site with its summary, paged as `knownIds` is: what a re-match reads in place of the ids alone. */
+async function storedGames(deps: Deps, userId: string, platform: 'lichess' | 'chesscom'): Promise<StoredGame[]> {
+  return fetchAllPages(async (from, to, first) => {
+    const { data, error, count } = await deps.supabase.from('games').select('id,summary', first ? { count: 'exact' } : undefined).eq('user_id', userId).eq('platform', platform).order('id').range(from, to)
+    if (error) throw new HttpError(500, `could not read the stored games: ${error.message}`)
+    return { rows: (data ?? []) as StoredGame[], total: count }
+  })
+}
+
 /**
  * One site's sync. Resolves to the connection as it now is: synced, or as it was with the failure in
  * `last_error`. Throws a `SyncStateError` when that state could not be written.
@@ -87,44 +103,60 @@ export async function syncConnection(
   count: (added: number, changed: number) => void,
 ): Promise<Connection> {
   const now = deps.now()
+  let from = c.cursor as LichessCursor & ChesscomCursor // what a failure leaves: the cursor as it was, but for a re-match that was saved
   let next: Connection
   try {
+    let known: Set<string>
+    let reread = rereadDue(from)
+    const rematched = new Set<string>()
+    if (rematchDue(from)) {
+      const stored = await storedGames(deps, c.user_id, c.platform)
+      known = new Set(stored.map((g) => g.id))
+      if (rereadNeeded(stored, now)) reread = true
+      else {
+        const rows = gameRows(c.user_id, c.platform, await rematchAll(stored, loadTree, c.platform))
+        await saveGames(deps, rows, true)
+        for (const row of rows) rematched.add(row.id)
+        count(0, rows.length)
+        from = { ...from, summaryVersion: SUMMARY_VERSION }
+      }
+    } else known = await knownIds(deps, c.user_id, c.platform)
+
     let cursor: LichessCursor | ChesscomCursor
     let rows: ReturnType<typeof gameRows>
-    let overwrite: boolean
-    const known = await knownIds(deps, c.user_id, c.platform)
-    let skip: ReadonlySet<string> = known // the stored games not to read again (none on the re-import)
+    const skip: ReadonlySet<string> = reread ? new Set() : known // the stored games not to read again (none on the re-read)
     if (c.platform === 'lichess') {
-      const plan = lichessPlan(c.cursor as LichessCursor, now)
-      overwrite = plan.overwrite
-      if (overwrite) skip = new Set()
+      const plan = lichessPlan(from, now, reread)
       const played = await fetchGames(c.username, plan.since, deps.fetch, plan.max)
       // Stored games are dropped by id before any replay.
       const { games } = await matchAll(played.filter((g) => !skip.has(g.id)), loadTree, 'lichess')
       rows = gameRows(c.user_id, 'lichess', games)
-      cursor = advanceLichess(c.cursor as LichessCursor, played, now)
+      cursor = advanceLichess(from, played, now)
     } else {
-      const plan = chesscomPlan(c.cursor as ChesscomCursor, now)
-      overwrite = plan.overwrite
-      if (overwrite) skip = new Set()
+      const plan = chesscomPlan(from, now, reread)
       // A month whose stored ETag still holds answers 304 and is skipped; the months' ETags move with the
       // cursor, below, only once the games are saved.
       const read = await readChesscom(c.username, skip, deps.fetch, plan)
       const { games } = await matchAll(read.games, loadTree, 'chesscom')
       rows = gameRows(c.user_id, 'chesscom', games)
-      cursor = advanceChesscom(now, c.cursor as ChesscomCursor, read.etags)
+      cursor = advanceChesscom(now, from, read.etags)
     }
-    if (rows.length > 0) {
-      const { error } = await deps.supabase.from('games').upsert(rows, { onConflict: 'user_id,id', ignoreDuplicates: !overwrite })
-      if (error) throw new HttpError(500, `could not save the games: ${error.message}`)
-    }
-    const stored = rows.filter((r) => known.has(r.id)).length // a rewritten game isn't a new one
-    count(rows.length - stored, overwrite ? stored : 0)
+    await saveGames(deps, rows, reread)
+    const stored = rows.filter((r) => known.has(r.id)) // a rewritten game isn't a new one
+    count(rows.length - stored.length, reread ? stored.filter((r) => !rematched.has(r.id)).length : 0)
     next = { ...c, cursor: cursor as Record<string, unknown>, last_synced_at: new Date(now).toISOString(), last_error: null }
   } catch (e) {
-    // Not synced: the cursor and the last sync's time stay, so the next sync reads the same games again.
-    next = { ...c, last_error: e instanceof Error ? e.message : 'sync failed' }
+    // Not synced: the last sync's time and the cursor's place on the site stay, so the next sync reads the same
+    // games again; only a re-match that was saved keeps its version (`from`).
+    next = { ...c, cursor: from as Record<string, unknown>, last_error: e instanceof Error ? e.message : 'sync failed' }
   }
   await saveState(deps, next)
   return next
+}
+
+/** Writes game rows in one write: over the stored ones (`overwrite`), or leaving a stored one as it is. */
+async function saveGames(deps: Deps, rows: ReturnType<typeof gameRows>, overwrite: boolean): Promise<void> {
+  if (rows.length === 0) return
+  const { error } = await deps.supabase.from('games').upsert(rows, { onConflict: 'user_id,id', ignoreDuplicates: !overwrite })
+  if (error) throw new HttpError(500, `could not save the games: ${error.message}`)
 }

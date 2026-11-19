@@ -7,7 +7,7 @@ import type { GameSummary } from '../progress/progress'
 import type { OpeningTree } from '../tree/types'
 import { pgnToUci, toSiteGame as fromChesscom } from './chesscom'
 import type { ChesscomGameJson } from './chesscom'
-import { matchAll } from './import'
+import { matchAll, rematchAll, rereadNeeded } from './import'
 import { sanToUci, toSiteGame as fromLichess } from './lichess'
 import type { LichessGameJson } from './lichess'
 import { matchGame, openingOf, treeIndex, walkCount, walkGame } from './match'
@@ -106,5 +106,81 @@ describe('the one-replay walk', () => {
     const italian = readTree('italian')
     expect(walkGame({ ...game, whole: true }, available)!.summary(italian, 'chesscom')).toBeNull()
     expect(walkGame(game, available)!.summary(italian, 'lichess')!.moves).toEqual(sanToUci(sans.slice(0, 8)))
+  })
+
+  describe('the re-match (fast-sync 06)', () => {
+    const DAY = 86_400_000
+    /** The sample's games as the sync stores them: what the site path gives, through JSON as the table holds it. */
+    const siteSummaries = async () => {
+      const { chesscom, lichess } = games()
+      return {
+        chesscom: asStored((await matchAll(chesscom, loadTree, 'chesscom')).games) as Record<string, GameSummary>,
+        lichess: asStored((await matchAll(lichess, loadTree, 'lichess')).games) as Record<string, GameSummary>,
+      }
+    }
+    const rows = (summaries: Record<string, GameSummary>) => Object.entries(summaries).map(([id, summary]) => ({ id, summary }))
+
+    it('gives every stored game, from its stored moves alone, the summary the site’s read gives it: nothing to rewrite', async () => {
+      const site = await siteSummaries()
+      expect(Object.keys(site.chesscom).length + Object.keys(site.lichess).length).toBe(Object.values(golden.summaries).filter((s) => s !== null).length)
+      expect(await rematchAll(rows(site.chesscom), loadTree, 'chesscom')).toEqual({})
+      expect(await rematchAll(rows(site.lichess), loadTree, 'lichess')).toEqual({})
+    })
+
+    it('corrects a stale match (another opening, book depth, exit) to exactly the site read’s summary, whatever the stored key order', async () => {
+      const site = await siteSummaries()
+      for (const source of ['chesscom', 'lichess'] as const) {
+        const stale = rows(site[source]).map(({ id, summary }) => ({
+          id,
+          // An older matcher's verdict; the game itself (side, moves, result, time, ratings) as stored, keys reversed as jsonb may hand them back.
+          summary: Object.fromEntries(
+            Object.entries({ ...summary, openingId: 'london', inBookPlies: 1, leftFirst: 'you', atKey: 'x', atPly: 1, playedSan: 'a3', taughtSan: 'a4', nodeId: 'n', needed: [] }).reverse(),
+          ) as unknown as GameSummary,
+        }))
+        const fixed = await rematchAll(stale, loadTree, source)
+        expect(asStored(fixed)).toStrictEqual(site[source])
+      }
+    })
+
+    it('rewrites only the games whose summary differs', async () => {
+      const { lichess } = await siteSummaries()
+      const [first, ...rest] = rows(lichess)
+      const fixed = await rematchAll([{ id: first.id, summary: { ...first.summary, inBookPlies: first.summary.inBookPlies + 1 } }, ...rest], loadTree, 'lichess')
+      expect(Object.keys(fixed)).toEqual([first.id])
+      expect(fixed[first.id]).toEqual(first.summary)
+    })
+
+    it('leaves alone a game that is in no opening now, and one stored without moves', async () => {
+      const { lichess } = await siteSummaries()
+      const [a, b] = rows(lichess)
+      const moved = { id: a.id, summary: { ...a.summary, moves: ['a2a3', 'a7a6', 'b2b3', 'b7b6', 'c2c3', 'c7c6', 'd2d3', 'd7d6', 'e2e3', 'e7e6'] } }
+      const { moves: _moves, ...bare } = b.summary
+      expect(await rematchAll([moved, { id: b.id, summary: { ...bare, inBookPlies: 1 } }], loadTree, 'lichess')).toEqual({})
+    })
+
+    it('loads each opening’s tree once, and only the openings the games are in', async () => {
+      const { lichess } = await siteSummaries()
+      const loaded: string[] = []
+      await rematchAll(rows(lichess), (id) => (loaded.push(id), loadTree(id)), 'lichess')
+      expect(loaded.slice().sort()).toEqual([...new Set(Object.values(lichess).map((s) => s.openingId))].sort())
+    })
+
+    it('plays a stored game no further than its book', async () => {
+      const { lichess } = await siteSummaries()
+      const all = rows(lichess)
+      const before = walkCount.plies
+      await rematchAll(all, loadTree, 'lichess')
+      expect(walkCount.plies - before).toBeLessThan(all.reduce((n, g) => n + g.summary.moves!.length, 0) / 2)
+    })
+
+    it('the site must be read again only for a stored game without moves inside the first-sync window', () => {
+      const now = Date.UTC(2026, 10, 19)
+      const game = (playedAt: number, moves?: string[]) => ({ id: 'g', summary: { playedAt, ...(moves ? { moves } : {}) } as GameSummary })
+      expect(rereadNeeded([], now)).toBe(false)
+      expect(rereadNeeded([game(now - DAY, ['e2e4'])], now)).toBe(false)
+      expect(rereadNeeded([game(now - DAY, ['e2e4']), game(now - 364 * DAY)], now)).toBe(true)
+      expect(rereadNeeded([game(now - DAY, [])], now), 'no moves at all').toBe(true)
+      expect(rereadNeeded([game(now - 366 * DAY)], now), 'older than the window: the site would not send it').toBe(false)
+    })
   })
 })

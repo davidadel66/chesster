@@ -5,9 +5,13 @@ import type { GameSummary } from '../progress/progress'
  * cursor, and how the cursor moves on. The first sync of a connection reaches back a year or 500 games; later
  * ones only what is new. Shared by the functions and their tests; the browser only asks the server to sync.
  *
- * The one re-import (game analysis, ticket 02): a cursor older than SUMMARY_VERSION (none: every connection
- * from before game analysis) reads the first-sync window again and overwrites the stored summaries, so old
- * games get their moves, time control and ratings; the window is these two constants, for both.
+ * Two versions decide what an app update owes a connection's stored games (fast-sync 06, ADR 0010):
+ * - a cursor behind SUMMARY_VERSION (none: every connection from before game analysis) owes the re-match: the
+ *   server matches the stored games again from their stored moves and asks the site for nothing (`rematchAll`,
+ *   src/games/import.ts). Only when a stored game inside the first-sync window has no moves does it fall back to
+ *   the re-read;
+ * - a cursor behind WINDOW_VERSION owes the re-read: the first-sync window (these two constants) from the site
+ *   again, overwriting the stored summaries. Games in no opening were never stored, so only the site has them.
  */
 export const FIRST_SYNC_DAYS = 365
 export const FIRST_SYNC_GAMES = 500
@@ -19,13 +23,19 @@ export const FIRST_SYNC_GAMES = 500
  * deployed app wrote.
  */
 export const SUMMARY_VERSION = 6
+/**
+ * Which games the cursor's sync could store: bump it only when the set of matchable games grows (an opening is
+ * added), so each connection reads its first-sync window from the site again. A cursor without it counts as current.
+ */
+export const WINDOW_VERSION = 1
 export const LATER_SYNC_GAMES = 100
 export const VISIT_SYNC_AFTER_MS = 15 * 60_000 // a visit syncs a site older than this (ADR 0004)
 export const USER_SYNC_THROTTLE_MS = 60_000
 
 /** What a connection remembers between syncs. */
 interface Cursor {
-  summaryVersion?: number // absent: stored before game analysis (re-import once)
+  summaryVersion?: number // absent: stored before game analysis (behind every version)
+  windowVersion?: number // absent: current
 }
 export interface LichessCursor extends Cursor {
   since?: number // ms: fetch games after this
@@ -42,16 +52,20 @@ export interface ChesscomCursor extends Cursor {
 /** How many months a later sync reads at most; a cursor never holds more ETags than that (in practice one: the current month's). */
 const LATER_SYNC_MONTHS = 3
 
-/** A new connection's cursor: nothing read yet, and nothing to re-import. */
-export const NEW_CURSOR: LichessCursor & ChesscomCursor = { summaryVersion: SUMMARY_VERSION }
+/** A new connection's cursor: nothing read yet, and nothing to re-match or read again. */
+export const NEW_CURSOR: LichessCursor & ChesscomCursor = { summaryVersion: SUMMARY_VERSION, windowVersion: WINDOW_VERSION }
 
-/** Whether the connection still owes the one re-import: its next sync's games overwrite the stored ones. */
-export const reimportDue = (cursor: Cursor): boolean => (cursor.summaryVersion ?? 1) < SUMMARY_VERSION
+/** Whether the connection's stored games were matched by an older app: its next sync re-matches them first. */
+export const rematchDue = (cursor: Cursor): boolean => (cursor.summaryVersion ?? 1) < SUMMARY_VERSION
+
+/** Whether the connection owes the re-read: its next sync reads the first-sync window again, over the stored games. */
+export const rereadDue = (cursor: Cursor): boolean => (cursor.windowVersion ?? WINDOW_VERSION) < WINDOW_VERSION
 
 const DAY_MS = 86_400_000
 
-export function lichessPlan(cursor: LichessCursor, now: number): { since: number; max: number; overwrite: boolean } {
-  const overwrite = reimportDue(cursor)
+/** What to ask Lichess for. `reread`: the first-sync window again, overwriting (the cursor owes it, or the caller found stored games without moves). */
+export function lichessPlan(cursor: LichessCursor, now: number, reread = rereadDue(cursor)): { since: number; max: number; overwrite: boolean } {
+  const overwrite = reread
   if (cursor.since === undefined || overwrite) return { since: now - FIRST_SYNC_DAYS * DAY_MS, max: FIRST_SYNC_GAMES, overwrite }
   return { since: cursor.since, max: LATER_SYNC_GAMES, overwrite }
 }
@@ -60,7 +74,7 @@ export function lichessPlan(cursor: LichessCursor, now: number): { since: number
 export function advanceLichess(cursor: LichessCursor, fetched: { playedAt: number }[], now: number): LichessCursor {
   const newest = fetched.reduce((m, g) => Math.max(m, g.playedAt), cursor.since ?? 0)
   // Nothing fetched on a first sync: start from a year ago next time too, but don't rescan forever.
-  return { since: newest > 0 ? newest : now - FIRST_SYNC_DAYS * DAY_MS, summaryVersion: SUMMARY_VERSION }
+  return { since: newest > 0 ? newest : now - FIRST_SYNC_DAYS * DAY_MS, summaryVersion: SUMMARY_VERSION, windowVersion: WINDOW_VERSION }
 }
 
 const monthOf = (ms: number): string => {
@@ -74,14 +88,15 @@ const validators = (etags: unknown): Record<string, string> =>
 
 /**
  * The Chess.com archive months to read (newest first), how many games at most, and the ETags to ask with
- * (`If-None-Match`, by month): the cursor's on a later sync, none on a first sync or the re-read, which must see
- * every game again.
+ * (`If-None-Match`, by month): the cursor's on a later sync, none on a first sync or the re-read (`reread`, as
+ * for `lichessPlan`), which must see every game again.
  */
 export function chesscomPlan(
   cursor: ChesscomCursor,
   now: number,
+  reread = rereadDue(cursor),
 ): { includeMonth: (archiveUrl: string) => boolean; maxGames: number; maxMonths: number; overwrite: boolean; etags: Record<string, string> } {
-  const overwrite = reimportDue(cursor)
+  const overwrite = reread
   if (cursor.lastMonth === undefined || overwrite) {
     const floor = monthOf(now - FIRST_SYNC_DAYS * DAY_MS)
     return { includeMonth: (url) => monthKey(url) >= floor, maxGames: FIRST_SYNC_GAMES, maxMonths: 13, overwrite, etags: {} }
@@ -107,7 +122,7 @@ export function advanceChesscom(now: number, cursor: ChesscomCursor = {}, read: 
     .sort(([a], [b]) => (a < b ? 1 : -1))
     .slice(0, LATER_SYNC_MONTHS)
     .reverse()
-  return { lastMonth, summaryVersion: SUMMARY_VERSION, ...(kept.length > 0 ? { etags: Object.fromEntries(kept) } : {}) }
+  return { lastMonth, summaryVersion: SUMMARY_VERSION, windowVersion: WINDOW_VERSION, ...(kept.length > 0 ? { etags: Object.fromEntries(kept) } : {}) }
 }
 
 /** Whether a site is due a sync: never synced, or not within `afterMs`. */

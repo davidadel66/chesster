@@ -187,6 +187,17 @@ export function walkGame(game: SiteGame, openings: OpeningConfig[]): Walk | null
   }
 }
 
+/**
+ * A stored game, its moves already standard UCI (the re-match, fast-sync 06): the same opening and summary
+ * `walkGame` gave it when it came from its site, played only as far as its book goes; the moves stay as stored.
+ */
+export function walkStored(game: PlayedGame, openings: OpeningConfig[]): Walk | null {
+  const replay = replayOf(game.moves, 'uci')
+  const opening = openingAlong(replay, game.side, openings)
+  if (opening === null) return null
+  return { opening, summary: (tree, source) => ({ ...bookWalk(replay, game, tree, source), moves: game.moves }) }
+}
+
 /** The summary of a game on `replay`, but for its `moves` (empty here: the callers set them). */
 function bookWalk(replay: Replay, game: Omit<PlayedGame, 'moves'>, tree: OpeningTree, source: GameSummary['source']): GameSummary {
   const { band, taught, ends } = treeIndex(tree)
