@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import type { Side } from '../openings'
 import { isGameSpeed } from '../progress/progress'
 import type { GameOutcome } from '../progress/progress'
-import type { PlayedGame } from './match'
+import type { SiteGame } from './match'
 
 /**
  * Reading your games from Lichess (gamification spec "Your games"): the public games export, NDJSON, no
@@ -67,7 +67,7 @@ export function parseNdjson(text: string): LichessGameJson[] {
   return rows
 }
 
-/** SAN moves → standard UCI, stopping at the first move chess.js can't play. */
+/** SAN moves → standard UCI, stopping at the first move chess.js can't play (the fixtures' helper; the sync's games are replayed by the matcher). */
 export function sanToUci(sans: string[]): string[] {
   const chess = new Chess()
   const out: string[] = []
@@ -82,8 +82,8 @@ export function sanToUci(sans: string[]): string[] {
   return out
 }
 
-/** A row as a game you played; null when you weren't a player in it or it has no moves. */
-export function toPlayedGame(row: LichessGameJson, username: string): PlayedGame | null {
+/** A row as a game you played, its moves in SAN as they came; null when you weren't a player in it or it has no moves. */
+export function toSiteGame(row: LichessGameJson, username: string): SiteGame | null {
   const name = username.toLowerCase()
   let side: Side
   if (row.players.white.user?.name.toLowerCase() === name) side = 'white'
@@ -99,7 +99,7 @@ export function toPlayedGame(row: LichessGameJson, username: string): PlayedGame
     playedAt: row.createdAt,
     side,
     rating: row.players[side].rating ?? null,
-    moves: sanToUci(sans),
+    sans,
     result,
     speed: isGameSpeed(row.speed) ? row.speed : null,
     clock: row.clock ? `${row.clock.initial}+${row.clock.increment}` : null,
@@ -107,13 +107,13 @@ export function toPlayedGame(row: LichessGameJson, username: string): PlayedGame
   }
 }
 
-/** Fetches and parses your games; throws a LichessError (not-found for a 404, unavailable otherwise). */
+/** Fetches and parses your games, their moves in SAN; throws a LichessError (not-found for a 404, unavailable otherwise). */
 export async function fetchGames(
   username: string,
   since: number | null,
   fetchImpl: typeof fetch = fetch,
   max = 100,
-): Promise<PlayedGame[]> {
+): Promise<SiteGame[]> {
   let response: Response
   try {
     response = await fetchImpl(gamesUrl(username, since, max), { headers: { Accept: 'application/x-ndjson' } })
@@ -123,5 +123,5 @@ export async function fetchGames(
   if (response.status === 404) throw new LichessError('not-found')
   if (!response.ok) throw new LichessError('unavailable')
   const rows = parseNdjson(await response.text())
-  return rows.map((row) => toPlayedGame(row, username)).filter((g): g is PlayedGame => g !== null)
+  return rows.map((row) => toSiteGame(row, username)).filter((g): g is SiteGame => g !== null)
 }

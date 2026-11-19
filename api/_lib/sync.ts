@@ -91,6 +91,7 @@ export async function syncConnection(
       overwrite = plan.overwrite
       if (overwrite) skip = new Set()
       const played = await fetchGames(c.username, plan.since, deps.fetch, plan.max)
+      // Stored games are dropped by id before any replay.
       const { games } = await matchAll(played.filter((g) => !skip.has(g.id)), loadTree, 'lichess')
       rows = gameRows(c.user_id, 'lichess', games)
       cursor = advanceLichess(c.cursor as LichessCursor, played, now)

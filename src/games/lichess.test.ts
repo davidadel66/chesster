@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LichessError, fetchGames, gamesUrl, lichessErrorText, parseNdjson, sanToUci, toPlayedGame } from './lichess'
+import { LichessError, fetchGames, gamesUrl, lichessErrorText, parseNdjson, sanToUci, toSiteGame } from './lichess'
 import type { LichessGameJson } from './lichess'
 
 const row = (over: Partial<LichessGameJson> = {}): LichessGameJson => ({
@@ -40,31 +40,31 @@ describe('sanToUci', () => {
   })
 })
 
-describe('toPlayedGame', () => {
+describe('toSiteGame', () => {
   it('finds your side by name (case-insensitive), your rating, and the result from your side', () => {
-    const g = toPlayedGame(row(), 'davidb')!
+    const g = toSiteGame(row(), 'davidb')!
     expect(g.side).toBe('white')
     expect(g.rating).toBe(1550)
     expect(g.result).toBe('win')
-    expect(g.moves.slice(0, 3)).toEqual(['e2e4', 'e7e5', 'g1f3'])
-    expect(toPlayedGame(row({ winner: 'black' }), 'DavidB')!.result).toBe('loss')
-    expect(toPlayedGame(row({ winner: undefined }), 'DavidB')!.result).toBe('draw')
-    expect(toPlayedGame(row(), 'other')!.side).toBe('black')
-    expect(toPlayedGame(row(), 'other')!.result).toBe('loss')
+    expect(g.sans.slice(0, 3), 'SAN as it came, not replayed').toEqual(['e4', 'e5', 'Nf3'])
+    expect(toSiteGame(row({ winner: 'black' }), 'DavidB')!.result).toBe('loss')
+    expect(toSiteGame(row({ winner: undefined }), 'DavidB')!.result).toBe('draw')
+    expect(toSiteGame(row(), 'other')!.side).toBe('black')
+    expect(toSiteGame(row(), 'other')!.result).toBe('loss')
   })
 
   it('reads the speed, the clock as "initial+increment" in seconds, and both ratings', () => {
-    const g = toPlayedGame(row({ speed: 'blitz', clock: { initial: 180, increment: 2 } }), 'DavidB')!
+    const g = toSiteGame(row({ speed: 'blitz', clock: { initial: 180, increment: 2 } }), 'DavidB')!
     expect(g).toMatchObject({ speed: 'blitz', clock: '180+2', ratings: { white: 1550, black: 1600 } })
-    expect(toPlayedGame(row({ speed: 'classical', clock: { initial: 1800, increment: 0 } }), 'DavidB')).toMatchObject({ speed: 'classical', clock: '1800+0' })
+    expect(toSiteGame(row({ speed: 'classical', clock: { initial: 1800, increment: 0 } }), 'DavidB')).toMatchObject({ speed: 'classical', clock: '1800+0' })
     // No clock, no rating, a speed outside blitz/rapid/classical: null.
-    const bare = toPlayedGame(row({ speed: 'correspondence', players: { white: { user: { name: 'DavidB' } }, black: { user: { name: 'x' }, rating: 1500 } } }), 'DavidB')!
+    const bare = toSiteGame(row({ speed: 'correspondence', players: { white: { user: { name: 'DavidB' } }, black: { user: { name: 'x' }, rating: 1500 } } }), 'DavidB')!
     expect(bare).toMatchObject({ speed: null, clock: null, ratings: { white: null, black: 1500 } })
   })
 
   it('is null when you were not a player, or the game has no moves', () => {
-    expect(toPlayedGame(row(), 'nobody')).toBeNull()
-    expect(toPlayedGame(row({ moves: '' }), 'DavidB')).toBeNull()
+    expect(toSiteGame(row(), 'nobody')).toBeNull()
+    expect(toSiteGame(row({ moves: '' }), 'DavidB')).toBeNull()
   })
 })
 

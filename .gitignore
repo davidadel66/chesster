@@ -30,6 +30,9 @@ test-results
 playwright-report
 design/
 public/engine/
+# A local export of real games for `npm run bench-sync -- --games <file>`
+*.games.json
+*.games.ndjson
 
 # Supabase CLI link state
 supabase/.temp/

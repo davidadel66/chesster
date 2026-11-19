@@ -6,12 +6,14 @@ import type { Deps } from './deps'
  * query builder for select/eq/order/range/upsert/delete/maybeSingle, and auth.getUser by a token→user map.
  * `maxRows`, when set, caps every select the way a project's "Max rows" does: silently, after `range`.
  * `failWrites` makes every upsert/insert into the named tables answer that error and write nothing.
+ * `log`, when given, gets one entry per round trip (each awaited query: its table and operation), in order.
  */
 export interface FakeDb {
   tables: Record<string, Record<string, unknown>[]>
   users: Record<string, { id: string; email: string | null }>
   maxRows?: number
   failWrites?: Record<string, string>
+  log?: { table: string; op: 'select' | 'delete' | 'upsert' | 'insert' }[]
 }
 
 function builder(db: FakeDb, table: string) {
@@ -103,6 +105,7 @@ function builder(db: FakeDb, table: string) {
       return api
     },
     then(resolve: (v: { data: unknown; error: { message: string } | null }) => unknown, reject?: (e: unknown) => unknown) {
+      db.log?.push({ table, op })
       return Promise.resolve(run()).then(resolve, reject)
     },
   }

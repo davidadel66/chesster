@@ -266,6 +266,46 @@ describe('POST /api/sync', () => {
     expect(d.tables.games[2].summary).toEqual({})
   })
 
+  it('a sync with nothing new makes 7 database round trips: the connections, then per site its stored ids (two pages) and its state', async () => {
+    // The baseline the fast-sync tickets lower. Each site hands back the one game already stored.
+    const connection = (platform: string, username: string, cursor: Record<string, unknown>) => ({ user_id: 'u1', platform, username, verified: true, cursor, last_synced_at: new Date(NOW - 3_600_000).toISOString(), last_error: null })
+    const stored = (id: string, platform: string) => ({ user_id: 'u1', id, platform, played_at: new Date(NOW - 2000).toISOString(), summary: { marker: id } })
+    const d: FakeDb = {
+      tables: {
+        connections: [connection('lichess', 'DavidB', { since: NOW - 2000, summaryVersion: 6 }), connection('chesscom', 'davidb', { lastMonth: '2026/10', summaryVersion: 6 })],
+        games: [stored('g1', 'lichess'), stored('chesscom-8', 'chesscom')],
+      },
+      users: { 'tok-u1': USER },
+      log: [],
+    }
+    const month = 'https://api.chess.com/pub/player/davidb/games/2026/10'
+    const urls: string[] = []
+    const deps = fakeDeps(
+      d,
+      (input) => {
+        const url = String(input)
+        urls.push(url)
+        if (url.includes('lichess.org')) return Promise.resolve(new Response(lichessRow('g1', NOW - 2000, ITALIAN)))
+        return Promise.resolve(new Response(JSON.stringify(url.endsWith('/archives') ? { archives: [month] } : { games: [chesscomRow(8, NOW - 1000)] })))
+      },
+      () => NOW,
+    )
+    const body = (await (await sync(req(), deps)).json()) as { added: number; skipped: boolean; connections: { last_error: string | null }[] }
+    expect(body).toMatchObject({ added: 0, skipped: false })
+    expect(body.connections.map((c) => c.last_error)).toEqual([null, null])
+    expect(urls).toHaveLength(3) // Lichess's export, Chess.com's archives list and its current month
+    expect(d.tables.games.map((g) => g.summary)).toEqual([{ marker: 'g1' }, { marker: 'chesscom-8' }])
+    expect(d.log!.map((q) => `${q.table} ${q.op}`)).toEqual([
+      'connections select',
+      'games select', // Lichess's stored ids
+      'games select', // … and the empty page that ends the read
+      'connections upsert',
+      'games select', // Chess.com's stored ids
+      'games select',
+      'connections upsert',
+    ])
+  })
+
   it('needs a user', async () => {
     expect((await sync(req('nope'), fakeDeps(dbWith([]), () => Promise.resolve(new Response(''))))).status).toBe(401)
   })

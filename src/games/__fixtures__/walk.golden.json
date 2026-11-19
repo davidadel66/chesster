@@ -1,0 +1,2118 @@
+{
+ "username": "benchuser",
+ "chesscom": [
+  {
+   "url": "https://www.chess.com/game/live/9000000000",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.01\"]\n[Round \"-\"]\n[White \"benchuser\"]\n[Black \"opponent0\"]\n[Result \"1-0\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.01\"]\n[UTCTime \"08:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"600\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000000\"]\n\n1. e4 {[%clk 0:09:59]} 1... e5 {[%clk 0:09:58]} 2. Nf3 {[%clk 0:09:56]} 2... Nc6 {[%clk 0:09:54]} 3. d4 {[%clk 0:09:51]} 3... exd4 {[%clk 0:09:48]} 4. Nxd4 {[%clk 0:09:44]} 4... Nxd4 {[%clk 0:09:47]} 5. c3 {[%clk 0:09:42]} 5... c6 {[%clk 0:09:44]} 6. Bc4 {[%clk 0:09:38]} 6... g5 {[%clk 0:09:39]} 7. Qd2 {[%clk 0:09:32]} 7... Qf6 {[%clk 0:09:32]} 8. h4 {[%clk 0:09:31]} 8... b6 {[%clk 0:09:30]} 9. a4 {[%clk 0:09:28]} 9... Ne7 {[%clk 0:09:26]} 10. Rh3 {[%clk 0:09:23]} 10... Nc2+ {[%clk 0:09:20]} 11. Qxc2 {[%clk 0:09:16]} 11... Qd4 {[%clk 0:09:19]} 12. Bd5 {[%clk 0:09:14]} 12... Bg7 {[%clk 0:09:16]} 13. g3 {[%clk 0:09:10]} 13... h5 {[%clk 0:09:11]} 14. Bd2 {[%clk 0:09:04]} 14... a6 {[%clk 0:09:04]} 15. Be6 {[%clk 0:09:03]} 15... Nf5 {[%clk 0:09:02]} 16. Kd1 {[%clk 0:09:00]} 16... Nxg3 {[%clk 0:08:58]} 17. Qb3 {[%clk 0:08:55]} 17... d5 {[%clk 0:08:52]} 18. Ke1 {[%clk 0:08:48]} 18... Bxe6 {[%clk 0:08:51]} 19. Rh2 {[%clk 0:08:46]} 19... Bf8 {[%clk 0:08:48]} 20. f4 {[%clk 0:08:42]} 20... Kd8 {[%clk 0:08:43]} 21. Qd1 {[%clk 0:08:36]} 21... dxe4 {[%clk 0:08:36]} 22. Qf3 {[%clk 0:08:35]} 22... Rb8 {[%clk 0:08:34]} 23. Qe2 {[%clk 0:08:32]} 23... Qg7 {[%clk 0:08:30]} 24. Qe3 {[%clk 0:08:27]} 24... Bg4 {[%clk 0:08:24]} 25. f5 {[%clk 0:08:20]} 25... Qg8 {[%clk 0:08:23]} 26. Qxg3 {[%clk 0:08:18]} 26... Bh6 {[%clk 0:08:20]} 27. Rh3 {[%clk 0:08:14]} 27... Ra8 {[%clk 0:08:15]} 28. Bf4 {[%clk 0:08:08]} 28... Bxh3 {[%clk 0:08:08]} 29. Kd2 {[%clk 0:08:07]} 29... Rc8 {[%clk 0:08:06]} 30. Ra2 {[%clk 0:08:04]} 30... Qh7 {[%clk 0:08:02]} 31. Kc1 {[%clk 0:07:59]} 31... Bf1 {[%clk 0:07:56]} 32. Bd6 {[%clk 0:07:52]} 32... Bf8 {[%clk 0:07:55]} 33. c4 {[%clk 0:07:50]} 33... g4 {[%clk 0:07:52]} 34. Bc5 {[%clk 0:07:46]} 34... Ra8 {[%clk 0:07:47]} 35. b4 {[%clk 0:07:40]} 35... Rc8 {[%clk 0:07:40]} 36. Qh3 {[%clk 0:07:39]} 36... Qg7 {[%clk 0:07:38]} 37. Rh2 {[%clk 0:07:36]} 37... gxh3 {[%clk 0:07:34]} 38. Bd4 {[%clk 0:07:31]} 38... Qe5 {[%clk 0:07:28]} 39. Nd2 {[%clk 0:07:24]} 39... Qg7 {[%clk 0:07:27]} 40. c5 {[%clk 0:07:22]} 40... Rb8 {[%clk 0:07:24]} 41. Bb2 {[%clk 0:07:18]} 41... Qg5 {[%clk 0:07:19]} 42. cxb6 {[%clk 0:07:12]} 42... Qg3 {[%clk 0:07:12]} 43. Rg2 {[%clk 0:07:11]} 43... Bc4 {[%clk 0:07:10]} 44. Ba1 {[%clk 0:07:08]} 1-0\n",
+   "end_time": 1790841600,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "rapid",
+   "time_control": "600",
+   "white": {
+    "username": "benchuser",
+    "rating": 1444,
+    "result": "win"
+   },
+   "black": {
+    "username": "opponent0",
+    "rating": 1405,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000007",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.02\"]\n[Round \"-\"]\n[White \"opponent7\"]\n[Black \"benchuser\"]\n[Result \"0-1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.02\"]\n[UTCTime \"05:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180+2\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000007\"]\n\n1. e4 {[%clk 0:09:59]} 1... d6 {[%clk 0:09:58]} 2. d4 {[%clk 0:09:56]} 2... Nf6 {[%clk 0:09:54]} 3. b4 {[%clk 0:09:51]} 3... g5 {[%clk 0:09:48]} 4. Be3 {[%clk 0:09:44]} 4... Nfd7 {[%clk 0:09:47]} 5. Nf3 {[%clk 0:09:42]} 5... e6 {[%clk 0:09:44]} 6. Ne5 {[%clk 0:09:38]} 6... a5 {[%clk 0:09:39]} 7. Nd3 {[%clk 0:09:32]} 7... Ra7 {[%clk 0:09:32]} 8. Nc5 {[%clk 0:09:31]} 8... Nf6 {[%clk 0:09:30]} 9. d5 {[%clk 0:09:28]} 9... Nfd7 {[%clk 0:09:26]} 10. Nxe6 {[%clk 0:09:23]} 10... f6 {[%clk 0:09:20]} 11. Ba6 {[%clk 0:09:16]} 11... Kf7 {[%clk 0:09:19]} 12. Bc5 {[%clk 0:09:14]} 12... Nb6 {[%clk 0:09:16]} 13. Ng7 {[%clk 0:09:10]} 13... Bh3 {[%clk 0:09:11]} 14. f4 {[%clk 0:09:04]} 14... gxf4 {[%clk 0:09:04]} 15. Ke2 {[%clk 0:09:03]} 15... Be6 {[%clk 0:09:02]} 16. dxe6+ {[%clk 0:09:00]} 16... Kg8 {[%clk 0:08:58]} 17. c4 {[%clk 0:08:55]} 17... Nxc4 {[%clk 0:08:52]} 18. Re1 {[%clk 0:08:48]} 18... h6 {[%clk 0:08:51]} 19. Nf5 {[%clk 0:08:46]} 19... Be7 {[%clk 0:08:48]} 20. Qd3 {[%clk 0:08:42]} 20... Ra8 {[%clk 0:08:43]} 21. Rh1 {[%clk 0:08:36]} 21... f3+ {[%clk 0:08:36]} 22. gxf3 {[%clk 0:08:35]} 22... Qf8 {[%clk 0:08:34]} 23. Bf2 {[%clk 0:08:32]} 23... b6 {[%clk 0:08:30]} 24. Rd1 {[%clk 0:08:27]} 24... d5 {[%clk 0:08:24]} 0-1\n",
+   "end_time": 1790917200,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "blitz",
+   "time_control": "180+2",
+   "white": {
+    "username": "opponent7",
+    "rating": 1436,
+    "result": "resigned"
+   },
+   "black": {
+    "username": "benchuser",
+    "rating": 1406,
+    "result": "win"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000028",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.04\"]\n[Round \"-\"]\n[White \"benchuser\"]\n[Black \"opponent28\"]\n[Result \"0-1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.04\"]\n[UTCTime \"20:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"600\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000028\"]\n\n1. e4 {[%clk 0:09:59]} 1... e5 {[%clk 0:09:58]} 2. Nc3 {[%clk 0:09:56]} 2... Qf6 {[%clk 0:09:54]} 3. Ba6 {[%clk 0:09:51]} 3... h5 {[%clk 0:09:48]} 4. d4 {[%clk 0:09:44]} 4... Ba3 {[%clk 0:09:47]} 5. g3 {[%clk 0:09:42]} 5... Rh6 {[%clk 0:09:44]} 6. Nh3 {[%clk 0:09:38]} 6... Qh4 {[%clk 0:09:39]} 7. b3 {[%clk 0:09:32]} 7... Qxh3 {[%clk 0:09:32]} 8. Bd3 {[%clk 0:09:31]} 8... Bb4 {[%clk 0:09:30]} 9. Bb2 {[%clk 0:09:28]} 9... Ne7 {[%clk 0:09:26]} 10. Bc1 {[%clk 0:09:23]} 10... c5 {[%clk 0:09:20]} 11. Qd2 {[%clk 0:09:16]} 11... Qf1+ {[%clk 0:09:19]} 12. Bxf1 {[%clk 0:09:14]} 12... Ba5 {[%clk 0:09:16]} 13. Ba3 {[%clk 0:09:10]} 13... exd4 {[%clk 0:09:11]} 14. Nd1 {[%clk 0:09:04]} 14... Na6 {[%clk 0:09:04]} 15. Ke2 {[%clk 0:09:03]} 15... Rb6 {[%clk 0:09:02]} 16. Nc3 {[%clk 0:09:00]} 16... g5 {[%clk 0:08:58]} 17. Bb2 {[%clk 0:08:55]} 17... Nb8 {[%clk 0:08:52]} 18. Rd1 {[%clk 0:08:48]} 18... Nec6 {[%clk 0:08:51]} 19. Bg2 {[%clk 0:08:46]} 19... Bxc3 {[%clk 0:08:48]} 20. g4 {[%clk 0:08:42]} 20... a5 {[%clk 0:08:43]} 21. Rdf1 {[%clk 0:08:36]} 21... Ne5 {[%clk 0:08:36]} 22. a3 {[%clk 0:08:35]} 22... Nxg4 {[%clk 0:08:34]} 23. Rhg1 {[%clk 0:08:32]} 23... Rb5 {[%clk 0:08:30]} 24. Bxc3 {[%clk 0:08:27]} 24... d6 {[%clk 0:08:24]} 25. Qc1 {[%clk 0:08:20]} 25... Be6 {[%clk 0:08:23]} 26. f3 {[%clk 0:08:18]} 26... Na6 {[%clk 0:08:20]} 27. f4 {[%clk 0:08:14]} 27... Nc7 {[%clk 0:08:15]} 28. Bxd4 {[%clk 0:08:08]} 28... Rc8 {[%clk 0:08:08]} 29. Be3 {[%clk 0:08:07]} 29... Rd8 {[%clk 0:08:06]} 30. Bf2 {[%clk 0:08:04]} 30... Rb6 {[%clk 0:08:02]} 31. Kd1 {[%clk 0:07:59]} 31... Bc8 {[%clk 0:07:56]} 32. Bh4 {[%clk 0:07:52]} 32... Ne3+ {[%clk 0:07:55]} 33. Qxe3 {[%clk 0:07:50]} 33... Rxb3 {[%clk 0:07:52]} 34. Qxb3 {[%clk 0:07:46]} 34... c4 {[%clk 0:07:47]} 35. Re1 {[%clk 0:07:40]} 35... b6 {[%clk 0:07:40]} 36. Qg3 {[%clk 0:07:39]} 36... gxf4 {[%clk 0:07:38]} 37. Qd3 {[%clk 0:07:36]} 37... Bh3 {[%clk 0:07:34]} 38. Qf1 {[%clk 0:07:31]} 38... Rb8 {[%clk 0:07:28]} 39. Bf3 {[%clk 0:07:24]} 39... a4 {[%clk 0:07:27]} 40. Bh1 {[%clk 0:07:22]} 40... Be6 {[%clk 0:07:24]} 41. Qf2 {[%clk 0:07:18]} 41... Ra8 {[%clk 0:07:19]} 0-1\n",
+   "end_time": 1791144000,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "rapid",
+   "time_control": "600",
+   "white": {
+    "username": "benchuser",
+    "rating": 1587,
+    "result": "resigned"
+   },
+   "black": {
+    "username": "opponent28",
+    "rating": 1535,
+    "result": "win"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000035",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.05\"]\n[Round \"-\"]\n[White \"opponent35\"]\n[Black \"benchuser\"]\n[Result \"0-1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.05\"]\n[UTCTime \"17:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180+2\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000035\"]\n\n1. d4 {[%clk 0:09:59]} 1... e6 {[%clk 0:09:58]} 2. c4 {[%clk 0:09:56]} 2... b6 {[%clk 0:09:54]} 3. Qb3 {[%clk 0:09:51]} 3... f6 {[%clk 0:09:48]} 4. c5 {[%clk 0:09:44]} 4... d6 {[%clk 0:09:47]} 5. Qb5+ {[%clk 0:09:42]} 5... Qd7 {[%clk 0:09:44]} 6. Bd2 {[%clk 0:09:38]} 6... d5 {[%clk 0:09:39]} 7. g3 {[%clk 0:09:32]} 7... c6 {[%clk 0:09:32]} 8. Nf3 {[%clk 0:09:31]} 8... Ba6 {[%clk 0:09:30]} 9. e3 {[%clk 0:09:28]} 9... Nh6 {[%clk 0:09:26]} 10. a4 {[%clk 0:09:23]} 10... Qf7 {[%clk 0:09:20]} 11. Ra2 {[%clk 0:09:16]} 11... Qb7 {[%clk 0:09:19]} 12. Kd1 {[%clk 0:09:14]} 12... Qc7 {[%clk 0:09:16]} 13. g4 {[%clk 0:09:10]} 13... bxc5 {[%clk 0:09:11]} 14. h4 {[%clk 0:09:04]} 14... Be7 {[%clk 0:09:04]} 15. Na3 {[%clk 0:09:03]} 15... cxd4 {[%clk 0:09:02]} 16. Qxd5 {[%clk 0:09:00]} 16... Bd3 {[%clk 0:08:58]} 17. b4 {[%clk 0:08:55]} 17... e5 {[%clk 0:08:52]} 18. h5 {[%clk 0:08:48]} 18... c5 {[%clk 0:08:51]} 19. Ng1 {[%clk 0:08:46]} 19... Qc8 {[%clk 0:08:48]} 20. a5 {[%clk 0:08:42]} 20... Ng8 {[%clk 0:08:43]} 21. Nf3 {[%clk 0:08:36]} 21... Be4 {[%clk 0:08:36]} 22. Qxd4 {[%clk 0:08:35]} 22... Qa6 {[%clk 0:08:34]} 23. Bc3 {[%clk 0:08:32]} 23... Qc8 {[%clk 0:08:30]} 24. Bg2 {[%clk 0:08:27]} 24... Qb7 {[%clk 0:08:24]} 25. Nd2 {[%clk 0:08:20]} 25... Bc6 {[%clk 0:08:23]} 26. Rg1 {[%clk 0:08:18]} 0-1\n",
+   "end_time": 1791219600,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "blitz",
+   "time_control": "180+2",
+   "white": {
+    "username": "opponent35",
+    "rating": 1415,
+    "result": "resigned"
+   },
+   "black": {
+    "username": "benchuser",
+    "rating": 1482,
+    "result": "win"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000056",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.08\"]\n[Round \"-\"]\n[White \"benchuser\"]\n[Black \"opponent56\"]\n[Result \"1-0\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.08\"]\n[UTCTime \"08:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"600\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000056\"]\n\n1. e4 {[%clk 0:09:59]} 1... e5 {[%clk 0:09:58]} 2. Nc3 {[%clk 0:09:56]} 2... Be7 {[%clk 0:09:54]} 3. Qf3 {[%clk 0:09:51]} 3... Ba3 {[%clk 0:09:48]} 4. Qf5 {[%clk 0:09:44]} 4... Na6 {[%clk 0:09:47]} 5. Qf3 {[%clk 0:09:42]} 5... Bc5 {[%clk 0:09:44]} 6. Qh3 {[%clk 0:09:38]} 6... Bb4 {[%clk 0:09:39]} 7. Qxd7+ {[%clk 0:09:32]} 7... Qxd7 {[%clk 0:09:32]} 8. Nd5 {[%clk 0:09:31]} 8... h5 {[%clk 0:09:30]} 9. h4 {[%clk 0:09:28]} 9... c5 {[%clk 0:09:26]} 10. Nh3 {[%clk 0:09:23]} 10... Qb5 {[%clk 0:09:20]} 11. g3 {[%clk 0:09:16]} 11... Kf8 {[%clk 0:09:19]} 12. Rg1 {[%clk 0:09:14]} 12... Rh7 {[%clk 0:09:16]} 13. Bd3 {[%clk 0:09:10]} 13... Ba3 {[%clk 0:09:11]} 14. f4 {[%clk 0:09:04]} 14... Qa5 {[%clk 0:09:04]} 15. Bb5 {[%clk 0:09:03]} 15... Qa4 {[%clk 0:09:02]} 16. d4 {[%clk 0:09:00]} 16... g6 {[%clk 0:08:58]} 17. Ne3 {[%clk 0:08:55]} 17... Qb4+ {[%clk 0:08:52]} 18. c3 {[%clk 0:08:48]} 18... Nb8 {[%clk 0:08:51]} 19. Rg2 {[%clk 0:08:46]} 19... Bxb2 {[%clk 0:08:48]} 20. dxe5 {[%clk 0:08:42]} 20... Bxc1 {[%clk 0:08:43]} 21. Rb1 {[%clk 0:08:36]} 21... Qxb5 {[%clk 0:08:36]} 22. Rd2 {[%clk 0:08:35]} 22... Bb2 {[%clk 0:08:34]} 23. e6 {[%clk 0:08:32]} 23... Ne7 {[%clk 0:08:30]} 24. Rbxb2 {[%clk 0:08:27]} 24... f5 {[%clk 0:08:24]} 25. Nc2 {[%clk 0:08:20]} 25... Qb3 {[%clk 0:08:23]} 26. Rh2 {[%clk 0:08:18]} 26... Rf7 {[%clk 0:08:20]} 27. Rd2 {[%clk 0:08:14]} 27... Kg8 {[%clk 0:08:15]} 28. e5 {[%clk 0:08:08]} 28... Rg7 {[%clk 0:08:08]} 29. g4 {[%clk 0:08:07]} 29... Qxa2 {[%clk 0:08:06]} 30. Kf2 {[%clk 0:08:04]} 30... Qa5 {[%clk 0:08:02]} 31. Kf1 {[%clk 0:07:59]} 31... Nd5 {[%clk 0:07:56]} 32. Ne3 {[%clk 0:07:52]} 32... Na6 {[%clk 0:07:55]} 33. Rd1 {[%clk 0:07:50]} 33... Qb4 {[%clk 0:07:52]} 34. Rg2 {[%clk 0:07:46]} 34... Ne7 {[%clk 0:07:47]} 35. Rf2 {[%clk 0:07:40]} 35... Qa4 {[%clk 0:07:40]} 36. Rfd2 {[%clk 0:07:39]} 36... Qa1 {[%clk 0:07:38]} 37. Rc1 {[%clk 0:07:36]} 37... Qxc3 {[%clk 0:07:34]} 38. g5 {[%clk 0:07:31]} 38... c4 {[%clk 0:07:28]} 39. Ke2 {[%clk 0:07:24]} 39... Kh8 {[%clk 0:07:27]} 40. Rcc2 {[%clk 0:07:22]} 40... Bd7 {[%clk 0:07:24]} 41. Nf2 {[%clk 0:07:18]} 41... Qa1 {[%clk 0:07:19]} 42. Rxd7 {[%clk 0:07:12]} 42... Qb2 {[%clk 0:07:12]} 43. Nxc4 {[%clk 0:07:11]} 43... Qa3 {[%clk 0:07:10]} 44. Rd3 {[%clk 0:07:08]} 44... Qb2 {[%clk 0:07:06]} 45. Nd1 {[%clk 0:07:03]} 45... Re8 {[%clk 0:07:00]} 1-0\n",
+   "end_time": 1791446400,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "rapid",
+   "time_control": "600",
+   "white": {
+    "username": "benchuser",
+    "rating": 1425,
+    "result": "win"
+   },
+   "black": {
+    "username": "opponent56",
+    "rating": 1427,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000063",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.09\"]\n[Round \"-\"]\n[White \"opponent63\"]\n[Black \"benchuser\"]\n[Result \"0-1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.09\"]\n[UTCTime \"05:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180+2\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000063\"]\n\n1. e4 {[%clk 0:09:59]} 1... d5 {[%clk 0:09:58]} 2. exd5 {[%clk 0:09:56]} 2... Qxd5 {[%clk 0:09:54]} 3. Nc3 {[%clk 0:09:51]} 3... Kd7 {[%clk 0:09:48]} 4. Nce2 {[%clk 0:09:44]} 4... c5 {[%clk 0:09:47]} 5. Nf4 {[%clk 0:09:42]} 5... Kc6 {[%clk 0:09:44]} 6. Qh5 {[%clk 0:09:38]} 6... Kc7 {[%clk 0:09:39]} 7. f3 {[%clk 0:09:32]} 7... a6 {[%clk 0:09:32]} 8. d4 {[%clk 0:09:31]} 8... Be6 {[%clk 0:09:30]} 9. Qg5 {[%clk 0:09:28]} 9... Kd6 {[%clk 0:09:26]} 10. g4 {[%clk 0:09:23]} 10... Bf5 {[%clk 0:09:20]} 11. Nxd5 {[%clk 0:09:16]} 11... e6 {[%clk 0:09:19]} 12. Bd2 {[%clk 0:09:14]} 12... Nc6 {[%clk 0:09:16]} 13. Nc7 {[%clk 0:09:10]} 13... h5 {[%clk 0:09:11]} 14. Qe3 {[%clk 0:09:04]} 14... cxd4 {[%clk 0:09:04]} 15. Qc3 {[%clk 0:09:03]} 15... Na5 {[%clk 0:09:02]} 16. Be3 {[%clk 0:09:00]} 16... Nh6 {[%clk 0:08:58]} 17. Bd3 {[%clk 0:08:55]} 17... Nxg4 {[%clk 0:08:52]} 18. Qb3 {[%clk 0:08:48]} 18... b6 {[%clk 0:08:51]} 19. Be2 {[%clk 0:08:46]} 19... Nf2 {[%clk 0:08:48]} 20. Nxa6 {[%clk 0:08:42]} 20... Rh6 {[%clk 0:08:43]} 21. Kf1 {[%clk 0:08:36]} 21... dxe3 {[%clk 0:08:36]} 22. a3 {[%clk 0:08:35]} 22... Nd3 {[%clk 0:08:34]} 23. Kg2 {[%clk 0:08:32]} 23... g6 {[%clk 0:08:30]} 24. Kg3 {[%clk 0:08:27]} 24... Nxb3 {[%clk 0:08:24]} 25. Bxd3 {[%clk 0:08:20]} 25... Nd2 {[%clk 0:08:23]} 26. Bxf5 {[%clk 0:08:18]} 26... Be7 {[%clk 0:08:20]} 27. Ne2 {[%clk 0:08:14]} 27... Kc6 {[%clk 0:08:15]} 28. a4 {[%clk 0:08:08]} 28... Rd8 {[%clk 0:08:08]} 29. Nc1 {[%clk 0:08:07]} 29... Bd6+ {[%clk 0:08:06]} 30. Kh4 {[%clk 0:08:04]} 30... Bb4 {[%clk 0:08:02]} 31. Bxe6 {[%clk 0:07:59]} 31... Bc5 {[%clk 0:07:56]} 32. Kh3 {[%clk 0:07:52]} 32... Bd4 {[%clk 0:07:55]} 33. Bb3 {[%clk 0:07:50]} 33... Nxf3 {[%clk 0:07:52]} 34. Nd3 {[%clk 0:07:46]} 34... e2 {[%clk 0:07:47]} 35. Nf4 {[%clk 0:07:40]} 35... Rb8 {[%clk 0:07:40]} 36. Rhe1 {[%clk 0:07:39]} 36... Rbh8 {[%clk 0:07:38]} 37. Nd3 {[%clk 0:07:36]} 37... Nh4 {[%clk 0:07:34]} 38. Rad1 {[%clk 0:07:31]} 38... Kd7 {[%clk 0:07:28]} 39. Rd2 {[%clk 0:07:24]} 39... Re8 {[%clk 0:07:27]} 40. Red1 {[%clk 0:07:22]} 40... Rh7 {[%clk 0:07:24]} 41. Be6+ {[%clk 0:07:18]} 0-1\n",
+   "end_time": 1791522000,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "blitz",
+   "time_control": "180+2",
+   "white": {
+    "username": "opponent63",
+    "rating": 1409,
+    "result": "resigned"
+   },
+   "black": {
+    "username": "benchuser",
+    "rating": 1598,
+    "result": "win"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000084",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.11\"]\n[Round \"-\"]\n[White \"benchuser\"]\n[Black \"opponent84\"]\n[Result \"1-0\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.11\"]\n[UTCTime \"20:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"600\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000084\"]\n\n1. e4 {[%clk 0:09:59]} 1... e5 {[%clk 0:09:58]} 2. Nf3 {[%clk 0:09:56]} 2... Nc6 {[%clk 0:09:54]} 3. Bb5 {[%clk 0:09:51]} 3... a6 {[%clk 0:09:48]} 4. Ba4 {[%clk 0:09:44]} 4... Nf6 {[%clk 0:09:47]} 5. O-O {[%clk 0:09:42]} 5... b5 {[%clk 0:09:44]} 6. Bb3 {[%clk 0:09:38]} 6... Be7 {[%clk 0:09:39]} 7. Re1 {[%clk 0:09:32]} 7... Nd5 {[%clk 0:09:32]} 8. a3 {[%clk 0:09:31]} 8... Ne3 {[%clk 0:09:30]} 9. dxe3 {[%clk 0:09:28]} 9... Bc5 {[%clk 0:09:26]} 10. Ba4 {[%clk 0:09:23]} 10... Ba7 {[%clk 0:09:20]} 11. Ng5 {[%clk 0:09:16]} 11... Nd4 {[%clk 0:09:19]} 12. Bb3 {[%clk 0:09:14]} 12... f6 {[%clk 0:09:16]} 13. Qd3 {[%clk 0:09:10]} 13... Ne2+ {[%clk 0:09:11]} 14. Kf1 {[%clk 0:09:04]} 14... Ng1 {[%clk 0:09:04]} 15. Re2 {[%clk 0:09:03]} 15... h5 {[%clk 0:09:02]} 16. h3 {[%clk 0:09:00]} 16... Nxh3 {[%clk 0:08:58]} 17. Qd1 {[%clk 0:08:55]} 17... c5 {[%clk 0:08:52]} 18. Ba4 {[%clk 0:08:48]} 18... Ke7 {[%clk 0:08:51]} 19. Qd6+ {[%clk 0:08:46]} 19... Kxd6 {[%clk 0:08:48]} 20. Nc3 {[%clk 0:08:42]} 20... a5 {[%clk 0:08:43]} 21. g4 {[%clk 0:08:36]} 21... h4 {[%clk 0:08:36]} 22. Ra2 {[%clk 0:08:35]} 22... Qe8 {[%clk 0:08:34]} 23. f4 {[%clk 0:08:32]} 23... c4 {[%clk 0:08:30]} 24. b4 {[%clk 0:08:27]} 24... Nf2 {[%clk 0:08:24]} 25. Ra1 {[%clk 0:08:20]} 25... Qh5 {[%clk 0:08:23]} 26. Nxb5+ {[%clk 0:08:18]} 26... Kc6 {[%clk 0:08:20]} 27. Bb2 {[%clk 0:08:14]} 27... Qxg4 {[%clk 0:08:15]} 28. Rd2 {[%clk 0:08:08]} 28... Nd3 {[%clk 0:08:08]} 29. Rb1 {[%clk 0:08:07]} 29... d6 {[%clk 0:08:06]} 30. Bc1 {[%clk 0:08:04]} 30... Qf5 {[%clk 0:08:02]} 31. Kg1 {[%clk 0:07:59]} 31... Nf2 {[%clk 0:07:56]} 32. Nc3+ {[%clk 0:07:52]} 32... Kc7 {[%clk 0:07:55]} 33. fxe5 {[%clk 0:07:50]} 33... Bb7 {[%clk 0:07:52]} 34. Rd1 {[%clk 0:07:46]} 34... Ng4 {[%clk 0:07:47]} 35. Nh3 {[%clk 0:07:40]} 35... Bb6 {[%clk 0:07:40]} 36. Rd2 {[%clk 0:07:39]} 36... Ra7 {[%clk 0:07:38]} 37. Nf2 {[%clk 0:07:36]} 37... Rd8 {[%clk 0:07:34]} 38. Rd3 {[%clk 0:07:31]} 38... d5 {[%clk 0:07:28]} 39. Kg2 {[%clk 0:07:24]} 39... Bd4 {[%clk 0:07:27]} 40. Rd2 {[%clk 0:07:22]} 40... Qxf2+ {[%clk 0:07:24]} 41. Rxf2 {[%clk 0:07:18]} 41... Rf8 {[%clk 0:07:19]} 42. exd4 {[%clk 0:07:12]} 42... Ra6 {[%clk 0:07:12]} 43. bxa5 {[%clk 0:07:11]} 43... Ra7 {[%clk 0:07:10]} 44. Rb5 {[%clk 0:07:08]} 1-0\n",
+   "end_time": 1791748800,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "rapid",
+   "time_control": "600",
+   "white": {
+    "username": "benchuser",
+    "rating": 1427,
+    "result": "win"
+   },
+   "black": {
+    "username": "opponent84",
+    "rating": 1436,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000091",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.12\"]\n[Round \"-\"]\n[White \"opponent91\"]\n[Black \"benchuser\"]\n[Result \"1/2-1/2\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.12\"]\n[UTCTime \"17:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180+2\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000091\"]\n\n1. d4 {[%clk 0:09:59]} 1... Nf6 {[%clk 0:09:58]} 2. c4 {[%clk 0:09:56]} 2... g6 {[%clk 0:09:54]} 3. e4 {[%clk 0:09:51]} 3... b5 {[%clk 0:09:48]} 4. Be3 {[%clk 0:09:44]} 4... Na6 {[%clk 0:09:47]} 5. Bc1 {[%clk 0:09:42]} 5... Nh5 {[%clk 0:09:44]} 6. h4 {[%clk 0:09:38]} 6... e5 {[%clk 0:09:39]} 7. g3 {[%clk 0:09:32]} 7... f6 {[%clk 0:09:32]} 8. Nh3 {[%clk 0:09:31]} 8... Kf7 {[%clk 0:09:30]} 9. c5 {[%clk 0:09:28]} 9... Nb8 {[%clk 0:09:26]} 10. dxe5 {[%clk 0:09:23]} 10... Bd6 {[%clk 0:09:20]} 11. a4 {[%clk 0:09:16]} 11... Ke7 {[%clk 0:09:19]} 12. f4 {[%clk 0:09:14]} 12... Nxg3 {[%clk 0:09:16]} 13. Be2 {[%clk 0:09:10]} 13... Rf8 {[%clk 0:09:11]} 14. Qd4 {[%clk 0:09:04]} 14... Nh5 {[%clk 0:09:04]} 15. Bg4 {[%clk 0:09:03]} 15... Ba6 {[%clk 0:09:02]} 16. Qd3 {[%clk 0:09:00]} 16... c6 {[%clk 0:08:58]} 17. Qg3 {[%clk 0:08:55]} 17... Kf7 {[%clk 0:08:52]} 18. cxd6 {[%clk 0:08:48]} 18... Kg8 {[%clk 0:08:51]} 19. Ra2 {[%clk 0:08:46]} 19... Ng7 {[%clk 0:08:48]} 20. Rh2 {[%clk 0:08:42]} 20... Qe8 {[%clk 0:08:43]} 21. Kf2 {[%clk 0:08:36]} 21... Qe7 {[%clk 0:08:36]} 22. Bxd7 {[%clk 0:08:35]} 22... Qe6 {[%clk 0:08:34]} 23. Bxe6+ {[%clk 0:08:32]} 23... Rf7 {[%clk 0:08:30]} 24. Kg1 {[%clk 0:08:27]} 24... Ne8 {[%clk 0:08:24]} 25. h5 {[%clk 0:08:20]} 25... Nxd6 {[%clk 0:08:23]} 26. Bg4 {[%clk 0:08:18]} 26... b4 {[%clk 0:08:20]} 27. Re2 {[%clk 0:08:14]} 27... Nxe4 {[%clk 0:08:15]} 28. a5 {[%clk 0:08:08]} 28... Rb7 {[%clk 0:08:08]} 1/2-1/2\n",
+   "end_time": 1791824400,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "blitz",
+   "time_control": "180+2",
+   "white": {
+    "username": "opponent91",
+    "rating": 1405,
+    "result": "agreed"
+   },
+   "black": {
+    "username": "benchuser",
+    "rating": 1429,
+    "result": "agreed"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000112",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.15\"]\n[Round \"-\"]\n[White \"benchuser\"]\n[Black \"opponent112\"]\n[Result \"1/2-1/2\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.15\"]\n[UTCTime \"08:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"600\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000112\"]\n\n1. e4 {[%clk 0:09:59]} 1... c5 {[%clk 0:09:58]} 2. Nf3 {[%clk 0:09:56]} 2... f5 {[%clk 0:09:54]} 3. b4 {[%clk 0:09:51]} 3... cxb4 {[%clk 0:09:48]} 4. c3 {[%clk 0:09:44]} 4... b5 {[%clk 0:09:47]} 5. a3 {[%clk 0:09:42]} 5... fxe4 {[%clk 0:09:44]} 6. Bxb5 {[%clk 0:09:38]} 6... h5 {[%clk 0:09:39]} 7. Ra2 {[%clk 0:09:32]} 7... b3 {[%clk 0:09:32]} 8. g4 {[%clk 0:09:31]} 8... hxg4 {[%clk 0:09:30]} 9. Bc4 {[%clk 0:09:28]} 9... d6 {[%clk 0:09:26]} 10. Ng5 {[%clk 0:09:23]} 10... Nc6 {[%clk 0:09:20]} 11. Nh7 {[%clk 0:09:16]} 11... Rb8 {[%clk 0:09:19]} 12. O-O {[%clk 0:09:14]} 12... Rb5 {[%clk 0:09:16]} 13. d4 {[%clk 0:09:10]} 13... Nb4 {[%clk 0:09:11]} 14. Bxg8 {[%clk 0:09:04]} 14... Rb6 {[%clk 0:09:04]} 15. Re1 {[%clk 0:09:03]} 15... Rb5 {[%clk 0:09:02]} 16. Qc2 {[%clk 0:09:00]} 16... Rc5 {[%clk 0:08:58]} 17. Qd3 {[%clk 0:08:55]} 17... g6 {[%clk 0:08:52]} 18. Qxe4 {[%clk 0:08:48]} 18... Re5 {[%clk 0:08:51]} 19. Bg5 {[%clk 0:08:46]} 19... Bf5 {[%clk 0:08:48]} 20. Qh1 {[%clk 0:08:42]} 20... Qb6 {[%clk 0:08:43]} 21. Kg2 {[%clk 0:08:36]} 21... Nd3 {[%clk 0:08:36]} 22. Rae2 {[%clk 0:08:35]} 22... Nb2 {[%clk 0:08:34]} 23. Bf7+ {[%clk 0:08:32]} 23... Kd7 {[%clk 0:08:30]} 1/2-1/2\n",
+   "end_time": 1792051200,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "rapid",
+   "time_control": "600",
+   "white": {
+    "username": "benchuser",
+    "rating": 1440,
+    "result": "agreed"
+   },
+   "black": {
+    "username": "opponent112",
+    "rating": 1439,
+    "result": "agreed"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000119",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.16\"]\n[Round \"-\"]\n[White \"opponent119\"]\n[Black \"benchuser\"]\n[Result \"1/2-1/2\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.16\"]\n[UTCTime \"05:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180+2\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000119\"]\n\n1. d4 {[%clk 0:09:59]} 1... Nf6 {[%clk 0:09:58]} 2. c4 {[%clk 0:09:56]} 2... g6 {[%clk 0:09:54]} 3. g3 {[%clk 0:09:51]} 3... Nd5 {[%clk 0:09:48]} 4. Nh3 {[%clk 0:09:44]} 4... b6 {[%clk 0:09:47]} 5. f4 {[%clk 0:09:42]} 5... Rg8 {[%clk 0:09:44]} 6. Qc2 {[%clk 0:09:38]} 6... Nc6 {[%clk 0:09:39]} 7. Qf5 {[%clk 0:09:32]} 7... b5 {[%clk 0:09:32]} 8. Nd2 {[%clk 0:09:31]} 8... e5 {[%clk 0:09:30]} 9. fxe5 {[%clk 0:09:28]} 9... f6 {[%clk 0:09:26]} 10. Qxg6+ {[%clk 0:09:23]} 10... hxg6 {[%clk 0:09:20]} 11. Ng1 {[%clk 0:09:16]} 11... Bc5 {[%clk 0:09:19]} 12. b4 {[%clk 0:09:14]} 12... Bd6 {[%clk 0:09:16]} 13. e4 {[%clk 0:09:10]} 13... Rg7 {[%clk 0:09:11]} 14. a3 {[%clk 0:09:04]} 14... Qe7 {[%clk 0:09:04]} 15. exd5 {[%clk 0:09:03]} 15... Qd8 {[%clk 0:09:02]} 16. Ne4 {[%clk 0:09:00]} 16... Nxb4 {[%clk 0:08:58]} 17. h4 {[%clk 0:08:55]} 17... Na6 {[%clk 0:08:52]} 18. Rb1 {[%clk 0:08:48]} 18... Rb8 {[%clk 0:08:51]} 19. Bd3 {[%clk 0:08:46]} 19... fxe5 {[%clk 0:08:48]} 20. Kd2 {[%clk 0:08:42]} 20... Rh7 {[%clk 0:08:43]} 21. Ra1 {[%clk 0:08:36]} 21... g5 {[%clk 0:08:36]} 22. Ke3 {[%clk 0:08:35]} 22... Bb7 {[%clk 0:08:34]} 23. Nxg5 {[%clk 0:08:32]} 23... Bxd5 {[%clk 0:08:30]} 24. a4 {[%clk 0:08:27]} 24... Bxc4 {[%clk 0:08:24]} 25. N5f3 {[%clk 0:08:20]} 25... Bf8 {[%clk 0:08:23]} 26. Bxc4 {[%clk 0:08:18]} 26... Bh6+ {[%clk 0:08:20]} 27. Kd3 {[%clk 0:08:14]} 27... bxc4+ {[%clk 0:08:15]} 28. Kc2 {[%clk 0:08:08]} 28... Rb1 {[%clk 0:08:08]} 29. Ng5 {[%clk 0:08:07]} 29... d6 {[%clk 0:08:06]} 30. Ba3 {[%clk 0:08:04]} 30... Kd7 {[%clk 0:08:02]} 31. Bb4 {[%clk 0:07:59]} 31... Nb8 {[%clk 0:07:56]} 32. a5 {[%clk 0:07:52]} 32... Qf8 {[%clk 0:07:55]} 33. h5 {[%clk 0:07:50]} 33... Qf1 {[%clk 0:07:52]} 34. Ra3 {[%clk 0:07:46]} 34... Qg2+ {[%clk 0:07:47]} 35. Kxb1 {[%clk 0:07:40]} 35... Na6 {[%clk 0:07:40]} 36. g4 {[%clk 0:07:39]} 36... Kd8 {[%clk 0:07:38]} 37. Rc3 {[%clk 0:07:36]} 37... Rg7 {[%clk 0:07:34]} 38. Ne6+ {[%clk 0:07:31]} 38... Kc8 {[%clk 0:07:28]} 39. Bc5 {[%clk 0:07:24]} 1/2-1/2\n",
+   "end_time": 1792126800,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "blitz",
+   "time_control": "180+2",
+   "white": {
+    "username": "opponent119",
+    "rating": 1414,
+    "result": "agreed"
+   },
+   "black": {
+    "username": "benchuser",
+    "rating": 1436,
+    "result": "agreed"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000140",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.18\"]\n[Round \"-\"]\n[White \"benchuser\"]\n[Black \"opponent140\"]\n[Result \"1/2-1/2\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.18\"]\n[UTCTime \"20:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"600\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000140\"]\n\n1. c4 {[%clk 0:09:59]} 1... e5 {[%clk 0:09:58]} 2. Qc2 {[%clk 0:09:56]} 2... g5 {[%clk 0:09:54]} 3. Qd3 {[%clk 0:09:51]} 3... Qf6 {[%clk 0:09:48]} 4. Qb3 {[%clk 0:09:44]} 4... Ne7 {[%clk 0:09:47]} 5. Kd1 {[%clk 0:09:42]} 5... Ng6 {[%clk 0:09:44]} 6. Na3 {[%clk 0:09:38]} 6... a6 {[%clk 0:09:39]} 7. Nc2 {[%clk 0:09:32]} 7... e4 {[%clk 0:09:32]} 8. Qxb7 {[%clk 0:09:31]} 8... Bc5 {[%clk 0:09:30]} 9. Qxc7 {[%clk 0:09:28]} 9... Qf5 {[%clk 0:09:26]} 10. h4 {[%clk 0:09:23]} 10... Bd4 {[%clk 0:09:20]} 11. Nh3 {[%clk 0:09:16]} 11... Qc5 {[%clk 0:09:19]} 12. Qxb8 {[%clk 0:09:14]} 12... Qc6 {[%clk 0:09:16]} 13. f4 {[%clk 0:09:10]} 13... Rg8 {[%clk 0:09:11]} 14. Qb3 {[%clk 0:09:04]} 14... Be5 {[%clk 0:09:04]} 15. Qe3 {[%clk 0:09:03]} 15... Qd6 {[%clk 0:09:02]} 16. hxg5 {[%clk 0:09:00]} 16... Qc7 {[%clk 0:08:58]} 17. d4 {[%clk 0:08:55]} 17... Nf8 {[%clk 0:08:52]} 18. Qg3 {[%clk 0:08:48]} 18... Bxf4 {[%clk 0:08:51]} 19. Rh2 {[%clk 0:08:46]} 19... Qb6 {[%clk 0:08:48]} 20. Qe1 {[%clk 0:08:42]} 20... Bc7 {[%clk 0:08:43]} 21. Be3 {[%clk 0:08:36]} 21... Qh6 {[%clk 0:08:36]} 22. Kc1 {[%clk 0:08:35]} 22... Rg6 {[%clk 0:08:34]} 23. d5 {[%clk 0:08:32]} 23... Rf6 {[%clk 0:08:30]} 24. Kd2 {[%clk 0:08:27]} 24... Ke7 {[%clk 0:08:24]} 25. Bd4 {[%clk 0:08:20]} 25... Qxg5+ {[%clk 0:08:23]} 26. Nf4 {[%clk 0:08:18]} 26... Bb8 {[%clk 0:08:20]} 27. Kd1 {[%clk 0:08:14]} 27... Qg6 {[%clk 0:08:15]} 28. Bb6 {[%clk 0:08:08]} 28... Qg4 {[%clk 0:08:08]} 29. Nd3 {[%clk 0:08:07]} 29... Kd6 {[%clk 0:08:06]} 30. Nf4 {[%clk 0:08:04]} 30... e3 {[%clk 0:08:02]} 31. Rh5 {[%clk 0:07:59]} 31... Rxf4 {[%clk 0:07:56]} 32. b4 {[%clk 0:07:52]} 32... Qh4 {[%clk 0:07:55]} 33. Na3 {[%clk 0:07:50]} 33... Rf3 {[%clk 0:07:52]} 34. Bc5+ {[%clk 0:07:46]} 34... Kc7 {[%clk 0:07:47]} 35. Rf5 {[%clk 0:07:40]} 35... Qh3 {[%clk 0:07:40]} 36. Ba7 {[%clk 0:07:39]} 36... Bxa7 {[%clk 0:07:38]} 37. gxh3 {[%clk 0:07:36]} 37... Kd8 {[%clk 0:07:34]} 38. Qd2 {[%clk 0:07:31]} 38... Bb7 {[%clk 0:07:28]} 39. Nb5 {[%clk 0:07:24]} 39... Bc6 {[%clk 0:07:27]} 40. a3 {[%clk 0:07:22]} 40... Rf2 {[%clk 0:07:24]} 41. Ke1 {[%clk 0:07:18]} 41... Rxe2+ {[%clk 0:07:19]} 42. Kd1 {[%clk 0:07:12]} 42... Rg2 {[%clk 0:07:12]} 43. Kc1 {[%clk 0:07:11]} 43... d6 {[%clk 0:07:10]} 44. h4 {[%clk 0:07:08]} 44... Rxd2 {[%clk 0:07:06]} 45. Rf4 {[%clk 0:07:03]} 45... Rh2 {[%clk 0:07:00]} 1/2-1/2\n",
+   "end_time": 1792353600,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "rapid",
+   "time_control": "600",
+   "white": {
+    "username": "benchuser",
+    "rating": 1413,
+    "result": "agreed"
+   },
+   "black": {
+    "username": "opponent140",
+    "rating": 1465,
+    "result": "agreed"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000147",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.19\"]\n[Round \"-\"]\n[White \"opponent147\"]\n[Black \"benchuser\"]\n[Result \"1/2-1/2\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.19\"]\n[UTCTime \"17:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180+2\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000147\"]\n\n1. e4 {[%clk 0:09:59]} 1... c5 {[%clk 0:09:58]} 2. Nf3 {[%clk 0:09:56]} 2... Nc6 {[%clk 0:09:54]} 3. Bb5 {[%clk 0:09:51]} 3... g6 {[%clk 0:09:48]} 4. Bxc6 {[%clk 0:09:44]} 4... bxc6 {[%clk 0:09:47]} 5. O-O {[%clk 0:09:42]} 5... Bg7 {[%clk 0:09:44]} 6. Nd4 {[%clk 0:09:38]} 6... Be5 {[%clk 0:09:39]} 7. c3 {[%clk 0:09:32]} 7... f5 {[%clk 0:09:32]} 8. g4 {[%clk 0:09:31]} 8... Bf6 {[%clk 0:09:30]} 9. Kg2 {[%clk 0:09:28]} 9... e5 {[%clk 0:09:26]} 10. Kh3 {[%clk 0:09:23]} 10... cxd4 {[%clk 0:09:20]} 11. b4 {[%clk 0:09:16]} 11... Bg5 {[%clk 0:09:19]} 12. Qc2 {[%clk 0:09:14]} 12... Ba6 {[%clk 0:09:16]} 13. exf5 {[%clk 0:09:10]} 13... Be3 {[%clk 0:09:11]} 14. Re1 {[%clk 0:09:04]} 14... Bxd2 {[%clk 0:09:04]} 15. Qa4 {[%clk 0:09:03]} 15... Kf8 {[%clk 0:09:02]} 16. Qa5 {[%clk 0:09:00]} 16... Kf7 {[%clk 0:08:58]} 17. Kg2 {[%clk 0:08:55]} 17... Qc7 {[%clk 0:08:52]} 18. Qa3 {[%clk 0:08:48]} 18... Ke7 {[%clk 0:08:51]} 19. f3 {[%clk 0:08:46]} 19... Bxe1 {[%clk 0:08:48]} 20. g5 {[%clk 0:08:42]} 20... Kf7 {[%clk 0:08:43]} 21. Bd2 {[%clk 0:08:36]} 21... Qa5 {[%clk 0:08:36]} 22. Qxa5 {[%clk 0:08:35]} 22... dxc3 {[%clk 0:08:34]} 23. a3 {[%clk 0:08:32]} 23... Kf8 {[%clk 0:08:30]} 1/2-1/2\n",
+   "end_time": 1792429200,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "blitz",
+   "time_control": "180+2",
+   "white": {
+    "username": "opponent147",
+    "rating": 1486,
+    "result": "agreed"
+   },
+   "black": {
+    "username": "benchuser",
+    "rating": 1566,
+    "result": "agreed"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000168",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.22\"]\n[Round \"-\"]\n[White \"benchuser\"]\n[Black \"opponent168\"]\n[Result \"1-0\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.22\"]\n[UTCTime \"08:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"600\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000168\"]\n\n1. d4 {[%clk 0:09:59]} 1... d5 {[%clk 0:09:58]} 2. Bf4 {[%clk 0:09:56]} 2... Nf6 {[%clk 0:09:54]} 3. b3 {[%clk 0:09:51]} 3... e5 {[%clk 0:09:48]} 4. g3 {[%clk 0:09:44]} 4... Kd7 {[%clk 0:09:47]} 5. e3 {[%clk 0:09:42]} 5... Be7 {[%clk 0:09:44]} 6. dxe5 {[%clk 0:09:38]} 6... Bf8 {[%clk 0:09:39]} 7. Bc4 {[%clk 0:09:32]} 7... a5 {[%clk 0:09:32]} 8. a4 {[%clk 0:09:31]} 8... Ne8 {[%clk 0:09:30]} 9. Nf3 {[%clk 0:09:28]} 9... Ra6 {[%clk 0:09:26]} 10. Bd3 {[%clk 0:09:23]} 10... Qg5 {[%clk 0:09:20]} 11. Na3 {[%clk 0:09:16]} 11... Qxf4 {[%clk 0:09:19]} 12. Kf1 {[%clk 0:09:14]} 12... Rb6 {[%clk 0:09:16]} 13. Qd2 {[%clk 0:09:10]} 13... Rc6 {[%clk 0:09:11]} 14. Rc1 {[%clk 0:09:04]} 14... Rd6 {[%clk 0:09:04]} 15. Bb5+ {[%clk 0:09:03]} 15... Rc6 {[%clk 0:09:02]} 16. exf4 {[%clk 0:09:00]} 16... Nd6 {[%clk 0:08:58]} 17. Nh4 {[%clk 0:08:55]} 17... Nf5 {[%clk 0:08:52]} 18. Rg1 {[%clk 0:08:48]} 18... Bxa3 {[%clk 0:08:51]} 19. b4 {[%clk 0:08:46]} 19... d4 {[%clk 0:08:48]} 20. Nf3 {[%clk 0:08:42]} 20... Nh4 {[%clk 0:08:43]} 21. Qe1 {[%clk 0:08:36]} 21... Bxc1 {[%clk 0:08:36]} 22. Bc4 {[%clk 0:08:35]} 22... Rg6 {[%clk 0:08:34]} 23. g4 {[%clk 0:08:32]} 23... Ke7 {[%clk 0:08:30]} 24. f5 {[%clk 0:08:27]} 24... Ng2 {[%clk 0:08:24]} 25. Bb5 {[%clk 0:08:20]} 25... Rg8 {[%clk 0:08:23]} 26. Rxg2 {[%clk 0:08:18]} 26... Bd2 {[%clk 0:08:20]} 27. Qxd2 {[%clk 0:08:14]} 27... Rb6 {[%clk 0:08:15]} 28. c4 {[%clk 0:08:08]} 28... d3 {[%clk 0:08:08]} 29. Qe1 {[%clk 0:08:07]} 29... Na6 {[%clk 0:08:06]} 30. Qa1 {[%clk 0:08:04]} 30... Nc5 {[%clk 0:08:02]} 31. Ke1 {[%clk 0:07:59]} 31... Rh8 {[%clk 0:07:56]} 32. Bd7 {[%clk 0:07:52]} 32... Na6 {[%clk 0:07:55]} 33. Nd2 {[%clk 0:07:50]} 33... Kd8 {[%clk 0:07:52]} 34. Be8 {[%clk 0:07:46]} 34... Kxe8 {[%clk 0:07:47]} 35. Qd4 {[%clk 0:07:40]} 35... c6 {[%clk 0:07:40]} 36. Nb3 {[%clk 0:07:39]} 36... Rb5 {[%clk 0:07:38]} 37. Qf4 {[%clk 0:07:36]} 37... Kd7 {[%clk 0:07:34]} 38. h3 {[%clk 0:07:31]} 38... Nb8 {[%clk 0:07:28]} 39. f6 {[%clk 0:07:24]} 39... Rg8 {[%clk 0:07:27]} 40. Qd2 {[%clk 0:07:22]} 40... g6 {[%clk 0:07:24]} 1-0\n",
+   "end_time": 1792656000,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "rapid",
+   "time_control": "600",
+   "white": {
+    "username": "benchuser",
+    "rating": 1593,
+    "result": "win"
+   },
+   "black": {
+    "username": "opponent168",
+    "rating": 1466,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000175",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.23\"]\n[Round \"-\"]\n[White \"opponent175\"]\n[Black \"benchuser\"]\n[Result \"0-1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.23\"]\n[UTCTime \"05:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180+2\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000175\"]\n\n1. Nf3 {[%clk 0:09:59]} 1... d5 {[%clk 0:09:58]} 2. d4 {[%clk 0:09:56]} 2... Qd7 {[%clk 0:09:54]} 3. Be3 {[%clk 0:09:51]} 3... Kd8 {[%clk 0:09:48]} 4. h3 {[%clk 0:09:44]} 4... Qe8 {[%clk 0:09:47]} 5. Qd3 {[%clk 0:09:42]} 5... a6 {[%clk 0:09:44]} 6. Nh2 {[%clk 0:09:38]} 6... e6 {[%clk 0:09:39]} 7. Qg6 {[%clk 0:09:32]} 7... b5 {[%clk 0:09:32]} 8. Kd1 {[%clk 0:09:31]} 8... Nf6 {[%clk 0:09:30]} 9. Qe4 {[%clk 0:09:28]} 9... h6 {[%clk 0:09:26]} 10. h4 {[%clk 0:09:23]} 10... Bc5 {[%clk 0:09:20]} 11. Qxe6 {[%clk 0:09:16]} 11... Ba7 {[%clk 0:09:19]} 12. Bxh6 {[%clk 0:09:14]} 12... Bb6 {[%clk 0:09:16]} 13. Ng4 {[%clk 0:09:10]} 13... Qe7 {[%clk 0:09:11]} 14. e4 {[%clk 0:09:04]} 14... b4 {[%clk 0:09:04]} 15. Bxa6 {[%clk 0:09:03]} 15... Rxa6 {[%clk 0:09:02]} 16. Rh3 {[%clk 0:09:00]} 16... Qd6 {[%clk 0:08:58]} 17. Rc3 {[%clk 0:08:55]} 17... Ne8 {[%clk 0:08:52]} 18. Nd2 {[%clk 0:08:48]} 18... c5 {[%clk 0:08:51]} 19. Qxe8+ {[%clk 0:08:46]} 19... Kxe8 {[%clk 0:08:48]} 20. Bf4 {[%clk 0:08:42]} 20... Nd7 {[%clk 0:08:43]} 21. Ne3 {[%clk 0:08:36]} 21... Kf8 {[%clk 0:08:36]} 0-1\n",
+   "end_time": 1792731600,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "blitz",
+   "time_control": "180+2",
+   "white": {
+    "username": "opponent175",
+    "rating": 1451,
+    "result": "resigned"
+   },
+   "black": {
+    "username": "benchuser",
+    "rating": 1494,
+    "result": "win"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000196",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.25\"]\n[Round \"-\"]\n[White \"benchuser\"]\n[Black \"opponent196\"]\n[Result \"0-1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.25\"]\n[UTCTime \"20:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"600\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000196\"]\n\n1. e4 {[%clk 0:09:59]} 1... e5 {[%clk 0:09:58]} 2. Nc3 {[%clk 0:09:56]} 2... d6 {[%clk 0:09:54]} 3. g4 {[%clk 0:09:51]} 3... h6 {[%clk 0:09:48]} 4. d4 {[%clk 0:09:44]} 4... f5 {[%clk 0:09:47]} 5. a4 {[%clk 0:09:42]} 5... Qe7 {[%clk 0:09:44]} 6. Bh3 {[%clk 0:09:38]} 6... f4 {[%clk 0:09:39]} 7. Na2 {[%clk 0:09:32]} 7... Nc6 {[%clk 0:09:32]} 8. b4 {[%clk 0:09:31]} 8... Rh7 {[%clk 0:09:30]} 9. Ke2 {[%clk 0:09:28]} 9... Qf6 {[%clk 0:09:26]} 10. Ke1 {[%clk 0:09:23]} 10... g6 {[%clk 0:09:20]} 11. b5 {[%clk 0:09:16]} 11... Nge7 {[%clk 0:09:19]} 12. Qd3 {[%clk 0:09:14]} 12... Nd5 {[%clk 0:09:16]} 13. c4 {[%clk 0:09:10]} 13... Re7 {[%clk 0:09:11]} 14. Kd1 {[%clk 0:09:04]} 14... h5 {[%clk 0:09:04]} 15. Qg3 {[%clk 0:09:03]} 15... Rb8 {[%clk 0:09:02]} 16. Qf3 {[%clk 0:09:00]} 16... Rf7 {[%clk 0:08:58]} 17. a5 {[%clk 0:08:55]} 17... Nb6 {[%clk 0:08:52]} 18. Qg3 {[%clk 0:08:48]} 18... hxg4 {[%clk 0:08:51]} 19. Ne2 {[%clk 0:08:46]} 19... fxg3 {[%clk 0:08:48]} 20. bxc6 {[%clk 0:08:42]} 20... Bg7 {[%clk 0:08:43]} 21. f3 {[%clk 0:08:36]} 21... Rd7 {[%clk 0:08:36]} 22. Nac3 {[%clk 0:08:35]} 22... a6 {[%clk 0:08:34]} 23. Nb1 {[%clk 0:08:32]} 23... Qd8 {[%clk 0:08:30]} 24. cxd7+ {[%clk 0:08:27]} 24... Kf8 {[%clk 0:08:24]} 25. Nd2 {[%clk 0:08:20]} 25... Qh4 {[%clk 0:08:23]} 26. Bg2 {[%clk 0:08:18]} 26... Kg8 {[%clk 0:08:20]} 27. dxc8=B {[%clk 0:08:14]} 27... Nxc4 {[%clk 0:08:15]} 28. Be6+ {[%clk 0:08:08]} 28... Kh7 {[%clk 0:08:08]} 29. Nb1 {[%clk 0:08:07]} 29... c6 {[%clk 0:08:06]} 30. h3 {[%clk 0:08:04]} 30... Qd8 {[%clk 0:08:02]} 31. Ra2 {[%clk 0:07:59]} 31... Qf8 {[%clk 0:07:56]} 32. fxg4 {[%clk 0:07:52]} 32... Qf6 {[%clk 0:07:55]} 33. Bh6 {[%clk 0:07:50]} 33... Qxe6 {[%clk 0:07:52]} 34. Ra1 {[%clk 0:07:46]} 34... exd4 {[%clk 0:07:47]} 35. Nxd4 {[%clk 0:07:40]} 35... Rc8 {[%clk 0:07:40]} 36. Be3 {[%clk 0:07:39]} 36... Nxa5 {[%clk 0:07:38]} 37. Kd2 {[%clk 0:07:36]} 37... Bf8 {[%clk 0:07:34]} 38. Nf3 {[%clk 0:07:31]} 38... Kg8 {[%clk 0:07:28]} 39. Na3 {[%clk 0:07:24]} 39... b5 {[%clk 0:07:27]} 40. Ra2 {[%clk 0:07:22]} 40... Rd8 {[%clk 0:07:24]} 41. Nh2 {[%clk 0:07:18]} 41... Ra8 {[%clk 0:07:19]} 42. Kc3 {[%clk 0:07:12]} 42... Re8 {[%clk 0:07:12]} 43. Kd2 {[%clk 0:07:11]} 0-1\n",
+   "end_time": 1792958400,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "rapid",
+   "time_control": "600",
+   "white": {
+    "username": "benchuser",
+    "rating": 1589,
+    "result": "resigned"
+   },
+   "black": {
+    "username": "opponent196",
+    "rating": 1527,
+    "result": "win"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000203",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.26\"]\n[Round \"-\"]\n[White \"opponent203\"]\n[Black \"benchuser\"]\n[Result \"0-1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.26\"]\n[UTCTime \"17:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180+2\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000203\"]\n\n1. d4 {[%clk 0:09:59]} 1... Nf6 {[%clk 0:09:58]} 2. c4 {[%clk 0:09:56]} 2... g6 {[%clk 0:09:54]} 3. b4 {[%clk 0:09:51]} 3... Rg8 {[%clk 0:09:48]} 4. c5 {[%clk 0:09:44]} 4... h6 {[%clk 0:09:47]} 5. f4 {[%clk 0:09:42]} 5... Bg7 {[%clk 0:09:44]} 6. Nc3 {[%clk 0:09:38]} 6... Rf8 {[%clk 0:09:39]} 7. e4 {[%clk 0:09:32]} 7... a5 {[%clk 0:09:32]} 8. Be3 {[%clk 0:09:31]} 8... Rg8 {[%clk 0:09:30]} 9. a4 {[%clk 0:09:28]} 9... c6 {[%clk 0:09:26]} 10. Qd3 {[%clk 0:09:23]} 10... Qc7 {[%clk 0:09:20]} 11. f5 {[%clk 0:09:16]} 11... Na6 {[%clk 0:09:19]} 12. Nd1 {[%clk 0:09:14]} 12... axb4 {[%clk 0:09:16]} 13. Nb2 {[%clk 0:09:10]} 13... e5 {[%clk 0:09:11]} 14. h4 {[%clk 0:09:04]} 14... Nxc5 {[%clk 0:09:04]} 15. fxg6 {[%clk 0:09:03]} 15... Qb6 {[%clk 0:09:02]} 16. Be2 {[%clk 0:09:00]} 16... Ne6 {[%clk 0:08:58]} 17. Qc4 {[%clk 0:08:55]} 17... Nd8 {[%clk 0:08:52]} 18. dxe5 {[%clk 0:08:48]} 18... Kf8 {[%clk 0:08:51]} 19. Qxb4+ {[%clk 0:08:46]} 19... c5 {[%clk 0:08:48]} 20. Bg5 {[%clk 0:08:42]} 20... hxg5 {[%clk 0:08:43]} 21. Qb5 {[%clk 0:08:36]} 21... Bh6 {[%clk 0:08:36]} 22. Bg4 {[%clk 0:08:35]} 22... d6 {[%clk 0:08:34]} 23. Nc4 {[%clk 0:08:32]} 23... Ra7 {[%clk 0:08:30]} 24. e6 {[%clk 0:08:27]} 24... Bxe6 {[%clk 0:08:24]} 25. Kf1 {[%clk 0:08:20]} 25... Kg7 {[%clk 0:08:23]} 26. Ne2 {[%clk 0:08:18]} 26... Kh8 {[%clk 0:08:20]} 27. Ng1 {[%clk 0:08:14]} 27... Bxc4+ {[%clk 0:08:15]} 28. Kf2 {[%clk 0:08:08]} 28... Be6 {[%clk 0:08:08]} 29. gxf7 {[%clk 0:08:07]} 29... Qa6 {[%clk 0:08:06]} 30. Qf1 {[%clk 0:08:04]} 30... Bf8 {[%clk 0:08:02]} 31. fxg8=N {[%clk 0:07:59]} 31... Nh7 {[%clk 0:07:56]} 32. Qb1 {[%clk 0:07:52]} 32... c4 {[%clk 0:07:55]} 33. Ra3 {[%clk 0:07:50]} 33... Bd7 {[%clk 0:07:52]} 34. e5 {[%clk 0:07:46]} 34... b6 {[%clk 0:07:47]} 35. Rh2 {[%clk 0:07:40]} 35... Kg7 {[%clk 0:07:40]} 36. Kf1 {[%clk 0:07:39]} 36... d5 {[%clk 0:07:38]} 37. Ke2 {[%clk 0:07:36]} 0-1\n",
+   "end_time": 1793034000,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "blitz",
+   "time_control": "180+2",
+   "white": {
+    "username": "opponent203",
+    "rating": 1561,
+    "result": "resigned"
+   },
+   "black": {
+    "username": "benchuser",
+    "rating": 1595,
+    "result": "win"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000224",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.29\"]\n[Round \"-\"]\n[White \"benchuser\"]\n[Black \"opponent224\"]\n[Result \"1-0\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.29\"]\n[UTCTime \"08:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"600\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000224\"]\n\n1. b3 {[%clk 0:09:59]} 1... e5 {[%clk 0:09:58]} 2. a4 {[%clk 0:09:56]} 2... g6 {[%clk 0:09:54]} 3. Ra3 {[%clk 0:09:51]} 3... Qe7 {[%clk 0:09:48]} 4. g3 {[%clk 0:09:44]} 4... Na6 {[%clk 0:09:47]} 5. d4 {[%clk 0:09:42]} 5... Qd8 {[%clk 0:09:44]} 6. Qd2 {[%clk 0:09:38]} 6... Nh6 {[%clk 0:09:39]} 7. Ra1 {[%clk 0:09:32]} 7... g5 {[%clk 0:09:32]} 8. e4 {[%clk 0:09:31]} 8... b6 {[%clk 0:09:30]} 9. Na3 {[%clk 0:09:28]} 9... Bxa3 {[%clk 0:09:26]} 10. Ra2 {[%clk 0:09:23]} 10... Bb7 {[%clk 0:09:20]} 11. Ke2 {[%clk 0:09:16]} 11... Bxc1 {[%clk 0:09:19]} 12. h3 {[%clk 0:09:14]} 12... Qf6 {[%clk 0:09:16]} 13. dxe5 {[%clk 0:09:10]} 13... Qf4 {[%clk 0:09:11]} 14. Qd6 {[%clk 0:09:04]} 14... Nf5 {[%clk 0:09:04]} 15. Qe7+ {[%clk 0:09:03]} 15... Kxe7 {[%clk 0:09:02]} 16. e6 {[%clk 0:09:00]} 16... Rab8 {[%clk 0:08:58]} 17. Kd1 {[%clk 0:08:55]} 17... Kxe6 {[%clk 0:08:52]} 18. b4 {[%clk 0:08:48]} 18... Ng7 {[%clk 0:08:51]} 19. Bg2 {[%clk 0:08:46]} 19... Nc5 {[%clk 0:08:48]} 20. c3 {[%clk 0:08:42]} 20... Qf3+ {[%clk 0:08:43]} 21. Ke1 {[%clk 0:08:36]} 21... h6 {[%clk 0:08:36]} 22. Rb2 {[%clk 0:08:35]} 22... a6 {[%clk 0:08:34]} 1-0\n",
+   "end_time": 1793260800,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "rapid",
+   "time_control": "600",
+   "white": {
+    "username": "benchuser",
+    "rating": 1528,
+    "result": "win"
+   },
+   "black": {
+    "username": "opponent224",
+    "rating": 1580,
+    "result": "resigned"
+   }
+  },
+  {
+   "url": "https://www.chess.com/game/live/9000000231",
+   "pgn": "[Event \"Live Chess\"]\n[Site \"Chess.com\"]\n[Date \"2026.10.30\"]\n[Round \"-\"]\n[White \"opponent231\"]\n[Black \"benchuser\"]\n[Result \"0-1\"]\n[Timezone \"UTC\"]\n[UTCDate \"2026.10.30\"]\n[UTCTime \"05:00:00\"]\n[WhiteElo \"1500\"]\n[BlackElo \"1500\"]\n[TimeControl \"180+2\"]\n[Termination \"Game over\"]\n[Link \"https://www.chess.com/game/live/9000000231\"]\n\n1. e4 {[%clk 0:09:59]} 1... c5 {[%clk 0:09:58]} 2. Nc3 {[%clk 0:09:56]} 2... Nc6 {[%clk 0:09:54]} 3. Bb5 {[%clk 0:09:51]} 3... Na5 {[%clk 0:09:48]} 4. Nh3 {[%clk 0:09:44]} 4... a6 {[%clk 0:09:47]} 5. g4 {[%clk 0:09:42]} 5... g6 {[%clk 0:09:44]} 6. Bd3 {[%clk 0:09:38]} 6... Qb6 {[%clk 0:09:39]} 7. f3 {[%clk 0:09:32]} 7... Qf6 {[%clk 0:09:32]} 8. Nd5 {[%clk 0:09:31]} 8... h6 {[%clk 0:09:30]} 9. O-O {[%clk 0:09:28]} 9... Qc6 {[%clk 0:09:26]} 10. Nhf4 {[%clk 0:09:23]} 10... Qxd5 {[%clk 0:09:20]} 11. Kg2 {[%clk 0:09:16]} 11... g5 {[%clk 0:09:19]} 12. h4 {[%clk 0:09:14]} 12... Qf5 {[%clk 0:09:16]} 13. Kf2 {[%clk 0:09:10]} 13... Qxe4 {[%clk 0:09:11]} 14. Bxa6 {[%clk 0:09:04]} 14... Qe2+ {[%clk 0:09:04]} 15. Kxe2 {[%clk 0:09:03]} 15... Rh7 {[%clk 0:09:02]} 16. Rg1 {[%clk 0:09:00]} 16... Rg7 {[%clk 0:08:58]} 17. Rf1 {[%clk 0:08:55]} 17... Nc6 {[%clk 0:08:52]} 18. Ke3 {[%clk 0:08:48]} 18... gxh4 {[%clk 0:08:51]} 19. c4 {[%clk 0:08:46]} 19... Nf6 {[%clk 0:08:48]} 20. a3 {[%clk 0:08:42]} 20... d5 {[%clk 0:08:43]} 21. Kd3 {[%clk 0:08:36]} 21... Kd7 {[%clk 0:08:36]} 22. Ke2 {[%clk 0:08:35]} 22... Nb8 {[%clk 0:08:34]} 23. Kf2 {[%clk 0:08:32]} 23... Ke8 {[%clk 0:08:30]} 24. Qb3 {[%clk 0:08:27]} 24... Nc6 {[%clk 0:08:24]} 25. Nh5 {[%clk 0:08:20]} 25... Nb8 {[%clk 0:08:23]} 26. Ke2 {[%clk 0:08:18]} 26... Kd7 {[%clk 0:08:20]} 27. Re1 {[%clk 0:08:14]} 27... Ne4 {[%clk 0:08:15]} 28. Nf4 {[%clk 0:08:08]} 28... f6 {[%clk 0:08:08]} 0-1\n",
+   "end_time": 1793336400,
+   "rated": true,
+   "rules": "chess",
+   "time_class": "blitz",
+   "time_control": "180+2",
+   "white": {
+    "username": "opponent231",
+    "rating": 1533,
+    "result": "resigned"
+   },
+   "black": {
+    "username": "benchuser",
+    "rating": 1579,
+    "result": "win"
+   }
+  }
+ ],
+ "lichess": [
+  {
+   "id": "bench014",
+   "createdAt": 1790992800000,
+   "moves": "Nf3 d5 g3 Nf6 Bg2 g5 a3 e5 Rf1 Nh5 e3 Be6 Bh1 Na6 Nd4 Be7 Nc6 Nb4 Qg4 Rb8 Qxb4 Kf8 g4 a6 Qa5 f6 Qc3 Bd6 Be4 b6 Nb4 Bd7 Qc6 Nf4 Rh1 Bf5 Qxd5 Bxg4 Ra2 Be6 c3 Bg4 h3 Bxb4 hxg4 Ng2+ Kd1 Ke8 Bc2 Bd6 Ke2 Be7 Qc4 Rc8 Qf4 f5 b4 exf4 Bxf5 Qd4 Rh6 f3+ Kd1 Nxe3+ Ke1 Ng2+ Kf1 Rg8 c4 Qb2 Bg6+ hxg6 Rh4 Rb8 b5 Bf6 Ra1 axb5 Rh7",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1596
+    },
+    "black": {
+     "user": {
+      "name": "opponent14"
+     },
+     "rating": 1404
+    }
+   }
+  },
+  {
+   "id": "bench021",
+   "createdAt": 1791068400000,
+   "moves": "e4 c5 c3 Nc6 h3 f5 Qe2 Qa5 Qe3 fxe4 Qf4 d6 d4 Qb5 g3 e5 Bc4 Nb4 Bd5 a5 Kd2 Be7 g4 Bf6 Rh2 Nh6 Na3 Na6 Rh1 Nf5 Rh2 exf4 Nc4 Kd7 Ke2 Rf8 b3 Bxd4 Be3 Rf6 gxf5 a4 Kd2 Bxe3+ Kd1 a3 Nxd6 Kxd6 Nf3 Qxb3+ Ke1 Ke7 Rh1 Qa4 Bf7 Qa5 Rd1 Nb4 Be6 Nxa2 Rg1 Qa7 Rf1 Nxc3 Ne5 Rg6 Nd3 f3 Rg1 Kf6 fxg6 Bd7 Ne5 Rg8 Bc4 Nxd1 Nd3 Rf8 Ba2 Rg8 Ne5 Qb6 Bc4 Bc8 Ba2 Bxf2+ Kf1 Bd4",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "opponent21"
+     },
+     "rating": 1460
+    },
+    "black": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1403
+    }
+   }
+  },
+  {
+   "id": "bench042",
+   "createdAt": 1791295200000,
+   "moves": "e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Nxd5 Nxf7 Kxf7 Qf3+ Ke7 Qd1 Bf5 Ke2 Qe8 Kf1 h5 g4 Qc8 Rg1 Rh7 Bd3 a6 gxh5 Qe6 Qe1 Na5 a3 Nb3 Qe4 Nb4 Rg5 Qd7 Rg2 Ke6 Qxb4 Qc6 Bb5 Nxc1 Kg1 a5 Ba4 Qxa4 h4",
+   "winner": "white",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1413
+    },
+    "black": {
+     "user": {
+      "name": "opponent42"
+     },
+     "rating": 1510
+    }
+   }
+  },
+  {
+   "id": "bench049",
+   "createdAt": 1791370800000,
+   "moves": "d4 e6 c4 b6 Nd2 g5 Rb1 h6 g4 Ba6 Qa4 Bc8 Qb3 Ba6 a3 d6 Ndf3 Nf6 Kd1 Kd7 Qe3 Ne8 Qxe6+ fxe6 Bg2 Kc6 a4 e5 Bd2 Bb5 cxb5+ Kb7 Kc2 h5 Be1 Nd7 e3 a6 Bd2 Nef6 Bf1 c6 b4 Bg7 Kd1 Rh7 Bg2 Rb8 Bc1 Rh8 Nh3 Qe7 Rb2 e4 Rf1 Ka7",
+   "winner": "black",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "opponent49"
+     },
+     "rating": 1528
+    },
+    "black": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1529
+    }
+   }
+  },
+  {
+   "id": "bench070",
+   "createdAt": 1791597600000,
+   "moves": "c4 e5 f4 d5 e4 a5 b4 b5 Bd3 Be6 Ne2 Nc6 fxe5 Qc8 Nec3 Kd8 Bb2 Nxe5 Qa4 c6 Na3 Be7 g3 Bxb4 Nc2 Nh6 Qxa5+ Rxa5 Ke2 bxc4 h3 Ra6 Rag1 Bd7 Ba1 Ng8 Rh2 Ne7 Rhg2 g5 Re1 Qa8 Ne3 Ra7 Bc2 f6 Bb2 Rb7 Rf2 Kc8 Nexd5 Bd6 Nb4 Nf5 Nb5 Be6 Rxf5 Kd8 Nc7 Bxb4 d3 Qa3 g4 Qa7 Bd1 Kc8 Bc2 Rb6 Ba3 h5 Ke3 Rb5+ Ke2 Qxc7 Rff1 Bxg4+ Ke3 Qb6+ d4 Be6 Bd3 c3 h4 Qa6 Rd1",
+   "winner": "black",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1591
+    },
+    "black": {
+     "user": {
+      "name": "opponent70"
+     },
+     "rating": 1572
+    }
+   }
+  },
+  {
+   "id": "bench077",
+   "createdAt": 1791673200000,
+   "moves": "e4 Nf6 h3 b6 c3 c5 Qf3 d6 a3 Qd7 Bd3 e6 Qd1 a5 Bf1 g5 f3 c4 h4 Bb7 b4 g4 f4 Qb5 Bxc4 Qd5 Kf1 b5 a4 Qd4 Be2 Nd5 Ra2 Nb6 Bd3 Nc4 Bxc4 f5 Be2 Bc6 Ra1 Qa7 d3 h6 Bd2 axb4 Qb3 Qd4 Qd5 bxa4 Rxa4 Qxe4 Qxd6 Qxf4+ Nf3",
+   "winner": "black",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "opponent77"
+     },
+     "rating": 1502
+    },
+    "black": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1519
+    }
+   }
+  },
+  {
+   "id": "bench098",
+   "createdAt": 1791900000000,
+   "moves": "b3 e5 e3 Na6 d4 g5 Kd2 Rb8 a3 Bb4+ Nc3 h6 d5 Nf6 Ke1 c6 Nh3 Bc5 a4 Nb4 g4 Nfxd5 Kd2 Ra8 Nf4 Rf8 a5 Qb6 Ng2 Qb5 Rg1 Rb8 Ne2 Nxc2 Ra3 Nf4 Qxc2 Be7 Rh1 Ng6",
+   "winner": "white",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1480
+    },
+    "black": {
+     "user": {
+      "name": "opponent98"
+     },
+     "rating": 1437
+    }
+   }
+  },
+  {
+   "id": "bench105",
+   "createdAt": 1791975600000,
+   "moves": "e4 e5 Nf3 Nh6 a3 Qg5 Qe2 d5 Rg1 c6 Nh4 Qg4 b3 Na6 Nc3 Bf5 d3 Bxa3 Ra2 c5 Rh1 Kd7 Nxf5 Raf8 g3 Rfg8 Kd1 f6 Rg1 Qf3 Rb2 Nxf5 Nxd5 Qf4 Qe1 Nb8 Rb1 Qg5 c4 Nc6 Nb6+ Kd6 Na8 Qg4+ Be2 Ke6 Rh1 Qg5 Qf1 Nh4 Nb6 axb6 Qg2 Nb8 Bf1 Rf8 Kc2 Kd7 Qf3 Rd8 Bh3+ Kd6 Qf5 Ng2 Re1 Rhg8 Qxh7 Rd7 Bxa3 Qg6 Rh1 Ke7 Qh5",
+   "winner": "black",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "opponent105"
+     },
+     "rating": 1482
+    },
+    "black": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1453
+    }
+   }
+  },
+  {
+   "id": "bench126",
+   "createdAt": 1792202400000,
+   "moves": "d4 d5 c4 dxc4 e3 Nf6 Bxc4 Bf5 Nc3 Bd7 a4 Ng8 Ke2 Bxa4 Nh3 Bb5 Qd3 Qd5 Ng5 Qd8 Rg1 Nf6 d5 h5 f4 e5 Qg6 Bc6 Kf2 Qc8 Na4 Bb4 b3 b5 Ba3 fxg6 Nc3 Qg4 Nf3 Qxf4 Kf1 Rf8 Re1 Rf7 Bd3 Qg3 Bf5 Be7 Bc8 Bc5 Bc1 Ng4 dxc6 Bd6 Bd2 Nxh2+ Ke2 Rf4 Nb1 g5 Bb4 Bf8 Nd4 Nd7 e4 g4 Rd1",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1486
+    },
+    "black": {
+     "user": {
+      "name": "opponent126"
+     },
+     "rating": 1453
+    }
+   }
+  },
+  {
+   "id": "bench133",
+   "createdAt": 1792278000000,
+   "moves": "e4 Nf6 h4 g6 d3 d6 b3 Bg4 Kd2 c5 e5 Qa5+ Ke3 Bf3 e6 Nfd7 h5 b6 Ba3 Be2 Nh3 Nf6 f3 Ne4 Bc1 fxe6 g4 Qa3 Nf2 Kd7 g5 Nxf2 Rg1 Ne4 Qe1 Kc6 Nd2 Nxg5 Bb2 Qb4 Bg7 Na6",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "opponent133"
+     },
+     "rating": 1470
+    },
+    "black": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1510
+    }
+   }
+  },
+  {
+   "id": "bench154",
+   "createdAt": 1792504800000,
+   "moves": "d4 Nf6 c4 a6 Nd2 b6 Nh3 Ng8 Ng1 Nf6 b4 g6 f3 Nd5 cxd5 e6 Kf2 h6 h4 c6 Qa4 Ra7 Rh2 f6 Qb5 Qc7 Nc4 Bxb4 Bxh6 Bc5 Qxb6 Qe5 Qxc5 Rg8 dxe6 Rc7 a4 d6 Bg5 Qf4 Ne5 Qe4 e3 Qxf3+",
+   "winner": "white",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1447
+    },
+    "black": {
+     "user": {
+      "name": "opponent154"
+     },
+     "rating": 1594
+    }
+   }
+  },
+  {
+   "id": "bench161",
+   "createdAt": 1792580400000,
+   "moves": "c4 e5 Nf3 Nf6 Qa4 g6 b4 Nh5 Ng1 Bd6 Qxd7+ Kf8 g4 Qh4 d3 Nf4 a4 f5 Na3 h5 gxf5 Qg3 Qc6 Nxd3+ exd3 a6 Qe8+ Kg7 Qd7+ Bxd7 fxg6 Kxg6 h3 Qg5 Bxg5 b5 axb5 Rd8 Kd1 Rf8 Nf3 Bc6 Bh6 Rf7 Bd2 e4 Bg2 e3 Ne1 a5 h4 Kf6 Nb1 Re7 Bf1 Ke6 Kc1 Be8 Nc2 Bd7 Nba3 Bf4 Nb1 Kd6 bxa5 e2 Ra2 Rf7 Bh3 Rf6 Nb4 Rxa5 Rg1 Kc5 Nd5 Nc6 Ra3 Rh6 Ne7",
+   "winner": "white",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "opponent161"
+     },
+     "rating": 1483
+    },
+    "black": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1561
+    }
+   }
+  },
+  {
+   "id": "bench182",
+   "createdAt": 1792807200000,
+   "moves": "b3 e5 g4 Nh6 d3 Qh4 Be3 Qxg4 a3 Qc4 Nf3 Rg8 Nh4 Qa6 h3 Bxa3 Bb6 Rh8 Be3 d6 b4 Bb2 Bb6 Qa5 Nf5 Bc3+ Nxc3 Qa4 e4 Kd7 Rc1 Nc6 Qf3 Qb3 Bd4 b5 Rb1 Kd8 Ne7 Bg4 Ra1 Rc8 Na2 f5 Nc3 Ng8 Ne2",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1565
+    },
+    "black": {
+     "user": {
+      "name": "opponent182"
+     },
+     "rating": 1427
+    }
+   }
+  },
+  {
+   "id": "bench189",
+   "createdAt": 1792882800000,
+   "moves": "d4 f5 c4 Nf6 Nc3 e6 Nf3 f4 Ne4 h5 Nc5 Rh6 Nd2 a6 Qc2 d6 Qd3 Nd5 Qb3 Qf6 Qb5+ Ke7 Ncb3 Nc3 Qc6 h4 h3 Nd7 Qa4 Qg5 Nc5 Nd5 Qd1 N5f6 Qa4 Qxc5 b4 Qb6 Nb3 g5 d5 c6 Qxa6 Qa7 Rh2 Kf7 Qxa7 Kg8 Be3 Nh7 Rd1 fxe3 dxe6 Ndf6 Rd2 Nd7 Rd5 Ne5 Qb8",
+   "winner": "black",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "opponent189"
+     },
+     "rating": 1496
+    },
+    "black": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1478
+    }
+   }
+  },
+  {
+   "id": "bench210",
+   "createdAt": 1793109600000,
+   "moves": "d4 d5 Bf4 c5 e3 Nc6 g3 b6 Ba6 Bd7 Kd2 Qc7 g4 Nf6 Qe1 Be6 Bh6 Bf5 Bb5 Qd6 c3 Nh5 Bxg7 Qd7 f4 O-O-O Bxc6 Be4 a4 c4 Kd1 Kc7 b3 Rg8 Bb5 Bxb1 Be5+ Kb7 g5 Ng7 Qe2 Be4 Bxc4 h5 Qxh5 Bd3 Ra3 Nxh5 Bb5 Rb8 Ra1 Bg7 Kc1 Qxb5 h4 Kc6 Ne2 Bf8 Bf6 Bc2 Rd1 a6 Bxe7 Qxb3 Bf6 Bh6 Bh8",
+   "winner": "white",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1426
+    },
+    "black": {
+     "user": {
+      "name": "opponent210"
+     },
+     "rating": 1522
+    }
+   }
+  },
+  {
+   "id": "bench217",
+   "createdAt": 1793185200000,
+   "moves": "Nf3 d5 Nd4 c5 Ne6 fxe6 b4 Bd7 d3 Qc7 Bd2 Bb5 a3 cxb4 e3 a5 h4 Qd8 Rh2 Nc6 f4 Bxd3 Kf2 h5 g3 a4 e4 Rc8 Bxb4 Be2 Qd2 Bd1 Rg2 Be2 Qe1 Qb6+ Bc5 Qa7 exd5 g5 c4",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "opponent217"
+     },
+     "rating": 1428
+    },
+    "black": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1579
+    }
+   }
+  },
+  {
+   "id": "bench238",
+   "createdAt": 1793412000000,
+   "moves": "d4 Nf6 c4 Rg8 e4 h5 f3 Na6 Qd2 h4 Bd3 g6 d5 Nh5 Kd1 Nb4 Qf4 g5 Qe3 b6 Qxb6 h3 b3 g4 Qf6 Ng3 Nd2 Rg7 Bc2 c5 Nf1 Nxc2 Be3 Nd4 fxg4 Nxh1 Nf3 Qa5 Qe5 Nf5 Ng5 Qd2+ Nxd2 f6 Kc2 fxe5 Nh7 Ba6 Bg5 hxg2 Rxh1 Kf7 Bh4 Nh6 Nxf8 Rxf8 Rg1 Ke8 Rxg2 Nxg4 Rg3 Rfg8 Re3 Bb7 Kb2 a6 Rc3 Rg5 Kc2 Kf7 a4 Rf5 b4 Ke8 Rg3 e6 h3 Rgf8 Ra3 exd5 Re3 Nh2 Rg3",
+   "speed": "blitz",
+   "clock": {
+    "initial": 180,
+    "increment": 2
+   },
+   "players": {
+    "white": {
+     "user": {
+      "name": "benchuser"
+     },
+     "rating": 1413
+    },
+    "black": {
+     "user": {
+      "name": "opponent238"
+     },
+     "rating": 1431
+    }
+   }
+  }
+ ],
+ "summaries": {
+  "chesscom-9000000000": {
+   "source": "chesscom",
+   "playedAt": 1790841600000,
+   "openingId": "scotch",
+   "side": "white",
+   "result": "win",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -|e2e4",
+     "label": "1.e4"
+    },
+    {
+     "key": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -|g1f3",
+     "label": "2.Nf3"
+    },
+    {
+     "key": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -|d2d4",
+     "label": "3.d4"
+    },
+    {
+     "key": "r1bqkbnr/pppp1ppp/2n5/8/3pP3/5N2/PPP2PPP/RNBQKB1R w KQkq -|f3d4",
+     "label": "4.Nxd4"
+    },
+    {
+     "key": "r1bqkbnr/pppp1ppp/8/8/3nP3/8/PPP2PPP/RNBQKB1R w KQkq -|d1d4",
+     "label": "5.Qxd4"
+    }
+   ],
+   "moves": [
+    "e2e4",
+    "e7e5",
+    "g1f3",
+    "b8c6",
+    "d2d4",
+    "e5d4",
+    "f3d4",
+    "c6d4",
+    "c2c3",
+    "c7c6",
+    "f1c4",
+    "g7g5",
+    "d1d2",
+    "d8f6",
+    "h2h4",
+    "b7b6",
+    "a2a4",
+    "g8e7",
+    "h1h3",
+    "d4c2",
+    "d2c2",
+    "f6d4",
+    "c4d5",
+    "f8g7",
+    "g2g3",
+    "h7h5",
+    "c1d2",
+    "a7a6",
+    "d5e6",
+    "e7f5",
+    "e1d1",
+    "f5g3",
+    "c2b3",
+    "d7d5",
+    "d1e1",
+    "c8e6",
+    "h3h2",
+    "g7f8",
+    "f2f4",
+    "e8d8",
+    "b3d1",
+    "d5e4",
+    "d1f3",
+    "a8b8",
+    "f3e2",
+    "d4g7",
+    "e2e3",
+    "e6g4",
+    "f4f5",
+    "g7g8",
+    "e3g3",
+    "f8h6",
+    "h2h3",
+    "b8a8",
+    "d2f4",
+    "g4h3",
+    "e1d2",
+    "a8c8",
+    "a1a2",
+    "g8h7",
+    "d2c1",
+    "h3f1",
+    "f4d6",
+    "h6f8",
+    "c3c4",
+    "g5g4",
+    "d6c5",
+    "c8a8",
+    "b2b4",
+    "a8c8",
+    "g3h3",
+    "h7g7",
+    "a2h2",
+    "g4h3",
+    "c5d4",
+    "g7e5",
+    "b1d2",
+    "e5g7",
+    "c4c5",
+    "c8b8",
+    "d4b2",
+    "g7g5",
+    "c5b6",
+    "g5g3",
+    "h2g2",
+    "f1c4",
+    "b2a1"
+   ],
+   "speed": "rapid",
+   "clock": "600+0",
+   "ratings": {
+    "white": 1444,
+    "black": 1405
+   },
+   "inBookPlies": 8,
+   "leftFirst": "you",
+   "atKey": "r1bqkbnr/pppp1ppp/8/8/3nP3/8/PPP2PPP/RNBQKB1R w KQkq -",
+   "atPly": 8,
+   "playedSan": "c3",
+   "taughtSan": "Qxd4",
+   "nodeId": "c6d4.d1d4"
+  },
+  "chesscom-9000000007": null,
+  "chesscom-9000000028": null,
+  "chesscom-9000000035": null,
+  "chesscom-9000000056": null,
+  "chesscom-9000000063": {
+   "source": "chesscom",
+   "playedAt": 1791522000000,
+   "openingId": "scandinavian",
+   "side": "black",
+   "result": "win",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -|d7d5",
+     "label": "1…d5"
+    },
+    {
+     "key": "rnbqkbnr/ppp1pppp/8/3P4/8/8/PPPP1PPP/RNBQKBNR b KQkq -|d8d5",
+     "label": "2…Qxd5"
+    },
+    {
+     "key": "rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPP1PPP/R1BQKBNR b KQkq -|d5d8",
+     "label": "3…Qd8"
+    }
+   ],
+   "moves": [
+    "e2e4",
+    "d7d5",
+    "e4d5",
+    "d8d5",
+    "b1c3",
+    "e8d7",
+    "c3e2",
+    "c7c5",
+    "e2f4",
+    "d7c6",
+    "d1h5",
+    "c6c7",
+    "f2f3",
+    "a7a6",
+    "d2d4",
+    "c8e6",
+    "h5g5",
+    "c7d6",
+    "g2g4",
+    "e6f5",
+    "f4d5",
+    "e7e6",
+    "c1d2",
+    "b8c6",
+    "d5c7",
+    "h7h5",
+    "g5e3",
+    "c5d4",
+    "e3c3",
+    "c6a5",
+    "d2e3",
+    "g8h6",
+    "f1d3",
+    "h6g4",
+    "c3b3",
+    "b7b6",
+    "d3e2",
+    "g4f2",
+    "c7a6",
+    "h8h6",
+    "e1f1",
+    "d4e3",
+    "a2a3",
+    "f2d3",
+    "f1g2",
+    "g7g6",
+    "g2g3",
+    "a5b3",
+    "e2d3",
+    "b3d2",
+    "d3f5",
+    "f8e7",
+    "g1e2",
+    "d6c6",
+    "a3a4",
+    "a8d8",
+    "e2c1",
+    "e7d6",
+    "g3h4",
+    "d6b4",
+    "f5e6",
+    "b4c5",
+    "h4h3",
+    "c5d4",
+    "e6b3",
+    "d2f3",
+    "c1d3",
+    "e3e2",
+    "d3f4",
+    "d8b8",
+    "h1e1",
+    "b8h8",
+    "f4d3",
+    "f3h4",
+    "a1d1",
+    "c6d7",
+    "d1d2",
+    "h8e8",
+    "e1d1",
+    "h6h7",
+    "b3e6"
+   ],
+   "speed": "blitz",
+   "clock": "180+2",
+   "ratings": {
+    "white": 1409,
+    "black": 1598
+   },
+   "inBookPlies": 5,
+   "leftFirst": "you",
+   "atKey": "rnb1kbnr/ppp1pppp/8/3q4/8/2N5/PPPP1PPP/R1BQKBNR b KQkq -",
+   "atPly": 5,
+   "playedSan": "Kd7",
+   "taughtSan": "Qd8",
+   "nodeId": "e4d5.d8d5.b1c3.d5d8"
+  },
+  "chesscom-9000000084": {
+   "source": "chesscom",
+   "playedAt": 1791748800000,
+   "openingId": "ruy-lopez",
+   "side": "white",
+   "result": "win",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -|e2e4",
+     "label": "1.e4"
+    },
+    {
+     "key": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -|g1f3",
+     "label": "2.Nf3"
+    },
+    {
+     "key": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -|f1b5",
+     "label": "3.Bb5"
+    },
+    {
+     "key": "r1bqkbnr/1ppp1ppp/p1n5/1B2p3/4P3/5N2/PPPP1PPP/RNBQK2R w KQkq -|b5a4",
+     "label": "4.Ba4"
+    },
+    {
+     "key": "r1bqkb1r/1ppp1ppp/p1n2n2/4p3/B3P3/5N2/PPPP1PPP/RNBQK2R w KQkq -|e1g1",
+     "label": "5.O-O"
+    },
+    {
+     "key": "r1bqkb1r/2pp1ppp/p1n2n2/1p2p3/B3P3/5N2/PPPP1PPP/RNBQ1RK1 w kq -|a4b3",
+     "label": "6.Bb3"
+    },
+    {
+     "key": "r1bqk2r/2ppbppp/p1n2n2/1p2p3/4P3/1B3N2/PPPP1PPP/RNBQ1RK1 w kq -|f1e1",
+     "label": "7.Re1"
+    }
+   ],
+   "moves": [
+    "e2e4",
+    "e7e5",
+    "g1f3",
+    "b8c6",
+    "f1b5",
+    "a7a6",
+    "b5a4",
+    "g8f6",
+    "e1g1",
+    "b7b5",
+    "a4b3",
+    "f8e7",
+    "f1e1",
+    "f6d5",
+    "a2a3",
+    "d5e3",
+    "d2e3",
+    "e7c5",
+    "b3a4",
+    "c5a7",
+    "f3g5",
+    "c6d4",
+    "a4b3",
+    "f7f6",
+    "d1d3",
+    "d4e2",
+    "g1f1",
+    "e2g1",
+    "e1e2",
+    "h7h5",
+    "h2h3",
+    "g1h3",
+    "d3d1",
+    "c7c5",
+    "b3a4",
+    "e8e7",
+    "d1d6",
+    "e7d6",
+    "b1c3",
+    "a6a5",
+    "g2g4",
+    "h5h4",
+    "a1a2",
+    "d8e8",
+    "f2f4",
+    "c5c4",
+    "b2b4",
+    "h3f2",
+    "a2a1",
+    "e8h5",
+    "c3b5",
+    "d6c6",
+    "c1b2",
+    "h5g4",
+    "e2d2",
+    "f2d3",
+    "a1b1",
+    "d7d6",
+    "b2c1",
+    "g4f5",
+    "f1g1",
+    "d3f2",
+    "b5c3",
+    "c6c7",
+    "f4e5",
+    "c8b7",
+    "d2d1",
+    "f2g4",
+    "g5h3",
+    "a7b6",
+    "d1d2",
+    "a8a7",
+    "h3f2",
+    "h8d8",
+    "d2d3",
+    "d6d5",
+    "g1g2",
+    "b6d4",
+    "d3d2",
+    "f5f2",
+    "d2f2",
+    "d8f8",
+    "e3d4",
+    "a7a6",
+    "b4a5",
+    "a6a7",
+    "b1b5"
+   ],
+   "speed": "rapid",
+   "clock": "600+0",
+   "ratings": {
+    "white": 1427,
+    "black": 1436
+   },
+   "inBookPlies": 13,
+   "leftFirst": "line-ended",
+   "atKey": null,
+   "atPly": null,
+   "playedSan": null,
+   "taughtSan": null,
+   "nodeId": null
+  },
+  "chesscom-9000000091": null,
+  "chesscom-9000000112": null,
+  "chesscom-9000000119": null,
+  "chesscom-9000000140": null,
+  "chesscom-9000000147": {
+   "source": "chesscom",
+   "playedAt": 1792429200000,
+   "openingId": "sicilian",
+   "side": "black",
+   "result": "draw",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -|c7c5",
+     "label": "1…c5"
+    },
+    {
+     "key": "rnbqkbnr/pp1ppppp/8/2p5/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -|b8c6",
+     "label": "2…Nc6"
+    },
+    {
+     "key": "r1bqkbnr/pp1ppppp/2n5/1Bp5/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq -|g7g6",
+     "label": "3…g6"
+    },
+    {
+     "key": "r1bqkbnr/pp1ppp1p/2B3p1/2p5/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq -|b7c6",
+     "label": "4…bxc6"
+    },
+    {
+     "key": "r1bqkbnr/p2ppp1p/2p3p1/2p5/4P3/5N2/PPPP1PPP/RNBQ1RK1 b kq -|f8g7",
+     "label": "5…Bg7"
+    }
+   ],
+   "moves": [
+    "e2e4",
+    "c7c5",
+    "g1f3",
+    "b8c6",
+    "f1b5",
+    "g7g6",
+    "b5c6",
+    "b7c6",
+    "e1g1",
+    "f8g7",
+    "f3d4",
+    "g7e5",
+    "c2c3",
+    "f7f5",
+    "g2g4",
+    "e5f6",
+    "g1g2",
+    "e7e5",
+    "g2h3",
+    "c5d4",
+    "b2b4",
+    "f6g5",
+    "d1c2",
+    "c8a6",
+    "e4f5",
+    "g5e3",
+    "f1e1",
+    "e3d2",
+    "c2a4",
+    "e8f8",
+    "a4a5",
+    "f8f7",
+    "h3g2",
+    "d8c7",
+    "a5a3",
+    "f7e7",
+    "f2f3",
+    "d2e1",
+    "g4g5",
+    "e7f7",
+    "c1d2",
+    "c7a5",
+    "a3a5",
+    "d4c3",
+    "a2a3",
+    "f7f8"
+   ],
+   "speed": "blitz",
+   "clock": "180+2",
+   "ratings": {
+    "white": 1486,
+    "black": 1566
+   },
+   "inBookPlies": 10,
+   "leftFirst": "line-ended",
+   "atKey": null,
+   "atPly": null,
+   "playedSan": null,
+   "taughtSan": null,
+   "nodeId": null
+  },
+  "chesscom-9000000168": {
+   "source": "chesscom",
+   "playedAt": 1792656000000,
+   "openingId": "london",
+   "side": "white",
+   "result": "win",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -|d2d4",
+     "label": "1.d4"
+    },
+    {
+     "key": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq -|c1f4",
+     "label": "2.Bf4"
+    },
+    {
+     "key": "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq -|e2e3",
+     "label": "3.e3"
+    }
+   ],
+   "moves": [
+    "d2d4",
+    "d7d5",
+    "c1f4",
+    "g8f6",
+    "b2b3",
+    "e7e5",
+    "g2g3",
+    "e8d7",
+    "e2e3",
+    "f8e7",
+    "d4e5",
+    "e7f8",
+    "f1c4",
+    "a7a5",
+    "a2a4",
+    "f6e8",
+    "g1f3",
+    "a8a6",
+    "c4d3",
+    "d8g5",
+    "b1a3",
+    "g5f4",
+    "e1f1",
+    "a6b6",
+    "d1d2",
+    "b6c6",
+    "a1c1",
+    "c6d6",
+    "d3b5",
+    "d6c6",
+    "e3f4",
+    "e8d6",
+    "f3h4",
+    "d6f5",
+    "h1g1",
+    "f8a3",
+    "b3b4",
+    "d5d4",
+    "h4f3",
+    "f5h4",
+    "d2e1",
+    "a3c1",
+    "b5c4",
+    "c6g6",
+    "g3g4",
+    "d7e7",
+    "f4f5",
+    "h4g2",
+    "c4b5",
+    "h8g8",
+    "g1g2",
+    "c1d2",
+    "e1d2",
+    "g6b6",
+    "c2c4",
+    "d4d3",
+    "d2e1",
+    "b8a6",
+    "e1a1",
+    "a6c5",
+    "f1e1",
+    "g8h8",
+    "b5d7",
+    "c5a6",
+    "f3d2",
+    "e7d8",
+    "d7e8",
+    "d8e8",
+    "a1d4",
+    "c7c6",
+    "d2b3",
+    "b6b5",
+    "d4f4",
+    "e8d7",
+    "h2h3",
+    "a6b8",
+    "f5f6",
+    "h8g8",
+    "f4d2",
+    "g7g6"
+   ],
+   "speed": "rapid",
+   "clock": "600+0",
+   "ratings": {
+    "white": 1593,
+    "black": 1466
+   },
+   "inBookPlies": 4,
+   "leftFirst": "you",
+   "atKey": "rnbqkb1r/ppp1pppp/5n2/3p4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq -",
+   "atPly": 4,
+   "playedSan": "b3",
+   "taughtSan": "e3",
+   "nodeId": "g8f6.e2e3"
+  },
+  "chesscom-9000000175": null,
+  "chesscom-9000000196": null,
+  "chesscom-9000000203": null,
+  "chesscom-9000000224": null,
+  "chesscom-9000000231": {
+   "source": "chesscom",
+   "playedAt": 1793336400000,
+   "openingId": "sicilian",
+   "side": "black",
+   "result": "win",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -|c7c5",
+     "label": "1…c5"
+    },
+    {
+     "key": "rnbqkbnr/pp1ppppp/8/2p5/4P3/2N5/PPPP1PPP/R1BQKBNR b KQkq -|b8c6",
+     "label": "2…Nc6"
+    },
+    {
+     "key": "r1bqkbnr/pp1ppppp/2n5/1Bp5/4P3/2N5/PPPP1PPP/R1BQK1NR b KQkq -|c6d4",
+     "label": "3…Nd4"
+    }
+   ],
+   "moves": [
+    "e2e4",
+    "c7c5",
+    "b1c3",
+    "b8c6",
+    "f1b5",
+    "c6a5",
+    "g1h3",
+    "a7a6",
+    "g2g4",
+    "g7g6",
+    "b5d3",
+    "d8b6",
+    "f2f3",
+    "b6f6",
+    "c3d5",
+    "h7h6",
+    "e1g1",
+    "f6c6",
+    "h3f4",
+    "c6d5",
+    "g1g2",
+    "g6g5",
+    "h2h4",
+    "d5f5",
+    "g2f2",
+    "f5e4",
+    "d3a6",
+    "e4e2",
+    "f2e2",
+    "h8h7",
+    "f1g1",
+    "h7g7",
+    "g1f1",
+    "a5c6",
+    "e2e3",
+    "g5h4",
+    "c2c4",
+    "g8f6",
+    "a2a3",
+    "d7d5",
+    "e3d3",
+    "e8d7",
+    "d3e2",
+    "c6b8",
+    "e2f2",
+    "d7e8",
+    "d1b3",
+    "b8c6",
+    "f4h5",
+    "c6b8",
+    "f2e2",
+    "e8d7",
+    "f1e1",
+    "f6e4",
+    "h5f4",
+    "f7f6"
+   ],
+   "speed": "blitz",
+   "clock": "180+2",
+   "ratings": {
+    "white": 1533,
+    "black": 1579
+   },
+   "inBookPlies": 5,
+   "leftFirst": "you",
+   "atKey": "r1bqkbnr/pp1ppppp/2n5/1Bp5/4P3/2N5/PPPP1PPP/R1BQK1NR b KQkq -",
+   "atPly": 5,
+   "playedSan": "Na5",
+   "taughtSan": "Nd4",
+   "nodeId": "b1c3.b8c6.f1b5.c6d4"
+  },
+  "bench014": null,
+  "bench021": {
+   "source": "lichess",
+   "playedAt": 1791068400000,
+   "openingId": "sicilian",
+   "side": "black",
+   "result": "draw",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -|c7c5",
+     "label": "1…c5"
+    },
+    {
+     "key": "rnbqkbnr/pp1ppppp/8/2p5/4P3/2P5/PP1P1PPP/RNBQKBNR b KQkq -|b8c6",
+     "label": "2…Nc6"
+    }
+   ],
+   "moves": [
+    "e2e4",
+    "c7c5",
+    "c2c3",
+    "b8c6",
+    "h2h3",
+    "f7f5",
+    "d1e2",
+    "d8a5",
+    "e2e3",
+    "f5e4",
+    "e3f4",
+    "d7d6",
+    "d2d4",
+    "a5b5",
+    "g2g3",
+    "e7e5",
+    "f1c4",
+    "c6b4",
+    "c4d5",
+    "a7a5",
+    "e1d2",
+    "f8e7",
+    "g3g4",
+    "e7f6",
+    "h1h2",
+    "g8h6",
+    "b1a3",
+    "b4a6",
+    "h2h1",
+    "h6f5",
+    "h1h2",
+    "e5f4",
+    "a3c4",
+    "e8d7",
+    "d2e2",
+    "h8f8",
+    "b2b3",
+    "f6d4",
+    "c1e3",
+    "f8f6",
+    "g4f5",
+    "a5a4",
+    "e2d2",
+    "d4e3",
+    "d2d1",
+    "a4a3",
+    "c4d6",
+    "d7d6",
+    "g1f3",
+    "b5b3",
+    "d1e1",
+    "d6e7",
+    "h2h1",
+    "b3a4",
+    "d5f7",
+    "a4a5",
+    "a1d1",
+    "a6b4",
+    "f7e6",
+    "b4a2",
+    "h1g1",
+    "a5a7",
+    "g1f1",
+    "a2c3",
+    "f3e5",
+    "f6g6",
+    "e5d3",
+    "f4f3",
+    "f1g1",
+    "e7f6",
+    "f5g6",
+    "c8d7",
+    "d3e5",
+    "a8g8",
+    "e6c4",
+    "c3d1",
+    "e5d3",
+    "g8f8",
+    "c4a2",
+    "f8g8",
+    "d3e5",
+    "a7b6",
+    "a2c4",
+    "d7c8",
+    "c4a2",
+    "e3f2",
+    "e1f1",
+    "f2d4"
+   ],
+   "speed": "blitz",
+   "clock": "180+2",
+   "ratings": {
+    "white": 1460,
+    "black": 1403
+   },
+   "inBookPlies": 4,
+   "leftFirst": "opponent",
+   "atKey": "r1bqkbnr/pp1ppppp/2n5/2p5/4P3/2P5/PP1P1PPP/RNBQKBNR w KQkq -",
+   "atPly": 4,
+   "playedSan": "h3",
+   "taughtSan": null,
+   "nodeId": "c2c3.b8c6"
+  },
+  "bench042": {
+   "source": "lichess",
+   "playedAt": 1791295200000,
+   "openingId": "italian",
+   "side": "white",
+   "result": "win",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -|e2e4",
+     "label": "1.e4"
+    },
+    {
+     "key": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w KQkq -|g1f3",
+     "label": "2.Nf3"
+    },
+    {
+     "key": "r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -|f1c4",
+     "label": "3.Bc4"
+    },
+    {
+     "key": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq -|f3g5",
+     "label": "4.Ng5"
+    },
+    {
+     "key": "r1bqkb1r/ppp2ppp/2n2n2/3pp1N1/2B1P3/8/PPPP1PPP/RNBQK2R w KQkq -|e4d5",
+     "label": "5.exd5"
+    },
+    {
+     "key": "r1bqkb1r/ppp2ppp/2n5/3np1N1/2B5/8/PPPP1PPP/RNBQK2R w KQkq -|g5f7",
+     "label": "6.Nxf7"
+    },
+    {
+     "key": "r1bq1b1r/ppp2kpp/2n5/3np3/2B5/8/PPPP1PPP/RNBQK2R w KQ -|d1f3",
+     "label": "7.Qf3+"
+    }
+   ],
+   "moves": [
+    "e2e4",
+    "e7e5",
+    "g1f3",
+    "b8c6",
+    "f1c4",
+    "g8f6",
+    "f3g5",
+    "d7d5",
+    "e4d5",
+    "f6d5",
+    "g5f7",
+    "e8f7",
+    "d1f3",
+    "f7e7",
+    "f3d1",
+    "c8f5",
+    "e1e2",
+    "d8e8",
+    "e2f1",
+    "h7h5",
+    "g2g4",
+    "e8c8",
+    "h1g1",
+    "h8h7",
+    "c4d3",
+    "a7a6",
+    "g4h5",
+    "c8e6",
+    "d1e1",
+    "c6a5",
+    "a2a3",
+    "a5b3",
+    "e1e4",
+    "d5b4",
+    "g1g5",
+    "e6d7",
+    "g5g2",
+    "e7e6",
+    "e4b4",
+    "d7c6",
+    "d3b5",
+    "b3c1",
+    "f1g1",
+    "a6a5",
+    "b5a4",
+    "c6a4",
+    "h2h4"
+   ],
+   "speed": "blitz",
+   "clock": "180+2",
+   "ratings": {
+    "white": 1413,
+    "black": 1510
+   },
+   "inBookPlies": 13,
+   "leftFirst": "opponent",
+   "atKey": "r1bq1b1r/ppp2kpp/2n5/3np3/2B5/5Q2/PPPP1PPP/RNB1K2R b KQ -",
+   "atPly": 13,
+   "playedSan": "Ke7",
+   "taughtSan": null,
+   "nodeId": "g8f6.f3g5.d7d5.e4d5.f6d5.g5f7.e8f7.d1f3"
+  },
+  "bench049": null,
+  "bench070": null,
+  "bench077": null,
+  "bench098": null,
+  "bench105": {
+   "source": "lichess",
+   "playedAt": 1791975600000,
+   "openingId": "kings-pawn",
+   "side": "black",
+   "result": "win",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq -|e7e5",
+     "label": "1…e5"
+    },
+    {
+     "key": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -|b8c6",
+     "label": "2…Nc6"
+    }
+   ],
+   "moves": [
+    "e2e4",
+    "e7e5",
+    "g1f3",
+    "g8h6",
+    "a2a3",
+    "d8g5",
+    "d1e2",
+    "d7d5",
+    "h1g1",
+    "c7c6",
+    "f3h4",
+    "g5g4",
+    "b2b3",
+    "b8a6",
+    "b1c3",
+    "c8f5",
+    "d2d3",
+    "f8a3",
+    "a1a2",
+    "c6c5",
+    "g1h1",
+    "e8d7",
+    "h4f5",
+    "a8f8",
+    "g2g3",
+    "f8g8",
+    "e1d1",
+    "f7f6",
+    "h1g1",
+    "g4f3",
+    "a2b2",
+    "h6f5",
+    "c3d5",
+    "f3f4",
+    "e2e1",
+    "a6b8",
+    "b2b1",
+    "f4g5",
+    "c2c4",
+    "b8c6",
+    "d5b6",
+    "d7d6",
+    "b6a8",
+    "g5g4",
+    "f1e2",
+    "d6e6",
+    "g1h1",
+    "g4g5",
+    "e1f1",
+    "f5h4",
+    "a8b6",
+    "a7b6",
+    "f1g2",
+    "c6b8",
+    "e2f1",
+    "g8f8",
+    "d1c2",
+    "e6d7",
+    "g2f3",
+    "f8d8",
+    "f1h3",
+    "d7d6",
+    "f3f5",
+    "h4g2",
+    "h1e1",
+    "h8g8",
+    "f5h7",
+    "d8d7",
+    "c1a3",
+    "g5g6",
+    "e1h1",
+    "d6e7",
+    "h7h5"
+   ],
+   "speed": "blitz",
+   "clock": "180+2",
+   "ratings": {
+    "white": 1482,
+    "black": 1453
+   },
+   "inBookPlies": 3,
+   "leftFirst": "you",
+   "atKey": "rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -",
+   "atPly": 3,
+   "playedSan": "Nh6",
+   "taughtSan": "Nc6",
+   "nodeId": "g1f3.b8c6"
+  },
+  "bench126": {
+   "source": "lichess",
+   "playedAt": 1792202400000,
+   "openingId": "queens-gambit",
+   "side": "white",
+   "result": "draw",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -|d2d4",
+     "label": "1.d4"
+    },
+    {
+     "key": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq -|c2c4",
+     "label": "2.c4"
+    },
+    {
+     "key": "rnbqkbnr/ppp1pppp/8/8/2pP4/8/PP2PPPP/RNBQKBNR w KQkq -|e2e3",
+     "label": "3.e3"
+    },
+    {
+     "key": "rnbqkb1r/ppp1pppp/5n2/8/2pP4/4P3/PP3PPP/RNBQKBNR w KQkq -|f1c4",
+     "label": "4.Bxc4"
+    },
+    {
+     "key": "rn1qkb1r/ppp1pppp/5n2/5b2/2BP4/4P3/PP3PPP/RNBQK1NR w KQkq -|b1c3",
+     "label": "5.Nc3"
+    }
+   ],
+   "moves": [
+    "d2d4",
+    "d7d5",
+    "c2c4",
+    "d5c4",
+    "e2e3",
+    "g8f6",
+    "f1c4",
+    "c8f5",
+    "b1c3",
+    "f5d7",
+    "a2a4",
+    "f6g8",
+    "e1e2",
+    "d7a4",
+    "g1h3",
+    "a4b5",
+    "d1d3",
+    "d8d5",
+    "h3g5",
+    "d5d8",
+    "h1g1",
+    "g8f6",
+    "d4d5",
+    "h7h5",
+    "f2f4",
+    "e7e5",
+    "d3g6",
+    "b5c6",
+    "e2f2",
+    "d8c8",
+    "c3a4",
+    "f8b4",
+    "b2b3",
+    "b7b5",
+    "c1a3",
+    "f7g6",
+    "a4c3",
+    "c8g4",
+    "g5f3",
+    "g4f4",
+    "f2f1",
+    "h8f8",
+    "a1e1",
+    "f8f7",
+    "c4d3",
+    "f4g3",
+    "d3f5",
+    "b4e7",
+    "f5c8",
+    "e7c5",
+    "a3c1",
+    "f6g4",
+    "d5c6",
+    "c5d6",
+    "c1d2",
+    "g4h2",
+    "f1e2",
+    "f7f4",
+    "c3b1",
+    "g6g5",
+    "d2b4",
+    "d6f8",
+    "f3d4",
+    "b8d7",
+    "e3e4",
+    "g5g4",
+    "e1d1"
+   ],
+   "speed": "blitz",
+   "clock": "180+2",
+   "ratings": {
+    "white": 1486,
+    "black": 1453
+   },
+   "inBookPlies": 9,
+   "leftFirst": "line-ended",
+   "atKey": null,
+   "atPly": null,
+   "playedSan": null,
+   "taughtSan": null,
+   "nodeId": null
+  },
+  "bench133": null,
+  "bench154": null,
+  "bench161": null,
+  "bench182": null,
+  "bench189": {
+   "source": "lichess",
+   "playedAt": 1792882800000,
+   "openingId": "dutch",
+   "side": "black",
+   "result": "win",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/3P4/8/PPP1PPPP/RNBQKBNR b KQkq -|f7f5",
+     "label": "1…f5"
+    },
+    {
+     "key": "rnbqkbnr/ppppp1pp/8/5p2/2PP4/8/PP2PPPP/RNBQKBNR b KQkq -|g8f6",
+     "label": "2…Nf6"
+    },
+    {
+     "key": "rnbqkb1r/ppppp1pp/5n2/5p2/2PP4/2N5/PP2PPPP/R1BQKBNR b KQkq -|e7e6",
+     "label": "3…e6"
+    },
+    {
+     "key": "rnbqkb1r/pppp2pp/4pn2/5p2/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq -|f8b4",
+     "label": "4…Bb4"
+    }
+   ],
+   "moves": [
+    "d2d4",
+    "f7f5",
+    "c2c4",
+    "g8f6",
+    "b1c3",
+    "e7e6",
+    "g1f3",
+    "f5f4",
+    "c3e4",
+    "h7h5",
+    "e4c5",
+    "h8h6",
+    "f3d2",
+    "a7a6",
+    "d1c2",
+    "d7d6",
+    "c2d3",
+    "f6d5",
+    "d3b3",
+    "d8f6",
+    "b3b5",
+    "e8e7",
+    "c5b3",
+    "d5c3",
+    "b5c6",
+    "h5h4",
+    "h2h3",
+    "b8d7",
+    "c6a4",
+    "f6g5",
+    "b3c5",
+    "c3d5",
+    "a4d1",
+    "d5f6",
+    "d1a4",
+    "g5c5",
+    "b2b4",
+    "c5b6",
+    "d2b3",
+    "g7g5",
+    "d4d5",
+    "c7c6",
+    "a4a6",
+    "b6a7",
+    "h1h2",
+    "e7f7",
+    "a6a7",
+    "f7g8",
+    "c1e3",
+    "f6h7",
+    "a1d1",
+    "f4e3",
+    "d5e6",
+    "d7f6",
+    "d1d2",
+    "f6d7",
+    "d2d5",
+    "d7e5",
+    "a7b8"
+   ],
+   "speed": "blitz",
+   "clock": "180+2",
+   "ratings": {
+    "white": 1496,
+    "black": 1478
+   },
+   "inBookPlies": 7,
+   "leftFirst": "you",
+   "atKey": "rnbqkb1r/pppp2pp/4pn2/5p2/2PP4/2N2N2/PP2PPPP/R1BQKB1R b KQkq -",
+   "atPly": 7,
+   "playedSan": "f4",
+   "taughtSan": "Bb4",
+   "nodeId": "g1f3.g8f6.c2c4.e7e6.b1c3.f8b4"
+  },
+  "bench210": {
+   "source": "lichess",
+   "playedAt": 1793109600000,
+   "openingId": "london",
+   "side": "white",
+   "result": "win",
+   "needed": [
+    {
+     "key": "rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq -|d2d4",
+     "label": "1.d4"
+    },
+    {
+     "key": "rnbqkbnr/ppp1pppp/8/3p4/3P4/8/PPP1PPPP/RNBQKBNR w KQkq -|c1f4",
+     "label": "2.Bf4"
+    },
+    {
+     "key": "rnbqkbnr/pp2pppp/8/2pp4/3P1B2/8/PPP1PPPP/RN1QKBNR w KQkq -|e2e3",
+     "label": "3.e3"
+    },
+    {
+     "key": "r1bqkbnr/pp2pppp/2n5/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR w KQkq -|c2c3",
+     "label": "4.c3"
+    }
+   ],
+   "moves": [
+    "d2d4",
+    "d7d5",
+    "c1f4",
+    "c7c5",
+    "e2e3",
+    "b8c6",
+    "g2g3",
+    "b7b6",
+    "f1a6",
+    "c8d7",
+    "e1d2",
+    "d8c7",
+    "g3g4",
+    "g8f6",
+    "d1e1",
+    "d7e6",
+    "f4h6",
+    "e6f5",
+    "a6b5",
+    "c7d6",
+    "c2c3",
+    "f6h5",
+    "h6g7",
+    "d6d7",
+    "f2f4",
+    "e8c8",
+    "b5c6",
+    "f5e4",
+    "a2a4",
+    "c5c4",
+    "d2d1",
+    "c8c7",
+    "b2b3",
+    "h8g8",
+    "c6b5",
+    "e4b1",
+    "g7e5",
+    "c7b7",
+    "g4g5",
+    "h5g7",
+    "e1e2",
+    "b1e4",
+    "b5c4",
+    "h7h5",
+    "e2h5",
+    "e4d3",
+    "a1a3",
+    "g7h5",
+    "c4b5",
+    "d8b8",
+    "a3a1",
+    "f8g7",
+    "d1c1",
+    "d7b5",
+    "h2h4",
+    "b7c6",
+    "g1e2",
+    "g7f8",
+    "e5f6",
+    "d3c2",
+    "h1d1",
+    "a7a6",
+    "f6e7",
+    "b5b3",
+    "e7f6",
+    "f8h6",
+    "f6h8"
+   ],
+   "speed": "blitz",
+   "clock": "180+2",
+   "ratings": {
+    "white": 1426,
+    "black": 1522
+   },
+   "inBookPlies": 6,
+   "leftFirst": "you",
+   "atKey": "r1bqkbnr/pp2pppp/2n5/2pp4/3P1B2/4P3/PPP2PPP/RN1QKBNR w KQkq -",
+   "atPly": 6,
+   "playedSan": "g3",
+   "taughtSan": "c3",
+   "nodeId": "c7c5.e2e3.b8c6.c2c3"
+  },
+  "bench217": null,
+  "bench238": null
+ }
+}

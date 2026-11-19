@@ -23,21 +23,64 @@ export interface PlayedGame {
   ratings?: GameRatings
 }
 
-/** The position keys after 0, 1, …, n plies of `moves`, and the FEN at each. */
-function positionsAlong(moves: string[]): { keys: string[]; fens: string[] } {
+/**
+ * A game as a site hands it over: its moves still in SAN, not replayed. `whole` (Chess.com's PGN): a game with a
+ * move that can't be played is no game at all, as chess.js's PGN reader had it; otherwise (Lichess) the moves
+ * stop at the first one that can't be played.
+ */
+export interface SiteGame extends Omit<PlayedGame, 'moves'> {
+  sans: string[]
+  whole?: boolean
+}
+
+/** How many plies the matcher has played on a board, for the tests and the bench (one replay per game). */
+export const walkCount = { plies: 0 }
+
+/**
+ * One game on one board, played forward only as far as asked: `reach` plays up to a ply and keeps each position
+ * it passes (FEN and key, by plies played); `finish` plays the rest for the moves alone. An illegal move ends
+ * what can be followed.
+ */
+interface Replay {
+  keys: string[]
+  fens: string[]
+  ucis: string[] // the moves played so far, standard UCI
+  sans: string[]
+  broken: boolean // stopped at a move that can't be played
+  reach(ply: number): boolean
+  finish(): void
+}
+
+function replayOf(tokens: string[], notation: 'san' | 'uci'): Replay {
   const chess = new Chess()
-  const keys = [positionKey(chess.fen())]
   const fens = [chess.fen()]
-  for (const uci of moves) {
+  const line: Replay = { keys: [positionKey(fens[0])], fens, ucis: [], sans: [], broken: false, reach, finish }
+  function step(): boolean {
+    const token = tokens[line.ucis.length]
+    if (line.broken || token === undefined) return false
     try {
-      playUci(chess, uci)
+      const move = notation === 'san' ? chess.move(token) : playUci(chess, token)
+      line.ucis.push(notation === 'san' ? move.from + move.to + (move.promotion ?? '') : token)
+      line.sans.push(move.san)
     } catch {
-      break // an illegal move ends what we can follow
+      line.broken = true
+      return false
     }
-    keys.push(positionKey(chess.fen()))
-    fens.push(chess.fen())
+    walkCount.plies++
+    return true
   }
-  return { keys, fens }
+  function reach(ply: number): boolean {
+    while (line.ucis.length < ply && step()) {
+      const fen = chess.fen()
+      fens.push(fen)
+      line.keys.push(positionKey(fen))
+    }
+    return line.ucis.length >= ply
+  }
+  function finish(): void {
+    while (step());
+  }
+  return line
 }
 
 const trunkKeys = new Map<string, string>()
@@ -58,18 +101,42 @@ function trunkEndKey(opening: { id: string; trunk: string[] }): string {
  * list order. Null when none matches.
  */
 export function openingOf(game: Pick<PlayedGame, 'side' | 'moves'>, openings: OpeningConfig[]): OpeningConfig | null {
-  const { keys } = positionsAlong(game.moves)
+  return openingAlong(replayOf(game.moves, 'uci'), game.side, openings)
+}
+
+/** `openingOf` on a replay: plays no further than the longest trunk you could be in. */
+function openingAlong(line: Replay, side: Side, openings: OpeningConfig[]): OpeningConfig | null {
+  let longest = 0
+  for (const o of openings) if (o.learner === side) longest = Math.max(longest, o.trunk.length)
+  line.reach(longest)
+  const { keys } = line
   let best: OpeningConfig | null = null
   for (const o of openings) {
-    if (o.learner !== game.side || keys.length < o.trunk.length + 1) continue
+    if (o.learner !== side || keys.length < o.trunk.length + 1) continue
     if (keys[o.trunk.length] !== trunkEndKey(o)) continue
     if (best === null || o.trunk.length > best.trunk.length) best = o
   }
   return best
 }
 
-/** The position before each node's taught move, by key; and the positions where a line ends without one. */
-function indexBand(tree: OpeningTree, band: BandTree): { taught: Map<string, TreeNode>; ends: Set<string> } {
+interface TreeIndex {
+  band: BandTree
+  taught: Map<string, TreeNode> // the position before each node's taught move, by key
+  ends: Set<string> // the positions where a line ends without one
+}
+const indexes = new WeakMap<OpeningTree, TreeIndex>()
+
+/** A tree's index of taught positions and line ends, built once per tree object. */
+export function treeIndex(tree: OpeningTree): TreeIndex {
+  let index = indexes.get(tree)
+  if (index === undefined) {
+    index = indexBand(tree, oneTree(tree))
+    indexes.set(tree, index)
+  }
+  return index
+}
+
+function indexBand(tree: OpeningTree, band: BandTree): TreeIndex {
   const taught = new Map<string, TreeNode>()
   const ends = new Set<string>()
   const root = band.nodes[band.rootId]
@@ -82,19 +149,48 @@ function indexBand(tree: OpeningTree, band: BandTree): { taught: Map<string, Tre
     if (node.learnerMove) taught.set(before, node)
     else ends.add(before)
   }
-  return { taught, ends }
+  return { band, taught, ends }
 }
-
-const sanOf = (fen: string, uci: string): string => playUci(new Chess(fen), uci).san
 
 /**
  * Walks a game through the opening's one tree (whatever the ratings): the taught moves it needed, how many plies
  * stayed in book, and who left first, where, and with what.
  */
 export function matchGame(game: PlayedGame, tree: OpeningTree, source: GameSummary['source']): GameSummary {
-  const band = oneTree(tree)
-  const { taught, ends } = indexBand(tree, band)
-  const { keys, fens } = positionsAlong(game.moves)
+  return { ...bookWalk(replayOf(game.moves, 'uci'), game, tree, source), moves: game.moves }
+}
+
+/** A site's game found in one of `openings`: `summary` finishes the same replay against that opening's tree. */
+export interface Walk {
+  opening: OpeningConfig
+  /** Null for a `whole` game with a move that can't be played. */
+  summary(tree: OpeningTree, source: GameSummary['source']): GameSummary | null
+}
+
+/**
+ * A site's game, replayed once: its opening is decided after the longest trunk's plies (null, and no further
+ * play, when it's in none); `summary` then follows the book, keeping positions only that far, and plays the rest
+ * for the game's stored moves. The results are `openingOf`'s and `matchGame`'s.
+ */
+export function walkGame(game: SiteGame, openings: OpeningConfig[]): Walk | null {
+  const line = replayOf(game.sans, 'san')
+  const opening = openingAlong(line, game.side, openings)
+  if (opening === null) return null
+  return {
+    opening,
+    summary(tree, source) {
+      const summary = bookWalk(line, game, tree, source)
+      line.finish()
+      if (game.whole && line.broken) return null
+      return { ...summary, moves: line.ucis }
+    },
+  }
+}
+
+/** The summary of a game replayed as `line`, but for its `moves` (empty here: the callers set them). */
+function bookWalk(line: Replay, game: Omit<PlayedGame, 'moves'>, tree: OpeningTree, source: GameSummary['source']): GameSummary {
+  const { band, taught, ends } = treeIndex(tree)
+  const { keys, fens } = line
   const needed: NeededMove[] = []
   const base = {
     source,
@@ -103,7 +199,7 @@ export function matchGame(game: PlayedGame, tree: OpeningTree, source: GameSumma
     side: game.side,
     result: game.result,
     needed,
-    moves: game.moves, // kept for every game, so a hotspot's popup can replay it (gamification 07)
+    moves: [] as string[], // kept for every game, so a hotspot's popup can replay it (gamification 07)
     speed: game.speed ?? null,
     clock: game.clock ?? null,
     ratings: game.ratings ?? { white: null, black: null },
@@ -125,6 +221,7 @@ export function matchGame(game: PlayedGame, tree: OpeningTree, source: GameSumma
   const none = { node: null, playedSan: null, taughtSan: null }
 
   // Your trunk moves count as your moves (progress spec: "my trunk moves count as my moves").
+  line.reach(tree.trunk.length)
   for (let ply = 0; ply < tree.trunk.length; ply++) {
     if (ply % 2 === 0 ? game.side === 'white' : game.side === 'black') {
       needed.push({ key: moveKey(fens[ply], tree.trunk[ply]), label: moveLabel(ply, tree.trunkSan[ply]) })
@@ -133,23 +230,23 @@ export function matchGame(game: PlayedGame, tree: OpeningTree, source: GameSumma
 
   let node: TreeNode = band.nodes[band.rootId]
   for (let ply = tree.trunk.length; ; ply++) {
-    if (ply >= keys.length - 1) return stop(Math.min(ply, keys.length - 1), 'line-ended', none) // the game ended in book
+    // The game's move from here must be playable; otherwise the game ended in book.
+    if (!line.reach(ply + 1)) return stop(Math.min(ply, line.ucis.length), 'line-ended', none)
     const toMove: Side = ply % 2 === 0 ? 'white' : 'black'
     if (toMove === game.side) {
       const here = taught.get(keys[ply])
       if (!here?.learnerMove) return stop(ply, 'line-ended', none)
       node = here
       needed.push({ key: moveKey(fens[ply], here.learnerMove.uci), label: moveLabel(ply, here.learnerMove.san) })
-      if (game.moves[ply] !== here.learnerMove.uci) {
-        return stop(ply, 'you', { node: here, playedSan: sanOf(fens[ply], game.moves[ply]), taughtSan: here.learnerMove.san })
+      if (line.ucis[ply] !== here.learnerMove.uci) {
+        return stop(ply, 'you', { node: here, playedSan: line.sans[ply], taughtSan: here.learnerMove.san })
       }
     } else {
       if (node.children.length === 0) return stop(ply, 'line-ended', none)
       const after = keys[ply + 1]
       if (!taught.has(after) && !ends.has(after)) {
-        return stop(ply, 'opponent', { node, playedSan: sanOf(fens[ply], game.moves[ply]), taughtSan: null })
+        return stop(ply, 'opponent', { node, playedSan: line.sans[ply], taughtSan: null })
       }
     }
   }
 }
-

@@ -2,7 +2,7 @@ import { Chess } from 'chess.js'
 import type { Side } from '../openings'
 import { isGameSpeed } from '../progress/progress'
 import type { GameOutcome } from '../progress/progress'
-import type { PlayedGame } from './match'
+import type { SiteGame } from './match'
 
 /**
  * Reading your games from Chess.com (gamification ticket 06): the public, read-only monthly archives, no
@@ -50,7 +50,77 @@ export const archivesUrl = (username: string): string => `${CHESSCOM_API}${encod
 /** The game's id in the record: `chesscom-` plus the number at the end of its URL. */
 export const gameId = (url: string): string => `chesscom-${url.split('/').pop() ?? url}`
 
-/** PGN → standard UCI (chess.js reads the headers and the clock comments); [] when it can't be read. */
+const RESULTS = new Set(['1-0', '0-1', '1/2-1/2', '*'])
+const SPACE = /\s/
+const WORD_END = /[\s{}();]/
+const MOVE_NUMBER = /^\d+\.+/
+
+/**
+ * The SAN moves of a PGN, read out of its movetext without playing them: the headers, `{…}` and `;` comments,
+ * move numbers, NAGs, variations and the result are dropped. [] when the movetext can't be read (an unclosed
+ * comment, a move number with no move, anything after the result). Whether the moves are legal is the
+ * matcher's to find out (`SiteGame.whole`).
+ */
+export function pgnSans(pgn: string): string[] {
+  const n = pgn.length
+  let i = 0
+  // The headers: lines that open with "[".
+  for (;;) {
+    while (i < n && SPACE.test(pgn[i])) i++
+    if (pgn[i] !== '[') break
+    const end = pgn.indexOf('\n', i)
+    if (end < 0) return []
+    i = end + 1
+  }
+  const sans: string[] = []
+  let depth = 0 // inside this many variations
+  let numbered = false // a move number is waiting for its move
+  while (i < n) {
+    const c = pgn[i]
+    if (SPACE.test(c)) i++
+    else if (c === '{') {
+      const end = pgn.indexOf('}', i)
+      if (end < 0) return []
+      i = end + 1
+    } else if (c === ';') {
+      const end = pgn.indexOf('\n', i)
+      i = end < 0 ? n : end + 1
+    } else if (c === '(') {
+      depth++
+      i++
+    } else if (c === ')') {
+      if (depth === 0) return []
+      depth--
+      i++
+    } else if (c === '}') return []
+    else {
+      let j = i + 1
+      while (j < n && !WORD_END.test(pgn[j])) j++
+      let word = pgn.slice(i, j)
+      i = j
+      if (depth > 0 || word[0] === '$') continue
+      if (RESULTS.has(word)) return numbered || pgn.slice(i).trim() !== '' ? [] : sans
+      if (word[0] >= '0' && word[0] <= '9') {
+        const number = MOVE_NUMBER.exec(word)
+        if (number) {
+          word = word.slice(number[0].length)
+          if (word === '') {
+            numbered = true
+            continue
+          }
+        }
+      }
+      sans.push(word)
+      numbered = false
+    }
+  }
+  return numbered || depth > 0 ? [] : sans
+}
+
+/**
+ * PGN → standard UCI with chess.js's own PGN reader; [] when it can't be read. The reference `pgnSans` and the
+ * matcher's replay are tested against; the sync no longer calls it (it replays every game a second time).
+ */
 export function pgnToUci(pgn: string): string[] {
   try {
     const chess = new Chess()
@@ -74,17 +144,21 @@ export function clockOf(timeControl: string | undefined): string | null {
   return m ? `${m[1]}+${m[2] ?? '0'}` : null
 }
 
-/** A row as a game you played; null when it isn't a rated standard blitz/rapid/classical game of yours with moves. */
-export function toPlayedGame(row: ChesscomGameJson, username: string): PlayedGame | null {
-  const speed = row.time_class
-  if (!row.rated || row.rules !== 'chess' || !isGameSpeed(speed) || !row.pgn) return null
+/** The side you played in a rated standard blitz/rapid/classical game; null for any other row. Reads no moves. */
+export function sideIn(row: ChesscomGameJson, username: string): Side | null {
+  if (!row.rated || row.rules !== 'chess' || !isGameSpeed(row.time_class)) return null
   const name = username.toLowerCase()
-  let side: Side
-  if (row.white.username.toLowerCase() === name) side = 'white'
-  else if (row.black.username.toLowerCase() === name) side = 'black'
-  else return null
-  const moves = pgnToUci(row.pgn)
-  if (moves.length === 0) return null
+  if (row.white.username.toLowerCase() === name) return 'white'
+  if (row.black.username.toLowerCase() === name) return 'black'
+  return null
+}
+
+/** A row as a game you played, its moves in SAN; null when it isn't a rated standard blitz/rapid/classical game of yours with moves. */
+export function toSiteGame(row: ChesscomGameJson, username: string, side: Side | null = sideIn(row, username)): SiteGame | null {
+  const speed = row.time_class
+  if (side === null || !isGameSpeed(speed) || !row.pgn) return null
+  const sans = pgnSans(row.pgn)
+  if (sans.length === 0) return null
   const you = row[side]
   const opponent = row[side === 'white' ? 'black' : 'white']
   return {
@@ -92,7 +166,8 @@ export function toPlayedGame(row: ChesscomGameJson, username: string): PlayedGam
     playedAt: row.end_time * 1000,
     side,
     rating: you.rating ?? null,
-    moves,
+    sans,
+    whole: true,
     result: outcomeFor(you, opponent),
     speed,
     clock: clockOf(row.time_control),
@@ -117,26 +192,29 @@ async function getJson(url: string, fetchImpl: typeof fetch): Promise<unknown> {
 }
 
 /**
- * Your recent games: the newest months first, until MAX_GAMES games not in `known` are found or MAX_MONTHS
- * months are read. Throws a ChesscomError (not-found for a 404, unavailable otherwise).
+ * Your recent games, their moves in SAN: the newest months first, until MAX_GAMES games not in `known` are found
+ * or MAX_MONTHS months are read. Throws a ChesscomError (not-found for a 404, unavailable otherwise).
  */
 export async function fetchChesscomGames(
   username: string,
   known: ReadonlySet<string>,
   fetchImpl: typeof fetch = fetch,
   opts: { maxGames?: number; maxMonths?: number; includeMonth?: (archiveUrl: string) => boolean } = {},
-): Promise<PlayedGame[]> {
+): Promise<SiteGame[]> {
   const maxGames = opts.maxGames ?? MAX_GAMES
   const maxMonths = opts.maxMonths ?? MAX_MONTHS
   const archives = (await getJson(archivesUrl(username), fetchImpl)) as { archives?: unknown }
   const months = Array.isArray(archives.archives) ? archives.archives.filter((u): u is string => typeof u === 'string') : []
-  const out: PlayedGame[] = []
+  const out: SiteGame[] = []
   for (const month of months.slice().reverse().filter(opts.includeMonth ?? (() => true)).slice(0, maxMonths)) {
     const body = (await getJson(month, fetchImpl)) as { games?: unknown }
     const rows = Array.isArray(body.games) ? (body.games as ChesscomGameJson[]) : []
     for (const row of rows.slice().reverse()) {
-      const game = toPlayedGame(row, username)
-      if (game === null || known.has(game.id)) continue
+      // The filter and the stored ids first: a game we won't keep costs no reading of its PGN.
+      const side = sideIn(row, username)
+      if (side === null || known.has(gameId(row.url))) continue
+      const game = toSiteGame(row, username, side)
+      if (game === null) continue
       out.push(game)
       if (out.length >= maxGames) return out
     }
