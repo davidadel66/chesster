@@ -5,7 +5,7 @@ import { AVAILABLE, OPENINGS } from '../openings'
 import type { OpeningId } from '../openings'
 import type { GameSummary } from '../progress/progress'
 import type { OpeningTree } from '../tree/types'
-import { gameId, pgnToUci, toSiteGame as fromChesscom } from './chesscom'
+import { pgnToUci, toSiteGame as fromChesscom } from './chesscom'
 import type { ChesscomGameJson } from './chesscom'
 import { matchAll } from './import'
 import { sanToUci, toSiteGame as fromLichess } from './lichess'
@@ -106,6 +106,5 @@ describe('the one-replay walk', () => {
     const italian = readTree('italian')
     expect(walkGame({ ...game, whole: true }, available)!.summary(italian, 'chesscom')).toBeNull()
     expect(walkGame(game, available)!.summary(italian, 'lichess')!.moves).toEqual(sanToUci(sans.slice(0, 8)))
-    expect(gameId('https://www.chess.com/game/live/7')).toBe('chesscom-7')
   })
 })

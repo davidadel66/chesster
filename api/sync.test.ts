@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fakeDeps } from './_lib/fake'
 import type { FakeDb } from './_lib/fake'
+import { walkCount } from '../src/games/match'
 import { handle as sync } from './sync'
 
 const USER = { id: 'u1', email: 'd@example.com' }
@@ -290,8 +291,10 @@ describe('POST /api/sync', () => {
       },
       () => NOW,
     )
+    const played = walkCount.plies
     const body = (await (await sync(req(), deps)).json()) as { added: number; skipped: boolean; connections: { last_error: string | null }[] }
     expect(body).toMatchObject({ added: 0, skipped: false })
+    expect(walkCount.plies - played, 'a stored game is not replayed, on either site').toBe(0)
     expect(body.connections.map((c) => c.last_error)).toEqual([null, null])
     expect(urls).toHaveLength(3) // Lichess's export, Chess.com's archives list and its current month
     expect(d.tables.games.map((g) => g.summary)).toEqual([{ marker: 'g1' }, { marker: 'chesscom-8' }])

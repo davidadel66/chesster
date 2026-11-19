@@ -58,7 +58,7 @@ const MOVE_NUMBER = /^\d+\.+/
 /**
  * The SAN moves of a PGN, read out of its movetext without playing them: the headers, `{…}` and `;` comments,
  * move numbers, NAGs, variations and the result are dropped. [] when the movetext can't be read (an unclosed
- * comment, a move number with no move, anything after the result). Whether the moves are legal is the
+ * comment, a move number with no move, anything after the result, a header that isn't one quoted value). Whether the moves are legal is the
  * matcher's to find out (`SiteGame.whole`).
  */
 export function pgnSans(pgn: string): string[] {
@@ -70,6 +70,8 @@ export function pgnSans(pgn: string): string[] {
     if (pgn[i] !== '[') break
     const end = pgn.indexOf('\n', i)
     if (end < 0) return []
+    // One quoted value a header: chess.js reads no game from a value with a quote in it, so neither do we.
+    if (pgn.slice(i, end).split('"').length !== 3) return []
     i = end + 1
   }
   const sans: string[] = []

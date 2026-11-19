@@ -81,6 +81,9 @@ describe('chesscom', () => {
       '1. e4 e5 1-0 2. Nf3', // moves after the result
       '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6 4. O-O-O', // a move that can't be played
       'not a pgn 9. zz',
+      '[Event "Bob \\"The\\" Arena"]\n\n1. e4 e5 1-0', // a quote inside a header's value
+      '[Event "Bob "The" Arena"]\n\n1. e4 e5 1-0',
+      '[Event unquoted]\n\n1. e4 e5 1-0',
     ]
     for (const pgn of pgns) {
       expect(pgnToUci(pgn), pgn).toEqual([])

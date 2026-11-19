@@ -21,7 +21,7 @@ import type { SyncFixture } from './sync-fixture'
  *   npm run bench-sync -- --games <file> --user <name>   a local export instead: a Chess.com archive month (JSON) or
  *                                                        a Lichess export (NDJSON); keep it out of git (*.games.json, *.games.ndjson)
  *   npm run bench-sync -- --write-golden                 rewrite src/games/__fixtures__/walk.golden.json from the
- *                                                        fixture with this matcher (after a tree rebuild; see walk.test.ts)
+ *                                                        fixture with this matcher (after a tree rebuild; see src/games/import.test.ts)
  */
 const GOLDEN = 'src/games/__fixtures__/walk.golden.json'
 const ROUNDS = 5
@@ -86,7 +86,7 @@ const rounds = Array.from({ length: ROUNDS }, () => ({
 const median = (xs: number[]): number => xs.slice().sort((a, b) => a - b)[Math.floor(xs.length / 2)]
 const ms = (x: number): string => x.toFixed(1).padStart(8)
 const total = (r: Round): number => r.parse + r.detect + r.match
-console.log(`${file ?? 'the seeded fixture'}: ms, the first run (cold: it builds the trees' indexes) and the median of ${ROUNDS}`)
+console.log(`${file ?? 'the seeded fixture'}: ms, the first run (its first site builds the trees' indexes) and the median of ${ROUNDS}`)
 console.log(`${'site'.padEnd(9)} ${'games'.padStart(5)} ${'matched'.padStart(7)}  ${'run'.padEnd(6)} ${'parse'.padStart(8)} ${'detect'.padStart(8)} ${'match'.padStart(8)} ${'total'.padStart(8)}`)
 for (const site of ['chesscom', 'lichess'] as const) {
   const runs = rounds.map((r) => r[site])

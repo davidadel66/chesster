@@ -65,7 +65,7 @@ Vitest, colocated (`src/games/*.test.ts`) and `api/sync.test.ts`. No UI change, 
 
 Warm (median of 5 runs) the after totals are 242 and 239 ms. On two real archive months of a public account kept locally from the investigation (`--games`; 439 games, 84 matched; not committed): 4520 ms before, 681 ms after (first runs). What is left is chess.js playing the matched games' moves once (about 45 µs a ply).
 
-**Identical output.** `src/games/walk.test.ts` deep-equals the walk's summaries, and `openingOf` + `matchGame`'s, with `src/games/__fixtures__/walk.golden.json`: 35 fixture games (18 as a Chess.com month, 17 as Lichess rows; 12 in an opening, 6 as White and 6 as Black; 7 "you", 2 "opponent", 3 "line-ended"; 23 in none), written by master's matcher before the change. Rewriting the file with the new matcher gives the same bytes. Outside the suite: all 488 fixture games (164 summaries) and the 439 real games (84 summaries) give byte-identical JSON before and after.
+**Identical output.** `src/games/import.test.ts` deep-equals the walk's summaries, and `openingOf` + `matchGame`'s, with `src/games/__fixtures__/walk.golden.json`: 35 fixture games (18 as a Chess.com month, 17 as Lichess rows; 12 in an opening, 6 as White and 6 as Black; 7 "you", 2 "opponent", 3 "line-ended"; 23 in none), written by master's matcher before the change. Rewriting the file with the new matcher gives the same bytes. Outside the suite: all 488 fixture games (164 summaries) and the 439 real games (84 summaries) give byte-identical JSON before and after.
 
 **Database round trips of a nothing-new sync** (one Lichess and one Chess.com connection, one stored game each): **7**, asserted in `api/sync.test.ts`: the connections; then per site two reads of its stored ids (the page, and the empty page that ends the read) and the connection write. `auth.getUser` is not a table query and is not in the log.
 
@@ -77,3 +77,27 @@ Warm (median of 5 runs) the after totals are 242 and 239 ms. On two real archive
 - Lichess rows are all split into SAN (a string split) before the stored-id filter in `syncConnection`, because the cursor needs every fetched game's time; nothing is replayed for a stored game.
 
 **Left for later.** `.vision/map.json` still names `positionsAlong` (gone; `replayOf` and `walkGame` replace it) under "Match and store": the map wants its update when the feature lands. `pgnToUci` and `sanToUci` stay exported as the tests' and e2e fixtures' helpers; the sync no longer calls them.
+
+### Reviews (agent, 2026-11-19)
+
+Three read-only reviews of ff19bef: standards, spec, correctness. The correctness review ran master's readers and matcher against the new ones on 31,232 inputs (the 244 fixture games in both shapes, every truncation at 0–24 plies, an illegal move injected at each of those plies on both paths, CRLF PGNs): 7,670 in an opening, no differing summary and no game stored by one and not the other.
+
+Fixed:
+- **A `"` inside a PGN header's value** (`[Event "Bob \"The\" Arena"]`): chess.js reads no game from it, `pgnSans` skipped the header and read the moves, so the game would have been stored. `pgnSans` now reads no moves unless each header is one quoted value; tested against `pgnToUci`.
+- The walk's tests are `src/games/import.test.ts` (they were `walk.test.ts`, colocated with no module).
+- The matcher's replay variable is `replay`, not `line` (CONTEXT.md keeps "line" for a path through a tree).
+- A stray `gameId` assertion in the illegal-move test is gone.
+- The nothing-new sync test also asserts that no ply is replayed, which pins "a stored Lichess game is dropped before any replay".
+- The bench's header no longer calls the Lichess first run cold (the Chess.com run before it builds the indexes).
+
+Rejected, with the reason:
+- *`whole` should be read off the source*: the matcher would then know a site's quirk; the reader that knows its PGN reader's rule sets the flag.
+- *`walkCount` is test instrumentation in the module*: the ticket allows it, and "one replay per game" has no other observable.
+- *`Status:` should be the bare label*: this repo's built tickets carry the branch and the hand-off in that line (one-tree 01–04).
+- *`band`, `--user`, `FIXTURE_USER` wording; the optional `side` argument of `toSiteGame`; `pgnToUci` kept for tests; the repeated `available` filter in the test and the bench; `generateFixture`'s defaulted count and seed*: existing names (`BandTree`), a site's username, or small costs not worth another seam.
+- *The tokenizer test covers the golden's 18 Chess.com games, not all 244*: the suite stays small; the full set was compared outside it (above).
+- *The "before" numbers can't be re-run from the repo*: `bench-sync` times the readers and matcher it is checked out with, and master's reader API (`toPlayedGame`) is gone; the before figures above came from master's `toPlayedGame` → `openingOf` → `matchGame` over the same generated fixture.
+- *The bench's "parse" leaves out `JSON.parse` of the month and the NDJSON*: the same on both sides, and not what the ticket changes.
+- *Only `*.games.json` / `*.games.ndjson` are git-ignored*: an ignore rule needs a name; the script's usage says which.
+
+Known, on inputs Chess.com doesn't serve: a comment after the result, `1. ... e5`, CR-only newlines or headers on the moves' line read as no moves where chess.js reads the game; a leading BOM or a `--` null move the other way round (chess.js's PGN reader refuses them, the tokenizer and `move` take them).
