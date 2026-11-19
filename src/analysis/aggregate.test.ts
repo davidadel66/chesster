@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { GameSummary } from '../progress/progress'
 import {
+  listedGames,
   DEFAULT_FILTERS,
   analysedGames,
   filterGames,
@@ -127,6 +128,20 @@ describe('analysedGames', () => {
     const games = { a: a.game, b: b.game, bot: bot.game, norow: noRow.game, misfit: { ...misfit.game, moves: ['e2e4'] }, old: { ...a.game, moves: undefined } }
     const rows = { a: a.row, b: b.row, bot: bot.row, misfit: misfit.row, old: { ...a.row, id: 'old' } }
     expect(analysedGames(games, rows).map((g) => g.id)).toEqual(['b', 'a'])
+  })
+})
+
+describe('listedGames', () => {
+  it('is every game the page is over, newest first, with or without a row: bot games and games without moves are left out', () => {
+    const a = game({ id: 'a', daysAgo: 3 })
+    const b = game({ id: 'b', daysAgo: 1 })
+    const bot = game({ id: 'bot', source: 'bot' })
+    const games = { a: a.game, b: b.game, bot: bot.game, old: { ...a.game, moves: undefined } }
+    expect(listedGames(games)).toEqual([
+      { id: 'b', game: b.game },
+      { id: 'a', game: a.game },
+    ])
+    expect(filterGames(listedGames(games), { ...DEFAULT_FILTERS, range: '30d' }, NOW + 28 * DAY).map((g) => g.id), 'the filters take them too').toEqual(['b'])
   })
 })
 

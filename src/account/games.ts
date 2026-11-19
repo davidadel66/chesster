@@ -13,10 +13,10 @@ import { supabase } from './supabase'
 export async function loadAccountGames(userId: string): Promise<Record<string, GameSummary>> {
   const client = supabase
   if (!client) return {}
-  const rows = await fetchAllPages(async (from, to) => {
-    const { data, error } = await client.from('games').select('id, summary').eq('user_id', userId).order('id').range(from, to)
+  const rows = await fetchAllPages(async (from, to, first) => {
+    const { data, error, count } = await client.from('games').select('id, summary', first ? { count: 'exact' } : undefined).eq('user_id', userId).order('id').range(from, to)
     if (error) throw new Error(error.message)
-    return (data ?? []) as { id: string; summary: GameSummary }[]
+    return { rows: (data ?? []) as { id: string; summary: GameSummary }[], total: count }
   })
   const out: Record<string, GameSummary> = {}
   for (const row of rows) out[row.id] = withoutLevel(row.summary)

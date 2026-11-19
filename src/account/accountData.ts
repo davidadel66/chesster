@@ -1,0 +1,158 @@
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react'
+import type { AnalysisRow } from '../analysis/queue'
+import type { GameSummary } from '../progress/progress'
+import { loadAnalysisRows } from './analysis'
+import { loadConnections } from './connections'
+import type { Connection, SyncAnswer } from './connections'
+import { loadAccountGames } from './games'
+import type { Session } from './session'
+
+/**
+ * The account's data, read once (fast-sync spec "One account store"; ADR 0010): the connections, the games and
+ * the analysis rows, each its own load, held by Root and passed down as props. Signed in, the three are read in
+ * parallel, once; after that the store changes only through its actions and no page reads. The transitions are
+ * the pure `accountReducer`; `useAccountData` runs the reads.
+ */
+export type Load<T> = { status: 'loading' } | { status: 'error'; message: string } | { status: 'done'; value: T }
+
+/** A load's value once it is read, else `fallback`. */
+export const valueOr = <T, F>(load: Load<T>, fallback: F): T | F => (load.status === 'done' ? load.value : fallback)
+
+export interface AccountData {
+  connections: Load<Connection[]>
+  games: Load<Record<string, GameSummary>>
+  analysis: Load<Record<string, AnalysisRow>>
+  /** The games' last reload failed after a good read (the games on show may be behind): its message, until a read lands. */
+  gamesReloadError: string | null
+}
+
+export type AccountPart = 'connections' | 'games' | 'analysis'
+type PartValue = { [P in AccountPart]: AccountData[P] extends Load<infer T> ? T : never }
+
+const LOADING = { status: 'loading' } as const
+export const ACCOUNT_LOADING: AccountData = { connections: LOADING, games: LOADING, analysis: LOADING, gamesReloadError: null }
+/** Signed out, or accounts off: nothing, and nothing to wait for. */
+export const ACCOUNT_EMPTY: AccountData = {
+  connections: { status: 'done', value: [] },
+  games: { status: 'done', value: {} },
+  analysis: { status: 'done', value: {} },
+  gamesReloadError: null,
+}
+
+/** The data with the account it belongs to: an action for another account (a read that lands late) changes nothing. */
+export interface AccountState {
+  userId: string | null
+  data: AccountData
+}
+
+export type AccountAction =
+  /** An account signed in (or out: null): everything starts over. */
+  | { type: 'start'; userId: string | null }
+  /** A read of the part begins: a failed part goes back to loading (the Retry); a loaded one keeps its rows on show. */
+  | { type: 'reading'; userId: string; part: AccountPart }
+  | { [P in AccountPart]: { type: 'loaded'; userId: string; part: P; value: PartValue[P] } }[AccountPart]
+  /** A read failed: the part's error, unless it was loaded (the rows stay). */
+  | { type: 'failed'; userId: string; part: AccountPart; message: string }
+  /** A sync's answer: its connections replace the store's. */
+  | { type: 'connections'; userId: string; connections: Connection[] }
+  | { type: 'putAnalysisRow'; userId: string; row: AnalysisRow }
+  | { type: 'setAnalysis'; userId: string; rows: Record<string, AnalysisRow> }
+
+export function accountReducer(state: AccountState, action: AccountAction): AccountState {
+  if (action.type === 'start') return { userId: action.userId, data: ACCOUNT_LOADING }
+  if (action.userId !== state.userId) return state
+  const { data } = state
+  const next = (change: Partial<AccountData>): AccountState => ({ ...state, data: { ...data, ...change } })
+  switch (action.type) {
+    case 'reading':
+      return data[action.part].status === 'error' ? next({ [action.part]: LOADING }) : state
+    case 'loaded':
+      return next({ [action.part]: { status: 'done', value: action.value }, ...(action.part === 'games' ? { gamesReloadError: null } : {}) })
+    case 'failed':
+      if (data[action.part].status !== 'done') return next({ [action.part]: { status: 'error', message: action.message } })
+      return action.part === 'games' ? next({ gamesReloadError: action.message }) : state
+    case 'connections':
+      return next({ connections: { status: 'done', value: action.connections } })
+    case 'putAnalysisRow':
+      // Before the rows are read there is nothing to put one among: the read brings it.
+      return data.analysis.status === 'done' ? next({ analysis: { status: 'done', value: { ...data.analysis.value, [action.row.id]: action.row } } }) : state
+    case 'setAnalysis':
+      return next({ analysis: { status: 'done', value: action.rows } })
+  }
+}
+
+/** What the pages see: the data of the account signed in; loading until its reads start; empty when signed out or off. */
+export function accountDataOf(state: AccountState, session: Session['status'], userId: string | null): AccountData {
+  if (session === 'off' || session === 'out') return ACCOUNT_EMPTY
+  return userId !== null && state.userId === userId ? state.data : ACCOUNT_LOADING
+}
+
+/**
+ * Whether a sync's answer means the stored games may differ from the store's, so they are read again: games were
+ * added, or rewritten by a re-import. Also for a throttled answer (another tab or device synced within the
+ * throttle, and its games aren't in this answer), and for a server from before `changed` that did sync (it may
+ * have rewritten games: read them, as the app always did).
+ */
+export const syncChangedGames = (answer: SyncAnswer): boolean => answer.skipped || answer.changed === undefined || answer.added + answer.changed > 0
+
+/** The store as Root passes it down: the data and its actions. */
+export interface AccountStore extends AccountData {
+  /** Reads a part again (all three with none): after a failed read (the Retry), or a disconnect. */
+  reload: (part?: AccountPart) => void
+  /** Applies a sync's answer: its connections replace the store's; the games are read again only if it changed them. */
+  applySync: (answer: SyncAnswer) => void
+  /** One analysis row written (the queue's, from ticket 03). */
+  putAnalysisRow: (row: AnalysisRow) => void
+  /** Every analysis row, read again by the queue (ticket 03). */
+  setAnalysis: (rows: Record<string, AnalysisRow>) => void
+}
+
+const READS: { [P in AccountPart]: (userId: string) => Promise<PartValue[P]> } = { connections: loadConnections, games: loadAccountGames, analysis: loadAnalysisRows }
+const PARTS: readonly AccountPart[] = ['connections', 'games', 'analysis']
+
+export function useAccountData(session: Session): AccountStore {
+  const userId = session.status === 'in' ? session.user.id : null
+  const [state, dispatch] = useReducer(accountReducer, { userId: null, data: ACCOUNT_LOADING })
+  // Only the latest read of a part lands (a reload can overlap the one before).
+  const latest = useRef<Record<AccountPart, number>>({ connections: 0, games: 0, analysis: 0 })
+  // The account the reads were started for: a sync or a Retry of an account since signed out touches nothing.
+  const startedFor = useRef<string | null>(null)
+  const read = useCallback(
+    (part: AccountPart) => {
+      if (userId === null || startedFor.current !== userId) return
+      const ticket = ++latest.current[part]
+      const current = () => latest.current[part] === ticket
+      dispatch({ type: 'reading', userId, part })
+      READS[part](userId).then(
+        (value) => current() && dispatch({ type: 'loaded', userId, part, value } as AccountAction),
+        (e: unknown) => current() && dispatch({ type: 'failed', userId, part, message: e instanceof Error ? e.message : String(e) }),
+      )
+    },
+    [userId],
+  )
+  // Signing in reads the three once; signing out (or in as someone else) starts over. Once per account: an effect
+  // run again for the same one (StrictMode's second run in development) reads nothing.
+  useEffect(() => {
+    if (startedFor.current === userId) return
+    startedFor.current = userId
+    dispatch({ type: 'start', userId })
+    for (const part of PARTS) read(part)
+  }, [userId, read])
+
+  const data = accountDataOf(state, session.status, userId)
+  const behind = data.gamesReloadError !== null
+  const reload = useCallback((part?: AccountPart) => (part ? [part] : PARTS).forEach(read), [read])
+  const applySync = useCallback(
+    (answer: SyncAnswer) => {
+      if (userId === null || startedFor.current !== userId) return
+      latest.current.connections++ // a read of the connections still on its way is older than the answer: it no longer lands
+      dispatch({ type: 'connections', userId, connections: answer.connections })
+      // Also when the last reload failed: the games on show are behind an earlier sync.
+      if (syncChangedGames(answer) || behind) read('games')
+    },
+    [userId, read, behind],
+  )
+  const putAnalysisRow = useCallback((row: AnalysisRow) => userId !== null && dispatch({ type: 'putAnalysisRow', userId, row }), [userId])
+  const setAnalysis = useCallback((rows: Record<string, AnalysisRow>) => userId !== null && dispatch({ type: 'setAnalysis', userId, rows }), [userId])
+  return useMemo(() => ({ ...data, reload, applySync, putAnalysisRow, setAnalysis }), [data, reload, applySync, putAnalysisRow, setAnalysis])
+}

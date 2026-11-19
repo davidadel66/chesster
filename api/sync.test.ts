@@ -88,11 +88,12 @@ describe('POST /api/sync', () => {
       },
       () => NOW,
     )
-    const body = (await (await sync(req(), deps)).json()) as { added: number; connections: { cursor: Record<string, unknown> }[] }
-    // The window again, not from the cursor; the stored game is rewritten, and only g2 counts as added.
+    const body = (await (await sync(req(), deps)).json()) as { added: number; changed: number; connections: { cursor: Record<string, unknown> }[] }
+    // The window again, not from the cursor; the stored game is rewritten (it counts as changed), and only g2 counts as added.
     expect(Number(new URL(urls[0]).searchParams.get('since'))).toBe(NOW - 365 * 86_400_000 + 1)
     expect(new URL(urls[0]).searchParams.get('max')).toBe('500')
     expect(body.added).toBe(1)
+    expect(body.changed).toBe(1)
     expect(d.tables.games.map((g) => g.id)).toEqual(['g1', 'g2'])
     const g1 = d.tables.games[0].summary as Record<string, unknown>
     expect(g1).toMatchObject({ result: 'win', speed: 'blitz', clock: '180+2', ratings: { white: 1550, black: 1500 } })
@@ -103,10 +104,11 @@ describe('POST /api/sync', () => {
     d.tables.games[0].summary = { marker: 'kept' }
     d.tables.connections[0].last_synced_at = new Date(NOW - 120_000).toISOString()
     answer = [lichessRow('g1', NOW - 2000, ITALIAN)]
-    const again = (await (await sync(req(), deps)).json()) as { added: number; connections: { cursor: Record<string, unknown> }[] }
+    const again = (await (await sync(req(), deps)).json()) as { added: number; changed: number; connections: { cursor: Record<string, unknown> }[] }
     expect(Number(new URL(urls[1]).searchParams.get('since'))).toBe(NOW - 500 + 1)
     expect(new URL(urls[1]).searchParams.get('max')).toBe('100')
     expect(again.added).toBe(0)
+    expect(again.changed).toBe(0)
     expect(d.tables.games[0].summary).toEqual({ marker: 'kept' })
     expect(again.connections[0].cursor).toEqual({ since: NOW - 500, summaryVersion: 6 })
   })
@@ -132,9 +134,10 @@ describe('POST /api/sync', () => {
       },
       () => NOW,
     )
-    const body = (await (await sync(req(), deps)).json()) as { added: number; connections: { cursor: Record<string, unknown> }[] }
+    const body = (await (await sync(req(), deps)).json()) as { added: number; changed: number; connections: { cursor: Record<string, unknown> }[] }
     expect(read.slice(1), 'the year’s months, newest first, not only the last one read').toEqual([months[3], months[2], months[1]])
     expect(body.added).toBe(1)
+    expect(body.changed).toBe(1)
     expect(d.tables.games.find((g) => g.id === 'chesscom-7')?.summary).toMatchObject({ result: 'win', speed: 'rapid', clock: '600+0', ratings: { white: 1480, black: 1510 } })
     expect(body.connections[0].cursor).toEqual({ lastMonth: '2026/10', summaryVersion: 6 })
   })
@@ -267,8 +270,8 @@ describe('POST /api/sync', () => {
     expect(d.tables.games[2].summary).toEqual({})
   })
 
-  it('a sync with nothing new makes 7 database round trips: the connections, then per site its stored ids (two pages) and its state', async () => {
-    // The baseline the fast-sync tickets lower. Each site hands back the one game already stored.
+  it('a sync with nothing new makes 5 database round trips: the connections, then per site its stored ids (one page, with the exact count) and its state', async () => {
+    // Ticket 01's baseline was 7: each stored-id read ended on an empty page. Each site hands back the one game already stored.
     const connection = (platform: string, username: string, cursor: Record<string, unknown>) => ({ user_id: 'u1', platform, username, verified: true, cursor, last_synced_at: new Date(NOW - 3_600_000).toISOString(), last_error: null })
     const stored = (id: string, platform: string) => ({ user_id: 'u1', id, platform, played_at: new Date(NOW - 2000).toISOString(), summary: { marker: id } })
     const d: FakeDb = {
@@ -293,7 +296,7 @@ describe('POST /api/sync', () => {
     )
     const played = walkCount.plies
     const body = (await (await sync(req(), deps)).json()) as { added: number; skipped: boolean; connections: { last_error: string | null }[] }
-    expect(body).toMatchObject({ added: 0, skipped: false })
+    expect(body).toMatchObject({ added: 0, changed: 0, skipped: false })
     expect(walkCount.plies - played, 'a stored game is not replayed, on either site').toBe(0)
     expect(body.connections.map((c) => c.last_error)).toEqual([null, null])
     expect(urls).toHaveLength(3) // Lichess's export, Chess.com's archives list and its current month
@@ -301,10 +304,8 @@ describe('POST /api/sync', () => {
     expect(d.log!.map((q) => `${q.table} ${q.op}`)).toEqual([
       'connections select',
       'games select', // Lichess's stored ids
-      'games select', // … and the empty page that ends the read
       'connections upsert',
       'games select', // Chess.com's stored ids
-      'games select',
       'connections upsert',
     ])
   })

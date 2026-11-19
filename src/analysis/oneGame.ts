@@ -3,7 +3,7 @@ import type { Side } from '../openings'
 import type { GameOutcome, GameSource, GameSpeed, GameSummary } from '../progress/progress'
 import { moveLabel, playUci } from '../tree/format'
 import { STAGE_LABEL, focusOf } from './aggregate'
-import type { AnalysedGame, StageFocus } from './aggregate'
+import type { AnalysedGame, ListedGame, StageFocus } from './aggregate'
 import type { Grade } from './grades'
 import { STAGES, moverAt, stageOf, stageRange } from './stages'
 import type { StageName } from './stages'
@@ -50,6 +50,11 @@ export function gameRow({ id, game, row }: AnalysedGame): GameRow {
     stages: bands(row.stages).map((b) => ({ stage: b.stage, share: (b.end - b.start) / row.stages.plies })),
     turningPoint,
   }
+}
+
+/** A game's row before its analysis is known (the rows are still being read): its own facts, the rest blank. */
+export function waitingRow({ id, game }: ListedGame): GameRow {
+  return { id, playedAt: game.playedAt, site: game.source, speed: game.speed ?? null, openingId: game.openingId, side: game.side, result: game.result, accuracy: null, stages: [], turningPoint: null }
 }
 
 // ---- One game ----

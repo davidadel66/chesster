@@ -3,7 +3,8 @@ import type { AnalysisRow } from '../analysis/queue'
 import { localDate, streak } from '../progress/progress'
 import type { GameSummary, Progress } from '../progress/progress'
 import { PLATFORM_LABEL } from './connections'
-import type { Connection, ConnectionsLoad } from './connections'
+import type { Load } from './accountData'
+import type { Connection } from './connections'
 
 /**
  * What the Profile page shows for each connected site (`#/profile`): one explicit state per row, derived from
@@ -22,10 +23,10 @@ export type RowView =
   | { state: 'connected'; connection: Connection; syncing: boolean; gamesLink: boolean }
 
 /** `latest` wins over a read that predates it: a site just connected shows, a site just disconnected doesn't. */
-export function connectionRow(load: ConnectionsLoad, platform: Connection['platform'], action: RowAction, latest: RowLatest = null): RowView {
+export function connectionRow(load: Load<Connection[]>, platform: Connection['platform'], action: RowAction, latest: RowLatest = null): RowView {
   if (load.status === 'loading') return { state: 'loading' }
   if (load.status === 'error') return { state: 'error', message: load.message }
-  const read = load.connections.find((c) => c.platform === platform) ?? null
+  const read = load.value.find((c) => c.platform === platform) ?? null
   const connection = latest === 'gone' ? null : (read ?? (latest?.platform === platform ? latest : null))
   if (connection === null) return { state: 'not-connected', connecting: action === 'connecting' || action === 'syncing' }
   return { state: 'connected', connection, syncing: action === 'syncing', gamesLink: connection.last_synced_at !== null && connection.last_error === null }

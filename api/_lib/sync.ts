@@ -25,6 +25,7 @@ import { HttpError } from './http'
 export interface SyncResult {
   connections: Connection[]
   added: number
+  changed: number // stored games rewritten by this sync (the re-import): the browser reads the games again
   skipped: boolean // throttled: nothing was fetched
 }
 
@@ -32,21 +33,27 @@ export async function syncUser(deps: Deps, userId: string, loadTree: (id: Openin
   const connections = await connectionsOf(deps, userId)
   const now = deps.now()
   const newest = connections.reduce((m, c) => Math.max(m, c.last_synced_at ? Date.parse(c.last_synced_at) : 0), 0)
-  if (newest > 0 && now - newest < USER_SYNC_THROTTLE_MS) return { connections, added: 0, skipped: true }
+  if (newest > 0 && now - newest < USER_SYNC_THROTTLE_MS) return { connections, added: 0, changed: 0, skipped: true }
 
   let added = 0
+  let changed = 0
   const out: Connection[] = []
   let unsaved: SyncStateError | null = null
   for (const c of connections) {
     try {
-      out.push(await syncConnection(deps, c, loadTree, (n) => (added += n)))
+      out.push(
+        await syncConnection(deps, c, loadTree, (n, rewritten) => {
+          added += n
+          changed += rewritten
+        }),
+      )
     } catch (e) {
       if (!(e instanceof SyncStateError)) throw e
       unsaved ??= e // the other sites still get their turn
     }
   }
   if (unsaved) throw unsaved
-  return { connections: out, added, skipped: false }
+  return { connections: out, added, changed, skipped: false }
 }
 
 /** A connection's sync state (cursor, last sync, last error) could not be written: the sync can't claim anything. */
@@ -59,12 +66,12 @@ async function saveState(deps: Deps, next: Connection): Promise<void> {
   if (error) throw new SyncStateError(500, `could not save the sync state of ${SITE[next.platform]}: ${error.message}`)
 }
 
-/** Every stored id, paged past the project's row cap (ordered by the key, so pages neither overlap nor skip). */
+/** Every stored id, paged past the project's row cap (ordered by the key, so pages neither overlap nor skip); the first page asks for the exact count, so the read ends without an empty page. */
 async function knownIds(deps: Deps, userId: string, platform: 'lichess' | 'chesscom'): Promise<Set<string>> {
-  const rows = await fetchAllPages(async (from, to) => {
-    const { data, error } = await deps.supabase.from('games').select('id').eq('user_id', userId).eq('platform', platform).order('id').range(from, to)
+  const rows = await fetchAllPages(async (from, to, first) => {
+    const { data, error, count } = await deps.supabase.from('games').select('id', first ? { count: 'exact' } : undefined).eq('user_id', userId).eq('platform', platform).order('id').range(from, to)
     if (error) throw new HttpError(500, `could not read the stored games: ${error.message}`)
-    return (data ?? []) as { id: string }[]
+    return { rows: (data ?? []) as { id: string }[], total: count }
   })
   return new Set(rows.map((g) => g.id))
 }
@@ -77,7 +84,7 @@ export async function syncConnection(
   deps: Deps,
   c: Connection,
   loadTree: (id: OpeningId) => Promise<OpeningTree>,
-  count: (n: number) => void,
+  count: (added: number, changed: number) => void,
 ): Promise<Connection> {
   const now = deps.now()
   let next: Connection
@@ -111,7 +118,8 @@ export async function syncConnection(
       const { error } = await deps.supabase.from('games').upsert(rows, { onConflict: 'user_id,id', ignoreDuplicates: !overwrite })
       if (error) throw new HttpError(500, `could not save the games: ${error.message}`)
     }
-    count(rows.filter((r) => !known.has(r.id)).length) // a rewritten game isn't a new one
+    const stored = rows.filter((r) => known.has(r.id)).length // a rewritten game isn't a new one
+    count(rows.length - stored, overwrite ? stored : 0)
     next = { ...c, cursor: cursor as Record<string, unknown>, last_synced_at: new Date(now).toISOString(), last_error: null }
   } catch (e) {
     // Not synced: the cursor and the last sync's time stay, so the next sync reads the same games again.

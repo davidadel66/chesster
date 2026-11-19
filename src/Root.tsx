@@ -1,6 +1,6 @@
 import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { useAccountGames } from './account/accountGames'
+import { useAccountData, valueOr } from './account/accountData'
 import { useAnalysisQueue } from './account/analysisQueue'
 import { saveBotGame } from './account/games'
 import { createRemoteSaver, loadRemote, saveRemote } from './account/remote'
@@ -115,8 +115,11 @@ if (typeof window !== 'undefined') window.addEventListener('pagehide', () => rem
 export function Root() {
   const route = useRoute()
   const session = useSession()
-  // A visit syncs stale connected sites in the background, on each page load, sign-in and return to a stale tab (ADR 0004).
-  const visitSync = useVisitSync(session)
+  // The account's connections, games and analysis rows, read once per sign-in: every page shows this one copy (fast-sync 02).
+  const account = useAccountData(session)
+  // A visit syncs stale connected sites in the background, on each page load, sign-in and return to a stale tab (ADR 0004, 0010);
+  // the answer lands in the store.
+  const visitSync = useVisitSync(session, account)
   // Then your games are analysed in the background, while no bot game is busy (game-analysis spec, ADR 0005).
   const [botGameBusy, setBotGameBusy] = useState(false)
   const analysis = useAnalysisQueue(session, visitSync, botGameBusy)
@@ -227,9 +230,8 @@ export function Root() {
     }
   }, [recordFinal, toRebuild])
   // The bot plays at your rating: from the account's games when signed in (the record's until they're read), else
-  // from the record's imported games. The profile shows the same read.
-  const { games: accountGames, reload: reloadAccountGames } = useAccountGames(session, visitSync)
-  const gamesForRating = accountGames !== null && typeof accountGames === 'object' ? accountGames : progress.games
+  // from the record's imported games. The profile and My Games show the same copy.
+  const gamesForRating = session.status === 'in' ? valueOr(account.games, progress.games) : progress.games
   const botRating = useMemo(() => botRatingFor(yourRating(Object.values(gamesForRating), at)), [gamesForRating, at])
   const reports: ProgressReports = {
     onReview: (key, clean, kind = 'move') => {
@@ -262,9 +264,9 @@ export function Root() {
     )
   else if (route.name === 'landing') page = <Landing progress={progress} />
   else if (route.name === 'profile') page = (
-      <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} accountGames={accountGames} onGamesChanged={reloadAccountGames} />
+      <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} account={account} />
     )
-  else if (route.name === 'games') page = <GamesPage query={route.query} visitSync={visitSync} analysis={analysis} />
+  else if (route.name === 'games') page = <GamesPage query={route.query} account={account} visitSync={visitSync} analysis={analysis} />
   else if (route.name === 'progress')
     page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
   else if (!isAvailable(route.openingId)) page = <NotFound />

@@ -3,10 +3,12 @@ import { flushSync } from 'react-dom'
 import type { FormEvent, ReactNode } from 'react'
 import type { AnalysisQueue } from '../account/analysisQueue'
 import { ApiError } from '../account/api'
-import { PLATFORMS, PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, syncNow, useConnections } from '../account/connections'
-import type { Connection, ConnectionsLoad } from '../account/connections'
-import type { AccountGames } from '../account/accountGames'
+import { valueOr } from '../account/accountData'
+import type { AccountStore } from '../account/accountData'
+import { PLATFORMS, PLATFORM_LABEL, connectChesscom, connectLichess, disconnect, syncNow } from '../account/connections'
+import type { Connection } from '../account/connections'
 import { countSiteGames } from '../account/games'
+import { useNow } from '../account/now'
 import { callbackError, finishLichessConnect, forgetLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
 import {
   DELETE_WORD,
@@ -49,10 +51,8 @@ interface ProfilePageProps {
   progress: Progress
   /** When the record was read or last changed (Root's `at`): the card's streak and days are as of then. */
   now: number
-  /** The account's games (Root's read, `useAccountGames`): the ratings and each site's figures. */
-  accountGames: AccountGames
-  /** A tile connected, synced or disconnected a site: Root reads the games again. */
-  onGamesChanged: () => void
+  /** The account's connections and games (Root's one copy): the tiles, the ratings and each site's figures. */
+  account: AccountStore
 }
 
 /**
@@ -61,9 +61,9 @@ interface ProfilePageProps {
  * connected sites as tiles (connecting starts a sync), then Sign out and a quiet Delete account. A new account
  * (nothing connected) gets the same page, inviting. Every notice sits beside the action that caused it. Keyed
  * by the account, so signing in as someone else starts the page over. `visitSync` (Root): the connected tiles
- * say Syncing while the sync on visit runs, and read again when it finishes.
+ * say Syncing while the sync on visit runs; its answer lands in the store.
  */
-export function ProfilePage({ visitSync, analysis, progress, now, accountGames, onGamesChanged }: ProfilePageProps) {
+export function ProfilePage({ visitSync, analysis, progress, now, account }: ProfilePageProps) {
   const session = useSession()
   // Survives the switch to signed out, so "your account is gone" shows on the Sign in block.
   const [farewell, setFarewell] = useState<Notice | null>(null)
@@ -95,8 +95,7 @@ export function ProfilePage({ visitSync, analysis, progress, now, accountGames, 
           analysis={analysis}
           progress={progress}
           now={now}
-          accountGames={accountGames}
-          onGamesChanged={onGamesChanged}
+          account={account}
           onDeleted={setFarewell}
         />
       )}
@@ -109,23 +108,18 @@ interface HubProps extends ProfilePageProps {
   onDeleted: (n: Notice) => void
 }
 
-function AccountHub({ user, visitSync, analysis, progress, now: changedAt, accountGames, onGamesChanged, onDeleted }: HubProps) {
+function AccountHub({ user, visitSync, analysis, progress, now: changedAt, account, onDeleted }: HubProps) {
   // Root's `at` moves only when the record changes: a visit after midnight still reads today from the clock.
   const [visitedAt] = useState(Date.now)
   const now = Math.max(changedAt, visitedAt)
-  const { load, reload: reloadConnections } = useConnections(user.id, visitSync.version)
-  // The games (Root's read) are read again after the visit's sync and after a tile's own connect, sync or disconnect.
-  const games = accountGames !== null && typeof accountGames === 'object' ? accountGames : null
-  const reload = () => {
-    reloadConnections()
-    onGamesChanged()
-  }
+  const load = account.connections
+  const games = valueOr(account.games, null)
   // First run: the connections are read and none is there.
-  const fresh = load.status === 'done' && load.connections.length === 0
+  const fresh = load.status === 'done' && load.value.length === 0
   return (
     <main className="pf-hub" data-fresh={fresh || undefined}>
       <PlayerCard user={user} games={games} analysis={analysis} progress={progress} now={now} fresh={fresh} />
-      <Connections userId={user.id} load={load} reload={reload} games={games} analysis={analysis} visitSync={visitSync} fresh={fresh} />
+      <Connections userId={user.id} account={account} games={games} analysis={analysis} visitSync={visitSync} fresh={fresh} />
       <AccountFoot onDeleted={onDeleted} />
     </main>
   )
@@ -266,8 +260,7 @@ const IDLE: RowStatus = { action: 'idle', latest: null, notice: null }
 
 interface ConnectionsProps {
   userId: string
-  load: ConnectionsLoad
-  reload: () => void
+  account: AccountStore
   games: Record<string, GameSummary> | null
   analysis: AnalysisQueue
   visitSync: VisitSync
@@ -275,7 +268,8 @@ interface ConnectionsProps {
 }
 
 /** The connected sites (profiles 02): Lichess by its own sign-in, Chess.com by username; Disconnect forgets the games. */
-function Connections({ userId, load, reload, games, analysis, visitSync, fresh }: ConnectionsProps) {
+function Connections({ userId, account, games, analysis, visitSync, fresh }: ConnectionsProps) {
+  const { connections: load, applySync, reload } = account
   const [rows, setRows] = useState<Record<Platform, RowStatus>>({ lichess: IDLE, chesscom: IDLE })
   const [chesscomName, setChesscomName] = useState('')
   const [confirm, setConfirm] = useState<{ platform: Platform; count: number | null } | null>(null)
@@ -291,6 +285,7 @@ function Connections({ userId, load, reload, games, analysis, visitSync, fresh }
     setRow(platform, { action: 'syncing', latest, notice: connected === null ? null : { kind: 'info', text: connected } })
     try {
       const result = await syncNow()
+      applySync(result) // the store takes the answer's connections, and reads the games again only if it changed them
       const synced = result.connections.find((c) => c.platform === platform) ?? latest
       if (result.skipped && !waited) {
         const wait = syncWait(result.connections, Date.now()) + 1_000
@@ -307,8 +302,10 @@ function Connections({ userId, load, reload, games, analysis, visitSync, fresh }
       setRow(platform, { action: 'idle', latest: synced, notice })
     } catch (e) {
       setRow(platform, { action: 'idle', notice: { kind: 'error', text: `The sync failed: ${errorText(e)}`, retry: true } })
+      // No answer to apply: a site just connected is read into the store, and the games too (the sync may have stored some before it failed).
+      reload('connections')
+      reload('games')
     }
-    reload()
   }
 
   // Back from Lichess: finish the PKCE flow once, then clean the URL. A sign-in the user cancelled (or Lichess
@@ -380,10 +377,16 @@ function Connections({ userId, load, reload, games, analysis, visitSync, fresh }
     try {
       await disconnect(platform)
       setRow(platform, { action: 'idle', latest: 'gone', notice: { kind: 'info', text: `${PLATFORM_LABEL[platform]} disconnected; its games are forgotten.` } })
-      reload()
+      reload() // its games and their analyses went with it: all three are read again
     } catch (err) {
       setRow(platform, { action: 'idle', notice: { kind: 'error', text: errorText(err) } })
     }
+  }
+
+  // A tile's Retry of the failed read: the connections, and the games too if their read failed with it.
+  const retryReads = () => {
+    reload('connections')
+    if (account.games.status === 'error') reload('games')
   }
 
   const view = (platform: Platform): RowView => connectionRow(load, platform, rows[platform].action, rows[platform].latest)
@@ -461,7 +464,7 @@ function Connections({ userId, load, reload, games, analysis, visitSync, fresh }
             invite={fresh}
             delay={i * 0.08}
             connect={connectFor[p]}
-            onReload={reload}
+            onReload={retryReads}
             onSync={() => void sync(p, null, null)}
             onDisconnect={() => void askDisconnect(p)}
           />
@@ -508,6 +511,7 @@ interface SiteTileProps {
 /** One site: loading, a failed read with Retry, not connected with its Connect, or connected with its figures. */
 function SiteTile({ platform, view, status, figures, analysing, visitSync, invite, delay, connect, onReload, onSync, onDisconnect }: SiteTileProps) {
   const id = `connection-${platform}`
+  const now = useNow() // "synced 3 min ago" keeps counting while the page is open
   // The sync on visit shows on every connected tile the tile's own work isn't already speaking for; the menu
   // waits for it (a sync still running would write the site back).
   const visitSyncing = view.state === 'connected' && status.action === 'idle' && visitSync.status === 'syncing'
@@ -575,7 +579,7 @@ function SiteTile({ platform, view, status, figures, analysing, visitSync, invit
             <span className="pf-tile-synced">
               {syncing ? <Spinner /> : <span className="pf-live-dot" data-error={failed || undefined} />}
               <span className="pf-status-text" data-testid={`${id}-status`} data-error={failed}>
-                {syncing ? 'Syncing your games…' : (visitFailed ?? syncedText(view.connection))}
+                {syncing ? 'Syncing your games…' : (visitFailed ?? syncedText(view.connection, now))}
               </span>
             </span>
           </div>
