@@ -5,11 +5,13 @@ import type { Deps } from './deps'
  * A fake of the slice of Supabase the functions use, for Vitest: tables as arrays of rows, the chainable
  * query builder for select/eq/order/range/upsert/delete/maybeSingle, and auth.getUser by a token→user map.
  * `maxRows`, when set, caps every select the way a project's "Max rows" does: silently, after `range`.
+ * `failWrites` makes every upsert/insert into the named tables answer that error and write nothing.
  */
 export interface FakeDb {
   tables: Record<string, Record<string, unknown>[]>
   users: Record<string, { id: string; email: string | null }>
   maxRows?: number
+  failWrites?: Record<string, string>
 }
 
 function builder(db: FakeDb, table: string) {
@@ -37,6 +39,8 @@ function builder(db: FakeDb, table: string) {
       return { data: null, error: null }
     }
     if (op === 'upsert' || op === 'insert') {
+      const failure = db.failWrites?.[table]
+      if (failure !== undefined) return { data: null, error: { message: failure } }
       for (const p of payload) {
         const i = conflict.length ? rows().findIndex((r) => conflict.every((k) => r[k] === p[k])) : -1
         if (i >= 0 && ignoreDuplicates) continue // ON CONFLICT DO NOTHING
@@ -98,7 +102,7 @@ function builder(db: FakeDb, table: string) {
       payload = Array.isArray(p) ? p : [p]
       return api
     },
-    then(resolve: (v: { data: unknown; error: null }) => unknown, reject?: (e: unknown) => unknown) {
+    then(resolve: (v: { data: unknown; error: { message: string } | null }) => unknown, reject?: (e: unknown) => unknown) {
       return Promise.resolve(run()).then(resolve, reject)
     },
   }

@@ -14,7 +14,10 @@ import { HttpError } from './http'
 /**
  * Syncing an account's connected sites (profiles spec, ticket 03): per connection, fetch what is new, match
  * it with the shared matcher against the trees, insert the summaries, move the cursor; errors land on the
- * connection and never stop the others. The user-triggered sync is throttled to once a minute. A cursor from
+ * connection and never stop the others. `last_synced_at` and the cursor move only when a site's games were
+ * fetched and stored: a site that failed keeps both and gets `last_error`. When a site's state itself can't be
+ * written, the sync finishes the other sites and then fails as a whole (`SyncStateError`, a 500), since nothing
+ * stored would say so. The user-triggered sync is throttled to once a minute (from the last sync that worked). A cursor from
  * before game analysis makes its sync the one re-import (`overwrite`, src/games/sync.ts): the first-sync window
  * again, stored games included, upserted over the old summaries.
  */
@@ -32,10 +35,27 @@ export async function syncUser(deps: Deps, userId: string, loadTree: (id: Openin
 
   let added = 0
   const out: Connection[] = []
+  let unsaved: SyncStateError | null = null
   for (const c of connections) {
-    out.push(await syncConnection(deps, c, loadTree, (n) => (added += n)))
+    try {
+      out.push(await syncConnection(deps, c, loadTree, (n) => (added += n)))
+    } catch (e) {
+      if (!(e instanceof SyncStateError)) throw e
+      unsaved ??= e // the other sites still get their turn
+    }
   }
+  if (unsaved) throw unsaved
   return { connections: out, added, skipped: false }
+}
+
+/** A connection's sync state (cursor, last sync, last error) could not be written: the sync can't claim anything. */
+export class SyncStateError extends HttpError {}
+
+const SITE = { lichess: 'Lichess', chesscom: 'Chess.com' } as const
+
+async function saveState(deps: Deps, next: Connection): Promise<void> {
+  const { error } = await deps.supabase.from('connections').upsert(next, { onConflict: 'user_id,platform' })
+  if (error) throw new SyncStateError(500, `could not save the sync state of ${SITE[next.platform]}: ${error.message}`)
 }
 
 /** Every stored id, paged past the project's row cap (ordered by the key, so pages neither overlap nor skip). */
@@ -48,6 +68,10 @@ async function knownIds(deps: Deps, userId: string, platform: 'lichess' | 'chess
   return new Set(rows.map((g) => g.id))
 }
 
+/**
+ * One site's sync. Resolves to the connection as it now is: synced, or as it was with the failure in
+ * `last_error`. Throws a `SyncStateError` when that state could not be written.
+ */
 export async function syncConnection(
   deps: Deps,
   c: Connection,
@@ -55,6 +79,7 @@ export async function syncConnection(
   count: (n: number) => void,
 ): Promise<Connection> {
   const now = deps.now()
+  let next: Connection
   try {
     let cursor: LichessCursor | ChesscomCursor
     let rows: ReturnType<typeof gameRows>
@@ -83,13 +108,11 @@ export async function syncConnection(
       if (error) throw new HttpError(500, `could not save the games: ${error.message}`)
     }
     count(rows.filter((r) => !known.has(r.id)).length) // a rewritten game isn't a new one
-    const next: Connection = { ...c, cursor: cursor as Record<string, unknown>, last_synced_at: new Date(now).toISOString(), last_error: null }
-    await deps.supabase.from('connections').upsert(next, { onConflict: 'user_id,platform' })
-    return next
+    next = { ...c, cursor: cursor as Record<string, unknown>, last_synced_at: new Date(now).toISOString(), last_error: null }
   } catch (e) {
-    const message = e instanceof Error ? e.message : 'sync failed'
-    const next: Connection = { ...c, last_synced_at: new Date(now).toISOString(), last_error: message }
-    await deps.supabase.from('connections').upsert(next, { onConflict: 'user_id,platform' })
-    return next
+    // Not synced: the cursor and the last sync's time stay, so the next sync reads the same games again.
+    next = { ...c, last_error: e instanceof Error ? e.message : 'sync failed' }
   }
+  await saveState(deps, next)
+  return next
 }

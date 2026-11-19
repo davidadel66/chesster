@@ -62,7 +62,7 @@ export interface FakeState {
   connectionsDown: boolean;
   /**
    * POST /api/sync, as the server runs it: waits for `syncHold` when set; skips while any site synced within
-   * `syncThrottleMs` (0: never); a site that fails (`syncSiteError`) still answers 200 with `last_error` set;
+   * `syncThrottleMs` (0: never); a site that fails (`syncSiteError`) still answers 200 with `last_error` set and its last sync time kept;
    * while `syncDown` the function itself fails (500).
    */
   syncHold: Promise<void> | null;
@@ -287,7 +287,7 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
     }
     const at = new Date().toISOString();
     if (state.syncSiteError !== null) {
-      state.connections = state.connections.map((c) => ({ ...c, last_synced_at: at, last_error: state.syncSiteError }));
+      state.connections = state.connections.map((c) => ({ ...c, last_error: state.syncSiteError })); // not synced: the time stays
       return json(route, 200, { connections: state.connections, added: 0, skipped: false });
     }
     const added = state.pendingGames.length;

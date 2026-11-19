@@ -183,6 +183,67 @@ describe('POST /api/sync', () => {
     expect(body.connections.find((c) => c.platform === 'chesscom')?.last_error).toContain('Chess.com did not answer')
   })
 
+  it('a site that fails keeps its last sync time and cursor, with the failure on the connection', async () => {
+    const at = new Date(NOW - 3_600_000).toISOString()
+    const cursor = { since: NOW - 10_000, summaryVersion: 6 }
+    const d = dbWith([{ user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor, last_synced_at: at, last_error: null }])
+    const deps = fakeDeps(d, () => Promise.resolve(new Response('', { status: 500 })), () => NOW)
+    const res = await sync(req(), deps)
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { connections: { last_synced_at: string | null; last_error: string | null }[] }
+    expect(body.connections[0].last_error).toContain('Lichess did not answer')
+    expect(body.connections[0].last_synced_at, 'not synced: the time stays').toBe(at)
+    expect(d.tables.connections[0]).toMatchObject({ last_synced_at: at, cursor })
+    expect(d.tables.connections[0].last_error).toContain('Lichess did not answer')
+  })
+
+  it('games that could not be stored leave the connection unsynced, with the failure on it', async () => {
+    const cursor = { since: NOW - 10_000, summaryVersion: 6 }
+    const d = dbWith([{ user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor, last_synced_at: null, last_error: null }])
+    d.failWrites = { games: 'disk full' }
+    const deps = fakeDeps(d, () => Promise.resolve(new Response(lichessRow('g1', NOW - 1000, ITALIAN))), () => NOW)
+    const res = await sync(req(), deps)
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as { added: number; connections: { last_synced_at: string | null; last_error: string | null }[] }
+    expect(body.added).toBe(0)
+    expect(body.connections[0].last_error).toContain('could not save the games: disk full')
+    expect(body.connections[0].last_synced_at).toBeNull()
+    expect(d.tables.connections[0]).toMatchObject({ last_synced_at: null, cursor })
+    expect(d.tables.games).toHaveLength(0)
+  })
+
+  it('a sync whose state could not be saved is an error, not a success', async () => {
+    const d = dbWith([{ user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor: {}, last_synced_at: null, last_error: null }])
+    d.failWrites = { connections: 'connection reset' }
+    const deps = fakeDeps(d, () => Promise.resolve(new Response(lichessRow('g1', NOW - 1000, ITALIAN))), () => NOW)
+    const res = await sync(req(), deps)
+    expect(res.status).toBe(500)
+    expect(((await res.json()) as { error: string }).error).toContain('could not save the sync state of Lichess: connection reset')
+    expect(d.tables.games, 'the games were stored; the next sync reads them again and skips them').toHaveLength(1)
+    expect(d.tables.connections[0]).toMatchObject({ last_synced_at: null, cursor: {} })
+  })
+
+  it('a failed site whose failure could not be recorded is an error too, after the other sites had their turn', async () => {
+    const d = dbWith([
+      { user_id: 'u1', platform: 'lichess', username: 'DavidB', verified: true, cursor: {}, last_synced_at: null, last_error: null },
+      { user_id: 'u1', platform: 'chesscom', username: 'davidb', verified: false, cursor: {}, last_synced_at: null, last_error: null },
+    ])
+    d.failWrites = { connections: 'connection reset' }
+    const asked: string[] = []
+    const deps = fakeDeps(
+      d,
+      (input) => {
+        asked.push(new URL(String(input)).host)
+        return Promise.resolve(new Response('', { status: 500 }))
+      },
+      () => NOW,
+    )
+    const res = await sync(req(), deps)
+    expect(res.status).toBe(500)
+    expect(((await res.json()) as { error: string }).error).toContain('could not save the sync state of Lichess')
+    expect(asked).toContain('api.chess.com')
+  })
+
   it('knows every stored game past the row cap, so a stored game fetched again is neither re-imported nor counted', async () => {
     const stored = ['g1', 'g2', 'g3'].map((id) => ({ user_id: 'u1', id, platform: 'lichess', played_at: new Date(NOW - 2000).toISOString(), summary: {} }))
     const d: FakeDb = {
