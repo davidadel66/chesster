@@ -7,6 +7,8 @@ import type { Deps } from './deps'
  * `maxRows`, when set, caps every select the way a project's "Max rows" does: silently, after `range`.
  * A select asked for `{ count: 'exact' }` also answers `count`: every matching row, whatever the range or the cap.
  * `failWrites` makes every upsert/insert into the named tables answer that error and write nothing.
+ * `failUpdates` does the same for every update of the named tables.
+ * `missingColumns` names columns a table doesn't have yet: a write naming one answers PostgREST's PGRST204 and writes nothing.
  * `log`, when given, gets one entry per round trip (each awaited query: its table and operation), in order.
  */
 export interface FakeDb {
@@ -14,13 +16,15 @@ export interface FakeDb {
   users: Record<string, { id: string; email: string | null }>
   maxRows?: number
   failWrites?: Record<string, string>
-  log?: { table: string; op: 'select' | 'delete' | 'upsert' | 'insert' }[]
+  failUpdates?: Record<string, string>
+  missingColumns?: Record<string, string[]>
+  log?: { table: string; op: 'select' | 'delete' | 'upsert' | 'insert' | 'update' }[]
 }
 
 function builder(db: FakeDb, table: string) {
   const rows = () => (db.tables[table] ??= [])
   const filters: ((r: Record<string, unknown>) => boolean)[] = []
-  let op: 'select' | 'delete' | 'upsert' | 'insert' = 'select'
+  let op: 'select' | 'delete' | 'upsert' | 'insert' | 'update' = 'select'
   let payload: Record<string, unknown>[] = []
   let conflict: string[] = []
   let ignoreDuplicates = false
@@ -42,9 +46,15 @@ function builder(db: FakeDb, table: string) {
       db.tables[table] = rows().filter((r) => !matches.includes(r))
       return { data: null, error: null }
     }
-    if (op === 'upsert' || op === 'insert') {
-      const failure = db.failWrites?.[table]
+    if (op === 'upsert' || op === 'insert' || op === 'update') {
+      const failure = (op === 'update' ? db.failUpdates : db.failWrites)?.[table]
       if (failure !== undefined) return { data: null, error: { message: failure } }
+      const missing = (db.missingColumns?.[table] ?? []).find((col) => payload.some((p) => col in p))
+      if (missing !== undefined) return { data: null, error: { code: 'PGRST204', message: `Could not find the '${missing}' column of '${table}' in the schema cache` } }
+      if (op === 'update') {
+        for (const r of matches) Object.assign(r, payload[0])
+        return { data: null, error: null }
+      }
       for (const p of payload) {
         const i = conflict.length ? rows().findIndex((r) => conflict.every((k) => r[k] === p[k])) : -1
         if (i >= 0 && ignoreDuplicates) continue // ON CONFLICT DO NOTHING
@@ -104,12 +114,17 @@ function builder(db: FakeDb, table: string) {
       conflict = (o?.onConflict ?? '').split(',').filter(Boolean)
       return api
     },
+    update(p: Record<string, unknown>) {
+      op = 'update'
+      payload = [p]
+      return api
+    },
     insert(p: Record<string, unknown> | Record<string, unknown>[]) {
       op = 'insert'
       payload = Array.isArray(p) ? p : [p]
       return api
     },
-    then(resolve: (v: { data: unknown; error: { message: string } | null; count?: number }) => unknown, reject?: (e: unknown) => unknown) {
+    then(resolve: (v: { data: unknown; error: { message: string; code?: string } | null; count?: number }) => unknown, reject?: (e: unknown) => unknown) {
       db.log?.push({ table, op })
       return Promise.resolve(run()).then(resolve, reject)
     },

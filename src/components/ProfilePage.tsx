@@ -21,7 +21,6 @@ import {
   memberSince,
   profileStats,
   siteGames,
-  syncWait,
 } from '../account/profileView'
 import type { PracticeDay, RowAction, RowLatest, RowView, SiteFigures } from '../account/profileView'
 import { ratingChips } from '../account/ratings'
@@ -276,31 +275,22 @@ function Connections({ userId, account, games, analysis, visitSync, fresh }: Con
   const [chesscomName, setChesscomName] = useState('')
   const [confirm, setConfirm] = useState<{ platform: Platform; count: number | null } | null>(null)
   const confirmRef = useRef<HTMLDialogElement>(null)
-  // Each site's wait for the server's minute (a tile waits it out once), all cleared on leaving.
-  const waitTimers = useRef<Partial<Record<Platform, ReturnType<typeof setTimeout>>>>({})
-  useEffect(() => () => Object.values(waitTimers.current).forEach(clearTimeout), [])
   const setRow = (platform: Platform, next: Partial<RowStatus>) => setRows((r) => ({ ...r, [platform]: { ...r[platform], ...next } }))
 
   // The sync of a site just connected (or its Retry, or Sync now): the tile says Syncing, then shows the synced
-  // text. The server takes one sync a minute per account; when another site synced within it, the tile waits it out once.
-  const sync = async (platform: Platform, latest: Connection | null, connected: string | null, waited = false) => {
+  // text. The server's throttle is per site and never shows: an answer that left this site alone reads as fresh,
+  // and a site whose failure still stands keeps its message and Retry.
+  const sync = async (platform: Platform, latest: Connection | null, connected: string | null) => {
     setRow(platform, { action: 'syncing', latest, notice: connected === null ? null : { kind: 'info', text: connected } })
     try {
       const result = await syncNow()
       applySync(result) // the store takes the answer's connections and merges its game rows
       const synced = result.connections.find((c) => c.platform === platform) ?? latest
-      if (result.skipped && !waited) {
-        const wait = syncWait(result.connections, Date.now()) + 1_000
-        setRow(platform, { latest: synced, notice: { kind: 'info', text: `Another site synced under a minute ago; this one starts in ${Math.ceil(wait / 1_000)} s.` } })
-        clearTimeout(waitTimers.current[platform])
-        waitTimers.current[platform] = setTimeout(() => void sync(platform, synced, connected, true), wait)
-        return
-      }
-      const notice: RowNotice = result.skipped
-        ? { kind: 'info', text: 'A sync ran less than a minute ago; Retry in a minute.', retry: true }
-        : synced?.last_error
-          ? { kind: 'error', text: `The sync didn’t reach ${PLATFORM_LABEL[platform]}.`, retry: true }
-          : { kind: 'info', text: connected ?? 'Synced.' }
+      const notice: RowNotice | null = synced?.last_error
+        ? { kind: 'error', text: `The sync didn’t reach ${PLATFORM_LABEL[platform]}.`, retry: true }
+        : connected !== null || !result.skipped
+          ? { kind: 'info', text: connected ?? 'Synced.' }
+          : null
       setRow(platform, { action: 'idle', latest: synced, notice })
     } catch (e) {
       setRow(platform, { action: 'idle', notice: { kind: 'error', text: `The sync failed: ${errorText(e)}`, retry: true } })

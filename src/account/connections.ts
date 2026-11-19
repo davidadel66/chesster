@@ -8,6 +8,7 @@ export interface Connection {
   username: string
   verified: boolean
   last_synced_at: string | null
+  last_attempt_at?: string | null // when the server last started a sync of it (migration 0005; absent before it)
   last_error: string | null
 }
 
@@ -18,7 +19,12 @@ export const PLATFORMS: readonly Connection['platform'][] = ['lichess', 'chessco
 /** The account's connections; rejects when the read fails (the page shows it, with Retry). */
 export async function loadConnections(userId: string): Promise<Connection[]> {
   if (!supabase) return []
-  const { data, error } = await supabase.from('connections').select('platform, username, verified, last_synced_at, last_error').eq('user_id', userId)
+  const columns = 'platform, username, verified, last_synced_at, last_error'
+  const read = await supabase.from('connections').select(`${columns}, last_attempt_at`).eq('user_id', userId)
+  if (!read.error) return (read.data ?? []) as Connection[]
+  // Postgres knows no such column (42703): migration 0005 isn't applied yet. Read without it; no site then has an attempt time.
+  if (read.error.code !== '42703') throw new Error(read.error.message)
+  const { data, error } = await supabase.from('connections').select(columns).eq('user_id', userId)
   if (error) throw new Error(error.message)
   return (data ?? []) as Connection[]
 }
@@ -53,7 +59,7 @@ export interface SyncedGame {
   summary: GameSummary
 }
 
-/** Pulls new games for every connected site now (the server throttles it to once a minute); the caller applies the answer to the store. */
+/** Pulls new games for every connected site now (the server leaves alone a site synced within 10 seconds, and says nothing of it); the caller applies the answer to the store. */
 export async function syncNow(): Promise<SyncAnswer> {
   syncing++
   try {

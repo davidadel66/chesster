@@ -140,22 +140,95 @@ test('connecting Chess.com shows Syncing… while the first sync runs', async ({
   expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(1);
 });
 
-test('connecting a second site within the minute another one synced waits the throttle out, then syncs', async ({ page }) => {
-  const fake = await installFakeSupabase(page, {
-    connections: [{ ...lichess(), last_synced_at: new Date(Date.now() - 57_000).toISOString() }],
-    pendingGames: games('chesscom', 1),
+// ---- The throttle nobody sees (fast-sync 05): per site, 10 seconds; a failure holds its site 3 seconds.
+
+/** No countdown, on the page or passing through it: every text the page showed while `during` ran. */
+async function textsWhile(page: Page, during: () => Promise<void>): Promise<string> {
+  await page.evaluate(() => {
+    const g = globalThis as unknown as { __seen: string[]; document: { body: { innerText: string } }; MutationObserver: new (f: () => void) => { observe(n: unknown, o: unknown): void } };
+    g.__seen = [g.document.body.innerText];
+    new g.MutationObserver(() => g.__seen.push(g.document.body.innerText)).observe(g.document.body, { subtree: true, childList: true, characterData: true });
   });
-  fake.syncThrottleMs = 60_000;
+  await during();
+  return (await page.evaluate(() => (globalThis as unknown as { __seen: string[] }).__seen)).join('\n');
+}
+
+test('connecting Chess.com seconds after Lichess synced syncs it at once, and only it; no countdown shows', async ({ page }) => {
+  const at = new Date(Date.now() - 3_000).toISOString();
+  const fake = await installFakeSupabase(page, { connections: [{ ...lichess(), last_synced_at: at, last_attempt_at: at }], pendingGames: games('chesscom', 1) });
+  fake.syncThrottle = 'on';
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced just now');
+  const seen = await textsWhile(page, async () => {
+    await page.getByTestId('chesscom-username').fill('davidb');
+    await page.getByTestId('connect-chesscom').click();
+    await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced just now');
+  });
+  await expect(page.getByTestId('connection-chesscom-notice')).toHaveText('Chess.com connected as davidb.');
+  await expect(page.getByTestId('connection-chesscom-games')).toBeVisible();
+  expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(1);
+  expect(fake.siteSyncs, 'Lichess, synced 3 s ago, is left alone').toEqual(['chesscom']);
+  expect(fake.games).toHaveLength(1);
+  expect(seen).not.toMatch(/starts in|Retry in a minute|less than a minute/);
+});
+
+test('a failed sync shows its message and Retry; Retry within its 3 seconds changes nothing and says nothing new; a few seconds later it syncs', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { pendingGames: games('chesscom', 2) });
+  fake.syncThrottle = 'on';
+  fake.syncSiteError = 'Chess.com did not answer';
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
   await page.getByTestId('chesscom-username').fill('davidb');
   await page.getByTestId('connect-chesscom').click();
-  await expect(page.getByTestId('connection-chesscom-notice')).toContainText('Another site synced under a minute ago');
-  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('Syncing your games…');
-  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced just now', { timeout: 10_000 });
-  await expect(page.getByTestId('connection-chesscom-games')).toBeVisible();
-  expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(2);
-  expect(fake.games).toHaveLength(1);
+  await expect(page.getByTestId('connection-chesscom-notice')).toHaveText('The sync didn’t reach Chess.com.');
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('last sync failed: Chess.com did not answer');
+  expect(fake.siteSyncs).toEqual(['chesscom']);
+
+  // The site answers again. Retry at once: the server holds the site (its failure is under 3 s old).
+  fake.syncSiteError = null;
+  fake.aheadMs = 1_000 - (Date.now() - Date.parse(fake.connections[0].last_attempt_at!)); // the server's clock: 1 s after the failure
+  const seen = await textsWhile(page, async () => {
+    await page.getByTestId('connection-chesscom-sync-retry').click();
+    await expect.poll(() => fake.requests.filter((r) => r === 'POST /api/sync').length).toBe(2);
+    await expect(page.getByTestId('connection-chesscom-sync-retry')).toBeEnabled();
+  });
+  expect(fake.siteSyncs, 'Retry 1 s after the failure: the site is not asked').toEqual(['chesscom']);
+  await expect(page.getByTestId('connection-chesscom-notice')).toHaveText('The sync didn’t reach Chess.com.');
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('last sync failed: Chess.com did not answer');
+  expect(seen).not.toMatch(/starts in|Retry in a minute|less than a minute/);
+
+  fake.aheadMs += 3_000; // 4 s after the failure
+  await page.getByTestId('connection-chesscom-sync-retry').click();
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced just now');
+  await expect(page.getByTestId('connection-chesscom-games')).toHaveText('Your games');
+  expect(fake.siteSyncs, 'Retry 4 s after the failure: asked once').toEqual(['chesscom', 'chesscom']);
+  expect(fake.games).toHaveLength(2);
+});
+
+test('a site whose sync failed a minute ago is not tried again by a page load; Sync now tries it', async ({ page }) => {
+  const failed: FakeConnection = { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: syncedAgo(40), last_attempt_at: syncedAgo(1), last_error: 'Chess.com did not answer', cursor: { failures: 1 } };
+  const fake = await installFakeSupabase(page, { connections: [failed] });
+  fake.syncThrottle = 'on';
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('last sync failed: Chess.com did not answer');
+  await page.waitForTimeout(500);
+  expect(fake.requests.filter((r) => r === 'POST /api/sync'), 'failed 1 min ago: the visit leaves it').toHaveLength(0);
+  await page.getByTestId('connection-chesscom-menu').click();
+  await page.getByTestId('sync-chesscom').click();
+  await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced just now');
+});
+
+test('a database from before migration 0005 (no last_attempt_at): the connections still load, and a stale site syncs', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { connections: [{ ...lichess(), last_synced_at: syncedAgo(40) }] });
+  fake.noAttemptColumn = true;
+  fake.syncThrottle = 'on';
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('connection-lichess-status')).toHaveText('synced just now');
+  expect(fake.requests.filter((r) => r === 'POST /api/sync')).toHaveLength(1);
+  expect(fake.connections[0]).not.toHaveProperty('last_attempt_at');
 });
 
 test('the sync on visit: a stale row says Syncing… until it lands, then its synced text; it syncs once', async ({ page }) => {
@@ -175,7 +248,7 @@ test('the sync on visit: a stale row says Syncing… until it lands, then its sy
 
 test('back from connecting Lichess with another site stale: the connect’s own sync is the only one, with no wait', async ({ page }) => {
   const fake = await installFakeSupabase(page, { connections: [{ platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: syncedAgo(40), last_error: null }] });
-  fake.syncThrottleMs = 60_000;
+  fake.syncThrottle = 'on';
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
   await expect(page.getByTestId('connection-chesscom-status')).toHaveText('synced just now'); // this visit's sync
@@ -354,7 +427,7 @@ test('390px wide: no state scrolls sideways (signed out, link sent, new account,
   expect(await sideways(page)).toBe(0);
   await page.screenshot({ path: 'test-results/profile-390-new.png', fullPage: true });
 
-  fake.connections = [lichess(), { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: syncedAgo(5), last_error: 'Chess.com did not answer in time; it will be tried again on your next visit' }];
+  fake.connections = [lichess(), { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: syncedAgo(5), last_attempt_at: syncedAgo(0), last_error: 'Chess.com did not answer in time; it will be tried again on your next visit' }];
   fake.games = [rated('l1', 'lichess', 'blitz', 1, 1847), rated('l2', 'lichess', 'blitz', 40, 1835), rated('c1', 'chesscom', 'rapid', 1, 1720)];
   await page.reload();
   await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');

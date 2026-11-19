@@ -5,7 +5,7 @@ import type { AnalysisRow } from '../analysis/queue'
 import { emptyProgress } from '../progress/progress'
 import type { GameSummary } from '../progress/progress'
 import type { Connection } from './connections'
-import { canConnect, chesscomNameProblem, connectionRow, deleteConfirmed, disconnectText, displayName, emailProblem, memberSince, profileStats, siteGames, syncWait } from './profileView'
+import { canConnect, chesscomNameProblem, connectionRow, deleteConfirmed, disconnectText, displayName, emailProblem, memberSince, profileStats, siteGames } from './profileView'
 
 const lichess: Connection = { platform: 'lichess', username: 'DavidOnLichess', verified: true, last_synced_at: null, last_error: null }
 const synced: Connection = { ...lichess, last_synced_at: '2026-11-09T10:00:00Z' }
@@ -69,20 +69,6 @@ describe('canConnect', () => {
     expect(canConnect({ state: 'not-connected', connecting: true })).toBe(false)
     expect(canConnect({ state: 'loading' })).toBe(false)
     expect(canConnect({ state: 'error', message: 'x' })).toBe(false)
-  })
-})
-
-describe('syncWait', () => {
-  const now = Date.parse('2026-11-09T10:01:00Z')
-  it('counts down from the newest sync of any site', () => {
-    expect(syncWait([{ last_synced_at: '2026-11-09T10:00:15Z' }, { last_synced_at: '2026-11-09T09:00:00Z' }], now)).toBe(15_000)
-  })
-  it('is zero when nothing synced within the minute, or nothing synced yet', () => {
-    expect(syncWait([{ last_synced_at: '2026-11-09T09:59:00Z' }], now)).toBe(0)
-    expect(syncWait([{ last_synced_at: null }], now)).toBe(0)
-  })
-  it('never waits more than the minute (a server clock ahead of ours)', () => {
-    expect(syncWait([{ last_synced_at: '2026-11-09T10:05:00Z' }], now)).toBe(60_000)
   })
 })
 

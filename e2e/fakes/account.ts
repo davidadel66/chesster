@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { syncHeld } from '../../src/games/sync';
 
 /**
  * A fake Supabase for Playwright (profiles spec "Testing"): the auth and REST endpoints the app uses, held in
@@ -18,7 +19,11 @@ export interface FakeConnection {
   username: string;
   verified: boolean;
   last_synced_at: string | null;
+  /** When the fake server last started a sync of it (migration 0005); absent on rows seeded without it. */
+  last_attempt_at?: string | null;
   last_error: string | null;
+  /** The server's cursor, as its answers carry it: here only the failures in a row. */
+  cursor?: { failures?: number };
 }
 
 /** A stored game: its summary is the app's GameSummary (with speed, clock and ratings since game analysis). */
@@ -67,16 +72,23 @@ export interface FakeState {
   connectionsHold: Promise<void> | null;
   connectionsDown: boolean;
   /**
-   * POST /api/sync, as the server runs it: waits for `syncHold` when set; skips while any site synced within
-   * `syncThrottleMs` (0: never); a site that fails (`syncSiteError`) still answers 200 with `last_error` set and its last sync time kept;
-   * while `syncDown` the function itself fails (500). Its answer carries the rows it wrote (`syncCarries`
+   * POST /api/sync, as the server runs it: waits for `syncHold` when set. `syncThrottle` 'on' is the server's
+   * throttle (`syncHeld`, per connection: a held site is left as it is, and the answer is `skipped` when none was
+   * worked); 'off' works every site every time; 'skip' answers `skipped` whatever the rows say. Each site worked
+   * is stamped `last_attempt_at` and listed in `siteSyncs`; a site that fails (`syncSiteError`) still answers 200
+   * with `last_error` set, its last sync time kept and the failure counted; while `syncDown` the function itself
+   * fails (500). The server's clock is this process's plus `aheadMs` (set it by what `page.clock` moved the page).
+   * `noAttemptColumn`: the database from before migration 0005 (a select naming the column fails, nothing is stamped). Its answer carries the rows it wrote (`syncCarries`
    * 'games', fast-sync 07), or `reload` in their place (as past 200 rows), or neither (a server from before them).
    */
   syncCarries: 'games' | 'reload' | 'nothing';
   syncHold: Promise<void> | null;
   syncDown: boolean;
-  syncThrottleMs: number;
+  syncThrottle: 'off' | 'on' | 'skip';
   syncSiteError: string | null;
+  siteSyncs: FakeConnection['platform'][];
+  aheadMs: number;
+  noAttemptColumn: boolean;
   /** What the fake Lichess and Chess.com say: the Lichess username behind any token; the Chess.com players that exist. */
   lichessUser: string;
   chesscomPlayers: string[];
@@ -140,8 +152,11 @@ export async function installFakeSupabase(
     connectionsDown: false,
     syncHold: null,
     syncDown: false,
-    syncThrottleMs: 0,
+    syncThrottle: 'off',
     syncSiteError: null,
+    siteSyncs: [],
+    aheadMs: 0,
+    noAttemptColumn: false,
     syncCarries: 'games',
     lichessUser: opts.lichessUser ?? 'DavidOnLichess',
     chesscomPlayers: opts.chesscomPlayers ?? ['davidb'],
@@ -242,6 +257,9 @@ export async function installFakeSupabase(
       if (state.connectionsDown) {
         return json(500, { code: 'XX000', details: null, hint: null, message: 'the database is unavailable' });
       }
+      if (state.noAttemptColumn && (url.searchParams.get('select') ?? '').includes('last_attempt_at')) {
+        return json(400, { code: '42703', details: null, hint: null, message: 'column connections.last_attempt_at does not exist' });
+      }
       return json(200, state.connections.map((c) => ({ ...c, user_id: user.id })));
     }
     if (path === '/rest/v1/progress') {
@@ -303,16 +321,23 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
     if (!(req.headers()['authorization'] ?? '').startsWith('Bearer ')) return json(route, 401, { error: 'sign in first' });
     if (state.syncHold) await state.syncHold;
     if (state.syncDown) return json(route, 500, { error: 'the sync is down' });
-    const newest = Math.max(0, ...state.connections.map((c) => (c.last_synced_at ? Date.parse(c.last_synced_at) : 0)));
-    if (state.syncThrottleMs > 0 && newest > 0 && Date.now() - newest < state.syncThrottleMs) {
+    const now = Date.now() + state.aheadMs;
+    const held = new Set(state.syncThrottle === 'on' ? state.connections.filter((c) => syncHeld(c, now)) : []);
+    if (state.syncThrottle === 'skip' || (state.connections.length > 0 && held.size === state.connections.length)) {
       return json(route, 200, { connections: state.connections, added: 0, changed: 0, skipped: true });
     }
-    const at = new Date().toISOString();
+    const at = new Date(now).toISOString();
+    const stamp = state.noAttemptColumn ? {} : { last_attempt_at: at };
+    /** Each connection the call works, changed by `next`; a held one stays as it is. */
+    const work = (next: (c: FakeConnection) => FakeConnection) => {
+      state.siteSyncs.push(...state.connections.filter((c) => !held.has(c)).map((c) => c.platform));
+      state.connections = state.connections.map((c) => (held.has(c) ? c : next({ ...c, ...stamp })));
+    };
     /** The rows the call wrote, as the server's answer carries them (a throttled answer has none of this). */
     const carried = (rows: FakeGame[]) =>
       state.syncCarries === 'games' ? { games: rows.map(({ id, platform, summary }) => ({ id, platform, summary })) } : state.syncCarries === 'reload' ? { reload: true } : {};
     if (state.syncSiteError !== null) {
-      state.connections = state.connections.map((c) => ({ ...c, last_error: state.syncSiteError })); // not synced: the time stays
+      work((c) => ({ ...c, last_error: state.syncSiteError, cursor: { failures: (c.cursor?.failures ?? 0) + 1 } })); // not synced: the time stays
       return json(route, 200, { connections: state.connections, added: 0, changed: 0, skipped: false, ...carried([]) });
     }
     const rewritten = state.pendingRewrites.filter((g) => state.games.some((x) => x.id === g.id));
@@ -321,7 +346,7 @@ async function installFakeApi(page: Page, state: FakeState): Promise<void> {
     state.games.push(...added);
     state.pendingGames = [];
     state.pendingRewrites = [];
-    state.connections = state.connections.map((c) => ({ ...c, last_synced_at: at, last_error: null }));
+    work((c) => ({ ...c, last_synced_at: at, last_error: null, cursor: {} }));
     return json(route, 200, { connections: state.connections, added: added.length, changed: rewritten.length, skipped: false, ...carried([...rewritten, ...added]) });
   });
   await page.route('**/api/connect/**', async (route) => {

@@ -4,7 +4,7 @@ import { bearer, guarded, json } from './_lib/http'
 import { syncUser } from './_lib/sync'
 import { loadTree } from './_lib/trees'
 
-/** POST /api/sync: pulls new games for the signed-in user's connections (at most once a minute). */
+/** POST /api/sync: pulls new games for the signed-in user's connections (a site synced within 10 seconds is left alone; `skipped` when that is all of them). */
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   return guarded(async () => {
     const user = await userOf(deps, bearer(req))

@@ -72,7 +72,7 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
     try {
       const result = await syncNow()
       applySync(result)
-      setNotice(result.skipped ? 'Synced less than a minute ago.' : result.added === 0 ? 'No new games.' : `${result.added} new ${result.added === 1 ? 'game' : 'games'}.`)
+      setNotice(result.skipped ? null : result.added === 0 ? 'No new games.' : `${result.added} new ${result.added === 1 ? 'game' : 'games'}.`)
     } catch (e) {
       setNotice(e instanceof Error ? e.message : 'The sync failed.')
       reload('games') // no answer: the sync may have stored games before it failed
@@ -119,7 +119,7 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
         )}
         {state === 'out' && (
           <StateBlock testId="games-signed-out" title="Connect Lichess or Chess.com to see your games here.">
-            <p>That needs an account: your games are synced to it whenever you visit, and once a day besides.</p>
+            <p>That needs an account: your games are synced to it whenever you visit.</p>
             <a href="#/profile" className="btn-primary" data-testid="games-signin">
               Sign in
             </a>
