@@ -137,3 +137,81 @@ export function analysedFixtures(now = Date.now(), specs: FixtureSpec[] = FIXTUR
   }
   return { games, analysis, summaries, rows };
 }
+
+// ---- A realistic load (perf: the Book body's click) ----
+
+/** A small seeded generator (mulberry32), so the load is the same every run. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** `prefix` then seeded legal moves up to `plies` (shorter when the game ends first). */
+function playedOut(prefix: string[], plies: number, seed: number): string[] {
+  const chess = new Chess();
+  const moves: string[] = [];
+  for (const uci of prefix) {
+    chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined });
+    moves.push(uci);
+  }
+  const next = seeded(seed);
+  while (moves.length < plies && !chess.isGameOver()) {
+    const legal = chess.moves(); // SAN: the verbose list is far slower to build
+    const m = chess.move(legal[Math.floor(next() * legal.length)]);
+    moves.push(m.from + m.to + (m.promotion ?? ''));
+  }
+  return moves;
+}
+
+/** The load's openings with their games: nine openings, the biggest with 121 games, 256 in all. */
+export const LOAD_OPENINGS: [id: string, side: Side, games: number][] = [
+  ['kings-pawn', 'black', 121],
+  ['italian', 'white', 40],
+  ['queens-pawn', 'black', 30],
+  ['sicilian', 'black', 20],
+  ['queens-gambit', 'white', 15],
+  ['london', 'white', 12],
+  ['french', 'black', 8],
+  ['ruy-lopez', 'white', 6],
+  ['caro-kann', 'black', 4],
+];
+
+/**
+ * 256 games in the last 3 months, as a real account has them: each opening's games share a few 12-ply starts
+ * (so its hotspots repeat) and then go their own seeded way for 60 plies; most carry a mistake of yours just
+ * after the book.
+ */
+export function loadSpecs(): FixtureSpec[] {
+  const results: GameSummary['result'][] = ['win', 'loss', 'draw', 'win', 'loss'];
+  const speeds: GameSpeed[] = ['blitz', 'rapid', 'blitz', 'classical'];
+  const left: GameSummary['leftFirst'][] = ['you', 'opponent', 'you', 'line-ended'];
+  const specs: FixtureSpec[] = [];
+  LOAD_OPENINGS.forEach(([openingId, side, games], o) => {
+    const starts = Math.max(2, Math.ceil(games / 4));
+    for (let i = 0; i < games; i++) {
+      const n = specs.length;
+      const start = playedOut([], 12, 1000 * (o + 1) + ((i * i) % starts));
+      specs.push({
+        id: `load-${String(n).padStart(3, '0')}`,
+        moves: playedOut(start, 60, 7919 * (n + 1)),
+        side,
+        openingId,
+        site: n % 3 === 0 ? 'chesscom' : 'lichess',
+        speed: speeds[n % speeds.length],
+        result: results[n % results.length],
+        daysAgo: 1 + (n % 80),
+        book: 6 + 2 * (i % 3),
+        drift: [-0.1 * (n % 5), 0.1 * (n % 3), 0],
+        ...(i % 4 === 3 ? {} : i % 4 === 2 ? { blunder: 'afterBook' as const } : { inaccuracy: 'afterBook' as const }),
+        leftFirst: left[n % left.length],
+        ...(n % 2 === 0 ? { nodeId: `${openingId}-exit-${i % starts}` } : {}),
+      });
+    }
+  });
+  return specs;
+}

@@ -12,18 +12,20 @@ const LAST_MOVE_TINT = 'linear-gradient(var(--last-move), var(--last-move))'
 
 interface MiniBoardProps {
   fen: string
-  size: number
+  size?: number // in px; without one the board fills its container's width
   lastMove?: readonly [from: string, to: string] // squares to tint, e.g. ['f8', 'c5']
   orientation?: Side // the side at the bottom; White by default
 }
 
-/** Static board from the FEN's board field only (no chess.js); `orientation` at the bottom. */
+/** Static board from the FEN's board field only (no chess.js); `orientation` at the bottom. Without a `size` it fills its container's width. */
 export const MiniBoard = memo(function MiniBoard({ fen, size, lastMove, orientation = 'white' }: MiniBoardProps) {
-  const cell = size / 8
+  const cell = size === undefined ? undefined : size / 8
+  // Fluid: eight equal columns of square cells, as wide as the container.
+  const fluid = cell === undefined ? ({ aspectRatio: '1' } as const) : undefined
   return (
     <div
       className="mini-board"
-      style={{ display: 'grid', gridTemplateColumns: `repeat(8, ${cell}px)`, width: size, height: size }}
+      style={{ display: 'grid', gridTemplateColumns: `repeat(8, ${cell === undefined ? '1fr' : `${cell}px`})`, width: size ?? '100%', height: size }}
     >
       {boardCells(fen, orientation).map(({ square, piece, light }) => {
         const tinted = lastMove !== undefined && (square === lastMove[0] || square === lastMove[1])
@@ -34,6 +36,7 @@ export const MiniBoard = memo(function MiniBoard({ fen, size, lastMove, orientat
             style={{
               width: cell,
               height: cell,
+              ...fluid,
               backgroundColor: light ? LIGHT : DARK,
               backgroundImage: tinted ? LAST_MOVE_TINT : undefined,
             }}

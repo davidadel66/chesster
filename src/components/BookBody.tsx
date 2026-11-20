@@ -1,18 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Chess } from 'chess.js'
-import type { CSSProperties } from 'react'
 import { SIDE_LABEL, formatPawns, formatPercent } from '../analysis/aggregate'
 import type { AnalysedGame } from '../analysis/aggregate'
 import { afterBookCurve, bookExits, dumbbell, habitAndMore, hotspotMeta, hotspotTitle, hotspots, openingName, openingRows } from '../analysis/book'
 import type { Hotspot } from '../analysis/book'
-import { gameDrill } from '../analysis/oneGame'
+import { drillMove } from '../analysis/oneGame'
 import { learnHash } from '../route'
 import { playUci } from '../tree/format'
 import { AfterBookCurve, BookExitsChart, Dumbbell } from './BookCharts'
 import { BoardPair } from './GameDialog'
-import { Board } from './StudyBoard'
-
-const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
+import { MiniBoard } from './MiniBoard'
 
 interface BookBodyProps {
   /** The selection's analysed games, newest first. */
@@ -65,7 +62,7 @@ export function BookBody({ games, onShowGame }: BookBodyProps) {
           </button>
         ))}
       </nav>
-      <div className="book-main">
+      <div className="book-main" data-testid="book-main" data-opening={row.openingId}>
         <dl className="book-tiles" data-testid="book-tiles">
           <div>
             <dt>Score</dt>
@@ -128,7 +125,7 @@ interface HotspotProps {
 
 /** The costliest habit: what you play and what was best, how often and what it costs, and the two boards. */
 function Habit({ habit, game, total, onShow, practise }: HotspotProps & { habit: Hotspot }) {
-  const move = useMemo(() => gameDrill(game).moves[habit.ply], [game, habit.ply])
+  const move = useMemo(() => drillMove(game, habit.ply), [game, habit.ply])
   return (
     <section className="games-card book-habit" aria-labelledby="book-habit-title" data-testid="book-habit">
       <div className="book-habit-text">
@@ -148,24 +145,27 @@ function Habit({ habit, game, total, onShow, practise }: HotspotProps & { habit:
           </a>
         </div>
       </div>
-      <BoardPair move={move} orientation={game.game.side} idPrefix="habit" />
+      <BoardPair move={move} orientation={game.game.side} still />
     </section>
   )
 }
 
-/** One of the next hotspots: the position after the move, its words, Show game and Practise. */
+/** The hotspot thumbnail's width (`.book-hotspot-board`). */
+const HOTSPOT_BOARD_PX = 112
+
+/** One of the next hotspots: the position after the move (a static board), its words, Show game and Practise. */
 function HotspotCard({ hotspot: h, game, total, onShow, practise }: HotspotProps & { hotspot: Hotspot }) {
   const board = useMemo(() => {
     const moves = game.game.moves ?? []
     const chess = new Chess()
     for (const uci of moves.slice(0, h.ply + 1)) playUci(chess, uci)
     const uci = moves[h.ply]
-    return { fen: chess.fen(), squares: { [uci.slice(0, 2)]: LAST_MOVE, [uci.slice(2, 4)]: LAST_MOVE } }
+    return { fen: chess.fen(), lastMove: [uci.slice(0, 2), uci.slice(2, 4)] as const }
   }, [game, h.ply])
   return (
     <article className="book-hotspot" data-testid="book-hotspot">
       <div className="book-hotspot-board">
-        <Board fen={board.fen} orientation={game.game.side} options={{ id: `hotspot-${h.game}-${h.ply}`, allowDragging: false, squareStyles: board.squares, showNotation: false }} />
+        <MiniBoard fen={board.fen} size={HOTSPOT_BOARD_PX} lastMove={board.lastMove} orientation={game.game.side} />
       </div>
       <div className="book-hotspot-text">
         <p className="book-hotspot-move">{hotspotTitle(h)}</p>

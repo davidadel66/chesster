@@ -104,32 +104,11 @@ export const GRADE_LABEL: Record<Grade, string> = { best: 'Best', good: 'Good', 
 /** The move number of the move played at `ply` (or of the position before it). */
 export const moveNumberAt = (ply: number): number => Math.floor(ply / 2) + 1
 
-export function gameDrill({ game, row }: AnalysedGame): GameDrill {
-  const side = game.side
-  const ucis = game.moves ?? []
-  const points = row.evals.map((ev) => winPercent(ev, side))
+export function gameDrill(g: AnalysedGame): GameDrill {
+  const { game, row } = g
+  const points = row.evals.map((ev) => winPercent(ev, game.side))
   const chess = new Chess()
-  const moves: DrillMove[] = ucis.map((uci, ply) => {
-    const fenBefore = chess.fen()
-    const best = row.best[ply]
-    const bestSan = sanOrNull(fenBefore, best)
-    const san = playUci(chess, uci).san
-    return {
-      ply,
-      moveNumber: moveNumberAt(ply),
-      yours: moverAt(ply) === side,
-      label: moveLabel(ply, san),
-      stage: stageOf(row.stages, ply),
-      grade: row.grades[ply],
-      uci,
-      san,
-      bestUci: bestSan === null ? null : best,
-      bestSan,
-      fenBefore,
-      before: points[ply],
-      after: points[ply + 1],
-    }
-  })
+  const moves: DrillMove[] = (game.moves ?? []).map((_, ply) => playDrillMove(chess, g, ply, points[ply], points[ply + 1]))
   const stageAccuracy = {} as Record<StageName, number | null>
   for (const s of STAGES) stageAccuracy[s] = row.summary.stages[s].moves > 0 ? row.summary.stages[s].accuracy : null
   return {
@@ -140,6 +119,38 @@ export function gameDrill({ game, row }: AnalysedGame): GameDrill {
     dots: moves.filter((m) => m.yours && isMarked(m.grade)),
     stageAccuracy,
   }
+}
+
+/** The move at `ply` as the drill has it, played on `chess` (the position before it). */
+function playDrillMove(chess: Chess, { game, row }: AnalysedGame, ply: number, before: number, after: number): DrillMove {
+  const uci = game.moves![ply]
+  const fenBefore = chess.fen()
+  const best = row.best[ply]
+  const bestSan = sanOrNull(fenBefore, best)
+  const san = playUci(chess, uci).san
+  return {
+    ply,
+    moveNumber: moveNumberAt(ply),
+    yours: moverAt(ply) === game.side,
+    label: moveLabel(ply, san),
+    stage: stageOf(row.stages, ply),
+    grade: row.grades[ply],
+    uci,
+    san,
+    bestUci: bestSan === null ? null : best,
+    bestSan,
+    fenBefore,
+    before,
+    after,
+  }
+}
+
+/** One move of the drill (`gameDrill(g).moves[ply]`), replaying the game only as far as it. */
+export function drillMove(g: AnalysedGame, ply: number): DrillMove {
+  const { game, row } = g
+  const chess = new Chess()
+  for (const uci of game.moves!.slice(0, ply)) playUci(chess, uci)
+  return playDrillMove(chess, g, ply, winPercent(row.evals[ply], game.side), winPercent(row.evals[ply + 1], game.side))
 }
 
 /**

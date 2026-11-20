@@ -7,6 +7,7 @@ import { GRADE_LABEL, SITE_LABEL, gameDate, gameDrill, gameUrl, moveSentence, st
 import type { DrillMove } from '../analysis/oneGame'
 import type { Side } from '../openings'
 import { moveLabel, playUci } from '../tree/format'
+import { MiniBoard } from './MiniBoard'
 import { Board } from './StudyBoard'
 import { WinChart } from './WinChart'
 
@@ -121,8 +122,12 @@ export function GameDialog({ game: analysed, ply, now, onClose }: GameDialogProp
   )
 }
 
-/** The position after the move played beside the one after the best move (`idPrefix`: the boards' DOM ids). */
-export function BoardPair({ move, orientation, idPrefix = 'game' }: { move: DrillMove; orientation: Side; idPrefix?: string }) {
+/**
+ * The position after the move played beside the one after the best move (`idPrefix`: the boards' DOM ids).
+ * `still`: static boards (the same squares and pieces, nothing to drag and no slide between positions), for a
+ * pair that jumps between unrelated games.
+ */
+export function BoardPair({ move, orientation, idPrefix = 'game', still = false }: { move: DrillMove; orientation: Side; idPrefix?: string; still?: boolean }) {
   const boards = [{ key: 'played', caption: 'Played', label: move.label, uci: move.uci }]
   if (move.bestUci !== null && move.bestSan !== null && move.bestUci !== move.uci) {
     boards.push({ key: 'best', caption: 'Best', label: moveLabel(move.ply, move.bestSan), uci: move.bestUci })
@@ -132,13 +137,19 @@ export function BoardPair({ move, orientation, idPrefix = 'game' }: { move: Dril
       {boards.map((b) => {
         const chess = new Chess(move.fenBefore)
         playUci(chess, b.uci)
-        const squares = { [b.uci.slice(0, 2)]: LAST_MOVE, [b.uci.slice(2, 4)]: LAST_MOVE }
+        const [from, to] = [b.uci.slice(0, 2), b.uci.slice(2, 4)]
         return (
           <figure key={b.key} className="game-board" data-testid={`game-board-${b.key}`} data-fen={chess.fen()}>
             <figcaption>
               <span className="game-board-caption">{b.caption}</span> {b.label}
             </figcaption>
-            <Board fen={chess.fen()} orientation={orientation} options={{ id: `${idPrefix}-${b.key}`, allowDragging: false, squareStyles: squares, showNotation: false }} />
+            {still ? (
+              <div className="board-wrapper">
+                <MiniBoard fen={chess.fen()} lastMove={[from, to]} orientation={orientation} />
+              </div>
+            ) : (
+              <Board fen={chess.fen()} orientation={orientation} options={{ id: `${idPrefix}-${b.key}`, allowDragging: false, squareStyles: { [from]: LAST_MOVE, [to]: LAST_MOVE }, showNotation: false }} />
+            )}
           </figure>
         )
       })}
