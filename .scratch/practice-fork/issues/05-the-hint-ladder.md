@@ -41,7 +41,7 @@ Vitest for the ladder and the wording; Playwright for the button, the rings and 
 Built on `pf/05-ladder` (2026-11-19).
 
 - `src/practice/hint.ts`: `ladder({ cue, isNew }, presses)` → `{ shown, next }`; `cleanReview(wrongAttempt, presses)`. The panel passes `cue: false` until ticket 06.
-- Slips for the line's result: a wrong attempt and the Hint each count once per move, as before; Show move's "every press counts" went with the button.
+- Slips for the line's result: one per move, whether by a wrong attempt, Hint presses or both (spec §6 "counts moves, not presses"; before, a wrong attempt and a hint on one move counted two).
 - The slip stays while the hint rungs are pressed (the old card went away on a hint); it goes when the right move is played. An illegal attempt has no move to strike: it reads "not quite" alone.
 - "Also playable" now reads "{move} is also playable."; `consequence` lost its taught-move parameter.
 - Left for ticket 08: the status title and sub ("Not quite", "…Try again, or take a hint.") still show above the slip; `.vision/map.json` (spec §10, last ticket).

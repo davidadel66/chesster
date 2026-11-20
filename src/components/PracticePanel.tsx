@@ -67,13 +67,6 @@ interface PracticePanelProps {
   onPlayOn: () => void
 }
 
-/** Slips already counted at the current move: a wrong attempt and a hint each count once per move. */
-interface Counted {
-  ply: number
-  wrong: boolean
-  hint: boolean
-}
-
 /** The last legal wrong attempt at a ply: its SAN and the position after it (for the slip line's consequence). */
 interface Tried {
   ply: number
@@ -124,7 +117,7 @@ export function PracticePanel({
   const [selected, setSelected] = useState<string | null>(null)
   const [flash, setFlash] = useState<{ square: string; seq: number } | null>(null)
   const [pressed, setPressed] = useState({ ply: 0, presses: 0 }) // Hint presses at a ply
-  const [counted, setCounted] = useState<Counted>({ ply: 0, wrong: false, hint: false })
+  const [wrongPly, setWrongPly] = useState<number | null>(null) // the ply of a wrong attempt
   const [tried, setTried] = useState<Tried | null>(null)
 
   const { stop } = session
@@ -140,12 +133,10 @@ export function PracticePanel({
   const rungs = ladder({ cue: false, isNew: false }, presses)
   const moveShown = rungs.shown.includes('move')
 
-  /** Counts a wrong attempt or a hint once per move. */
-  const slipOnce = (kind: 'wrong' | 'hint') => {
-    const at = counted.ply === ply ? counted : { ply, wrong: false, hint: false }
-    if (at[kind]) return
-    setCounted({ ...at, [kind]: true })
-    onSlip()
+  /** The line's result counts moves, not presses: the first wrong attempt or Hint press at a move is its slip. */
+  const attemptedWrong = wrongPly === ply
+  const slipOnce = () => {
+    if (!attemptedWrong && presses === 0) onSlip()
   }
 
   // Timers call the latest props through effect events; a newer drill state cancels a pending one.
@@ -156,7 +147,7 @@ export function PracticePanel({
     return () => clearTimeout(timer)
   }, [drill, opponentToMove])
 
-  const playShown = useEffectEvent(() => {
+  const playMoveRung = useEffectEvent(() => {
     if (expected === null) return
     setSelected(null)
     onDrill(submitMove(drill, expected))
@@ -164,7 +155,7 @@ export function PracticePanel({
   })
   useEffect(() => {
     if (!moveShown || !yourMove) return
-    const timer = setTimeout(playShown, SHOW_MOVE_MS)
+    const timer = setTimeout(playMoveRung, SHOW_MOVE_MS)
     return () => clearTimeout(timer)
   }, [moveShown, ply, yourMove])
 
@@ -192,12 +183,13 @@ export function PracticePanel({
     if (next.lastResult === 'correct') {
       setSelected(null)
       // Exactly one review per move, once it's played.
-      onReview(moveKey(drill.fen, uci), cleanReview(counted.ply === ply && counted.wrong, presses))
+      onReview(moveKey(drill.fen, uci), cleanReview(attemptedWrong, presses))
       return true
     }
     // Wrong or illegal: flash the target, keep the selection, count one slip for this move.
     setFlash((f) => ({ square: to, seq: (f?.seq ?? 0) + 1 }))
-    slipOnce('wrong')
+    slipOnce()
+    setWrongPly(ply)
     const attempt = next.lastResult === 'wrong' ? tryMove(drill.fen, uci) : null
     setTried(attempt ? { ply, ...attempt } : null)
     return false
@@ -226,8 +218,8 @@ export function PracticePanel({
   /** One rung up the ladder. Any press makes the review a slip, counted once per move. */
   const hint = () => {
     if (rungs.next === null) return
+    slipOnce()
     setPressed({ ply, presses: presses + 1 })
-    slipOnce('hint')
   }
 
   // The board's square layers.
@@ -421,7 +413,7 @@ export function PracticePanel({
             disabled={!yourMove || expected === null || rungs.next === null}
             onClick={hint}
           >
-            Hint{rungs.next && <i> {rungs.next}</i>}
+            Hint{rungs.next && <span className="hint-rung"> {rungs.next}</span>}
           </button>
           <button type="button" className="practice-skip" data-testid="practice-skip" disabled={stopped} onClick={onSkip}>
             Skip line

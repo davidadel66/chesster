@@ -1428,9 +1428,8 @@ button:disabled {
 }
 
 /* The Hint button names the rung the next press gives. */
-.practice-actions button i {
+.hint-rung {
   color: var(--muted);
-  font-style: normal;
 }
 
 .practice-actions button:hover:not(:disabled) {

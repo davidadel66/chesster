@@ -3,8 +3,8 @@ import { povScore } from '../tree/annotations'
 import type { Evaluation } from '../tree/types'
 
 /**
- * What a wrong attempt in Practice costs, from the evals (gamification spec "Slips teach", as amended by practice-fork): one line in
- * your view, comparing the position after the taught move with the position after the move you tried.
+ * What a wrong attempt in Practice costs, from the evals (gamification spec "Slips teach", as amended by
+ * practice-fork): one line in your view, comparing the position after the taught move with the position after the move you tried.
  * Null when either eval is missing (evals cover tree positions only, so most wrong moves have none).
  */
 export type ConsequenceKind = 'pawns' | 'edge' | 'playable' | 'allows-mate' | 'misses-mate'

@@ -1926,12 +1926,17 @@ test('practice slip: a wrong move with an eval in the data shows the struck move
   await expect(page.getByTestId('move-note-title')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(moveLabel(step.before.length, found.taughtSan));
   const note = noteTable().notes[moveKey(fenBefore, step.uci)];
-  if (note !== undefined) await expect(page.locator('body')).not.toContainText(note);
+  expect(note, 'the taught move has a note').toBeDefined();
+  await expect(page.locator('body')).not.toContainText(note!);
 
   // A hint rings the piece; the slip stays until the right move is played.
   await page.getByTestId('practice-hint').click();
   await expect(squareFill(page, step.uci.slice(0, 2))).toHaveCSS('box-shadow', /inset/);
   await expect(slip(page)).toContainText('not quite');
+
+  // A wrong attempt and a hint at the same move are one slip in the line's result.
+  await playLine(page, L, { from: found.k, afterWrong: true });
+  await expect(practicePanel(page)).toContainText(doneSub(L, 1));
 });
 
 test('practice hint ladder: "Hint piece" rings the from-square only and then reads "Hint move"; a second press rings both squares and plays the move 700ms later as a slip; one slip per move; no Show move button', async ({ page }) => {
