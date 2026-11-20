@@ -13,7 +13,9 @@ import {
   mastery,
   moveState,
   parseProgress,
+  recordGame,
   recordReview,
+  repairTallies,
   serializeProgress,
   setGoal,
   setOpeningIndex,
@@ -927,5 +929,91 @@ describe('the record as written, for an older app still open in another tab', ()
     const r = JSON.parse(serializeProgress(record()));
     delete r.games['bot-5'].bandId;
     expect(sixLevelReads(JSON.stringify(r)).fresh).toBe(true);
+  });
+});
+
+describe('repairing inflated day tallies (a merge once doubled every day on each page load)', () => {
+  const D0 = '2026-10-05';
+  const D1 = '2026-10-06';
+  /** 20 moves in Learning: 7 last reviewed on day 1 (two of them punishes), the rest on day 0. */
+  const practised = (): Progress => {
+    let p = emptyProgress();
+    for (let i = 0; i < 13; i++) p = recordReview(p, `m${i}`, true, day(0));
+    for (let i = 13; i < 18; i++) p = recordReview(p, `m${i}`, true, day(1));
+    for (let i = 18; i < 20; i++) p = recordReview(p, `m${i}`, true, day(1), 'punish');
+    return setOpeningIndex(p, 'italian', Array.from({ length: 18 }, (_, i) => `m${i}`), ['m18', 'm19']);
+  };
+  const withDay = (p: Progress, date: string, tally: Progress['days'][string]): Progress => ({ ...p, days: { ...p.days, [date]: tally } });
+
+  it('leaves a healthy record alone (the very same object)', () => {
+    const p = recordGame(practised(), day(1));
+    expect(repairTallies(p)).toBe(p);
+    expect(repairTallies(emptyProgress())).toEqual(emptyProgress());
+  });
+
+  it('leaves a long but possible day alone: 500 reviews, or ten for each of your moves', () => {
+    const p = withDay(practised(), D1, { reviews: 500, goal: 20 });
+    expect(repairTallies(p)).toBe(p);
+    let many = practised();
+    for (let i = 20; i < 80; i++) many = recordReview(many, `m${i}`, true, day(0));
+    const busy = withDay(many, D1, { reviews: 800, goal: 20 }); // 80 moves: up to 800 is believed
+    expect(repairTallies(busy)).toBe(busy);
+    expect(repairTallies(withDay(many, D1, { reviews: 801, goal: 20 })).days[D1].reviews).toBe(20);
+  });
+
+  it('an impossible day is recounted from the moves last reviewed that day, and never below its goal: 45056 of 20 reads 20, still met', () => {
+    const p = repairTallies(withDay(practised(), D1, { reviews: 45056, goal: 20 }));
+    expect(p.days[D1]).toEqual({ reviews: 20, goal: 20 }); // 7 moves were last reviewed that day; the goal is the floor, since the day read as met and the true count is lost
+    expect(todayTally(p, day(1))).toEqual({ reviews: 20, goal: 20, met: true });
+    expect(dueTotal(p, day(1))).toBe(13); // moves are untouched
+  });
+
+  it('the recount stands when it is above the goal', () => {
+    const p = repairTallies(withDay(practised(), D0, { reviews: 9000, goal: 10 }));
+    expect(p.days[D0].reviews).toBe(13);
+  });
+
+  it('the streak survives: every repaired day still meets its goal', () => {
+    let p = practised();
+    p = withDay(p, '2026-10-04', { reviews: 2 ** 40, goal: 50 });
+    p = withDay(p, D0, { reviews: 3 * 2 ** 30, goal: 30 });
+    p = withDay(p, D1, { reviews: 45056, goal: 20 });
+    expect(streak(p, day(1))).toBe(3);
+    const repaired = repairTallies(p);
+    expect(streak(repaired, day(1))).toBe(3);
+    expect(repaired.days['2026-10-04'].reviews).toBe(50);
+    expect(repaired.days[D0].reviews).toBe(30);
+  });
+
+  it('punishes and bot games are recounted too, and a day that had one keeps at least one (a full day stays full)', () => {
+    const game = (playedAt: number): GameSummary => ({
+      source: 'bot', playedAt, openingId: 'italian', side: 'white', result: 'win', inBookPlies: 6, leftFirst: 'opponent',
+      atKey: null, atPly: null, playedSan: null, taughtSan: null, nodeId: null, needed: [],
+    });
+    let p = addGames(practised(), { 'bot-1': game(day(1, 9)), 'bot-2': game(day(1, 10)), 'bot-3': game(day(0, 10)) });
+    p = withDay(p, D1, { reviews: 45056, goal: 20, punishes: 8192, games: 8192 });
+    p = withDay(p, D0, { reviews: 13, goal: 20, games: 4096 }); // only the games are impossible here
+    p = withDay(p, '2026-10-03', { reviews: 2 ** 20, goal: 10, punishes: 2 ** 18, games: 2 ** 12 }); // nothing left to recount from
+    const r = repairTallies(p);
+    expect(r.days[D1]).toEqual({ reviews: 20, goal: 20, punishes: 2, games: 2 });
+    expect(r.days[D0]).toEqual({ reviews: 13, goal: 20, games: 1 });
+    expect(r.days['2026-10-03']).toEqual({ reviews: 10, goal: 10, punishes: 1, games: 1 });
+  });
+
+  it('a day that really holds more than 50 bot games is left alone', () => {
+    const game = (playedAt: number): GameSummary => ({
+      source: 'bot', playedAt, openingId: 'italian', side: 'white', result: 'win', inBookPlies: 6, leftFirst: 'opponent',
+      atKey: null, atPly: null, playedSan: null, taughtSan: null, nodeId: null, needed: [],
+    });
+    const games = Object.fromEntries(Array.from({ length: 60 }, (_, i) => [`bot-${i}`, game(day(1, 9, i))]));
+    const p = withDay(addGames(practised(), games), D1, { reviews: 7, goal: 20, punishes: 2, games: 60 });
+    expect(repairTallies(p)).toBe(p);
+  });
+
+  it('is idempotent, and a stored record is repaired as it is read', () => {
+    const p = withDay(practised(), D1, { reviews: 45056, goal: 20, punishes: 4096 });
+    const once = repairTallies(p);
+    expect(repairTallies(once)).toBe(once);
+    expect(parseProgress(serializeProgress(p)).days[D1]).toEqual(once.days[D1]);
   });
 });

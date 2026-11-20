@@ -566,10 +566,66 @@ const isDateOrNull = (x: unknown): boolean => x === undefined || x === null || (
 const isCelebrated = (x: unknown): x is { goalDay?: string | null; openings?: unknown; mastered?: unknown; fullDay?: string | null } =>
   isObject(x) && isDateOrNull(x.goalDay) && isDateOrNull(x.fullDay)
 
+/** A day with no more reviews than this is believed whatever the record holds: a very long day's practice. */
+const BELIEVED_REVIEWS = 500
+/** …or with no more than this many reviews for each move the record remembers (a line is drilled again and again). */
+const BELIEVED_REVIEWS_PER_MOVE = 10
+/** Bot games in a day that are believed. */
+const BELIEVED_GAMES = 50
+
+/**
+ * Repairs day tallies an earlier merge inflated: it summed the browser's and the account's tallies on every
+ * page load, so each day doubled each time (11 reviews read 45056 twelve loads later). Applied whenever a
+ * record is read. Pure, idempotent, and a healthy record comes back as the very same object.
+ *
+ * The rule, per day:
+ * - Reviews above the believed ceiling (500, or 10 for each move the record remembers, whichever is larger)
+ *   cannot have happened: the stored number then says nothing but "inflated", and the true one is lost (the
+ *   record keeps no review history, only each move's last review). It is recounted from what the record does
+ *   know, the moves last reviewed on that date, and never set below the day's goal: that count is a lower
+ *   bound (a move reviewed again later no longer counts for the earlier day), and a day that read as met must
+ *   stay met, so no streak breaks. Its punishes are recounted the same way (the punishing moves last reviewed
+ *   that day), at least 1 and at most the reviews.
+ * - Bot games above 50 are recounted from the bot games the record holds for that date, at least 1.
+ * A count that was 1 or more stays 1 or more, so a full day stays full. Days inside the ceilings are left as
+ * they are, inflated or not: nothing in the record can tell.
+ */
+export function repairTallies(p: Progress): Progress {
+  const ceiling = Math.max(BELIEVED_REVIEWS, BELIEVED_REVIEWS_PER_MOVE * Object.keys(p.moves).length)
+  const impossible = ([, d]: [string, DayTally]) => d.reviews > ceiling || (d.games ?? 0) > BELIEVED_GAMES
+  if (!Object.entries(p.days).some(impossible)) return p
+  const punishKeys = new Set(Object.values(p.openingIndex).flatMap((entry) => entry.punishes))
+  const reviewedOn = new Map<string, { moves: number; punishes: number }>()
+  for (const [key, memory] of Object.entries(p.moves)) {
+    const date = localDate(memory.last)
+    const seen = reviewedOn.get(date) ?? { moves: 0, punishes: 0 }
+    reviewedOn.set(date, { moves: seen.moves + 1, punishes: seen.punishes + (punishKeys.has(key) ? 1 : 0) })
+  }
+  const days: Record<string, DayTally> = {}
+  let repaired = false
+  for (const [date, tally] of Object.entries(p.days)) {
+    let { reviews, punishes = 0, games = 0 } = tally
+    if (reviews > ceiling) {
+      const seen = reviewedOn.get(date) ?? { moves: 0, punishes: 0 }
+      reviews = Math.max(seen.moves, tally.goal)
+      if (punishes > 0) punishes = Math.min(reviews, Math.max(1, seen.punishes))
+    }
+    if (games > BELIEVED_GAMES) {
+      games = Math.max(1, Object.values(p.games).filter((g) => g.source === 'bot' && localDate(g.playedAt) === date).length)
+    }
+    // A day whose recount equals what it held (more than 50 bot games really stored for it) is left as it is.
+    const same = reviews === tally.reviews && punishes === (tally.punishes ?? 0) && games === (tally.games ?? 0)
+    days[date] = same ? tally : { reviews, goal: tally.goal, ...(punishes > 0 ? { punishes } : {}), ...(games > 0 ? { games } : {}) }
+    repaired ||= !same
+  }
+  return repaired ? { ...p, days } : p
+}
+
 /**
  * The stored record (`null`: nothing stored yet), of any era. Unparseable JSON, an unknown version or a damaged
  * move map start fresh (overwritten on the next save), as do damaged tallies, goal, celebration dates, accounts
- * or games. Parts added after a record was saved take their defaults.
+ * or games. Parts added after a record was saved take their defaults. Inflated day tallies are repaired
+ * (`repairTallies`).
  *
  * A level id never rejects the record (one-tree spec "Progress carried over"; ADR 0008). The old level-keyed
  * fields (the index and punish index at any ids, a `legacy` hold's, the mastery celebrations) only name
@@ -611,7 +667,7 @@ export function parseProgress(text: string | null): Progress {
       ...namedIn(celebrated.mastered),
     ]),
   ]
-  return {
+  return repairTallies({
     version: 1,
     moves: moves as Progress['moves'],
     openingIndex: index,
@@ -626,5 +682,5 @@ export function parseProgress(text: string | null): Progress {
     lichess,
     chesscom,
     games: Object.fromEntries(Object.entries(games).map(([id, g]) => [id, withoutLevel(g)])),
-  }
+  })
 }
