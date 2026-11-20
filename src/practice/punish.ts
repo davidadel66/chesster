@@ -110,7 +110,7 @@ export function punishById(tree: OpeningTree, id: string): Punish | null {
 /**
  * A drill for one punish: a two-node tree (the node's position as root; the mistake as the one reply, answered
  * by the punish), already at the node's position with the line so far on the board, the opponent to move.
- * The panel's usual flow then plays the mistake, takes your attempt (Hint and Show move included) and completes.
+ * The panel's usual flow then plays the mistake, takes your attempt (the hint ladder included) and completes.
  */
 export function punishDrill(tree: OpeningTree, punish: Punish): DrillState {
   const band = oneTree(tree)
