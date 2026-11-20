@@ -6,8 +6,9 @@ import { oneTree } from '../tree/types'
 import type { OpeningTree } from '../tree/types'
 
 /**
- * A focused Practice session (design-v2 §4.3; progress spec "Practice line picking"): whole lines picked up
- * front from your progress, and a retry queue that brings a slipped line back after two others. Every
+ * A focused Practice session (design-v2 §4.3; progress spec "Practice line picking"): `pickLine` is the one
+ * step rule that chooses a line from your progress. Lines are planned ahead by folding it (`./plan`, which
+ * also brings a slipped line back); Punish picks one drill at a time and keeps the retry queue here. Every
  * function is pure.
  */
 export interface PracticeSession {
@@ -16,12 +17,24 @@ export interface PracticeSession {
   clean: number
   introduced: string[] // keys of your moves first reviewed this session while New ("New this session")
   newAllowance: number // how many New moves this session may introduce: 10, then + 10 per "Learn 10 more"
-  retry: string[] // leaf ids queued to come back
-  sinceRetry: number // lines started since the last retry was queued (retry served after ≥ 2)
+  retry: string[] // Punish only: punish ids queued to come back (a slipped line comes back through `plan`)
+  sinceRetry: number // drills started since the last retry was queued (retry served after ≥ 2)
   skipped: string[] // leaf ids skipped this session, oldest first: they go to the back of the line-up
   reviewAnyway: boolean // "Review anyway" was chosen: once nothing is due or New, lines come by weight
-  stop: Stop | null // the last pick found no line, and why
+  stop: Stop | null // the last pick found no line, and why (Lines read theirs from `planEnd` instead)
   current: { leafId: string; slips: number } | null
+  plan: PlanEntry[] // the session plan (CONTEXT.md): the lines this session drills, in order; empty in Punish
+  settled: string[] // keys of your moves whose latest review this session was clean (ADR 0011)
+}
+
+/**
+ * One line of the session plan. A line that came back after a slip is an extra entry, `retryOf` being the
+ * index of the entry it retries (always earlier, so it never shifts).
+ */
+export interface PlanEntry {
+  leafId: string
+  state: 'next' | 'now' | 'clean' | 'slipped' | 'skipped'
+  retryOf: number | null
 }
 
 /**
@@ -30,8 +43,8 @@ export interface PracticeSession {
  */
 export type Stop = 'cap' | 'caught-up'
 
-/** A retry is served once this many other lines have started since it was queued. */
-const RETRY_AFTER = 2
+/** A slipped line (or punish) comes back once this many others have come since. */
+export const RETRY_AFTER = 2
 
 /** How many New moves a session introduces, and how many more each "Learn 10 more" allows (CONTEXT.md "New"). */
 export const NEW_PER_SESSION = 10
@@ -49,6 +62,8 @@ export function newSession(): PracticeSession {
     reviewAnyway: false,
     stop: null,
     current: null,
+    plan: [],
+    settled: [],
   }
 }
 
@@ -122,13 +137,12 @@ function weighted(lines: Line[], rng: Rng): Line {
 }
 
 /**
- * The next line, by your progress at `now` (progress spec "Practice line picking"):
- * - the oldest retry, once two other lines have started since it was queued (no `rng` call);
- * - else the line with the most due moves (lines in the retry queue wait for it, here and for New moves);
+ * The next line, by your progress at `now` (progress spec "Practice line picking"; the one step rule that
+ * `planLines` folds). Settled moves count as neither due nor New (ADR 0011):
+ * - the line with the most due moves;
  * - else, while this session has introduced fewer New moves than its allowance, the line with the most New
  *   moves that fit the room left (none fits: the fewest);
  * - else, after "Review anyway", one weighted pick over every line;
- * - else a waiting retry, early;
  * - else none (`leafId` null), and `stop` says why: 'cap' while New moves remain, else 'caught-up'.
  * Ties go to the heavier line, then one `rng()` call. A picked line starts with no slips.
  */
@@ -139,33 +153,26 @@ export function pickLine(
   now: number,
   rng: Rng,
 ): { session: PracticeSession; leafId: string | null } {
-  let leafId: string | null = null
-  let newLeft = false
-  if (s.retry.length > 0 && s.sinceRetry >= RETRY_AFTER) {
-    leafId = s.retry[0]
-  } else {
-    const lines = cachedLinesOf(tree)
-    // Queued lines come back through the queue only.
-    const open = lines.filter((l) => !s.retry.includes(l.leafId))
-    const counted = (count: (key: string) => boolean): Scored[] =>
-      open.map((line) => ({ line, count: line.keys.filter(count).length })).filter((x) => x.count > 0)
-    let line = choose(
-      counted((k) => isDue(progress, k, now)),
-      'most',
-      s.skipped,
-      rng,
-    )
-    const news = counted((k) => moveState(progress, k) === 'new')
-    newLeft = news.length > 0
-    const room = s.newAllowance - s.introduced.length
-    if (line === null && room > 0) {
-      const fits = news.filter((x) => x.count <= room)
-      line = choose(fits, 'most', s.skipped, rng) ?? choose(news, 'fewest', s.skipped, rng)
-    }
-    if (line === null && s.reviewAnyway) line = weighted(lines, rng)
-    // Nothing else to practise: a waiting retry comes early rather than "caught up".
-    leafId = line?.leafId ?? s.retry[0] ?? null
+  const lines = cachedLinesOf(tree)
+  const counted = (count: (key: string) => boolean): Scored[] =>
+    lines
+      .map((line) => ({ line, count: line.keys.filter((k) => !s.settled.includes(k) && count(k)).length }))
+      .filter((x) => x.count > 0)
+  let line = choose(
+    counted((k) => isDue(progress, k, now)),
+    'most',
+    s.skipped,
+    rng,
+  )
+  const news = counted((k) => moveState(progress, k) === 'new')
+  const newLeft = news.length > 0
+  const room = s.newAllowance - s.introduced.length
+  if (line === null && room > 0) {
+    const fits = news.filter((x) => x.count <= room)
+    line = choose(fits, 'most', s.skipped, rng) ?? choose(news, 'fewest', s.skipped, rng)
   }
+  if (line === null && s.reviewAnyway) line = weighted(lines, rng)
+  const leafId = line?.leafId ?? null
   if (leafId === null) return { session: { ...s, stop: newLeft ? 'cap' : 'caught-up', current: null }, leafId }
   return { session: chooseLine(s, leafId), leafId }
 }
@@ -180,18 +187,27 @@ export function learnMore(s: PracticeSession): PracticeSession {
   return { ...s, newAllowance: s.newAllowance + NEW_PER_SESSION }
 }
 
-/** "Review anyway": from now on, a session with nothing due or New to pick goes on by weight. */
+/**
+ * "Review anyway": from now on, a session with nothing due or New to pick goes on by weight. It asks to play
+ * moves again, so nothing stays settled.
+ */
 export function reviewAnyway(s: PracticeSession): PracticeSession {
-  return { ...s, reviewAnyway: true }
+  return { ...s, reviewAnyway: true, settled: [] }
 }
 
 /**
- * One review of your move `key`, given the record before it: a New move counts toward "New this session"
- * (once). The same state for a move already remembered.
+ * One review of your move `key`, clean or a slip, given the record before it: a New move counts toward "New
+ * this session" (once), and the move is settled after a clean review, not after a slip.
  */
-export function noteReview(s: PracticeSession, progress: Progress, key: string): PracticeSession {
-  if (moveState(progress, key) !== 'new' || s.introduced.includes(key)) return s
-  return { ...s, introduced: [...s.introduced, key] }
+export function noteReview(s: PracticeSession, progress: Progress, key: string, clean: boolean): PracticeSession {
+  const isNew = moveState(progress, key) === 'new' && !s.introduced.includes(key)
+  if (!isNew && s.settled.includes(key) === clean) return s
+  const others = s.settled.filter((k) => k !== key)
+  return {
+    ...s,
+    introduced: isNew ? [...s.introduced, key] : s.introduced,
+    settled: clean ? [...others, key] : others,
+  }
 }
 
 /** One more slip on the current line; the same state when there is none. */
@@ -201,9 +217,25 @@ export function recordSlip(s: PracticeSession): PracticeSession {
 }
 
 /**
- * The current line is done: counts it (clean when slip-free), takes it off the skipped list and re-queues it
- * after a slip (once; a due retry leaves the front of the queue first). Clears `current`; the same state when
- * there is none.
+ * The current line is done: counts it (clean when slip-free) and takes it off the skipped list. Clears
+ * `current`; the same state when there is none. Bringing a slipped one back is the caller's (the plan for
+ * lines, `completeLine` for punishes).
+ */
+export function finishLine(s: PracticeSession): PracticeSession {
+  const { current } = s
+  if (current === null) return s
+  return {
+    ...s,
+    done: s.done + 1,
+    clean: current.slips > 0 ? s.clean : s.clean + 1,
+    skipped: s.skipped.filter((id) => id !== current.leafId),
+    current: null,
+  }
+}
+
+/**
+ * Punish: the current drill is done (`finishLine`), and it is re-queued after a slip (once; a due retry leaves
+ * the front of the queue first). The same state when there is no current drill.
  */
 export function completeLine(s: PracticeSession): PracticeSession {
   const { current } = s
@@ -211,20 +243,12 @@ export function completeLine(s: PracticeSession): PracticeSession {
   const slipped = current.slips > 0
   let retry = s.retry[0] === current.leafId ? s.retry.slice(1) : s.retry
   if (slipped && !retry.includes(current.leafId)) retry = [...retry, current.leafId]
-  return {
-    ...s,
-    done: s.done + 1,
-    clean: slipped ? s.clean : s.clean + 1,
-    retry,
-    sinceRetry: slipped ? 0 : s.sinceRetry,
-    skipped: s.skipped.filter((id) => id !== current.leafId),
-    current: null,
-  }
+  return { ...finishLine(s), retry, sinceRetry: slipped ? 0 : s.sinceRetry }
 }
 
 /**
- * Drops the current line and sends it to the back of the line-up (the end of `skipped`); the counters and
- * the retry queue stay as they are. The same state when there is no current line.
+ * Drops the current line (or punish) and sends it to the back of the line-up (the end of `skipped`); the
+ * counters and Punish's retry queue stay as they are. The same state when there is none.
  */
 export function skipLine(s: PracticeSession): PracticeSession {
   if (s.current === null) return s

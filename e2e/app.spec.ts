@@ -143,6 +143,9 @@ interface PracticeStep {
 type SessionModule = typeof import('../src/practice/session');
 let sessionCache: Promise<SessionModule> | undefined;
 const sessionModule = (): Promise<SessionModule> => (sessionCache ??= import('../src/practice/session'));
+type PlanModule = typeof import('../src/practice/plan');
+let planCache: Promise<PlanModule> | undefined;
+const planModule = (): Promise<PlanModule> => (planCache ??= import('../src/practice/plan'));
 type ProgressModule = typeof import('../src/progress/progress');
 let progressCache: Promise<ProgressModule> | undefined;
 const progressModule = (): Promise<ProgressModule> => (progressCache ??= import('../src/progress/progress'));
@@ -1583,6 +1586,11 @@ const doneChip = (page: Page) => page.getByTestId('practice-done-chip');
 const reviewButton = (page: Page) => page.getByTestId('practice-review');
 const reviewAnywayButton = (page: Page) => page.getByTestId('practice-review-anyway');
 const learnMoreButton = (page: Page) => page.getByTestId('practice-learn-more');
+const keepGoingButton = (page: Page) => page.getByTestId('practice-keep-going');
+const planDots = (page: Page) => page.getByTestId('plan-dot');
+/** The session plan's dots, as their states in order (practice-fork ticket 02). */
+const dotStates = (page: Page): Promise<(string | null)[]> =>
+  planDots(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-state')));
 
 /** drill-line's data-line for the played UCI moves. */
 const lineAttr = (moves: string[]): string => formatLine(sanLine(moves));
@@ -1693,9 +1701,10 @@ async function clockedReply(page: Page, movesAfterReply: string[]): Promise<void
 async function playLine(
   page: Page,
   line: SeededLine,
-  opts: { from?: number; clocked?: boolean; afterWrong?: boolean } = {},
+  opts: { from?: number; clocked?: boolean; afterWrong?: boolean; last?: boolean } = {},
 ): Promise<void> {
-  const { from = 0, clocked = false, afterWrong = false } = opts;
+  // `last`: the plan's last line, which ends on "Session done · …" instead of "Line complete!".
+  const { from = 0, clocked = false, afterWrong = false, last = false } = opts;
   for (let k = from; k < line.steps.length; k++) {
     const step = line.steps[k];
     const statusBefore = afterWrong && k === from ? /^\s*(Your move|Not quite)\s*$/ : 'Your move';
@@ -1705,7 +1714,7 @@ async function playLine(
     if (clocked && k < line.steps.length - 1) await clockedReply(page, line.steps[k + 1].before);
   }
   if (clocked && !line.endsOnLearner) await page.clock.runFor(OPPONENT_MS + 50);
-  await expect(drillStatus(page)).toHaveText('Line complete!', OPPONENT_WAIT);
+  await expect(drillStatus(page)).toHaveText(last ? /^Session done · \d+ of \d+ clean$/ : 'Line complete!', OPPONENT_WAIT);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(line.finalMoves));
 }
 
@@ -2024,7 +2033,13 @@ test('practice skip line: Skip line starts the next line at once — the line nu
   // Only the move you played counts: 1.e4 was New; the line's other moves stay New.
   await expectProgressCounters(page, 0, 1);
 
+  expect(await dotStates(page), 'the plan: Line 1 skipped, Line 2 now').toEqual(['skipped', 'now']);
+
+  // Skipping the plan's last line ends it; the skipped lines are still to learn, so Keep going plans them.
   await skip.click();
+  await expect(drillStatus(page)).toHaveText('Session done');
+  expect(await dotStates(page)).toEqual(['skipped', 'skipped']);
+  await keepGoingButton(page).click();
   await expect(lineNo(page)).toHaveText('Line 3');
   await expectCounters(page, 0, '—');
   await expectProgressCounters(page, 0, 1);
@@ -3677,9 +3692,10 @@ function yourMoveAfter(tree: OpeningTree, band: BandTree, moves: string[]): stri
  */
 async function playCurrentLine(page: Page, tree: OpeningTree, band: BandTree): Promise<string[]> {
   for (let guard = 0; guard < 40; guard++) {
-    await expect(drillStatus(page)).toHaveText(/^\s*(Your move|Line complete!)\s*$/, OPPONENT_WAIT);
+    // The plan's last line ends on "Session done · …" instead of "Line complete!".
+    await expect(drillStatus(page)).toHaveText(/^\s*(Your move|Line complete!|Session done.*)\s*$/, OPPONENT_WAIT);
     const moves = await movesPlayed(page);
-    if ((await drillStatus(page).textContent())?.trim() === 'Line complete!') return moves;
+    if ((await drillStatus(page).textContent())?.trim() !== 'Your move') return moves;
     await clickMove(page, yourMoveAfter(tree, band, moves));
     await expect.poll(async () => (await movesPlayed(page)).length, { message: 'the move is played' }).toBeGreaterThan(moves.length);
   }
@@ -3687,15 +3703,23 @@ async function playCurrentLine(page: Page, tree: OpeningTree, band: BandTree): P
 }
 
 /**
- * Waits for the next line (Line `no`) or for the session to stop (Learn 10 more: the New allowance is used
- * up; Review anyway: caught up); true for a line.
+ * Waits for the next line (Line `no`) or for the session to stop (Keep going: the plan is done and more is
+ * due; Learn 10 more: the New allowance is used up; Review anyway: caught up); true for a line.
  */
 async function nextLineOrStop(page: Page, no: number): Promise<boolean> {
-  const stopButton = reviewAnywayButton(page).or(learnMoreButton(page));
-  await expect(lineNo(page).or(stopButton)).toHaveText(new RegExp(`^(Line ${no}|Review anyway|Learn 10 more)$`), {
-    timeout: AUTO_NEXT_MS + 5_000,
-  });
-  return (await stopButton.count()) === 0;
+  const stopButton = keepGoingButton(page).or(learnMoreButton(page)).or(reviewAnywayButton(page));
+  let line = false;
+  await expect
+    .poll(
+      async () => {
+        if ((await stopButton.count()) > 0) return true;
+        line = (await lineNo(page).count()) > 0 && (await lineNo(page).textContent())?.trim() === `Line ${no}`;
+        return line;
+      },
+      { message: `Line ${no} or a stop`, timeout: AUTO_NEXT_MS + 5_000 },
+    )
+    .toBe(true);
+  return line;
 }
 
 /** The progress key of your move `i` of a line (its moves from the start): first 4 FEN fields | UCI. */
@@ -3804,6 +3828,7 @@ test('progress caught up: with every move of the tree Known and none due, Practi
   await expect(page.getByTestId('practice-sub')).toHaveText('Nothing is due right now. Come back tomorrow, or review anyway.');
   await expect(reviewAnywayButton(page)).toHaveText('Review anyway');
   await expect(learnMoreButton(page), 'no New move is left to learn').toHaveCount(0);
+  await expect(planDots(page), 'nothing is planned').toHaveCount(0);
   await expectCounters(page, 0, '—');
   await expectProgressCounters(page, 0, 0);
   await expect(drillLine(page)).toHaveCount(0);
@@ -3819,6 +3844,7 @@ test('progress caught up: with every move of the tree Known and none due, Practi
   await reviewAnywayButton(page).click();
   await expect(lineNo(page)).toHaveText('Line 1');
   await expect(reviewAnywayButton(page)).toHaveCount(0);
+  expect(await dotStates(page), 'eight lines by weight').toEqual(['now', ...Array(7).fill('next')]);
   await playLine(page, R);
   await expectCounters(page, 1, '100%');
   await expectProgressCounters(page, 0, 0); // early reviews of Known moves: none due, none New
@@ -3849,11 +3875,15 @@ test('progress New allowance: a fresh seeded session stops at its 10 New moves w
   // The cap, not caught up: its message, Learn 10 more, the counters; nothing to play.
   await expect(learnMoreButton(page)).toHaveText('Learn 10 more');
   await expect(reviewAnywayButton(page)).toHaveCount(0);
-  await expect(drillStatus(page)).toHaveText('That’s 10 new moves this session');
-  await expect(page.getByTestId('practice-sub')).toHaveText('Learn more now, or let them settle and come back tomorrow.');
+  // (practice-fork 02: the session was planned, so the stop comes as the end of its plan.)
+  await expect(drillStatus(page)).toHaveText(`Session done · ${no - 1} of ${no - 1} clean`);
+  await expect(page.getByTestId('practice-sub')).toHaveText('That’s 10 new moves this session.');
+  await expect(keepGoingButton(page)).toHaveCount(0);
+  expect(await dotStates(page), 'every planned line is clean').toEqual(Array(no - 1).fill('clean'));
   await expectCounters(page, no - 1, '100%');
   await expectProgressCounters(page, 0, introduced);
-  await expect(drillLine(page)).toHaveCount(0);
+  await page.clock.runFor(AUTO_NEXT_MS + 1_000);
+  await expect(lineNo(page), 'nothing follows by itself').toHaveText(`Line ${no - 1}`);
   for (const id of ['practice-hint', 'practice-skip']) await expect(page.getByTestId(id), id).toBeDisabled();
   await page.screenshot({ path: 'test-results/practice-cap.png' });
 
@@ -3921,6 +3951,88 @@ async function recordToasts(page: Page): Promise<void> {
   });
 }
 const toastsSeen = (page: Page): Promise<string[]> => page.evaluate(() => (globalThis as unknown as { __toasts: string[] }).__toasts);
+
+
+test('session plan: with every line due the header shows 8 dots named by line, the first "now"; a clean line turns its dot clean and the next is now; a slipped line adds a dot two places on and is served there; the plan ends with "Session done · 4 of 4 clean" and Keep going, which plans again', async ({ page }) => {
+  test.setTimeout(240_000);
+  const band = oneTree(TREE);
+  const day0 = new Date(2026, 9, 5, 10, 0).getTime();
+  // Every move of yours Known and due today: far more than 8 lines have due moves.
+  const record = {
+    version: 1,
+    moves: Object.fromEntries(
+      [...yourKeysAt(TREE, band)].map((k) => [k, { state: 'known', clean: 3, due: '2026-10-05', last: day0 - 86_400_000 }]),
+    ),
+    index: {},
+  };
+  const text = JSON.stringify(record);
+  // The app's plan with ?seed=42: the fold of pickLine over that record.
+  const { newSession } = await sessionModule();
+  const { planLines } = await planModule();
+  const { parseProgress } = await progressModule();
+  const plan = planLines(newSession(), TREE, parseProgress(text), day0, mulberry32(42)).map((e) => lineTo(TREE, band, e.leafId));
+  expect(plan).toHaveLength(8);
+  const titles = () => planDots(page).evaluateAll((els) => els.map((el) => el.getAttribute('title')));
+
+  await page.clock.install({ time: day0 });
+  await page.addInitScript((stored) => {
+    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', stored);
+  }, text);
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+
+  // The plan: one dot per line, named, the first "now".
+  expect(await dotStates(page)).toEqual(['now', ...Array(7).fill('next')]);
+  expect(await titles()).toEqual(plan.map((l) => l.name));
+  await expect(planDots(page).first()).toHaveAttribute('aria-current', 'step');
+  await expect(lineName(page)).toHaveText(plan[0].name);
+
+  // Line 1 clean: its dot is clean; then the next is now.
+  await playLine(page, plan[0]);
+  await expect(planDots(page).first()).toHaveAttribute('data-state', 'clean');
+  expect(await nextLineOrStop(page, 2)).toBe(true);
+  expect(await dotStates(page)).toEqual(['clean', 'now', ...Array(6).fill('next')]);
+
+  // Line 2 with a wrong attempt on its first move: an extra dot, two places on, for the same line.
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await clickMove(page, 'a2a3');
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await playLine(page, plan[1], { afterWrong: true });
+  await expect(planDots(page)).toHaveCount(9);
+  expect(await dotStates(page)).toEqual(['clean', 'slipped', ...Array(7).fill('next')]);
+  expect(await titles()).toEqual([...plan.slice(0, 4), plan[1], ...plan.slice(4)].map((l) => l.name));
+  await expect(planDots(page).nth(4)).toHaveAttribute('data-retry', 'true');
+  await page.screenshot({ path: 'test-results/practice-plan-dots.png' });
+
+  // Lines 3 and 4 as planned, then the slipped line is served at Line 5.
+  for (const no of [3, 4]) {
+    expect(await nextLineOrStop(page, no)).toBe(true);
+    await expect(lineName(page)).toHaveText(plan[no - 1].name);
+    await playLine(page, plan[no - 1]);
+  }
+  expect(await nextLineOrStop(page, 5)).toBe(true);
+  await expect(lineName(page)).toHaveText(plan[1].name);
+  expect(await dotStates(page)).toEqual(['clean', 'slipped', 'clean', 'clean', 'now', ...Array(4).fill('next')]);
+  await playLine(page, plan[1]);
+
+  // The other four skipped: the plan is done. More is due, so one action: Keep going.
+  for (const no of [6, 7, 8, 9]) {
+    expect(await nextLineOrStop(page, no)).toBe(true);
+    await page.getByTestId('practice-skip').click();
+  }
+  await expect(drillStatus(page)).toHaveText('Session done · 4 of 4 clean');
+  expect(await dotStates(page)).toEqual(['clean', 'slipped', 'clean', 'clean', 'clean', ...Array(4).fill('skipped')]);
+  await expect(keepGoingButton(page)).toHaveText('Keep going');
+  await expect(learnMoreButton(page).or(reviewAnywayButton(page))).toHaveCount(0);
+  await page.screenshot({ path: 'test-results/practice-session-done.png' });
+
+  // Keep going: another plan, on its first line.
+  await keepGoingButton(page).click();
+  await expect(lineNo(page)).toHaveText('Line 10');
+  await expect(drillStatus(page)).toHaveText('Your move');
+  expect(await dotStates(page)).toEqual(['now', ...Array(7).fill('next')]);
+  await expect(keepGoingButton(page)).toHaveCount(0);
+});
 
 test('progress daily goal: a seeded tally one line short of 20, the seed-42 line meets the goal on its last move of yours — "Daily goal reached · 1-day streak" toasts politely, once (not on the next line, nor after a reload), and the study header shows a 1-day streak chip, still there the next day', async ({ page }) => {
   test.setTimeout(120_000);
@@ -4280,13 +4392,14 @@ test('progress mastery toast: every move of the Italian Game Known but 1.e4 (two
   await expect(drillStatus(page)).toHaveText('Your move');
   await clickMove(page, 'e2e4');
   await expect(toast(page)).toHaveText(MASTERED);
-  await playLine(page, L, { from: 1 });
+  await playLine(page, L, { from: 1, last: true });
   await expectCounters(page, 1, '100%');
   await expect(toast(page), 'the goal toast follows').toHaveText(GOAL, { timeout: TOAST_MS + 5_000 });
   expect(await toastsSeen(page)).toEqual([MASTERED, GOAL]);
 
-  // Caught up; another line anyway, the same day: no toast.
-  await expect(drillStatus(page)).toHaveText('All caught up', { timeout: AUTO_NEXT_MS + 5_000 });
+  // Caught up (the plan was that one line); another line anyway, the same day: no toast.
+  await expect(drillStatus(page)).toHaveText('Session done · 1 of 1 clean');
+  await expect(page.getByTestId('practice-sub')).toHaveText('All caught up.');
   await reviewAnywayButton(page).click();
   await playCurrentLine(page, TREE, band);
   expect(await toastsSeen(page), 'once per opening').toEqual([MASTERED, GOAL]);

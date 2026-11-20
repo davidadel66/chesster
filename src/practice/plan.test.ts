@@ -1,0 +1,351 @@
+/// <reference types="node" />
+import { describe, it, expect, vi } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { PLAN_LINES, completePlanned, nextPlanned, planEnd, planLines, planScore, skipPlanned, startPlan } from './plan'
+import { finishLine, learnMore, linesOf, newSession, noteReview, pickLine, recordSlip, reviewAnyway } from './session'
+import type { PlanEntry, PracticeSession } from './session'
+import { mulberry32 } from '../drill'
+import type { Rng } from '../drill'
+import { emptyProgress, recordReview } from '../progress/progress'
+import type { Progress } from '../progress/progress'
+import type { OpeningTree } from '../tree/types'
+
+// practice-fork spec "5. The session plan (pure)", ticket 02. The tree is the committed Italian; what a plan
+// should hold is worked out here by stepping `pickLine` and the progress record, never by the planner.
+
+const TREE = JSON.parse(readFileSync(new URL('../data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree
+const LINES = linesOf(TREE)
+const keysOf = (leafId: string): string[] => LINES.find((l) => l.leafId === leafId)!.keys
+/** Lines heaviest first (the order ties fall in). */
+const HEAVY = [...LINES].sort((a, b) => b.weight - a.weight)
+
+const NOW = new Date(2026, 9, 5, 10, 0).getTime()
+const TODAY = '2026-10-05'
+const LATER = '2026-11-01'
+
+/** Every move of the tree Known; `dueKeys` due today, the rest not until LATER. */
+function allKnown(dueKeys: string[] = []): Progress {
+  const p = emptyProgress()
+  for (const key of new Set(LINES.flatMap((l) => l.keys))) {
+    p.moves[key] = { state: 'known', clean: 3, due: dueKeys.includes(key) ? TODAY : LATER, last: NOW - 86_400_000 }
+  }
+  return p
+}
+
+/**
+ * The session really played: each picked line reviewed clean in the record, nothing kept as settled. What
+ * the fold must equal.
+ */
+function byHand(start: PracticeSession, progress: Progress, rng: Rng, first?: string): string[] {
+  const order: string[] = []
+  let s = start
+  let p = progress
+  const play = (leafId: string) => {
+    order.push(leafId)
+    for (const key of keysOf(leafId)) {
+      s = { ...noteReview(s, p, key, true), settled: start.settled }
+      p = recordReview(p, key, true, NOW)
+    }
+    s = finishLine(s)
+  }
+  if (first !== undefined) play(first)
+  while (order.length < PLAN_LINES) {
+    const next = pickLine(s, TREE, p, NOW, rng)
+    if (next.leafId === null) break
+    s = next.session
+    play(next.leafId)
+  }
+  return order
+}
+
+const leaves = (plan: PlanEntry[]) => plan.map((e) => e.leafId)
+const noRng = () => vi.fn<Rng>(() => 0)
+const entry = (leafId: string, state: PlanEntry['state'], retryOf: number | null = null): PlanEntry => ({ leafId, state, retryOf })
+
+/** A session on entry `now` of a plan over leaves 'a', 'b', … with the given states. */
+function on(states: PlanEntry['state'][], slips = 0): PracticeSession {
+  const plan = states.map((state, i) => entry('abcdefgh'[i], state))
+  const now = plan.find((e) => e.state === 'now')
+  return { ...newSession(), lineNo: 1, plan, current: now ? { leafId: now.leafId, slips } : null }
+}
+
+describe('planLines: the fold of pickLine', () => {
+  it('PLAN_LINES is 8', () => {
+    expect(PLAN_LINES).toBe(8)
+  })
+
+  it('a fresh record: the same lines as picking and playing each clean, and the New allowance runs out mid-plan', () => {
+    const plan = planLines(newSession(), TREE, emptyProgress(), NOW, mulberry32(7))
+    const expected = byHand(newSession(), emptyProgress(), mulberry32(7))
+    expect(leaves(plan)).toEqual(expected)
+    expect(plan.length).toBeGreaterThan(1)
+    expect(plan.length).toBeLessThan(PLAN_LINES) // 10 New moves do not last 8 lines
+    expect(plan.every((e) => e.state === 'next' && e.retryOf === null)).toBe(true)
+    // The plan introduces the allowance and no more than its last line needs.
+    const introduced = new Set(expected.flatMap(keysOf))
+    expect(introduced.size).toBeGreaterThanOrEqual(10)
+    expect(new Set(expected.slice(0, -1).flatMap(keysOf)).size).toBeLessThan(10)
+  })
+
+  it('due moves on three lines: those three first, most due first, as by hand', () => {
+    const [a, b, c] = [HEAVY[5], HEAVY[11], HEAVY[2]]
+    const own = (leafId: string) => keysOf(leafId).filter((k) => LINES.filter((l) => l.keys.includes(k)).length === 1)
+    for (const l of [a, b, c]) expect(own(l.leafId).length).toBeGreaterThan(0)
+    const p = allKnown([a, b, c].flatMap((l) => own(l.leafId)))
+    const plan = planLines(newSession(), TREE, p, NOW, mulberry32(3))
+    expect(leaves(plan)).toEqual(byHand(newSession(), p, mulberry32(3)))
+    expect(new Set(leaves(plan))).toEqual(new Set([a.leafId, b.leafId, c.leafId]))
+  })
+
+  it('a move shared by every line counts as due for the first line planned only', () => {
+    const first = LINES[0].keys[0] // your first move: on every line
+    expect(LINES.every((l) => l.keys.includes(first))).toBe(true)
+    const plan = planLines(newSession(), TREE, allKnown([first]), NOW, noRng())
+    expect(leaves(plan)).toEqual([HEAVY[0].leafId])
+  })
+
+  it('New moves shared by two lines count against the allowance once', () => {
+    const plan = planLines(newSession(), TREE, emptyProgress(), NOW, noRng())
+    const [first, second] = leaves(plan).map(keysOf)
+    const fresh = second.filter((k) => !first.includes(k))
+    // The second line fits the room the first left only because the moves they share are not counted again.
+    expect(first.length + second.length).toBeGreaterThan(10)
+    expect(first.length + fresh.length).toBeLessThanOrEqual(10)
+  })
+
+  it('stops at 8 lines, each planned once, when more are due', () => {
+    const plan = planLines(newSession(), TREE, allKnown(LINES.flatMap((l) => l.keys)), NOW, mulberry32(1))
+    expect(plan).toHaveLength(8)
+    expect(new Set(leaves(plan)).size).toBe(8)
+  })
+
+  it('a requested line is the first entry, is not planned again, and the fold goes on after it', () => {
+    const asked = HEAVY[9].leafId
+    const p = allKnown(LINES.flatMap((l) => l.keys))
+    const plan = planLines(newSession(), TREE, p, NOW, mulberry32(1), asked)
+    expect(plan[0]).toEqual(entry(asked, 'next'))
+    expect(leaves(plan).filter((id) => id === asked)).toHaveLength(1)
+    expect(plan).toHaveLength(8)
+    expect(leaves(plan)).toEqual(byHand(newSession(), p, mulberry32(1), asked))
+  })
+
+  it('nothing due and nothing New: an empty plan', () => {
+    expect(planLines(newSession(), TREE, allKnown(), NOW, noRng())).toEqual([])
+  })
+
+  it('moves settled in the session count as neither due nor New', () => {
+    const s = { ...newSession(), settled: LINES.flatMap((l) => l.keys) }
+    expect(planLines(s, TREE, emptyProgress(), NOW, noRng())).toEqual([])
+  })
+
+  it('the same seed gives the same plan, with the rng calls of picking by hand and no more', () => {
+    // After Review anyway with nothing due or New, every pick is one rng call.
+    const start = reviewAnyway(newSession())
+    const seeded = (seed: number) => vi.fn<Rng>(mulberry32(seed))
+    const a = seeded(42)
+    const plan = planLines(start, TREE, allKnown(), NOW, a)
+    expect(planLines(start, TREE, allKnown(), NOW, seeded(42))).toEqual(plan)
+    expect(leaves(planLines(start, TREE, allKnown(), NOW, seeded(43)))).not.toEqual(leaves(plan))
+    const hand = seeded(42)
+    expect(leaves(plan)).toEqual(byHand(start, allKnown(), hand))
+    expect(hand).toHaveBeenCalledTimes(8)
+    expect(a).toHaveBeenCalledTimes(8)
+  })
+
+  it('does not change the session it plans for', () => {
+    const s = Object.freeze(newSession())
+    planLines(s, TREE, emptyProgress(), NOW, noRng())
+    expect(s).toEqual(newSession())
+  })
+})
+
+describe('startPlan and nextPlanned: moving through the plan', () => {
+  it('startPlan plans and starts on the first entry: Line 1, now', () => {
+    const s = startPlan(newSession(), TREE, emptyProgress(), NOW, noRng())
+    expect(leaves(s.plan)).toEqual(leaves(planLines(newSession(), TREE, emptyProgress(), NOW, noRng())))
+    expect(s.plan.map((e) => e.state)).toEqual(['now', ...s.plan.slice(1).map(() => 'next')])
+    expect(s.current).toEqual({ leafId: s.plan[0].leafId, slips: 0 })
+    expect(s.lineNo).toBe(1)
+  })
+
+  it('an empty plan starts no line', () => {
+    const s = startPlan(newSession(), TREE, allKnown(), NOW, noRng())
+    expect(s.plan).toEqual([])
+    expect(s.current).toBeNull()
+    expect(s.lineNo).toBe(0)
+  })
+
+  it('a new plan replaces the old one; settled moves and the allowance carry over', () => {
+    const first = startPlan(newSession(), TREE, emptyProgress(), NOW, noRng())
+    const played = { ...first, introduced: ['x'], settled: ['y'], plan: first.plan.map((e) => ({ ...e, state: 'clean' as const })), current: null }
+    const again = startPlan(played, TREE, emptyProgress(), NOW, noRng())
+    expect(again.plan.every((e) => e.state !== 'clean')).toBe(true)
+    expect(again.introduced).toEqual(['x'])
+    expect(again.settled).toEqual(['y'])
+    expect(again.lineNo).toBe(2)
+  })
+
+  it('after Review anyway a new plan ("Keep going") leaves nothing settled', () => {
+    const s = startPlan({ ...reviewAnyway(newSession()), settled: ['x'] }, TREE, allKnown(), NOW, mulberry32(5))
+    expect(s.settled).toEqual([])
+    expect(s.plan).toHaveLength(8)
+  })
+
+  it('nextPlanned starts the first entry still to come: the line number + 1, no slips', () => {
+    const s = nextPlanned(on(['clean', 'skipped', 'next', 'next']))
+    expect(s.plan.map((e) => e.state)).toEqual(['clean', 'skipped', 'now', 'next'])
+    expect(s.current).toEqual({ leafId: 'c', slips: 0 })
+    expect(s.lineNo).toBe(2)
+  })
+
+  it('nextPlanned with nothing to come starts no line', () => {
+    const before = on(['clean', 'slipped'])
+    const s = nextPlanned(before)
+    expect(s.current).toBeNull()
+    expect(s.plan).toEqual(before.plan)
+    expect(s.lineNo).toBe(1)
+  })
+})
+
+describe('completePlanned: a slipped line comes back after two others', () => {
+  it('clean: the entry is clean, done and clean + 1, nothing is added', () => {
+    const s = completePlanned(on(['now', 'next', 'next', 'next']))
+    expect(s.plan).toEqual([entry('a', 'clean'), entry('b', 'next'), entry('c', 'next'), entry('d', 'next')])
+    expect(s).toMatchObject({ done: 1, clean: 1, current: null })
+  })
+
+  it('a slip: the entry is slipped and its retry goes in after the next two entries', () => {
+    const s = completePlanned(on(['now', 'next', 'next', 'next'], 1))
+    expect(s.plan).toEqual([entry('a', 'slipped'), entry('b', 'next'), entry('c', 'next'), entry('a', 'next', 0), entry('d', 'next')])
+    expect(s).toMatchObject({ done: 1, clean: 0, current: null })
+  })
+
+  it('a slip with one entry left, or none: the retry goes at the end', () => {
+    expect(completePlanned(on(['clean', 'now', 'next'], 2)).plan).toEqual([
+      entry('a', 'clean'),
+      entry('b', 'slipped'),
+      entry('c', 'next'),
+      entry('b', 'next', 1),
+    ])
+    expect(completePlanned(on(['clean', 'now'], 1)).plan).toEqual([entry('a', 'clean'), entry('b', 'slipped'), entry('b', 'next', 1)])
+  })
+
+  it('a second slip on the same line while its retry waits adds nothing', () => {
+    const before = on(['slipped', 'now', 'next', 'next'], 1)
+    before.plan[1] = entry('a', 'now') // the same line again
+    before.plan[3] = entry('a', 'next', 0) // its retry, waiting
+    before.current = { leafId: 'a', slips: 1 }
+    const s = completePlanned(before)
+    expect(s.plan).toEqual([entry('a', 'slipped'), entry('a', 'slipped'), entry('c', 'next'), entry('a', 'next', 0)])
+  })
+
+  it('a retry slipped again comes back again', () => {
+    const before = on(['slipped', 'clean', 'now'], 1)
+    before.plan[2] = entry('a', 'now', 0)
+    before.current = { leafId: 'a', slips: 1 }
+    expect(completePlanned(before).plan).toEqual([entry('a', 'slipped'), entry('b', 'clean'), entry('a', 'slipped', 0), entry('a', 'next', 2)])
+  })
+
+  it('a completed line leaves the skipped list', () => {
+    expect(completePlanned({ ...on(['now']), skipped: ['a', 'z'] }).skipped).toEqual(['z'])
+  })
+
+  it('no current line: the same state', () => {
+    const s = on(['clean', 'next'])
+    expect(completePlanned(s)).toBe(s)
+  })
+
+  it('a slipped line is served two lines later', () => {
+    let s = startPlan(newSession(), TREE, allKnown(LINES.flatMap((l) => l.keys)), NOW, mulberry32(1))
+    const first = s.current!.leafId
+    s = nextPlanned(completePlanned(recordSlip(s)))
+    expect(s.current!.leafId).not.toBe(first)
+    s = nextPlanned(completePlanned(s))
+    expect(s.current!.leafId).not.toBe(first)
+    s = nextPlanned(completePlanned(s))
+    expect(s.current!.leafId).toBe(first)
+    expect(s.plan).toHaveLength(9) // the retry is extra to the 8
+    expect(s.plan.map((e) => e.state).slice(0, 4)).toEqual(['slipped', 'clean', 'clean', 'now'])
+  })
+})
+
+describe('skipPlanned', () => {
+  it('the entry is skipped and the line goes last in later picks; nothing is counted', () => {
+    const s = skipPlanned(on(['now', 'next']))
+    expect(s.plan).toEqual([entry('a', 'skipped'), entry('b', 'next')])
+    expect(s).toMatchObject({ skipped: ['a'], done: 0, current: null })
+  })
+
+  it('no current line: the same state', () => {
+    const s = on(['clean'])
+    expect(skipPlanned(s)).toBe(s)
+  })
+})
+
+describe('planEnd: what follows the last line', () => {
+  /** The plan played through clean in the session and the record. */
+  function playedOut(start: PracticeSession, progress: Progress): { s: PracticeSession; p: Progress } {
+    let s = start
+    let p = progress
+    while (s.current !== null) {
+      for (const key of keysOf(s.current.leafId)) {
+        s = noteReview(s, p, key, true)
+        p = recordReview(p, key, true, NOW)
+      }
+      s = nextPlanned(completePlanned(s))
+    }
+    return { s, p }
+  }
+
+  it('null while a line is in hand or one is still to come', () => {
+    const s = startPlan(newSession(), TREE, emptyProgress(), NOW, noRng())
+    expect(planEnd(s, TREE, emptyProgress(), NOW)).toBeNull()
+    expect(planEnd(completePlanned(s), TREE, emptyProgress(), NOW)).toBeNull()
+  })
+
+  it("more than 8 lines due: 'more' after the plan, and the next plan holds other lines", () => {
+    const { s, p } = playedOut(startPlan(newSession(), TREE, allKnown(LINES.flatMap((l) => l.keys)), NOW, mulberry32(1)), allKnown(LINES.flatMap((l) => l.keys)))
+    expect(planEnd(s, TREE, p, NOW)).toBe('more')
+    const again = startPlan(s, TREE, p, NOW, mulberry32(1))
+    expect(again.plan.length).toBeGreaterThan(0)
+    expect(leaves(again.plan).filter((id) => leaves(s.plan).includes(id))).toEqual([])
+  })
+
+  it("a fresh record: 'cap' after the plan; Learn 10 more raises the allowance by 10 and plans", () => {
+    const { s, p } = playedOut(startPlan(newSession(), TREE, emptyProgress(), NOW, noRng()), emptyProgress())
+    expect(planEnd(s, TREE, p, NOW)).toBe('cap')
+    const more = startPlan(learnMore(s), TREE, p, NOW, noRng())
+    expect(more.newAllowance).toBe(20)
+    expect(more.plan.length).toBeGreaterThan(0)
+    expect(more.current).not.toBeNull()
+  })
+
+  it("nothing due and no New move: 'caught-up' at once; Review anyway empties settled and plans 8 lines by weight", () => {
+    const s = startPlan({ ...newSession(), settled: ['x'] }, TREE, allKnown(), NOW, noRng())
+    expect(planEnd(s, TREE, allKnown(), NOW)).toBe('caught-up')
+    const rng = vi.fn<Rng>(mulberry32(5))
+    const on = startPlan(reviewAnyway(s), TREE, allKnown(), NOW, rng)
+    expect(on.settled).toEqual([])
+    expect(on.plan).toHaveLength(8)
+    expect(rng).toHaveBeenCalledTimes(8)
+    expect(planEnd(on, TREE, allKnown(), NOW)).toBeNull()
+  })
+
+  it('a skipped line left over is more to do', () => {
+    const p = allKnown(keysOf(HEAVY[3].leafId).slice(-1))
+    const s = nextPlanned(skipPlanned(startPlan(newSession(), TREE, p, NOW, noRng())))
+    expect(s.current).toBeNull()
+    expect(planEnd(s, TREE, p, NOW)).toBe('more')
+  })
+})
+
+describe('planScore: "{n} of {m} clean"', () => {
+  it('counts each line played once, by its latest state; skipped lines and lines to come are left out', () => {
+    const plan = [entry('a', 'clean'), entry('b', 'slipped'), entry('c', 'skipped'), entry('d', 'slipped'), entry('b', 'clean', 1), entry('e', 'next')]
+    expect(planScore(plan)).toEqual({ clean: 2, lines: 3 })
+  })
+
+  it('an empty plan: 0 of 0', () => {
+    expect(planScore([])).toEqual({ clean: 0, lines: 0 })
+  })
+})

@@ -1,6 +1,6 @@
 # 02: The session plan and its dots
 
-Status: ready-for-agent
+Status: ready-for-human (built on `pf/02-plan`; left for a human: the merge into `feat/practice-fork`. As built notes are in decisions.md under "The planner is a fold of `pickLine`")
 
 Blocked by: 01 (the dots are labelled by line name)
 
@@ -24,15 +24,15 @@ A Practice session knows its lines in advance and has an end. When Practice star
 
 ## Acceptance criteria
 
-- [ ] Vitest: the plan's order equals calling `pickLine` by hand on a session where each line is then played clean (fixtures: a fresh record; a record with due moves on three lines; the New allowance running out mid-plan).
-- [ ] Vitest: a move shared by two planned lines counts as due (or New) for the first only; the fold stops at 8 lines; a requested leaf is entry 1 and is not planned twice.
-- [ ] Vitest: completing a line with a slip inserts its retry two entries later (at the end when one or none remain); a second slip on the same line while its retry waits adds nothing; completing clean adds nothing.
-- [ ] Vitest: at the end of the plan the step rule decides between more, cap and caught-up; Learn 10 more raises the allowance by 10 and plans; Review anyway empties `settled`.
-- [ ] Vitest: the same `rng` seed gives the same plan; the fold makes no more `rng` calls than the picks it replaces.
-- [ ] Playwright (seeded Italian): the header shows the plan's dots, the first "now"; after a clean line its dot is clean and the next is now; after a slipped line an extra dot appears two places on, and that line is served there.
-- [ ] Playwright: a record with nothing due and no New move shows "All caught up" and Review anyway; a fresh record ends its plan with "Session done · … clean" and "Learn 10 more"; a record with more than 8 lines due ends with "Keep going", which starts another plan.
-- [ ] The existing progress e2e tests (due first, slip comes back, caught up, New allowance) pass with their intent unchanged.
-- [ ] `npm run lint && npm test && npm run build && npm run e2e` green.
+- [x] Vitest: the plan's order equals calling `pickLine` by hand on a session where each line is then played clean (fixtures: a fresh record; a record with due moves on three lines; the New allowance running out mid-plan).
+- [x] Vitest: a move shared by two planned lines counts as due (or New) for the first only; the fold stops at 8 lines; a requested leaf is entry 1 and is not planned twice.
+- [x] Vitest: completing a line with a slip inserts its retry two entries later (at the end when one or none remain); a second slip on the same line while its retry waits adds nothing; completing clean adds nothing.
+- [x] Vitest: at the end of the plan the step rule decides between more, cap and caught-up; Learn 10 more raises the allowance by 10 and plans; Review anyway empties `settled`.
+- [x] Vitest: the same `rng` seed gives the same plan; the fold makes no more `rng` calls than the picks it replaces.
+- [x] Playwright (seeded Italian): the header shows the plan's dots, the first "now"; after a clean line its dot is clean and the next is now; after a slipped line an extra dot appears two places on, and that line is served there.
+- [x] Playwright: a record with nothing due and no New move shows "All caught up" and Review anyway; a fresh record ends its plan with "Session done · … clean" and "Learn 10 more"; a record with more than 8 lines due ends with "Keep going", which starts another plan.
+- [x] The existing progress e2e tests (due first, slip comes back, caught up, New allowance) pass with their intent unchanged.
+- [x] `npm run lint && npm test && npm run build && npm run e2e` green.
 
 ## Files likely touched
 
