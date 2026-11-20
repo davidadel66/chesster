@@ -80,6 +80,18 @@ describe('lineNames', () => {
     expect(name).toEqual({ full: 'Open Game: Accelerated Test', context: null, title: 'Test System', replies: [] })
   })
 
+  it('the London: a line with only the root\'s name is "London System" plus its replies', () => {
+    const name = lineNames(load('london')).get('b8c6.e2e3.c8f5.c2c4.e7e6.b1c3')!
+    expect(name.full).toBe("Queen's Pawn Game: Accelerated London System")
+    expect(displayName(name)).toBe('London System · 3…Bf5 · 4…e6')
+    expect(name.context).toBeNull()
+  })
+
+  it('a reply is told apart by its label: the same square with and without check is two replies', () => {
+    // 5.Bb5+ here; the other Exchange line with a bishop to b5 plays it without check.
+    expect(displayName(lineNames(load('caro-kann')).get('d2d4.d7d5.e4d5.c6d5.b1c3.g8f6.f1b5.b8c6')!)).toBe('Exchange Variation · 5.Bb5+')
+  })
+
   it('is memoised per tree', () => {
     expect(lineNames(italian)).toBe(lineNames(italian))
   })

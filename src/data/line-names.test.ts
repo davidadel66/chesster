@@ -33,9 +33,3 @@ describe.each(AVAILABLE)('line names: %s', (id) => {
     }
   })
 })
-
-it('the measured spread: 801 lines; 82 / 475 / 242 / 2 need 0 / 1 / 2 / 3 replies', () => {
-  const spread = [0, 0, 0, 0]
-  for (const id of AVAILABLE) for (const name of lineNames(loadTree(id)).values()) spread[name.replies.length]++
-  expect(spread).toEqual([82, 475, 242, 2])
-})

@@ -256,6 +256,7 @@ export function PracticePanel({
   // The name row (practice-fork spec "Line names"): shown from the first move, and again when the line completes.
   const namedId = session.current?.leafId ?? completed?.leafId
   const named = useMemo(() => (namedId === undefined ? null : practiceName(tree, kind, namedId)), [tree, kind, namedId])
+  const shownName = named?.display ?? config.name
 
   // The slip card (gamification spec "Slips teach"): after a wrong attempt, the taught move's note and what
   // the move you tried costs, until the right move is played; a hint or Show move replaces it.
@@ -291,9 +292,9 @@ export function PracticePanel({
     const slips = completed?.slips ?? 0
     const tail = slips === 0 ? 'Clean, first try.' : `${slips} ${slips === 1 ? 'slip' : 'slips'}; it will come back sooner.`
     if (kind === 'punish' && punish?.opponentMove && punish.learnerMove) {
-      sub = `${named?.display} ${punish.learnerMove.san}! ${tail}`
+      sub = `${shownName} ${punish.learnerMove.san}! ${tail}`
     } else {
-      sub = leaf ? `${named?.display} · ${formatPercent(leaf.pathShare)} of games. ${tail}` : tail
+      sub = leaf ? `${shownName} · ${formatPercent(leaf.pathShare)} of games. ${tail}` : tail
     }
   } else if (opponentToMove) {
     title = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
@@ -442,7 +443,7 @@ export function PracticePanel({
                 </small>
               )}
               <span className="practice-line-name" data-testid="practice-line-name">
-                {named?.display}
+                {shownName}
               </span>
             </div>
             <ol data-testid="drill-line" className="move-rows" data-line={formatLine(sans)}>

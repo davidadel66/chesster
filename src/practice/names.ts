@@ -65,14 +65,14 @@ export function lineNames(tree: OpeningTree): Map<string, LineName> {
   const names = new Map<string, LineName>()
   for (const me of lines) {
     // Deepest divergence first: the reply where the closest same-titled line parts, then among the lines
-    // that play that same move at that ply, and so on until none is left.
+    // that play that same move at that ply (by its SAN, which is what the label shows), and so on until none is left.
     let twins = lines.filter((l) => l !== me && l.name.title === me.name.title)
     const plies: number[] = []
     while (twins.length > 0) {
       const at = Math.max(...twins.map((t) => sharedPlies(me.ucis, t.ucis)))
       if (at >= me.ucis.length) break // the same moves twice: nothing left to tell them apart
       plies.unshift(at)
-      twins = twins.filter((t) => t.ucis[at] === me.ucis[at])
+      twins = twins.filter((t) => t.sans[at] === me.sans[at])
     }
     names.set(me.leafId, { ...me.name, replies: plies.map((ply) => moveLabel(ply, me.sans[ply])) })
   }
