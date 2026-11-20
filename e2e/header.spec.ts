@@ -201,7 +201,7 @@ test('390px wide: the header fits the screen on the landing (with "Start learnin
 
 /**
  * Waits until the header's text is drawn in its real fonts. The faces load with `font-display: swap`, so until
- * they arrive the brand is drawn in the fallback serif, which is about 23px wider and pushes the links along.
+ * they arrive the text is drawn in fallback fonts of other widths (the brand keeps its box: see the last test).
  * Each face is asked for by the element's own computed font, so a failed load fails the test here.
  */
 async function headerFontsLoaded(page: Page): Promise<void> {
@@ -257,5 +257,53 @@ for (const width of [1440, 390]) {
         b.forEach((v, i) => expect(Math.abs(v - w[i]), `${s.name}: ${name} [x, y, w, h] ${b} vs ${first.name} ${w}`).toBeLessThanOrEqual(1));
       }
     }
+  });
+}
+
+for (const width of [1440, 390]) {
+  test(`${width}px wide: a late wordmark font moves nothing in the header`, async ({ page }) => {
+    await installFakeSupabase(page);
+    await page.setViewportSize({ width, height: 900 });
+    // A slow first visit: the serif's files are held back until the header has been drawn and measured.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/instrument-serif[^/]*\.woff2?(\?|$)/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    // Not `load`: a held preload holds that event back too.
+    await page.goto('/#/', { waitUntil: 'commit' });
+    const brand = header(page).getByTestId('brand-link');
+    const firstLink = header(page).getByTestId('nav-openings');
+    await expect(firstLink).toBeVisible();
+    const serifIsIn = () =>
+      brand.evaluate((el) => {
+        const g = globalThis as unknown as {
+          getComputedStyle(e: unknown): { fontSize: string };
+          document: { fonts: { check(font: string, text: string): boolean } };
+        };
+        const size = g.getComputedStyle(el).fontSize;
+        return g.document.fonts.check(`${size} 'Instrument Serif'`, 'chess') && g.document.fonts.check(`italic ${size} 'Instrument Serif'`, 'ter');
+      });
+    expect(await serifIsIn(), 'the wordmark is still in its fallback font').toBe(false);
+    const before = { brand: await brand.boundingBox(), link: await firstLink.boundingBox() };
+
+    release();
+    await headerFontsLoaded(page);
+    expect(await serifIsIn(), 'the wordmark is in Instrument Serif').toBe(true);
+    const after = { brand: await brand.boundingBox(), link: await firstLink.boundingBox() };
+
+    expect(Math.abs(after.link!.x - before.link!.x), `the first link's x: ${before.link!.x} before the font, ${after.link!.x} after`).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(after.brand!.width - before.brand!.width), `the brand's width: ${before.brand!.width} before, ${after.brand!.width} after`).toBeLessThanOrEqual(0.5);
+    // The reserved width is the wordmark's own width in its real font, so the gap to the first link is the design's.
+    const inkWidth = await brand.evaluate((el) => {
+      const g = globalThis as unknown as {
+        document: { createRange(): { selectNodeContents(n: unknown): void; getBoundingClientRect(): { width: number } } };
+      };
+      const range = g.document.createRange();
+      range.selectNodeContents(el);
+      return range.getBoundingClientRect().width;
+    });
+    expect(Math.abs(inkWidth - after.brand!.width), `the wordmark is ${inkWidth}px wide in a ${after.brand!.width}px box`).toBeLessThanOrEqual(0.5);
   });
 }

@@ -72,7 +72,7 @@
 
   /* Type and motion */
   --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+  --font-serif: 'Instrument Serif', 'Instrument Serif Fallback', ui-serif, Georgia, serif;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 
   /* Tree focus (branch picker): your line opaque, its replies a little dimmed, everything else faded. */
@@ -142,6 +142,32 @@ button:disabled {
   outline-offset: 2px;
 }
 
+/* Until Instrument Serif arrives (`font-display: swap`), serif text is drawn in Georgia cut to Instrument
+   Serif's size: the same average letter width (Georgia is about 30% wider) and the same line box (ascent 990,
+   descent 310 of 1000, each divided by the size-adjust), so a late font hardly reflows a heading. index.html
+   preloads the two real files, so this shows only on a slow first visit. */
+@font-face {
+  font-family: 'Instrument Serif Fallback';
+  font-style: normal;
+  font-weight: 400;
+  src: local('Georgia');
+  size-adjust: 76.5%;
+  ascent-override: 129.4%;
+  descent-override: 40.5%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'Instrument Serif Fallback';
+  font-style: italic;
+  font-weight: 400;
+  src: local('Georgia Italic');
+  size-adjust: 78.8%;
+  ascent-override: 125.6%;
+  descent-override: 39.3%;
+  line-gap-override: 0%;
+}
+
 /* Instrument Serif ships weight 400 only: never synthesize bold. */
 .serif,
 .brand,
@@ -159,6 +185,10 @@ button:disabled {
 }
 
 .brand {
+  /* The wordmark's own width in Instrument Serif ("chess" 1.78em + italic "ter" 0.982em), reserved so the
+     links beside it stay put whichever font it is drawn in (e2e/header.spec.ts holds the font back to check). */
+  inline-size: 2.762em;
+  flex-shrink: 0;
   font-size: 26px;
   line-height: 1;
   white-space: nowrap;
