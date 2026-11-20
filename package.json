@@ -17,6 +17,7 @@
     "build-mistakes": "tsx scripts/build-mistakes.ts",
     "build-evals": "tsx scripts/build-evals.ts",
     "notes-todo": "tsx scripts/notes-todo.ts",
+    "cues-todo": "tsx scripts/cues-todo.ts",
     "build-stats": "tsx scripts/build-stats.ts",
     "prepare-engine": "tsx scripts/prepare-engine.ts",
     "audit-moves": "tsx scripts/audit-moves.ts",

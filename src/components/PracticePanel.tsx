@@ -8,7 +8,8 @@ import { expectedMove, playOpponentMove, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
 import type { Side } from '../openings'
 import { consequence } from '../practice/consequence'
-import { cleanReview, ladder } from '../practice/hint'
+import { parseCue } from '../practice/cue'
+import { cleanReview, ladder, press } from '../practice/hint'
 import { practiceName } from '../practice/names'
 import { NEW_PER_SESSION, accuracy } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
@@ -64,6 +65,8 @@ interface PracticePanelProps {
   onReviewLine: () => void
   /** One review of your move `key` once it's played: clean, or a slip (progress spec "What counts as a review"). */
   onReview: (key: string, clean: boolean) => void
+  /** Whether your move `key` is New in the record: its idea cue then shows by itself (practice-fork spec §6). */
+  isNew: (key: string) => boolean
   /** "Play on" at the end of a line: a bot game from this position (gamification "Bot games"). */
   onPlayOn: () => void
 }
@@ -108,16 +111,17 @@ export function PracticePanel({
   onReviewAnyway,
   onReviewLine,
   onReview,
+  isNew,
   onPlayOn,
 }: PracticePanelProps) {
-  const { config, tree, evals } = useOpeningData()
+  const { config, tree, evals, notes } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const side = config.learner // you; the opponent plays the other side
   const opponent: Side = side === 'white' ? 'black' : 'white'
   const yours = side === 'white' ? 'w' : 'b' // chess.js colour and react-chessboard pieceType prefix
   const [selected, setSelected] = useState<string | null>(null)
   const [flash, setFlash] = useState<{ square: string; seq: number } | null>(null)
-  const [pressed, setPressed] = useState({ ply: 0, presses: 0 }) // Hint presses at a ply
+  const [pressed, setPressed] = useState({ ply: 0, asked: 0 }) // the rungs Hint presses asked for at a ply
   const [wrongPly, setWrongPly] = useState<number | null>(null) // the ply of a wrong attempt
   const [tried, setTried] = useState<Tried | null>(null)
 
@@ -129,13 +133,18 @@ export function PracticePanel({
   const expected = expectedMove(drill)
   const wrong = yourMove && (drill.lastResult === 'wrong' || drill.lastResult === 'illegal')
 
-  // The hint ladder at the move you're on. No cues yet (practice-fork 06), so it is piece, then move.
-  const presses = pressed.ply === ply ? pressed.presses : 0
-  const rungs = ladder({ cue: false, isNew: false }, presses)
-  const moveShown = rungs.shown.includes('move')
-
   /** The line's result counts moves, not presses: the first wrong attempt or Hint press at a move is its slip. */
   const attemptedWrong = wrongPly === ply
+
+  // The hint ladder at the move you're on: its idea cue (lines only; a move without one starts at the piece),
+  // showing by itself when the move is New or after a wrong attempt.
+  const yourKey = yourMove && expected !== null ? moveKey(drill.fen, expected) : null
+  const cueText = kind === 'lines' && yourKey !== null && notes.cues && Object.hasOwn(notes.cues, yourKey) ? notes.cues[yourKey] : null
+  const newMove = yourKey !== null && isNew(yourKey)
+  const presses = pressed.ply === ply ? pressed.asked : 0
+  const rungs = ladder({ cue: cueText !== null, isNew: newMove, wrong: attemptedWrong }, presses)
+  const moveShown = rungs.shown.includes('move')
+  const cue = cueText !== null && rungs.shown.includes('idea') ? parseCue(cueText) : null
   const slipOnce = () => {
     if (!attemptedWrong && presses === 0) onSlip()
   }
@@ -220,7 +229,7 @@ export function PracticePanel({
   const hint = () => {
     if (rungs.next === null) return
     slipOnce()
-    setPressed({ ply, presses: presses + 1 })
+    setPressed({ ply, asked: press(rungs) })
   }
 
   // The board's square layers.
@@ -371,11 +380,26 @@ export function PracticePanel({
           <p data-testid="practice-sub" className="practice-sub">
             {sub}
           </p>
+          {cue && !wrong && (
+            <p className="practice-cue" data-testid="practice-cue">
+              {newMove && !attemptedWrong && (
+                <span className="cue-new" data-testid="cue-new">
+                  New
+                </span>
+              )}
+              {cue.piece && <b>{cue.piece}</b>} {cue.text}
+            </p>
+          )}
           {wrong && (
             <p className="practice-slip" data-testid="practice-slip">
               <span className="practice-slip-head">
                 {struck && <s data-testid="slip-move">{struck}</s>} not quite
               </span>
+              {cue && (
+                <span className="practice-cue" data-testid="practice-cue">
+                  {cue.piece && <b>{cue.piece}</b>} {cue.text}
+                </span>
+              )}
               {slipCost && (
                 <span className="slip-consequence" data-testid="slip-consequence" data-kind={slipCost.kind}>
                   {slipCost.text}

@@ -1797,8 +1797,8 @@ test('practice wrong move: a wrong target says Not quite, flashes red and keeps 
   await expect(drillStatus(page)).toHaveCSS('color', DANGER);
   await expect(practicePanel(page)).toContainText('That’s not the book move here. Try again, or take a hint.');
   // The slip (practice-fork 05): the tried move struck through and "not quite"; 1.e3 has no eval, so no
-  // consequence line. Nothing names or explains the taught move.
-  await expect(slip(page)).toHaveText('e3 not quite');
+  // consequence line. Nothing names or explains the taught move: only its idea cue follows (practice-fork 06).
+  await expect(slip(page)).toHaveText(`e3 not quite${await cueOf([], 'e2e4')}`);
   await expect(slip(page).locator('s')).toHaveText('e3');
   await expect(slip(page).getByTestId('slip-consequence')).toHaveCount(0);
   await expect(page.getByTestId('slip-card')).toHaveCount(0);
@@ -1996,6 +1996,124 @@ test('practice hint ladder: "Hint piece" rings the from-square only and then rea
   expect(moves[moveKey(fenAfterMoves(first.before), first.uci)].clean, 'the move rung records a slip').toBe(0);
   expect(moves[moveKey(fenAfterMoves(second.before), second.uci)].clean, 'a piece hint makes the review a slip').toBe(0);
   expect(moves[moveKey(fenAfterMoves(L.steps[2].before), L.steps[2].uci)].clean, 'no hint, first try: clean').toBe(1);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Idea cues (practice-fork spec §6–7, ticket 06): the ladder's first rung
+// ---------------------------------------------------------------------------------------------
+
+const cueLine = (page: Page) => page.getByTestId('practice-cue');
+const cueNew = (page: Page) => page.getByTestId('cue-new');
+
+/** The committed idea cue for the Italian move `uci` played after `before`, as the panel shows it (piece, then text). */
+async function cueOf(before: string[], uci: string): Promise<string> {
+  const { moveKey } = await annotations();
+  const cue = noteTable().cues?.[moveKey(fenAfterMoves(before), uci)];
+  if (cue === undefined) throw new Error(`italian.notes.json has no cue for ${uci} after ${before.join(' ')}`);
+  return cue.replace(':', '');
+}
+
+test('practice cue on a New move: the cue for 1.e4 shows by itself, tagged New, the button reads "Hint piece", and playing it first try is a clean review; after a wrong attempt the cue stays in the slip, untagged', async ({ page }) => {
+  const band = oneTree(TREE);
+  const L = await seededLine(TREE, band, 42);
+  const [first, second] = L.steps;
+  const { moveKey } = await annotations();
+  expect(first.uci).toBe('e2e4');
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+
+  // Before any click: the cue, tagged New, and the piece as the next rung.
+  await expect(cueNew(page)).toHaveText('New');
+  await expect(cueLine(page)).toHaveText(`New${await cueOf(first.before, first.uci)}`);
+  await expect(cueLine(page).locator('b')).toHaveText('Pawn');
+  await expect(page.getByTestId('practice-hint')).toHaveText('Hint piece');
+
+  // First try, no press: clean, although the cue showed.
+  await clickMove(page, first.uci);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(second.before), OPPONENT_WAIT);
+  const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
+  expect(moves[moveKey(fenAfterMoves(first.before), first.uci)].clean, 'the cue shown by itself costs nothing').toBe(1);
+
+  // Move 2 is New too: its own cue. A wrong attempt keeps the cue, inside the slip, without the tag.
+  const secondCue = await cueOf(second.before, second.uci);
+  await expect(cueLine(page)).toHaveText(`New${secondCue}`);
+  await clickMove(page, 'a2a3');
+  await expect(slip(page)).toContainText('not quite');
+  await expect(cueLine(page)).toHaveCount(1);
+  await expect(slip(page).getByTestId('practice-cue')).toHaveText(secondCue);
+  await expect(cueNew(page)).toHaveCount(0);
+  await expect(page.getByTestId('practice-hint')).toHaveText('Hint piece');
+});
+
+test('practice cue on a Learning move: nothing shows by itself and the button reads "Hint idea"; pressing shows the cue, untagged, and the review is a slip; further presses give the piece, then the move', async ({ page }) => {
+  const band = oneTree(TREE);
+  const { moveKey } = await annotations();
+  const e4 = moveKey(fenAfterMoves([]), 'e2e4');
+  // 1.e4 reviewed cleanly once before, and due again: Learning. Every Italian line starts with it.
+  const record = { version: 1, moves: { [e4]: { state: 'learning', clean: 1, due: '2020-01-01', last: 0 } }, index: {}, days: {}, goal: 20 };
+  await page.addInitScript((stored) => {
+    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', stored);
+  }, JSON.stringify(record));
+  expect(band.nodes[band.rootId].children.length).toBeGreaterThan(0);
+  const hint = page.getByTestId('practice-hint');
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expect(hint).toHaveText('Hint idea');
+  await expect(cueLine(page), 'no cue by itself on a Learning move').toHaveCount(0);
+
+  // Rung 1, the idea: the cue, no New tag, nothing ringed.
+  await hint.click();
+  await expect(cueLine(page)).toHaveText(await cueOf([], 'e2e4'));
+  await expect(cueNew(page)).toHaveCount(0);
+  await expect(squareFill(page, 'e2')).toHaveCSS('box-shadow', NOT_HINT_RING);
+  await expect(hint).toHaveText('Hint piece');
+
+  // Rung 2, the piece; rung 3, the move, played by itself.
+  await hint.click();
+  await expect(squareFill(page, 'e2')).toHaveCSS('box-shadow', HINT_RING);
+  await expect(squareFill(page, 'e4')).toHaveCSS('box-shadow', NOT_HINT_RING);
+  await expect(hint).toHaveText('Hint move');
+  await expect(cueLine(page), 'the cue stays while you climb').toHaveCount(1);
+  await hint.click();
+  await expect(hint).toBeDisabled();
+  await expect(drillLine(page)).toHaveAttribute('data-line', /^1\.e4/, OPPONENT_WAIT);
+
+  // Asking for the idea made the review a slip: the clean run is back to 0.
+  const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
+  expect(moves[e4].clean).toBe(0);
+});
+
+test('practice cue on a Learning move: asking for the idea alone, then playing the move by hand, is a slip', async ({ page }) => {
+  const { moveKey } = await annotations();
+  const e4 = moveKey(fenAfterMoves([]), 'e2e4');
+  const record = { version: 1, moves: { [e4]: { state: 'learning', clean: 1, due: '2020-01-01', last: 0 } }, index: {}, days: {}, goal: 20 };
+  await page.addInitScript((stored) => {
+    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', stored);
+  }, JSON.stringify(record));
+
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+  await page.getByTestId('practice-hint').click();
+  await expect(cueLine(page)).toBeVisible();
+  await clickMove(page, 'e2e4');
+  await expect(drillLine(page)).toHaveAttribute('data-line', /^1\.e4/, OPPONENT_WAIT);
+  const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
+  expect(moves[e4].clean).toBe(0);
+});
+
+// Until practice-fork ticket 07 writes its cues, the London has none; then point this at any move without one.
+test('practice without cues (the London): the button reads "Hint piece" on a New move and nothing shows by itself', async ({ page }) => {
+  expect(readDataJson<NoteTable>('london.notes.json').cues, 'the London has no cues table yet').toBeUndefined();
+  await page.goto('/?seed=42#/learn/london');
+  await enterPractice(page);
+  await expect(page.getByTestId('practice-hint')).toHaveText('Hint piece');
+  await expect(cueLine(page)).toHaveCount(0);
+  await page.getByTestId('practice-hint').click();
+  await expect(squareFill(page, 'd2')).toHaveCSS('box-shadow', HINT_RING);
+  await expect(cueLine(page)).toHaveCount(0);
 });
 
 test('practice skip line: Skip line starts the next line at once — the line number +1, nothing else', async ({ page }) => {

@@ -1,6 +1,6 @@
 # 06: Cues: the format, the checker, the Italian's 57
 
-Status: ready-for-agent
+Status: ready-for-human (built on `pf/06-cues`; left for a human: the merge into `feat/practice-fork`, beside ticket 02's edits of `src/components/PracticePanel.tsx`. See As built)
 
 Blocked by: 05 (the ladder the cue becomes the first rung of)
 
@@ -23,14 +23,14 @@ Idea cues, end to end, for the Italian Game. Before each of your moves that is N
 
 ## Acceptance criteria
 
-- [ ] Vitest (checker): one failing fixture per rule (seven), and passing fixtures including a defended own piece, a discovered attack, a castling cue, and "sacrifice, fork queen and rook" on 6.Nxf7.
-- [ ] Data test: `italian` has 57 cues, one per move of yours, none violating; a notes file with a `cues` key but one missing cue fails with a message naming the move.
-- [ ] `npm run cues-todo -- italian` prints `# italian: 0/57 cues missing`; with no id it lists the other eleven as missing all of theirs; `--all` prints the table.
-- [ ] Playwright (fresh record, Italian): the cue for 1.e4 is visible before any click, tagged New, and the button reads "Hint piece"; playing it first try is a clean review.
-- [ ] Playwright (a record where the move is Learning): no cue visible, the button reads "Hint idea"; pressing shows the cue; the review is then a slip; further presses go piece, move.
-- [ ] Playwright (an opening without cues, e.g. the London until ticket 07): the button reads "Hint piece" on a New move and nothing shows by itself.
-- [ ] No cue contains its move's SAN or destination square (asserted by the data test).
-- [ ] `npm run lint && npm test && npm run build && npm run e2e` green.
+- [x] Vitest (checker): one failing fixture per rule (seven), and passing fixtures including a defended own piece, a discovered attack, a castling cue, and "sacrifice, fork queen and rook" on 6.Nxf7.
+- [x] Data test: `italian` has 57 cues, one per move of yours, none violating; a notes file with a `cues` key but one missing cue fails with a message naming the move.
+- [x] `npm run cues-todo -- italian` prints `# italian: 0/57 cues missing`; with no id it lists the other eleven as missing all of theirs; `--all` prints the table.
+- [x] Playwright (fresh record, Italian): the cue for 1.e4 is visible before any click, tagged New, and the button reads "Hint piece"; playing it first try is a clean review.
+- [x] Playwright (a record where the move is Learning): no cue visible, the button reads "Hint idea"; pressing shows the cue; the review is then a slip; further presses go piece, move.
+- [x] Playwright (an opening without cues, e.g. the London until ticket 07): the button reads "Hint piece" on a New move and nothing shows by itself.
+- [x] No cue contains its move's SAN or destination square (asserted by the data test).
+- [x] `npm run lint && npm test && npm run build && npm run e2e` green.
 
 ## Files likely touched
 
@@ -39,3 +39,13 @@ Idea cues, end to end, for the Italian Game. Before each of your moves that is N
 ## Tests
 
 Vitest for the checker and the data; Playwright for the cue on New, on Learning, and missing.
+
+## As built
+
+- `checkCue(cue, { fenBefore, uci })` returns `{ violations, unchecked }`, `unchecked` being the words outside the vocabulary (the flag is "non-empty"); `checkCues(tree, table)` adds rule 1, the missing cues and the orphans; `cueProblems(report)` is what the data test prints.
+- Rule 7 is applied as written, so two phrases from the spec's own examples fail it and were reworded: "take the centre" (no capture on 1.e4) is "claim the centre", and "block the check" (the move gives none) is "block …".
+- The cue also counts the leading piece toward its 2–6 words and 40 characters.
+- The ladder takes the number of rungs asked for (`press(ladder)`), not a press count, so a wrong attempt after "Hint idea" does not reveal the piece by itself. `HintMove` gained `wrong`.
+- The data test's `CUED` list names the openings whose cues are written (`italian`); an opening with a `cues` table that is not listed fails, as does a listed one without the table. Ticket 07 adds ids to it.
+- The cue sits in the panel's status block for now (ticket 08 moves it to the foot under the board).
+- The panel shows the piece bold without its colon ("**Knight** hit f7 again"), as the approved prototype did; the colon is the data's separator.
