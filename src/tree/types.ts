@@ -106,6 +106,8 @@ export interface EvalTable {
 }
 export interface NoteTable {
   notes: Record<string, string> // key = moveKey
+  /** Idea cues for your moves (practice-fork spec §7): "Knight: hit f7 again". Absent until an opening's are written. */
+  cues?: Record<string, string> // key = moveKey
 }
 export interface ShowableMove {
   key: string // moveKey(fenBefore, uci)

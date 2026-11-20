@@ -259,8 +259,8 @@ describe.each([...AVAILABLE])('%s.notes.json', (id) => {
       expect(TREE.openingId).toBe(id);
     });
 
-    it('is exactly { "notes": { <moveKey>: <note> } }', () => {
-      expect(Object.keys(notesJson as object)).toEqual(['notes']);
+    it('is exactly { "notes": { <moveKey>: <note> } }, with an optional "cues" table after it (opening-cues.test.ts)', () => {
+      expect(['notes', 'notes,cues']).toContain(Object.keys(notesJson as object).join(','));
       expect(typeof NOTES.notes).toBe('object');
       expect(NOTES.notes).not.toBeNull();
       expect(Array.isArray(NOTES.notes)).toBe(false);

@@ -19,7 +19,7 @@ import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from '.
 import { completeLine, learnMore, newSession, noteReview, recordSlip, reviewAnyway, skipLine } from './practice/session'
 import type { PracticeSession } from './practice/session'
 import { pickPunish, punishDrill } from './practice/punish'
-import { dueCount } from './progress/progress'
+import { dueCount, moveState } from './progress/progress'
 import type { GameSummary, Progress, ReviewKind } from './progress/progress'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
 import { oneTree } from './tree/types'
@@ -327,6 +327,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
             onReviewAnyway={() => startLine(reviewAnyway(session))}
             onReviewLine={reviewLine}
             onReview={review}
+            isNew={(key) => moveState(progress, key) === 'new'}
             onPlayOn={() => playOn(drill.moves)}
           />
         </main>
