@@ -24,11 +24,14 @@ interface PracticeHeaderProps {
   no: number
   /** A line back after a slip. */
   again: boolean
-  /** The dots, and the toggle when it lives here. */
-  children: ReactNode
+  /** Where the side panels are not: the chapter picker, the dots and the toggle, on rows under the name. */
+  children?: ReactNode
 }
 
-/** One line above the board (practice-fork spec §8): the family small, the name in the serif face, "again", the dots. */
+/**
+ * The line above the board (practice-fork spec §8): its name in the serif face, in full, with "again" on a retry
+ * and the family small when it is not the chapter's name. Nothing else at desktop width.
+ */
 export function PracticeHeader({ kind, name, no, again, children }: PracticeHeaderProps) {
   return (
     <header className="practice-head">
@@ -42,7 +45,7 @@ export function PracticeHeader({ kind, name, no, again, children }: PracticeHead
           <span className="visually-hidden" data-testid="practice-line-no">
             {kind === 'punish' ? 'Punish' : 'Line'} {no}
           </span>
-          <h2 className="practice-line-name" data-testid="practice-line-name" title={name.display}>
+          <h2 className="practice-line-name" data-testid="practice-line-name">
             {name.display}
           </h2>
           {again && (
@@ -52,7 +55,7 @@ export function PracticeHeader({ kind, name, no, again, children }: PracticeHead
           )}
         </div>
       )}
-      <div className="practice-head-end">{children}</div>
+      {children && <div className="practice-head-end">{children}</div>}
     </header>
   )
 }

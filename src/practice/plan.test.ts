@@ -415,32 +415,27 @@ describe('planScore: "{n} of {m} clean"', () => {
 
 describe('planRows', () => {
   const entry = (leafId: string, state: PlanEntry['state'], retryOf: number | null = null): PlanEntry => ({ leafId, state, retryOf })
+  const row = (leafId: string, state: PlanEntry['state'], again = false) => ({ leafId, state, again })
 
   it('one row per line in the order first planned, with the entry\'s state', () => {
-    expect(planRows([entry('a', 'clean'), entry('b', 'now'), entry('c', 'next')])).toEqual([
-      { leafId: 'a', state: 'clean' },
-      { leafId: 'b', state: 'now' },
-      { leafId: 'c', state: 'next' },
-    ])
+    expect(planRows([entry('a', 'clean'), entry('b', 'now'), entry('c', 'next')])).toEqual([row('a', 'clean'), row('b', 'now'), row('c', 'next')])
   })
 
-  it('a line waiting to come back after a slip adds no row and still reads slipped', () => {
+  it('a line waiting to come back after a slip adds no row, still reads slipped, and is marked again', () => {
     const plan = [entry('a', 'slipped'), entry('b', 'now'), entry('c', 'next'), entry('a', 'next', 0)]
-    expect(planRows(plan)).toEqual([
-      { leafId: 'a', state: 'slipped' },
-      { leafId: 'b', state: 'now' },
-      { leafId: 'c', state: 'next' },
-    ])
+    expect(planRows(plan)).toEqual([row('a', 'slipped', true), row('b', 'now'), row('c', 'next')])
   })
 
-  it('once back, the line shows its latest state: now, then how the retry went', () => {
+  it('once back, the line shows its latest state: now (still again), then how the retry went (again no more)', () => {
     const back = [entry('a', 'slipped'), entry('b', 'clean'), entry('c', 'skipped'), entry('a', 'now', 0)]
-    expect(planRows(back)[0]).toEqual({ leafId: 'a', state: 'now' })
-    expect(planRows([...back.slice(0, 3), entry('a', 'clean', 0)])).toEqual([
-      { leafId: 'a', state: 'clean' },
-      { leafId: 'b', state: 'clean' },
-      { leafId: 'c', state: 'skipped' },
-    ])
+    expect(planRows(back)[0]).toEqual(row('a', 'now', true))
+    expect(planRows([...back.slice(0, 3), entry('a', 'clean', 0)])).toEqual([row('a', 'clean'), row('b', 'clean'), row('c', 'skipped')])
+  })
+
+  it('a retry that slips again is no longer marked until it is planned back', () => {
+    const plan = [entry('a', 'slipped'), entry('b', 'clean'), entry('c', 'clean'), entry('a', 'slipped', 0)]
+    expect(planRows(plan)[0]).toEqual(row('a', 'slipped'))
+    expect(planRows([...plan, entry('d', 'now'), entry('a', 'next', 3)])[0]).toEqual(row('a', 'slipped', true))
   })
 
   it('no rows for an empty plan', () => {

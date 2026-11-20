@@ -34,3 +34,14 @@ David's request (2026-11-20, through the coordinator): "wouldn't it be better to
 - **With no room left, 'cap' comes before 'chapter-done'**: Learn 10 more first, then the chapter's end.
 - **Rejected finding: picking a chapter mid-plan drops the plan's dots and its "n of m clean".** Keep going, Learn 10 more and Review anyway replace the plan the same way (practice-fork decisions); the moves you played stay recorded and settled.
 - **`linesOf` moved to `src/practice/lines.ts`** (re-exported from `session.ts`), so `chapters.ts` and `session.ts` no longer import each other and share one cache.
+
+## The calm header (owner, 2026-11-20: "this is so crowded there")
+
+Decided by David: the header row carries only the line (its name in full, "again" on a retry, the family only when it is not the current chapter's name); the chapter picker moves into the session panel as the list's heading (it replaces "Session"); the dots are dropped at desktop width (the session list shows the same) and kept, with the picker and the toggle, below 1100 px; a line coming back after a slip is marked "again" in its row. The goal ring is unchanged. This replaces "The picker: a quiet text button in the header row" above for desktop widths.
+
+Decided while building (agent; two-way doors):
+
+- **The family is compared with the current chapter, not the line's own chapter** (as asked). A due line from another chapter shows its family, which tells you it is from elsewhere. Punish has no chapter, so a punish keeps its family. Rejected: the line's own chapter.
+- **The name wraps (balanced) instead of shrinking.** The longest name (42 characters) fits one row at 680 px; a narrower header wraps it. Rejected: a smaller serif (every name would pay for the rare long one).
+- **In the session panel the chapter list opens in place, above the lines**, not as a pop-over: the panel scrolls (it clips anything positioned out of it) and is 236 px wide. Rejected: a portal pop-over (more code for the same list).
+- **"again" is a small muted word at the row's end** (screen readers hear "…, slipped, again"). A row is marked while its retry is still to play or in hand, and not once it is played. Rejected: an arrow icon (one more symbol to learn; the header already says "again").

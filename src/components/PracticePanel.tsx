@@ -427,14 +427,19 @@ export function PracticePanel({
   })
   const rows: SessionRow[] = useMemo(
     () =>
-      planRows(session.plan).flatMap(({ leafId, state }) => {
-        const name = practiceName(tree, kind, leafId)
-        return name === null ? [] : [{ id: leafId, name, state }]
+      planRows(session.plan).flatMap((row) => {
+        const name = practiceName(tree, kind, row.leafId)
+        return name === null ? [] : [{ ...row, name }]
       }),
     [session.plan, tree, kind],
   )
 
   const toggle = <KindToggle kind={kind} onChange={onKindChange} />
+  const picker = kind === 'lines' && chapters.list.length > 0 ? <ChapterPicker chapters={chapters.list} current={chapters.current} onPick={onPickChapter} /> : null
+  // The family only when it says something the chapter does not (a chapter sharing its family adds " · {reply}").
+  const chapter = chapters.list.find((c) => c.chapter.id === chapters.current)?.chapter
+  const chapterFamily = chapter?.name.replace(` · ${chapter.reply}`, '')
+  const nameWithoutChapter = named !== null && kind === 'lines' && named.context === chapterFamily ? { ...named, context: null } : named
   const chip = sessionDone ? sessionResult : complete ? result : null
   const chipTone = sessionDone || handClean === hand.length ? 'success' : 'danger'
 
@@ -442,10 +447,15 @@ export function PracticePanel({
     <div className="practice-shell" data-wide={wide || undefined} data-testid="drill-line" data-line={formatLine(line.map((m) => m.san))}>
       {wide && <LinePanel cells={cells} />}
       <section className="practice-main">
-        <PracticeHeader kind={kind} name={named} no={session.lineNo} again={again}>
-          {kind === 'lines' && <ChapterPicker chapters={chapters.list} current={chapters.current} onPick={onPickChapter} />}
-          <PlanDots tree={tree} kind={kind} plan={session.plan} />
-          {!wide && toggle}
+        <PracticeHeader kind={kind} name={nameWithoutChapter} no={session.lineNo} again={again}>
+          {/* With the side panels the session list has the chapter, the plan and the toggle. */}
+          {!wide && (
+            <>
+              {picker}
+              <PlanDots tree={tree} kind={kind} plan={session.plan} />
+              {toggle}
+            </>
+          )}
         </PracticeHeader>
         <div className="practice-board">
           <Board
@@ -568,7 +578,7 @@ export function PracticePanel({
           )}
         </PracticeFoot>
       </section>
-      {wide && <SessionPanel toggle={toggle} today={today} rows={rows} />}
+      {wide && <SessionPanel toggle={toggle} today={today} listHead={picker} rows={rows} />}
       <p className="visually-hidden" role="status" data-testid="practice-live">
         <span data-testid="drill-status">{status}</span>
         {detail !== '' && <span data-testid="practice-result">{sessionDone ? '. ' : ' '}{detail}</span>}

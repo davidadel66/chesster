@@ -12,7 +12,8 @@ interface ChapterPickerProps {
 const progressText = (s: ChapterStatus): string => `${s.learned} of ${s.total} lines${s.due > 0 ? ` · ${s.due} due` : ''}`
 
 /**
- * The chapter in the Practice header (practice-chapters): its name and lines learned; it opens the list of
+ * The chapter (practice-chapters): the session list's heading, or a row of the Practice header where the side
+ * panels are not. Its name and lines learned; it opens the list of
  * every chapter, most played first, each with its progress. Picking one makes it where new lines come from.
  */
 export function ChapterPicker({ chapters, current, onPick }: ChapterPickerProps) {
@@ -57,10 +58,15 @@ export function ChapterPicker({ chapters, current, onPick }: ChapterPickerProps)
           {shown?.chapter.name ?? 'Chapters'}
         </span>
         {shown && (
-          <span className="chapter-progress" data-testid="chapter-progress">
-            {shown.learned} of {shown.total}
-            <span className="visually-hidden"> lines learned</span>
-          </span>
+          <>
+            <span className="chapter-sep" aria-hidden="true">
+              ·
+            </span>
+            <span className="chapter-progress" data-testid="chapter-progress">
+              {shown.learned} of {shown.total}
+              <span className="visually-hidden"> lines learned</span>
+            </span>
+          </>
         )}
         <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
           <path d="M2 3.5l3 3 3-3" />
