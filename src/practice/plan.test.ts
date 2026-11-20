@@ -305,6 +305,15 @@ describe('completePlanned: a slipped line comes back after two others', () => {
     expect(completePlanned(s)).toBe(s)
   })
 
+  it('the session keeps the lines completed, in order, across plans; a skipped line is not one', () => {
+    let s = completePlanned(on(['now', 'next', 'next'], 1))
+    expect(s.played).toEqual(['a'])
+    s = skipPlanned({ ...s, current: { leafId: 'b', slips: 0 }, plan: s.plan.map((e, i) => (i === 1 ? { ...e, state: 'now' } : e)) })
+    expect(s.played).toEqual(['a'])
+    s = completePlanned({ ...s, plan: [entry('c', 'now')], current: { leafId: 'c', slips: 0 } }) // a new plan
+    expect(s.played).toEqual(['a', 'c'])
+  })
+
   it('a slipped line is served two lines later', () => {
     let s = startPlan(newSession(), TREE, allKnown(LINES.flatMap((l) => l.keys)), NOW, mulberry32(1))
     const first = s.current!.leafId

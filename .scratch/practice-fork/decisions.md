@@ -55,6 +55,13 @@ Spec: [spec.md](spec.md). ADR: `docs/adr/0011-a-session-reviews-each-move-once.m
   - *As built (ticket 06):* the ladder counts the rungs asked for, not the presses, so a wrong attempt after "Hint idea" shows nothing more by itself, and a press after a wrong attempt gives the piece. The cue shown after a wrong attempt carries no "New" tag.
 - **A castling cue may not say "castle".** It would name the move. Rejected: allowing it as "the aim".
 - **The fork arrows and labels are the app's own overlay, not react-chessboard's `arrows`.** Tokens for colours, orientation handled in one place, testable elements. Rejected: literal colours in a component (breaks the tokens rule).
+  - *As built (ticket 04; two-way doors):*
+    - **The session keeps the lines it completed (`played`, leaf ids, oldest first), across plans.** "Keep going" replaces the plan, so the plan alone would forget them and the first line after it would have a replay but no fork. Rejected: reading the completed lines off the plan.
+    - **The earlier reply shows whenever the fork reply is about to be played**, also when the replay stopped earlier and the reply comes at the normal 550 ms (it then shows for that long). The 1000 ms pause applies only when every ply so far played itself.
+    - **Space, Enter, → and a click also skip the fork's pause.**
+    - **The arrows and labels go when the line ends**, and stay through a wrong attempt.
+    - **Label placement:** "Now · …" is centred on the top edge of its square (inside the square on the top row); the earlier label sits low on its square. On the a- and h-files a label is aligned to the board's edge instead of clamped by measuring. Arrows are straight, knight moves included, as in the prototype.
+    - **Reduced motion** removes the label's and arrow's entrance, nothing else.
 - **Replay timings from the prototype:** 500 ms, then 260 ms a ply (180 ms animation), 1000 ms before the fork reply; skip with Space, Enter, → or a click on the board.
 - **The slip card goes; a slip shows the struck move, "not quite", the cue, and the consequence line, and the "also playable" sentence stops naming the taught move.** The prototype David approved showed only "d3 not quite". The old card was headed by the taught move, which gave the answer away before the ladder could. Amends gamification "Slips teach" (stories 1 and 4). See owner's call 2.
 - **End of a line: "{n} of {m} clean" on the board, m = your moves played by hand; auto-advance stays at 2.2 s; Enter is Next; no "Again" button.** Rejected: the prototype's 2.8 s and its Again (R) button (not asked for; a slipped line returns by itself).

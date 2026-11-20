@@ -215,6 +215,7 @@ function session(over: Partial<PracticeSession> = {}): PracticeSession {
     current: null,
     plan: [],
     settled: [],
+    played: [],
     ...over,
   };
 }

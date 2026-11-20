@@ -25,6 +25,7 @@ export interface PracticeSession {
   current: { leafId: string; slips: number } | null
   plan: PlanEntry[] // the session plan (CONTEXT.md): the lines this session drills, in order; empty in Punish
   settled: string[] // keys of your moves whose latest review this session was clean (ADR 0011)
+  played: string[] // leaf ids of the lines completed this session, oldest first: what a fork is against
 }
 
 /**
@@ -64,6 +65,7 @@ export function newSession(): PracticeSession {
     current: null,
     plan: [],
     settled: [],
+    played: [],
   }
 }
 

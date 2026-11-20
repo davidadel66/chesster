@@ -1,6 +1,6 @@
 # 04: The fork on the board
 
-Status: ready-for-agent
+Status: ready-for-human (built on `pf/04-fork`; left for a human: the merge into `feat/practice-fork`. As built notes are in decisions.md under "The fork arrows and labels are the app's own overlay")
 
 Blocked by: 03 (the replay it decorates)
 
@@ -22,13 +22,13 @@ When a line leaves the most similar line you already played this session, the bo
 
 ## Acceptance criteria
 
-- [ ] Vitest (`forkOf`): no completed line → null; two candidates with equal prefixes → the later one; the same line → null; a longer prefix earlier in the session beats the previous line; a skipped line is ignored; a transposition fixture forks where the moves first differ.
-- [ ] Playwright (seeded Italian): on line 2, an element "Now · {label}" and a struck-through element with the earlier reply's label are on the board, each with an arrow whose ends are the move's squares; before the fork reply is played only the earlier one shows; after your next move none shows.
-- [ ] Playwright: line 1 shows no fork element; a line tagged "again" shows none.
-- [ ] Playwright (Sicilian as Black): the labels' positions match their squares with the board flipped (compare bounding boxes with the squares').
-- [ ] Playwright (reduced motion; and Space during the replay): both labels are shown on the fork position.
-- [ ] No colour literal is added outside `:root` (the `App.css` rule).
-- [ ] `npm run lint && npm test && npm run build && npm run e2e` green.
+- [x] Vitest (`forkOf`): no completed line → null; two candidates with equal prefixes → the later one; the same line → null; a longer prefix earlier in the session beats the previous line; a skipped line is ignored; a transposition fixture forks where the moves first differ.
+- [x] Playwright (seeded Italian): on line 2, an element "Now · {label}" and a struck-through element with the earlier reply's label are on the board, each with an arrow whose ends are the move's squares; before the fork reply is played only the earlier one shows; after your next move none shows.
+- [x] Playwright: line 1 shows no fork element; a line tagged "again" shows none.
+- [x] Playwright (Sicilian as Black): the labels' positions match their squares with the board flipped (compare bounding boxes with the squares').
+- [x] Playwright (reduced motion; and Space during the replay): both labels are shown on the fork position.
+- [x] No colour literal is added outside `:root` (the `App.css` rule).
+- [x] `npm run lint && npm test && npm run build && npm run e2e` green.
 
 ## Files likely touched
 

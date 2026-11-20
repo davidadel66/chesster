@@ -114,7 +114,7 @@ export function completePlanned(s: PracticeSession): PracticeSession {
   if (slipped && at !== -1 && !waiting) {
     plan.splice(Math.min(plan.length, at + 1 + RETRY_AFTER), 0, { leafId: current.leafId, state: 'next', retryOf: at })
   }
-  return { ...finishLine(s), plan }
+  return { ...finishLine(s), plan, played: [...s.played, current.leafId] }
 }
 
 /** Skip: the entry of the line in hand becomes skipped and the line goes last in later picks (`skipLine`). */

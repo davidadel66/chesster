@@ -4219,7 +4219,151 @@ async function clockedNextLine(page: Page, no: number): Promise<void> {
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
 }
 
-test('practice replay: on Line 2 the moves you played on Line 1 play by themselves, the first after 500ms and then one every 260ms, the reply after them at the normal 550ms; the first click needed is your first move not yet played; the tally and the record have each move played by hand once', async ({ page }) => {
+// practice-fork ticket 04: the fork on the board. Where a line leaves the most similar line completed this
+// session, the earlier reply shows faded and struck through, then the new one lands with "Now · {label}".
+const FORK_PAUSE_MS = 1000; // before the fork reply
+const forkOverlay = (page: Page) => page.getByTestId('fork-overlay');
+const forkNow = (page: Page) => page.getByTestId('fork-now');
+const forkEarlier = (page: Page) => page.getByTestId('fork-earlier');
+
+interface ExpectedFork {
+  ply: number; // the moves the two lines share
+  now: { uci: string; label: string };
+  earlier: { uci: string; label: string };
+}
+
+/** Where `line` leaves `other`, worked out from the two move lists: the first ply at which they differ. */
+function forkBetween(other: SeededLine, line: SeededLine): ExpectedFork {
+  let ply = 0;
+  while (other.finalMoves[ply] === line.finalMoves[ply]) ply++;
+  const label = (moves: string[]) => moveLabel(ply, sanLine(moves.slice(0, ply + 1))[ply]);
+  return {
+    ply,
+    now: { uci: line.finalMoves[ply], label: label(line.finalMoves) },
+    earlier: { uci: other.finalMoves[ply], label: label(other.finalMoves) },
+  };
+}
+
+/** The arrow `testId` runs between the centres of the squares of `uci`, and says so. */
+async function expectForkArrow(page: Page, testId: string, uci: string): Promise<void> {
+  const arrow = page.getByTestId(testId);
+  await expect(arrow).toHaveCount(1);
+  await expect(arrow).toHaveAttribute('data-from', uci.slice(0, 2));
+  await expect(arrow).toHaveAttribute('data-to', uci.slice(2, 4));
+  const box = await arrow.boundingBox();
+  expect(box, `${testId} has a box`).not.toBeNull();
+  const from = await squareCentre(page, uci.slice(0, 2));
+  const to = await squareCentre(page, uci.slice(2, 4));
+  const slack = (await boxOf(page, '.board-wrapper')).width / 8 / 3; // the shaft's and the head's half-width
+  softly(Math.abs(box!.x - Math.min(from.x, to.x)), `${testId} left end`).toBeLessThanOrEqual(slack);
+  softly(Math.abs(box!.x + box!.width - Math.max(from.x, to.x)), `${testId} right end`).toBeLessThanOrEqual(slack);
+  softly(Math.abs(box!.y - Math.min(from.y, to.y)), `${testId} top end`).toBeLessThanOrEqual(slack);
+  softly(Math.abs(box!.y + box!.height - Math.max(from.y, to.y)), `${testId} bottom end`).toBeLessThanOrEqual(slack);
+}
+
+/** A fork label is inside the board, over the column of `square`; `on`: where it sits on that square. */
+async function expectForkLabelAt(page: Page, testId: string, square: string, on: 'top-edge' | 'inside'): Promise<void> {
+  const board = await boxOf(page, '.board-wrapper'); // either orientation
+  const label = await boxOf(page, `[data-testid="${testId}"]`);
+  const sq = await page.locator(`[data-square="${square}"]`).boundingBox();
+  expect(sq, `${square} has a box`).not.toBeNull();
+  const cx = label.x + label.width / 2;
+  const cy = label.y + label.height / 2;
+  softly(label.x, `${testId} inside the board (left)`).toBeGreaterThanOrEqual(board.x);
+  softly(label.x + label.width, `${testId} inside the board (right)`).toBeLessThanOrEqual(board.x + board.width + 0.5);
+  softly(label.y, `${testId} inside the board (top)`).toBeGreaterThanOrEqual(board.y);
+  softly(label.y + label.height, `${testId} inside the board (bottom)`).toBeLessThanOrEqual(board.y + board.height + 0.5);
+  // Its centre is over the square, except on an edge file, where the label is held inside the board.
+  const edge = Math.abs(sq!.x - board.x) < 2 || Math.abs(sq!.x + sq!.width - (board.x + board.width)) < 2;
+  if (!edge) softly(Math.abs(cx - (sq!.x + sq!.width / 2)), `${testId} centred on ${square}'s file`).toBeLessThanOrEqual(2);
+  else softly(label.x < sq!.x + sq!.width && label.x + label.width > sq!.x, `${testId} overlaps ${square}'s file`).toBe(true);
+  if (on === 'inside') {
+    softly(cy, `${testId} on ${square} (top)`).toBeGreaterThan(sq!.y);
+    softly(cy, `${testId} on ${square} (bottom)`).toBeLessThan(sq!.y + sq!.height);
+  } else {
+    softly(Math.abs(cy - sq!.y), `${testId} on ${square}'s top edge`).toBeLessThanOrEqual(sq!.height / 3);
+  }
+}
+
+/** The square the earlier label sits on: its reply's destination, or its origin when both replies end there. */
+const earlierLabelSquare = (f: ExpectedFork): string =>
+  f.earlier.uci.slice(2, 4) === f.now.uci.slice(2, 4) ? f.earlier.uci.slice(0, 2) : f.earlier.uci.slice(2, 4);
+
+/** Only the earlier reply shows: its faded arrow and struck-through label. */
+async function expectEarlierOnly(page: Page, f: ExpectedFork): Promise<void> {
+  await expect(forkEarlier(page)).toHaveText(f.earlier.label);
+  await expect(forkEarlier(page)).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(forkNow(page)).toHaveCount(0);
+  await expect(page.getByTestId('fork-arrow-now')).toHaveCount(0);
+  await expectForkArrow(page, 'fork-arrow-earlier', f.earlier.uci);
+  await expectForkLabelAt(page, 'fork-earlier', earlierLabelSquare(f), 'inside');
+}
+
+/** Both replies show, each with its arrow and its label on the right square. */
+async function expectFork(page: Page, f: ExpectedFork): Promise<void> {
+  await expect(forkNow(page)).toHaveText(`Now · ${f.now.label}`);
+  await expect(forkEarlier(page)).toHaveText(f.earlier.label);
+  await expect(forkEarlier(page)).toHaveCSS('text-decoration-line', 'line-through');
+  await expectForkArrow(page, 'fork-arrow-earlier', f.earlier.uci);
+  await expectForkArrow(page, 'fork-arrow-now', f.now.uci);
+  await expectForkLabelAt(page, 'fork-earlier', earlierLabelSquare(f), 'inside');
+  const board = await boxOf(page, '.board-wrapper');
+  const top = (await squareCentre(page, f.now.uci.slice(2, 4))).y < board.y + board.height / 8;
+  await expectForkLabelAt(page, 'fork-now', f.now.uci.slice(2, 4), top ? 'inside' : 'top-edge');
+}
+
+const FORK_SHOTS = process.env.FORK_SHOTS; // a directory for the fork moment's screenshots, when set
+
+test('practice fork: Line 1 shows none; on Line 2 the replay stops at the fork for 1000ms with only the earlier reply, faded and struck through, then the new reply lands with "Now · {label}", each with an arrow between its squares; your next move clears both', async ({ page }) => {
+  test.setTimeout(120_000);
+  const [L1, L2] = await freshPlan(TREE, 42);
+  const settled = new Set<string>();
+  const f = forkBetween(L1, L2);
+  const shown = (n: number) => lineAttr(L2.finalMoves.slice(0, n));
+  const first = handOver(L2, new Set(L1.steps.map(stepKey)));
+  expect(f.ply % 2, 'data: the fork is Black’s reply').toBe(1);
+  expect(L2.steps[first].before.length, 'data: your first move by hand on Line 2 follows the fork reply').toBe(f.ply + 1);
+
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await expect(forkOverlay(page), 'Line 1: no fork').toHaveCount(0);
+  await playLine(page, L1, { clocked: true, settled });
+  await expect(forkOverlay(page), 'Line 1: no fork').toHaveCount(0);
+
+  // Line 2: the shared moves by themselves, with nothing on the board yet.
+  await clockedNextLine(page, 2);
+  await page.clock.runFor(REPLAY_START_MS + 50);
+  await expect(drillLine(page)).toHaveAttribute('data-line', shown(1));
+  await expect(forkOverlay(page), 'before the fork').toHaveCount(0);
+  for (let n = 2; n <= f.ply; n++) {
+    await page.clock.runFor(REPLAY_PLY_MS + 20);
+    await expect(drillLine(page)).toHaveAttribute('data-line', shown(n));
+  }
+  // The pause: the earlier reply only, still there 900ms on.
+  await expectEarlierOnly(page, f);
+  await page.clock.runFor(FORK_PAUSE_MS - 100);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), '900ms into the pause').toHaveAttribute('data-line', shown(f.ply));
+  await expectEarlierOnly(page, f);
+  // The fork reply, and both.
+  await page.clock.runFor(150);
+  await expect(drillLine(page)).toHaveAttribute('data-line', shown(f.ply + 1));
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await page.clock.runFor(SETTLE_MS);
+  await expectFork(page, f);
+  await page.waitForTimeout(COMMIT_MS); // the label's 240ms entrance runs on real time
+  await page.screenshot({ path: 'test-results/practice-fork.png' });
+  if (FORK_SHOTS) await page.screenshot({ path: `${FORK_SHOTS}/fork-white-1440.png` });
+
+  // A wrong attempt leaves them; your move clears them.
+  await clickMove(page, 'a2a3');
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await expect(forkNow(page)).toHaveText(`Now · ${f.now.label}`);
+  await clickMove(page, L2.steps[first].uci);
+  await expect(forkOverlay(page), 'after your next move').toHaveCount(0);
+});
+
+test('practice replay: on Line 2 the moves you played on Line 1 play by themselves, the first after 500ms and then one every 260ms, the fork reply after them 1000ms later; the first click needed is your first move not yet played; the tally and the record have each move played by hand once', async ({ page }) => {
   test.setTimeout(120_000);
   const [L1, L2] = await freshPlan(TREE, 42);
   const settled = new Set<string>();
@@ -4249,10 +4393,11 @@ test('practice replay: on Line 2 the moves you played on Line 1 play by themselv
     await page.clock.runFor(150);
     await expect(drillLine(page)).toHaveAttribute('data-line', shown(n));
   }
-  // The reply after your last replayed move comes at the normal pace, and then it is your move.
-  await page.clock.runFor(OPPONENT_MS - 150);
+  // The reply after your last replayed move is the fork reply: it comes after the fork's pause, and then it is your move.
+  expect(forkBetween(L1, L2).ply, 'data: the replay runs up to the fork').toBe(replayed);
+  await page.clock.runFor(FORK_PAUSE_MS - 150);
   await page.waitForTimeout(COMMIT_MS);
-  await expect(drillLine(page), '400ms after the replay').toHaveAttribute('data-line', shown(replayed));
+  await expect(drillLine(page), '850ms after the replay').toHaveAttribute('data-line', shown(replayed));
   await page.clock.runFor(250);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.steps[first].before));
   await expect(drillStatus(page)).toHaveText('Your move');
@@ -4278,7 +4423,7 @@ test('practice replay: on Line 2 the moves you played on Line 1 play by themselv
   expect(Object.values(record.days).map((d) => d.reviews)).toEqual([distinct.size]);
 });
 
-test('practice replay skip: Space during the replay shows the take-over position at once, and so does a click on the board; neither records a review or a slip', async ({ page }) => {
+test('practice replay skip: Space during the replay shows the take-over position at once, fork labels included, and so does a click on the board; neither records a review or a slip', async ({ page }) => {
   test.setTimeout(120_000);
   const [L1, L2, L3] = await allDuePlan(page, TREE, 42);
   const settled = new Set<string>();
@@ -4292,11 +4437,13 @@ test('practice replay skip: Space during the replay shows the take-over position
   await page.clock.runFor(REPLAY_START_MS + 50);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.finalMoves.slice(0, 1)));
   const before2 = await storedProgress(page);
+  await expect(forkOverlay(page), 'before the fork').toHaveCount(0);
   await page.keyboard.press('Space');
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.steps[handOver(L2, settled)].before));
   await expect(drillStatus(page)).toHaveText('Your move');
   expect(await storedProgress(page), 'Space records nothing').toBe(before2);
   await page.clock.runFor(SETTLE_MS);
+  await expectFork(page, forkBetween(L1, L2)); // the fork was passed: both labels at once
   const hand2 = L2.steps.length - handOver(L2, settled);
   await playLine(page, L2, { clocked: true, settled });
   await expect(page.getByTestId('practice-sub'), 'no slip').toContainText(`${hand2} of ${hand2} clean.`);
@@ -4309,6 +4456,7 @@ test('practice replay skip: Space during the replay shows the take-over position
   await page.locator('[data-square="d2"]').click();
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L3.steps[handOver(L3, settled)].before));
   await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(forkNow(page), 'the click shows the fork too').toHaveCount(1);
   await expect(squareFill(page, 'd2'), 'the click selects nothing').not.toHaveCSS('background-color', SELECT_BG);
   expect(await storedProgress(page), 'the click records nothing').toBe(before3);
   await page.clock.runFor(SETTLE_MS);
@@ -4317,7 +4465,7 @@ test('practice replay skip: Space during the replay shows the take-over position
   await expect(page.getByTestId('practice-sub'), 'no slip').toContainText(`${hand3} of ${hand3} clean.`);
 });
 
-test('practice replay, reduced motion: Line 2 opens on the take-over position, with no position in between', async ({ page }) => {
+test('practice replay, reduced motion: Line 2 opens on the take-over position with both fork labels shown, with no position in between', async ({ page }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   const [L1, L2] = await freshPlan(TREE, 42);
@@ -4332,10 +4480,13 @@ test('practice replay, reduced motion: Line 2 opens on the take-over position, w
   await expect(lineNo(page)).toHaveText('Line 2');
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.steps[handOver(L2, settled)].before));
   await expect(drillStatus(page)).toHaveText('Your move');
+  await expectFork(page, forkBetween(L1, L2));
+  await expect(forkNow(page), 'no entrance animation').toHaveCSS('animation-name', 'none');
   await playLine(page, L2, { clocked: true, settled, last: true });
+  await expect(forkOverlay(page), 'gone once the line ends').toHaveCount(0);
 });
 
-test('practice replay as Black (the Sicilian): on Line 1 White’s 1.e4 comes at the normal 550ms; Line 2 replays 1.e4 c5 by itself on a board facing Black and hands over at your first new move', async ({ page }) => {
+test('practice replay as Black (the Sicilian): on Line 1 White’s 1.e4 comes at the normal 550ms; Line 2 replays 1.e4 c5 by itself on a board facing Black, shows the fork from Black’s side and hands over at your first new move', async ({ page }) => {
   test.setTimeout(120_000);
   const tree = readTreeJson('sicilian');
   const [L1, L2] = await freshPlan(tree, 42);
@@ -4363,10 +4514,21 @@ test('practice replay as Black (the Sicilian): on Line 1 White’s 1.e4 comes at
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(['e2e4']));
   await page.clock.runFor(REPLAY_PLY_MS + 40);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(['e2e4', 'c7c5']));
-  await clockedPlies(page, L2, 2, L2.steps[first].before.length);
+  // The fork is White's reply: the earlier one through the pause, then "Now · 2.…" on a board facing Black.
+  const f = forkBetween(L1, L2);
+  expect(f.ply, 'data: the lines part at White’s second move').toBe(2);
+  expect(L2.steps[first].before.length, 'data: your first move by hand follows the fork reply').toBe(3);
+  await expectEarlierOnly(page, f);
+  await page.clock.runFor(FORK_PAUSE_MS + 50);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.finalMoves.slice(0, 3)));
+  await page.clock.runFor(SETTLE_MS);
   await expect(drillStatus(page)).toHaveText('Your move');
   await expectSquareAt(page, 'h1', { col: 0, row: 0 });
+  expect(f.now.label, 'a White move is numbered "2.…"').toMatch(/^2\.[^.…]/);
+  await expectFork(page, f);
+  await page.waitForTimeout(COMMIT_MS);
   await page.screenshot({ path: 'test-results/practice-replay-black.png' });
+  if (FORK_SHOTS) await page.screenshot({ path: `${FORK_SHOTS}/fork-black-1440.png` });
   await playLine(page, L2, { clocked: true, settled, last: true });
 });
 
@@ -4405,7 +4567,16 @@ test('practice replay after a slip: a wrong attempt on a move shared with the ne
   await expect(lineAgain(page)).toHaveCount(0);
   await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.steps[1].before));
-  await playLine(page, L2, { settled });
+  // The replay stopped before the fork: nothing shows until its reply arrives, at the normal pace.
+  const f = forkBetween(L1, L2);
+  expect(f.ply, 'data: the fork comes after 2.Nf3').toBeGreaterThan(L2.steps[1].before.length);
+  await expect(forkOverlay(page), 'before the fork').toHaveCount(0);
+  await clickMove(page, L2.steps[1].uci);
+  settled.add(stepKey(L2.steps[1]));
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.finalMoves.slice(0, f.ply + 1)), OPPONENT_WAIT);
+  await expectFork(page, f);
+  await playLine(page, L2, { from: 2, settled });
+  await expect(forkOverlay(page)).toHaveCount(0);
   expect(settled.has(stepKey(L1.steps[1])), '2.Nf3 is settled again').toBe(true);
   await expect(page.getByTestId('practice-sub')).toContainText(`${L2.steps.length - 2} of ${L2.steps.length - 2} clean.`);
 
@@ -4417,6 +4588,7 @@ test('practice replay after a slip: a wrong attempt on a move shared with the ne
   await expect(lineAgain(page)).toHaveText('again');
   await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L1.steps[last].before));
+  await expect(forkOverlay(page), 'a line back after a slip has no fork').toHaveCount(0);
   await page.screenshot({ path: 'test-results/practice-replay-again.png' });
   await playLine(page, L1, { settled });
   await expect(page.getByTestId('practice-sub')).toContainText('1 of 1 clean.');

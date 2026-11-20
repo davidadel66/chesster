@@ -16,6 +16,8 @@
   --muted: #6b645b;
   --accent: #1d4ed8;
   --accent-strong: #2563eb; /* focus ring */
+  --fork-now: var(--accent); /* Practice: the fork reply's arrow and label */
+  --fork-earlier: var(--muted); /* the earlier line's reply, faded */
   --link-hover: #1e40af;
   --success: #166534;
   --success-bg: #ecf4ee; /* "Main line" badge */
@@ -1248,6 +1250,92 @@ button:disabled {
   from {
     opacity: 0;
     transform: translate(-50%, -6px);
+  }
+}
+
+/* The fork on the board (practice-fork spec §4): two arrows and their labels over the pieces. */
+.fork-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  container-type: inline-size; /* cqw: the labels' edge offsets are in board widths */
+}
+
+.fork-overlay svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.fork-arrow {
+  opacity: 0.9;
+  fill: var(--fork-now);
+  stroke: var(--fork-now);
+}
+
+.fork-arrow[data-tone='earlier'] {
+  opacity: 0.4;
+  fill: var(--fork-earlier);
+  stroke: var(--fork-earlier);
+}
+
+.fork-arrow line {
+  stroke-width: 0.17;
+}
+
+.fork-arrow polygon {
+  stroke: none;
+}
+
+.fork-label {
+  position: absolute;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: var(--fork-now);
+  box-shadow: var(--shadow-chip);
+  color: var(--on-accent);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
+  transform: translate(-50%, -50%);
+}
+
+.fork-label[data-tone='earlier'] {
+  background: var(--surface);
+  color: var(--fork-earlier);
+}
+
+/* On the edge files a label is held inside the board. */
+.fork-label[data-align='start'] {
+  transform: translate(calc(-6.25cqw + 4px), -50%);
+}
+
+.fork-label[data-align='end'] {
+  transform: translate(calc(6.25cqw - 4px - 100%), -50%);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .fork-label[data-tone='now'] {
+    animation: fork-label-in 240ms var(--ease-out);
+  }
+
+  .fork-arrow[data-tone='now'] {
+    animation: fork-arrow-in 240ms var(--ease-out);
+  }
+}
+
+@keyframes fork-label-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@keyframes fork-arrow-in {
+  from {
+    opacity: 0;
   }
 }
 
