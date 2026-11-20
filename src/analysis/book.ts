@@ -112,13 +112,13 @@ export interface BadMove {
 }
 
 /** A game's replay, kept by its analysis row for as long as the row lives (and read afresh for another game). */
-const replays = new WeakMap<AnalysedGame['row'], { game: AnalysedGame['game']; moves: BadMove[] }>()
+const replays = new WeakMap<AnalysedGame['row'], { game: AnalysedGame['game']; moves: readonly BadMove[] }>()
 
 /**
  * Your After-book moves graded inaccuracy or worse in one game, in order; a position + move counts once. The
  * replay (chess.js, the costly part of the hotspots) is done once per game and row, however often it is asked.
  */
-export function badMoves({ game, row }: AnalysedGame): BadMove[] {
+export function badMoves({ game, row }: AnalysedGame): readonly BadMove[] {
   const kept = replays.get(row)
   if (kept && kept.game === game) return kept.moves
   const moves = game.moves ?? []

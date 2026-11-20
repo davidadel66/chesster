@@ -9,6 +9,7 @@ import { fensAlong } from '../../src/analysis/derive';
 import { sanToUci } from '../../src/games/lichess';
 import type { Side } from '../../src/openings';
 import type { GameSpeed, GameSummary } from '../../src/progress/progress';
+import { playUci } from '../../src/tree/format';
 import type { Evaluation } from '../../src/tree/types';
 import type { FakeGame } from './account';
 
@@ -156,7 +157,7 @@ function playedOut(prefix: string[], plies: number, seed: number): string[] {
   const chess = new Chess();
   const moves: string[] = [];
   for (const uci of prefix) {
-    chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4) || undefined });
+    playUci(chess, uci);
     moves.push(uci);
   }
   const next = seeded(seed);
@@ -183,8 +184,8 @@ export const LOAD_OPENINGS: [id: string, side: Side, games: number][] = [
 
 /**
  * 256 games in the last 3 months, as a real account has them: each opening's games share a few 12-ply starts
- * (so its hotspots repeat) and then go their own seeded way for 60 plies; most carry a mistake of yours just
- * after the book.
+ * (so its hotspots repeat) and then go their own seeded way for 60 plies; most carry a move of yours graded
+ * inaccuracy or worse just after the book.
  */
 export function loadSpecs(): FixtureSpec[] {
   const results: GameSummary['result'][] = ['win', 'loss', 'draw', 'win', 'loss'];

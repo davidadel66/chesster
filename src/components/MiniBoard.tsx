@@ -25,7 +25,7 @@ export const MiniBoard = memo(function MiniBoard({ fen, size, lastMove, orientat
   return (
     <div
       className="mini-board"
-      style={{ display: 'grid', gridTemplateColumns: `repeat(8, ${cell === undefined ? '1fr' : `${cell}px`})`, width: size ?? '100%', height: size }}
+      style={{ display: 'grid', gridTemplateColumns: `repeat(8, ${cell === undefined ? 'minmax(0, 1fr)' : `${cell}px`})`, width: size ?? '100%', height: size }}
     >
       {boardCells(fen, orientation).map(({ square, piece, light }) => {
         const tinted = lastMove !== undefined && (square === lastMove[0] || square === lastMove[1])

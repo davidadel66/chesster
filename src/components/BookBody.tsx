@@ -150,9 +150,6 @@ function Habit({ habit, game, total, onShow, practise }: HotspotProps & { habit:
   )
 }
 
-/** The hotspot thumbnail's width (`.book-hotspot-board`). */
-const HOTSPOT_BOARD_PX = 112
-
 /** One of the next hotspots: the position after the move (a static board), its words, Show game and Practise. */
 function HotspotCard({ hotspot: h, game, total, onShow, practise }: HotspotProps & { hotspot: Hotspot }) {
   const board = useMemo(() => {
@@ -165,7 +162,7 @@ function HotspotCard({ hotspot: h, game, total, onShow, practise }: HotspotProps
   return (
     <article className="book-hotspot" data-testid="book-hotspot">
       <div className="book-hotspot-board">
-        <MiniBoard fen={board.fen} size={HOTSPOT_BOARD_PX} lastMove={board.lastMove} orientation={game.game.side} />
+        <MiniBoard fen={board.fen} lastMove={board.lastMove} orientation={game.game.side} />
       </div>
       <div className="book-hotspot-text">
         <p className="book-hotspot-move">{hotspotTitle(h)}</p>
