@@ -15,17 +15,8 @@ import { mulberry32, startDrill } from './drill'
 import type { DrillState, Rng } from './drill'
 import { engineUrlParam } from './game/engine'
 import { expandAll, expandPath } from './layout'
-import {
-  chooseLine,
-  completeLine,
-  learnMore,
-  newSession,
-  noteReview,
-  pickLine,
-  recordSlip,
-  reviewAnyway,
-  skipLine,
-} from './practice/session'
+import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from './practice/plan'
+import { completeLine, learnMore, newSession, noteReview, recordSlip, reviewAnyway, skipLine } from './practice/session'
 import type { PracticeSession } from './practice/session'
 import { pickPunish, punishDrill } from './practice/punish'
 import { dueCount } from './progress/progress'
@@ -85,7 +76,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
   const [rng] = useState<Rng>(createRng) // created once per mount; mode changes keep it
   // Practice (design-v2 §4.3): the session, the line being drilled, and the line just completed.
   // A Practise link (`?mode=practice`) starts its session with the app, as pressing Practice would: on the line
-  // through the link's node and on down its main line, else a line picked from your progress.
+  // through the link's node and on down its main line first, then the lines planned from your progress.
   const [linked] = useState(() => {
     if (initialMode !== 'practice') return null
     const now = Date.now()
@@ -94,10 +85,8 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
       chosen = startNode
       while (graph.nodes[chosen].children.length > 0) chosen = graph.nodes[chosen].children[0]
     }
-    const first = newSession()
-    const { session, leafId } =
-      chosen === undefined ? pickLine(first, tree, progress, now, rng) : { session: chooseLine(first, chosen), leafId: chosen }
-    return { session, drill: startDrill(tree, leafId ?? undefined), now }
+    const session = startPlan(newSession(), tree, progress, now, rng, chosen)
+    return { session, drill: startDrill(tree, session.current?.leafId), now }
   })
   const [session, setSession] = useState<PracticeSession>(() => linked?.session ?? newSession())
   const [drill, setDrill] = useState<DrillState>(() => linked?.drill ?? startDrill(tree))
@@ -124,9 +113,10 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
   const visibleExpanded = useMemo(() => expandPath(graph, expanded, selectedNodeId), [graph, expanded, selectedNodeId])
 
   /**
-   * Picks the next line of `from` from your progress (or takes the line to `chosen`) and starts its
-   * drill; when the session stops (the New allowance used up, or caught up), the board rests at the start. The only place `rng` and the time are read, and only from event
-   * handlers and timer callbacks (§8.4), so StrictMode's double renders never consume them.
+   * Plans the next lines of `from` from your progress (the line to `chosen` first) and starts the first one's
+   * drill; in Punish, picks the next punish. When nothing is found the session stops (the New allowance used
+   * up, or caught up) and the board rests at the start. The only place `rng` is read, and only from event
+   * handlers and timer callbacks (§8.4), so StrictMode's double renders never consume it.
    */
   const startLine = (from: PracticeSession, chosen?: string, inKind: PracticeKind = kind) => {
     const now = Date.now()
@@ -138,17 +128,24 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
       setDrill(punish === null ? startDrill(tree) : punishDrill(tree, punish))
       return
     }
-    const { session: next, leafId } =
-      chosen === undefined
-        ? pickLine(from, tree, progress, now, rng)
-        : { session: chooseLine(from, chosen), leafId: chosen }
+    const next = startPlan(from, tree, progress, now, rng, chosen)
     setSession(next)
-    setDrill(startDrill(tree, leafId ?? undefined))
+    setDrill(startDrill(tree, next.current?.leafId))
   }
 
-  /** One review of your move: progress records it; a New move also counts toward "New this session". */
+  /** The next line: the plan's next entry, which takes neither `rng` nor a pick; in Punish, the next pick. */
+  const nextLine = (from: PracticeSession) => {
+    if (kind === 'punish') return startLine(from)
+    const next = nextPlanned(from)
+    setPickedAt(Date.now()) // "Due today" is as of the line's start
+    setCompleted(null)
+    setSession(next)
+    setDrill(startDrill(tree, next.current?.leafId))
+  }
+
+  /** One review of your move: progress records it; the session counts a New move and settles a clean one. */
   const review = (key: string, clean: boolean) => {
-    setSession((s) => noteReview(s, progress, key))
+    setSession((s) => noteReview(s, progress, key, clean))
     onReview(key, clean, kind === 'punish' ? 'punish' : 'move')
   }
 
@@ -216,9 +213,16 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
     setDrill(next)
     if (next.status === 'complete' && session.current !== null) {
       setCompleted({ leafId: session.current.leafId, slips: session.current.slips })
-      setSession(completeLine(session))
+      setSession(kind === 'punish' ? completeLine(session) : completePlanned(session))
     }
   }
+
+  // Why Practice has no line in hand or to come, if so. For lines it is derived from the session and the record
+  // as they are after the last review (`planEnd`); a punish session carries the stop of its last pick.
+  const stop = useMemo(
+    () => (mode !== 'practice' ? null : kind === 'punish' ? session.stop : planEnd(session, tree, progress, pickedAt)),
+    [mode, kind, session, tree, progress, pickedAt],
+  )
 
   /** "Review this line": Explore on the completed leaf, its ancestors expanded, where the why-notes are. */
   const reviewLine = () => {
@@ -303,18 +307,20 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
         // board area | practice panel, both rendered by PracticePanel; remounted for every line.
         <main className="app-body app-body--practice">
           <PracticePanel
-            key={`${kind}:${session.lineNo}:${session.stop}`}
+            key={`${kind}:${session.lineNo}:${stop}`}
             kind={kind}
             onKindChange={changeKind}
             drill={drill}
             session={session}
+            stop={stop}
             dueToday={dueCount(progress, config.id, pickedAt)}
             completed={completed}
             rng={rng}
             onDrill={updateDrill}
             onSlip={() => setSession(recordSlip)}
-            onSkip={() => startLine(skipLine(session))}
-            onNextLine={() => startLine(session)}
+            onSkip={() => nextLine(kind === 'punish' ? skipLine(session) : skipPlanned(session))}
+            onNextLine={() => nextLine(session)}
+            onKeepGoing={() => startLine(session)}
             onLearnMore={() => startLine(learnMore(session))}
             onReviewAnyway={() => startLine(reviewAnyway(session))}
             onReviewLine={reviewLine}

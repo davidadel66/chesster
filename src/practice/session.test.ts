@@ -7,6 +7,7 @@ import {
   accuracy,
   chooseLine,
   completeLine,
+  finishLine,
   linesOf,
   newSession,
   learnMore,
@@ -17,6 +18,7 @@ import {
   skipLine,
 } from './session';
 import type { PracticeSession } from './session';
+import { completePlanned, nextPlanned, planEnd, planLines, planScore, startPlan } from './plan';
 import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } from '../drill';
 import type { DrillState, Rng } from '../drill';
 import { SPEEDS, TREE_PARAMS } from '../openings';
@@ -211,6 +213,8 @@ function session(over: Partial<PracticeSession> = {}): PracticeSession {
     reviewAnyway: false,
     stop: null,
     current: null,
+    plan: [],
+    settled: [],
     ...over,
   };
 }
@@ -241,6 +245,8 @@ describe('newSession', () => {
     expect(s.reviewAnyway).toBe(false);
     expect(s.stop).toBeNull();
     expect(s.current).toBeNull();
+    expect(s.plan).toEqual([]);
+    expect(s.settled).toEqual([]);
   });
 
   it('returns independent objects (no shared arrays between sessions)', () => {
@@ -525,6 +531,10 @@ describe("reviewAnyway: once caught up, today's weighted pick (one rng() call, c
     expect(reviewAnyway(before)).toEqual({ ...before, reviewAnyway: true });
   });
 
+  it('empties settled: it asks to play moves again', () => {
+    expect(reviewAnyway(session({ settled: [E4, NF3] })).settled).toEqual([]);
+  });
+
   // r = rng() * S; first line whose cumulative weight is > r. Normalised cumulative: .4 / .6 / .8 / 1.0.
   // 0.3 separates weighted (R1b) from uniform and from un-normalised picks (both R1a); 0.5 → R1a
   // (uniform: R2a; un-normalised: R3); 0.78 → R2a (uniform: R3).
@@ -586,71 +596,30 @@ describe("reviewAnyway: once caught up, today's weighted pick (one rng() call, c
   });
 });
 
-describe('pickLine: retry queue', () => {
-  it('sinceRetry ≥ 2 → serves retry[0] without calling rng; retry itself is not shifted by picking', () => {
-    for (const since of [2, 3, 10]) {
-      const rng = noRng();
-      const before = session({ lineNo: 6, retry: [R2a, R3], sinceRetry: since });
-      const { session: s, leafId } = pick(before, emptyProgress(), rng);
-      expect(rng).not.toHaveBeenCalled();
-      expect(leafId).toBe(R2a);
-      expect(s.current).toEqual({ leafId: R2a, slips: 0 });
-      expect(s.retry).toEqual([R2a, R3]);
-      expect(s.lineNo).toBe(7);
-      expect(s.sinceRetry).toBe(since + 1);
-    }
+describe('pickLine: settled moves count as neither due nor New (ADR 0011)', () => {
+  it('a due move settled this session is not due: 4.d3 and 5.Nc3 due, 5.Nc3 settled → both d3 lines have 1, the heavier R1b', () => {
+    expect(pick(session({ settled: [NC3] }), allKnown(D3, NC3, C3_R2), noRng()).leafId).toBe(R1b);
+    // …and with 4.d3 settled too, R2a's 4.c3 is the only due move left.
+    expect(pick(session({ settled: [NC3, D3] }), allKnown(D3, NC3, C3_R2), noRng()).leafId).toBe(R2a);
   });
 
-  it('sinceRetry 0 or 1 → the retry waits; the pick follows the progress and leaves the queued line to the queue', () => {
-    for (const since of [0, 1]) {
-      const rng = noRng();
-      // A fresh record: R1b and R1a have the most New moves (5); R1b is queued, so R1a.
-      const { session: s, leafId } = pick(session({ retry: [R1b], sinceRetry: since }), emptyProgress(), rng);
-      expect(rng).not.toHaveBeenCalled();
-      expect(leafId).toBe(R1a);
-      expect(s.retry).toEqual([R1b]);
-      expect(s.sinceRetry).toBe(since + 1);
-    }
-  });
-
-  it('a queued line is not a due pick: 4.d3 and 5.Nc3 due, R1b (both) queued → R1a (4.d3)', () => {
-    expect(pick(session({ retry: [R1b], sinceRetry: 1 }), allKnown(D3, NC3), noRng()).leafId).toBe(R1a);
-  });
-
-  it('FIFO: the oldest queued leaf is served first', () => {
-    const { leafId } = pick(session({ retry: [R3, R1b, R2a], sinceRetry: 2 }), emptyProgress(), noRng());
-    expect(leafId).toBe(R3);
-  });
-
-  it('a due retry comes before due moves elsewhere', () => {
-    const rng = noRng();
-    const { leafId } = pick(session({ retry: [R1a], sinceRetry: 2 }), allKnown(NC3, C3_R2), rng);
-    expect(leafId).toBe(R1a);
-    expect(rng).not.toHaveBeenCalled();
-  });
-
-  it('empty retry queue with a large sinceRetry → the progress picks (a fresh record → R1b, no rng)', () => {
-    const rng = noRng();
-    const { leafId } = pick(session({ retry: [], sinceRetry: 50 }), emptyProgress(), rng);
-    expect(rng).not.toHaveBeenCalled();
-    expect(leafId).toBe(R1b);
-  });
-
-  it('a waiting retry is served early rather than stopping when nothing else is due or New', () => {
-    const rng = noRng();
-    // 5.Nc3 (slipped, so due) is only in R1b, which is queued; everything else is Known and not due.
-    const { session: s, leafId } = pick(session({ retry: [R1b], sinceRetry: 0 }), allKnown(NC3), rng);
-    expect(leafId).toBe(R1b);
-    expect(s.stop).toBeNull();
-    expect(s.current).toEqual({ leafId: R1b, slips: 0 });
-    expect(rng).not.toHaveBeenCalled();
-  });
-
-  it('after "Review anyway", the retry still waits its two lines (weighted picks meanwhile)', () => {
-    const rng = fixed(0.999);
-    const { leafId } = pick(reviewAnyway(session({ retry: [R1b], sinceRetry: 1 })), allKnown(), rng);
-    expect(leafId).toBe(R3);
+  it('a New move settled this session is not New: a fresh record with R1b\'s five settled → R1a (1 New, 5.c3) ties R2a (1, 4.c3) → rng', () => {
+    const rng = fixed(0.99);
+    expect(pick(session({ settled: [E4, NF3, BC4, D3, NC3] }), emptyProgress(), rng).leafId).toBe(R2a);
     expect(rng).toHaveBeenCalledTimes(1);
+  });
+
+  it('every move settled → no line, whatever the record says', () => {
+    const { leafId, session: s } = pick(session({ settled: ALL_KEYS }), allKnown(...ALL_KEYS), noRng());
+    expect(leafId).toBeNull();
+    expect(s.stop).toBe('caught-up');
+  });
+
+  it('the retry queue (Punish\'s) is not read: a queued id is picked like any other line', () => {
+    const rng = noRng();
+    const { leafId } = pick(session({ retry: [R2a, R1b], sinceRetry: 5 }), emptyProgress(), rng);
+    expect(leafId).toBe(R1b);
+    expect(rng).not.toHaveBeenCalled();
   });
 });
 
@@ -695,42 +664,40 @@ describe('skipLine: a skipped line goes to the back of the line-up', () => {
     const p = progressWith({ [C3_R2]: { due: TODAY } }); // R2a's 4.c3 due, the rest New
     expect(pick(session({ skipped: [R2a] }), p, noRng()).leafId).toBe(R2a);
   });
-
-  it('a skipped retry stays queued and is served again by the next pick', () => {
-    let s = session({ retry: [R2a], sinceRetry: 2 });
-    const first = pick(s, emptyProgress(), noRng());
-    expect(first.leafId).toBe(R2a);
-    s = skipLine(first.session);
-    expect(s.retry).toEqual([R2a]);
-    const rng = noRng();
-    const again = pick(s, emptyProgress(), rng);
-    expect(again.leafId).toBe(R2a);
-    expect(rng).not.toHaveBeenCalled();
-    expect(again.session.lineNo).toBe(2);
-    expect(again.session.done).toBe(0);
-  });
 });
 
 // ---------------------------------------------------------------------------
 // noteReview: "New this session"
 // ---------------------------------------------------------------------------
 
-describe('noteReview: a review of a New move counts toward "New this session"', () => {
+describe('noteReview: a review of a New move counts toward "New this session"; a clean review settles the move', () => {
   it('NEW_PER_SESSION is 10', () => {
     expect(NEW_PER_SESSION).toBe(10);
   });
 
-  it('a New move (absent from the record before the review) is added to introduced, once', () => {
+  it('a New move (absent from the record before the review) is added to introduced, once, clean or not', () => {
     const s0 = session({ introduced: [E4] });
-    const s1 = noteReview(s0, emptyProgress(), NF3);
+    const s1 = noteReview(s0, emptyProgress(), NF3, false);
     expect(s1).toEqual({ ...s0, introduced: [E4, NF3] });
-    expect(noteReview(s1, emptyProgress(), NF3)).toBe(s1);
+    expect(noteReview(s1, emptyProgress(), NF3, false)).toBe(s1);
   });
 
-  it('a remembered move (Learning or Known) changes nothing', () => {
+  it('a clean review adds the key to settled, once', () => {
+    const s0 = session({ settled: [E4] });
+    const s1 = noteReview(s0, allKnown(), NF3, true);
+    expect(s1).toEqual({ ...s0, settled: [E4, NF3] });
+    expect(noteReview(s1, allKnown(), NF3, true)).toBe(s1);
+  });
+
+  it('a slip removes the key from settled', () => {
+    const s0 = session({ settled: [E4, NF3, BC4] });
+    expect(noteReview(s0, allKnown(), NF3, false)).toEqual({ ...s0, settled: [E4, BC4] });
+  });
+
+  it('a slip on a remembered move that was not settled changes nothing', () => {
     const s = deepFreeze(session({ introduced: [E4] }));
-    expect(noteReview(s, afterR1b(), D3)).toBe(s);
-    expect(noteReview(s, allKnown(), C3_R2)).toBe(s);
+    expect(noteReview(s, afterR1b(), D3, false)).toBe(s);
+    expect(noteReview(s, allKnown(), C3_R2, false)).toBe(s);
   });
 });
 
@@ -761,7 +728,20 @@ describe('recordSlip', () => {
 // completeLine
 // ---------------------------------------------------------------------------
 
-describe('completeLine', () => {
+describe('finishLine: the count without the queue (lines; the plan brings a slipped one back)', () => {
+  it('a slipped line: done + 1, clean unchanged, off the skipped list, current cleared; retry and sinceRetry untouched', () => {
+    const before = session({ lineNo: 3, done: 2, clean: 1, sinceRetry: 5, skipped: [R1b, R3], current: { leafId: R1b, slips: 2 } });
+    expect(finishLine(before)).toEqual({ ...before, done: 3, skipped: [R3], current: null });
+  });
+
+  it('a clean line: clean + 1 too; no current line → the same state', () => {
+    expect(finishLine(session({ current: { leafId: R1b, slips: 0 } }))).toMatchObject({ done: 1, clean: 1, retry: [] });
+    const s = session();
+    expect(finishLine(s)).toBe(s);
+  });
+});
+
+describe('completeLine (Punish: the retry queue)', () => {
   const base = (over: Partial<PracticeSession> = {}) =>
     session({ lineNo: 3, done: 2, clean: 1, retry: [], sinceRetry: 5, ...over });
 
@@ -880,77 +860,80 @@ describe('accuracy', () => {
 // A whole session, function by function, with the record kept by the progress module
 // ---------------------------------------------------------------------------
 
-/** Plays the current line: one review per move of yours (a slip on `slipOn`), then completes it. */
+/** Plays the plan's current line: one review per move of yours (a slip on `slipOn`), then completes it. */
 function play(s: PracticeSession, p: Progress, keys: string[], slipOn?: string): { s: PracticeSession; p: Progress } {
   for (const key of keys) {
     const clean = key !== slipOn;
     if (!clean) s = recordSlip(s);
-    s = noteReview(s, p, key);
+    s = noteReview(s, p, key, clean);
     p = recordReview(p, key, clean, NOW);
   }
-  return { s: completeLine(s), p };
+  return { s: completePlanned(s), p };
 }
 const keysOf = (leafId: string): string[] => LINES.find((l) => l.leafId === leafId)!.keys;
+const states = (s: PracticeSession) => s.plan.map((e) => `${e.leafId === R1b ? 'R1b' : e.leafId === R1a ? 'R1a' : e.leafId === R2a ? 'R2a' : 'R3'} ${e.state}`);
 
-describe('session flow: New moves to the cap, a slipped line back after 2 others, then caught up', () => {
-  it('pick → slip → complete, two New lines, the retry, caught up, then Review anyway', () => {
+describe('session flow: a planned session, a slipped line back after 2 others, then caught up', () => {
+  it('plan → slip → complete, two more lines, the retry, caught up, then Review anyway', () => {
     const rng = vi.fn<Rng>(() => 0); // the first of any exact tie, in line order
-    let s = newSession();
     let p = emptyProgress();
 
-    // Line 1: the most New moves (R1b, 5); 5.Nc3 slips → queued, due now.
-    let next = pickLine(s, TREE, p, NOW, rng);
-    expect(next.leafId).toBe(R1b);
-    ({ s, p } = play(next.session, p, keysOf(R1b), NC3));
-    expect(s).toMatchObject({ lineNo: 1, done: 1, clean: 0, retry: [R1b], sinceRetry: 0 });
-    expect(s.introduced).toEqual([E4, NF3, BC4, D3, NC3]);
-    expect(rng).not.toHaveBeenCalled();
-
-    // Line 2: 5.Nc3 is due but only R1b has it (queued). New: R1a and R2a have 1 each, same weight → rng.
-    next = pickLine(s, TREE, p, NOW, rng);
-    expect(next.leafId).toBe(R1a);
+    // The plan: R1b (5 New); then 5.c3 (R1a) and 4.c3 (R2a) are the New moves left, 1 each, same weight → rng
+    // → R1a; then R2a. R3 has only the trunk, settled by then: three lines, 7 New moves.
+    let s = startPlan(newSession(), TREE, p, NOW, rng);
+    expect(states(s)).toEqual(['R1b now', 'R1a next', 'R2a next']);
     expect(rng).toHaveBeenCalledTimes(1);
-    ({ s, p } = play(next.session, p, keysOf(R1a)));
-    expect(s).toMatchObject({ lineNo: 2, done: 2, clean: 1, retry: [R1b], sinceRetry: 1 });
-    expect(s.introduced).toHaveLength(6);
 
-    // Line 3: R2a, the last line with a New move.
-    next = pickLine(s, TREE, p, NOW, rng);
-    expect(next.leafId).toBe(R2a);
-    ({ s, p } = play(next.session, p, keysOf(R2a)));
-    expect(s).toMatchObject({ lineNo: 3, done: 3, clean: 2, retry: [R1b], sinceRetry: 2 });
+    // Line 1: 5.Nc3 slips → R1b comes back after the next two.
+    ({ s, p } = play(s, p, keysOf(R1b), NC3));
+    expect(s).toMatchObject({ lineNo: 1, done: 1, clean: 0, current: null, retry: [] });
+    expect(s.introduced).toEqual([E4, NF3, BC4, D3, NC3]);
+    expect(s.settled).toEqual([E4, NF3, BC4, D3]);
+    expect(states(s)).toEqual(['R1b slipped', 'R1a next', 'R2a next', 'R1b next']);
+    expect(planEnd(s, TREE, p, NOW)).toBeNull();
+
+    // Lines 2 and 3 as planned, with no rng and no clock.
+    s = nextPlanned(s);
+    expect(s.current?.leafId).toBe(R1a);
+    ({ s, p } = play(s, p, keysOf(R1a)));
+    s = nextPlanned(s);
+    expect(s.current?.leafId).toBe(R2a);
+    ({ s, p } = play(s, p, keysOf(R2a)));
+    expect(s).toMatchObject({ lineNo: 3, done: 3, clean: 2 });
     expect(s.introduced).toHaveLength(7);
 
-    // Line 4: two lines since → the retry, no rng; clean this time.
-    next = pickLine(s, TREE, p, NOW, rng);
-    expect(next.leafId).toBe(R1b);
-    expect(rng).toHaveBeenCalledTimes(1);
-    ({ s, p } = play(next.session, p, keysOf(R1b)));
-    expect(s).toMatchObject({ lineNo: 4, done: 4, clean: 3, retry: [] });
+    // Line 4: the retry; clean this time.
+    s = nextPlanned(s);
+    expect(s.current?.leafId).toBe(R1b);
+    ({ s, p } = play(s, p, keysOf(R1b)));
+    expect(states(s)).toEqual(['R1b slipped', 'R1a clean', 'R2a clean', 'R1b clean']);
+    expect(s).toMatchObject({ lineNo: 4, done: 4, clean: 3 });
     expect(accuracy(s)).toBe('75%');
+    expect(planScore(s.plan)).toEqual({ clean: 3, lines: 3 });
+    expect(rng).toHaveBeenCalledTimes(1);
 
-    // Nothing due today, nothing New left at this level: caught up.
-    next = pickLine(s, TREE, p, NOW, rng);
-    expect(next.leafId).toBeNull();
-    expect(next.session.stop).toBe('caught-up');
-    expect(next.session.lineNo).toBe(4);
+    // Nothing due today, nothing New left: caught up.
+    s = nextPlanned(s);
+    expect(s.current).toBeNull();
+    expect(planEnd(s, TREE, p, NOW)).toBe('caught-up');
 
-    // Review anyway: Line 5 by weight (rng 0 → R1b).
-    next = pickLine(reviewAnyway(next.session), TREE, p, NOW, rng);
-    expect(next.leafId).toBe(R1b);
-    expect(rng).toHaveBeenCalledTimes(2);
-    expect(next.session).toMatchObject({ lineNo: 5, stop: null, reviewAnyway: true });
+    // Review anyway: eight lines by weight (rng 0 → R1b each time), Line 5 first.
+    s = startPlan(reviewAnyway(s), TREE, p, NOW, rng);
+    expect(s.plan.map((e) => e.leafId)).toEqual(Array(8).fill(R1b));
+    expect(rng).toHaveBeenCalledTimes(9);
+    expect(s).toMatchObject({ lineNo: 5, reviewAnyway: true, settled: [], current: { leafId: R1b, slips: 0 } });
 
     // The next day every move of yours is due: R1b first (most due), then R1a (its 5.c3), then R2a (4.c3).
     const tomorrow = NOW + 86_400_000;
-    s = newSession();
+    expect(planLines(newSession(), TREE, p, tomorrow, rng).map((e) => e.leafId)).toEqual([R1b, R1a, R2a]);
+    let step = newSession();
     const order: (string | null)[] = [];
     for (let i = 0; i < 4; i++) {
-      next = pickLine(s, TREE, p, tomorrow, rng);
+      const next = pickLine(step, TREE, p, tomorrow, rng);
       order.push(next.leafId);
       if (next.leafId === null) break;
       for (const key of keysOf(next.leafId)) p = recordReview(p, key, true, tomorrow);
-      s = completeLine(next.session);
+      step = finishLine(next.session);
     }
     expect(order).toEqual([R1b, R1a, R2a, null]);
   });
@@ -983,7 +966,8 @@ describe('immutability: deep-frozen inputs are never mutated', () => {
         linesOf(tree);
         const next = pickLine(s, tree, p, NOW, () => 0.5);
         expect(next.session).not.toBe(s);
-        noteReview(s, p, C3_R2);
+        noteReview(s, p, C3_R2, true);
+        noteReview(s, p, C3_R2, false);
       }
       if (s.current) {
         expect(recordSlip(s)).not.toBe(s);
@@ -1068,7 +1052,7 @@ describe("smoke: the real Italian's one tree", () => {
         picked.push(next.leafId);
         const before = s.introduced.length;
         for (const key of yourKeys(next.leafId)) {
-          s = noteReview(s, p, key);
+          s = noteReview(s, p, key, true);
           p = recordReview(p, key, true, NOW);
         }
         expect(s.introduced.length, `line ${picked.length} introduces New moves`).toBeGreaterThan(before);

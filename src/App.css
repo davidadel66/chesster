@@ -1380,6 +1380,53 @@ button:disabled {
   font-size: 12px;
 }
 
+/* The session plan: one dot per line (next: a ring; now: an accent pill; clean, slipped, skipped: filled). */
+.plan-dots {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.plan-dot {
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.plan-dot[data-retry] {
+  border-style: dashed;
+}
+
+.plan-dot[data-state='clean'] {
+  border-color: var(--success);
+  border-style: solid;
+  background: var(--success);
+}
+
+.plan-dot[data-state='slipped'] {
+  border-color: var(--danger);
+  border-style: solid;
+  background: var(--danger);
+}
+
+.plan-dot[data-state='skipped'] {
+  background: var(--border-strong);
+}
+
+.plan-dot[data-state='now'] {
+  width: 22px;
+  border-color: var(--accent);
+  border-style: solid;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
 .slip-card {
   display: flex;
   flex-direction: column;

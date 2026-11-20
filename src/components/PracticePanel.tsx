@@ -9,6 +9,8 @@ import type { DrillState, Rng } from '../drill'
 import type { Side } from '../openings'
 import { consequence } from '../practice/consequence'
 import { practiceName } from '../practice/names'
+import { planScore } from '../practice/plan'
+import type { PlanEnd } from '../practice/plan'
 import { NEW_PER_SESSION, accuracy } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
 import { moveKey, positionKey } from '../tree/annotations'
@@ -17,6 +19,7 @@ import { oneTree } from '../tree/types'
 import type { Evaluation } from '../tree/types'
 import { MoveNote } from './MoveNote'
 import { MoveRows } from './MoveRows'
+import { PlanDots } from './PlanDots'
 import { Board } from './StudyBoard'
 
 /** design-v2 §4.3 / inventory §1.10 timings. */
@@ -48,6 +51,11 @@ interface PracticePanelProps {
   onKindChange: (kind: PracticeKind) => void
   drill: DrillState
   session: PracticeSession
+  /**
+   * Why no line is in hand or to come, if so: the plan has ended ('more': "Keep going") or the session has
+   * stopped at its New allowance or caught up. Lines get it from `planEnd`, Punish from its last pick.
+   */
+  stop: PlanEnd | null
   /** How many of the opening's moves are due (progress spec "Panel changes"). */
   dueToday: number
   completed: CompletedLine | null
@@ -56,6 +64,8 @@ interface PracticePanelProps {
   onSlip: () => void
   onSkip: () => void
   onNextLine: () => void
+  /** "Keep going": the plan is done and more is due; the next lines are planned. */
+  onKeepGoing: () => void
   /** "Learn 10 more": the session's New allowance is used up; it grows by 10 and a line follows. */
   onLearnMore: () => void
   /** "Review anyway": the session is caught up, but you go on by weight. */
@@ -104,6 +114,7 @@ export function PracticePanel({
   onKindChange,
   drill,
   session,
+  stop,
   dueToday,
   completed,
   rng,
@@ -111,6 +122,7 @@ export function PracticePanel({
   onSlip,
   onSkip,
   onNextLine,
+  onKeepGoing,
   onLearnMore,
   onReviewAnyway,
   onReviewLine,
@@ -129,8 +141,9 @@ export function PracticePanel({
   const [counted, setCounted] = useState<Counted>({ ply: 0, wrong: false, hint: false })
   const [tried, setTried] = useState<Tried | null>(null)
 
-  const { stop } = session
   const stopped = stop !== null
+  // The end of a plan that had lines ("Session done"), as against a session with nothing to start on.
+  const sessionDone = stopped && kind === 'lines' && session.plan.length > 0
   const ply = drill.moves.length
   const yourMove = !stopped && drill.status === 'your-move'
   const opponentToMove = !stopped && drill.status === 'opponent-to-move'
@@ -170,10 +183,10 @@ export function PracticePanel({
 
   const nextLine = useEffectEvent(() => onNextLine())
   useEffect(() => {
-    if (drill.status !== 'complete') return
+    if (drill.status !== 'complete' || stopped) return // after the plan's last line nothing follows by itself
     const timer = setTimeout(nextLine, NEXT_LINE_MS)
     return () => clearTimeout(timer)
-  }, [drill.status])
+  }, [drill.status, stopped])
 
   useEffect(() => {
     if (flash === null) return
@@ -275,7 +288,12 @@ export function PracticePanel({
   let sub: string
   let tone: 'ink' | 'danger' | 'success' = 'ink'
   const what = kind === 'punish' ? 'punishes' : 'moves'
-  if (stop === 'cap') {
+  if (sessionDone) {
+    const { clean, lines } = planScore(session.plan)
+    title = lines === 0 ? 'Session done' : `Session done · ${clean} of ${lines} clean`
+    tone = 'success'
+    sub = stop === 'cap' ? `That’s ${session.newAllowance} new moves this session.` : stop === 'caught-up' ? 'All caught up.' : ''
+  } else if (stop === 'cap') {
     title = `That’s ${session.newAllowance} new ${what} this session`
     tone = 'success'
     sub = 'Learn more now, or let them settle and come back tomorrow.'
@@ -339,7 +357,7 @@ export function PracticePanel({
                   <circle cx="10" cy="10" r="10" />
                   <path d="M2.5 6.2l2.3 2.3 4.7-5" transform="translate(4 4)" />
                 </svg>
-                Line complete! Next line coming up…
+                {stopped ? 'Line complete!' : 'Line complete! Next line coming up…'}
               </div>
             )}
           </Board>
@@ -376,6 +394,7 @@ export function PracticePanel({
               </button>
             </div>
           </div>
+          {kind === 'lines' && <PlanDots tree={tree} plan={session.plan} />}
           <h2 data-testid="drill-status" className="practice-title" data-tone={tone}>
             {title}
           </h2>
@@ -401,6 +420,11 @@ export function PracticePanel({
                 Play on
               </button>
             </div>
+          )}
+          {stop === 'more' && (
+            <button type="button" className="btn-primary practice-stop-action" data-testid="practice-keep-going" onClick={onKeepGoing}>
+              Keep going
+            </button>
           )}
           {stop === 'cap' && (
             <button type="button" className="btn-primary practice-stop-action" data-testid="practice-learn-more" onClick={onLearnMore}>
@@ -431,7 +455,7 @@ export function PracticePanel({
           </button>
         </div>
 
-        {!stopped && (
+        {(!stopped || drill.status === 'complete') && (
           <div className="practice-list">
             <div className="practice-list-head">
               <span data-testid="practice-line-no">
