@@ -138,15 +138,18 @@ describe('planLines: the fold of pickLine', () => {
     expect(planLines(s, TREE, emptyProgress(), NOW, noRng())).toEqual([])
   })
 
-  it('the same seed gives the same plan, with no more rng calls than picking by hand', () => {
-    const p = allKnown(LINES.flatMap((l) => l.keys))
+  it('the same seed gives the same plan, with the rng calls of picking by hand and no more', () => {
+    // After Review anyway with nothing due or New, every pick is one rng call.
+    const start = reviewAnyway(newSession())
     const seeded = (seed: number) => vi.fn<Rng>(mulberry32(seed))
     const a = seeded(42)
-    const b = seeded(42)
-    expect(planLines(newSession(), TREE, p, NOW, a)).toEqual(planLines(newSession(), TREE, p, NOW, b))
+    const plan = planLines(start, TREE, allKnown(), NOW, a)
+    expect(planLines(start, TREE, allKnown(), NOW, seeded(42))).toEqual(plan)
+    expect(leaves(planLines(start, TREE, allKnown(), NOW, seeded(43)))).not.toEqual(leaves(plan))
     const hand = seeded(42)
-    byHand(newSession(), p, hand)
-    expect(a.mock.calls.length).toBeLessThanOrEqual(hand.mock.calls.length)
+    expect(leaves(plan)).toEqual(byHand(start, allKnown(), hand))
+    expect(hand).toHaveBeenCalledTimes(8)
+    expect(a).toHaveBeenCalledTimes(8)
   })
 
   it('does not change the session it plans for', () => {
@@ -180,6 +183,12 @@ describe('startPlan and nextPlanned: moving through the plan', () => {
     expect(again.introduced).toEqual(['x'])
     expect(again.settled).toEqual(['y'])
     expect(again.lineNo).toBe(2)
+  })
+
+  it('after Review anyway a new plan ("Keep going") leaves nothing settled', () => {
+    const s = startPlan({ ...reviewAnyway(newSession()), settled: ['x'] }, TREE, allKnown(), NOW, mulberry32(5))
+    expect(s.settled).toEqual([])
+    expect(s.plan).toHaveLength(8)
   })
 
   it('nextPlanned starts the first entry still to come: the line number + 1, no slips', () => {

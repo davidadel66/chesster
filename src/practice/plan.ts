@@ -68,7 +68,9 @@ export function startPlan(
   rng: Rng,
   first?: string,
 ): PracticeSession {
-  return nextPlanned({ ...session, current: null, plan: planLines(session, tree, progress, now, rng, first) })
+  // After "Review anyway" every plan is a request to play moves again, so none stays settled (ADR 0011).
+  const from = session.reviewAnyway ? { ...session, settled: [] } : session
+  return nextPlanned({ ...from, current: null, plan: planLines(from, tree, progress, now, rng, first) })
 }
 
 /** Starts the plan's next line, as a pick would; with none to come, no line is in hand (see `planEnd`). */
@@ -78,8 +80,8 @@ export function nextPlanned(s: PracticeSession): PracticeSession {
   return { ...chooseLine(s, s.plan[i].leafId), plan: s.plan.map((e, j) => (j === i ? { ...e, state: 'now' } : e)) }
 }
 
-/** The plan with its line in hand (the 'now' entry) given `state`; -1 as the index when there is none. */
-function settle(plan: PlanEntry[], state: PlanEntry['state']): { plan: PlanEntry[]; at: number } {
+/** The plan with its line in hand (the 'now' entry) marked `state`; -1 as the index when there is none. */
+function mark(plan: PlanEntry[], state: PlanEntry['state']): { plan: PlanEntry[]; at: number } {
   const at = plan.findIndex((e) => e.state === 'now')
   return { plan: plan.map((e, i) => (i === at ? { ...e, state } : e)), at }
 }
@@ -93,7 +95,7 @@ export function completePlanned(s: PracticeSession): PracticeSession {
   const { current } = s
   if (current === null) return s
   const slipped = current.slips > 0
-  const { plan, at } = settle(s.plan, slipped ? 'slipped' : 'clean')
+  const { plan, at } = mark(s.plan, slipped ? 'slipped' : 'clean')
   const waiting = plan.some((e) => e.state === 'next' && e.retryOf !== null && e.leafId === current.leafId)
   if (slipped && at !== -1 && !waiting) {
     plan.splice(Math.min(plan.length, at + 1 + RETRY_AFTER), 0, { leafId: current.leafId, state: 'next', retryOf: at })
@@ -104,7 +106,7 @@ export function completePlanned(s: PracticeSession): PracticeSession {
 /** Skip: the entry of the line in hand becomes skipped and the line goes last in later picks (`skipLine`). */
 export function skipPlanned(s: PracticeSession): PracticeSession {
   if (s.current === null) return s
-  return { ...skipLine(s), plan: settle(s.plan, 'skipped').plan }
+  return { ...skipLine(s), plan: mark(s.plan, 'skipped').plan }
 }
 
 /** What follows a finished plan: more lines ("Keep going"), or one of the stops. */
@@ -123,7 +125,8 @@ export function planEnd(s: PracticeSession, tree: OpeningTree, progress: Progres
 
 /**
  * "Session done · {clean} of {lines} clean": the lines played in this plan, each once and by its latest
- * state, so a line that slipped and then came back clean is clean. Skipped lines are not counted.
+ * state, so a line that slipped and then came back clean is clean. Skipped lines are not counted. (After
+ * "Review anyway" the weighted picks may plan a line twice; it is still one line here.)
  */
 export function planScore(plan: PlanEntry[]): { clean: number; lines: number } {
   const latest = new Map<string, boolean>()

@@ -213,7 +213,8 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
     setDrill(next)
     if (next.status === 'complete' && session.current !== null) {
       setCompleted({ leafId: session.current.leafId, slips: session.current.slips })
-      setSession(kind === 'punish' ? completeLine(session) : completePlanned(session))
+      // An updater, so it never depends on running before the review or slip of the same event.
+      setSession(kind === 'punish' ? completeLine : completePlanned)
     }
   }
 
@@ -307,7 +308,8 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
         // board area | practice panel, both rendered by PracticePanel; remounted for every line.
         <main className="app-body app-body--practice">
           <PracticePanel
-            key={`${kind}:${session.lineNo}:${stop}`}
+            // A stop that arrives with the plan's last move keeps the panel: the board stays mounted for that move.
+            key={`${kind}:${session.lineNo}:${drill.status === 'complete' ? '' : stop}`}
             kind={kind}
             onKindChange={changeKind}
             drill={drill}

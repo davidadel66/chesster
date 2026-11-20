@@ -247,8 +247,8 @@ export function completeLine(s: PracticeSession): PracticeSession {
 }
 
 /**
- * Drops the current line and sends it to the back of the line-up (the end of `skipped`); the counters and
- * the retry queue stay as they are. The same state when there is no current line.
+ * Drops the current line (or punish) and sends it to the back of the line-up (the end of `skipped`); the
+ * counters and Punish's retry queue stay as they are. The same state when there is none.
  */
 export function skipLine(s: PracticeSession): PracticeSession {
   if (s.current === null) return s
