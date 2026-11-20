@@ -1,0 +1,49 @@
+# Practice — the fork on the board: decisions
+
+Spec: [spec.md](spec.md). ADR: `docs/adr/0011-a-session-reviews-each-move-once.md` (amends ADR 0003).
+
+## Approved by David (2026-11-19, the brief, after playing the prototypes)
+
+- **2026-11-19 — Build prototype variant D.** David: "I LOVE the fork on the board" (C) and "I like the idea cues" (D). Variants A, B and E were not chosen.
+- **2026-11-19 — The fork on the board, unchanged in feel from C.** Shared moves replay fast by themselves; the differing reply lands with an accented arrow and "Now · 4…d5", beside a faded, struck-through arrow and label for the earlier reply. Compared against the most similar line already played this session (longest shared prefix), not merely the previous one. The first line has no fork.
+- **2026-11-19 — Idea cues.** Before each of your moves that is New, a cue of 2–6 words naming the aim and, where natural, the piece, never the move or its destination square. None on Learning or Known moves unless asked. The Hint is a ladder (idea, the piece, the move); Show move goes; Skip stays.
+- **2026-11-19 — Real line names.** The deepest real opening name on the path from the trees' own data, shortened, the family small beside it, plus the defining reply when lines share a name. Never invented. Not the external Lichess list (measured: 3 more distinct names over 801 lines, and it mislabels transpositions).
+- **2026-11-19 — Side panels at desktop width; header and dots only at 390.** Left "This line", right the goal ring and the session's lines by name. Cut: due counts, full notes in the list, cards and borders, the move strip under the board at desktop width.
+- **2026-11-19 — Minimal text everywhere.** David's firm preference.
+- **2026-11-19 — Out of scope:** teach-first (variant E), the session rail as a list of replayable lines, hand-off cards.
+
+## Decided by the coordinator (2026-11-19; two-way doors, David may overturn)
+
+- **One review per move per session; the rest replays** (ADR 0011). Rejected: playing shared moves by hand in every line (the repetition David disliked); replaying them with a review credited (a review you did not perform).
+- **A cue shown by itself on a New move does not affect clean; asking for the idea on a Learning or Known move is a slip.** Rejected: asking is free (Known moves would stay Known on recognition alone).
+- **The session is planned up front**, re-planned on a slip and on "Learn 10 more".
+- **Cues are data**, one per position of yours, written by agents from the notes and machine-checked, with a coverage test and a `cues-todo` script; a missing cue falls back to the piece rung.
+- **Both sides.** Arrows, labels and the replay from Black's view.
+- **Punish mode, "Practise this line", "Play on" keep working; reduced motion turns the replay into a jump with the labels shown.**
+
+## Decided while writing the spec (agent, 2026-11-19; two-way doors, each with the alternative rejected)
+
+- **"Settled" is by position and by your latest review this session: clean settles a move, a slip unsettles it.** A slipped move is therefore played by hand the next time it comes up, in whichever line. Rejected: "once played, always replayed" (a slip would be hidden until the line's retry, and the retry is the only re-test); "only the returning line re-tests it" (a special case on top of the rule).
+- **A settled move plays itself wherever it comes up, also after the fork** (a transposition, or the moves of a half-skipped line). Rejected: playing it by hand without recording (two rules; a wrong attempt there would be either ignored or undo a clean review made minutes before). 123 of the 949 positions are reached by more than one move order, so this is not a corner.
+- **The fork is by moves, against lines completed this session; ties go to the most recently completed; a skipped line is not compared against; the same line (a retry) has no fork and is tagged "again".** Rejected: similarity by positions (a line could then fork twice against the same line).
+- **A retry with nothing left for you to play is dropped.** This is the one place the result differs from "a slipped line returns after two others": it happens only when the slipped moves were replayed clean in a line between. Rejected: bringing it back as a line that plays entirely by itself.
+- **A plan holds at most 8 lines (`PLAN_LINES`), retries extra; then "Session done" and, if more is due, "Keep going".** Rejected: planning everything due (a week away gives 30 dots and no finish); no plan bound with dots truncated (the list would not match the session). See owner's call 3.
+- **The planner is a fold of `pickLine`, which stays the one step rule and learns to ignore settled moves.** Rejected: a second ranking inside the planner (two places for the order of preference).
+- **Line names: title = the last segment left after dropping what the root's name and the opening's name already say; context = the segment before; replies chosen deepest divergence first among lines with the same title, until unique.** Measured: all 801 lines unique; 82 need no reply, 477 one, 240 two, 2 three; longest 40 characters. Rejected: the prototype's single reply (221 of 801 lines would still share a name); the full remaining name as title (up to 59 characters); uniqueness only within the session's lines (a line's name would change from day to day).
+- **Cues live in a `cues` table inside each opening's notes file.** Rejected: a separate `<id>.cues.json` (12 more files, 12 shims, 12 loader cases, a fourth lazy request, and the "available" rule growing a fourth file) for about 3 KB an opening. The notes test's shape check is relaxed to allow the key.
+- **A cue is a plain string, the piece an optional "Piece:" prefix.** The piece is checkable from the move, so no structured field is needed. Rejected: `{ piece, text }` objects (the prototype's shape).
+- **The checker verifies a closed vocabulary** (squares named, attack words with pieces, check, capture words) and lists the rest as "unchecked". Rejected: free-text cues with no attack check; an LLM judge in CI.
+- **A castling cue may not say "castle".** It would name the move. Rejected: allowing it as "the aim".
+- **The fork arrows and labels are the app's own overlay, not react-chessboard's `arrows`.** Tokens for colours, orientation handled in one place, testable elements. Rejected: literal colours in a component (breaks the tokens rule).
+- **Replay timings from the prototype:** 500 ms, then 260 ms a ply (180 ms animation), 1000 ms before the fork reply; skip with Space, Enter, → or a click on the board.
+- **The slip card goes; a slip shows the struck move, "not quite", the cue, and the consequence line, and the "also playable" sentence stops naming the taught move.** The prototype David approved showed only "d3 not quite". The old card was headed by the taught move, which gave the answer away before the ladder could. Amends gamification "Slips teach" (stories 1 and 4). See owner's call 2.
+- **End of a line: "{n} of {m} clean" on the board, m = your moves played by hand; auto-advance stays at 2.2 s; Enter is Next; no "Again" button.** Rejected: the prototype's 2.8 s and its Again (R) button (not asked for; a slipped line returns by itself).
+- **The cut status text stays as a visually hidden live region.** Rejected: removing it (screen readers would lose the turn and the result).
+- **Punish mode gets the shell (name, ladder, panels showing what is done and now) but no plan, replay, fork or cues.** Rejected: planning punishes ahead (a second planner for a one-move drill).
+- **Lines / Punish sits at the top of the session panel; in the header row at phone width.**
+
+## Owner's calls (not decided here; the spec builds the recommendation)
+
+1. **The daily goal gets harder.** With one review per move per session, a line is worth about half the reviews it was. Recommendation: leave 10/20/30/50 alone, use it for a week, then decide.
+2. **The note no longer shows on a slip.** Recommendation: accept (cue plus consequence on the slip; the note after the line via Review). The alternative is the note behind a "Why" link on the slip, which gives the move away.
+3. **A session ends after 8 lines with "Keep going" when more is due.** Recommendation: accept; the number is one constant.

@@ -55,10 +55,10 @@ What the app remembers about your moves, kept in your browser only.
 _Avoid_: profile, account, save
 
 **Review**:
-One recall of one of your moves in Practice, either clean or a slip. Only Practice counts; looking at a move in Explore is not a review.
+One recall of one of your moves in Practice, either clean or a slip. Only Practice counts; looking at a move in Explore is not a review. A session reviews each of your moves once; a move you slipped on is reviewed again when it next comes up.
 
 **Slip**:
-A review that wasn't clean: a wrong attempt, a hint, or showing the move.
+A review that wasn't clean: a wrong attempt, or any hint you asked for. An idea cue shown by itself on a New move is not a slip.
 _Avoid_: mistake, error (those describe moves on the board)
 
 **New / Learning / Known**:
@@ -95,6 +95,36 @@ The top hotspot you fell into in at least two games of an opening: the one thing
 
 **Costliest slip**:
 The top hotspot of an opening where none happened twice; it takes the costliest habit's place.
+
+## Practice
+
+**Session**:
+One run of Practice on one opening, from the moment you start it until you leave: a short list of lines drilled one after another.
+_Avoid_: round, run
+
+**Session plan**:
+The lines a session will drill, in order, chosen from your progress when it starts and revised when you slip, skip a line or ask for more.
+_Avoid_: queue, playlist
+
+**Replay**:
+The moves at the start of a line that play by themselves because you already played them in this session.
+_Avoid_: intro, recap
+
+**Fork**:
+Where a line leaves the most similar line you already played this session: the opponent's reply that differs, shown on the board beside the reply the earlier line had. Inside an idea cue, "fork" keeps its chess meaning (one piece attacking two).
+_Avoid_: branch point, divergence, split
+
+**Line name**:
+What a line is called in Practice: the deepest real opening name along its path, shortened, plus the opponent's replies that set it apart from other lines with the same name. Never an invented name.
+_Avoid_: title, label
+
+**Idea cue**:
+A prompt of two to six words saying what your move is for: the aim and, where natural, the piece, never the move or its square. One per position of yours.
+_Avoid_: hint (that is the ladder), note (that is the full explanation), tip
+
+**Hint**:
+Help with the move you are on, as a ladder of three rungs: the idea cue, then the piece highlighted, then the move shown. Any rung you ask for makes the review a slip.
+_Avoid_: show move (it is the last rung, not a separate thing)
 
 ## Your games
 
