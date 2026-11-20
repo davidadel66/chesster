@@ -50,7 +50,7 @@ interface SessionPanelProps {
 /** The session (practice-fork spec §8; the right panel): the toggle, today's goal, and the session's lines by name. */
 export function SessionPanel({ toggle, today, rows }: SessionPanelProps) {
   return (
-    <aside className="practice-rail practice-rail--session" data-testid="practice-session" aria-label="Session">
+    <aside className="practice-rail practice-rail--session" data-testid="practice-session" aria-label="Session and today’s goal">
       {toggle}
       <GoalRing reviews={today.reviews} goal={today.goal} />
       {rows.length > 0 && (

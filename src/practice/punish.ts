@@ -105,7 +105,7 @@ export function pickPunish(
 /**
  * The session's list in Punish (practice-fork spec §8): punishes are not planned ahead, so the plan holds the
  * ones done and the one in hand, each joining as it is picked. One that comes back after a slip is one more
- * entry, `retryOf` the entry it repeats.
+ * entry, `retryOf` the slipped entry it repeats (one picked again after a skip or a clean go is not a retry).
  */
 export function startPunish(
   s: PracticeSession,
@@ -117,7 +117,8 @@ export function startPunish(
   const { session, punish } = pickPunish(s, tree, progress, now, rng)
   if (punish === null) return { session, punish }
   const earlier = session.plan.findLastIndex((e) => e.leafId === punish.id)
-  const entry: PlanEntry = { leafId: punish.id, state: 'now', retryOf: earlier === -1 ? null : earlier }
+  const retryOf = earlier !== -1 && session.plan[earlier].state === 'slipped' ? earlier : null
+  const entry: PlanEntry = { leafId: punish.id, state: 'now', retryOf }
   return { session: { ...session, plan: [...session.plan, entry] }, punish }
 }
 

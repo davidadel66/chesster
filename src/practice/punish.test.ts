@@ -146,6 +146,16 @@ describe('the session list in Punish (practice-fork 08)', () => {
     expect(back.session.plan).toHaveLength(4)
   })
 
+  it('a punish picked again after a skip or a clean go is not a retry', () => {
+    const id = start().punish!.id // a fresh session picks it again
+    for (const state of ['skipped', 'clean'] as const) {
+      const before = { ...newSession(), plan: [{ leafId: id, state, retryOf: null }] }
+      const back = startPunish(before, italian, emptyProgress(), NOW, never)
+      expect(back.punish!.id).toBe(id)
+      expect(back.session.plan.at(-1)).toEqual({ leafId: id, state: 'now', retryOf: null })
+    }
+  })
+
   it('a pick that finds nothing leaves the plan as it was', () => {
     const nodes = Object.fromEntries(Object.entries(band.nodes).map(([id, n]) => [id, { ...n, mistakes: [] }]))
     const noMistakes: OpeningTree = { ...italian, bands: [{ ...band, nodes }] }

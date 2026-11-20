@@ -237,7 +237,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
     [mode, kind, session, tree, progress, pickedAt],
   )
 
-  /** "Review this line": Explore on the completed leaf, its ancestors expanded, where the why-notes are. */
+  /** "Review": Explore on the completed leaf, its ancestors expanded, where the why-notes are. */
   const reviewLine = () => {
     if (completed === null) return
     const { leafId } = completed

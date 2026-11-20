@@ -3,12 +3,17 @@ import type { PlanEntry } from '../practice/session'
 import type { OpeningTree } from '../tree/types'
 import type { PracticeKind } from './PracticePanel'
 
+/** How many dots Punish shows: the punishes done most recently and the one in hand. */
+const PUNISH_DOTS = 12
+
 /**
  * The session plan as dots (practice-fork spec "8. Screen and components": the header): one per planned line,
  * its state by colour and shape, the line's name as its label. A line back after a slip is a dashed dot. In
  * Punish: the punishes done and the one in hand.
  */
-export function PlanDots({ tree, kind, plan }: { tree: OpeningTree; kind: PracticeKind; plan: PlanEntry[] }) {
+export function PlanDots({ tree, kind, plan: whole }: { tree: OpeningTree; kind: PracticeKind; plan: PlanEntry[] }) {
+  // A plan of lines is bounded; Punish's list grows with the session, so its dots show the latest only.
+  const plan = kind === 'punish' ? whole.slice(-PUNISH_DOTS) : whole
   if (plan.length === 0) return null
   return (
     <ol className="plan-dots" data-testid="plan-dots" aria-label={kind === 'punish' ? 'This session’s punishes' : 'This session’s lines'}>

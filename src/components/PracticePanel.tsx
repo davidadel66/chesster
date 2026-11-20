@@ -89,7 +89,7 @@ interface PracticePanelProps {
   onLearnMore: () => void
   /** "Review anyway": the session is caught up, but you go on by weight. */
   onReviewAnyway: () => void
-  /** "Review this line": Explore on the completed line. */
+  /** "Review": Explore on the completed line. */
   onReviewLine: () => void
   /** One review of your move `key` once it's played: clean, or a slip (progress spec "What counts as a review"). */
   onReview: (key: string, clean: boolean) => void
@@ -353,8 +353,8 @@ export function PracticePanel({
   // The header's name (practice-fork spec "Line names"): from the first move, and still there when the line completes.
   const namedId = session.current?.leafId ?? completed?.leafId
   const named = useMemo(() => (namedId === undefined ? null : practiceName(tree, kind, namedId)), [tree, kind, namedId])
-  // A line back after a slip: the plan's entry in hand (the last one started) is a retry.
-  const again = kind === 'lines' && session.plan.findLast((e) => e.state !== 'next')?.retryOf != null
+  // A line (or punish) back after a slip: the plan's entry in hand (the last one started) is a retry.
+  const again = session.plan.findLast((e) => e.state !== 'next')?.retryOf != null
 
   // The slip (practice-fork spec §8): after a wrong attempt, the tried move struck through, "not quite" and
   // what it costs, until the right move is played. Nothing here names the taught move.
@@ -389,7 +389,9 @@ export function PracticePanel({
   else if (opponentToMove) status = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
   else if (wrong) status = 'Not quite'
   else status = kind === 'punish' ? 'Punish it' : 'Your move'
-  const detail = [complete ? result : null, stopText === status ? null : stopText].filter((part) => part !== null).join('. ')
+  // After the plan's last line the session's result is the status; the line's own follows, named.
+  const lineResult = !complete ? null : sessionDone ? `This line: ${result}` : result
+  const detail = [lineResult, stopText === status ? null : stopText].filter((part) => part !== null).join('. ')
 
   // The moves so far, as the line panel shows them. A punish drill opens on its position: the moves to it are
   // muted like a replay, and the mistake takes the fork reply's accent.
@@ -542,7 +544,7 @@ export function PracticePanel({
       {wide && <SessionPanel toggle={toggle} today={today} rows={rows} />}
       <p className="visually-hidden" role="status" data-testid="practice-live">
         <span data-testid="drill-status">{status}</span>
-        {detail !== '' && <span data-testid="practice-result"> {detail}</span>}
+        {detail !== '' && <span data-testid="practice-result">{sessionDone ? '. ' : ' '}{detail}</span>}
       </p>
     </div>
   )

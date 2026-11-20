@@ -1581,13 +1581,6 @@ button:disabled {
   font-weight: 500;
 }
 
-.practice-counters {
-  display: flex;
-  flex-direction: column;
-  flex-shrink: 0;
-  gap: 12px;
-}
-
 .practice-counter-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -1844,21 +1837,6 @@ button:disabled {
   opacity: 0.5;
 }
 
-.line-strip [data-accent],
-.line-move[data-accent] {
-  padding: 0 6px;
-  border-radius: 4px;
-  background: var(--fork-now);
-  color: var(--on-accent);
-  font-weight: 600;
-  opacity: 1;
-}
-
-.line-strip [data-slip],
-.line-move[data-slip] {
-  color: var(--danger);
-}
-
 /* The result on the board: "4 of 4 clean" in the success tone, a slipped line in the danger tone. */
 .practice-done-chip[data-tone='danger'] {
   border-color: var(--border);
@@ -1941,13 +1919,20 @@ button:disabled {
   opacity: 0.5;
 }
 
-.line-move[data-slip] {
-  color: var(--danger);
+/* States shared by the panel's cells and the row under the board; after the base rules, so they win. */
+.line-strip [data-accent],
+.line-move[data-accent] {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--fork-now);
+  color: var(--on-accent);
+  font-weight: 600;
+  opacity: 1;
 }
 
-.line-move[data-accent] {
-  color: var(--on-accent);
-  opacity: 1;
+.line-strip [data-slip],
+.line-move[data-slip] {
+  color: var(--danger);
 }
 
 .line-cue {
