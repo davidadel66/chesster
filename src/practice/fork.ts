@@ -69,6 +69,6 @@ export function cellOf(square: string, orientation: Side): { col: number; row: n
 }
 
 /** The square the earlier reply's label sits on: its destination, or its origin when the new reply ends there too. */
-export function labelCell(earlier: string, reply: string): string {
+export function earlierLabelSquare(earlier: string, reply: string): string {
   return earlier.slice(2, 4) === reply.slice(2, 4) ? earlier.slice(0, 2) : earlier.slice(2, 4)
 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cellOf, forkOf, labelCell } from './fork'
+import { cellOf, forkOf, earlierLabelSquare } from './fork'
 
 // The Italian's trunk and three of its lines, as standard UCI from the start position.
 const TRUNK = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4']
@@ -55,10 +55,10 @@ describe('where the fork is drawn', () => {
   })
 
   it('labels each reply on its destination square', () => {
-    expect(labelCell('f8c5', 'd7d5')).toBe('c5')
+    expect(earlierLabelSquare('f8c5', 'd7d5')).toBe('c5')
   })
 
   it('moves the earlier label to its origin square when both replies end on one square', () => {
-    expect(labelCell('c6d4', 'f6d4')).toBe('c6')
+    expect(earlierLabelSquare('c6d4', 'f6d4')).toBe('c6')
   })
 })

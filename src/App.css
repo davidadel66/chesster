@@ -1234,7 +1234,7 @@ button:disabled {
   position: absolute;
   top: 18px;
   left: 50%;
-  z-index: 2;
+  z-index: 12; /* over the fork overlay */
   transform: translateX(-50%);
   box-shadow: var(--shadow-chip);
   pointer-events: none;
@@ -1257,7 +1257,7 @@ button:disabled {
 .fork-overlay {
   position: absolute;
   inset: 0;
-  z-index: 1;
+  z-index: 11; /* over a sliding piece (react-chessboard gives it 10) */
   pointer-events: none;
   container-type: inline-size; /* cqw: the labels' edge offsets are in board widths */
 }

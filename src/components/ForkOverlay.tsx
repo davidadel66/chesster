@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
 import type { Side } from '../openings'
-import { cellOf, labelCell } from '../practice/fork'
+import { cellOf, earlierLabelSquare } from '../practice/fork'
 import type { LineFork } from '../practice/fork'
 
 /** Arrow geometry in board units (a square is 1): the head's length and half-width. */
@@ -52,10 +52,14 @@ interface ForkOverlayProps {
  * child of `Board`, placed by square and orientation.
  */
 export function ForkOverlay({ fork, orientation, now }: ForkOverlayProps) {
-  const earlier = place(labelCell(fork.earlier.uci, fork.now.uci), orientation, 0.72)
   const reply = fork.now.uci.slice(2, 4)
-  // On the top row the label moves down into its square.
-  const current = place(reply, orientation, cellOf(reply, orientation).row === 0 ? 0.2 : 0)
+  const at = cellOf(reply, orientation)
+  const earlierSquare = earlierLabelSquare(fork.earlier.uci, fork.now.uci)
+  const above = cellOf(earlierSquare, orientation)
+  // The earlier label sits low on its square; right above the new reply's square it moves up, clear of "Now".
+  const earlier = place(earlierSquare, orientation, above.col === at.col && above.row === at.row - 1 ? 0.3 : 0.72)
+  // "Now" sits on its square's top edge; on the top row it moves down into the square.
+  const current = place(reply, orientation, at.row === 0 ? 0.2 : 0)
   return (
     <div className="fork-overlay" data-testid="fork-overlay">
       <svg viewBox="0 0 8 8" aria-hidden="true">
