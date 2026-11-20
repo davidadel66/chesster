@@ -9,6 +9,7 @@ import { oneTree } from '../src/tree/types';
 import type { BandTree, OpeningTree, TreeNode } from '../src/tree/types';
 import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } from '../src/drill';
 import { bandLine, formatLine, formatPercent, lineMoves, moveLabel, sanLine } from '../src/tree/format';
+import { displayName, lineNames } from '../src/practice/names';
 import { DEFAULT_POSITION } from 'chess.js';
 import type { EvalTable, Evaluation, NoteTable } from '../src/tree/types';
 import { Chess } from 'chess.js';
@@ -152,7 +153,7 @@ interface SeededLine {
   steps: PracticeStep[];
   finalMoves: string[];
   endsOnLearner: boolean; // the line's last move is the learner's, so it completes on that click
-  name: string; // design-v2 §8.12: the leaf's opening.name, or config.name if that's null
+  name: string; // the line name (practice-fork spec "Line names"): its title and the replies that set it apart
   pct: string; // formatPercent(leaf.pathShare), for the done sub
 }
 
@@ -190,16 +191,16 @@ function lineTo(tree: OpeningTree, band: BandTree, leafId: string, rng = mulberr
     }
   }
   if (s.nodeId !== leafId) throw new Error(`the simulated drill completed at ${s.nodeId}, not at the picked leaf ${leafId}`);
-  const config = OPENINGS.find((o) => o.id === tree.openingId);
-  if (!config) throw new Error(`OPENINGS has no ${tree.openingId}`);
   const leaf = band.nodes[leafId];
+  const name = lineNames(tree).get(leafId);
+  if (!name) throw new Error(`no line name for ${leafId}`);
   return {
     band,
     leafId,
     steps,
     finalMoves: s.moves,
     endsOnLearner,
-    name: leaf.opening?.name ?? config.name,
+    name: displayName(name),
     pct: formatPercent(leaf.pathShare),
   };
 }
@@ -1577,6 +1578,7 @@ const drillStatus = (page: Page) => page.getByTestId('drill-status');
 const drillLine = (page: Page) => page.getByTestId('drill-line');
 const lineNo = (page: Page) => page.getByTestId('practice-line-no');
 const lineName = (page: Page) => page.getByTestId('practice-line-name');
+const lineContext = (page: Page) => page.getByTestId('practice-line-context');
 const doneChip = (page: Page) => page.getByTestId('practice-done-chip');
 const reviewButton = (page: Page) => page.getByTestId('practice-review');
 const reviewAnywayButton = (page: Page) => page.getByTestId('practice-review-anyway');
@@ -1717,9 +1719,10 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   await gotoClocked(page, '/?seed=42#/italian');
   await enterPractice(page);
 
-  // Line 1: name hidden, counters empty, nothing due and no New move introduced yet.
+  // Line 1: named from the first move (its family small beside it), counters empty, nothing due and no New move introduced yet.
   await expect(lineNo(page)).toHaveText('Line 1');
-  await expect(lineName(page)).toHaveText('Hidden until complete');
+  await expect(lineName(page)).toHaveText('Traditional Line · 8…O-O');
+  await expect(lineContext(page)).toHaveText('Greco Gambit');
   await expectCounters(page, 0, '—');
   await expectProgressCounters(page, 0, 0);
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
@@ -1746,13 +1749,14 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   // The rest of the line.
   await playLine(page, L, { from: 1, clocked: true });
 
-  // Done: the chip, the counters, the revealed name and the clean sub; each of your moves was New, and
+  // Done: the chip, the counters, the same name and the clean sub; each of your moves was New, and
   // none is due again today.
   await expect(drillStatus(page)).toHaveCSS('color', SUCCESS);
   await expect(doneChip(page)).toHaveText('Line complete! Next line coming up…');
   await expectCounters(page, 1, '100%');
   await expectProgressCounters(page, 0, L.steps.length);
-  await expect(lineName(page)).toHaveText(L.name);
+  await expect(lineName(page)).toHaveText('Traditional Line · 8…O-O');
+  await expect(practicePanel(page)).toContainText('Traditional Line · 8…O-O · ');
   await expect(practicePanel(page)).toContainText(doneSub(L, 0));
   await expect(reviewButton(page)).toHaveText('Review this line');
   await page.screenshot({ path: 'test-results/practice.png' });
@@ -1766,7 +1770,8 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   await expect(lineNo(page)).toHaveText('Line 2');
   await expect(doneChip(page)).toBeHidden();
   await expect(reviewButton(page)).toHaveCount(0);
-  await expect(lineName(page)).toHaveText('Hidden until complete');
+  await expect(lineName(page), 'the next line has a name of its own').not.toHaveText(L.name);
+  await expect(lineName(page)).not.toBeEmpty();
   await expect(drillStatus(page)).toHaveText('Your move');
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
   await expectCounters(page, 1, '100%');
@@ -2002,7 +2007,8 @@ test('practice skip line: Skip line starts the next line at once — the line nu
   await expect(lineNo(page)).toHaveText('Line 2');
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
   await expect(drillStatus(page)).toHaveText('Your move');
-  await expect(lineName(page)).toHaveText('Hidden until complete');
+  await expect(lineName(page), 'the next line has a name of its own').not.toHaveText(L.name);
+  await expect(lineName(page)).not.toBeEmpty();
   await expect(page.locator('[data-square="e2"] [data-piece="wP"]'), 'a fresh board').toHaveCount(1);
   await expectCounters(page, 0, '—');
   // Only the move you played counts: 1.e4 was New; the line's other moves stay New.
@@ -2051,7 +2057,7 @@ test('practice hides the tree, eval bar, material and note: 680 board on the lef
   await expect(practicePanel(page).getByTestId('practice-show')).toHaveText('Show move');
   await expect(practicePanel(page).getByTestId('practice-skip')).toHaveText('Skip line');
   await expect(practicePanel(page).getByTestId('practice-line-no')).toHaveText('Line 1');
-  await expect(practicePanel(page).getByTestId('practice-line-name')).toHaveText('Hidden until complete');
+  await expect(practicePanel(page).getByTestId('practice-line-name'), 'the line is named from the start').not.toBeEmpty();
   await expect(practicePanel(page).getByTestId('drill-line')).toHaveAttribute('data-line', '');
   await expectCounters(page, 0, '—');
   await expectProgressCounters(page, 0, 0);
@@ -3248,6 +3254,8 @@ test("black-side practice: #/learn/sicilian, seed 42 — White plays 1.e4 first;
   await expect(drillStatus(page)).toHaveText('White replies…');
   await expect(practicePanel(page)).toContainText('A common reply is on its way.');
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
+  await expect(lineName(page), 'named before your first move, by the White reply that sets it apart').toHaveText('Kalashnikov Variation · 6.N1c3');
+  await expect(lineContext(page), 'no family to show').toHaveCount(0);
   await expect.poll(() => thinkingShown(page), { message: 'Thinking… while White moves first' }).toBe(true);
   await expect(page.getByTestId('practice-hint')).toBeDisabled();
 
@@ -3293,7 +3301,7 @@ test("black-side practice: #/learn/sicilian, seed 42 — White plays 1.e4 first;
   await playLine(page, L, { from: 1, clocked: true });
   await expect(doneChip(page)).toHaveText('Line complete! Next line coming up…');
   await expectCounters(page, 1, '100%');
-  await expect(lineName(page)).toHaveText(L.name);
+  await expect(lineName(page)).toHaveText('Kalashnikov Variation · 6.N1c3');
   await expect(practicePanel(page)).toContainText(doneSub(L, 0));
   await expectProgressCounters(page, 0, L.steps.length);
 
@@ -3380,7 +3388,7 @@ test('sicilian practice: seed 42 — White plays 1.e4 first, you play c5, and th
   await playLine(page, L, { clocked: true });
   await expect(doneChip(page)).toHaveText('Line complete! Next line coming up…');
   await expectCounters(page, 1, '100%');
-  await expect(lineName(page)).toHaveText(L.name);
+  await expect(lineName(page)).toHaveText('Kalashnikov Variation · 6.N1c3');
   await expect(practicePanel(page)).toContainText(doneSub(L, 0));
   await expectProgressCounters(page, 0, L.steps.length);
 });
@@ -4557,12 +4565,15 @@ test('Punish mode still drills a leaf mistake: with the Fried Liver punish due, 
   await page.getByTestId('practice-kind-punish').click();
   await expect(page.getByTestId('practice-kind-punish')).toHaveAttribute('aria-pressed', 'true');
   await expect(lineNo(page)).toHaveText('Punish 1');
+  await expect(lineName(page)).toHaveText('Fried Liver Attack · 8…Nb4?');
+  await expect(lineContext(page)).toHaveText('Two Knights Defense');
   await expect(drillStatus(page)).toHaveText('Punish it', OPPONENT_WAIT);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr([...line, mistake.uci]));
 
   await clickMove(page, mistake.punish.uci);
   await expect(drillStatus(page)).toHaveText('Punished!');
-  await expect(page.getByTestId('practice-sub')).toContainText('Nb4? Qf7#');
+  await expect(page.getByTestId('practice-sub')).toContainText('Fried Liver Attack · 8…Nb4? Qf7#!');
+  await expect(lineName(page)).toHaveText('Fried Liver Attack · 8…Nb4?');
 });
 
 // ---------------------------------------------------------------------------------------------

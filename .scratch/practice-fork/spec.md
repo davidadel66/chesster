@@ -94,7 +94,7 @@ Prototype D, for both sides and all 12 openings:
 Checked by Vitest (`npm test`), Playwright (`npm run e2e`) or the running app.
 
 **Names**
-- For every line of every available opening, the name module returns a non-empty title, and title plus replies is unique within the opening (data test). Measured today: 801 lines; by full Lichess name 86 are distinct and none is unnamed; under the rule below 82 need no reply, 477 one, 240 two, 2 three; the longest is 40 characters.
+- For every line of every available opening, the name module returns a non-empty title, and title plus replies is unique within the opening (data test). Measured today: 801 lines; by full Lichess name 86 are distinct and none is unnamed; under the rule below 82 need no reply, 475 one, 242 two, 2 three; the longest is 42 characters (as built; first measured as 477 / 240 and 40).
 - Italian: the leaf of 3…Nf6 4.Ng5 d5 5.exd5 Nxd5 6.Nxf7 Kxf7 7.Qf3+ Ke6 is "Fried Liver Attack · 7…Ke6" with context "Two Knights Defense"; the Traxler line is "Traxler Counterattack" with no reply.
 - London (root named "Queen's Pawn Game: Accelerated London System"): a line with only the root's name is titled "London System" plus its replies.
 - King's Pawn Game as Black: a line named "Scotch Game: Classical Variation" has title "Classical Variation", context "Scotch Game".

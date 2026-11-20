@@ -1,0 +1,104 @@
+import { lineMoves, moveLabel } from '../tree/format'
+import { oneTree } from '../tree/types'
+import type { BandTree, Mistake, OpeningTree } from '../tree/types'
+import { punishById } from './punish'
+
+/**
+ * Line names (practice-fork spec "1. Line names"): what a line is called in Practice, from the tree's own
+ * opening names only. Never an invented name. Every function is pure.
+ */
+export interface PositionName {
+  full: string // "Italian Game: Two Knights Defense, Fried Liver Attack"
+  context: string | null // "Two Knights Defense": the family, shown small beside the title
+  title: string // "Fried Liver Attack"
+}
+export interface LineName extends PositionName {
+  replies: string[] // ["7…Ke6"]: the opponent's replies that set it apart from lines with the same title, in move order
+}
+
+const segments = (name: string): string[] => name.split(': ').flatMap((part) => part.split(', '))
+
+/** The name of the position at `nodeId`: the deepest opening name on its path, without what the page already says. */
+export function positionName(tree: OpeningTree, nodeId: string): PositionName {
+  const band = oneTree(tree)
+  const rootName = band.nodes[band.rootId].opening?.name
+  let full: string | undefined
+  for (let id: string | null = nodeId; id !== null && !full; id = band.nodes[id].parentId) full = band.nodes[id].opening?.name
+  full ||= tree.name
+  const rest = segments(full)
+  for (const shared of rootName ? segments(rootName) : []) {
+    if (rest[0] !== shared) break
+    rest.shift()
+  }
+  if (rest[0] === tree.name) rest.shift()
+  return { full, context: rest.at(-2) ?? null, title: rest.at(-1) ?? tree.name }
+}
+
+function leafIds(band: BandTree): string[] {
+  const out: string[] = []
+  const visit = (id: string) => {
+    const { children } = band.nodes[id]
+    if (children.length === 0) out.push(id)
+    for (const c of children) visit(c)
+  }
+  visit(band.rootId)
+  return out
+}
+
+function sharedPlies(a: string[], b: string[]): number {
+  let i = 0
+  while (i < a.length && i < b.length && a[i] === b[i]) i++
+  return i
+}
+
+const cache = new WeakMap<OpeningTree, Map<string, LineName>>()
+
+/** The name of every line of the tree, by leaf id (depth-first in `children` order, like `linesOf`). Memoised per tree. */
+export function lineNames(tree: OpeningTree): Map<string, LineName> {
+  const cached = cache.get(tree)
+  if (cached) return cached
+  const band = oneTree(tree)
+  const lines = leafIds(band).map((leafId) => {
+    const moves = lineMoves(tree, band, leafId)
+    return { leafId, name: positionName(tree, leafId), ucis: moves.map((m) => m.uci), sans: moves.map((m) => m.san) }
+  })
+  const names = new Map<string, LineName>()
+  for (const me of lines) {
+    // Deepest divergence first: the reply where the closest same-titled line parts, then among the lines
+    // that play that same move at that ply, and so on until none is left.
+    let twins = lines.filter((l) => l !== me && l.name.title === me.name.title)
+    const plies: number[] = []
+    while (twins.length > 0) {
+      const at = Math.max(...twins.map((t) => sharedPlies(me.ucis, t.ucis)))
+      if (at >= me.ucis.length) break // the same moves twice: nothing left to tell them apart
+      plies.unshift(at)
+      twins = twins.filter((t) => t.ucis[at] === me.ucis[at])
+    }
+    names.set(me.leafId, { ...me.name, replies: plies.map((ply) => moveLabel(ply, me.sans[ply])) })
+  }
+  cache.set(tree, names)
+  return names
+}
+
+/** "Fried Liver Attack · 7…Ke6" */
+export const displayName = (name: LineName): string => [name.title, ...name.replies].join(' · ')
+
+/** A punish's name: the position's title, then the mistake ("Two Knights Defense · 4…Bc5?"). */
+export function punishName(tree: OpeningTree, nodeId: string, mistake: Pick<Mistake, 'san'>): PositionName & { display: string } {
+  const name = positionName(tree, nodeId)
+  return { ...name, display: `${name.title} · ${moveLabel(oneTree(tree).nodes[nodeId].ply, mistake.san)}?` }
+}
+
+/** What Practice's name row shows for the line (its leaf id) or the punish (its id) in hand; null for an unknown id. */
+export function practiceName(
+  tree: OpeningTree,
+  kind: 'lines' | 'punish',
+  id: string,
+): { display: string; context: string | null } | null {
+  if (kind === 'punish') {
+    const punish = punishById(tree, id)
+    return punish && punishName(tree, punish.nodeId, punish.mistake)
+  }
+  const name = lineNames(tree).get(id)
+  return name ? { display: displayName(name), context: name.context } : null
+}
