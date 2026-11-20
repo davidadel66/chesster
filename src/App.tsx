@@ -15,7 +15,9 @@ import { mulberry32, startDrill } from './drill'
 import type { DrillState, Rng } from './drill'
 import { engineUrlParam } from './game/engine'
 import { expandAll, expandPath } from './layout'
+import { prefersReducedMotion } from './motion'
 import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from './practice/plan'
+import { replayEnd, takeOver } from './practice/ply'
 import { completeLine, learnMore, newSession, noteReview, recordSlip, reviewAnyway, skipLine } from './practice/session'
 import type { PracticeSession } from './practice/session'
 import { pickPunish, punishDrill } from './practice/punish'
@@ -23,12 +25,22 @@ import { dueCount, moveState } from './progress/progress'
 import type { GameSummary, Progress, ReviewKind } from './progress/progress'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
 import { oneTree } from './tree/types'
-import type { BandTree } from './tree/types'
+import type { BandTree, OpeningTree } from './tree/types'
 
 /** `?seed=<int>` makes practice deterministic (e2e); otherwise Math.random. */
 function createRng(): Rng {
   const seed = Number.parseInt(new URLSearchParams(location.search).get('seed') ?? '', 10)
   return Number.isFinite(seed) ? mulberry32(seed) : Math.random
+}
+
+/**
+ * The drill of the session's line in hand, from the start position. With reduced motion a line that opens
+ * with a replay opens at the take-over position instead (practice-fork spec "4. Replay timing").
+ */
+function lineDrill(tree: OpeningTree, session: PracticeSession): DrillState {
+  const drill = startDrill(tree, session.current?.leafId)
+  if (session.current === null || !prefersReducedMotion() || replayEnd(drill, session.settled) === 0) return drill
+  return takeOver(drill, session.settled, () => 0) // a line's replies are fixed: no rng
 }
 
 const rootAndChildren = (graph: BandTree) => ['root', ...graph.nodes.root.children]
@@ -86,7 +98,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
       while (graph.nodes[chosen].children.length > 0) chosen = graph.nodes[chosen].children[0]
     }
     const session = startPlan(newSession(), tree, progress, now, rng, chosen)
-    return { session, drill: startDrill(tree, session.current?.leafId), now }
+    return { session, drill: lineDrill(tree, session), now }
   })
   const [session, setSession] = useState<PracticeSession>(() => linked?.session ?? newSession())
   const [drill, setDrill] = useState<DrillState>(() => linked?.drill ?? startDrill(tree))
@@ -130,17 +142,17 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
     }
     const next = startPlan(from, tree, progress, now, rng, chosen)
     setSession(next)
-    setDrill(startDrill(tree, next.current?.leafId))
+    setDrill(lineDrill(tree, next))
   }
 
   /** The next line: the plan's next entry, which takes neither `rng` nor a pick; in Punish, the next pick. */
   const nextLine = (from: PracticeSession) => {
     if (kind === 'punish') return startLine(from)
-    const next = nextPlanned(from)
+    const next = nextPlanned(from, tree)
     setPickedAt(Date.now()) // "Due today" is as of the line's start
     setCompleted(null)
     setSession(next)
-    setDrill(startDrill(tree, next.current?.leafId))
+    setDrill(lineDrill(tree, next))
   }
 
   /** One review of your move: progress records it; the session counts a New move and settles a clean one. */
@@ -309,7 +321,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
         <main className="app-body app-body--practice">
           <PracticePanel
             // A stop that arrives with the plan's last move keeps the panel: the board stays mounted for that move.
-            key={`${kind}:${session.lineNo}:${drill.status === 'complete' ? '' : stop}`}
+            key={`${kind}:${session.lineNo}:${drill.status === 'complete' ? null : stop}`}
             kind={kind}
             onKindChange={changeKind}
             drill={drill}

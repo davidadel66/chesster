@@ -4,8 +4,9 @@ import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
-import { expectedMove, playOpponentMove, submitMove } from '../drill'
+import { expectedMove, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
+import { prefersReducedMotion } from '../motion'
 import type { Side } from '../openings'
 import { consequence } from '../practice/consequence'
 import { parseCue } from '../practice/cue'
@@ -13,6 +14,7 @@ import { cleanReview, ladder, press } from '../practice/hint'
 import { practiceName } from '../practice/names'
 import { planScore } from '../practice/plan'
 import type { PlanEnd } from '../practice/plan'
+import { playItself, replayEnd, takeOver, whoPlays } from '../practice/ply'
 import { NEW_PER_SESSION, accuracy } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
 import { moveKey, positionKey } from '../tree/annotations'
@@ -28,6 +30,13 @@ export const OPPONENT_MS = 550
 export const WRONG_FLASH_MS = 650
 export const SHOW_MOVE_MS = 700
 export const NEXT_LINE_MS = 2200
+/** The replay (practice-fork spec "4. Replay timing"): its first ply, each ply after it, and a piece's slide. */
+export const REPLAY_START_MS = 500
+export const REPLAY_PLY_MS = 260
+export const REPLAY_ANIMATION_MS = 180
+
+/** Punish drills replay nothing: none of their moves plays itself (ADR 0011). */
+const NONE_SETTLED: string[] = []
 
 // Board overlays (tokens in App.css): last move < selected < wrong flash; rings on hint squares.
 const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
@@ -137,12 +146,21 @@ export function PracticePanel({
   const [wrongPly, setWrongPly] = useState<number | null>(null) // the ply of a wrong attempt
   const [tried, setTried] = useState<Tried | null>(null)
 
+  const [reduced] = useState(prefersReducedMotion)
+  const [hand, setHand] = useState({ played: 0, clean: 0 }) // your moves played by hand on this line
+
   const stopped = stop !== null
+  const settled = kind === 'lines' ? session.settled : NONE_SETTLED
+  const who = stopped ? null : whoPlays(drill, settled)
+  // Where this line's replay ends, as it was when the line started (the panel is mounted once per line).
+  const [replayTo] = useState(() => (stopped ? 0 : replayEnd(drill, settled)))
   // The end of a plan that had lines ("Session done"), as against a session with nothing to start on.
   const sessionDone = stopped && kind === 'lines' && session.plan.length > 0
   const ply = drill.moves.length
-  const yourMove = !stopped && drill.status === 'your-move'
-  const opponentToMove = !stopped && drill.status === 'opponent-to-move'
+  const yourMove = who === 'you'
+  const playsItself = who === 'self'
+  const replaying = playsItself && ply < replayTo
+  const opponentToMove = playsItself && drill.status === 'opponent-to-move'
   const expected = expectedMove(drill)
   const wrong = yourMove && (drill.lastResult === 'wrong' || drill.lastResult === 'illegal')
 
@@ -163,18 +181,35 @@ export function PracticePanel({
   }
 
   // Timers call the latest props through effect events; a newer drill state cancels a pending one.
-  const reply = useEffectEvent(() => onDrill(playOpponentMove(drill, rng)))
+  // A ply that plays itself (the opponent's, or yours when settled) is no review.
+  const selfDelay = !replaying ? OPPONENT_MS : ply === 0 ? REPLAY_START_MS : REPLAY_PLY_MS
+  const selfPlay = useEffectEvent(() => onDrill(playItself(drill, rng)))
   useEffect(() => {
-    if (!opponentToMove) return
-    const timer = setTimeout(reply, OPPONENT_MS)
+    if (!playsItself) return
+    const timer = setTimeout(selfPlay, selfDelay)
     return () => clearTimeout(timer)
-  }, [drill, opponentToMove])
+  }, [drill, playsItself, selfDelay])
+
+  // Skip the replay: Space, Enter, → or a click on the board goes to the first ply that waits for you.
+  const skipReplay = useEffectEvent(() => onDrill(takeOver(drill, settled, rng)))
+  useEffect(() => {
+    if (!replaying) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== ' ' && e.key !== 'Enter' && e.key !== 'ArrowRight') return
+      if (e.target instanceof Element && e.target.closest('button, a, input, select, textarea')) return
+      e.preventDefault()
+      skipReplay()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [replaying])
 
   const playMoveRung = useEffectEvent(() => {
     if (expected === null) return
     setSelected(null)
     onDrill(submitMove(drill, expected))
     onReview(moveKey(drill.fen, expected), false) // the move rung is a slip
+    setHand((h) => ({ ...h, played: h.played + 1 }))
   })
   useEffect(() => {
     if (!moveShown || !yourMove) return
@@ -206,7 +241,9 @@ export function PracticePanel({
     if (next.lastResult === 'correct') {
       setSelected(null)
       // Exactly one review per move, once it's played.
-      onReview(moveKey(drill.fen, uci), cleanReview(attemptedWrong, presses))
+      const clean = cleanReview(attemptedWrong, presses)
+      onReview(moveKey(drill.fen, uci), clean)
+      setHand((h) => ({ played: h.played + 1, clean: h.clean + (clean ? 1 : 0) }))
       return true
     }
     // Wrong or illegal: flash the target, keep the selection, count one slip for this move.
@@ -231,6 +268,7 @@ export function PracticePanel({
   // wiring onPieceClick would run this twice per click. Only your pieces can be selected; an opponent
   // piece is only ever a target (a capture).
   const onSquareClick = ({ square }: SquareHandlerArgs) => {
+    if (replaying) return onDrill(takeOver(drill, settled, rng))
     if (!yourMove) return
     const isYourPiece = pieceAt(square)?.color === yours
     if (square === selected) setSelected(null)
@@ -270,6 +308,8 @@ export function PracticePanel({
   const namedId = session.current?.leafId ?? completed?.leafId
   const named = useMemo(() => (namedId === undefined ? null : practiceName(tree, kind, namedId)), [tree, kind, namedId])
   const shownName = named?.display ?? config.name
+  // A line back after a slip: the plan's entry in hand (the last one started) is a retry.
+  const again = kind === 'lines' && session.plan.findLast((e) => e.state !== 'next')?.retryOf != null
 
   // The slip (practice-fork spec §8): after a wrong attempt, the tried move struck through, "not quite" and
   // what it costs, until the right move is played. Nothing here names the taught move.
@@ -306,12 +346,16 @@ export function PracticePanel({
     title = kind === 'punish' ? 'Punished!' : 'Line complete!'
     tone = 'success'
     const slips = completed?.slips ?? 0
-    const tail = slips === 0 ? 'Clean, first try.' : `${slips} ${slips === 1 ? 'slip' : 'slips'}; it will come back sooner.`
-    if (kind === 'punish' && punish?.opponentMove && punish.learnerMove) {
-      sub = `${shownName} ${punish.learnerMove.san}! ${tail}`
+    if (kind === 'punish') {
+      const tail = slips === 0 ? 'Clean, first try.' : `${slips} ${slips === 1 ? 'slip' : 'slips'}; it will come back sooner.`
+      sub = punish?.opponentMove && punish.learnerMove ? `${shownName} ${punish.learnerMove.san}! ${tail}` : tail
     } else {
+      const tail = `${hand.clean} of ${hand.played} clean.` // your moves played by hand; the replay is not counted
       sub = leaf ? `${shownName} · ${formatPercent(leaf.pathShare)} of games. ${tail}` : tail
     }
+  } else if (replaying || (playsItself && !opponentToMove)) {
+    title = 'Replaying…'
+    sub = ''
   } else if (opponentToMove) {
     title = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
     sub = kind === 'punish' ? 'A common mistake is on its way.' : 'A common reply is on its way.'
@@ -338,7 +382,7 @@ export function PracticePanel({
               <span className="side-swatch" data-side={opponent} aria-hidden="true" />
               Opponent · typical replies
             </span>
-            {opponentToMove && (
+            {opponentToMove && !replaying && (
               <span className="practice-thinking" data-testid="practice-thinking">
                 Thinking…
               </span>
@@ -347,7 +391,15 @@ export function PracticePanel({
           <Board
             fen={drill.fen}
             orientation={side}
-            options={{ id: 'practice', allowDragging: yourMove, canDragPiece, onPieceDrop, onSquareClick, squareStyles }}
+            options={{
+              id: 'practice',
+              allowDragging: yourMove,
+              canDragPiece,
+              onPieceDrop,
+              onSquareClick,
+              squareStyles,
+              ...(reduced ? { showAnimations: false } : replayTo > 0 && ply <= replayTo ? { animationDurationInMs: REPLAY_ANIMATION_MS } : {}),
+            }}
           >
             {drill.status === 'complete' && (
               <div className="success-chip practice-done-chip" data-testid="practice-done-chip">
@@ -486,6 +538,11 @@ export function PracticePanel({
               <span className="practice-line-name" data-testid="practice-line-name">
                 {shownName}
               </span>
+              {again && (
+                <small className="practice-line-again" data-testid="practice-line-again">
+                  again
+                </small>
+              )}
             </div>
             <ol data-testid="drill-line" className="move-rows" data-line={formatLine(sans)}>
               <MoveRows
