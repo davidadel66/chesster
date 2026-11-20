@@ -6,7 +6,7 @@ import { moveKey } from '../tree/annotations'
 import { LICHESS_GAMES } from './__fixtures__/lichessGames'
 import type { AnalysedGame } from './aggregate'
 import { headline } from './aggregate'
-import { afterBookCurve, badMoves, bookExits, dumbbell, habitAndMore, hotspotMeta, hotspotTitle, hotspots, openingRows } from './book'
+import { afterBookCurve, badMoves, bookExits, dumbbell, habitAndMore, habitHeading, hotspotMeta, hotspotTitle, hotspots, openingRows } from './book'
 import type { Grade } from './grades'
 import type { AnalysisRow } from './queue'
 import type { StageBounds } from './stages'
@@ -150,16 +150,32 @@ describe('hotspots', () => {
     expect(hotspots([game({ id: 'r', nodeId: null, grades: { 8: 'error' }, cp: cost(1) })])[0].exit).toBeNull()
   })
 
+  const many = [
+    ...list,
+    ...[12, 14, 16].map((ply, i) => game({ id: `m${i}`, grades: { [ply]: 'blunder' }, cp: { [ply + 1]: -(i + 2) * 100 } })),
+  ]
+
   it('the costliest habit is the top group seen in 2 games or more; “More hotspots” the next three of the rest', () => {
-    const many = [
-      ...list,
-      ...[12, 14, 16].map((ply, i) => game({ id: `m${i}`, grades: { [ply]: 'blunder' }, cp: { [ply + 1]: -(i + 2) * 100 } })),
-    ]
     const ranked = hotspots(many)
     const { habit, more } = habitAndMore(ranked)
     expect(habit?.games).toEqual(['new', 'mid', 'old'])
+    expect(habitHeading(habit!)).toBe('Your costliest habit')
     expect(more).toEqual(ranked.filter((h) => h !== habit).slice(0, 3))
-    expect(habitAndMore(hotspots([list[3]]))).toEqual({ habit: null, more: hotspots([list[3]]) })
+  })
+
+  it('with no group seen twice the card is the costliest slip, the top-ranked one, and “More hotspots” the three after it', () => {
+    const ranked = hotspots(many.filter((g) => g.id !== 'new' && g.id !== 'mid'))
+    expect(ranked.length).toBeGreaterThan(4)
+    expect(ranked.every((h) => h.count === 1)).toBe(true)
+    const { habit, more } = habitAndMore(ranked)
+    expect(habit).toBe(ranked[0])
+    expect(habitHeading(habit!)).toBe('Your costliest slip')
+    expect(more).toEqual(ranked.slice(1, 4))
+    expect(habitAndMore(hotspots([list[3]]))).toEqual({ habit: hotspots([list[3]])[0], more: [] })
+  })
+
+  it('no hotspots: no card and nothing more', () => {
+    expect(habitAndMore([])).toEqual({ habit: null, more: [] })
   })
 })
 
@@ -202,6 +218,7 @@ describe('the hotspot’s words', () => {
     expect(hotspotMeta(top, 5)).toBe('2 of 5 games · −0.8 on average')
     expect(hotspotTitle(other)).toBe('Move 5: you play e4') // the engine's move too
     expect(hotspotMeta(other, 5)).toBe('1 of 5 games · −0.4')
+    expect(hotspotMeta(other, 1)).toBe('1 of 1 game · −0.4')
   })
 })
 

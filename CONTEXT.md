@@ -93,6 +93,9 @@ A position where you went wrong after the book in your own games, with the move 
 **Costliest habit**:
 The top hotspot you fell into in at least two games of an opening: the one thing to fix first.
 
+**Costliest slip**:
+The top hotspot of an opening where none happened twice; it takes the costliest habit's place.
+
 ## Your games
 
 **Connected site**:

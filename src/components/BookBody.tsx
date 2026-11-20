@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Chess } from 'chess.js'
 import { SIDE_LABEL, formatPawns, formatPercent } from '../analysis/aggregate'
 import type { AnalysedGame } from '../analysis/aggregate'
-import { afterBookCurve, bookExits, dumbbell, habitAndMore, hotspotMeta, hotspotTitle, hotspots, openingName, openingRows } from '../analysis/book'
+import { afterBookCurve, bookExits, dumbbell, habitAndMore, habitHeading, hotspotMeta, hotspotTitle, hotspots, openingName, openingRows } from '../analysis/book'
 import type { Hotspot } from '../analysis/book'
 import { drillMove } from '../analysis/oneGame'
 import { learnHash } from '../route'
@@ -123,13 +123,13 @@ interface HotspotProps {
   practise: string
 }
 
-/** The costliest habit: what you play and what was best, how often and what it costs, and the two boards. */
+/** The costliest habit, or the costliest slip: what you play and what was best, how often and what it costs, and the two boards. */
 function Habit({ habit, game, total, onShow, practise }: HotspotProps & { habit: Hotspot }) {
   const move = useMemo(() => drillMove(game, habit.ply), [game, habit.ply])
   return (
     <section className="games-card book-habit" aria-labelledby="book-habit-title" data-testid="book-habit">
       <div className="book-habit-text">
-        <h3 id="book-habit-title">Your costliest habit</h3>
+        <h3 id="book-habit-title">{habitHeading(habit)}</h3>
         <p className="book-habit-move" data-testid="book-habit-move">
           {hotspotTitle(habit)}
         </p>

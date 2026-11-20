@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { DEFAULT_FILTERS, analysedGames, filterGames, formatPawns, formatPercent } from '../src/analysis/aggregate';
 import type { AnalysedGame } from '../src/analysis/aggregate';
-import { afterBookCurve, bookExits, dumbbell, habitAndMore, hotspotMeta, hotspotTitle, hotspots, openingRows } from '../src/analysis/book';
+import { afterBookCurve, bookExits, dumbbell, habitAndMore, habitHeading, hotspotMeta, hotspotTitle, hotspots, openingRows } from '../src/analysis/book';
 import { gameDrill, moveSentence } from '../src/analysis/oneGame';
 import { playUci } from '../src/tree/format';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
@@ -17,7 +17,8 @@ import type { FixtureSpec } from './fakes/analysis';
 const base = { site: 'lichess', speed: 'blitz', drift: [0, 0.2, 0] } as const;
 /**
  * Nine games: a Queen's Gambit habit (5.d5 graded inaccuracy or worse after the book in three games), a King's
- * Pawn Game with one inaccuracy (no habit), and two Italian games (under 3: no dumbbell row).
+ * Pawn Game with two inaccuracies, each seen once (a slip and one more hotspot, no habit), and two Italian games
+ * (no hotspot; under 3: no dumbbell row).
  */
 const SPECS: FixtureSpec[] = [
   { ...base, id: 'qa', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'loss', daysAgo: 2, book: 8, drift: [-0.6, 0.2, 0], inaccuracy: 'afterBook', nodeId: 'qg-exit-a' },
@@ -26,7 +27,7 @@ const SPECS: FixtureSpec[] = [
   { ...base, id: 'qd', moves: LONG.slice(0, 60), side: 'white', openingId: 'queens-gambit', result: 'win', daysAgo: 8, book: 10, drift: [-0.2, 0.2, 0], leftFirst: 'line-ended' },
   { ...base, id: 'ka', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'loss', daysAgo: 3, book: 6, drift: [0.4, 0, 0], inaccuracy: 'afterBook', nodeId: 'kp-exit' },
   { ...base, id: 'kb', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'win', daysAgo: 5, book: 6, drift: [0.3, 0, 0] },
-  { ...base, id: 'kc', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'win', daysAgo: 7, book: 8, drift: [0.5, 0, 0], leftFirst: 'opponent' },
+  { ...base, id: 'kc', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'win', daysAgo: 7, book: 8, drift: [0.5, 0, 0], inaccuracy: 'afterBook', leftFirst: 'opponent', nodeId: 'kp-exit-c' },
   { ...base, id: 'ia', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'draw', daysAgo: 9, book: 8, drift: [-0.1, 0, 0] },
   { ...base, id: 'ib', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'win', daysAgo: 10, book: 8, drift: [0.1, 0, 0] },
 ];
@@ -64,6 +65,7 @@ async function expectBody(page: Page, list: AnalysedGame[], openingId: string) {
 
   const { habit, more } = habitAndMore(hotspots(chosen));
   if (habit) {
+    await expect(page.getByTestId('book-habit').getByRole('heading')).toHaveText(habitHeading(habit));
     await expect(page.getByTestId('book-habit-move')).toHaveText(hotspotTitle(habit));
     await expect(page.getByTestId('book-habit-meta')).toHaveText(hotspotMeta(habit, row.games));
   } else await expect(page.getByTestId('book-habit')).toHaveCount(0);
@@ -111,23 +113,23 @@ test('Book & after book: the openings, the chosen one’s numbers, its costliest
   const { habit } = habitAndMore(hotspots(list.filter((g) => g.game.openingId === 'queens-gambit')));
   expect(habit, 'the fixtures make a habit').toMatchObject({ count: 3, ply: 8, san: 'd5', game: 'qa' });
   await expectBody(page, list, 'queens-gambit');
+  await expect(page.getByTestId('book-habit').getByRole('heading')).toHaveText('Your costliest habit');
   const move = gameDrill(list.find((g) => g.id === 'qa')!).moves[8];
   const card = page.getByTestId('book-habit');
   expect(await fenOf(card.getByTestId('game-board-played'))).toBe(after(move.fenBefore, move.uci));
   expect(await fenOf(card.getByTestId('game-board-best'))).toBe(after(move.fenBefore, move.bestUci!));
   expect(dumbbell(rows).map((r) => r.openingId), 'the Italian has 2 games: no row').toEqual(['queens-gambit', 'kings-pawn']);
 
-  // The King's Pawn Game: one inaccuracy, so no habit and one more hotspot; every block follows.
+  // Every block follows the opening picked (the King's Pawn Game's card is the next test's).
   await page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]').click();
   await expectBody(page, list, 'kings-pawn');
-  await expect(page.getByTestId('book-habit')).toHaveCount(0);
-  await expect(page.getByTestId('book-hotspot')).toHaveCount(1);
 
   // A dumbbell row picks its opening too; the Italian, under 3 games, has no curve or dumbbell.
   await page.locator('[data-testid="dumbbell-row"][data-opening="queens-gambit"]').click();
   await expectBody(page, list, 'queens-gambit');
   await page.locator('[data-testid="book-opening"][data-opening="italian"]').click();
   await expectBody(page, list, 'italian');
+  await expect(page.getByTestId('book-habit'), 'no hotspot: no card').toHaveCount(0);
   if (SHOTS) {
     await page.locator('[data-testid="book-opening"][data-opening="queens-gambit"]').click();
     await page.screenshot({ path: `${SHOTS}/book-1440.png`, fullPage: true });
@@ -144,16 +146,39 @@ test('the costliest habit: Show game opens the newest such game at that move; Pr
   await expect(dialog).toBeVisible();
   await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(gameDrill(qa).moves[8]));
   await expect(dialog.locator('[data-testid="win-dot"][data-ply="8"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('the costliest slip: an opening where no hotspot repeats shows the same card for its top one, with the boards, Show game and Practise this line', async ({ page }) => {
+  const list = await seededPage(page);
+  await page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]').click();
+  const ranked = hotspots(list.filter((g) => g.game.openingId === 'kings-pawn'));
+  const [kp, next] = ranked;
+  expect(ranked.map((h) => h.count), 'the fixtures make two hotspots, each seen once').toEqual([1, 1]);
+
+  const card = page.getByTestId('book-habit');
+  await expect(card.getByRole('heading')).toHaveText('Your costliest slip');
+  await expect(page.getByTestId('book-habit-move')).toHaveText(hotspotTitle(kp));
+  await expect(page.getByTestId('book-habit-meta')).toHaveText(hotspotMeta(kp, 3));
+  await expect(page.getByTestId('book-habit-meta')).toContainText('1 of 3 games');
+  const spot = page.getByTestId('book-hotspot');
+  await expect(spot, 'the card’s hotspot is not listed again').toHaveCount(1);
+  await expect(spot).toContainText(hotspotTitle(next));
+  const move = gameDrill(list.find((g) => g.id === kp.game)!).moves[kp.ply];
+  expect(await fenOf(card.getByTestId('game-board-played'))).toBe(after(move.fenBefore, move.uci));
+  expect(await fenOf(card.getByTestId('game-board-best'))).toBe(after(move.fenBefore, move.bestUci!));
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/slip-1440.png`, fullPage: true });
+
+  await expect(page.getByTestId('book-habit-practise')).toHaveAttribute('href', learnHash('kings-pawn', kp.exit!, 'practice'));
+  await page.getByTestId('book-habit-show').click();
+  const dialog = page.getByTestId('game-dialog');
+  await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(move));
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 
-  // The King's Pawn Game's one hotspot: Practise from its book exit, and Show game at its move.
-  await page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]').click();
-  const [kp] = hotspots(list.filter((g) => g.game.openingId === 'kings-pawn'));
-  const spot = page.getByTestId('book-hotspot');
-  await expect(spot.getByRole('link', { name: 'Practise' })).toHaveAttribute('href', learnHash('kings-pawn', { node: 'kp-exit' }, 'practice'));
+  // The hotspot after it: Practise from its book exit, and Show game at its move.
+  await expect(spot.getByRole('link', { name: 'Practise' })).toHaveAttribute('href', learnHash('kings-pawn', next.exit!, 'practice'));
   await spot.getByRole('button', { name: 'Show game' }).click();
-  await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(gameDrill(list.find((g) => g.id === kp.game)!).moves[kp.ply]));
+  await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(gameDrill(list.find((g) => g.id === next.game)!).moves[next.ply]));
 });
 
 test('390px wide: the openings a row of chips, the habit’s boards stacked, no sideways scroll', async ({ page }) => {

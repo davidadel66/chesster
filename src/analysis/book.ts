@@ -177,10 +177,18 @@ export function hotspots(list: AnalysedGame[]): Hotspot[] {
   return spots.sort((a, b) => b.count * b.cost - a.count * a.cost)
 }
 
-/** The costliest habit (the top hotspot seen in 2 games or more; none without one) and the next three. */
+/**
+ * The big card's hotspot and the next three: the costliest habit (the top hotspot seen in 2 games or more), else
+ * the costliest slip (the top hotspot); none without a hotspot.
+ */
 export function habitAndMore(ranked: Hotspot[]): { habit: Hotspot | null; more: Hotspot[] } {
-  const habit = ranked.find((h) => h.count >= 2) ?? null
+  const habit = ranked.find((h) => h.count >= 2) ?? ranked[0] ?? null
   return { habit, more: ranked.filter((h) => h !== habit).slice(0, 3) }
+}
+
+/** The big card's heading: a habit is seen in 2 games or more, a slip in one. */
+export function habitHeading(h: Hotspot): string {
+  return h.count >= 2 ? 'Your costliest habit' : 'Your costliest slip'
 }
 
 /** "Move 7: you play Nxe4 instead of Be7" (no "instead" when the engine's move was the one played). */
@@ -189,9 +197,9 @@ export function hotspotTitle(h: Hotspot): string {
   return `Move ${h.moveNumber}: you play ${h.san}${instead}`
 }
 
-/** "3 of 12 games · −0.7 on average" (out of the opening's `games`). */
+/** "3 of 12 games · −0.7 on average", "1 of 12 games · −0.7" (out of the opening's `games`). */
 export function hotspotMeta(h: Hotspot, games: number): string {
-  return `${h.count} of ${games} games · ${formatPawns(-h.cost)}${h.count > 1 ? ' on average' : ''}`
+  return `${h.count} of ${games} game${games === 1 ? '' : 's'} · ${formatPawns(-h.cost)}${h.count > 1 ? ' on average' : ''}`
 }
 
 // ---- Who leaves the book ----
