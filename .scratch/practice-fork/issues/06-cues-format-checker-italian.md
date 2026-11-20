@@ -1,6 +1,6 @@
 # 06: Cues: the format, the checker, the Italian's 57
 
-Status: ready-for-human (built on `pf/06-cues`; left for a human: the merge into `feat/practice-fork`, beside ticket 02's edits of `src/components/PracticePanel.tsx`. See As built)
+Status: ready-for-human (built on `pf/06-cues`, merged into `feat/practice-fork` at 0d4caaf beside ticket 02's session plan; left for a human: the feature branch's merge into master. See As built and Comments)
 
 Blocked by: 05 (the ladder the cue becomes the first rung of)
 
@@ -49,3 +49,12 @@ Vitest for the checker and the data; Playwright for the cue on New, on Learning,
 - The data test's `CUED` list names the openings whose cues are written (`italian`); an opening with a `cues` table that is not listed fails, as does a listed one without the table. Ticket 07 adds ids to it.
 - The cue sits in the panel's status block for now (ticket 08 moves it to the foot under the board).
 - The panel shows the piece bold without its colon ("**Knight** hit f7 again"), as the approved prototype did; the colon is the data's separator.
+
+## Comments
+
+Merged and reviewed on `feat/practice-fork` (2026-11-20). The building agent was stopped before its last e2e run finished, so the checks and the review were done after the merge with ticket 02.
+
+- Review of the diff against spec §6–7: the checker's seven rules, the ladder (`ladder`, `press`, `cleanReview`), the panel's wiring (`isNew` from the record, cues for lines only, the cue inside the slip without the New tag), `cues-todo` (JSONL fields, trailer, `--all` table) and the data test read as specified; nothing to fix in the code.
+- The 57 cues were read once more against the `--all` table: every check "ok", no give-away, no cue repeated.
+- One integration fix, in `e2e/app.spec.ts` ("practice wrong move"): the assertion that the panel never shows "e4" after a wrong 1.e3 met ticket 02's dots, whose line names carry the opponent's replies ("Traditional Line · 7…Nxe4"). It now looks at the status, its sub-line and the slip.
+- Checks on the merged branch: lint, build, 2735 unit tests, `cues-todo -- italian` at 0/57; e2e 226 of 229 on the full run, the three others passing alone with `--retries=0` (two timing-sensitive, one the fix above).

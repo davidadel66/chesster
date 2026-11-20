@@ -1813,7 +1813,9 @@ test('practice wrong move: a wrong target says Not quite, flashes red and keeps 
   await expect(page.getByTestId('slip-card')).toHaveCount(0);
   await expect(page.getByTestId('move-note-title')).toHaveCount(0);
   await expect(page.locator('body')).not.toContainText(await noteOf(DEFAULT_POSITION, 'e2e4'));
-  await expect(practicePanel(page)).not.toContainText('e4');
+  // (The plan's dots name lines by the opponent's replies, "… · 7…Nxe4", so the taught move is looked for in
+  // what the slip says, not in the whole panel.)
+  for (const part of [drillStatus(page), page.getByTestId('practice-sub'), slip(page)]) await expect(part).not.toContainText('e4');
   await expect(squareFill(page, 'e3'), 'the wrong square flashes').toHaveCSS('background-color', WRONG_BG);
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
   await expect(page.locator('[data-square="e2"] [data-piece="wP"]')).toHaveCount(1);
