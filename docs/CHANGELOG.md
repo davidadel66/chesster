@@ -2,6 +2,14 @@
 
 What changed in chesster (e4pawn until 2026-11-19) and why, newest first. The vision map's History tab (`docs/vision.html`) draws this file; `/flow` adds an entry when work lands. Each entry: a `## YYYY-MM-DD — Title` heading, then `Branch:`, `Merge:` or `Commits:`, `Touches:` and `Sources:` lines, a blank line and the text.
 
+## 2026-11-20 — Practice: the fork on the board, idea cues and a calm shell
+Branch: feat/practice-fork
+Commits: 89e2826..1a7ef50
+Touches: src/practice, src/components, src/App.tsx, src/App.css, src/data, scripts, e2e, docs/adr
+Sources: doc:docs/adr/0011-a-session-reviews-each-move-once.md, doc:.scratch/practice-fork/spec.md, doc:.scratch/practice-fork/decisions.md
+
+Practice now tells you which line you are on (tickets 01–08, prototype variant D). A session is planned up front, at most 8 lines, shown as dots and as a list of real line names ("Fried Liver Attack · 7…Ke6"). Each of your moves is reviewed once per session: a move played clean plays itself afterwards, so a later line opens with a fast replay and stops at the fork, where the reply the earlier line had shows faded and struck through beside the new one ("Now · 4…d5"), from either side of the board. A New move shows a two-to-six-word idea cue before you play (949 cues, each machine-checked against the board), and Hint is a ladder: the idea, the piece, the move. The panel of status text and counters is gone: This line fills in at the left, today's goal ring and the session's lines sit at the right, one quiet line and two text buttons under the board, and a phone keeps only the header, the dots, the board and the foot. The status is still announced to screen readers. The daily goal is harder than before, since a line is now worth about half the reviews (an owner's call in the decisions).
+
 ## 2026-11-19 — Fast sync: small conditional steps, one store, games as they arrive
 Branch: feat/fast-sync
 Commits: 9abda20..8ba34b7

@@ -7,8 +7,8 @@
     "page": "docs/vision.html",
     "fonts": "system",
     "changelog": "docs/CHANGELOG.md",
-    "commit": "8ba34b755891adb1c2e9bbbe514ec32b722291bb",
-    "stamped": "2026-11-19 (with uncommitted work)"
+    "commit": "1a7ef507541c66eefec7ef357f657d8b71661014",
+    "stamped": "2026-11-20 (with uncommitted work)"
   },
   "kinds": [
     {"id": "build", "label": "Build the data offline", "shape": "hexagon"},
@@ -161,16 +161,16 @@
         {
           "id": "practice",
           "name": "Practise a line",
-          "sub": "pickLine · startDrill",
-          "what": "Practice picks a whole line from your progress and drills it: the opponent's moves are played for you, and you must find your move at each turn.",
+          "sub": "planLines · startDrill",
+          "what": "Practice plans a short session of whole lines from your progress and drills them one after another: the opponent's moves and the moves you already played this session play by themselves, and you must find each move that is still yours to recall.",
           "in": "tree + your progress + session",
-          "out": "one completed line, one review per your move",
+          "out": "a planned session of lines, one review per move of yours",
           "shape": "reviews",
           "code": {
-            "key": "pickLine",
-            "highlight": ["if (s.retry.length > 0 && s.sinceRetry >= RETRY_AFTER) {"]
+            "key": "planLines",
+            "highlight": ["const next = pickLine(sim, tree, progress, now, rng)"]
           },
-          "facts": [["New per session", "10", "NEW_PER_SESSION"], ["retry after", "2", "RETRY_AFTER"], ["auto-advance ms", "2200", "NEXT_LINE_MS"]],
+          "facts": [["New per session", "10", "NEW_PER_SESSION"], ["lines per plan", "8", "PLAN_LINES"], ["retry after", "2", "RETRY_AFTER"], ["auto-advance ms", "2200", "NEXT_LINE_MS"]],
           "children": [
             {
               "id": "pr-index",
@@ -184,88 +184,136 @@
               "refs": ["yourMoveKeys", "punishKeys"]
             },
             {
-              "id": "pr-lines",
-              "name": "List the lines",
-              "sub": "linesOf",
-              "what": "Every leaf is a line, weighted by its path share, carrying the keys of your moves along it.",
-              "in": "OpeningTree",
-              "out": "Line[] {leafId, weight, keys}",
-              "shape": "Line[]",
-              "code": {
-                "key": "linesOf",
-                "highlight": ["if (node.children.length === 0) out.push({ leafId: id, weight: node.pathShare, keys })"]
-              },
-              "size": 37
-            },
-            {
-              "id": "pr-pick",
-              "name": "Pick the next line",
-              "sub": "retry · due · New",
-              "what": "A slipped line comes back after 2 others; else the line with the most due moves; else the most New moves that fit the allowance; else it stops.",
-              "in": "lines, progress, now",
-              "out": "leafId or stop ('cap' | 'caught-up')",
-              "shape": "leafId",
-              "code": {
-                "key": "pickLine",
-                "highlight": ["const room = s.newAllowance - s.introduced.length"]
-              },
+              "id": "pr-plan",
+              "name": "Plan the session",
+              "sub": "planLines · 8 lines",
+              "what": "The session's lines are chosen up front by folding the step rule over a copy of the session in which each picked line is then played clean; a requested line comes first. The plan shows as dots above the board and as a list of line names beside it.",
+              "in": "session, tree, progress, now",
+              "out": "PlanEntry[] {leafId, state, retryOf}",
+              "shape": "plan",
+              "code": {"key": "planLines", "highlight": ["while (plan.length < PLAN_LINES) {"]},
+              "facts": [["lines per plan", "8", "PLAN_LINES"]],
+              "refs": ["nextPlanned", "planRows", "doc:.scratch/practice-fork/spec.md"],
               "children": [
                 {
-                  "id": "pr-pick-retry",
-                  "name": "Retry first",
-                  "sub": "after 2 lines",
-                  "what": "The oldest retry is served once two other lines have started since it was queued.",
-                  "in": "session.retry",
-                  "out": "leafId",
+                  "id": "pr-lines",
+                  "name": "List the lines",
+                  "sub": "linesOf",
+                  "what": "Every leaf is a line, weighted by its path share, carrying the keys of your moves along it.",
+                  "in": "OpeningTree",
+                  "out": "Line[] {leafId, weight, keys}",
+                  "shape": "Line[]",
+                  "code": {
+                    "key": "linesOf",
+                    "highlight": ["if (node.children.length === 0) out.push({ leafId: id, weight: node.pathShare, keys })"]
+                  },
+                  "size": 37
+                },
+                {
+                  "id": "pr-pick",
+                  "name": "Pick the next line",
+                  "sub": "due · New · settled",
+                  "what": "The one step rule the plan folds: the line with the most due moves; else the most New moves that fit the allowance; else it stops. Moves settled this session count as neither due nor New.",
+                  "in": "lines, progress, now",
+                  "out": "leafId or stop ('cap' | 'caught-up')",
                   "shape": "leafId",
-                  "code": {"key": "pickLine", "highlight": ["leafId = s.retry[0]"]},
-                  "facts": [["after", "2", "RETRY_AFTER"]]
-                },
-                {
-                  "id": "pr-pick-due",
-                  "name": "Most due",
-                  "sub": "isDue",
-                  "what": "Else the line with the most moves whose review date has come.",
-                  "in": "lines",
-                  "out": "Line",
-                  "shape": "Line",
-                  "code": {"key": "pickLine", "highlight": ["counted((k) => isDue(progress, k, now)),"]},
-                  "refs": ["isDue"]
-                },
-                {
-                  "id": "pr-pick-new",
-                  "name": "Most New in room",
-                  "sub": "allowance 10",
-                  "what": "Else, while room is left, the line with the most New moves that fit it (none fits: the fewest).",
-                  "in": "lines, room",
-                  "out": "Line",
-                  "shape": "Line",
                   "code": {
                     "key": "pickLine",
-                    "highlight": ["const fits = news.filter((x) => x.count <= room)"]
+                    "highlight": [".map((line) => ({ line, count: line.keys.filter((k) => !s.settled.includes(k) && count(k)).length }))"]
                   },
-                  "refs": ["moveState"]
+                  "children": [
+                    {
+                      "id": "pr-pick-due",
+                      "name": "Most due",
+                      "sub": "isDue",
+                      "what": "Else the line with the most moves whose review date has come.",
+                      "in": "lines",
+                      "out": "Line",
+                      "shape": "Line",
+                      "code": {"key": "pickLine", "highlight": ["counted((k) => isDue(progress, k, now)),"]},
+                      "refs": ["isDue"]
+                    },
+                    {
+                      "id": "pr-pick-new",
+                      "name": "Most New in room",
+                      "sub": "allowance 10",
+                      "what": "Else, while room is left, the line with the most New moves that fit it (none fits: the fewest).",
+                      "in": "lines, room",
+                      "out": "Line",
+                      "shape": "Line",
+                      "code": {
+                        "key": "pickLine",
+                        "highlight": ["const fits = news.filter((x) => x.count <= room)"]
+                      },
+                      "refs": ["moveState"]
+                    },
+                    {
+                      "id": "pr-pick-stop",
+                      "name": "Stop or review anyway",
+                      "sub": "cap / caught-up",
+                      "what": "Nothing left: 'cap' while New moves remain, else 'All caught up'; Review anyway picks by weight.",
+                      "in": "session",
+                      "out": "stop",
+                      "shape": "stop",
+                      "code": {
+                        "key": "pickLine",
+                        "highlight": ["if (line === null && s.reviewAnyway) line = weighted(lines, rng)"]
+                      }
+                    }
+                  ]
                 },
                 {
-                  "id": "pr-pick-stop",
-                  "name": "Stop or review anyway",
-                  "sub": "cap / caught-up",
-                  "what": "Nothing left: 'cap' while New moves remain, else 'All caught up'; Review anyway picks by weight.",
-                  "in": "session",
-                  "out": "stop",
+                  "id": "pr-plan-retry",
+                  "name": "Bring a slipped line back",
+                  "sub": "after 2 lines",
+                  "what": "A line completed with a slip is inserted again after the next two entries, once; when its turn comes with nothing left for you to play it is dropped.",
+                  "in": "plan, the line in hand",
+                  "out": "plan with one more entry",
+                  "shape": "plan",
+                  "code": {
+                    "key": "completePlanned",
+                    "highlight": ["plan.splice(Math.min(plan.length, at + 1 + RETRY_AFTER), 0, { leafId: current.leafId, state: 'next', retryOf: at })"]
+                  },
+                  "facts": [["after", "2", "RETRY_AFTER"]],
+                  "type": "op"
+                },
+                {
+                  "id": "pr-plan-end",
+                  "name": "End of the plan",
+                  "sub": "planEnd",
+                  "what": "With no line in hand or to come, the step rule runs once more on the real session: a line found means Keep going, none with New moves left means Learn 10 more, none at all means All caught up with Review anyway.",
+                  "in": "session, progress, now",
+                  "out": "'more' | 'cap' | 'caught-up'",
                   "shape": "stop",
                   "code": {
-                    "key": "pickLine",
-                    "highlight": ["if (line === null && s.reviewAnyway) line = weighted(lines, rng)"]
-                  }
+                    "key": "planEnd",
+                    "highlight": ["return leafId === null ? session.stop : 'more'"]
+                  },
+                  "type": "op"
                 }
               ]
+            },
+            {
+              "id": "pr-names",
+              "name": "Name the line",
+              "sub": "lineNames",
+              "what": "Each line is called by the deepest real opening name on its path, shortened by what the page already says, plus the opponent's replies that set it apart from lines with the same title; the family shows small beside it.",
+              "in": "OpeningTree",
+              "out": "Map leafId → {full, context, title, replies}",
+              "shape": "names",
+              "code": {
+                "key": "lineNames",
+                "highlight": ["twins = twins.filter((t) => t.sans[at] === me.sans[at])"]
+              },
+              "facts": [["lines named", "801", "doc:.scratch/practice-fork/spec.md"], ["longest name", "42", "doc:.scratch/practice-fork/spec.md"]],
+              "refs": ["punishName"],
+              "type": "op"
             },
             {
               "id": "pr-drill",
               "name": "Drill the line",
               "sub": "startDrill(tree, leaf)",
-              "what": "The drill plays the trunk, then the opponent plays toward the target leaf with no randomness; only your pieces move.",
+              "what": "The drill runs from the first move toward the target leaf with no randomness: the opponent's moves and your settled moves play themselves, the fork is shown, and you play the rest.",
               "in": "tree, leafId",
               "out": "DrillState",
               "shape": "DrillState",
@@ -285,60 +333,107 @@
                   }
                 },
                 {
+                  "id": "pr-replay",
+                  "name": "Replay settled moves",
+                  "sub": "whoPlays · settled",
+                  "what": "A move of yours reviewed clean this session is settled: it plays itself wherever it comes up, and records no review. So a later line opens with a fast replay up to the first move that still waits for you; a slip unsettles a move.",
+                  "in": "DrillState, session.settled",
+                  "out": "'self' | 'you'",
+                  "shape": "who",
+                  "code": {
+                    "key": "whoPlays",
+                    "highlight": ["return expected !== null && settled.includes(moveKey(drill.fen, expected)) ? 'self' : 'you'"]
+                  },
+                  "facts": [["first ply ms", "500", "REPLAY_START_MS"], ["each ply ms", "260", "REPLAY_PLY_MS"]],
+                  "refs": ["replayEnd", "takeOver", "noteReview", "doc:docs/adr/0011-a-session-reviews-each-move-once.md"],
+                  "type": "op"
+                },
+                {
+                  "id": "pr-fork",
+                  "name": "Show the fork",
+                  "sub": "forkOf",
+                  "what": "Finds where the line leaves the most similar line completed this session, by moves. The replay pauses there with the earlier reply as a faded arrow and a struck-through label, then the new reply lands with an accented arrow and \"Now · 4…d5\", until your next move by hand.",
+                  "in": "completed lines' moves, this line's moves",
+                  "out": "{of, ply, reply, earlier} or null",
+                  "shape": "fork",
+                  "code": {"key": "forkOf", "highlight": ["if (shared >= ply) [of, ply] = [i, shared]"]},
+                  "facts": [["pause ms", "1000", "FORK_PAUSE_MS"]],
+                  "refs": ["ForkOverlay"],
+                  "type": "op"
+                },
+                {
                   "id": "pr-drill-yours",
                   "name": "Your attempt",
                   "sub": "submitMove",
-                  "what": "An illegal move is ignored; a legal wrong one counts a wrong attempt; the taught move advances the drill.",
+                  "what": "Only your pieces move. An illegal or wrong move leaves the board as it was and makes this move's review a slip; the taught move advances the drill.",
                   "in": "uci",
                   "out": "lastResult correct | wrong | illegal",
                   "shape": "result",
                   "code": {"key": "submitMove", "highlight": ["if (uci !== expectedMove(state)) {"]},
                   "refs": ["expectedMove"]
+                },
+                {
+                  "id": "pr-hint",
+                  "name": "Cue and hint ladder",
+                  "sub": "idea · piece · move",
+                  "what": "A New move shows its idea cue by itself, at no cost. Hint is a ladder: the idea, then the piece ringed, then the move played for you; any rung you ask for makes the review a slip.",
+                  "in": "has a cue, is New, wrong attempt, rungs asked",
+                  "out": "{shown, next}",
+                  "shape": "Ladder",
+                  "code": {
+                    "key": "ladder",
+                    "highlight": ["const free = move.cue && (move.isNew || move.wrong === true) ? 1 : 0"]
+                  },
+                  "facts": [["cues", "949", "doc:.scratch/practice-fork/spec.md"], ["words, at most", "6", "CUE_MAX_WORDS"], ["move rung ms", "700", "SHOW_MOVE_MS"]],
+                  "refs": ["cleanReview", "checkCue"],
+                  "type": "op"
+                },
+                {
+                  "id": "pr-slip",
+                  "name": "Slip line",
+                  "sub": "not quite · what it costs",
+                  "what": "After a wrong attempt the foot shows the tried move struck through, \"not quite\", the idea cue and what the tried move costs in the evals; never the taught move or its note.",
+                  "in": "evals after taught and tried moves",
+                  "out": "Consequence {kind, text}",
+                  "shape": "Consequence",
+                  "code": {"key": "consequence"},
+                  "facts": [["a pawn", "100", "PAWN_CP"], ["an edge", "30", "EDGE_CP"]]
                 }
               ],
               "refs": ["playOpponentMove", "bandLine"]
             },
             {
-              "id": "pr-slip",
-              "name": "Slip card",
-              "sub": "note + what it costs",
-              "what": "After a wrong attempt, the card shows the taught move's note and what the tried move costs in the evals.",
-              "in": "evals after taught and tried moves",
-              "out": "Consequence {kind, text}",
-              "shape": "Consequence",
-              "code": {"key": "consequence"},
-              "facts": [["a pawn", "100", "PAWN_CP"], ["an edge", "30", "EDGE_CP"]]
-            },
-            {
               "id": "pr-review",
               "name": "One review per move",
-              "sub": "clean = first try",
-              "what": "Each of your moves, once played, is one review: clean when first try with no Hint and no Show move; Skip line records nothing.",
+              "sub": "clean = first try, no hint",
+              "what": "Each move you play by hand is one review: clean when first try with no Hint press. A move that plays itself and Skip record nothing, so a session reviews each move once.",
               "in": "moveKey, clean",
               "out": "onReview(key, clean)",
               "shape": "review",
               "code": {
                 "key": "PracticePanel",
-                "highlight": ["onReview(moveKey(drill.fen, uci), !slipped) // exactly one review per move, once it's played"]
+                "highlight": ["const clean = cleanReview(attemptedWrong, presses)"]
               },
-              "triggers": [{"flow": "remember", "when": "every review of one of your moves"}]
+              "triggers": [{"flow": "remember", "when": "every review of one of your moves"}],
+              "refs": ["cleanReview", "noteReview"]
             },
             {
               "id": "pr-done",
               "name": "Complete the line",
-              "sub": "retry queue",
-              "what": "Counts the line (clean when slip-free) and re-queues it after a slip; auto-advances after 2.2 s.",
+              "sub": "n of m clean",
+              "what": "The plan entry becomes clean or slipped and the board shows \"{n} of {m} clean\" over the moves played by hand; the next line starts after 2.2 s or on Enter, and after the last one \"Session done\" stays with one action.",
               "in": "session",
-              "out": "session (done, clean, retry)",
+              "out": "session (plan, played)",
               "shape": "session",
               "code": {
-                "key": "completeLine",
-                "highlight": ["if (slipped && !retry.includes(current.leafId)) retry = [...retry, current.leafId]"]
-              }
+                "key": "completePlanned",
+                "highlight": ["return { ...finishLine(s), plan, played: [...s.played, current.leafId] }"]
+              },
+              "refs": ["completeLine", "skipLine"]
             }
           ],
           "kind": "drill",
-          "refs": ["PracticePanel", "newSession"],
+          "refs": ["PracticePanel", "newSession", "doc:.scratch/practice-fork/spec.md", "doc:docs/adr/0011-a-session-reviews-each-move-once.md", "LinePanel", "SessionPanel"],
           "triggers": [{"flow": "punish", "when": "the Lines / Punish toggle switches Practice to Punish mode"}]
         },
         {
@@ -638,15 +733,16 @@
         },
         {
           "id": "bp-notes",
-          "name": "List the note gaps",
-          "sub": "notes-todo",
-          "what": "Prints a JSONL line for every tree or punish move with no note yet, grounded in its line, evals and opening name; the notes themselves are written by hand.",
+          "name": "List the note and cue gaps",
+          "sub": "notes-todo · cues-todo",
+          "what": "Prints a JSONL line for every tree or punish move with no note yet, and for every move of yours with no idea cue; notes and cues are written from them and committed in the notes file, where a pure checker holds every cue to the board.",
           "in": "tree, evals, notes",
-          "out": "JSONL of missing notes",
+          "out": "JSONL of missing notes and cues",
           "shape": "JSONL",
           "code": {"key": "report", "highlight": ["kind: punishMissing.includes(m) ? 'punish' : 'tree',"]},
           "kind": "build",
-          "refs": ["treeMoveInfo", "showableMoves"]
+          "refs": ["treeMoveInfo", "showableMoves", "checkCues", "code:scripts/cues-todo.ts"],
+          "facts": [["cues", "949", "doc:.scratch/practice-fork/spec.md"], ["cue words", "2", "doc:.scratch/practice-fork/spec.md"], ["cue chars, at most", "40", "CUE_MAX_CHARS"]]
         },
         {
           "id": "bp-stats",
@@ -969,7 +1065,7 @@
           "id": "pu-pick",
           "name": "Pick one",
           "sub": "pickPunish",
-          "what": "Like pickLine: a queued retry after two others, else the heaviest due punish, else a New one within the allowance, else stop.",
+          "what": "Like pickLine, one drill at a time: a queued retry after two others, else the heaviest due punish, else a New one within the allowance, else stop. Each punish picked joins the session's list, so the dots and the list show the ones done and the one in hand.",
           "in": "session, progress, now",
           "out": "Punish or stop",
           "shape": "Punish",
@@ -977,13 +1073,14 @@
             "key": "pickPunish",
             "highlight": ["if (picked === null && s.newAllowance - s.introduced.length > 0) picked = heaviest(news, s.skipped, rng)"]
           },
-          "kind": "drill"
+          "kind": "drill",
+          "refs": ["startPunish", "completePunish"]
         },
         {
           "id": "pu-drill",
           "name": "Set up the position",
           "sub": "a two-node tree",
-          "what": "Builds a tiny tree: the node's position as root, the mistake as the one reply, answered by the punish, with the line so far on the board.",
+          "what": "Builds a tiny tree: the node's position as root, the mistake as the one reply, answered by the punish, with the line so far on the board. It runs in Practice's shell with no plan, replay, fork or cues; the hint ladder has two rungs.",
           "in": "tree, punish",
           "out": "DrillState at the node",
           "shape": "DrillState",
@@ -1735,7 +1832,7 @@
           "shape": "game",
           "code": {
             "key": "gameDrill",
-            "highlight": ["const points = row.evals.map((ev) => winPercent(ev, side))"]
+            "highlight": ["const points = row.evals.map((ev) => winPercent(ev, game.side))"]
           },
           "kind": "report"
         }
@@ -1784,17 +1881,17 @@
     "playOpponentMove": {"file": "src/drill.ts", "symbol": "playOpponentMove", "hash": "6e40dbfb6b7f"},
     "expectedMove": {"file": "src/drill.ts", "symbol": "expectedMove", "hash": "22ee0dfd65b1"},
     "playChild": {"file": "src/drill.ts", "symbol": "playChild", "hash": "e81ecc4a8d9d"},
-    "newSession": {"file": "src/practice/session.ts", "symbol": "newSession", "hash": "a4491b3f3f09"},
-    "pickLine": {"file": "src/practice/session.ts", "symbol": "pickLine", "hash": "e21f26e0f73b"},
+    "newSession": {"file": "src/practice/session.ts", "symbol": "newSession", "hash": "493514dea8c4"},
+    "pickLine": {"file": "src/practice/session.ts", "symbol": "pickLine", "hash": "6ec11ed8a7fb"},
     "linesOf": {"file": "src/practice/session.ts", "symbol": "linesOf", "hash": "ba51fca2ee00"},
-    "completeLine": {"file": "src/practice/session.ts", "symbol": "completeLine", "hash": "9b3137475266"},
-    "noteReview": {"file": "src/practice/session.ts", "symbol": "noteReview", "hash": "b37b0609a4f6"},
+    "completeLine": {"file": "src/practice/session.ts", "symbol": "completeLine", "hash": "18a85eba26ab"},
+    "noteReview": {"file": "src/practice/session.ts", "symbol": "noteReview", "hash": "cb0bc968b71f"},
     "skipLine": {"file": "src/practice/session.ts", "symbol": "skipLine", "hash": "5c0e0c4b44ab"},
     "NEW_PER_SESSION": {"file": "src/practice/session.ts", "symbol": "NEW_PER_SESSION", "hash": "6822a389f2d3"},
-    "RETRY_AFTER": {"file": "src/practice/session.ts", "symbol": "RETRY_AFTER", "hash": "47f8f619b4f9"},
-    "PracticePanel": {"file": "src/components/PracticePanel.tsx", "symbol": "PracticePanel", "hash": "82484d0866ee"},
+    "RETRY_AFTER": {"file": "src/practice/session.ts", "symbol": "RETRY_AFTER", "hash": "87a6e8df1b5f"},
+    "PracticePanel": {"file": "src/components/PracticePanel.tsx", "symbol": "PracticePanel", "hash": "9b389f03945c"},
     "NEXT_LINE_MS": {"file": "src/components/PracticePanel.tsx", "symbol": "NEXT_LINE_MS", "hash": "b7ca80f59dd5"},
-    "consequence": {"file": "src/practice/consequence.ts", "symbol": "consequence", "hash": "17987edd9a3d"},
+    "consequence": {"file": "src/practice/consequence.ts", "symbol": "consequence", "hash": "7662e7250f98"},
     "PAWN_CP": {"file": "src/practice/consequence.ts", "symbol": "PAWN_CP", "hash": "ff52ee299f6b"},
     "EDGE_CP": {"file": "src/practice/consequence.ts", "symbol": "EDGE_CP", "hash": "0250b7f6d5db"},
     "punishesOf": {"file": "src/practice/punish.ts", "symbol": "punishesOf", "hash": "59c67ce17024"},
@@ -1826,11 +1923,11 @@
     "KEY": {"file": "src/progress/storage.ts", "symbol": "KEY", "hash": "259817c26053"},
     "loadProgress": {"file": "src/progress/storage.ts", "symbol": "loadProgress", "hash": "9c88f4cdfc9c"},
     "saveProgress": {"file": "src/progress/storage.ts", "symbol": "saveProgress", "hash": "ebfd01f562a9"},
-    "mergeProgress": {"file": "src/progress/merge.ts", "symbol": "mergeProgress", "hash": "e499a8fca373"},
+    "mergeProgress": {"file": "src/progress/merge.ts", "symbol": "mergeProgress", "hash": "6e4cc441fd95"},
     "createRemoteSaver": {"file": "src/account/remote.ts", "symbol": "createRemoteSaver", "hash": "f3cb77829e0a"},
     "Root": {"file": "src/Root.tsx", "symbol": "Root", "hash": "412fa0bdb7be"},
     "indexFromTree": {"file": "src/Root.tsx", "symbol": "indexFromTree", "hash": "0bf7527a0f0f"},
-    "App": {"file": "src/App.tsx", "symbol": "App", "hash": "9a7917ce14b8"},
+    "App": {"file": "src/App.tsx", "symbol": "App", "hash": "d5c480183be3"},
     "strengthFor": {"file": "src/game/engine.ts", "symbol": "strengthFor", "hash": "ef2388e1a340"},
     "ELO_FLOOR": {"file": "src/game/engine.ts", "symbol": "ELO_FLOOR", "hash": "94e93cbad4f5"},
     "ELO_CAP": {"file": "src/game/engine.ts", "symbol": "ELO_CAP", "hash": "f4b14488167a"},
@@ -1965,11 +2062,11 @@
     "stageRows": {"file": "src/analysis/aggregate.ts", "symbol": "stageRows", "hash": "0d27513df215"},
     "MIN_STAGE_GAMES": {"file": "src/analysis/aggregate.ts", "symbol": "MIN_STAGE_GAMES", "hash": "d3988540168a"},
     "insight": {"file": "src/analysis/aggregate.ts", "symbol": "insight", "hash": "1b79cd1d764b"},
-    "hotspots": {"file": "src/analysis/book.ts", "symbol": "hotspots", "hash": "712afbeee126"},
-    "habitAndMore": {"file": "src/analysis/book.ts", "symbol": "habitAndMore", "hash": "de86b37726ad"},
+    "hotspots": {"file": "src/analysis/book.ts", "symbol": "hotspots", "hash": "c917c99d6320"},
+    "habitAndMore": {"file": "src/analysis/book.ts", "symbol": "habitAndMore", "hash": "1b6ef5ece08c"},
     "errorsByMove": {"file": "src/analysis/laterStages.ts", "symbol": "errorsByMove", "hash": "7f9369da9c89"},
     "BLUNDERS_SHOWN": {"file": "src/analysis/laterStages.ts", "symbol": "BLUNDERS_SHOWN", "hash": "66c187ba44fe"},
-    "gameDrill": {"file": "src/analysis/oneGame.ts", "symbol": "gameDrill", "hash": "a4eef928fdbc"},
+    "gameDrill": {"file": "src/analysis/oneGame.ts", "symbol": "gameDrill", "hash": "b4d5868582d0"},
     "SYNC_THROTTLE_MS": {"file": "src/games/sync.ts", "symbol": "SYNC_THROTTLE_MS", "hash": "ca0683aaf2ae"},
     "FAILURE_HOLD_MS": {"file": "src/games/sync.ts", "symbol": "FAILURE_HOLD_MS", "hash": "2d9f25f0a128"},
     "syncHeld": {"file": "src/games/sync.ts", "symbol": "syncHeld", "hash": "f0b6d8c9488f"},
@@ -1994,9 +2091,48 @@
     "gamesDelta": {"file": "src/analysis/queue.ts", "symbol": "gamesDelta", "hash": "18ddbbe8f1a5"},
     "afterRemoteRead": {"file": "src/account/remoteRead.ts", "symbol": "afterRemoteRead", "hash": "b8762d282618"},
     "fetchAllPages": {"file": "src/account/paging.ts", "symbol": "fetchAllPages", "hash": "056c9ec24c09"},
-    "FAILURE_HOLD_MAX_MS": {"file": "src/games/sync.ts", "symbol": "FAILURE_HOLD_MAX_MS", "hash": "f672444626b6"}
+    "FAILURE_HOLD_MAX_MS": {"file": "src/games/sync.ts", "symbol": "FAILURE_HOLD_MAX_MS", "hash": "f672444626b6"},
+    "planLines": {"file": "src/practice/plan.ts", "symbol": "planLines", "hash": "5810c16232a6"},
+    "PLAN_LINES": {"file": "src/practice/plan.ts", "symbol": "PLAN_LINES", "hash": "8e04a91ad3b5"},
+    "planEnd": {"file": "src/practice/plan.ts", "symbol": "planEnd", "hash": "cb3a90541eb7"},
+    "completePlanned": {"file": "src/practice/plan.ts", "symbol": "completePlanned", "hash": "3ae9ecca2e77"},
+    "nextPlanned": {"file": "src/practice/plan.ts", "symbol": "nextPlanned", "hash": "7ec76ac142c3"},
+    "planRows": {"file": "src/practice/plan.ts", "symbol": "planRows", "hash": "f26baee05cc6"},
+    "forkOf": {"file": "src/practice/fork.ts", "symbol": "forkOf", "hash": "3a94637afd25"},
+    "lineNames": {"file": "src/practice/names.ts", "symbol": "lineNames", "hash": "dcd6d377ece4"},
+    "punishName": {"file": "src/practice/names.ts", "symbol": "punishName", "hash": "615ed531b185"},
+    "whoPlays": {"file": "src/practice/ply.ts", "symbol": "whoPlays", "hash": "267e5f1edf9a"},
+    "replayEnd": {"file": "src/practice/ply.ts", "symbol": "replayEnd", "hash": "71c7fc087cea"},
+    "takeOver": {"file": "src/practice/ply.ts", "symbol": "takeOver", "hash": "a5ab44fdcb9e"},
+    "ladder": {"file": "src/practice/hint.ts", "symbol": "ladder", "hash": "d3642f70292f"},
+    "cleanReview": {"file": "src/practice/hint.ts", "symbol": "cleanReview", "hash": "6485358d5493"},
+    "REPLAY_START_MS": {
+      "file": "src/components/PracticePanel.tsx",
+      "symbol": "REPLAY_START_MS",
+      "hash": "0a2092dd954f"
+    },
+    "REPLAY_PLY_MS": {"file": "src/components/PracticePanel.tsx", "symbol": "REPLAY_PLY_MS", "hash": "5096aa99338a"},
+    "FORK_PAUSE_MS": {"file": "src/components/PracticePanel.tsx", "symbol": "FORK_PAUSE_MS", "hash": "60635cafa0af"},
+    "SHOW_MOVE_MS": {"file": "src/components/PracticePanel.tsx", "symbol": "SHOW_MOVE_MS", "hash": "873b7ea074b4"},
+    "ForkOverlay": {"file": "src/components/ForkOverlay.tsx", "symbol": "ForkOverlay", "hash": "d1e45e98971f"},
+    "LinePanel": {"file": "src/components/LinePanel.tsx", "symbol": "LinePanel", "hash": "d44e26cf6dc9"},
+    "SessionPanel": {"file": "src/components/SessionPanel.tsx", "symbol": "SessionPanel", "hash": "e0640959786b"},
+    "startPunish": {"file": "src/practice/punish.ts", "symbol": "startPunish", "hash": "96c337a85bf4"},
+    "completePunish": {"file": "src/practice/punish.ts", "symbol": "completePunish", "hash": "31be77264da1"},
+    "checkCue": {"file": "src/practice/cueCheck.ts", "symbol": "checkCue", "hash": "c6914c539c0d"},
+    "checkCues": {"file": "src/practice/cueCheck.ts", "symbol": "checkCues", "hash": "6c520be21fcc"},
+    "CUE_MAX_WORDS": {"file": "src/practice/cueCheck.ts", "symbol": "CUE_MAX_WORDS", "hash": "3c7041f4b108"},
+    "CUE_MAX_CHARS": {"file": "src/practice/cueCheck.ts", "symbol": "CUE_MAX_CHARS", "hash": "449520b1e8a9"}
   },
   "history": [
+    {
+      "date": "2026-11-20",
+      "summary": "Practice plans a session of named lines, reviews each of your moves once and replays the rest, shows the fork on the board, gives an idea cue before a New move and a three-rung hint, and sits in a calm three-column shell (the plan now holds the line list and the step rule; the drill holds the hint ladder and the slip line)",
+      "added": ["pr-plan", "pr-plan-retry", "pr-plan-end", "pr-names", "pr-replay", "pr-fork", "pr-hint"],
+      "changed": ["practice", "pr-pick", "pr-drill", "pr-drill-yours", "pr-slip", "pr-review", "pr-done", "pu-pick", "pu-drill", "bp-notes"],
+      "removed": ["Retry first"],
+      "commit": "1a7ef50"
+    },
     {
       "date": "2026-11-19",
       "summary": "Fast sync: a visit syncs a site 2 minutes stale; the server throttles per site for 10 seconds, asks Chess.com months with ETags, re-matches stored games on a version bump, answers with the game rows, and runs a first sync a month a call; one store in Root holds the account's data and the analysis queue no longer waits for the sync or restarts",
@@ -2287,7 +2423,7 @@
       "group": "study",
       "summary": {
         "text": "Explore (tree canvas, board with eval bar, note, moves panel, reply chips) and Practice on one opening, with the bot game panel.",
-        "refs": ["App", "ExplorePanel", "PracticePanel"]
+        "refs": ["App", "ExplorePanel", "PracticePanel", "LinePanel", "SessionPanel", "ForkOverlay"]
       },
       "paths": ["src/App.tsx", "src/components", "src/layout.ts", "src/treeFocus.ts"],
       "refs": ["App"]
@@ -2312,11 +2448,11 @@
       "title": "Practice session",
       "group": "study",
       "summary": {
-        "text": "Whole lines picked from your progress with a retry queue, the slip card's consequence, and Punish mode.",
-        "refs": ["pickLine", "consequence", "pickPunish"]
+        "text": "A planned session of whole lines from your progress: real line names, one review per move with a replay of settled moves, the fork against the most similar line played, idea cues and the hint ladder, what a slip costs, and Punish mode.",
+        "refs": ["planLines", "pickLine", "forkOf", "lineNames", "whoPlays", "ladder", "consequence", "pickPunish"]
       },
       "paths": ["src/practice"],
-      "refs": ["pickLine"]
+      "refs": ["planLines"]
     },
     {
       "id": "progress",
@@ -2581,7 +2717,7 @@
       "from": "study-ui",
       "to": "practice",
       "via": "call",
-      "label": "pickLine, pickPunish",
+      "label": "startPlan, nextPlanned, startPunish",
       "refs": ["App"]
     },
     {
@@ -2755,7 +2891,7 @@
       "id": "practice-move",
       "title": "One move in Practice",
       "summary": {
-        "text": "Your move goes through the drill; a correct one is one review that Root records, celebrates and saves.",
+        "text": "Your move by hand goes through the drill; a correct one is one review that the session notes (settled when clean) and Root records, celebrates and saves.",
         "refs": ["PracticePanel", "submitMove", "Root"]
       },
       "participants": ["study-ui", "drill", "root", "progress", "local-storage"],
