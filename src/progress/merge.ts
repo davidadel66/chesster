@@ -1,9 +1,9 @@
-import type { DayTally, GameSummary, OpeningIndex, Progress } from './progress'
+import type { ChapterPick, DayTally, GameSummary, OpeningIndex, Progress } from './progress'
 
 /**
  * Merging two progress records (profiles spec, ticket 01): the browser's and the account's, on sign-in.
  * Per move the later review wins; per date each day count is the larger of the two; opening indexes, rebuild lists, celebrated openings and games are unioned; the goal and the
- * accounts come from the account's record; celebration dates take the later. Pure.
+ * accounts come from the account's record; celebration dates take the later, and so does each opening's chapter pick. Pure.
  *
  * The merge is idempotent: it runs on every page load while signed in, and its result is saved to both sides,
  * so merging a record with itself (or with one already merged in) must change nothing. That is why a day's
@@ -26,6 +26,14 @@ function unionIndex(local: Record<string, OpeningIndex>, remote: Record<string, 
     const l = Object.hasOwn(local, id) ? local[id] : { moves: [], punishes: [] }
     out[id] = { moves: union(r.moves, l.moves), punishes: union(r.punishes, l.punishes) }
   }
+  return out
+}
+
+/** Per opening, the later pick (the account's on a tie); undefined when neither side picked any. */
+function laterPicks(local: Progress['chapters'], remote: Progress['chapters']): Record<string, ChapterPick> | undefined {
+  if (local === undefined && remote === undefined) return undefined
+  const out: Record<string, ChapterPick> = { ...remote }
+  for (const [id, pick] of Object.entries(local ?? {})) if (!Object.hasOwn(out, id) || pick.at > out[id].at) out[id] = pick
   return out
 }
 
@@ -54,6 +62,7 @@ export function mergeProgress(local: Progress, remote: Progress | null): Progres
   }
   const rebuild = union(remote.rebuild ?? [], local.rebuild ?? [])
   const games: Record<string, GameSummary> = { ...local.games, ...remote.games }
+  const chapters = laterPicks(local.chapters, remote.chapters)
   return {
     version: 1,
     moves,
@@ -69,5 +78,6 @@ export function mergeProgress(local: Progress, remote: Progress | null): Progres
     lichess: remote.lichess ?? local.lichess,
     chesscom: remote.chesscom ?? local.chesscom,
     games,
+    ...(chapters !== undefined ? { chapters } : {}),
   }
 }

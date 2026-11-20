@@ -30,6 +30,7 @@ import {
   rebuildOpening,
   recordReview,
   setGoal,
+  setChapter,
   setOpeningIndex,
   streak,
 } from './progress/progress'
@@ -50,6 +51,8 @@ interface ProgressReports {
   /** A bot game finished and scored (gamification 04): saved under its id. */
   onGamePlayed: (game: GameSummary) => void
   onPractise: (openingId: string, keys: string[], punishKeys: string[]) => void
+  /** A chapter picked in Practice (practice-chapters). */
+  onChapter: (openingId: string, chapterId: string) => void
 }
 
 interface LearnRouteProps extends ProgressReports {
@@ -239,6 +242,10 @@ export function Root() {
       change(recordReview(progress, key, clean, now, kind), now)
     },
     onPractise: (openingId, keys, punishKeys) => change(setOpeningIndex(progress, openingId, keys, punishKeys), Date.now()),
+    onChapter: (openingId, chapterId) => {
+      const now = Date.now()
+      change(setChapter(progress, openingId, chapterId, now), now, { quiet: true })
+    },
     onGamePlayed: (game) => {
       const now = Date.now()
       const id = `bot-${game.playedAt}`

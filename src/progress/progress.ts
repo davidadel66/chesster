@@ -117,6 +117,17 @@ export interface Progress {
   chesscom: { username: string; importedAt: number } | null
   /** Your games matched against your openings, by game id (a Lichess id, or a bot game's own). */
   games: Record<string, GameSummary>
+  /**
+   * The chapter you picked in Practice, per opening id: the id of its reply node and when you picked it
+   * (practice-chapters; added later, so absent in older records and when none is picked).
+   */
+  chapters?: Record<string, ChapterPick>
+}
+
+/** A chapter picked in Practice: the root child's node id, and when (the later pick wins a merge). */
+export interface ChapterPick {
+  id: string
+  at: number
 }
 
 /** One opening's entry in the index: your moves' keys and your punishes' keys in its tree. */
@@ -378,6 +389,16 @@ export function setOpeningIndex(p: Progress, openingId: string, keys: string[], 
   return { ...p, openingIndex: { ...p.openingIndex, [openingId]: { moves: [...keys], punishes: [...punishes] } } }
 }
 
+/** Picks chapter `chapterId` of `openingId` for Practice's new lines, at `now`. */
+export function setChapter(p: Progress, openingId: string, chapterId: string, now: number): Progress {
+  return { ...p, chapters: { ...p.chapters, [openingId]: { id: chapterId, at: now } } }
+}
+
+/** The chapter you picked in `openingId`, or null when none is picked. */
+export function chosenChapter(p: Progress, openingId: string): string | null {
+  return p.chapters !== undefined && Object.hasOwn(p.chapters, openingId) ? p.chapters[openingId].id : null
+}
+
 /** The record with `openingId` out of the rebuild list (the field gone when the list is empty). */
 function withoutRebuild(p: Progress, openingId: string): Progress {
   const { rebuild = [], ...rest } = p
@@ -549,6 +570,16 @@ const isGame = (x: unknown): x is GameSummary =>
   optional(x.clock, isStringOrNull) &&
   optional(x.ratings, isRatings)
 
+/** The stored chapter picks that are whole; a damaged one (or a damaged field) is dropped. */
+function readChapters(x: unknown): Record<string, ChapterPick> {
+  const out: Record<string, ChapterPick> = {}
+  if (!isObject(x)) return out
+  for (const [id, pick] of Object.entries(x)) {
+    if (isObject(pick) && typeof pick.id === 'string' && Number.isFinite(pick.at)) out[id] = { id: pick.id, at: pick.at as number }
+  }
+  return out
+}
+
 const isGames = (x: unknown): x is Record<string, GameSummary> => isObject(x) && Object.values(x).every(isGame)
 
 /** A game without the level field earlier apps stored on it (an account row's summary may still carry one). */
@@ -624,7 +655,7 @@ export function repairTallies(p: Progress): Progress {
 /**
  * The stored record (`null`: nothing stored yet), of any era. Unparseable JSON, an unknown version or a damaged
  * move map start fresh (overwritten on the next save), as do damaged tallies, goal, celebration dates, accounts
- * or games. Parts added after a record was saved take their defaults. Inflated day tallies are repaired
+ * or games; a damaged chapter pick is dropped alone. Parts added after a record was saved take their defaults. Inflated day tallies are repaired
  * (`repairTallies`).
  *
  * A level id never rejects the record (one-tree spec "Progress carried over"; ADR 0008). The old level-keyed
@@ -655,6 +686,7 @@ export function parseProgress(text: string | null): Progress {
   if (!isDays(days) || !isGoal(goal) || !isCelebrated(celebrated)) return fresh
   if (!isLichess(lichess) || !isLichess(chesscom) || !isGames(games)) return fresh
   const { index, damaged } = readOpeningIndex(x.openingIndex)
+  const chapters = readChapters(x.chapters)
   const held = isObject(x.legacy) ? x.legacy : {}
   const rebuild = [
     ...new Set([
@@ -682,5 +714,6 @@ export function parseProgress(text: string | null): Progress {
     lichess,
     chesscom,
     games: Object.fromEntries(Object.entries(games).map(([id, g]) => [id, withoutLevel(g)])),
+    ...(Object.keys(chapters).length > 0 ? { chapters } : {}),
   })
 }

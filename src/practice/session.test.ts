@@ -21,7 +21,7 @@ import { completePlanned, nextPlanned, planEnd, planLines, planScore, startPlan 
 import { expectedMove, mulberry32, playOpponentMove, startDrill, submitMove } from '../drill';
 import type { DrillState, Rng } from '../drill';
 import { SPEEDS, TREE_PARAMS } from '../openings';
-import { emptyProgress, recordReview } from '../progress/progress';
+import { emptyProgress, recordReview, setChapter } from '../progress/progress';
 import type { Progress } from '../progress/progress';
 import { lineMoves } from '../tree/format';
 import { oneTree } from '../tree/types';
@@ -215,6 +215,7 @@ function session(over: Partial<PracticeSession> = {}): PracticeSession {
     plan: [],
     settled: [],
     played: [],
+    lastLine: null,
     ...over,
   };
 }
@@ -347,7 +348,7 @@ describe('pickLine: what a pick changes', () => {
   it('lineNo + 1 and sinceRetry + 1; done, clean, introduced, retry, and skipped unchanged', () => {
     const before = session({ lineNo: 4, done: 3, clean: 2, introduced: [E4], retry: [R2a], sinceRetry: 0, skipped: [R3] });
     const { session: s } = pick(before, emptyProgress(), noRng());
-    expect(s).toEqual({ ...before, lineNo: 5, sinceRetry: 1, current: s.current });
+    expect(s).toEqual({ ...before, lineNo: 5, sinceRetry: 1, current: s.current, lastLine: s.current?.leafId });
   });
 
   it('replaces any previous current line, with slips reset to 0', () => {
@@ -368,38 +369,35 @@ describe('pickLine: what a pick changes', () => {
 describe('chooseLine (Explore\'s "Practise this line")', () => {
   it('starts the given line as a pick would: line 1 of a fresh session, no slips, whatever the progress says', () => {
     const s = chooseLine(newSession(), R3);
-    expect(s).toEqual({ ...newSession(), lineNo: 1, sinceRetry: 1, current: { leafId: R3, slips: 0 } });
+    expect(s).toEqual({ ...newSession(), lineNo: 1, sinceRetry: 1, current: { leafId: R3, slips: 0 }, lastLine: R3 });
   });
 
   it('lineNo + 1 and sinceRetry + 1, clears a stop and replaces the current line; everything else unchanged', () => {
     const before = session({ lineNo: 4, done: 3, clean: 2, introduced: [E4], retry: [R2a], sinceRetry: 0, skipped: [R3], stop: 'cap', current: { leafId: R1b, slips: 2 } });
-    expect(chooseLine(before, R2a)).toEqual({ ...before, lineNo: 5, sinceRetry: 1, stop: null, current: { leafId: R2a, slips: 0 } });
+    expect(chooseLine(before, R2a)).toEqual({ ...before, lineNo: 5, sinceRetry: 1, stop: null, current: { leafId: R2a, slips: 0 }, lastLine: R2a });
   });
 });
 
 describe('pickLine: New moves within the allowance (NEW_PER_SESSION = 10)', () => {
-  it('prefers the most New moves that fit the room left: 6 introduced → room 4 → R2a (4), not R1b or R1a (5)', () => {
+  /** Only 5.c3 of R1a remembered: R1a has 4 New moves, R1b 5 (both in the current chapter, R1). */
+  const c3Seen = () => progressWith({ [C3_R1A]: { due: LATER, state: 'learning' } });
+
+  it('prefers the most New moves that fit the room left: 6 introduced → room 4 → R1a (4), not the heavier R1b (5)', () => {
     const rng = noRng();
-    const { leafId } = pick(session({ introduced: introducedElsewhere(6) }), emptyProgress(), rng);
-    expect(leafId).toBe(R2a);
+    const { leafId } = pick(session({ introduced: introducedElsewhere(6) }), c3Seen(), rng);
+    expect(leafId).toBe(R1a);
     expect(rng).not.toHaveBeenCalled();
   });
 
-  it('room 3 → R3 (3 New), the only line that fits', () => {
-    expect(pick(session({ introduced: introducedElsewhere(7) }), emptyProgress(), noRng()).leafId).toBe(R3);
+  it('only lines of the current chapter: room 4 on a fresh record → R1b (R1’s lines have 5 each; R2a’s 4 would fit)', () => {
+    expect(pick(session({ introduced: introducedElsewhere(6) }), emptyProgress(), noRng()).leafId).toBe(R1b);
   });
 
-  it.each([
-    [0, R1a],
-    [0.49, R1a],
-    [0.5, R2a],
-    [0.999, R2a],
-  ] as const)('equal New moves and weight (R1a, R2a: 1 each, .125) → one rng call picks in line order: rng %s → %s', (v, leaf) => {
-    const rng = fixed(v);
+  it('one line of the chapter left with New moves → it, without rng (R1a after R1b, though R2a has as many)', () => {
+    const rng = fixed(0.999);
     const s = session({ lineNo: 1, done: 1, clean: 1, introduced: [E4, NF3, BC4, D3, NC3] });
-    const { leafId } = pick(s, afterR1b(), rng);
-    expect(rng).toHaveBeenCalledTimes(1);
-    expect(leafId).toBe(leaf);
+    expect(pick(s, afterR1b(), rng).leafId).toBe(R1a);
+    expect(rng).not.toHaveBeenCalled();
   });
 
   it('a line with no New moves is never a New pick (R3 after R1b)', () => {
@@ -409,9 +407,9 @@ describe('pickLine: New moves within the allowance (NEW_PER_SESSION = 10)', () =
     }
   });
 
-  it('no line fits the room left (9 introduced → room 1, every line has ≥ 3 New) → the fewest New: R3', () => {
+  it('no line fits the room left (9 introduced → room 1; R1a has 4 New, R1b 5) → the fewest New: R1a', () => {
     const rng = noRng();
-    expect(pick(session({ introduced: introducedElsewhere(9) }), emptyProgress(), rng).leafId).toBe(R3);
+    expect(pick(session({ introduced: introducedElsewhere(9) }), c3Seen(), rng).leafId).toBe(R1a);
     expect(rng).not.toHaveBeenCalled();
   });
 });
@@ -501,6 +499,59 @@ describe('pickLine: stopping — caught up, or the New allowance used up', () =>
   });
 });
 
+describe('pickLine: chapters (practice-chapters; the chapters are 3…Nf6 = R1, 3…Bc5 = R2, 3…h6 = R3)', () => {
+  /** R1's two lines played: every move of R1b and R1a Learning, due tomorrow. */
+  const afterR1 = (): Progress =>
+    progressWith(Object.fromEntries([E4, NF3, BC4, D3, NC3, C3_R1A].map((k) => [k, { due: TOMORROW, state: 'learning' as const }])));
+
+  it('new lines come from the current chapter only: after R1b, R1a (R1 is not learned yet), never the as-New R2a', () => {
+    // R1a and R2a each have one New move and the same weight: without chapters the tie goes to rng (0.99 → R2a).
+    expect(pickLine(session(), TREE, afterR1b(), NOW, fixed(0.99)).leafId).toBe(R1a);
+  });
+
+  it('once a chapter is learned the next most played is current: R2a, not R3', () => {
+    expect(pickLine(session(), TREE, afterR1(), NOW, fixed(0.99)).leafId).toBe(R2a);
+  });
+
+  it('a picked chapter is where new lines come from', () => {
+    const picked = setChapter(emptyProgress(), 'italian', 'f8c5', NOW);
+    expect(pickLine(session(), TREE, picked, NOW, noRng()).leafId).toBe(R2a);
+  });
+
+  it("the current chapter's New moves all settled this session while other chapters have some: stop 'chapter-done'", () => {
+    const { session: s, leafId } = pickLine(session({ settled: [C3_R1A] }), TREE, afterR1b(), NOW, noRng());
+    expect(leafId).toBe(null);
+    expect(s.stop).toBe('chapter-done');
+  });
+
+  it("a picked chapter already learned, nothing due: 'chapter-done' (R3 has no moves of yours beyond the trunk)", () => {
+    const p = setChapter(afterR1b(), 'italian', 'h7h6', NOW);
+    expect(pickLine(session(), TREE, p, NOW, noRng()).session.stop).toBe('chapter-done');
+  });
+
+  it("New moves left only in the current chapter but the allowance used up: still 'cap'", () => {
+    const s = session({ introduced: introducedElsewhere(10) });
+    expect(pickLine(s, TREE, emptyProgress(), NOW, noRng()).session.stop).toBe('cap');
+  });
+
+  it('due lines from any chapter, grouped: after a line of R1, a due line of R1 before an equally due line of R2', () => {
+    // NC3 (R1b), C3_R1A (R1a) and C3_R2 (R2a) due; R1b's settled. R1a and R2a tie (one due each, same weight).
+    const p = allKnown(NC3, C3_R1A, C3_R2);
+    const s = session({ settled: [NC3], lastLine: R1b });
+    expect(pickLine(s, TREE, p, NOW, fixed(0.99)).leafId).toBe(R1a);
+    expect(pickLine({ ...s, lastLine: R3 }, TREE, p, NOW, fixed(0.99)).leafId).toBe(R2a); // R3's chapter has none due: the usual tie-break
+  });
+
+  it('a pick remembers the line it started (what the grouping goes by)', () => {
+    expect(pickLine(session(), TREE, emptyProgress(), NOW, noRng()).session.lastLine).toBe(R1b);
+  });
+
+  it('"Review anyway" picks by weight within the current chapter', () => {
+    const p = setChapter(allKnown(), 'italian', 'f8c5', NOW);
+    for (const v of [0, 0.5, 0.99]) expect(pickLine(session({ reviewAnyway: true }), TREE, p, NOW, fixed(v)).leafId).toBe(R2a);
+  });
+});
+
 describe('learnMore: "Learn 10 more" raises this session\'s New allowance by 10', () => {
   it('newAllowance + 10 each time; nothing else changes', () => {
     const before = session({ lineNo: 2, done: 2, clean: 2, introduced: introducedElsewhere(10), stop: 'cap' });
@@ -519,9 +570,9 @@ describe('learnMore: "Learn 10 more" raises this session\'s New allowance by 10'
     expect(rng).not.toHaveBeenCalled();
   });
 
-  it('the room left counts against the raised allowance: 16 of 20 → room 4 → R2a', () => {
+  it('the room left counts against the raised allowance: 16 of 20 → room 4 → R1a (4 New), not R1b (5)', () => {
     const s = learnMore(session({ introduced: introducedElsewhere(16) }));
-    expect(pick(s, emptyProgress(), noRng()).leafId).toBe(R2a);
+    expect(pick(s, progressWith({ [C3_R1A]: { due: LATER, state: 'learning' } }), noRng()).leafId).toBe(R1a);
   });
 });
 
@@ -589,10 +640,14 @@ describe("reviewAnyway: once caught up, today's weighted pick (one rng() call, c
     expect(rng).not.toHaveBeenCalled();
   });
 
-  it('with the allowance used up, it is weighted over every line: 10 introduced, fresh record, rng .9 → R3', () => {
+  it('with the allowance used up, it is weighted over the current chapter’s lines: 10 introduced, fresh record (R1: R1b .25, R1a .125), rng .9 → R1a', () => {
     const rng = fixed(0.9);
-    expect(pick(reviewAnyway(session({ introduced: introducedElsewhere(10) })), emptyProgress(), rng).leafId).toBe(R3);
+    expect(pick(reviewAnyway(session({ introduced: introducedElsewhere(10) })), emptyProgress(), rng).leafId).toBe(R1a);
     expect(rng).toHaveBeenCalledTimes(1);
+  });
+
+  it('with every chapter learned and none picked, it is weighted over every line: rng .9 → R3', () => {
+    expect(pick(reviewAnyway(session()), allKnown(), fixed(0.9)).leafId).toBe(R3);
   });
 });
 
@@ -603,10 +658,8 @@ describe('pickLine: settled moves count as neither due nor New (ADR 0011)', () =
     expect(pick(session({ settled: [NC3, D3] }), allKnown(D3, NC3, C3_R2), noRng()).leafId).toBe(R2a);
   });
 
-  it('a New move settled this session is not New: a fresh record with R1b\'s five settled → R1a (1 New, 5.c3) ties R2a (1, 4.c3) → rng', () => {
-    const rng = fixed(0.99);
-    expect(pick(session({ settled: [E4, NF3, BC4, D3, NC3] }), emptyProgress(), rng).leafId).toBe(R2a);
-    expect(rng).toHaveBeenCalledTimes(1);
+  it('a New move settled this session is not New: a fresh record with R1b\'s five settled → R1a (1 New, 5.c3), the chapter’s only line left', () => {
+    expect(pick(session({ settled: [E4, NF3, BC4, D3, NC3] }), emptyProgress(), fixed(0.99)).leafId).toBe(R1a);
   });
 
   it('every move settled → no line, whatever the record says', () => {
@@ -648,7 +701,7 @@ describe('skipLine: a skipped line goes to the back of the line-up', () => {
     expect(again.session.lineNo).toBe(2);
   });
 
-  it('skipping every line cycles through them, the oldest skip first', () => {
+  it('skipping every line of the chapter cycles through them, the oldest skip first', () => {
     const p = emptyProgress();
     let s = newSession();
     const seen: (string | null)[] = [];
@@ -657,7 +710,7 @@ describe('skipLine: a skipped line goes to the back of the line-up', () => {
       seen.push(next.leafId);
       s = skipLine(next.session);
     }
-    expect(seen).toEqual([R1b, R1a, R2a, R3, R1b, R1a]);
+    expect(seen).toEqual([R1b, R1a, R1b, R1a, R1b, R1a]);
   });
 
   it('within its tier only: a skipped line with a due move still comes before New lines', () => {
@@ -850,52 +903,54 @@ const keysOf = (leafId: string): string[] => LINES.find((l) => l.leafId === leaf
 const states = (s: PracticeSession) => s.plan.map((e) => `${e.leafId === R1b ? 'R1b' : e.leafId === R1a ? 'R1a' : e.leafId === R2a ? 'R2a' : 'R3'} ${e.state}`);
 
 describe('session flow: a planned session, a slipped line back after 2 others, then caught up', () => {
-  it('plan → slip → complete, two more lines, the retry, caught up, then Review anyway', () => {
+  it('plan → slip → complete, the chapter’s other line, the retry, Keep going into the next chapter, caught up, then Review anyway', () => {
     const rng = vi.fn<Rng>(() => 0); // the first of any exact tie, in line order
     let p = emptyProgress();
 
-    // The plan: R1b (5 New); then 5.c3 (R1a) and 4.c3 (R2a) are the New moves left, 1 each, same weight → rng
-    // → R1a; then R2a. R3 has only the trunk, settled by then: three lines, 7 New moves.
+    // The plan: the first chapter (3…Nf6, R1) only: R1b (5 New), then R1a (its 5.c3), then R1 has no New
+    // move left in the plan, so it ends there. No tie, no rng.
     let s = startPlan(newSession(), TREE, p, NOW, rng);
-    expect(states(s)).toEqual(['R1b now', 'R1a next', 'R2a next']);
-    expect(rng).toHaveBeenCalledTimes(1);
+    expect(states(s)).toEqual(['R1b now', 'R1a next']);
+    expect(rng).not.toHaveBeenCalled();
 
-    // Line 1: 5.Nc3 slips → R1b comes back after the next two.
+    // Line 1: 5.Nc3 slips → R1b comes back after the next two (at the end: only one is left).
     ({ s, p } = play(s, p, keysOf(R1b), NC3));
     expect(s).toMatchObject({ lineNo: 1, done: 1, clean: 0, current: null, retry: [] });
     expect(s.introduced).toEqual([E4, NF3, BC4, D3, NC3]);
     expect(s.settled).toEqual([E4, NF3, BC4, D3]);
-    expect(states(s)).toEqual(['R1b slipped', 'R1a next', 'R2a next', 'R1b next']);
+    expect(states(s)).toEqual(['R1b slipped', 'R1a next', 'R1b next']);
     expect(planEnd(s, TREE, p, NOW)).toBeNull();
 
-    // Lines 2 and 3 as planned, with no rng and no clock.
+    // Line 2 as planned, then the retry, clean this time.
     s = nextPlanned(s, TREE);
     expect(s.current?.leafId).toBe(R1a);
     ({ s, p } = play(s, p, keysOf(R1a)));
     s = nextPlanned(s, TREE);
-    expect(s.current?.leafId).toBe(R2a);
-    ({ s, p } = play(s, p, keysOf(R2a)));
-    expect(s).toMatchObject({ lineNo: 3, done: 3, clean: 2 });
-    expect(s.introduced).toHaveLength(7);
-
-    // Line 4: the retry; clean this time.
-    s = nextPlanned(s, TREE);
     expect(s.current?.leafId).toBe(R1b);
     ({ s, p } = play(s, p, keysOf(R1b)));
-    expect(states(s)).toEqual(['R1b slipped', 'R1a clean', 'R2a clean', 'R1b clean']);
-    expect(s).toMatchObject({ lineNo: 4, done: 4, clean: 3 });
-    expect(planScore(s.plan)).toEqual({ clean: 3, lines: 3 });
-    expect(rng).toHaveBeenCalledTimes(1);
+    expect(states(s)).toEqual(['R1b slipped', 'R1a clean', 'R1b clean']);
+    expect(s).toMatchObject({ lineNo: 3, done: 3, clean: 2 });
+    expect(planScore(s.plan)).toEqual({ clean: 2, lines: 2 });
 
-    // Nothing due today, nothing New left: caught up.
+    // R1 is learned now; 3…Bc5 (R2) is the current chapter and has a New move: Keep going.
+    s = nextPlanned(s, TREE);
+    expect(s.current).toBeNull();
+    expect(planEnd(s, TREE, p, NOW)).toBe('more');
+    s = startPlan(s, TREE, p, NOW, rng);
+    expect(states(s)).toEqual(['R2a now']);
+    ({ s, p } = play(s, p, keysOf(R2a)));
+    expect(s.introduced).toHaveLength(7);
+
+    // Nothing due today, nothing New left: caught up (R3 has no moves of yours beyond the trunk).
     s = nextPlanned(s, TREE);
     expect(s.current).toBeNull();
     expect(planEnd(s, TREE, p, NOW)).toBe('caught-up');
+    expect(rng).not.toHaveBeenCalled();
 
-    // Review anyway: eight lines by weight (rng 0 → R1b each time), Line 5 first.
+    // Review anyway, every chapter learned and none picked: eight lines by weight over every line (rng 0 → R1b).
     s = startPlan(reviewAnyway(s), TREE, p, NOW, rng);
     expect(s.plan.map((e) => e.leafId)).toEqual(Array(8).fill(R1b));
-    expect(rng).toHaveBeenCalledTimes(9);
+    expect(rng).toHaveBeenCalledTimes(8);
     expect(s).toMatchObject({ lineNo: 5, reviewAnyway: true, settled: [], current: { leafId: R1b, slips: 0 } });
 
     // The next day every move of yours is due: R1b first (most due), then R1a (its 5.c3), then R2a (4.c3).

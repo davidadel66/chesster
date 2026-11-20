@@ -210,12 +210,26 @@
                   "size": 37
                 },
                 {
+                  "id": "pr-chapter",
+                  "name": "Choose the chapter",
+                  "sub": "chapters · learned",
+                  "what": "The opening's chapters are the opponent's first replies after the trunk, most played first; new lines come from the one you picked in the header, else the first whose lines all have no New move left.",
+                  "in": "tree, progress (chapters pick)",
+                  "out": "chapter id ('g8f6') or null",
+                  "shape": "chapter",
+                  "code": {
+                    "key": "currentChapter",
+                    "highlight": ["return chapters.find((c) => !isLearned(tree, progress, c))?.id ?? null"]
+                  },
+                  "refs": ["chaptersOf", "ChapterPicker", "doc:docs/adr/0012-learn-one-chapter-at-a-time.md", "doc:.scratch/practice-chapters/decisions.md"]
+                },
+                {
                   "id": "pr-pick",
                   "name": "Pick the next line",
-                  "sub": "due · New · settled",
-                  "what": "The one step rule the plan folds: the line with the most due moves; else the most New moves that fit the allowance; else it stops. Moves settled this session count as neither due nor New.",
+                  "sub": "due · chapter · settled",
+                  "what": "The one step rule the plan folds: the line with the most due moves, staying in the last line's chapter while it has due lines; else the most New moves of the current chapter that fit the allowance; else it stops. Moves settled this session count as neither due nor New.",
                   "in": "lines, progress, now",
-                  "out": "leafId or stop ('cap' | 'caught-up')",
+                  "out": "leafId or stop ('cap' | 'chapter-done' | 'caught-up')",
                   "shape": "leafId",
                   "code": {
                     "key": "pickLine",
@@ -226,38 +240,41 @@
                       "id": "pr-pick-due",
                       "name": "Most due",
                       "sub": "isDue",
-                      "what": "Else the line with the most moves whose review date has come.",
+                      "what": "Else the line with the most moves whose review date has come, from any chapter; while the chapter of the line started last has due lines, one of them, so a session finishes one chapter's reviews before the next's.",
                       "in": "lines",
                       "out": "Line",
                       "shape": "Line",
-                      "code": {"key": "pickLine", "highlight": ["counted((k) => isDue(progress, k, now)),"]},
+                      "code": {
+                        "key": "pickLine",
+                        "highlight": ["const grouped = due.filter((x) => group !== null && chapterOf(tree, x.line.leafId) === group)"]
+                      },
                       "refs": ["isDue"]
                     },
                     {
                       "id": "pr-pick-new",
-                      "name": "Most New in room",
+                      "name": "Most New in the chapter",
                       "sub": "allowance 10",
-                      "what": "Else, while room is left, the line with the most New moves that fit it (none fits: the fewest).",
+                      "what": "Else, while room is left, the current chapter's line with the most New moves that fit it (none fits: the fewest).",
                       "in": "lines, room",
                       "out": "Line",
                       "shape": "Line",
                       "code": {
                         "key": "pickLine",
-                        "highlight": ["const fits = news.filter((x) => x.count <= room)"]
+                        "highlight": ["const news = allNews.filter((x) => inChapter(x.line))"]
                       },
                       "refs": ["moveState"]
                     },
                     {
                       "id": "pr-pick-stop",
                       "name": "Stop or review anyway",
-                      "sub": "cap / caught-up",
-                      "what": "Nothing left: 'cap' while New moves remain, else 'All caught up'; Review anyway picks by weight.",
+                      "sub": "cap / chapter-done / caught-up",
+                      "what": "Nothing left: 'cap' while the current chapter has New moves, 'chapter-done' (\"All caught up in {chapter}\", Next chapter) while only other chapters have, else 'All caught up'; Review anyway picks by weight within the current chapter.",
                       "in": "session",
                       "out": "stop",
                       "shape": "stop",
                       "code": {
                         "key": "pickLine",
-                        "highlight": ["if (line === null && s.reviewAnyway) line = weighted(lines, rng)"]
+                        "highlight": ["if (line === null && s.reviewAnyway) line = weighted(lines.filter(inChapter), rng)"]
                       }
                     }
                   ]
@@ -2122,9 +2139,18 @@
     "checkCue": {"file": "src/practice/cueCheck.ts", "symbol": "checkCue", "hash": "c6914c539c0d"},
     "checkCues": {"file": "src/practice/cueCheck.ts", "symbol": "checkCues", "hash": "6c520be21fcc"},
     "CUE_MAX_WORDS": {"file": "src/practice/cueCheck.ts", "symbol": "CUE_MAX_WORDS", "hash": "3c7041f4b108"},
-    "CUE_MAX_CHARS": {"file": "src/practice/cueCheck.ts", "symbol": "CUE_MAX_CHARS", "hash": "449520b1e8a9"}
+    "CUE_MAX_CHARS": {"file": "src/practice/cueCheck.ts", "symbol": "CUE_MAX_CHARS", "hash": "449520b1e8a9"},
+    "currentChapter": {"file": "src/practice/chapters.ts", "symbol": "currentChapter"},
+    "chaptersOf": {"file": "src/practice/chapters.ts", "symbol": "chaptersOf"},
+    "ChapterPicker": {"file": "src/components/ChapterPicker.tsx", "symbol": "ChapterPicker"}
   },
   "history": [
+    {
+      "date": "2026-11-20",
+      "summary": "Practice learns one chapter at a time: new lines come only from the current chapter (the opponent's first reply after the trunk, most played first, or the one you picked in the header), due lines are grouped by chapter, and a new stop says \"All caught up in {chapter}\"",
+      "added": ["pr-chapter"],
+      "changed": ["pr-pick", "pr-pick-due", "pr-pick-new", "pr-pick-stop"]
+    },
     {
       "date": "2026-11-20",
       "summary": "Practice plans a session of named lines, reviews each of your moves once and replays the rest, shows the fork on the board, gives an idea cue before a New move and a three-rung hint, and sits in a calm three-column shell (the plan now holds the line list and the step rule; the drill holds the hint ladder and the slip line)",

@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import {
   lastPractisedOpening,
   celebrateGoal,
+  chosenChapter,
+  setChapter,
   celebrateMastery,
   dueCount,
   dueTotal,
@@ -1015,5 +1017,39 @@ describe('repairing inflated day tallies (a merge once doubled every day on each
     const once = repairTallies(p);
     expect(repairTallies(once)).toBe(once);
     expect(parseProgress(serializeProgress(p)).days[D1]).toEqual(once.days[D1]);
+  });
+});
+
+describe('the chapter you picked (practice-chapters: a stored-format addition, still version 1)', () => {
+  const at = new Date(2026, 9, 5, 10).getTime();
+
+  it('none picked on a fresh record; a pick is per opening and the latest stands', () => {
+    expect(chosenChapter(emptyProgress(), 'italian')).toBe(null);
+    let p = setChapter(emptyProgress(), 'italian', 'f8c5', at);
+    p = setChapter(p, 'sicilian', 'g1f3', at);
+    p = setChapter(p, 'italian', 'h7h6', at + 1);
+    expect(chosenChapter(p, 'italian')).toBe('h7h6');
+    expect(chosenChapter(p, 'sicilian')).toBe('g1f3');
+    expect(chosenChapter(p, 'scotch')).toBe(null);
+  });
+
+  it('reads back what was written', () => {
+    const p = setChapter(emptyProgress(), 'italian', 'f8c5', at);
+    expect(parseProgress(serializeProgress(p))).toEqual(p);
+  });
+
+  it('an older record without the field loads with none picked, and no field is added', () => {
+    const p = parseProgress(JSON.stringify({ version: 1, moves: {} }));
+    expect(chosenChapter(p, 'italian')).toBe(null);
+    expect(Object.hasOwn(p, 'chapters')).toBe(false);
+  });
+
+  it('a damaged field is dropped, picks and all, and the rest of the record stands', () => {
+    const good = setOpeningIndex(emptyProgress(), 'italian', ['k']);
+    for (const chapters of ['x', { italian: 'f8c5' }, { italian: { id: 3, at } }, { italian: { id: 'f8c5' } }]) {
+      const p = parseProgress(JSON.stringify({ ...good, chapters }));
+      expect(chosenChapter(p, 'italian')).toBe(null);
+      expect(p.openingIndex).toEqual(good.openingIndex);
+    }
   });
 });

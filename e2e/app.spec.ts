@@ -1727,8 +1727,8 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
 
   // Line 1: named from the first move (its family small beside it).
   await expect(lineNo(page)).toHaveText('Line 1');
-  await expect(lineName(page)).toHaveText('Traditional Line · 8…O-O');
-  await expect(lineContext(page)).toHaveText('Greco Gambit');
+  await expect(lineName(page)).toHaveText('Bogoljubow Variation · 8…Bb7');
+  await expect(lineContext(page)).toHaveText('Polerio Defense');
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
   await expect(doneChip(page)).toBeHidden();
   await expect(reviewButton(page)).toHaveCount(0);
@@ -1751,7 +1751,7 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   // Done: the chip in the success tone, the same name, and Review, Play on and Next under the board.
   await expect(doneChip(page)).toHaveText(doneSub(L, 0));
   await expect(doneChip(page)).toHaveAttribute('data-tone', 'success');
-  await expect(lineName(page)).toHaveText('Traditional Line · 8…O-O');
+  await expect(lineName(page)).toHaveText('Bogoljubow Variation · 8…Bb7');
   await expect(page.locator('.practice-foot-actions button')).toHaveText(['Review', 'Play on', /^Next/]);
   for (const id of ['practice-hint', 'practice-skip']) await expect(page.getByTestId(id), id).toHaveCount(0);
   await page.screenshot({ path: 'test-results/practice.png' });
@@ -4025,11 +4025,25 @@ test('session plan: with every line due the header shows 8 dots named by line, t
     index: {},
   };
   const text = JSON.stringify(record);
-  // The app's plan with ?seed=42: the fold of pickLine over that record.
+  // The app's plan with ?seed=<seed>: the fold of pickLine over that record. Due lines are grouped by chapter
+  // (ADR 0012), so neighbouring lines share many moves; the seed is the first whose plan lets this test slip on
+  // Line 2's last move by hand without Lines 3 and 4 replaying it clean (which would drop the retry), and
+  // whose Lines 5–8 each still have a move to play.
   const { newSession } = await sessionModule();
   const { planLines } = await planModule();
   const { parseProgress } = await progressModule();
-  const plan = planLines(newSession(), TREE, parseProgress(text), day0, mulberry32(42)).map((e) => lineTo(TREE, band, e.leafId));
+  const planFor = (seed: number) => planLines(newSession(), TREE, parseProgress(text), day0, mulberry32(seed)).map((e) => lineTo(TREE, band, e.leafId));
+  const keysOfLine = (l: SeededLine) => l.steps.map(stepKey);
+  const fits = (p: SeededLine[]) => {
+    if (p.length !== 8) return false;
+    const owed = p[1].steps.findLast((step) => !keysOfLine(p[0]).includes(stepKey(step)));
+    if (owed === undefined || [...keysOfLine(p[2]), ...keysOfLine(p[3])].includes(stepKey(owed))) return false;
+    const before = new Set(p.slice(0, 4).flatMap(keysOfLine));
+    return p.slice(4).every((l) => keysOfLine(l).some((k) => !before.has(k)));
+  };
+  const seed = Array.from({ length: 300 }, (_, i) => i + 1).find((n) => fits(planFor(n)));
+  if (seed === undefined) throw new Error('no seed in 1–300 gives such a plan');
+  const plan = planFor(seed);
   expect(plan).toHaveLength(8);
   const titles = () => planDots(page).evaluateAll((els) => els.map((el) => el.getAttribute('title')));
 
@@ -4037,7 +4051,7 @@ test('session plan: with every line due the header shows 8 dots named by line, t
   await page.addInitScript((stored) => {
     (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', stored);
   }, text);
-  await page.goto('/?seed=42#/italian');
+  await page.goto(`/?seed=${seed}#/italian`);
   await enterPractice(page);
 
   // The plan: one dot per line, named, the first "now".
@@ -4060,12 +4074,21 @@ test('session plan: with every line due the header shows 8 dots named by line, t
   await expectGoalRing(page);
   await expect(page.getByTestId('practice-goal'), 'one review per move played by hand').toHaveText(`${plan[0].steps.length} of 20 today`);
 
-  // Line 2 with a wrong attempt on the first move it leaves you: an extra dot, two places on, for the same line.
-  const slipped = plan[1].steps[handOver(plan[1], settled)];
+  // Line 2 with a wrong attempt on the last move it leaves you: an extra dot, two places on, for the same line.
+  const hand = plan[1].steps.map((_, k) => k).filter((k) => !settled.has(stepKey(plan[1].steps[k])));
+  const lastHand = hand[hand.length - 1];
+  const slipped = plan[1].steps[lastHand];
+  for (const k of hand.slice(0, -1)) {
+    await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(plan[1].steps[k].before), OPPONENT_WAIT);
+    await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+    await clickMove(page, plan[1].steps[k].uci);
+    settled.add(stepKey(plan[1].steps[k]));
+  }
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(slipped.before), OPPONENT_WAIT);
   await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
   await clickMove(page, 'a2a3');
   await expect(drillStatus(page)).toHaveText('Not quite');
-  await playLine(page, plan[1], { afterWrong: true, settled });
+  await playLine(page, plan[1], { from: lastHand, afterWrong: true, settled });
   settled.delete(stepKey(slipped));
   await expect(planDots(page)).toHaveCount(9);
   expect(await dotStates(page)).toEqual(['clean', 'slipped', ...Array(7).fill('next')]);
@@ -4435,13 +4458,35 @@ test('practice replay, reduced motion: Line 2 opens on the take-over position wi
 test('practice replay as Black (the Sicilian): on Line 1 White’s 1.e4 comes at the normal 550ms; Line 2 replays 1.e4 c5 by itself on a board facing Black, shows the fork from Black’s side and hands over at your first new move', async ({ page }) => {
   test.setTimeout(120_000);
   const tree = readTreeJson('sicilian');
-  const [L1, L2] = await freshPlan(tree, 42);
+  // Two lines due, one in each of the first two chapters (2.Nf3 and 2.Bc4), every other move Known and not due:
+  // the plan is those two lines, and they part at White's second move. (A fresh session's lines all share the
+  // first chapter's 2.Nf3, ADR 0012.)
+  const { chaptersOf } = await import('../src/practice/chapters');
+  const [nf3, bc4] = chaptersOf(tree);
+  const { linesOf } = await sessionModule();
+  const lines = linesOf(tree);
+  const dueKeys = new Set(lines.filter((l) => l.leafId === nf3.leafIds[0] || l.leafId === bc4.leafIds[0]).flatMap((l) => l.keys));
+  const text = JSON.stringify({
+    version: 1,
+    moves: Object.fromEntries(
+      [...new Set(lines.flatMap((l) => l.keys))].map((k) => [k, { state: 'known', clean: 3, due: dueKeys.has(k) ? '2026-10-05' : '2026-11-01', last: TODAY_DUE - 86_400_000 }]),
+    ),
+  });
+  await page.addInitScript((stored) => {
+    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', stored);
+  }, text);
+  const { planLines } = await planModule();
+  const { newSession } = await sessionModule();
+  const { parseProgress } = await progressModule();
+  const planned = planLines(newSession(), tree, parseProgress(text), TODAY_DUE, mulberry32(42));
+  expect(planned, 'data: the plan is the two due lines').toHaveLength(2);
+  const [L1, L2] = planned.map((e) => lineTo(tree, oneTree(tree), e.leafId));
   const settled = new Set<string>();
   const first = handOver(L2, new Set(L1.steps.map(stepKey)));
   expect(L2.steps[first].before.slice(0, 2), 'data: Line 2 shares 1.e4 c5').toEqual(['e2e4', 'c7c5']);
   expect(first, 'data: you played 1…c5 on Line 1').toBeGreaterThan(0);
 
-  await gotoClocked(page, '/?seed=42#/learn/sicilian');
+  await gotoClocked(page, '/?seed=42#/learn/sicilian', TODAY_DUE);
   await page.getByTestId('mode-practice').click();
   // Line 1: White's first move is the opponent's, not a replay: not there after 500ms, there by 600ms.
   await expect(drillStatus(page)).toHaveText('White replies…');
@@ -4508,6 +4553,7 @@ test('practice replay after a slip: a wrong attempt on a move shared with the ne
   await playLine(page, L1, { from: last, afterWrong: true });
   await expect(page.getByTestId('practice-result')).toContainText(`${last - 1} of ${last + 1} clean`);
   for (const [k, step] of L1.steps.entries()) if (k !== 1 && k !== last) settled.add(stepKey(step));
+  const l2Hand = L2.steps.filter((step) => !settled.has(stepKey(step))).length; // 2.Nf3 and Line 2's own moves
 
   // Line 2: 1.e4 e5 by themselves, then it waits for 2.Nf3; 3.Bc4 then plays itself again.
   expect(await nextLineOrStop(page, 2)).toBe(true);
@@ -4525,7 +4571,7 @@ test('practice replay after a slip: a wrong attempt on a move shared with the ne
   await playLine(page, L2, { from: 2, settled });
   await expect(forkOverlay(page)).toHaveCount(0);
   expect(settled.has(stepKey(L1.steps[1])), '2.Nf3 is settled again').toBe(true);
-  await expect(page.getByTestId('practice-result')).toContainText(`${L2.steps.length - 2} of ${L2.steps.length - 2} clean`);
+  await expect(page.getByTestId('practice-result')).toContainText(`${l2Hand} of ${l2Hand} clean`);
 
   // Line 3 as planned; then Line 1 again: everything but its last move plays itself.
   expect(await nextLineOrStop(page, 3)).toBe(true);

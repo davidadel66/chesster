@@ -4,6 +4,7 @@ import type { Progress } from '../progress/progress'
 import { bandLineKeys, learnerMoveKey } from '../tree/annotations'
 import { oneTree } from '../tree/types'
 import type { OpeningTree } from '../tree/types'
+import { chapterOf, currentChapter } from './chapters'
 
 /**
  * A focused Practice session (design-v2 §4.3; progress spec "Practice line picking"): `pickLine` is the one
@@ -26,6 +27,7 @@ export interface PracticeSession {
   plan: PlanEntry[] // the session plan (CONTEXT.md): the lines this session drills, in order; in Punish, the punishes done and the one in hand
   settled: string[] // keys of your moves whose latest review this session was clean (ADR 0011)
   played: string[] // leaf ids of the lines completed this session, oldest first: what a fork is against
+  lastLine: string | null // the leaf id of the line started last: due lines stay in its chapter while it has some
 }
 
 /**
@@ -40,9 +42,10 @@ export interface PlanEntry {
 
 /**
  * Why a pick found no line: 'cap', nothing is due and this session has introduced its allowance of New moves
- * though New moves remain; 'caught-up', nothing is due and no New move is left in the opening.
+ * though the current chapter has New moves left; 'chapter-done', nothing is due and the current chapter has no
+ * New move left, though another chapter has; 'caught-up', nothing is due and no New move is left in the opening.
  */
-export type Stop = 'cap' | 'caught-up'
+export type Stop = 'cap' | 'chapter-done' | 'caught-up'
 
 /** A slipped line (or punish) comes back once this many others have come since. */
 export const RETRY_AFTER = 2
@@ -66,6 +69,7 @@ export function newSession(): PracticeSession {
     plan: [],
     settled: [],
     played: [],
+    lastLine: null,
   }
 }
 
@@ -139,13 +143,15 @@ function weighted(lines: Line[], rng: Rng): Line {
 }
 
 /**
- * The next line, by your progress at `now` (progress spec "Practice line picking"; the one step rule that
- * `planLines` folds). Settled moves count as neither due nor New (ADR 0011):
- * - the line with the most due moves;
- * - else, while this session has introduced fewer New moves than its allowance, the line with the most New
- *   moves that fit the room left (none fits: the fewest);
- * - else, after "Review anyway", one weighted pick over every line;
- * - else none (`leafId` null), and `stop` says why: 'cap' while New moves remain, else 'caught-up'.
+ * The next line, by your progress at `now` (progress spec "Practice line picking"; practice-chapters; the one
+ * step rule that `planLines` folds). Settled moves count as neither due nor New (ADR 0011):
+ * - the line with the most due moves, from any chapter, but while the chapter of the line started last
+ *   (`lastLine`) has due lines, one of them: a session finishes one chapter's reviews before the next's;
+ * - else, while this session has introduced fewer New moves than its allowance, the line of the current
+ *   chapter (`currentChapter`) with the most New moves that fit the room left (none fits: the fewest);
+ * - else, after "Review anyway", one weighted pick over the current chapter's lines (every line without one);
+ * - else none (`leafId` null), and `stop` says why: 'cap' while the current chapter has New moves left,
+ *   'chapter-done' while only other chapters have, else 'caught-up'.
  * Ties go to the heavier line, then one `rng()` call. A picked line starts with no slips.
  */
 export function pickLine(
@@ -156,32 +162,35 @@ export function pickLine(
   rng: Rng,
 ): { session: PracticeSession; leafId: string | null } {
   const lines = cachedLinesOf(tree)
+  const chapter = currentChapter(tree, progress)
+  const inChapter = (l: Line) => chapter === null || chapterOf(tree, l.leafId) === chapter
   const counted = (count: (key: string) => boolean): Scored[] =>
     lines
       .map((line) => ({ line, count: line.keys.filter((k) => !s.settled.includes(k) && count(k)).length }))
       .filter((x) => x.count > 0)
-  let line = choose(
-    counted((k) => isDue(progress, k, now)),
-    'most',
-    s.skipped,
-    rng,
-  )
-  const news = counted((k) => moveState(progress, k) === 'new')
-  const newLeft = news.length > 0
+  const due = counted((k) => isDue(progress, k, now))
+  const group = s.lastLine === null ? null : chapterOf(tree, s.lastLine)
+  const grouped = due.filter((x) => group !== null && chapterOf(tree, x.line.leafId) === group)
+  let line = choose(grouped.length > 0 ? grouped : due, 'most', s.skipped, rng)
+  const allNews = counted((k) => moveState(progress, k) === 'new')
+  const news = allNews.filter((x) => inChapter(x.line))
   const room = s.newAllowance - s.introduced.length
   if (line === null && room > 0) {
     const fits = news.filter((x) => x.count <= room)
     line = choose(fits, 'most', s.skipped, rng) ?? choose(news, 'fewest', s.skipped, rng)
   }
-  if (line === null && s.reviewAnyway) line = weighted(lines, rng)
+  if (line === null && s.reviewAnyway) line = weighted(lines.filter(inChapter), rng)
   const leafId = line?.leafId ?? null
-  if (leafId === null) return { session: { ...s, stop: newLeft ? 'cap' : 'caught-up', current: null }, leafId }
+  if (leafId === null) {
+    const stop: Stop = news.length > 0 ? 'cap' : allNews.length > 0 ? 'chapter-done' : 'caught-up'
+    return { session: { ...s, stop, current: null }, leafId }
+  }
   return { session: chooseLine(s, leafId), leafId }
 }
 
 /** Starts the line to `leafId` with no slips, as a pick does; Explore's "Practise this line" chooses it directly. */
 export function chooseLine(s: PracticeSession, leafId: string): PracticeSession {
-  return { ...s, lineNo: s.lineNo + 1, sinceRetry: s.sinceRetry + 1, stop: null, current: { leafId, slips: 0 } }
+  return { ...s, lineNo: s.lineNo + 1, sinceRetry: s.sinceRetry + 1, stop: null, current: { leafId, slips: 0 }, lastLine: leafId }
 }
 
 /** "Learn 10 more": this session may introduce NEW_PER_SESSION more New moves. */

@@ -1,0 +1,96 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ChapterStatus } from '../practice/chapters'
+
+interface ChapterPickerProps {
+  chapters: ChapterStatus[]
+  /** The chapter new lines come from; null when every chapter is learned and none is picked. */
+  current: string | null
+  onPick: (id: string) => void
+}
+
+/** "{learned} of {total} lines", with "· {n} due" when some are. */
+const progressText = (s: ChapterStatus): string => `${s.learned} of ${s.total} lines${s.due > 0 ? ` · ${s.due} due` : ''}`
+
+/**
+ * The chapter in the Practice header (practice-chapters): its name and lines learned; it opens the list of
+ * every chapter, most played first, each with its progress. Picking one makes it where new lines come from.
+ */
+export function ChapterPicker({ chapters, current, onPick }: ChapterPickerProps) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
+  useEffect(() => {
+    if (!open) return
+    listRef.current?.querySelector<HTMLButtonElement>('[aria-current="true"], button')?.focus()
+    const outside = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const escape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      setOpen(false)
+      toggle.current?.focus()
+    }
+    document.addEventListener('mousedown', outside)
+    document.addEventListener('keydown', escape)
+    return () => {
+      document.removeEventListener('mousedown', outside)
+      document.removeEventListener('keydown', escape)
+    }
+  }, [open])
+  if (chapters.length === 0) return null
+  const now = chapters.find((s) => s.chapter.id === current) ?? null
+  return (
+    <div className="chapter-picker" ref={ref}>
+      <button
+        ref={toggle}
+        type="button"
+        className="chapter-toggle"
+        data-testid="chapter-toggle"
+        aria-haspopup="true"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+      >
+        <span className="visually-hidden">Chapter: </span>
+        <span className="chapter-name" data-testid="chapter-name">
+          {now?.chapter.name ?? 'Chapters'}
+        </span>
+        {now && (
+          <span className="chapter-progress" data-testid="chapter-progress">
+            {now.learned} of {now.total}
+            <span className="visually-hidden"> lines learned</span>
+          </span>
+        )}
+        <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M2 3.5l3 3 3-3" />
+        </svg>
+      </button>
+      {open && (
+        <ul className="chapter-list" ref={listRef} data-testid="chapter-list" aria-label="Chapters">
+          {chapters.map((s) => (
+            <li key={s.chapter.id}>
+              <button
+                type="button"
+                data-testid="chapter-option"
+                data-chapter={s.chapter.id}
+                data-done={s.done || undefined}
+                aria-current={s.chapter.id === current ? 'true' : undefined}
+                onClick={() => {
+                  setOpen(false)
+                  toggle.current?.focus()
+                  if (s.chapter.id !== current) onPick(s.chapter.id)
+                }}
+              >
+                <span className="chapter-option-name">
+                  {s.chapter.name}
+                  {s.chapter.name !== s.chapter.reply && !s.chapter.name.endsWith(s.chapter.reply) && <i> {s.chapter.reply}</i>}
+                </span>
+                <span className="chapter-option-progress">{progressText(s)}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}

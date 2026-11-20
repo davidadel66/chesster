@@ -18,8 +18,8 @@ export interface LineName extends PositionName {
 
 const segments = (name: string): string[] => name.split(': ').flatMap((part) => part.split(', '))
 
-/** The name of the position at `nodeId`: the deepest opening name on its path, without what the page already says. */
-export function positionName(tree: OpeningTree, nodeId: string): PositionName {
+/** The deepest opening name on `nodeId`'s path, whole and split into what the page does not already say. */
+function nameParts(tree: OpeningTree, nodeId: string): { full: string; rest: string[] } {
   const band = oneTree(tree)
   const rootName = band.nodes[band.rootId].opening?.name
   let full: string | undefined
@@ -31,7 +31,21 @@ export function positionName(tree: OpeningTree, nodeId: string): PositionName {
     rest.shift()
   }
   if (rest[0] === tree.name) rest.shift()
+  return { full, rest }
+}
+
+/** The name of the position at `nodeId`: the deepest opening name on its path, without what the page already says. */
+export function positionName(tree: OpeningTree, nodeId: string): PositionName {
+  const { full, rest } = nameParts(tree, nodeId)
   return { full, context: rest.at(-2) ?? null, title: rest.at(-1) ?? tree.name }
+}
+
+/**
+ * The broadest name the position at `nodeId` has beyond the root's ("Two Knights Defense" for "Italian Game:
+ * Two Knights Defense, Knight Attack"); null when it has none of its own. What a chapter is called.
+ */
+export function familyName(tree: OpeningTree, nodeId: string): string | null {
+  return nameParts(tree, nodeId).rest[0] ?? null
 }
 
 function leafIds(band: BandTree): string[] {

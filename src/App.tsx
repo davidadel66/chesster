@@ -18,10 +18,11 @@ import { expandAll, expandPath } from './layout'
 import { prefersReducedMotion } from './motion'
 import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from './practice/plan'
 import { replayEnd, takeOver } from './practice/ply'
+import { chapterStatus, currentChapter, nextChapter } from './practice/chapters'
 import { learnMore, newSession, noteReview, recordSlip, reviewAnyway } from './practice/session'
 import type { PracticeSession } from './practice/session'
 import { completePunish, punishDrill, skipPunish, startPunish } from './practice/punish'
-import { moveState, todayTally } from './progress/progress'
+import { moveState, setChapter, todayTally } from './progress/progress'
 import type { GameSummary, Progress, ReviewKind } from './progress/progress'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
 import { oneTree } from './tree/types'
@@ -60,6 +61,8 @@ interface AppProps {
   onReview: (key: string, clean: boolean, kind?: ReviewKind) => void
   /** Practice started on an opening: the keys of your moves in its tree, and of your punishes (its index entry). */
   onPractise: (openingId: string, keys: string[], punishKeys: string[]) => void
+  /** A chapter picked in Practice (practice-chapters): saved per opening. */
+  onChapter: (openingId: string, chapterId: string) => void
   /** A bot game finished and scored (gamification 04). */
   onGamePlayed: (game: GameSummary) => void
   /** A bot game's engine is busy (playing or scoring), or no longer: the analysis queue waits meanwhile. */
@@ -74,7 +77,7 @@ interface AppProps {
   initialMode?: Mode
 }
 
-export default function App({ progress, onReview, onPractise, onGamePlayed, onBotGameBusy, botRating, streak, initialNode, initialMode }: AppProps) {
+export default function App({ progress, onReview, onPractise, onChapter, onGamePlayed, onBotGameBusy, botRating, streak, initialNode, initialMode }: AppProps) {
   const { config, tree } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const startNode = initialNode !== undefined && Object.hasOwn(graph.nodes, initialNode) ? initialNode : 'root'
@@ -130,7 +133,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
    * up, or caught up) and the board rests at the start. The only place `rng` is read, and only from event
    * handlers and timer callbacks (§8.4), so StrictMode's double renders never consume it.
    */
-  const startLine = (from: PracticeSession, chosen?: string, inKind: PracticeKind = kind) => {
+  const startLine = (from: PracticeSession, chosen?: string, inKind: PracticeKind = kind, record: Progress = progress) => {
     const now = Date.now()
     setPickedAt(now)
     setCompleted(null)
@@ -140,10 +143,28 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
       setDrill(punish === null ? startDrill(tree) : punishDrill(tree, punish))
       return
     }
-    const next = startPlan(from, tree, progress, now, rng, chosen)
+    const next = startPlan(from, tree, record, now, rng, chosen)
     setSession(next)
     setDrill(lineDrill(tree, next))
   }
+
+  /**
+   * A chapter picked (or "Next chapter"): saved, and a new plan from it at once. The record this render has
+   * is older than the save, so the plan reads the pick from a copy with it.
+   */
+  const pickChapter = (id: string) => {
+    onChapter(config.id, id)
+    startLine(session, undefined, 'lines', setChapter(progress, config.id, id, Date.now()))
+  }
+  const chapterNow = currentChapter(tree, progress)
+  const goNextChapter = () => {
+    const id = chapterNow === null ? null : nextChapter(tree, progress, chapterNow)
+    if (id !== null) pickChapter(id)
+  }
+  const chapters = useMemo(
+    () => ({ list: mode === 'practice' && kind === 'lines' ? chapterStatus(tree, progress, pickedAt) : [], current: chapterNow }),
+    [mode, kind, tree, progress, pickedAt, chapterNow],
+  )
 
   /** The next line: the plan's next entry, which takes neither `rng` nor a pick; in Punish, the next pick. */
   const nextLine = (from: PracticeSession) => {
@@ -341,6 +362,9 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
             onReview={review}
             isNew={(key) => moveState(progress, key) === 'new'}
             onPlayOn={() => playOn(drill.moves)}
+            chapters={chapters}
+            onPickChapter={pickChapter}
+            onNextChapter={goNextChapter}
           />
         </main>
       )}

@@ -1698,6 +1698,114 @@ button:disabled {
   flex-wrap: nowrap;
 }
 
+/* The chapter (practice-chapters): a quiet text button in the header row; it opens the list of chapters. */
+.chapter-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.chapter-toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 260px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.chapter-toggle:hover,
+.chapter-toggle[aria-expanded='true'] {
+  background: var(--hover);
+}
+
+.chapter-name {
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.chapter-progress {
+  flex-shrink: 0;
+  color: var(--muted);
+}
+
+.chapter-toggle svg {
+  flex-shrink: 0;
+  align-self: center;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.chapter-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 220px;
+  max-width: min(320px, calc(100vw - 32px));
+  margin: 0;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  list-style: none;
+}
+
+.chapter-list button {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  padding: 7px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chapter-list button:hover,
+.chapter-list button:focus-visible {
+  background: var(--surface-2);
+}
+
+.chapter-list button[aria-current='true'] {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.chapter-option-name i {
+  color: var(--muted);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.chapter-option-progress {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.chapter-list button[data-done] .chapter-option-progress {
+  color: var(--success);
+}
+
 /* The foot: one quiet line at the left, text buttons at the right. */
 .practice-foot {
   display: flex;
@@ -2054,6 +2162,35 @@ button:disabled {
   }
 }
 
+/* Without the side panels the header wraps: the line's name, then the chapter, the dots and the toggle. */
+@media (max-width: 1099px) {
+  .practice-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .practice-head-end {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    min-width: 0;
+    row-gap: 6px;
+  }
+
+  .practice-head-end .chapter-picker {
+    margin-right: auto;
+  }
+
+  .chapter-toggle {
+    max-width: calc(100% + 8px);
+    margin-left: -8px;
+  }
+
+  .chapter-list {
+    right: auto;
+    left: 0;
+  }
+}
+
 /* Phones: the header wraps (the name, then the dots and the toggle); the cue wraps under its piece. */
 @media (max-width: 760px) {
   .practice-shell {
@@ -2077,8 +2214,12 @@ button:disabled {
   }
 
   .practice-head-end {
-    flex-grow: 1;
     justify-content: space-between;
+  }
+
+  /* The chapter on a row of its own, above the dots and the toggle. */
+  .practice-head-end .chapter-picker {
+    flex-basis: 100%;
   }
 
   .practice-head .plan-dots {

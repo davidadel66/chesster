@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { mergeProgress } from './merge'
-import { emptyProgress, GOALS, recordGame, recordReview, setGoal, setLichess, setOpeningIndex } from './progress'
+import { chosenChapter, emptyProgress, GOALS, recordGame, recordReview, setChapter, setGoal, setLichess, setOpeningIndex } from './progress'
 import type { DayTally, Progress } from './progress'
 
 const t = (h: number) => new Date(2026, 9, 6, h).getTime()
@@ -115,5 +115,20 @@ describe('mergeProgress', () => {
       for (let load = 0; load < 12; load++) merged = mergeProgress(merged, structuredClone(merged))
       expect(merged.days['2026-10-06']).toEqual({ reviews: 11, goal: 20, punishes: 2, games: 1 })
     })
+  })
+})
+
+describe('mergeProgress: the chapters you picked', () => {
+  it('per opening the later pick wins; an opening only one side picked keeps its pick', () => {
+    let local = setChapter(emptyProgress(), 'italian', 'f8c5', t(12))
+    local = setChapter(local, 'scotch', 'd8f6', t(9))
+    const remote = setChapter(setChapter(emptyProgress(), 'italian', 'h7h6', t(10)), 'sicilian', 'g1f3', t(8))
+    const m = mergeProgress(local, remote)
+    expect([chosenChapter(m, 'italian'), chosenChapter(m, 'scotch'), chosenChapter(m, 'sicilian')]).toEqual(['f8c5', 'd8f6', 'g1f3'])
+    expect(mergeProgress(m, structuredClone(m))).toEqual(m)
+  })
+
+  it('no chapters field when neither side has one', () => {
+    expect(Object.hasOwn(mergeProgress(emptyProgress(), emptyProgress()), 'chapters')).toBe(false)
   })
 })

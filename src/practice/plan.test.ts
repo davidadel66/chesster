@@ -2,12 +2,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { PLAN_LINES, completePlanned, nextPlanned, planEnd, planLines, planRows, planScore, skipPlanned, startPlan } from './plan'
-import { finishLine, learnMore, linesOf, newSession, noteReview, pickLine, recordSlip, reviewAnyway } from './session'
+import { chooseLine, finishLine, learnMore, linesOf, newSession, noteReview, pickLine, recordSlip, reviewAnyway } from './session'
 import type { PlanEntry, PracticeSession } from './session'
 import { takeOver } from './ply'
+import { chapterOf, chaptersOf } from './chapters'
 import { mulberry32, startDrill } from '../drill'
 import type { Rng } from '../drill'
-import { emptyProgress, recordReview } from '../progress/progress'
+import { emptyProgress, recordReview, setChapter } from '../progress/progress'
 import type { Progress } from '../progress/progress'
 import type { OpeningTree } from '../tree/types'
 
@@ -49,7 +50,10 @@ function byHand(start: PracticeSession, progress: Progress, rng: Rng, first?: st
     }
     s = finishLine(s)
   }
-  if (first !== undefined) play(first)
+  if (first !== undefined) {
+    s = chooseLine(s, first) // the requested line is started as a pick would (due lines then stay in its chapter)
+    play(first)
+  }
   while (order.length < PLAN_LINES) {
     const next = pickLine(s, TREE, p, NOW, rng)
     if (next.leafId === null) break
@@ -441,5 +445,50 @@ describe('planRows', () => {
 
   it('no rows for an empty plan', () => {
     expect(planRows([])).toEqual([])
+  })
+})
+
+describe('planLines: chapters (practice-chapters)', () => {
+  /** The chapter of each planned line, in order. */
+  const chaptersIn = (plan: PlanEntry[]) => leaves(plan).map((id) => chapterOf(TREE, id))
+  /** Whether the plan, once it has left a chapter, never comes back to it. */
+  const grouped = (ids: (string | null)[]) => ids.every((id, i) => i === 0 || id === ids[i - 1] || !ids.slice(0, i).includes(id))
+
+  it('a fresh record: every new line from the most played chapter, 3…Nf6 (Two Knights Defense)', () => {
+    for (const seed of [1, 7, 42]) {
+      const plan = planLines(newSession(), TREE, emptyProgress(), NOW, mulberry32(seed))
+      expect(plan.length).toBeGreaterThan(0)
+      expect(new Set(chaptersIn(plan))).toEqual(new Set(['g8f6']))
+    }
+  })
+
+  it('a picked chapter: every new line from it', () => {
+    const p = setChapter(emptyProgress(), 'italian', 'h7h6', NOW)
+    expect(new Set(chaptersIn(planLines(newSession(), TREE, p, NOW, mulberry32(3))))).toEqual(new Set(['h7h6']))
+  })
+
+  it('due lines in several chapters: grouped by chapter, one chapter’s before the next’s', () => {
+    const p = allKnown(LINES.flatMap((l) => l.keys))
+    for (const seed of [1, 2, 3]) {
+      const ids = chaptersIn(planLines(newSession(), TREE, p, NOW, mulberry32(seed)))
+      expect(grouped(ids), ids.join(' ')).toBe(true)
+    }
+    // Two due lines, one in each of two chapters, and a third in the first: the first chapter's two come together.
+    const [a1, a2] = chaptersOf(TREE)[2].leafIds
+    const [b1] = chaptersOf(TREE)[3].leafIds
+    const due = allKnown([...keysOf(a1), ...keysOf(a2), ...keysOf(b1)].filter((k) => !keysOf(LINES[0].leafId).includes(k)))
+    const ids = chaptersIn(planLines(newSession(), TREE, due, NOW, mulberry32(5)))
+    expect(grouped(ids), ids.join(' ')).toBe(true)
+  })
+
+  it('due reviews first, then the current chapter’s new lines', () => {
+    const [, classical] = chaptersOf(TREE)
+    // Every move Known except the Two Knights' own (New); one Classical line due.
+    const p = allKnown(keysOf(classical.leafIds[0]))
+    for (const key of chaptersOf(TREE)[0].keys) delete p.moves[key]
+    const ids = chaptersIn(planLines(newSession(), TREE, p, NOW, mulberry32(9)))
+    expect(ids[0]).toBe('f8c5')
+    expect(ids.slice(1).every((id) => id === 'g8f6')).toBe(true)
+    expect(ids.length).toBeGreaterThan(1)
   })
 })

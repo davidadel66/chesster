@@ -8,6 +8,7 @@ import { expectedMove, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
 import { prefersReducedMotion } from '../motion'
 import type { Side } from '../openings'
+import type { ChapterStatus } from '../practice/chapters'
 import { consequence } from '../practice/consequence'
 import { parseCue } from '../practice/cue'
 import { lineFork } from '../practice/fork'
@@ -22,6 +23,7 @@ import { moveKey, positionKey } from '../tree/annotations'
 import { formatLine, playUci, replayUcis } from '../tree/format'
 import { oneTree } from '../tree/types'
 import type { Evaluation } from '../tree/types'
+import { ChapterPicker } from './ChapterPicker'
 import { ForkOverlay } from './ForkOverlay'
 import { LinePanel, LineStrip } from './LinePanel'
 import type { LineCell } from './LinePanel'
@@ -97,6 +99,12 @@ interface PracticePanelProps {
   isNew: (key: string) => boolean
   /** "Play on" at the end of a line: a bot game from this position (gamification "Bot games"). */
   onPlayOn: () => void
+  /** The opening's chapters and the current one (practice-chapters); Lines only. */
+  chapters: { list: ChapterStatus[]; current: string | null }
+  /** A chapter picked in the header: new lines come from it, from a new plan. */
+  onPickChapter: (id: string) => void
+  /** "Next chapter": the current chapter has no New move left. */
+  onNextChapter: () => void
 }
 
 /** The last legal wrong attempt at a ply: its SAN and the position after it (for the slip line's consequence). */
@@ -157,6 +165,9 @@ export function PracticePanel({
   onReview,
   isNew,
   onPlayOn,
+  chapters,
+  onPickChapter,
+  onNextChapter,
 }: PracticePanelProps) {
   const { config, tree, evals, notes } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
@@ -376,9 +387,14 @@ export function PracticePanel({
   const sessionResult = score.lines === 0 ? 'Session done' : `Session done · ${score.clean} of ${score.lines} clean`
   let status: string
   let stopText: string | null = null // a stop's one visible line, beside its action
+  const chapterName = chapters.list.find((c) => c.chapter.id === chapters.current)?.chapter.name
+  const chapterDone = chapterName === undefined ? 'All caught up' : `All caught up in ${chapterName}`
   if (sessionDone) {
     status = sessionResult
     if (stop === 'caught-up') stopText = 'All caught up'
+    if (stop === 'chapter-done') stopText = chapterDone
+  } else if (stop === 'chapter-done') {
+    status = stopText = chapterDone
   } else if (stop === 'cap') {
     status = stopText = `That’s ${session.newAllowance} new ${what} this session`
   } else if (stop === 'caught-up') {
@@ -427,6 +443,7 @@ export function PracticePanel({
       {wide && <LinePanel cells={cells} />}
       <section className="practice-main">
         <PracticeHeader kind={kind} name={named} no={session.lineNo} again={again}>
+          {kind === 'lines' && <ChapterPicker chapters={chapters.list} current={chapters.current} onPick={onPickChapter} />}
           <PlanDots tree={tree} kind={kind} plan={session.plan} />
           {!wide && toggle}
         </PracticeHeader>
@@ -532,6 +549,16 @@ export function PracticePanel({
           {stop === 'cap' && (
             <button type="button" data-primary data-testid="practice-learn-more" onClick={onLearnMore}>
               Learn {NEW_PER_SESSION} more
+            </button>
+          )}
+          {stop === 'chapter-done' && (
+            <button type="button" data-testid="practice-review-anyway" onClick={onReviewAnyway}>
+              Review anyway
+            </button>
+          )}
+          {stop === 'chapter-done' && (
+            <button type="button" data-primary data-testid="practice-next-chapter" onClick={onNextChapter}>
+              Next chapter
             </button>
           )}
           {stop === 'caught-up' && (

@@ -102,6 +102,10 @@ The top hotspot of an opening where none happened twice; it takes the costliest 
 One run of Practice on one opening, from the moment you start it until you leave: a short list of lines drilled one after another.
 _Avoid_: round, run
 
+**Chapter**:
+One of the opponent's first replies after the trunk, with every line through it: the Italian's chapters are 3…Nf6 (Two Knights Defense), 3…Bc5, 3…h6 and 3…d6. Practice teaches new lines one chapter at a time, most played first; a chapter is learned once none of its moves is New. You can pick another in Practice.
+_Avoid_: branch, section, unit
+
 **Session plan**:
 The lines a session will drill, in order, chosen from your progress when it starts and revised when you slip, skip a line or ask for more.
 _Avoid_: queue, playlist
@@ -152,7 +156,7 @@ _Avoid_: review (that is one recall in Practice)
 
 **Stage**:
 One of the four consecutive parts of a game: Book, After book, Middlegame, Endgame. A game always has a Book and an After book stage (either may be empty); Middlegame and Endgame only when the position gets there.
-_Avoid_: phase, chapter
+_Avoid_: phase, chapter (that is a part of an opening in Practice)
 
 **Book**:
 The moves of a game, from the start, that stayed inside the opening's tree.

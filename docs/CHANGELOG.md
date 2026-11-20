@@ -2,6 +2,13 @@
 
 What changed in chesster (e4pawn until 2026-11-19) and why, newest first. The vision map's History tab (`docs/vision.html`) draws this file; `/flow` adds an entry when work lands. Each entry: a `## YYYY-MM-DD — Title` heading, then `Branch:`, `Merge:` or `Commits:`, `Touches:` and `Sources:` lines, a blank line and the text.
 
+## 2026-11-20 — Practice: one chapter at a time
+Branch: feat/practice-chapters
+Touches: src/practice, src/progress, src/components, src/App.tsx, src/Root.tsx, src/App.css, e2e, docs/adr
+Sources: doc:docs/adr/0012-learn-one-chapter-at-a-time.md, doc:.scratch/practice-chapters/decisions.md
+
+Practice now teaches an opening one branch at a time. The chapters are the opponent's first replies after the trunk, most played first: the Italian's Two Knights Defense (3…Nf6), Classical Variation (3…Bc5), Anti-Fried Liver Defense (3…h6) and Paris Defense (3…d6). New lines come only from the current chapter, the first one not learned (none of its moves New) unless you pick another; due lines still come first, from any chapter, but grouped, so a session finishes one chapter's reviews before the next's. The header shows the chapter and its lines learned ("Two Knights Defense 0 of 13"); it opens a list of every chapter with its progress and due moves, and a pick starts a new plan at once and is saved per opening in the progress record (an optional field, still version 1). A picked chapter with nothing New left stops with "All caught up in {chapter}" and Next chapter. Punish is unchanged.
+
 ## 2026-11-20 — Practice: the fork on the board, idea cues and a calm shell
 Branch: feat/practice-fork
 Commits: 89e2826..1a7ef50
