@@ -5,7 +5,7 @@ import type { AnalysedGame } from './aggregate'
 import { analysisRow } from './queue'
 import { sanToUci } from '../games/lichess'
 import { winPercent } from './winning'
-import { MARKED, gameDate, gameDrill, gameRow, gameUrl, moveSentence, openPly, stepDot, waitingRow } from './oneGame'
+import { MARKED, drillMove, gameDate, gameDrill, gameRow, gameUrl, moveSentence, openPly, stepDot, waitingRow } from './oneGame'
 import { stageOf } from './stages'
 import type { Grade } from './grades'
 
@@ -116,6 +116,15 @@ describe('gameDrill', () => {
   it('has the stage accuracies, null for a stage without your moves', () => {
     expect(d.stageAccuracy.middlegame).toBe(white.row.summary.stages.middlegame.accuracy)
     expect(gameDrill(lichessGame('white', 'win', 91)).stageAccuracy.afterBook).toBeNull()
+  })
+})
+
+describe('drillMove', () => {
+  it('is one move of the drill, replayed only as far as it', () => {
+    for (const g of [lichessGame('white', 'loss'), lichessGame('black', 'win')]) {
+      const { moves } = gameDrill(g)
+      for (const ply of [0, 1, 8, 9, 23, moves.length - 1]) expect(drillMove(g, ply)).toEqual(moves[ply])
+    }
   })
 })
 

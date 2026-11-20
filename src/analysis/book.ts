@@ -102,45 +102,69 @@ export interface Hotspot {
 
 const BAD = new Set(['inaccuracy', 'error', 'blunder'])
 
-/** Ranked by count × mean cost, most first. */
-export function hotspots(list: AnalysedGame[]): Hotspot[] {
-  const groups = new Map<string, { games: AnalysedGame[]; plies: number[]; costs: number[] }>()
-  const newestFirst = [...list].sort((a, b) => b.game.playedAt - a.game.playedAt)
-  for (const g of newestFirst) {
-    const { game, row } = g
-    const moves = game.moves ?? []
-    const plies = row.grades.flatMap((grade, ply) =>
-      ply >= row.stages.book && ply < row.stages.middlegame && moverAt(ply) === game.side && BAD.has(grade) ? [ply] : [],
-    )
-    if (plies.length === 0) continue
+/** One of your After-book moves graded inaccuracy or worse, replayed from its game. */
+export interface BadMove {
+  ply: number
+  key: string // the move key: position + the move played
+  cost: number // the eval it cost you, in pawns
+  san: string
+  bestSan: string | null // the engine's best move there (null when it can't be read)
+}
+
+/** A game's replay, kept by its analysis row for as long as the row lives (and read afresh for another game). */
+const replays = new WeakMap<AnalysedGame['row'], { game: AnalysedGame['game']; moves: readonly BadMove[] }>()
+
+/**
+ * Your After-book moves graded inaccuracy or worse in one game, in order; a position + move counts once. The
+ * replay (chess.js, the costly part of the hotspots) is done once per game and row, however often it is asked.
+ */
+export function badMoves({ game, row }: AnalysedGame): readonly BadMove[] {
+  const kept = replays.get(row)
+  if (kept && kept.game === game) return kept.moves
+  const moves = game.moves ?? []
+  const plies = row.grades.flatMap((grade, ply) =>
+    ply >= row.stages.book && ply < row.stages.middlegame && moverAt(ply) === game.side && BAD.has(grade) ? [ply] : [],
+  )
+  const out: BadMove[] = []
+  if (plies.length > 0) {
     const marked = new Set(plies)
     const seen = new Set<string>()
     const chess = new Chess()
     for (let ply = 0; ply <= plies.at(-1)!; ply++) {
-      if (marked.has(ply)) {
-        const key = moveKey(chess.fen(), moves[ply])
-        if (!seen.has(key)) {
-          seen.add(key) // a game counts once in a group
-          const group = groups.get(key) ?? { games: [], plies: [], costs: [] }
-          group.games.push(g)
-          group.plies.push(ply)
-          group.costs.push(moveCost(row.evals, ply, game.side))
-          groups.set(key, group)
-        }
-      }
-      playUci(chess, moves[ply])
+      const fen = marked.has(ply) ? chess.fen() : null
+      const { san } = playUci(chess, moves[ply])
+      if (fen === null) continue
+      const key = moveKey(fen, moves[ply])
+      if (seen.has(key)) continue
+      seen.add(key)
+      out.push({ ply, key, cost: moveCost(row.evals, ply, game.side), san, bestSan: sanOrNull(fen, row.best[ply]) })
     }
   }
-  const spots = [...groups.entries()].map(([key, { games, plies, costs }]): Hotspot => {
+  replays.set(row, { game, moves: out })
+  return out
+}
+
+/** Ranked by count × mean cost, most first. */
+export function hotspots(list: AnalysedGame[]): Hotspot[] {
+  const groups = new Map<string, { games: AnalysedGame[]; moves: BadMove[] }>()
+  const newestFirst = [...list].sort((a, b) => b.game.playedAt - a.game.playedAt)
+  for (const g of newestFirst) {
+    for (const move of badMoves(g)) {
+      const group = groups.get(move.key) ?? { games: [], moves: [] } // a game counts once in a group
+      group.games.push(g)
+      group.moves.push(move)
+      groups.set(move.key, group)
+    }
+  }
+  const spots = [...groups.entries()].map(([key, { games, moves }]): Hotspot => {
     const [newest] = games
-    const ply = plies[0]
-    const { san, bestSan } = movesAt(newest, ply)
+    const { ply, san, bestSan } = moves[0]
     const withNode = games.find((g) => g.game.nodeId !== null)
     return {
       key,
       openingId: newest.game.openingId,
       count: games.length,
-      cost: mean(costs),
+      cost: mean(moves.map((m) => m.cost)),
       games: games.map((g) => g.id),
       game: newest.id,
       ply,
@@ -151,15 +175,6 @@ export function hotspots(list: AnalysedGame[]): Hotspot[] {
     }
   })
   return spots.sort((a, b) => b.count * b.cost - a.count * a.cost)
-}
-
-/** The move played at `ply` and the engine's best there, in SAN (no best when it can't be read). */
-function movesAt({ game, row }: AnalysedGame, ply: number): { san: string; bestSan: string | null } {
-  const chess = new Chess()
-  const moves = game.moves ?? []
-  for (const uci of moves.slice(0, ply)) playUci(chess, uci)
-  const bestSan = sanOrNull(chess.fen(), row.best[ply])
-  return { san: playUci(chess, moves[ply]).san, bestSan }
 }
 
 /** The costliest habit (the top hotspot seen in 2 games or more; none without one) and the next three. */

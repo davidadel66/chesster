@@ -4731,9 +4731,9 @@ button:disabled {
   width: 112px;
 }
 
-.book-hotspot-board .board-wrapper {
-  width: 100%;
-  box-shadow: none;
+.book-hotspot-board .mini-board {
+  overflow: hidden;
+  border-radius: 4px;
 }
 
 .book-hotspot-text {

@@ -6,7 +6,7 @@ import { moveKey } from '../tree/annotations'
 import { LICHESS_GAMES } from './__fixtures__/lichessGames'
 import type { AnalysedGame } from './aggregate'
 import { headline } from './aggregate'
-import { afterBookCurve, bookExits, dumbbell, habitAndMore, hotspotMeta, hotspotTitle, hotspots, openingRows } from './book'
+import { afterBookCurve, badMoves, bookExits, dumbbell, habitAndMore, hotspotMeta, hotspotTitle, hotspots, openingRows } from './book'
 import type { Grade } from './grades'
 import type { AnalysisRow } from './queue'
 import type { StageBounds } from './stages'
@@ -160,6 +160,34 @@ describe('hotspots', () => {
     expect(habit?.games).toEqual(['new', 'mid', 'old'])
     expect(more).toEqual(ranked.filter((h) => h !== habit).slice(0, 3))
     expect(habitAndMore(hotspots([list[3]]))).toEqual({ habit: null, more: hotspots([list[3]]) })
+  })
+})
+
+describe('badMoves', () => {
+  const g = game({ id: 'g', grades: { 4: 'blunder', 8: 'inaccuracy', 9: 'blunder', 10: 'blunder', 30: 'error' }, cp: { 9: -60, 11: -150 } })
+
+  it('replays a game for your After-book moves graded inaccuracy or worse: the position, the move, its cost and the best there', () => {
+    expect(badMoves(g)).toEqual([
+      { ply: 8, key: moveKey(fenAt(D4, 8), D4[8]), cost: 0.6, san: 'd5', bestSan: 'e4' },
+      { ply: 10, key: moveKey(fenAt(D4, 10), D4[10]), cost: 1.5, san: 'e4', bestSan: 'e4' },
+    ])
+  })
+
+  it('keeps the replay by the game and its analysis row, so asking again replays nothing; a new row or game is replayed', () => {
+    expect(badMoves(g)).toBe(badMoves(g))
+    expect(badMoves({ ...g })).toBe(badMoves(g)) // the same game and row, joined again
+    const regraded = { ...g, row: { ...g.row, grades: g.row.grades.map((grade, ply) => (ply === 10 ? 'good' : grade)) } }
+    expect(badMoves(regraded).map((m) => m.ply)).toEqual([8])
+    const rematched = { ...g, game: { ...g.game, side: 'black' as const } }
+    expect(badMoves(rematched).map((m) => m.ply)).toEqual([9])
+    expect(badMoves(g).map((m) => m.ply)).toEqual([8, 10])
+  })
+
+  it('hotspots read the same from kept replays as from fresh ones', () => {
+    const list = [g, game({ id: 'h', daysAgo: 3, grades: { 8: 'error' }, cp: { 9: -100 } })]
+    const first = hotspots(list)
+    expect(hotspots(list)).toEqual(first)
+    expect(hotspots(list.map((x) => ({ ...x, game: { ...x.game }, row: { ...x.row } })))).toEqual(first)
   })
 })
 
