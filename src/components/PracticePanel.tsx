@@ -8,13 +8,13 @@ import { expectedMove, playOpponentMove, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
 import type { Side } from '../openings'
 import { consequence } from '../practice/consequence'
+import { cleanReview, ladder } from '../practice/hint'
 import { NEW_PER_SESSION, accuracy } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
 import { moveKey, positionKey } from '../tree/annotations'
-import { formatLine, formatPercent, moveLabel, playUci, replayUcis } from '../tree/format'
+import { formatLine, formatPercent, playUci, replayUcis } from '../tree/format'
 import { oneTree } from '../tree/types'
 import type { Evaluation } from '../tree/types'
-import { MoveNote } from './MoveNote'
 import { MoveRows } from './MoveRows'
 import { Board } from './StudyBoard'
 
@@ -74,7 +74,7 @@ interface Counted {
   hint: boolean
 }
 
-/** The last legal wrong attempt at a ply: its SAN and the position after it (for the slip card's consequence). */
+/** The last legal wrong attempt at a ply: its SAN and the position after it (for the slip line's consequence). */
 interface Tried {
   ply: number
   san: string
@@ -116,15 +116,14 @@ export function PracticePanel({
   onReview,
   onPlayOn,
 }: PracticePanelProps) {
-  const { config, tree, evals, notes } = useOpeningData()
+  const { config, tree, evals } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const side = config.learner // you; the opponent plays the other side
   const opponent: Side = side === 'white' ? 'black' : 'white'
   const yours = side === 'white' ? 'w' : 'b' // chess.js colour and react-chessboard pieceType prefix
   const [selected, setSelected] = useState<string | null>(null)
   const [flash, setFlash] = useState<{ square: string; seq: number } | null>(null)
-  const [hintPly, setHintPly] = useState<number | null>(null)
-  const [showPly, setShowPly] = useState<number | null>(null)
+  const [pressed, setPressed] = useState({ ply: 0, presses: 0 }) // Hint presses at a ply
   const [counted, setCounted] = useState<Counted>({ ply: 0, wrong: false, hint: false })
   const [tried, setTried] = useState<Tried | null>(null)
 
@@ -136,8 +135,10 @@ export function PracticePanel({
   const expected = expectedMove(drill)
   const wrong = yourMove && (drill.lastResult === 'wrong' || drill.lastResult === 'illegal')
 
-  /** Whether the move you're on has slipped: a wrong attempt, a hint or Show move at this ply. */
-  const slipped = (counted.ply === ply && (counted.wrong || counted.hint)) || showPly === ply
+  // The hint ladder at the move you're on. No cues yet (practice-fork 06), so it is piece, then move.
+  const presses = pressed.ply === ply ? pressed.presses : 0
+  const rungs = ladder({ cue: false, isNew: false }, presses)
+  const moveShown = rungs.shown.includes('move')
 
   /** Counts a wrong attempt or a hint once per move. */
   const slipOnce = (kind: 'wrong' | 'hint') => {
@@ -159,13 +160,13 @@ export function PracticePanel({
     if (expected === null) return
     setSelected(null)
     onDrill(submitMove(drill, expected))
-    onReview(moveKey(drill.fen, expected), false) // a shown move is a slip
+    onReview(moveKey(drill.fen, expected), false) // the move rung is a slip
   })
   useEffect(() => {
-    if (showPly !== ply || !yourMove) return
+    if (!moveShown || !yourMove) return
     const timer = setTimeout(playShown, SHOW_MOVE_MS)
     return () => clearTimeout(timer)
-  }, [showPly, ply, yourMove])
+  }, [moveShown, ply, yourMove])
 
   const nextLine = useEffectEvent(() => onNextLine())
   useEffect(() => {
@@ -190,7 +191,8 @@ export function PracticePanel({
     onDrill(next)
     if (next.lastResult === 'correct') {
       setSelected(null)
-      onReview(moveKey(drill.fen, uci), !slipped) // exactly one review per move, once it's played
+      // Exactly one review per move, once it's played.
+      onReview(moveKey(drill.fen, uci), cleanReview(counted.ply === ply && counted.wrong, presses))
       return true
     }
     // Wrong or illegal: flash the target, keep the selection, count one slip for this move.
@@ -221,14 +223,11 @@ export function PracticePanel({
     else if (selected !== null) submit(selected, square)
   }
 
+  /** One rung up the ladder. Any press makes the review a slip, counted once per move. */
   const hint = () => {
-    setHintPly(ply)
+    if (rungs.next === null) return
+    setPressed({ ply, presses: presses + 1 })
     slipOnce('hint')
-  }
-
-  const show = () => {
-    setShowPly(ply)
-    onSlip() // every Show move counts
   }
 
   // The board's square layers.
@@ -245,8 +244,8 @@ export function PracticePanel({
   if (selected) paint(selected, SELECTED)
   if (flash) paint(flash.square, WRONG)
   if (yourMove && expected !== null) {
-    if (hintPly === ply || showPly === ply) paint(expected.slice(0, 2), RING)
-    if (showPly === ply) paint(expected.slice(2, 4), RING)
+    if (rungs.shown.includes('piece')) paint(expected.slice(0, 2), RING)
+    if (moveShown) paint(expected.slice(2, 4), RING)
   }
 
   // In Punish mode the drill's tree is the two-node punish tree: its 'm' node is the mistake and the punish.
@@ -254,18 +253,16 @@ export function PracticePanel({
   const leaf = completed ? (punish ?? graph.nodes[completed.leafId]) : null
   const lineName = leaf ? (leaf.opening?.name ?? config.name) : null
 
-  // The slip card (gamification spec "Slips teach"): after a wrong attempt, the taught move's note and what
-  // the move you tried costs, until the right move is played; a hint or Show move replaces it.
-  const taught = wrong && expected !== null && hintPly !== ply && showPly !== ply ? tryMove(drill.fen, expected) : null
+  // The slip (practice-fork spec §8): after a wrong attempt, the tried move struck through, "not quite" and
+  // what it costs, until the right move is played. Nothing here names the taught move.
+  const taught = wrong && expected !== null ? tryMove(drill.fen, expected) : null
+  const struck = wrong && tried !== null && tried.ply === ply ? tried.san : null
   const evalAt = (fen: string): Evaluation | undefined => {
     const key = positionKey(fen)
     return Object.hasOwn(evals.evals, key) ? evals.evals[key] : undefined
   }
-  const slipNote = taught && expected !== null ? notes.notes[moveKey(drill.fen, expected)] : undefined
   const slipCost =
-    taught && tried !== null && tried.ply === ply
-      ? consequence(evalAt(taught.fenAfter), evalAt(tried.fenAfter), side, taught.san, tried.san)
-      : null
+    taught && tried !== null && tried.ply === ply ? consequence(evalAt(taught.fenAfter), evalAt(tried.fenAfter), side, tried.san) : null
 
   let title: ReactNode
   let sub: string
@@ -378,15 +375,17 @@ export function PracticePanel({
           <p data-testid="practice-sub" className="practice-sub">
             {sub}
           </p>
-          {taught && (
-            <div className="slip-card" data-testid="slip-card">
-              <MoveNote label={moveLabel(ply, taught.san)} note={slipNote} className="slip-note" />
+          {wrong && (
+            <p className="practice-slip" data-testid="practice-slip">
+              <span className="practice-slip-head">
+                {struck && <s data-testid="slip-move">{struck}</s>} not quite
+              </span>
               {slipCost && (
-                <p className="slip-consequence" data-testid="slip-consequence" data-kind={slipCost.kind}>
+                <span className="slip-consequence" data-testid="slip-consequence" data-kind={slipCost.kind}>
                   {slipCost.text}
-                </p>
+                </span>
               )}
-            </div>
+            </p>
           )}
           {drill.status === 'complete' && completed && kind === 'lines' && (
             <div className="practice-done-actions">
@@ -416,11 +415,13 @@ export function PracticePanel({
         </div>
 
         <div className="practice-actions">
-          <button type="button" data-testid="practice-hint" disabled={!yourMove || expected === null} onClick={hint}>
-            Hint
-          </button>
-          <button type="button" data-testid="practice-show" disabled={!yourMove || expected === null} onClick={show}>
-            Show move
+          <button
+            type="button"
+            data-testid="practice-hint"
+            disabled={!yourMove || expected === null || rungs.next === null}
+            onClick={hint}
+          >
+            Hint{rungs.next && <i> {rungs.next}</i>}
           </button>
           <button type="button" className="practice-skip" data-testid="practice-skip" disabled={stopped} onClick={onSkip}>
             Skip line

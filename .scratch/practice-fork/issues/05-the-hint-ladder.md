@@ -1,6 +1,6 @@
 # 05: The hint ladder
 
-Status: ready-for-agent
+Status: ready-for-human (built on `pf/05-ladder`; left for a human: the merge into `feat/practice-fork`, beside ticket 01's edits of `src/components/PracticePanel.tsx`. See Comments)
 
 Blocked by: none (it touches the same panel as 01–04; build it after them if one agent runs the tickets in order)
 
@@ -21,12 +21,12 @@ One Hint button that gives help a rung at a time, and says what the next press g
 
 ## Acceptance criteria
 
-- [ ] Vitest (ladder): with a cue and New → the idea is shown by itself, next is piece, a first-try move is clean; with a cue and Learning or Known → nothing shown, next is idea, pressing makes it not clean; without a cue → next is piece; after the last rung there is no next.
-- [ ] Vitest (`consequence`): the "playable" text does not contain the taught move's SAN; the other kinds are unchanged.
-- [ ] Playwright: the button reads "Hint piece"; one press rings only the from-square and it then reads "Hint move"; a second press rings both squares, the move is played 700 ms later, the review is a slip and the line's result is not clean; no element with the Show move test id exists.
-- [ ] Playwright: a wrong attempt shows the struck move, "not quite" and (where the data has both evals) the consequence; no note and no move label of the taught move is on screen.
-- [ ] Playwright: Punish mode: two presses solve the punish, recorded as a slip.
-- [ ] `npm run lint && npm test && npm run build && npm run e2e` green.
+- [x] Vitest (ladder): with a cue and New → the idea is shown by itself, next is piece, a first-try move is clean; with a cue and Learning or Known → nothing shown, next is idea, pressing makes it not clean; without a cue → next is piece; after the last rung there is no next.
+- [x] Vitest (`consequence`): the "playable" text does not contain the taught move's SAN; the other kinds are unchanged.
+- [x] Playwright: the button reads "Hint piece"; one press rings only the from-square and it then reads "Hint move"; a second press rings both squares, the move is played 700 ms later, the review is a slip and the line's result is not clean; no element with the Show move test id exists.
+- [x] Playwright: a wrong attempt shows the struck move, "not quite" and (where the data has both evals) the consequence; no note and no move label of the taught move is on screen.
+- [x] Playwright: Punish mode: two presses solve the punish, recorded as a slip.
+- [x] `npm run lint && npm test && npm run build && npm run e2e` green.
 
 ## Files likely touched
 
@@ -35,3 +35,13 @@ One Hint button that gives help a rung at a time, and says what the next press g
 ## Tests
 
 Vitest for the ladder and the wording; Playwright for the button, the rings and the slip.
+
+## Comments
+
+Built on `pf/05-ladder` (2026-11-19).
+
+- `src/practice/hint.ts`: `ladder({ cue, isNew }, presses)` → `{ shown, next }`; `cleanReview(wrongAttempt, presses)`. The panel passes `cue: false` until ticket 06.
+- Slips for the line's result: a wrong attempt and the Hint each count once per move, as before; Show move's "every press counts" went with the button.
+- The slip stays while the hint rungs are pressed (the old card went away on a hint); it goes when the right move is played. An illegal attempt has no move to strike: it reads "not quite" alone.
+- "Also playable" now reads "{move} is also playable."; `consequence` lost its taught-move parameter.
+- Left for ticket 08: the status title and sub ("Not quite", "…Try again, or take a hint.") still show above the slip; `.vision/map.json` (spec §10, last ticket).

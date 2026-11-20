@@ -1380,30 +1380,19 @@ button:disabled {
   font-size: 12px;
 }
 
-.slip-card {
+.practice-slip {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  align-self: stretch;
-  margin-top: 4px;
-}
-
-.slip-card .move-note.slip-note {
-  padding: 12px 14px;
-  box-shadow: none;
-}
-
-.slip-card .slip-note h3 {
+  gap: 4px;
+  margin: 4px 0 0;
   font-size: 15px;
 }
 
-.slip-card .slip-note p {
-  font-size: 13px;
+.practice-slip-head s {
+  color: var(--danger);
 }
 
 .slip-consequence {
-  margin: 0;
-  padding: 0 2px;
   color: var(--danger);
   font-size: 13px;
   line-height: 1.5;
@@ -1422,7 +1411,7 @@ button:disabled {
 
 .practice-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   flex-shrink: 0;
   gap: 6px;
 }
@@ -1436,6 +1425,12 @@ button:disabled {
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
+}
+
+/* The Hint button names the rung the next press gives. */
+.practice-actions button i {
+  color: var(--muted);
+  font-style: normal;
 }
 
 .practice-actions button:hover:not(:disabled) {
