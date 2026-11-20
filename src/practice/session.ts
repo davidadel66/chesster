@@ -1,10 +1,10 @@
 import type { Rng } from '../drill'
 import { isDue, moveState } from '../progress/progress'
 import type { Progress } from '../progress/progress'
-import { bandLineKeys, learnerMoveKey } from '../tree/annotations'
-import { oneTree } from '../tree/types'
 import type { OpeningTree } from '../tree/types'
 import { chapterOf, currentChapter } from './chapters'
+import { cachedLinesOf } from './lines'
+import type { Line } from './lines'
 
 /**
  * A focused Practice session (design-v2 §4.3; progress spec "Practice line picking"): `pickLine` is the one
@@ -73,39 +73,8 @@ export function newSession(): PracticeSession {
   }
 }
 
-/** One line of the tree: its leaf, its weight (`pathShare`) and the keys of your moves along it, trunk included. */
-export interface Line {
-  leafId: string
-  weight: number
-  keys: string[]
-}
-
-/** Every childless node as a line, depth-first in `children` order. A root-only band is one line: the band line. */
-export function linesOf(tree: OpeningTree): Line[] {
-  const band = oneTree(tree)
-  const bandLine = bandLineKeys(tree, band)
-  const root = band.nodes[band.rootId]
-  if (root.children.length === 0) return [{ leafId: band.rootId, weight: 1, keys: bandLine }]
-  const out: Line[] = []
-  const visit = (id: string, before: string[]) => {
-    const node = band.nodes[id]
-    const own = learnerMoveKey(band, node)
-    const keys = own === null || before.includes(own) ? before : [...before, own]
-    if (node.children.length === 0) out.push({ leafId: id, weight: node.pathShare, keys })
-    for (const c of node.children) visit(c, keys)
-  }
-  for (const c of root.children) visit(c, bandLine)
-  return out
-}
-
-/** `linesOf` per tree, so picking (once per line) replays the tree's moves only once. */
-const linesCache = new WeakMap<OpeningTree, Line[]>()
-
-function cachedLinesOf(tree: OpeningTree): Line[] {
-  let lines = linesCache.get(tree)
-  if (lines === undefined) linesCache.set(tree, (lines = linesOf(tree)))
-  return lines
-}
+export { linesOf } from './lines'
+export type { Line } from './lines'
 
 /** A line and how many of its moves count for the tier picking it (due, or New). */
 interface Scored {
@@ -150,8 +119,8 @@ function weighted(lines: Line[], rng: Rng): Line {
  * - else, while this session has introduced fewer New moves than its allowance, the line of the current
  *   chapter (`currentChapter`) with the most New moves that fit the room left (none fits: the fewest);
  * - else, after "Review anyway", one weighted pick over the current chapter's lines (every line without one);
- * - else none (`leafId` null), and `stop` says why: 'cap' while the current chapter has New moves left,
- *   'chapter-done' while only other chapters have, else 'caught-up'.
+ * - else none (`leafId` null), and `stop` says why: 'cap' while the current chapter has New moves left (or
+ *   any chapter has, with no room left), 'chapter-done' while only other chapters have, else 'caught-up'.
  * Ties go to the heavier line, then one `rng()` call. A picked line starts with no slips.
  */
 export function pickLine(
@@ -170,7 +139,8 @@ export function pickLine(
       .filter((x) => x.count > 0)
   const due = counted((k) => isDue(progress, k, now))
   const group = s.lastLine === null ? null : chapterOf(tree, s.lastLine)
-  const grouped = due.filter((x) => group !== null && chapterOf(tree, x.line.leafId) === group)
+  // A skipped line does not hold its chapter's place: it waits behind every other due line, as before.
+  const grouped = due.filter((x) => group !== null && chapterOf(tree, x.line.leafId) === group && !s.skipped.includes(x.line.leafId))
   let line = choose(grouped.length > 0 ? grouped : due, 'most', s.skipped, rng)
   const allNews = counted((k) => moveState(progress, k) === 'new')
   const news = allNews.filter((x) => inChapter(x.line))
@@ -182,7 +152,8 @@ export function pickLine(
   if (line === null && s.reviewAnyway) line = weighted(lines.filter(inChapter), rng)
   const leafId = line?.leafId ?? null
   if (leafId === null) {
-    const stop: Stop = news.length > 0 ? 'cap' : allNews.length > 0 ? 'chapter-done' : 'caught-up'
+    // With no room left 'cap' comes first: "Next chapter" would only find the allowance used up.
+    const stop: Stop = news.length > 0 || (allNews.length > 0 && room <= 0) ? 'cap' : allNews.length > 0 ? 'chapter-done' : 'caught-up'
     return { session: { ...s, stop, current: null }, leafId }
   }
   return { session: chooseLine(s, leafId), leafId }

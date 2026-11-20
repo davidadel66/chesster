@@ -542,6 +542,21 @@ describe('pickLine: chapters (practice-chapters; the chapters are 3…Nf6 = R1, 
     expect(pickLine({ ...s, lastLine: R3 }, TREE, p, NOW, fixed(0.99)).leafId).toBe(R2a); // R3's chapter has none due: the usual tie-break
   });
 
+  it('a skipped due line does not hold its chapter’s place: the other chapter’s due line comes first', () => {
+    // R1a (R1) and R2a (R2) due, one move each; the last line started was R1a, and it was skipped.
+    const s = session({ lastLine: R1a, skipped: [R1a] });
+    expect(pickLine(s, TREE, allKnown(C3_R1A, C3_R2), NOW, fixed(0)).leafId).toBe(R2a);
+  });
+
+  it("no room left and only other chapters have New moves: 'cap', not 'chapter-done' (Next chapter would find no room)", () => {
+    const s = session({ settled: [C3_R1A], introduced: introducedElsewhere(10) });
+    expect(pickLine(s, TREE, afterR1b(), NOW, noRng()).session.stop).toBe('cap');
+  });
+
+  it('a pick no chapter has (the stored "automatic" pick) leaves the first chapter not learned current', () => {
+    expect(pickLine(session(), TREE, setChapter(afterR1(), 'italian', '', NOW), NOW, fixed(0.99)).leafId).toBe(R2a);
+  });
+
   it('a pick remembers the line it started (what the grouping goes by)', () => {
     expect(pickLine(session(), TREE, emptyProgress(), NOW, noRng()).session.lastLine).toBe(R1b);
   });

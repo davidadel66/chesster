@@ -118,13 +118,14 @@ export interface Progress {
   /** Your games matched against your openings, by game id (a Lichess id, or a bot game's own). */
   games: Record<string, GameSummary>
   /**
-   * The chapter you picked in Practice, per opening id: the id of its reply node and when you picked it
-   * (practice-chapters; added later, so absent in older records and when none is picked).
+   * The chapter you picked in Practice, per opening id: the reply in standard UCI ('g8f6') and when you
+   * picked it; an id no chapter has ('') means the first chapter not learned (practice-chapters; added later,
+   * so absent in older records and when none was ever picked).
    */
   chapters?: Record<string, ChapterPick>
 }
 
-/** A chapter picked in Practice: the root child's node id, and when (the later pick wins a merge). */
+/** A chapter picked in Practice: the reply's UCI (`Chapter.id`), and when (the later pick wins a merge). */
 export interface ChapterPick {
   id: string
   at: number

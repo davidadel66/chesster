@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { chapterOf, chapterStatus, chaptersOf, currentChapter, nextChapter } from './chapters'
+import { autoChapter, chapterOf, chapterStatus, chaptersOf, currentChapter, nextChapter } from './chapters'
 import { linesOf } from './session'
 import { emptyProgress, setChapter } from '../progress/progress'
 import type { Progress } from '../progress/progress'
@@ -106,6 +106,12 @@ describe('the learned rule and the current chapter', () => {
     expect(currentChapter(ITALIAN, learnedPick)).toBe('d7d6')
     expect(currentChapter(ITALIAN, setChapter(emptyProgress(), 'italian', 'nope', NOW))).toBe('g8f6')
     expect(currentChapter(ITALIAN, setChapter(emptyProgress(), 'scotch', 'h7h6', NOW))).toBe('g8f6')
+  })
+
+  it('autoChapter ignores the pick: the first chapter not learned', () => {
+    const p = setChapter(learning(ITALIAN, twoKnights.leafIds), 'italian', 'd7d6', NOW)
+    expect(autoChapter(ITALIAN, p)).toBe('f8c5')
+    expect(currentChapter(ITALIAN, p)).toBe('d7d6')
   })
 
   it('every chapter learned and none picked: no current chapter', () => {

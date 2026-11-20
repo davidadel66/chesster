@@ -219,7 +219,7 @@
                   "shape": "chapter",
                   "code": {
                     "key": "currentChapter",
-                    "highlight": ["return chapters.find((c) => !isLearned(tree, progress, c))?.id ?? null"]
+                    "highlight": ["const id = picked !== null && chaptersOf(tree).some((c) => c.id === picked) ? picked : autoChapter(tree, progress)"]
                   },
                   "refs": ["chaptersOf", "ChapterPicker", "doc:docs/adr/0012-learn-one-chapter-at-a-time.md", "doc:.scratch/practice-chapters/decisions.md"]
                 },
@@ -246,7 +246,7 @@
                       "shape": "Line",
                       "code": {
                         "key": "pickLine",
-                        "highlight": ["const grouped = due.filter((x) => group !== null && chapterOf(tree, x.line.leafId) === group)"]
+                        "highlight": ["const grouped = due.filter((x) => group !== null && chapterOf(tree, x.line.leafId) === group && !s.skipped.includes(x.line.leafId))"]
                       },
                       "refs": ["isDue"]
                     },
@@ -1900,7 +1900,7 @@
     "playChild": {"file": "src/drill.ts", "symbol": "playChild", "hash": "e81ecc4a8d9d"},
     "newSession": {"file": "src/practice/session.ts", "symbol": "newSession", "hash": "493514dea8c4"},
     "pickLine": {"file": "src/practice/session.ts", "symbol": "pickLine", "hash": "6ec11ed8a7fb"},
-    "linesOf": {"file": "src/practice/session.ts", "symbol": "linesOf", "hash": "ba51fca2ee00"},
+    "linesOf": {"file": "src/practice/lines.ts", "symbol": "linesOf", "hash": "ba51fca2ee00"},
     "completeLine": {"file": "src/practice/session.ts", "symbol": "completeLine", "hash": "18a85eba26ab"},
     "noteReview": {"file": "src/practice/session.ts", "symbol": "noteReview", "hash": "cb0bc968b71f"},
     "skipLine": {"file": "src/practice/session.ts", "symbol": "skipLine", "hash": "5c0e0c4b44ab"},

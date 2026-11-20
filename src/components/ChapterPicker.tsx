@@ -22,7 +22,8 @@ export function ChapterPicker({ chapters, current, onPick }: ChapterPickerProps)
   const listRef = useRef<HTMLUListElement>(null)
   useEffect(() => {
     if (!open) return
-    listRef.current?.querySelector<HTMLButtonElement>('[aria-current="true"], button')?.focus()
+    const list = listRef.current
+    ;(list?.querySelector<HTMLButtonElement>('[aria-current="true"]') ?? list?.querySelector<HTMLButtonElement>('button'))?.focus()
     const outside = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false)
     }
@@ -39,7 +40,7 @@ export function ChapterPicker({ chapters, current, onPick }: ChapterPickerProps)
     }
   }, [open])
   if (chapters.length === 0) return null
-  const now = chapters.find((s) => s.chapter.id === current) ?? null
+  const shown = chapters.find((s) => s.chapter.id === current) ?? null
   return (
     <div className="chapter-picker" ref={ref}>
       <button
@@ -53,11 +54,11 @@ export function ChapterPicker({ chapters, current, onPick }: ChapterPickerProps)
       >
         <span className="visually-hidden">Chapter: </span>
         <span className="chapter-name" data-testid="chapter-name">
-          {now?.chapter.name ?? 'Chapters'}
+          {shown?.chapter.name ?? 'Chapters'}
         </span>
-        {now && (
+        {shown && (
           <span className="chapter-progress" data-testid="chapter-progress">
-            {now.learned} of {now.total}
+            {shown.learned} of {shown.total}
             <span className="visually-hidden"> lines learned</span>
           </span>
         )}

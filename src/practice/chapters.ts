@@ -1,16 +1,15 @@
-import { isDue, moveState } from '../progress/progress'
-import { chosenChapter } from '../progress/progress'
+import { chosenChapter, isDue, moveState } from '../progress/progress'
 import type { Progress } from '../progress/progress'
 import { bandLineKeys } from '../tree/annotations'
 import { moveLabel } from '../tree/format'
 import { oneTree } from '../tree/types'
 import type { OpeningTree } from '../tree/types'
 import { familyName } from './names'
-import { linesOf } from './session'
-import type { Line } from './session'
+import { cachedLinesOf } from './lines'
+import type { Line } from './lines'
 
 /**
- * Chapters (practice-chapters decisions.md; CONTEXT.md "Chapter"): Practice learns an opening one branch at a
+ * Chapters (practice-chapters decisions.md; CONTEXT.md "Chapter"): Practice learns an opening one chapter at a
  * time. A chapter is one of the opponent's first replies after the band line (the root's children), with every
  * line through it; chapters are learned most played first. Every function is pure.
  */
@@ -31,7 +30,7 @@ function derive(tree: OpeningTree) {
   if (hit) return hit
   const band = oneTree(tree)
   const root = band.nodes[band.rootId]
-  const lines = new Map(linesOf(tree).map((l) => [l.leafId, l]))
+  const lines = new Map(cachedLinesOf(tree).map((l) => [l.leafId, l]))
   const shared = new Set(bandLineKeys(tree, band))
   // Most played first: by share, then by games (the tree's `children` order already is, by games).
   const replies = [...root.children].sort((a, b) => {
@@ -96,15 +95,27 @@ const isLearned = (tree: OpeningTree, progress: Progress, chapter: Chapter): boo
   return chapter.leafIds.every((l) => lineLearned(lines.get(l), progress))
 }
 
+/** The first chapter not learned, most played first: the current chapter when none is picked. */
+export function autoChapter(tree: OpeningTree, progress: Progress): string | null {
+  return chaptersOf(tree).find((c) => !isLearned(tree, progress, c))?.id ?? null
+}
+
+/** `currentChapter` per record and tree: a plan's picks all read the same record. */
+const currentCache = new WeakMap<Progress, WeakMap<OpeningTree, string | null>>()
+
 /**
  * The chapter new lines come from: the one you picked (learned or not), else the first not learned, most
  * played first; null when every chapter is learned and none is picked, or the tree has none.
  */
 export function currentChapter(tree: OpeningTree, progress: Progress): string | null {
-  const chapters = chaptersOf(tree)
+  let byTree = currentCache.get(progress)
+  if (byTree === undefined) currentCache.set(progress, (byTree = new WeakMap()))
+  const hit = byTree.get(tree)
+  if (hit !== undefined) return hit
   const picked = chosenChapter(progress, tree.openingId)
-  if (picked !== null && chapters.some((c) => c.id === picked)) return picked
-  return chapters.find((c) => !isLearned(tree, progress, c))?.id ?? null
+  const id = picked !== null && chaptersOf(tree).some((c) => c.id === picked) ? picked : autoChapter(tree, progress)
+  byTree.set(tree, id)
+  return id
 }
 
 /** "Next chapter": the first chapter not learned after `from`, wrapping round; null when none is left. */

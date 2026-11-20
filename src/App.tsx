@@ -18,7 +18,7 @@ import { expandAll, expandPath } from './layout'
 import { prefersReducedMotion } from './motion'
 import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from './practice/plan'
 import { replayEnd, takeOver } from './practice/ply'
-import { chapterStatus, currentChapter, nextChapter } from './practice/chapters'
+import { autoChapter, chapterStatus, currentChapter, nextChapter } from './practice/chapters'
 import { learnMore, newSession, noteReview, recordSlip, reviewAnyway } from './practice/session'
 import type { PracticeSession } from './practice/session'
 import { completePunish, punishDrill, skipPunish, startPunish } from './practice/punish'
@@ -153,10 +153,13 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
    * is older than the save, so the plan reads the pick from a copy with it.
    */
   const pickChapter = (id: string) => {
-    onChapter(config.id, id)
-    startLine(session, undefined, 'lines', setChapter(progress, config.id, id, Date.now()))
+    // The chapter the first-not-learned rule would choose is stored as no pick (''), so chapters go on
+    // advancing by themselves; "Review anyway" is for the chapter you were in, so a pick turns it off.
+    const stored = id === autoChapter(tree, progress) ? '' : id
+    onChapter(config.id, stored)
+    startLine({ ...session, reviewAnyway: false }, undefined, 'lines', setChapter(progress, config.id, stored, Date.now()))
   }
-  const chapterNow = currentChapter(tree, progress)
+  const chapterNow = useMemo(() => currentChapter(tree, progress), [tree, progress])
   const goNextChapter = () => {
     const id = chapterNow === null ? null : nextChapter(tree, progress, chapterNow)
     if (id !== null) pickChapter(id)
