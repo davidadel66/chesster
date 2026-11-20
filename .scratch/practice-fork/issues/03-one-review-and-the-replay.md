@@ -1,6 +1,6 @@
 # 03: One review per move, and the replay
 
-Status: ready-for-agent
+Status: ready-for-human (built on `pf/03-replay`; left for a human: the merge into `feat/practice-fork`. As built notes are in decisions.md under "A retry with nothing left for you to play is dropped")
 
 Blocked by: 02 (`settled` and the plan)
 
@@ -25,15 +25,15 @@ You play each of your moves once per session. From the second line on, the moves
 
 ## Acceptance criteria
 
-- [ ] Vitest (the ply rule): opponent ply → self; settled key → self; unsettled or never reviewed → you; a transposition fixture (the same position reached by another move order after the lines part) → self.
-- [ ] Vitest (session): a clean review adds to `settled`, a slip removes; a retry with every move settled is dropped; with one unsettled it stays.
-- [ ] Playwright (seeded Italian): on line 2 the shared moves appear with no click and the first click needed is your first move not yet played this session; after both lines, today's tally equals the distinct moves of yours played by hand, and the stored record has each of them once.
-- [ ] Playwright: Space during the replay shows the take-over position at once; so does a click on the board; neither records a review or a slip.
-- [ ] Playwright (reduced motion emulated): line 2 opens on the take-over position.
-- [ ] Playwright (Sicilian as Black): line 1 starts with White's move played for you; line 2 replays to your first new move with the board facing Black.
-- [ ] Playwright: a wrong attempt on a move shared with the next line → the next line's replay stops before that move and you play it; the slipped line later returns tagged "again" and replays up to its slipped move.
-- [ ] The progress e2e tests that count reviews (daily goal, mastery toast, slip comes back) are updated to the new tallies with their intent kept.
-- [ ] `npm run lint && npm test && npm run build && npm run e2e` green.
+- [x] Vitest (the ply rule): opponent ply → self; settled key → self; unsettled or never reviewed → you; a transposition fixture (the same position reached by another move order after the lines part) → self.
+- [x] Vitest (session): a clean review adds to `settled`, a slip removes; a retry with every move settled is dropped; with one unsettled it stays.
+- [x] Playwright (seeded Italian): on line 2 the shared moves appear with no click and the first click needed is your first move not yet played this session; after both lines, today's tally equals the distinct moves of yours played by hand, and the stored record has each of them once.
+- [x] Playwright: Space during the replay shows the take-over position at once; so does a click on the board; neither records a review or a slip.
+- [x] Playwright (reduced motion emulated): line 2 opens on the take-over position.
+- [x] Playwright (Sicilian as Black): line 1 starts with White's move played for you; line 2 replays to your first new move with the board facing Black.
+- [x] Playwright: a wrong attempt on a move shared with the next line → the next line's replay stops before that move and you play it; the slipped line later returns tagged "again" and replays up to its slipped move.
+- [x] The progress e2e tests that count reviews (daily goal, mastery toast, slip comes back) are updated to the new tallies with their intent kept.
+- [x] `npm run lint && npm test && npm run build && npm run e2e` green.
 
 ## Files likely touched
 

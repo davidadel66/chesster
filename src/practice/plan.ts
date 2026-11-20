@@ -70,14 +70,25 @@ export function startPlan(
 ): PracticeSession {
   // After "Review anyway" every plan is a request to play moves again, so none stays settled (ADR 0011).
   const from = session.reviewAnyway ? { ...session, settled: [] } : session
-  return nextPlanned({ ...from, current: null, plan: planLines(from, tree, progress, now, rng, first) })
+  return nextPlanned({ ...from, current: null, plan: planLines(from, tree, progress, now, rng, first) }, tree)
 }
 
-/** Starts the plan's next line, as a pick would; with none to come, no line is in hand (see `planEnd`). */
-export function nextPlanned(s: PracticeSession): PracticeSession {
-  const i = s.plan.findIndex((e) => e.state === 'next')
-  if (i === -1) return s.current === null ? s : { ...s, current: null }
-  return { ...chooseLine(s, s.plan[i].leafId), plan: s.plan.map((e, j) => (j === i ? { ...e, state: 'now' } : e)) }
+/**
+ * Starts the plan's next line, as a pick would; with none to come, no line is in hand (see `planEnd`). An
+ * entry whose moves of yours are all settled when its turn comes is dropped: it would play entirely by itself
+ * (a line back after a slip whose slipped moves were since played clean in another line).
+ */
+export function nextPlanned(s: PracticeSession, tree: OpeningTree): PracticeSession {
+  const left = (e: PlanEntry) => {
+    const keys = keysOf(tree, e.leafId)
+    return e.state !== 'next' || keys.length === 0 || keys.some((k) => !s.settled.includes(k))
+  }
+  const i = s.plan.findIndex((e) => e.state === 'next' && left(e))
+  // Entries dropped come before any retry that points at them (`retryOf` names a played entry), so no index shifts.
+  const plan = s.plan.filter((e, j) => left(e) || (i !== -1 && j > i))
+  if (i === -1) return s.current === null && plan.length === s.plan.length ? s : { ...s, plan, current: null }
+  const at = plan.indexOf(s.plan[i])
+  return { ...chooseLine(s, plan[at].leafId), plan: plan.map((e, j) => (j === at ? { ...e, state: 'now' } : e)) }
 }
 
 /** The plan with its line in hand (the 'now' entry) marked `state`; -1 as the index when there is none. */

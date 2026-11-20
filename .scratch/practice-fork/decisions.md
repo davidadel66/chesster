@@ -27,6 +27,13 @@ Spec: [spec.md](spec.md). ADR: `docs/adr/0011-a-session-reviews-each-move-once.m
 - **A settled move plays itself wherever it comes up, also after the fork** (a transposition, or the moves of a half-skipped line). Rejected: playing it by hand without recording (two rules; a wrong attempt there would be either ignored or undo a clean review made minutes before). 123 of the 949 positions are reached by more than one move order, so this is not a corner.
 - **The fork is by moves, against lines completed this session; ties go to the most recently completed; a skipped line is not compared against; the same line (a retry) has no fork and is tagged "again".** Rejected: similarity by positions (a line could then fork twice against the same line).
 - **A retry with nothing left for you to play is dropped.** This is the one place the result differs from "a slipped line returns after two others": it happens only when the slipped moves were replayed clean in a line between. Rejected: bringing it back as a line that plays entirely by itself.
+  - *As built (ticket 03; two-way doors):*
+    - **Any entry with nothing left for you to play is dropped when its turn comes, not only a retry** (`nextPlanned`). After "Review anyway" the picks by weight can plan a line twice; the second would play entirely by itself. Rejected: the retry alone (a line reading "0 of 0 clean").
+    - **The replay ends after your last settled move of the leading run** (`replayEnd`); the opponent's reply after it comes at the normal 550 ms. So as Black on the first line 1.e4 is not a replay. Ticket 04 puts the fork's pause before that reply.
+    - **With reduced motion the jump happens only when the line opens with a replay**; a first line as Black still gets 1.e4 after 550 ms. The board then shows no piece animation in Practice.
+    - **Space, Enter and → are left alone while a button or link has focus** (the key keeps its own meaning there).
+    - **While moves play themselves the status reads "Replaying…"**, until the panels ticket cuts the status.
+    - **Punish drills pass no settled moves to the ply rule**: a punish reviewed clean is played by hand again when it returns.
 - **A plan holds at most 8 lines (`PLAN_LINES`), retries extra; then "Session done" and, if more is due, "Keep going".** Rejected: planning everything due (a week away gives 30 dots and no finish); no plan bound with dots truncated (the list would not match the session). See owner's call 3.
 - **The planner is a fold of `pickLine`, which stays the one step rule and learns to ignore settled moves.** Rejected: a second ranking inside the planner (two places for the order of preference).
   - *As built (ticket 02; two-way doors):*

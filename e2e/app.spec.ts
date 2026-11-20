@@ -1604,10 +1604,9 @@ const squareFill = (page: Page, square: string) => page.locator(`[data-square="$
 
 const NOT_HINT_RING = /^(?!.*rgba\(29, 78, 216, 0\.85\) 0px 0px 0px 4px inset).*$/;
 
-/** The done sub (design-v2 §4.3 right panel 2). */
-function doneSub(line: SeededLine, slips: number): string {
-  const tail = slips === 0 ? 'Clean, first try.' : `${slips} ${slips === 1 ? 'slip' : 'slips'}; it will come back sooner.`;
-  return `${line.name} · ${line.pct} of games. ${tail}`;
+/** The done sub: the line's name and share, then "{n} of {m} clean" over your moves played by hand (`slips` of them slipped). */
+function doneSub(line: SeededLine, slips: number, byHand = line.steps.length): string {
+  return `${line.name} · ${line.pct} of games. ${byHand - slips} of ${byHand} clean.`;
 }
 
 /**
@@ -1670,9 +1669,9 @@ async function enterPractice(page: Page): Promise<void> {
  * design-v2 §6 clock recipe (as in gallery.spec): install, pauseAt(0), goto; then run the paused clock in
  * 100ms slices until the study app is up (lazy opening data + React's Suspense reveal timer).
  */
-async function gotoClocked(page: Page, url: string): Promise<void> {
-  await page.clock.install({ time: 0 });
-  await page.clock.pauseAt(0);
+async function gotoClocked(page: Page, url: string, time = 0): Promise<void> {
+  await page.clock.install({ time });
+  await page.clock.pauseAt(time);
   await page.goto(url);
   await expect
     .poll(
@@ -1692,28 +1691,53 @@ async function clockedReply(page: Page, movesAfterReply: string[]): Promise<void
   await page.clock.runFor(SETTLE_MS);
 }
 
+/** The progress key of one of your moves on a line. */
+const stepKey = (step: PracticeStep): string => progressKey(step.before, step.uci);
+
+/** The first of `line`'s moves of yours that is not settled: where the line waits for you first (ADR 0011). */
+const handOver = (line: SeededLine, settled: Set<string>): number => line.steps.findIndex((step) => !settled.has(stepKey(step)));
+
+/** Paused clock: runs plies `from + 1`…`to` of `line`, which play themselves at the normal pace, then lets the board settle. */
+async function clockedPlies(page: Page, line: SeededLine, from: number, to: number): Promise<void> {
+  for (let n = from + 1; n <= to; n++) {
+    await page.clock.runFor(OPPONENT_MS + 50);
+    await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(line.finalMoves.slice(0, n)));
+  }
+  await page.clock.runFor(SETTLE_MS);
+}
+
 /**
- * Plays `line.steps[from…]` by clicks, each once its opponent reply has landed. Real time waits up to
- * OPPONENT_WAIT per reply; `clocked` drives a paused page.clock through each reply instead. `afterWrong`:
- * the first of those moves follows a wrong attempt, so its status may still read "Not quite". Returns once
- * the line is complete (its last move may be the opponent's).
+ * Plays `line.steps[from…]` by clicks, each once the moves before it have landed. Real time waits up to
+ * OPPONENT_WAIT per move; `clocked` drives a paused page.clock through each reply instead. `afterWrong`:
+ * the first of those moves follows a wrong attempt, so its status may still read "Not quite". `settled`: the
+ * keys of your moves settled in this session (ADR 0011): those play themselves and are not clicked, and the
+ * keys clicked here are added. Returns once the line is complete (its last move may be the opponent's).
  */
 async function playLine(
   page: Page,
   line: SeededLine,
-  opts: { from?: number; clocked?: boolean; afterWrong?: boolean; last?: boolean } = {},
+  opts: { from?: number; clocked?: boolean; afterWrong?: boolean; last?: boolean; settled?: Set<string> } = {},
 ): Promise<void> {
   // `last`: the plan's last line, which ends on "Session done · …" instead of "Line complete!".
-  const { from = 0, clocked = false, afterWrong = false, last = false } = opts;
-  for (let k = from; k < line.steps.length; k++) {
+  const { from = 0, clocked = false, afterWrong = false, last = false, settled } = opts;
+  const hand = line.steps.map((_, k) => k).filter((k) => k >= from && !settled?.has(stepKey(line.steps[k])));
+  let played = line.steps[from].before.length;
+  for (const [i, k] of hand.entries()) {
     const step = line.steps[k];
-    const statusBefore = afterWrong && k === from ? /^\s*(Your move|Not quite)\s*$/ : 'Your move';
+    const statusBefore = afterWrong && i === 0 ? /^\s*(Your move|Not quite)\s*$/ : 'Your move';
     await expect(drillLine(page), `before learner move ${k + 1}`).toHaveAttribute('data-line', lineAttr(step.before), OPPONENT_WAIT);
     await expect(drillStatus(page), `before learner move ${k + 1}`).toHaveText(statusBefore, OPPONENT_WAIT);
     await clickMove(page, step.uci);
-    if (clocked && k < line.steps.length - 1) await clockedReply(page, line.steps[k + 1].before);
+    settled?.add(stepKey(step));
+    played = step.before.length + 1;
+    if (clocked && i < hand.length - 1) await clockedPlies(page, line, played, line.steps[hand[i + 1]].before.length);
   }
-  if (clocked && !line.endsOnLearner) await page.clock.runFor(OPPONENT_MS + 50);
+  if (clocked) {
+    for (let n = played + 1; n <= line.finalMoves.length; n++) {
+      await page.clock.runFor(OPPONENT_MS + 50);
+      await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(line.finalMoves.slice(0, n)));
+    }
+  }
   await expect(drillStatus(page)).toHaveText(last ? /^Session done · \d+ of \d+ clean$/ : 'Line complete!', OPPONENT_WAIT);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(line.finalMoves));
 }
@@ -1781,13 +1805,13 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   await expect(reviewButton(page)).toHaveCount(0);
   await expect(lineName(page), 'the next line has a name of its own').not.toHaveText(L.name);
   await expect(lineName(page)).not.toBeEmpty();
-  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(drillStatus(page), 'Line 2 opens with the replay (ADR 0011)').toHaveText('Replaying…');
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
   await expectCounters(page, 1, '100%');
   await expectProgressCounters(page, 0, L.steps.length);
 });
 
-test('practice wrong move: a wrong target says Not quite, flashes red and keeps the selection; the right move then completes the line with 1 slip (0%, it will come back sooner)', async ({ page }) => {
+test('practice wrong move: a wrong target says Not quite, flashes red and keeps the selection; the right move then completes the line with 1 slip (0%, one move short of clean)', async ({ page }) => {
   test.setTimeout(60_000);
   const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
@@ -1832,7 +1856,6 @@ test('practice wrong move: a wrong target says Not quite, flashes red and keeps 
 
   await expectCounters(page, 1, '0%');
   await expect(practicePanel(page)).toContainText(doneSub(L, 1));
-  await expect(practicePanel(page)).toContainText('it will come back sooner');
   await expect(lineName(page)).toHaveText(L.name);
 });
 
@@ -2143,12 +2166,12 @@ test('practice skip line: Skip line starts the next line at once — the line nu
   await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
   await skip.click();
 
+  // Line 2 starts from a fresh board; the 1.e4 you played is settled, so it plays itself (ADR 0011).
   await expect(lineNo(page)).toHaveText('Line 2');
-  await expect(drillLine(page)).toHaveAttribute('data-line', '');
-  await expect(drillStatus(page)).toHaveText('Your move');
   await expect(lineName(page), 'the next line has a name of its own').not.toHaveText(L.name);
   await expect(lineName(page)).not.toBeEmpty();
-  await expect(page.locator('[data-square="e2"] [data-piece="wP"]'), 'a fresh board').toHaveCount(1);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L.steps[1].before), OPPONENT_WAIT);
+  await expect(drillStatus(page)).toHaveText('Your move');
   await expectCounters(page, 0, '—');
   // Only the move you played counts: 1.e4 was New; the line's other moves stay New.
   await expectProgressCounters(page, 0, 1);
@@ -3969,7 +3992,7 @@ test('progress caught up: with every move of the tree Known and none due, Practi
   await expectCounters(page, 1, '100%');
   await expectProgressCounters(page, 0, 0); // early reviews of Known moves: none due, none New
   expect(await nextLineOrStop(page, 2), 'Review anyway goes on').toBe(true);
-  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(drillStatus(page)).toHaveText('Your move', { timeout: 15_000 }); // after the replay
 });
 
 test('progress New allowance: a fresh seeded session stops at its 10 New moves with "Learn 10 more", not "All caught up"; clicking it goes on with a new line, the counter reading /20', async ({ page }) => {
@@ -4108,16 +4131,19 @@ test('session plan: with every line due the header shows 8 dots named by line, t
   await expect(lineName(page)).toHaveText(plan[0].name);
 
   // Line 1 clean: its dot is clean; then the next is now.
-  await playLine(page, plan[0]);
+  const settled = new Set<string>();
+  await playLine(page, plan[0], { settled });
   await expect(planDots(page).first()).toHaveAttribute('data-state', 'clean');
   expect(await nextLineOrStop(page, 2)).toBe(true);
   expect(await dotStates(page)).toEqual(['clean', 'now', ...Array(6).fill('next')]);
 
-  // Line 2 with a wrong attempt on its first move: an extra dot, two places on, for the same line.
-  await expect(drillStatus(page)).toHaveText('Your move');
+  // Line 2 with a wrong attempt on the first move it leaves you: an extra dot, two places on, for the same line.
+  const slipped = plan[1].steps[handOver(plan[1], settled)];
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
   await clickMove(page, 'a2a3');
   await expect(drillStatus(page)).toHaveText('Not quite');
-  await playLine(page, plan[1], { afterWrong: true });
+  await playLine(page, plan[1], { afterWrong: true, settled });
+  settled.delete(stepKey(slipped));
   await expect(planDots(page)).toHaveCount(9);
   expect(await dotStates(page)).toEqual(['clean', 'slipped', ...Array(7).fill('next')]);
   expect(await titles()).toEqual([...plan.slice(0, 4), plan[1], ...plan.slice(4)].map((l) => l.name));
@@ -4128,12 +4154,12 @@ test('session plan: with every line due the header shows 8 dots named by line, t
   for (const no of [3, 4]) {
     expect(await nextLineOrStop(page, no)).toBe(true);
     await expect(lineName(page)).toHaveText(plan[no - 1].name);
-    await playLine(page, plan[no - 1]);
+    await playLine(page, plan[no - 1], { settled });
   }
   expect(await nextLineOrStop(page, 5)).toBe(true);
   await expect(lineName(page)).toHaveText(plan[1].name);
   expect(await dotStates(page)).toEqual(['clean', 'slipped', 'clean', 'clean', 'now', ...Array(4).fill('next')]);
-  await playLine(page, plan[1]);
+  await playLine(page, plan[1], { settled });
 
   // The other four skipped: the plan is done. More is due, so one action: Keep going.
   for (const no of [6, 7, 8, 9]) {
@@ -4149,9 +4175,260 @@ test('session plan: with every line due the header shows 8 dots named by line, t
   // Keep going: another plan, on its first line.
   await keepGoingButton(page).click();
   await expect(lineNo(page)).toHaveText('Line 10');
-  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(drillStatus(page)).toHaveText('Your move', { timeout: 15_000 }); // after the replay
   expect(await dotStates(page)).toEqual(['now', ...Array(7).fill('next')]);
   await expect(keepGoingButton(page)).toHaveCount(0);
+});
+
+// ---------------------------------------------------------------------------------------------
+// practice-fork ticket 03 (ADR 0011): one review per move per session, and the replay. From the second line on
+// the moves you already played clean play by themselves, fast; you take over at the first move not yet played.
+// ---------------------------------------------------------------------------------------------
+
+const REPLAY_START_MS = 500; // the replay's first ply
+const REPLAY_PLY_MS = 260; // each ply after it
+const lineAgain = (page: Page) => page.getByTestId('practice-line-again');
+const TODAY_DUE = new Date(2026, 9, 5, 10, 0).getTime();
+
+/** The lines a fresh record's session plans with `?seed=<seed>`, in order (the fold of `pickLine`). */
+async function freshPlan(tree: OpeningTree, seed: number): Promise<SeededLine[]> {
+  const { newSession } = await sessionModule();
+  const { planLines } = await planModule();
+  const { emptyProgress } = await progressModule();
+  return planLines(newSession(), tree, emptyProgress(), Date.now(), mulberry32(seed)).map((e) => lineTo(tree, oneTree(tree), e.leafId));
+}
+
+/**
+ * Stores a record with every move of yours Known and due on 2026-10-05 (far more than 8 lines have due moves)
+ * for the page's next load, and returns the eight lines a `?seed=<seed>` session plans from it at TODAY_DUE.
+ */
+async function allDuePlan(page: Page, tree: OpeningTree, seed: number): Promise<SeededLine[]> {
+  const band = oneTree(tree);
+  const text = JSON.stringify({
+    version: 1,
+    moves: Object.fromEntries(
+      [...yourKeysAt(tree, band)].map((k) => [k, { state: 'known', clean: 3, due: '2026-10-05', last: TODAY_DUE - 86_400_000 }]),
+    ),
+    index: {},
+  });
+  await page.addInitScript((stored) => {
+    const storage = (globalThis as unknown as { localStorage: { getItem(k: string): string | null; setItem(k: string, v: string): void } }).localStorage;
+    if (storage.getItem('chess-tree:progress') === null) storage.setItem('chess-tree:progress', stored);
+  }, text);
+  const { newSession } = await sessionModule();
+  const { planLines } = await planModule();
+  const { parseProgress } = await progressModule();
+  return planLines(newSession(), tree, parseProgress(text), TODAY_DUE, mulberry32(seed)).map((e) => lineTo(tree, band, e.leafId));
+}
+
+/** Paused clock, Line complete!: on to Line `no`, which starts on an empty board. */
+async function clockedNextLine(page: Page, no: number): Promise<void> {
+  await page.clock.runFor(AUTO_NEXT_MS + 50);
+  await expect(lineNo(page)).toHaveText(`Line ${no}`);
+  await expect(drillLine(page)).toHaveAttribute('data-line', '');
+}
+
+test('practice replay: on Line 2 the moves you played on Line 1 play by themselves, the first after 500ms and then one every 260ms, the reply after them at the normal 550ms; the first click needed is your first move not yet played; the tally and the record have each move played by hand once', async ({ page }) => {
+  test.setTimeout(120_000);
+  const [L1, L2] = await freshPlan(TREE, 42);
+  const settled = new Set<string>();
+  const first = handOver(L2, new Set(L1.steps.map(stepKey)));
+  const shown = (n: number) => lineAttr(L2.finalMoves.slice(0, n));
+  const replayed = L2.steps[first].before.length - 1; // the replay ends on your move before the reply that follows it
+  expect(first, 'data: Line 2 shares more than the trunk with Line 1').toBeGreaterThan(3);
+
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await playLine(page, L1, { clocked: true, settled });
+  await expect(page.getByTestId('practice-sub')).toContainText(`${L1.steps.length} of ${L1.steps.length} clean.`);
+
+  // Line 2, with no click: nothing for 450ms, the first ply by 550ms.
+  await clockedNextLine(page, 2);
+  await expect(drillStatus(page)).toHaveText('Replaying…');
+  await page.clock.runFor(REPLAY_START_MS - 50);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), '450ms into Line 2').toHaveAttribute('data-line', '');
+  await page.clock.runFor(100);
+  await expect(drillLine(page)).toHaveAttribute('data-line', shown(1));
+  // Each ply after it 260ms later: not after 150ms, there by 300ms.
+  for (let n = 2; n <= replayed; n++) {
+    await page.clock.runFor(REPLAY_PLY_MS - 110);
+    await page.waitForTimeout(COMMIT_MS);
+    await expect(drillLine(page), `150ms after ply ${n - 1}`).toHaveAttribute('data-line', shown(n - 1));
+    await page.clock.runFor(150);
+    await expect(drillLine(page)).toHaveAttribute('data-line', shown(n));
+  }
+  // The reply after your last replayed move comes at the normal pace, and then it is your move.
+  await page.clock.runFor(OPPONENT_MS - 150);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), '400ms after the replay').toHaveAttribute('data-line', shown(replayed));
+  await page.clock.runFor(250);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.steps[first].before));
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await page.clock.runFor(SETTLE_MS);
+  await page.screenshot({ path: 'test-results/practice-replay.png' });
+
+  // The rest by hand; the result counts those moves only.
+  await playLine(page, L2, { clocked: true, settled, last: true });
+  const byHand = L2.steps.length - first;
+
+  // Today's tally is the distinct moves played by hand, and the record has one clean review for each.
+  const distinct = new Set([...L1.steps, ...L2.steps].map(stepKey));
+  expect(distinct.size, 'not the sum of both lines').toBe(L1.steps.length + byHand);
+  await page.clock.resume();
+  await goHash(page, '#/progress');
+  await expect(progressTally(page)).toHaveText(`${distinct.size} of 20 reviews today`);
+  const record = JSON.parse((await storedProgress(page)) ?? '{}') as {
+    moves: Record<string, { clean: number }>;
+    days: Record<string, { reviews: number }>;
+  };
+  expect(Object.keys(record.moves).sort()).toEqual([...distinct].sort());
+  expect(Object.values(record.moves).map((m) => m.clean), 'one clean review each').toEqual(Array(distinct.size).fill(1));
+  expect(Object.values(record.days).map((d) => d.reviews)).toEqual([distinct.size]);
+});
+
+test('practice replay skip: Space during the replay shows the take-over position at once, and so does a click on the board; neither records a review or a slip', async ({ page }) => {
+  test.setTimeout(120_000);
+  const [L1, L2, L3] = await allDuePlan(page, TREE, 42);
+  const settled = new Set<string>();
+
+  await gotoClocked(page, '/?seed=42#/italian', TODAY_DUE);
+  await enterPractice(page);
+  await playLine(page, L1, { clocked: true, settled });
+
+  // Line 2: one ply in, Space.
+  await clockedNextLine(page, 2);
+  await page.clock.runFor(REPLAY_START_MS + 50);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.finalMoves.slice(0, 1)));
+  const before2 = await storedProgress(page);
+  await page.keyboard.press('Space');
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.steps[handOver(L2, settled)].before));
+  await expect(drillStatus(page)).toHaveText('Your move');
+  expect(await storedProgress(page), 'Space records nothing').toBe(before2);
+  await page.clock.runFor(SETTLE_MS);
+  const hand2 = L2.steps.length - handOver(L2, settled);
+  await playLine(page, L2, { clocked: true, settled });
+  await expect(page.getByTestId('practice-sub'), 'no slip').toContainText(`${hand2} of ${hand2} clean.`);
+
+  // Line 3: one ply in, a click on the board (on a piece of yours: it is not picked up).
+  await clockedNextLine(page, 3);
+  await page.clock.runFor(REPLAY_START_MS + 50);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L3.finalMoves.slice(0, 1)));
+  const before3 = await storedProgress(page);
+  await page.locator('[data-square="d2"]').click();
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L3.steps[handOver(L3, settled)].before));
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(squareFill(page, 'd2'), 'the click selects nothing').not.toHaveCSS('background-color', SELECT_BG);
+  expect(await storedProgress(page), 'the click records nothing').toBe(before3);
+  await page.clock.runFor(SETTLE_MS);
+  const hand3 = L3.steps.length - handOver(L3, settled);
+  await playLine(page, L3, { clocked: true, settled });
+  await expect(page.getByTestId('practice-sub'), 'no slip').toContainText(`${hand3} of ${hand3} clean.`);
+});
+
+test('practice replay, reduced motion: Line 2 opens on the take-over position, with no position in between', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const [L1, L2] = await freshPlan(TREE, 42);
+  const settled = new Set<string>();
+
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await playLine(page, L1, { clocked: true, settled });
+
+  // The clock stays paused after Line 2 starts: no timer brings the board here.
+  await page.clock.runFor(AUTO_NEXT_MS + 50);
+  await expect(lineNo(page)).toHaveText('Line 2');
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.steps[handOver(L2, settled)].before));
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await playLine(page, L2, { clocked: true, settled, last: true });
+});
+
+test('practice replay as Black (the Sicilian): on Line 1 White’s 1.e4 comes at the normal 550ms; Line 2 replays 1.e4 c5 by itself on a board facing Black and hands over at your first new move', async ({ page }) => {
+  test.setTimeout(120_000);
+  const tree = readTreeJson('sicilian');
+  const [L1, L2] = await freshPlan(tree, 42);
+  const settled = new Set<string>();
+  const first = handOver(L2, new Set(L1.steps.map(stepKey)));
+  expect(L2.steps[first].before.slice(0, 2), 'data: Line 2 shares 1.e4 c5').toEqual(['e2e4', 'c7c5']);
+  expect(first, 'data: you played 1…c5 on Line 1').toBeGreaterThan(0);
+
+  await gotoClocked(page, '/?seed=42#/learn/sicilian');
+  await page.getByTestId('mode-practice').click();
+  // Line 1: White's first move is the opponent's, not a replay: not there after 500ms, there by 600ms.
+  await expect(drillStatus(page)).toHaveText('White replies…');
+  await page.clock.runFor(REPLAY_START_MS + 20);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), '520ms into Line 1').toHaveAttribute('data-line', '');
+  await page.clock.runFor(80);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(['e2e4']));
+  await page.clock.runFor(SETTLE_MS);
+  await playLine(page, L1, { clocked: true, settled });
+
+  // Line 2: both sides' moves replay, then White's reply, and it is your move with no click.
+  await clockedNextLine(page, 2);
+  await expect(drillStatus(page)).toHaveText('Replaying…');
+  await page.clock.runFor(REPLAY_START_MS + 50);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(['e2e4']));
+  await page.clock.runFor(REPLAY_PLY_MS + 40);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(['e2e4', 'c7c5']));
+  await clockedPlies(page, L2, 2, L2.steps[first].before.length);
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await expectSquareAt(page, 'h1', { col: 0, row: 0 });
+  await page.screenshot({ path: 'test-results/practice-replay-black.png' });
+  await playLine(page, L2, { clocked: true, settled, last: true });
+});
+
+test('practice replay after a slip: a wrong attempt on a move shared with the next line stops that line’s replay before the move, and you play it; the slipped line comes back two lines later tagged "again" and replays up to the move it still owes', async ({ page }) => {
+  test.setTimeout(240_000);
+  const [L1, L2, L3] = await allDuePlan(page, TREE, 42);
+  const settled = new Set<string>();
+  const last = L1.steps.length - 1;
+  const others = new Set([...L2.steps, ...L3.steps].map(stepKey));
+  expect(stepKey(L2.steps[1]), 'data: 2.Nf3 is shared with Line 2').toBe(stepKey(L1.steps[1]));
+  expect(others.has(stepKey(L1.steps[last])), 'data: the last move of Line 1 is on neither of the next two lines').toBe(false);
+
+  await page.clock.install({ time: TODAY_DUE });
+  await page.goto('/?seed=42#/italian');
+  await enterPractice(page);
+
+  // Line 1: a wrong attempt at 2.Nf3 (shared) and at its last move (its own).
+  await clickMove(page, L1.steps[0].uci);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L1.steps[1].before), OPPONENT_WAIT);
+  await clickMove(page, 'a2a3');
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  for (let k = 1; k < last; k++) {
+    await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L1.steps[k].before), OPPONENT_WAIT);
+    await clickMove(page, L1.steps[k].uci);
+  }
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L1.steps[last].before), OPPONENT_WAIT);
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+  await clickMove(page, 'a2a3');
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await playLine(page, L1, { from: last, afterWrong: true });
+  await expect(page.getByTestId('practice-sub')).toContainText(`${last - 1} of ${last + 1} clean.`);
+  for (const [k, step] of L1.steps.entries()) if (k !== 1 && k !== last) settled.add(stepKey(step));
+
+  // Line 2: 1.e4 e5 by themselves, then it waits for 2.Nf3; 3.Bc4 then plays itself again.
+  expect(await nextLineOrStop(page, 2)).toBe(true);
+  await expect(lineAgain(page)).toHaveCount(0);
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.steps[1].before));
+  await playLine(page, L2, { settled });
+  expect(settled.has(stepKey(L1.steps[1])), '2.Nf3 is settled again').toBe(true);
+  await expect(page.getByTestId('practice-sub')).toContainText(`${L2.steps.length - 2} of ${L2.steps.length - 2} clean.`);
+
+  // Line 3 as planned; then Line 1 again: everything but its last move plays itself.
+  expect(await nextLineOrStop(page, 3)).toBe(true);
+  await playLine(page, L3, { settled });
+  expect(await nextLineOrStop(page, 4)).toBe(true);
+  await expect(lineName(page)).toHaveText(L1.name);
+  await expect(lineAgain(page)).toHaveText('again');
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L1.steps[last].before));
+  await page.screenshot({ path: 'test-results/practice-replay-again.png' });
+  await playLine(page, L1, { settled });
+  await expect(page.getByTestId('practice-sub')).toContainText('1 of 1 clean.');
 });
 
 test('progress daily goal: a seeded tally one line short of 20, the seed-42 line meets the goal on its last move of yours — "Daily goal reached · 1-day streak" toasts politely, once (not on the next line, nor after a reload), and the study header shows a 1-day streak chip, still there the next day', async ({ page }) => {

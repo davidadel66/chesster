@@ -893,17 +893,17 @@ describe('session flow: a planned session, a slipped line back after 2 others, t
     expect(planEnd(s, TREE, p, NOW)).toBeNull();
 
     // Lines 2 and 3 as planned, with no rng and no clock.
-    s = nextPlanned(s);
+    s = nextPlanned(s, TREE);
     expect(s.current?.leafId).toBe(R1a);
     ({ s, p } = play(s, p, keysOf(R1a)));
-    s = nextPlanned(s);
+    s = nextPlanned(s, TREE);
     expect(s.current?.leafId).toBe(R2a);
     ({ s, p } = play(s, p, keysOf(R2a)));
     expect(s).toMatchObject({ lineNo: 3, done: 3, clean: 2 });
     expect(s.introduced).toHaveLength(7);
 
     // Line 4: the retry; clean this time.
-    s = nextPlanned(s);
+    s = nextPlanned(s, TREE);
     expect(s.current?.leafId).toBe(R1b);
     ({ s, p } = play(s, p, keysOf(R1b)));
     expect(states(s)).toEqual(['R1b slipped', 'R1a clean', 'R2a clean', 'R1b clean']);
@@ -913,7 +913,7 @@ describe('session flow: a planned session, a slipped line back after 2 others, t
     expect(rng).toHaveBeenCalledTimes(1);
 
     // Nothing due today, nothing New left: caught up.
-    s = nextPlanned(s);
+    s = nextPlanned(s, TREE);
     expect(s.current).toBeNull();
     expect(planEnd(s, TREE, p, NOW)).toBe('caught-up');
 
