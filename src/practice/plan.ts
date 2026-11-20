@@ -73,16 +73,19 @@ export function startPlan(
   return nextPlanned({ ...from, current: null, plan: planLines(from, tree, progress, now, rng, first) }, tree)
 }
 
+/** Whether the line to `leafId` still has a move for you to play by hand (a line the tree lacks counts as one). */
+function toPlay(tree: OpeningTree, leafId: string, settled: string[]): boolean {
+  const keys = keysOf(tree, leafId)
+  return keys.length === 0 || keys.some((k) => !settled.includes(k))
+}
+
 /**
  * Starts the plan's next line, as a pick would; with none to come, no line is in hand (see `planEnd`). An
  * entry whose moves of yours are all settled when its turn comes is dropped: it would play entirely by itself
  * (a line back after a slip whose slipped moves were since played clean in another line).
  */
 export function nextPlanned(s: PracticeSession, tree: OpeningTree): PracticeSession {
-  const left = (e: PlanEntry) => {
-    const keys = keysOf(tree, e.leafId)
-    return e.state !== 'next' || keys.length === 0 || keys.some((k) => !s.settled.includes(k))
-  }
+  const left = (e: PlanEntry) => e.state !== 'next' || toPlay(tree, e.leafId, s.settled)
   const i = s.plan.findIndex((e) => e.state === 'next' && left(e))
   // Entries dropped come before any retry that points at them (`retryOf` names a played entry), so no index shifts.
   const plan = s.plan.filter((e, j) => left(e) || (i !== -1 && j > i))
@@ -124,12 +127,12 @@ export function skipPlanned(s: PracticeSession): PracticeSession {
 export type PlanEnd = 'more' | Stop
 
 /**
- * Null while a line is in hand or one is still to come. After that, the step rule on the session as it is:
+ * Null while a line is in hand or one is still to come (an entry `nextPlanned` would drop is not). After that, the step rule on the session as it is:
  * 'more' when it finds a line, else its stop ('cap' while New moves remain, else 'caught-up'). An empty first
  * plan ends at once. Only whether a line is found matters, so no `rng` is needed.
  */
 export function planEnd(s: PracticeSession, tree: OpeningTree, progress: Progress, now: number): PlanEnd | null {
-  if (s.current !== null || s.plan.some((e) => e.state === 'next')) return null
+  if (s.current !== null || s.plan.some((e) => e.state === 'next' && toPlay(tree, e.leafId, s.settled))) return null
   const { session, leafId } = pickLine(s, tree, progress, now, () => 0)
   return leafId === null ? session.stop : 'more'
 }

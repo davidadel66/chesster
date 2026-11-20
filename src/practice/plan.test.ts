@@ -242,6 +242,12 @@ describe('nextPlanned: an entry with nothing left for you to play is dropped (AD
     }
   })
 
+  it('planEnd does not wait for an entry that will be dropped: the plan ends with the last line played', () => {
+    const p = allKnown(LINES.flatMap((l) => l.keys))
+    expect(planEnd({ ...retryDue(keysOf(a)), plan: retryDue([]).plan.slice(0, 3) }, TREE, p, NOW)).toBe('more')
+    expect(planEnd({ ...retryDue(keysOf(a).slice(1)), plan: retryDue([]).plan.slice(0, 3) }, TREE, p, NOW)).toBeNull()
+  })
+
   it('nothing left on any entry to come: they are dropped and no line starts', () => {
     const before = { ...retryDue([...keysOf(a), ...keysOf(c)]), current: { leafId: b, slips: 0 } }
     const s = nextPlanned(before, TREE)
