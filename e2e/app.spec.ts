@@ -2115,17 +2115,8 @@ test('practice cue on a Learning move: asking for the idea alone, then playing t
   expect(moves[e4].clean).toBe(0);
 });
 
-// Until practice-fork ticket 07 writes its cues, the London has none; then point this at any move without one.
-test('practice without cues (the London): the button reads "Hint piece" on a New move and nothing shows by itself', async ({ page }) => {
-  expect(readDataJson<NoteTable>('london.notes.json').cues, 'the London has no cues table yet').toBeUndefined();
-  await page.goto('/?seed=42#/learn/london');
-  await enterPractice(page);
-  await expect(page.getByTestId('practice-hint')).toHaveText('Hint piece');
-  await expect(cueLine(page)).toHaveCount(0);
-  await page.getByTestId('practice-hint').click();
-  await expect(squareFill(page, 'd2')).toHaveCSS('box-shadow', HINT_RING);
-  await expect(cueLine(page)).toHaveCount(0);
-});
+// A move without a cue falls back to the piece rung: covered by src/practice/hint.test.ts (`cue: false`), since
+// every opening has its cues now (practice-fork 07).
 
 test('practice skip line: Skip line starts the next line at once — the line number +1, nothing else', async ({ page }) => {
   const band = oneTree(TREE);

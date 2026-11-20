@@ -17,7 +17,7 @@ import type { NoteTable, OpeningTree } from '../tree/types'
  * The openings whose cues are written: each must have the table. Ticket 07 adds an opening here as its cues
  * land; when the list is every AVAILABLE opening, replace it with AVAILABLE.
  */
-const CUED: readonly string[] = ['italian']
+const CUED: readonly string[] = ['italian', 'ruy-lopez', 'scotch', 'london', 'queens-gambit', 'kings-pawn', 'sicilian', 'french', 'caro-kann', 'scandinavian', 'queens-pawn', 'dutch']
 
 const read = <T>(id: string, kind: 'tree' | 'notes'): T =>
   JSON.parse(readFileSync(new URL(`./${id}.${kind}.json`, import.meta.url), 'utf8')) as T
