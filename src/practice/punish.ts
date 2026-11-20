@@ -6,8 +6,8 @@ import { punishKey } from '../tree/annotations'
 import { lineMoves } from '../tree/format'
 import { mistakesOf, oneTree } from '../tree/types'
 import type { BandTree, Mistake, OpeningTree, TreeNode } from '../tree/types'
-import { chooseLine } from './session'
-import type { PracticeSession, Stop } from './session'
+import { chooseLine, completeLine, skipLine } from './session'
+import type { PlanEntry, PracticeSession, Stop } from './session'
 
 /**
  * Punish mode (gamification spec "Deviation drills"): the opponent leaves the book with one of the tree's
@@ -100,6 +100,40 @@ export function pickPunish(
     return { session: { ...s, stop, current: null }, punish: null }
   }
   return { session: chooseLine(s, picked.id), punish: picked }
+}
+
+/**
+ * The session's list in Punish (practice-fork spec §8): punishes are not planned ahead, so the plan holds the
+ * ones done and the one in hand, each joining as it is picked. One that comes back after a slip is one more
+ * entry, `retryOf` the entry it repeats.
+ */
+export function startPunish(
+  s: PracticeSession,
+  tree: OpeningTree,
+  progress: Progress,
+  now: number,
+  rng: Rng,
+): { session: PracticeSession; punish: Punish | null } {
+  const { session, punish } = pickPunish(s, tree, progress, now, rng)
+  if (punish === null) return { session, punish }
+  const earlier = session.plan.findLastIndex((e) => e.leafId === punish.id)
+  const entry: PlanEntry = { leafId: punish.id, state: 'now', retryOf: earlier === -1 ? null : earlier }
+  return { session: { ...session, plan: [...session.plan, entry] }, punish }
+}
+
+const markNow = (plan: PlanEntry[], state: PlanEntry['state']): PlanEntry[] =>
+  plan.map((e) => (e.state === 'now' ? { ...e, state } : e))
+
+/** The punish in hand is done (`completeLine`): its entry becomes clean or slipped. The same state when there is none. */
+export function completePunish(s: PracticeSession): PracticeSession {
+  if (s.current === null) return s
+  return { ...completeLine(s), plan: markNow(s.plan, s.current.slips > 0 ? 'slipped' : 'clean') }
+}
+
+/** Skip: the punish in hand goes to the back of the line-up (`skipLine`) and its entry becomes skipped. */
+export function skipPunish(s: PracticeSession): PracticeSession {
+  if (s.current === null) return s
+  return { ...skipLine(s), plan: markNow(s.plan, 'skipped') }
 }
 
 /** The punish with this id in the opening's tree, or null for an id the tree doesn't have. */

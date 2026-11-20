@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { displayName, lineNames } from '../src/practice/names';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
@@ -137,7 +138,8 @@ test('a Practise link opens Practice; the same opening without ?mode=practice op
   await practise.click();
   await expect.poll(() => hashOf(page)).toBe('#/learn/sicilian?mode=practice');
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('practice-line-no')).toBeVisible();
+  await expect(page.getByTestId('practice-line-no')).toHaveText('Line 1');
+  await expect(page.getByTestId('practice-line-name')).toBeVisible();
   await expect(page.locator('.tree-panel')).toHaveCount(0);
 
   // No param: Explore, with the tree.
@@ -155,7 +157,16 @@ test('a node link opens Explore on that node; with ?mode=practice it opens Pract
 
   await open(page, `#/learn/italian?node=${node}&mode=practice`, 'mode-practice');
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByTestId('practice-line-no')).toBeVisible();
+  // Practice in its shell, on the line through that node: its name is the first of the session's lines.
+  await expect(page.getByTestId('practice-line-no')).toHaveText('Line 1');
+  await expect(page.getByTestId('practice-this-line')).toBeVisible();
+  const line = (() => {
+    let id = node;
+    while (italianTree.nodes[id].children.length > 0) id = italianTree.nodes[id].children[0];
+    return displayName(lineNames(ITALIAN).get(id)!);
+  })();
+  await expect(page.getByTestId('practice-line-name')).toHaveText(line);
+  await expect(page.getByTestId('session-line').first()).toHaveText(`${line}, now`);
 });
 
 test('390px wide: the header fits the screen on the landing (with "Start learning" in view), and the profile, progress and games pages do not scroll sideways', async ({ page }) => {

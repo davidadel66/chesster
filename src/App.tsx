@@ -18,10 +18,10 @@ import { expandAll, expandPath } from './layout'
 import { prefersReducedMotion } from './motion'
 import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from './practice/plan'
 import { replayEnd, takeOver } from './practice/ply'
-import { completeLine, learnMore, newSession, noteReview, recordSlip, reviewAnyway, skipLine } from './practice/session'
+import { learnMore, newSession, noteReview, recordSlip, reviewAnyway } from './practice/session'
 import type { PracticeSession } from './practice/session'
-import { pickPunish, punishDrill } from './practice/punish'
-import { dueCount, moveState } from './progress/progress'
+import { completePunish, punishDrill, skipPunish, startPunish } from './practice/punish'
+import { moveState, todayTally } from './progress/progress'
 import type { GameSummary, Progress, ReviewKind } from './progress/progress'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
 import { oneTree } from './tree/types'
@@ -103,7 +103,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
   const [session, setSession] = useState<PracticeSession>(() => linked?.session ?? newSession())
   const [drill, setDrill] = useState<DrillState>(() => linked?.drill ?? startDrill(tree))
   const [completed, setCompleted] = useState<CompletedLine | null>(null)
-  const [pickedAt, setPickedAt] = useState(() => linked?.now ?? Date.now()) // when the last line was picked: "Due today" is as of then
+  const [pickedAt, setPickedAt] = useState(() => linked?.now ?? Date.now()) // when the last line was picked: the plan's end and today's tally are as of then
   // …and reports the opening to progress once mounted (its index entry), which a render may not do.
   const reportPractice = useRef(onPractise)
   useEffect(() => {
@@ -135,7 +135,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
     setPickedAt(now)
     setCompleted(null)
     if (inKind === 'punish') {
-      const { session: next, punish } = pickPunish(from, tree, progress, now, rng)
+      const { session: next, punish } = startPunish(from, tree, progress, now, rng)
       setSession(next)
       setDrill(punish === null ? startDrill(tree) : punishDrill(tree, punish))
       return
@@ -149,7 +149,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
   const nextLine = (from: PracticeSession) => {
     if (kind === 'punish') return startLine(from)
     const next = nextPlanned(from, tree)
-    setPickedAt(Date.now()) // "Due today" is as of the line's start
+    setPickedAt(Date.now())
     setCompleted(null)
     setSession(next)
     setDrill(lineDrill(tree, next))
@@ -226,7 +226,7 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
     if (next.status === 'complete' && session.current !== null) {
       setCompleted({ leafId: session.current.leafId, slips: session.current.slips })
       // An updater, so it never depends on running before the review or slip of the same event.
-      setSession(kind === 'punish' ? completeLine : completePlanned)
+      setSession(kind === 'punish' ? completePunish : completePlanned)
     }
   }
 
@@ -317,8 +317,8 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
           />
         </main>
       ) : (
-        // board area | practice panel, both rendered by PracticePanel; remounted for every line.
-        <main className="app-body app-body--practice">
+        // This line | the board | the session, all rendered by PracticePanel; remounted for every line.
+        <main className="app-body app-body--drill">
           <PracticePanel
             // A stop that arrives with the plan's last move keeps the panel: the board stays mounted for that move.
             key={`${kind}:${session.lineNo}:${drill.status === 'complete' ? null : stop}`}
@@ -327,12 +327,12 @@ export default function App({ progress, onReview, onPractise, onGamePlayed, onBo
             drill={drill}
             session={session}
             stop={stop}
-            dueToday={dueCount(progress, config.id, pickedAt)}
+            today={todayTally(progress, pickedAt)}
             completed={completed}
             rng={rng}
             onDrill={updateDrill}
             onSlip={() => setSession(recordSlip)}
-            onSkip={() => nextLine(kind === 'punish' ? skipLine(session) : skipPlanned(session))}
+            onSkip={() => nextLine(kind === 'punish' ? skipPunish(session) : skipPlanned(session))}
             onNextLine={() => nextLine(session)}
             onKeepGoing={() => startLine(session)}
             onLearnMore={() => startLine(learnMore(session))}

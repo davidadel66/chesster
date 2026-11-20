@@ -1,19 +1,19 @@
-import { displayName, lineNames } from '../practice/names'
+import { practiceName } from '../practice/names'
 import type { PlanEntry } from '../practice/session'
 import type { OpeningTree } from '../tree/types'
+import type { PracticeKind } from './PracticePanel'
 
 /**
  * The session plan as dots (practice-fork spec "8. Screen and components": the header): one per planned line,
- * its state by colour and shape, the line's name as its label. A line back after a slip is a dashed dot.
+ * its state by colour and shape, the line's name as its label. A line back after a slip is a dashed dot. In
+ * Punish: the punishes done and the one in hand.
  */
-export function PlanDots({ tree, plan }: { tree: OpeningTree; plan: PlanEntry[] }) {
+export function PlanDots({ tree, kind, plan }: { tree: OpeningTree; kind: PracticeKind; plan: PlanEntry[] }) {
   if (plan.length === 0) return null
-  const names = lineNames(tree)
   return (
-    <ol className="plan-dots" data-testid="plan-dots" aria-label="This session’s lines">
+    <ol className="plan-dots" data-testid="plan-dots" aria-label={kind === 'punish' ? 'This session’s punishes' : 'This session’s lines'}>
       {plan.map((entry, i) => {
-        const named = names.get(entry.leafId)
-        const name = named ? displayName(named) : tree.name
+        const name = practiceName(tree, kind, entry.leafId)?.display ?? tree.name
         return (
           <li
             key={i}

@@ -1,6 +1,6 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
-import { Chess } from 'chess.js'
+import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react'
+import type { CSSProperties } from 'react'
+import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
@@ -13,18 +13,23 @@ import { parseCue } from '../practice/cue'
 import { lineFork } from '../practice/fork'
 import { cleanReview, ladder, press } from '../practice/hint'
 import { practiceName } from '../practice/names'
-import { planScore } from '../practice/plan'
+import { planRows, planScore } from '../practice/plan'
 import type { PlanEnd } from '../practice/plan'
 import { playItself, replayEnd, takeOver, whoPlays } from '../practice/ply'
-import { NEW_PER_SESSION, accuracy } from '../practice/session'
+import { NEW_PER_SESSION } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
 import { moveKey, positionKey } from '../tree/annotations'
-import { formatLine, formatPercent, playUci, replayUcis } from '../tree/format'
+import { formatLine, playUci, replayUcis } from '../tree/format'
 import { oneTree } from '../tree/types'
 import type { Evaluation } from '../tree/types'
 import { ForkOverlay } from './ForkOverlay'
-import { MoveRows } from './MoveRows'
+import { LinePanel, LineStrip } from './LinePanel'
+import type { LineCell } from './LinePanel'
 import { PlanDots } from './PlanDots'
+import { PracticeFoot } from './PracticeFoot'
+import { KindToggle, PracticeHeader } from './PracticeHeader'
+import { SessionPanel } from './SessionPanel'
+import type { SessionRow } from './SessionPanel'
 import { Board } from './StudyBoard'
 
 /** design-v2 §4.3 / inventory §1.10 timings. */
@@ -70,8 +75,8 @@ interface PracticePanelProps {
    * stopped at its New allowance or caught up. Lines get it from `planEnd`, Punish from its last pick.
    */
   stop: PlanEnd | null
-  /** How many of the opening's moves are due (progress spec "Panel changes"). */
-  dueToday: number
+  /** Today's reviews against today's goal: the ring in the session panel. */
+  today: { reviews: number; goal: number }
   completed: CompletedLine | null
   rng: Rng
   onDrill: (next: DrillState) => void
@@ -112,11 +117,25 @@ function tryMove(fen: string, uci: string): { san: string; fenAfter: string } | 
   }
 }
 
+/** The side panels need this much width; below it only the header, the board and the foot remain. */
+const WIDE = '(min-width: 1100px)'
+
+function useWide(): boolean {
+  return useSyncExternalStore(
+    (onChange) => {
+      const media = window.matchMedia(WIDE)
+      media.addEventListener('change', onChange)
+      return () => media.removeEventListener('change', onChange)
+    },
+    () => window.matchMedia(WIDE).matches,
+  )
+}
+
 /**
- * Focused Practice (design-v2 §4.3): the board area and the 340px panel, rendered as the page body's two
- * grid children. Remounted (via `key`) for every new line, and when the session stops (its New allowance used
- * up, or caught up), which resets the selection, rings and flags. Stopped, the board rests at the start and
- * nothing plays on it.
+ * Focused Practice (practice-fork spec §8): This line | the header, the board and the foot | the session. The
+ * side panels are rendered only when the window is wide enough. Remounted (via `key`) for every new line, and
+ * when the session stops (its plan done, its New allowance used up, or caught up), which resets the selection,
+ * rings and flags. Stopped with no line just played, the board rests at the start and nothing plays on it.
  */
 export function PracticePanel({
   kind,
@@ -124,7 +143,7 @@ export function PracticePanel({
   drill,
   session,
   stop,
-  dueToday,
+  today,
   completed,
   rng,
   onDrill,
@@ -143,6 +162,7 @@ export function PracticePanel({
   const graph = useMemo(() => oneTree(tree), [tree])
   const side = config.learner // you; the opponent plays the other side
   const opponent: Side = side === 'white' ? 'black' : 'white'
+  const wide = useWide()
   const yours = side === 'white' ? 'w' : 'b' // chess.js colour and react-chessboard pieceType prefix
   const [selected, setSelected] = useState<string | null>(null)
   const [flash, setFlash] = useState<{ square: string; seq: number } | null>(null)
@@ -151,8 +171,10 @@ export function PracticePanel({
   const [tried, setTried] = useState<Tried | null>(null)
 
   const [reduced] = useState(prefersReducedMotion)
-  // Your moves played by hand on this line, and the ply the last one was played at.
-  const [hand, setHand] = useState({ played: 0, clean: 0, at: -1 })
+  // Your moves played by hand on this line: the ply of each and whether its review was clean.
+  const [hand, setHand] = useState<{ ply: number; clean: boolean }[]>([])
+  const handClean = hand.filter((h) => h.clean).length
+  const lastHand = hand.at(-1)?.ply ?? -1
 
   const stopped = stop !== null
   const settled = kind === 'lines' ? session.settled : NONE_SETTLED
@@ -171,8 +193,8 @@ export function PracticePanel({
   const replaying = playsItself && ply < replayTo
   // The fork: a pause before its reply when every ply so far played itself; shown from then until your next
   // move by hand, or the end of the line.
-  const forkPause = fork !== null && playsItself && ply === fork.ply && hand.played === 0
-  const forkShown = fork !== null && !stopped && drill.status !== 'complete' && ply >= fork.ply && hand.at <= fork.ply
+  const forkPause = fork !== null && playsItself && ply === fork.ply && hand.length === 0
+  const forkShown = fork !== null && !stopped && drill.status !== 'complete' && ply >= fork.ply && lastHand <= fork.ply
   const skippable = replaying || forkPause
   const opponentToMove = playsItself && drill.status === 'opponent-to-move'
   const expected = expectedMove(drill)
@@ -223,7 +245,7 @@ export function PracticePanel({
     setSelected(null)
     onDrill(submitMove(drill, expected))
     onReview(moveKey(drill.fen, expected), false) // the move rung is a slip
-    setHand((h) => ({ ...h, played: h.played + 1, at: ply }))
+    setHand((h) => [...h, { ply, clean: false }])
   })
   useEffect(() => {
     if (!moveShown || !yourMove) return
@@ -237,6 +259,19 @@ export function PracticePanel({
     const timer = setTimeout(nextLine, NEXT_LINE_MS)
     return () => clearTimeout(timer)
   }, [drill.status, stopped])
+
+  // Enter is Next (a button or link in focus keeps the key).
+  const complete = drill.status === 'complete'
+  useEffect(() => {
+    if (!complete || stopped) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Enter' || (e.target instanceof Element && e.target.closest('button, a, input, select, textarea'))) return
+      e.preventDefault()
+      nextLine()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [complete, stopped])
 
   useEffect(() => {
     if (flash === null) return
@@ -257,7 +292,7 @@ export function PracticePanel({
       // Exactly one review per move, once it's played.
       const clean = cleanReview(attemptedWrong, presses)
       onReview(moveKey(drill.fen, uci), clean)
-      setHand((h) => ({ played: h.played + 1, clean: h.clean + (clean ? 1 : 0), at: ply }))
+      setHand((h) => [...h, { ply, clean }])
       return true
     }
     // Wrong or illegal: flash the target, keep the selection, count one slip for this move.
@@ -315,13 +350,9 @@ export function PracticePanel({
     if (moveShown) paint(expected.slice(2, 4), RING)
   }
 
-  // In Punish mode the drill's tree is the two-node punish tree: its 'm' node is the mistake and the punish.
-  const punish = kind === 'punish' ? (drill.band.nodes.m ?? null) : null
-  const leaf = completed ? (punish ?? graph.nodes[completed.leafId]) : null
-  // The name row (practice-fork spec "Line names"): shown from the first move, and again when the line completes.
+  // The header's name (practice-fork spec "Line names"): from the first move, and still there when the line completes.
   const namedId = session.current?.leafId ?? completed?.leafId
   const named = useMemo(() => (namedId === undefined ? null : practiceName(tree, kind, namedId)), [tree, kind, namedId])
-  const shownName = named?.display ?? config.name
   // A line back after a slip: the plan's entry in hand (the last one started) is a retry.
   const again = kind === 'lines' && session.plan.findLast((e) => e.state !== 'next')?.retryOf != null
 
@@ -336,72 +367,68 @@ export function PracticePanel({
   const slipCost =
     taught && tried !== null && tried.ply === ply ? consequence(evalAt(taught.fenAfter), evalAt(tried.fenAfter), side, tried.san) : null
 
-  let title: ReactNode
-  let sub: string
-  let tone: 'ink' | 'danger' | 'success' = 'ink'
+  // The status, announced by a visually hidden live region: the turn, a wrong attempt, the result, the stop.
+  // What shows instead is the board, the cue and the chip.
   const what = kind === 'punish' ? 'punishes' : 'moves'
+  const noMistakes = kind === 'punish' && Object.values(graph.nodes).every((n) => !n.mistakes?.length)
+  const result = `${handClean} of ${hand.length} clean`
+  const score = planScore(session.plan)
+  const sessionResult = score.lines === 0 ? 'Session done' : `Session done · ${score.clean} of ${score.lines} clean`
+  let status: string
+  let stopText: string | null = null // a stop's one visible line, beside its action
   if (sessionDone) {
-    const { clean, lines } = planScore(session.plan)
-    title = lines === 0 ? 'Session done' : `Session done · ${clean} of ${lines} clean`
-    tone = 'success'
-    sub = stop === 'cap' ? `That’s ${session.newAllowance} new moves this session.` : stop === 'caught-up' ? 'All caught up.' : ''
+    status = sessionResult
+    if (stop === 'caught-up') stopText = 'All caught up'
   } else if (stop === 'cap') {
-    title = `That’s ${session.newAllowance} new ${what} this session`
-    tone = 'success'
-    sub = 'Learn more now, or let them settle and come back tomorrow.'
+    status = stopText = `That’s ${session.newAllowance} new ${what} this session`
   } else if (stop === 'caught-up') {
-    title = 'All caught up'
-    tone = 'success'
-    sub =
-      kind === 'punish' && drill.band.nodes.m === undefined && Object.values(graph.nodes).every((n) => !n.mistakes?.length)
-        ? 'No mistakes to punish here yet.'
-        : `Nothing is due right now. Come back tomorrow, or review anyway.`
-  } else if (drill.status === 'complete') {
-    title = kind === 'punish' ? 'Punished!' : 'Line complete!'
-    tone = 'success'
-    const slips = completed?.slips ?? 0
-    if (kind === 'punish') {
-      const tail = slips === 0 ? 'Clean, first try.' : `${slips} ${slips === 1 ? 'slip' : 'slips'}; it will come back sooner.`
-      sub = punish?.opponentMove && punish.learnerMove ? `${shownName} ${punish.learnerMove.san}! ${tail}` : tail
-    } else {
-      const tail = `${hand.clean} of ${hand.played} clean.` // your moves played by hand; the replay is not counted
-      sub = leaf ? `${shownName} · ${formatPercent(leaf.pathShare)} of games. ${tail}` : tail
-    }
-  } else if (replaying || (playsItself && !opponentToMove)) {
-    title = 'Replaying…'
-    sub = ''
-  } else if (opponentToMove) {
-    title = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
-    sub = kind === 'punish' ? 'A common mistake is on its way.' : 'A common reply is on its way.'
-  } else if (wrong) {
-    title = 'Not quite'
-    tone = 'danger'
-    sub = kind === 'punish' ? 'That doesn’t punish it. Try again, or take a hint.' : 'That’s not the book move here. Try again, or take a hint.'
-  } else {
-    title = kind === 'punish' ? 'Punish it' : 'Your move'
-    sub =
-      kind === 'punish'
-        ? 'The opponent just left the book. Find the move that makes it cost.'
-        : `Play ${SIDE_NAME[side]}’s move. The tree is hidden, so it’s all from memory.`
-  }
+    status = 'All caught up'
+    stopText = noMistakes ? 'No mistakes to punish here yet' : status
+  } else if (complete) status = kind === 'punish' ? 'Punished!' : 'Line complete!'
+  else if (replaying || (playsItself && !opponentToMove)) status = 'Replaying…'
+  else if (opponentToMove) status = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
+  else if (wrong) status = 'Not quite'
+  else status = kind === 'punish' ? 'Punish it' : 'Your move'
+  const detail = [complete ? result : null, stopText === status ? null : stopText].filter((part) => part !== null).join('. ')
 
-  const sans = line.map((m) => m.san)
+  // The moves so far, as the line panel shows them. A punish drill opens on its position: the moves to it are
+  // muted like a replay, and the mistake takes the fork reply's accent.
+  const accentPly = kind === 'punish' ? drill.trunk.length : (fork?.ply ?? -1)
+  const cells: LineCell[] = line.map((move, i) => {
+    const mine = (i % 2 === 0) === (side === 'white')
+    const byHand = hand.find((h) => h.ply === i)
+    const key = mine && byHand && kind === 'lines' ? moveKey(i === 0 ? DEFAULT_POSITION : line[i - 1].fen, move.uci) : null
+    return {
+      san: move.san,
+      mine,
+      replayed: mine ? byHand === undefined : i < replayTo,
+      accent: i === accentPly,
+      slipped: byHand?.clean === false,
+      cue: key !== null && notes.cues && Object.hasOwn(notes.cues, key) ? parseCue(notes.cues[key]) : null,
+    }
+  })
+  const rows: SessionRow[] = useMemo(
+    () =>
+      planRows(session.plan).flatMap(({ leafId, state }) => {
+        const name = practiceName(tree, kind, leafId)
+        return name === null ? [] : [{ id: leafId, name, state }]
+      }),
+    [session.plan, tree, kind],
+  )
+
+  const toggle = <KindToggle kind={kind} onChange={onKindChange} />
+  const chip = sessionDone ? sessionResult : complete ? result : null
+  const chipTone = sessionDone || handClean === hand.length ? 'success' : 'danger'
 
   return (
-    <>
-      <section className="practice-area">
-        <div className="practice-column">
-          <div className="practice-label-row">
-            <span className="practice-side">
-              <span className="side-swatch" data-side={opponent} aria-hidden="true" />
-              Opponent · typical replies
-            </span>
-            {opponentToMove && !replaying && (
-              <span className="practice-thinking" data-testid="practice-thinking">
-                Thinking…
-              </span>
-            )}
-          </div>
+    <div className="practice-shell" data-wide={wide || undefined} data-testid="drill-line" data-line={formatLine(line.map((m) => m.san))}>
+      {wide && <LinePanel cells={cells} />}
+      <section className="practice-main">
+        <PracticeHeader kind={kind} name={named} no={session.lineNo} again={again}>
+          <PlanDots tree={tree} kind={kind} plan={session.plan} />
+          {!wide && toggle}
+        </PracticeHeader>
+        <div className="practice-board">
           <Board
             fen={drill.fen}
             orientation={side}
@@ -416,185 +443,107 @@ export function PracticePanel({
             }}
           >
             {fork && forkShown && <ForkOverlay fork={fork} orientation={side} now={ply > fork.ply} />}
-            {drill.status === 'complete' && (
-              <div className="success-chip practice-done-chip" data-testid="practice-done-chip">
-                <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                  <circle cx="10" cy="10" r="10" />
-                  <path d="M2.5 6.2l2.3 2.3 4.7-5" transform="translate(4 4)" />
-                </svg>
-                {stopped ? 'Line complete!' : 'Line complete! Next line coming up…'}
+            {chip !== null && (
+              <div className="success-chip practice-done-chip" data-tone={chipTone} data-testid="practice-done-chip">
+                {chipTone === 'success' ? (
+                  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                    <circle cx="10" cy="10" r="10" />
+                    <path d="M2.5 6.2l2.3 2.3 4.7-5" transform="translate(4 4)" />
+                  </svg>
+                ) : (
+                  <svg className="practice-bang" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                    <circle cx="10" cy="10" r="10" />
+                    <path d="M10 5.5v5.5M10 14.2v.3" />
+                  </svg>
+                )}
+                {chip}
               </div>
             )}
           </Board>
-          <div className="practice-label-row">
-            <span className="practice-side">
-              <span className="side-swatch" data-side={side} aria-hidden="true" />
-              You · {SIDE_NAME[side]}
-            </span>
-            <span className="practice-how">Click a piece, then its square — or drag it.</span>
-          </div>
         </div>
-      </section>
-
-      <aside className="practice-panel">
-        <div className="practice-status">
-          <div className="practice-status-top">
-            <div className="micro-label">Practice · {config.name}</div>
-            <div className="button-group practice-kind" role="group" aria-label="What to practise">
-              <button
-                type="button"
-                data-testid="practice-kind-lines"
-                aria-pressed={kind === 'lines'}
-                onClick={() => kind !== 'lines' && onKindChange('lines')}
-              >
-                Lines
-              </button>
-              <button
-                type="button"
-                data-testid="practice-kind-punish"
-                aria-pressed={kind === 'punish'}
-                onClick={() => kind !== 'punish' && onKindChange('punish')}
-              >
-                Punish
-              </button>
-            </div>
-          </div>
-          {kind === 'lines' && <PlanDots tree={tree} plan={session.plan} />}
-          <h2 data-testid="drill-status" className="practice-title" data-tone={tone}>
-            {title}
-          </h2>
-          <p data-testid="practice-sub" className="practice-sub">
-            {sub}
-          </p>
-          {cue && !wrong && (
-            <p className="practice-cue" data-testid="practice-cue">
-              {newMove && !attemptedWrong && (
-                <span className="cue-new" data-testid="cue-new">
-                  New
+        <PracticeFoot
+          left={
+            wrong ? (
+              <p className="practice-slip" data-testid="practice-slip">
+                <span className="practice-slip-head">
+                  {struck && <s data-testid="slip-move">{struck}</s>} not quite
                 </span>
-              )}
-              {cue.piece && <b>{cue.piece}</b>} {cue.text}
-            </p>
+                {cue && (
+                  <span className="practice-cue" data-testid="practice-cue">
+                    {cue.piece && <b>{cue.piece}</b>} {cue.text}
+                  </span>
+                )}
+                {slipCost && (
+                  <span className="slip-consequence" data-testid="slip-consequence" data-kind={slipCost.kind}>
+                    {slipCost.text}
+                  </span>
+                )}
+              </p>
+            ) : cue ? (
+              <p className="practice-cue" data-testid="practice-cue" key={ply}>
+                {newMove && !attemptedWrong && (
+                  <span className="cue-new" data-testid="cue-new">
+                    New
+                  </span>
+                )}
+                {cue.piece && <b>{cue.piece}</b>} <span className="cue-text">{cue.text}</span>
+              </p>
+            ) : stopText !== null ? (
+              <p className="practice-stop" data-testid="practice-stop">
+                {stopText}
+              </p>
+            ) : !wide && cells.length > 0 ? (
+              <LineStrip cells={cells} />
+            ) : null
+          }
+        >
+          {!stopped && !complete && (
+            <>
+              <button type="button" data-testid="practice-hint" disabled={!yourMove || expected === null || rungs.next === null} onClick={hint}>
+                Hint{rungs.next && <span className="hint-rung"> {rungs.next}</span>}
+              </button>
+              <button type="button" data-testid="practice-skip" onClick={onSkip}>
+                Skip
+              </button>
+            </>
           )}
-          {wrong && (
-            <p className="practice-slip" data-testid="practice-slip">
-              <span className="practice-slip-head">
-                {struck && <s data-testid="slip-move">{struck}</s>} not quite
-              </span>
-              {cue && (
-                <span className="practice-cue" data-testid="practice-cue">
-                  {cue.piece && <b>{cue.piece}</b>} {cue.text}
-                </span>
-              )}
-              {slipCost && (
-                <span className="slip-consequence" data-testid="slip-consequence" data-kind={slipCost.kind}>
-                  {slipCost.text}
-                </span>
-              )}
-            </p>
-          )}
-          {drill.status === 'complete' && completed && kind === 'lines' && (
-            <div className="practice-done-actions">
-              <button type="button" className="btn-secondary practice-review" data-testid="practice-review" onClick={onReviewLine}>
-                Review this line
+          {complete && completed && kind === 'lines' && (
+            <>
+              <button type="button" data-testid="practice-review" onClick={onReviewLine}>
+                Review
               </button>
-              <button type="button" className="btn-primary practice-review" data-testid="practice-play-on" onClick={onPlayOn}>
+              <button type="button" data-testid="practice-play-on" onClick={onPlayOn}>
                 Play on
               </button>
-            </div>
+            </>
+          )}
+          {complete && !stopped && (
+            <button type="button" data-primary data-testid="practice-next" onClick={onNextLine}>
+              Next <kbd aria-hidden="true">↵</kbd>
+            </button>
           )}
           {stop === 'more' && (
-            <button type="button" className="btn-primary practice-stop-action" data-testid="practice-keep-going" onClick={onKeepGoing}>
+            <button type="button" data-primary data-testid="practice-keep-going" onClick={onKeepGoing}>
               Keep going
             </button>
           )}
           {stop === 'cap' && (
-            <button type="button" className="btn-primary practice-stop-action" data-testid="practice-learn-more" onClick={onLearnMore}>
+            <button type="button" data-primary data-testid="practice-learn-more" onClick={onLearnMore}>
               Learn {NEW_PER_SESSION} more
             </button>
           )}
           {stop === 'caught-up' && (
-            <button
-              type="button"
-              className="btn-primary practice-stop-action"
-              data-testid="practice-review-anyway"
-              onClick={onReviewAnyway}
-            >
+            <button type="button" data-primary data-testid="practice-review-anyway" onClick={onReviewAnyway}>
               Review anyway
             </button>
           )}
-        </div>
-
-        <div className="practice-actions">
-          <button
-            type="button"
-            data-testid="practice-hint"
-            disabled={!yourMove || expected === null || rungs.next === null}
-            onClick={hint}
-          >
-            Hint{rungs.next && <span className="hint-rung"> {rungs.next}</span>}
-          </button>
-          <button type="button" className="practice-skip" data-testid="practice-skip" disabled={stopped} onClick={onSkip}>
-            Skip line
-          </button>
-        </div>
-
-        {(!stopped || drill.status === 'complete') && (
-          <div className="practice-list">
-            <div className="practice-list-head">
-              <span data-testid="practice-line-no">
-                {kind === 'punish' ? 'Punish' : 'Line'} {session.lineNo}
-              </span>
-              {named?.context && (
-                <small className="practice-line-context" data-testid="practice-line-context">
-                  {named.context}
-                </small>
-              )}
-              <span className="practice-line-name" data-testid="practice-line-name">
-                {shownName}
-              </span>
-              {again && (
-                <small className="practice-line-again" data-testid="practice-line-again">
-                  again
-                </small>
-              )}
-            </div>
-            <ol data-testid="drill-line" className="move-rows" data-line={formatLine(sans)}>
-              <MoveRows
-                sans={sans}
-                renderMove={(i, san) => (
-                  <span className="move-cell" data-testid="drill-move" aria-current={i === sans.length - 1 ? 'step' : undefined}>
-                    {san}
-                  </span>
-                )}
-              />
-            </ol>
-          </div>
-        )}
-
-        <div className="practice-counters">
-          <div className="practice-counter-grid">
-            <div className="practice-counter">
-              <span className="practice-counter-value" data-testid="practice-done">
-                {session.done}
-              </span>
-              <span className="practice-counter-caption">{kind === 'punish' ? 'punishes done' : 'lines done'}</span>
-            </div>
-            <div className="practice-counter">
-              <span className="practice-counter-value" data-testid="practice-accuracy">
-                {accuracy(session)}
-              </span>
-              <span className="practice-counter-caption">first-try accuracy</span>
-            </div>
-          </div>
-          <div className="practice-progress-row">
-            <span data-testid="practice-due">Due today: {dueToday}</span>
-            <span data-testid="practice-new">
-              New this session: {session.introduced.length}/{session.newAllowance}
-            </span>
-          </div>
-        </div>
-      </aside>
-    </>
+        </PracticeFoot>
+      </section>
+      {wide && <SessionPanel toggle={toggle} today={today} rows={rows} />}
+      <p className="visually-hidden" role="status" data-testid="practice-live">
+        <span data-testid="drill-status">{status}</span>
+        {detail !== '' && <span data-testid="practice-result"> {detail}</span>}
+      </p>
+    </div>
   )
 }

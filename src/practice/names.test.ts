@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { oneTree } from '../tree/types'
 import type { OpeningTree, TreeNode } from '../tree/types'
-import { displayName, lineNames, punishName } from './names'
+import { displayName, lineNames, practiceName, punishName } from './names'
 
 const load = (id: string) => JSON.parse(readFileSync(new URL(`../data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree
 const italian = load('italian')
@@ -103,5 +103,33 @@ describe('punishName', () => {
     const name = punishName(italian, at.id, at.mistakes!.find((m) => m.san === 'Qe7')!)
     expect(name.context).toBe('Two Knights Defense')
     expect(name.display).toBe('Knight Attack · 4…Qe7?')
+  })
+})
+
+describe('practiceName', () => {
+  it('a line: its title and the replies that set it apart, which join into the display name', () => {
+    const [leafId, line] = [...lineNames(italian)].find(([, n]) => n.replies.length > 0)!
+    expect(practiceName(italian, 'lines', leafId)).toEqual({
+      display: displayName(line),
+      context: line.context,
+      title: line.title,
+      replies: line.replies,
+    })
+  })
+
+  it('a punish: the position\'s title, and the mistake where a line has its replies', () => {
+    const at = oneTree(italian).nodes['g8f6.f3g5']
+    const mistake = at.mistakes!.find((m) => m.san === 'Qe7')!
+    expect(practiceName(italian, 'punish', `${at.id}#${mistake.uci}`)).toEqual({
+      display: 'Knight Attack · 4…Qe7?',
+      context: 'Two Knights Defense',
+      title: 'Knight Attack',
+      replies: ['4…Qe7?'],
+    })
+  })
+
+  it('null for an id the tree lacks', () => {
+    expect(practiceName(italian, 'lines', 'nope')).toBeNull()
+    expect(practiceName(italian, 'punish', 'nope#a1a2')).toBeNull()
   })
 })

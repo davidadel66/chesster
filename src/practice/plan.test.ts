@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { PLAN_LINES, completePlanned, nextPlanned, planEnd, planLines, planScore, skipPlanned, startPlan } from './plan'
+import { PLAN_LINES, completePlanned, nextPlanned, planEnd, planLines, planRows, planScore, skipPlanned, startPlan } from './plan'
 import { finishLine, learnMore, linesOf, newSession, noteReview, pickLine, recordSlip, reviewAnyway } from './session'
 import type { PlanEntry, PracticeSession } from './session'
 import { takeOver } from './ply'
@@ -406,5 +406,40 @@ describe('planScore: "{n} of {m} clean"', () => {
 
   it('an empty plan: 0 of 0', () => {
     expect(planScore([])).toEqual({ clean: 0, lines: 0 })
+  })
+})
+
+describe('planRows', () => {
+  const entry = (leafId: string, state: PlanEntry['state'], retryOf: number | null = null): PlanEntry => ({ leafId, state, retryOf })
+
+  it('one row per line in the order first planned, with the entry\'s state', () => {
+    expect(planRows([entry('a', 'clean'), entry('b', 'now'), entry('c', 'next')])).toEqual([
+      { leafId: 'a', state: 'clean' },
+      { leafId: 'b', state: 'now' },
+      { leafId: 'c', state: 'next' },
+    ])
+  })
+
+  it('a line waiting to come back after a slip adds no row and still reads slipped', () => {
+    const plan = [entry('a', 'slipped'), entry('b', 'now'), entry('c', 'next'), entry('a', 'next', 0)]
+    expect(planRows(plan)).toEqual([
+      { leafId: 'a', state: 'slipped' },
+      { leafId: 'b', state: 'now' },
+      { leafId: 'c', state: 'next' },
+    ])
+  })
+
+  it('once back, the line shows its latest state: now, then how the retry went', () => {
+    const back = [entry('a', 'slipped'), entry('b', 'clean'), entry('c', 'skipped'), entry('a', 'now', 0)]
+    expect(planRows(back)[0]).toEqual({ leafId: 'a', state: 'now' })
+    expect(planRows([...back.slice(0, 3), entry('a', 'clean', 0)])).toEqual([
+      { leafId: 'a', state: 'clean' },
+      { leafId: 'b', state: 'clean' },
+      { leafId: 'c', state: 'skipped' },
+    ])
+  })
+
+  it('no rows for an empty plan', () => {
+    expect(planRows([])).toEqual([])
   })
 })

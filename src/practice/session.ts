@@ -23,7 +23,7 @@ export interface PracticeSession {
   reviewAnyway: boolean // "Review anyway" was chosen: once nothing is due or New, lines come by weight
   stop: Stop | null // the last pick found no line, and why (Lines read theirs from `planEnd` instead)
   current: { leafId: string; slips: number } | null
-  plan: PlanEntry[] // the session plan (CONTEXT.md): the lines this session drills, in order; empty in Punish
+  plan: PlanEntry[] // the session plan (CONTEXT.md): the lines this session drills, in order; in Punish, the punishes done and the one in hand
   settled: string[] // keys of your moves whose latest review this session was clean (ADR 0011)
   played: string[] // leaf ids of the lines completed this session, oldest first: what a fork is against
 }
@@ -256,9 +256,4 @@ export function skipLine(s: PracticeSession): PracticeSession {
   if (s.current === null) return s
   const { leafId } = s.current
   return { ...s, skipped: [...s.skipped.filter((id) => id !== leafId), leafId], current: null }
-}
-
-/** First-try accuracy: '—' before any line is done, else e.g. '67%'. */
-export function accuracy(s: PracticeSession): string {
-  return s.done === 0 ? '—' : `${Math.round((100 * s.clean) / s.done)}%`
 }

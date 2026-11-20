@@ -7,8 +7,8 @@ import { punishKey } from '../tree/annotations'
 import { lineMoves } from '../tree/format'
 import { oneTree } from '../tree/types'
 import type { OpeningTree } from '../tree/types'
-import { pickPunish, punishById, punishDrill, punishesOf } from './punish'
-import { newSession, completeLine, learnMore, reviewAnyway } from './session'
+import { completePunish, pickPunish, punishById, punishDrill, punishesOf, skipPunish, startPunish } from './punish'
+import { newSession, completeLine, learnMore, recordSlip, reviewAnyway } from './session'
 
 const italian = JSON.parse(readFileSync(new URL('../data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree
 const band = oneTree(italian)
@@ -115,5 +115,43 @@ describe('punishDrill', () => {
     expect(d.lastResult).toBe('correct')
     expect(d.status).toBe('complete')
     expect(d.band.nodes.m.opening).toEqual(node.opening)
+  })
+})
+
+describe('the session list in Punish (practice-fork 08)', () => {
+  const start = () => startPunish(newSession(), italian, emptyProgress(), NOW, never)
+
+  it('each punish started joins the plan as the one in hand; nothing is planned ahead', () => {
+    const { session, punish } = start()
+    expect(punish).not.toBeNull()
+    expect(session.plan).toEqual([{ leafId: punish!.id, state: 'now', retryOf: null }])
+  })
+
+  it('a clean punish turns its entry clean, a slipped one slipped, a skipped one skipped', () => {
+    const first = start().session
+    expect(completePunish(first).plan.map((e) => e.state)).toEqual(['clean'])
+    expect(completePunish(recordSlip(first)).plan.map((e) => e.state)).toEqual(['slipped'])
+    const skipped = skipPunish(first)
+    expect(skipped.plan.map((e) => e.state)).toEqual(['skipped'])
+    expect(skipped.skipped).toEqual([first.current!.leafId])
+  })
+
+  it('a slipped punish that comes back is one more entry, pointing at the one it retries', () => {
+    let s = completePunish(recordSlip(start().session))
+    const slippedId = s.plan[0].leafId
+    for (let i = 0; i < 2; i++) s = completePunish(startPunish(s, italian, emptyProgress(), NOW, never).session)
+    const back = startPunish(s, italian, emptyProgress(), NOW, never)
+    expect(back.punish!.id).toBe(slippedId)
+    expect(back.session.plan.at(-1)).toEqual({ leafId: slippedId, state: 'now', retryOf: 0 })
+    expect(back.session.plan).toHaveLength(4)
+  })
+
+  it('a pick that finds nothing leaves the plan as it was', () => {
+    const nodes = Object.fromEntries(Object.entries(band.nodes).map(([id, n]) => [id, { ...n, mistakes: [] }]))
+    const noMistakes: OpeningTree = { ...italian, bands: [{ ...band, nodes }] }
+    const { session, punish } = startPunish(newSession(), noMistakes, emptyProgress(), NOW, never)
+    expect(punish).toBeNull()
+    expect(session.plan).toEqual([])
+    expect(session.stop).toBe('caught-up')
   })
 })

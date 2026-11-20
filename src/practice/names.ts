@@ -84,21 +84,28 @@ export function lineNames(tree: OpeningTree): Map<string, LineName> {
 export const displayName = (name: LineName): string => [name.title, ...name.replies].join(' · ')
 
 /** A punish's name: the position's title, then the mistake ("Two Knights Defense · 4…Bc5?"). */
-export function punishName(tree: OpeningTree, nodeId: string, mistake: Pick<Mistake, 'san'>): PositionName & { display: string } {
+export function punishName(tree: OpeningTree, nodeId: string, mistake: Pick<Mistake, 'san'>): PositionName & { display: string; replies: string[] } {
   const name = positionName(tree, nodeId)
-  return { ...name, display: `${name.title} · ${moveLabel(oneTree(tree).nodes[nodeId].ply, mistake.san)}?` }
+  const replies = [`${moveLabel(oneTree(tree).nodes[nodeId].ply, mistake.san)}?`]
+  return { ...name, replies, display: [name.title, ...replies].join(' · ') }
 }
 
-/** What Practice's name row shows for the line (its leaf id) or the punish (its id) in hand; null for an unknown id. */
-export function practiceName(
-  tree: OpeningTree,
-  kind: 'lines' | 'punish',
-  id: string,
-): { display: string; context: string | null } | null {
+/** What Practice calls the line or punish in hand: `display` is `title` and `replies` joined with " · ". */
+export interface PracticeName {
+  display: string
+  context: string | null
+  title: string
+  replies: string[]
+}
+
+/** The name of the line (its leaf id) or the punish (its id); null for an unknown id. */
+export function practiceName(tree: OpeningTree, kind: 'lines' | 'punish', id: string): PracticeName | null {
   if (kind === 'punish') {
     const punish = punishById(tree, id)
-    return punish && punishName(tree, punish.nodeId, punish.mistake)
+    if (punish === null) return null
+    const { display, context, title, replies } = punishName(tree, punish.nodeId, punish.mistake)
+    return { display, context, title, replies }
   }
   const name = lineNames(tree).get(id)
-  return name ? { display: displayName(name), context: name.context } : null
+  return name ? { display: displayName(name), context: name.context, title: name.title, replies: name.replies } : null
 }

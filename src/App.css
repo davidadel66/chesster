@@ -96,12 +96,28 @@
     calc(100vh - var(--header-h) - 28px - 14px - var(--options-h) - 14px - var(--note-min-h) - 16px),
     calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 2 * var(--study-pad-x))
   );
-  /* Practice: 680px at 1440×900, between its two label rows (20px + 12px gap each). */
+  /* A bot game: 680px at 1440×900, between its two label rows (20px + 12px gap each). */
   --practice-board-size: min(
     680px,
     calc(100vh - var(--header-h) - 2 * (20px + 12px) - 48px),
     calc(100vw - 340px - 48px)
   );
+  /* Practice: 680px at 1440×900, under its header (36px) and over its foot (56px), 12px gaps, 16px above and
+     below. Narrower windows have no side panels; with them the board leaves each at least 180px. */
+  --drill-pad-x: 24px;
+  --drill-board-size: min(680px, calc(100vh - var(--header-h) - 156px), calc(100vw - 2 * var(--drill-pad-x)));
+}
+
+@media (min-width: 1100px) {
+  :root {
+    --drill-board-size: min(680px, calc(100vh - var(--header-h) - 156px), calc(100vw - 2 * var(--drill-pad-x) - 2 * (180px + 40px)));
+  }
+}
+
+@media (max-width: 760px) {
+  :root {
+    --drill-pad-x: 16px;
+  }
 }
 
 html,
@@ -413,6 +429,10 @@ button:disabled {
 
 .app-body--practice {
   grid-template-columns: minmax(0, 1fr) 340px;
+}
+
+.app-body--drill {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* ---- Study centre: the board row, the note card under it ---- */
@@ -1156,7 +1176,7 @@ button:disabled {
   opacity: 0.4;
 }
 
-/* ---- Practice (design-v2 §4.3, inventory §6): board area | 340px panel ---- */
+/* ---- The board-and-panel layout (design-v2 §4.3, inventory §6), now the bot game's: board area | 340px panel ---- */
 
 .practice-area {
   display: flex;
@@ -1392,12 +1412,7 @@ button:disabled {
   line-height: 1.5;
 }
 
-/* Bot games (gamification 04): the Practice layout, plus the score card. */
-.practice-done-actions {
-  display: flex;
-  gap: 8px;
-}
-
+/* Bot games (gamification 04): the board-and-panel layout, plus the score card. */
 .game-actions .btn-link {
   align-self: center;
   justify-self: center;
@@ -1454,15 +1469,6 @@ button:disabled {
   color: var(--muted);
 }
 
-/* Practice: Lines / Punish toggle beside the micro label. */
-.practice-status-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  align-self: stretch;
-}
-
 .practice-kind button {
   padding: 4px 10px;
   font-size: 12px;
@@ -1515,35 +1521,6 @@ button:disabled {
   background: var(--accent);
 }
 
-.practice-slip {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 4px 0 0;
-  font-size: 15px;
-}
-
-.practice-slip-head s {
-  color: var(--danger);
-}
-
-.slip-consequence {
-  color: var(--danger);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.slip-consequence[data-kind='playable'] {
-  color: var(--muted);
-}
-
-.btn-secondary.practice-review,
-.btn-primary.practice-stop-action {
-  margin-top: 4px;
-  padding: 7px 12px;
-  font-size: 13px;
-}
-
 .practice-actions {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -1560,35 +1537,6 @@ button:disabled {
   font-size: 13px;
   font-weight: 500;
   white-space: nowrap;
-}
-
-/* The idea cue: one quiet line, the piece bold, "New" when it shows by itself. */
-.practice-cue {
-  margin: 4px 0 0;
-  font-size: 15px;
-  line-height: 1.4;
-}
-
-.practice-slip .practice-cue {
-  margin: 0;
-}
-
-.cue-new {
-  margin-right: 8px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: var(--surface-2);
-  color: var(--muted);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  vertical-align: 2px;
-}
-
-/* The Hint button names the rung the next press gives. */
-.hint-rung {
-  color: var(--muted);
 }
 
 .practice-actions button:hover:not(:disabled) {
@@ -1617,27 +1565,12 @@ button:disabled {
 .practice-list-head {
   display: flex;
   flex-shrink: 0;
-  flex-wrap: wrap;
   align-items: baseline;
-  gap: 2px 8px;
   padding: 10px 14px;
   border-bottom: 1px solid var(--border);
   background: var(--surface-2);
   font-size: 12px;
   font-weight: 600;
-}
-
-/* "Line N" has the first row; below it the family, small, then the name, which wraps if it must. */
-.practice-list-head > :first-child {
-  flex: 0 0 100%;
-  white-space: nowrap;
-}
-
-.practice-line-context,
-.practice-line-again {
-  color: var(--muted);
-  font-size: 11px;
-  font-weight: 500;
 }
 
 .practice-list .move-no {
@@ -1677,18 +1610,508 @@ button:disabled {
   line-height: 1;
 }
 
-.practice-counter-caption,
-.practice-progress-row {
+.practice-counter-caption {
   color: var(--muted);
   font-size: 12.5px;
 }
 
-/* "Due today: N" and "New this session: x/10" (progress spec "Panel changes"). */
-.practice-progress-row {
+/* ---- Practice (practice-fork spec §8): This line | header, board, foot | the session. No cards, no borders. ---- */
+
+.practice-shell {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  column-gap: 40px;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px var(--drill-pad-x);
+  overflow: hidden auto;
+  background: var(--surface-2);
+}
+
+.practice-shell[data-wide] {
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.practice-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: var(--drill-board-size);
+  min-width: 0;
+}
+
+.practice-board .board-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.practice-board [data-square]:focus,
+.practice-board [data-square] *:focus {
+  outline: none;
+}
+
+/* The header: the family small, the line's name in the serif face, "again", then the dots at the right. */
+.practice-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 12px;
+  min-height: 36px;
+}
+
+.practice-head-name {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-width: 0;
+}
+
+.practice-line-name {
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font-family: var(--font-serif);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 36px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-synthesis-weight: none;
+}
+
+.practice-line-context,
+.practice-line-again {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.practice-line-context {
+  font-weight: 600;
+}
+
+.practice-head-end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.practice-head .plan-dots {
+  flex-wrap: nowrap;
+}
+
+/* The foot: one quiet line at the left, text buttons at the right. */
+.practice-foot {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 56px;
+}
+
+.practice-foot-left {
+  flex: 1;
+  min-width: 0;
+}
+
+.practice-foot-left p {
+  margin: 0;
+}
+
+.practice-foot-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 4px;
+}
+
+.practice-foot-actions button {
+  padding: 4px 8px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.practice-foot-actions button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.practice-foot-actions button:disabled {
+  color: var(--border-strong);
+}
+
+.practice-foot-actions button[data-primary] {
+  color: var(--accent);
+}
+
+.practice-foot-actions kbd {
+  margin-left: 4px;
+  font: inherit;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+/* The Hint button names the rung the next press gives. */
+.hint-rung {
+  color: var(--edge);
+  font-weight: 400;
+}
+
+.practice-foot-actions button:disabled .hint-rung {
+  color: inherit;
+}
+
+/* The idea cue: the piece bold, "New" when it shows by itself. */
+.practice-cue {
+  display: flex;
+  align-items: baseline;
+  gap: 7px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.practice-cue b {
+  font-weight: 600;
+}
+
+.cue-new {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--hover);
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  line-height: 16px;
+  text-transform: uppercase;
+}
+
+/* A wrong attempt: the tried move struck through, "not quite", the cue, then what the move costs. */
+.practice-slip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 12px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.practice-slip-head {
+  color: var(--danger);
+}
+
+.slip-consequence {
+  flex-basis: 100%;
+  color: var(--danger);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.slip-consequence[data-kind='playable'] {
+  color: var(--muted);
+}
+
+.practice-stop {
+  font-size: 16px;
+  line-height: 24px;
+}
+
+/* The line so far as one row, where there is no line panel. */
+.line-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 24px;
+}
+
+.line-strip [data-mine] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.line-strip [data-replayed] {
+  opacity: 0.5;
+}
+
+.line-strip [data-accent],
+.line-move[data-accent] {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--fork-now);
+  color: var(--on-accent);
+  font-weight: 600;
+  opacity: 1;
+}
+
+.line-strip [data-slip],
+.line-move[data-slip] {
+  color: var(--danger);
+}
+
+/* The result on the board: "4 of 4 clean" in the success tone, a slipped line in the danger tone. */
+.practice-done-chip[data-tone='danger'] {
+  border-color: var(--border);
+  color: var(--danger);
+}
+
+.practice-done-chip[data-tone='danger'] circle {
+  fill: var(--danger);
+}
+
+.practice-done-chip[data-tone='danger'] path {
+  stroke-width: 2;
+}
+
+/* The side panels: plain text on the page. */
+.practice-rail {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 236px;
+  min-width: 0;
+  min-height: 0;
+  padding-top: 48px; /* level with the board's top edge */
+  overflow: hidden auto;
+  font-size: 14px;
+}
+
+.practice-rail--line {
+  justify-self: end;
+}
+
+.practice-rail--session {
+  justify-self: start;
+}
+
+.practice-rail h3 {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.line-rows,
+.session-lines {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.line-rows {
+  gap: 8px;
+}
+
+.line-row {
+  display: grid;
+  grid-template-columns: 22px 62px 1fr;
+  align-items: baseline;
+  row-gap: 1px;
+}
+
+.line-no {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.line-move {
+  justify-self: start;
+  color: var(--muted);
+}
+
+.line-move[data-mine] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.line-move[data-replayed] {
+  opacity: 0.5;
+}
+
+.line-move[data-slip] {
+  color: var(--danger);
+}
+
+.line-move[data-accent] {
+  color: var(--on-accent);
+  opacity: 1;
+}
+
+.line-cue {
+  grid-column: 2 / -1;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.practice-rail .practice-kind {
+  margin-bottom: 22px;
+}
+
+.goal-ring {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 26px;
+  color: var(--muted);
+}
+
+.goal-ring b {
+  color: var(--text);
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.goal-ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+
+.goal-ring-track {
+  stroke: var(--progress-track);
+}
+
+.goal-ring-fill {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+
+.session-lines {
+  gap: 9px;
+}
+
+.session-lines li {
+  display: grid;
+  grid-template-columns: 16px 1fr;
+  align-items: center;
+  column-gap: 10px;
+  color: var(--muted);
+}
+
+.session-lines li[data-state='now'] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.session-lines li[data-state='clean'],
+.session-lines li[data-state='slipped'] {
+  color: var(--text);
+}
+
+.session-line-name i {
+  color: var(--muted);
+  font-style: normal;
+  font-weight: 400;
+}
+
+.session-check circle {
+  fill: var(--success);
+}
+
+.session-check path {
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.session-mark {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin: 0 2px;
+  border: 1.5px solid var(--border-strong);
+  border-radius: 50%;
+}
+
+.session-mark[data-state='now'] {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.session-mark[data-state='slipped'] {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+.session-mark[data-state='skipped'] {
+  background: var(--border-strong);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .practice-cue,
+  .line-row {
+    animation: cue-in 240ms var(--ease-out);
+  }
+
+  .goal-ring-fill {
+    transition: stroke-dasharray 300ms var(--ease-out);
+  }
+}
+
+@keyframes cue-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* Phones: the header wraps (the name, then the dots and the toggle); the cue wraps under its piece. */
+@media (max-width: 760px) {
+  .practice-shell {
+    padding-block: 12px;
+  }
+
+  .practice-head {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .practice-head-name {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+
+  .practice-line-name {
+    font-size: 24px;
+    line-height: 30px;
+    white-space: normal;
+  }
+
+  .practice-head-end {
+    flex-grow: 1;
+    justify-content: space-between;
+  }
+
+  .practice-head .plan-dots {
+    flex-wrap: wrap;
+  }
+
+  .practice-cue {
+    flex-wrap: wrap;
+  }
+
+  .practice-cue .cue-text {
+    flex-basis: 100%;
+  }
+
+  .fork-label {
+    padding: 2px 6px;
+    font-size: 11px;
+  }
 }
 
 /* ---- Brand and landing ---- */

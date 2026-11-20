@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import {
   NEW_PER_SESSION,
-  accuracy,
   chooseLine,
   completeLine,
   finishLine,
@@ -834,30 +833,6 @@ describe('completeLine (Punish: the retry queue)', () => {
 });
 
 // ---------------------------------------------------------------------------
-// accuracy
-// ---------------------------------------------------------------------------
-
-describe('accuracy', () => {
-  it("'—' (em dash) before the first completed line", () => {
-    expect(accuracy(newSession())).toBe('—');
-    expect(accuracy(session({ lineNo: 5, done: 0, clean: 0 }))).toBe('—');
-  });
-
-  it.each([
-    [1, 1, '100%'],
-    [0, 1, '0%'],
-    [2, 3, '67%'],
-    [1, 3, '33%'],
-    [1, 8, '13%'], // 12.5 rounds half up
-    [5, 8, '63%'], // 62.5
-    [3, 4, '75%'],
-    [7, 9, '78%'],
-  ] as const)('clean %i / done %i → %s', (clean, done, pct) => {
-    expect(accuracy(session({ done, clean }))).toBe(pct);
-  });
-});
-
-// ---------------------------------------------------------------------------
 // A whole session, function by function, with the record kept by the progress module
 // ---------------------------------------------------------------------------
 
@@ -909,7 +884,6 @@ describe('session flow: a planned session, a slipped line back after 2 others, t
     ({ s, p } = play(s, p, keysOf(R1b)));
     expect(states(s)).toEqual(['R1b slipped', 'R1a clean', 'R2a clean', 'R1b clean']);
     expect(s).toMatchObject({ lineNo: 4, done: 4, clean: 3 });
-    expect(accuracy(s)).toBe('75%');
     expect(planScore(s.plan)).toEqual({ clean: 3, lines: 3 });
     expect(rng).toHaveBeenCalledTimes(1);
 
@@ -977,7 +951,6 @@ describe('immutability: deep-frozen inputs are never mutated', () => {
       }
       reviewAnyway(s);
       learnMore(s);
-      accuracy(s);
     }
 
     expect(band).toEqual(bandSnap);
@@ -1074,7 +1047,6 @@ describe("smoke: the real Italian's one tree", () => {
     expect(s.stop).toBe('cap');
     expect(s.introduced.length).toBeGreaterThanOrEqual(20);
     expect(s.done).toBe(picked.length);
-    expect(accuracy(s)).toBe('100%');
   });
 
   it('every line from linesOf is a valid drill target that plays out to that leaf without rng', () => {

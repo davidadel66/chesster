@@ -1,6 +1,6 @@
 # 08: Side panels, the phone layout, the end states
 
-Status: ready-for-agent
+Status: ready-for-human (built on `pf/08-panels`; left for a human: the merge into `feat/practice-fork` and the feature branch's merge into master. As built notes are in decisions.md under "Lines / Punish sits at the top of the session panel")
 
 Blocked by: 02 (the plan the session panel lists), 04 (the fork reply the line panel accents), 06 (the cues the line panel shows)
 
@@ -27,18 +27,18 @@ Practice in its final shape: three calm columns at desktop width, one at phone w
 
 ## Acceptance criteria
 
-- [ ] Playwright at 1440 × 900: both panels visible; the page does not scroll; none of the cut texts or counters is present; no move strip under the board.
-- [ ] Playwright: after your first hand-played move with a cue, its row in This line shows the cue; replayed rows are muted; the fork reply's cell is accented; a slipped move's cell is marked.
-- [ ] Playwright: the session panel lists the plan's lines by display name; states follow the dots; the ring's text matches today's tally and goal.
-- [ ] Playwright: a clean line shows "{m} of {m} clean" and the next line starts after 2.2 s; Enter starts it at once; Review opens Explore on the line; Play on starts a bot game from the line's last position.
-- [ ] Playwright: the last line of a plan shows "Session done · … clean" and stays; each of the three actions appears in its case.
-- [ ] Playwright at 390 × 844: no side panel, no horizontal scroll, the board fits the width, the cue and Hint and Skip are below it, the toggle is reachable.
-- [ ] Playwright: Punish mode shows the punish's name, the mistake accented in This line, and completes with the ladder; its stops read as today.
-- [ ] Playwright: `?mode=practice&node=<id>` and Explore's "Practise this line" start on that line in the new shell.
-- [ ] The live region announces "Your move", "Not quite" and the result (asserted by role).
-- [ ] Colours are tokens on `:root`; motion is inside `prefers-reduced-motion: no-preference` blocks.
-- [ ] `.vision/map.json` passes its check with the new steps; `CLAUDE.md` describes the new Practice.
-- [ ] `npm run lint && npm test && npm run build && npm run e2e` green.
+- [x] Playwright at 1440 × 900: both panels visible; the page does not scroll; none of the cut texts or counters is present; no move strip under the board.
+- [x] Playwright: after your first hand-played move with a cue, its row in This line shows the cue; replayed rows are muted; the fork reply's cell is accented; a slipped move's cell is marked.
+- [x] Playwright: the session panel lists the plan's lines by display name; states follow the dots; the ring's text matches today's tally and goal.
+- [x] Playwright: a clean line shows "{m} of {m} clean" and the next line starts after 2.2 s; Enter starts it at once; Review opens Explore on the line; Play on starts a bot game from the line's last position.
+- [x] Playwright: the last line of a plan shows "Session done · … clean" and stays; each of the three actions appears in its case.
+- [x] Playwright at 390 × 844: no side panel, no horizontal scroll, the board fits the width, the cue and Hint and Skip are below it, the toggle is reachable.
+- [x] Playwright: Punish mode shows the punish's name, the mistake accented in This line, and completes with the ladder; its stops read as today.
+- [x] Playwright: `?mode=practice&node=<id>` and Explore's "Practise this line" start on that line in the new shell.
+- [x] The live region announces "Your move", "Not quite" and the result (asserted by role).
+- [x] Colours are tokens on `:root`; motion is inside `prefers-reduced-motion: no-preference` blocks.
+- [x] `.vision/map.json` passes its check with the new steps; `CLAUDE.md` describes the new Practice.
+- [x] `npm run lint && npm test && npm run build && npm run e2e` green.
 
 ## Files likely touched
 
