@@ -1646,7 +1646,8 @@ button:disabled {
   outline: none;
 }
 
-/* The header: the family small, the line's name in the serif face, "again", then the dots at the right. */
+/* The header: the line's name in the serif face, in full (it wraps rather than cut), "again", the family small
+   when it is not the chapter. Without the side panels, the chapter, the dots and the toggle on rows under it. */
 .practice-head {
   display: flex;
   align-items: center;
@@ -1664,13 +1665,12 @@ button:disabled {
 .practice-line-name {
   min-width: 0;
   margin: 0;
-  overflow: hidden;
   font-family: var(--font-serif);
   font-size: 28px;
   font-weight: 400;
   line-height: 36px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
   font-synthesis-weight: none;
 }
 
@@ -1732,6 +1732,7 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
+.chapter-sep,
 .chapter-progress {
   flex-shrink: 0;
   color: var(--muted);
@@ -1979,6 +1980,29 @@ button:disabled {
   justify-self: start;
 }
 
+/* In the session panel the picker is the list's heading, and its list opens in place, above the lines. */
+.practice-rail .chapter-picker {
+  margin: 0 0 10px;
+}
+
+.practice-rail .chapter-toggle {
+  max-width: 100%;
+  text-align: left;
+}
+
+.practice-rail .chapter-name {
+  overflow: visible;
+  white-space: normal;
+}
+
+.practice-rail .chapter-list {
+  position: static;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  margin-top: 6px;
+}
+
 .practice-rail h3 {
   margin: 0 0 10px;
   color: var(--muted);
@@ -2101,6 +2125,17 @@ button:disabled {
 .session-lines li[data-state='clean'],
 .session-lines li[data-state='slipped'] {
   color: var(--text);
+}
+
+/* A line coming back after a slip: "again" at the row's end. */
+.session-lines li[data-again] {
+  grid-template-columns: 16px 1fr auto;
+}
+
+.session-again {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 400;
 }
 
 .session-line-name i {

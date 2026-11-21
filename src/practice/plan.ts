@@ -148,13 +148,26 @@ export function planScore(plan: PlanEntry[]): { clean: number; lines: number } {
   return { clean: [...latest.values()].filter(Boolean).length, lines: latest.size }
 }
 
+/** One row of the session list (`planRows`). */
+export interface PlanRow {
+  leafId: string
+  state: PlanEntry['state']
+  /** Its retry, after a slip, is still to play or in hand. */
+  again: boolean
+}
+
 /**
  * The session list's rows (practice-fork spec §8): one per line, in the order first planned, each with its
  * latest state. A line that came back after a slip does not add a row: it shows slipped until its turn comes
- * again, then now, then how that went.
+ * again, then now, then how that went. `again` while its retry is still to play or in hand.
  */
-export function planRows(plan: PlanEntry[]): { leafId: string; state: PlanEntry['state'] }[] {
-  const rows = new Map<string, PlanEntry['state']>()
-  for (const e of plan) if (e.state !== 'next' || !rows.has(e.leafId)) rows.set(e.leafId, e.state)
-  return [...rows].map(([leafId, state]) => ({ leafId, state }))
+export function planRows(plan: PlanEntry[]): PlanRow[] {
+  const rows = new Map<string, PlanRow>()
+  for (const e of plan) {
+    const row = rows.get(e.leafId) ?? { leafId: e.leafId, state: e.state, again: false }
+    if (e.state !== 'next') row.state = e.state
+    if (e.retryOf !== null) row.again = e.state === 'next' || e.state === 'now'
+    rows.set(e.leafId, row)
+  }
+  return [...rows.values()]
 }

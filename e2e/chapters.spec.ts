@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { mulberry32 } from '../src/drill';
+import { AVAILABLE } from '../src/openings';
 import { chapterOf, chaptersOf } from '../src/practice/chapters';
 import { displayName, lineNames } from '../src/practice/names';
 import { planLines } from '../src/practice/plan';
@@ -18,28 +19,28 @@ const read = (id: string): OpeningTree =>
 const ITALIAN = read('italian');
 const SICILIAN = read('sicilian');
 
-/** The leaf id of each line name, so a dot's title tells which line (and so which chapter) it is. */
-const leafByName = (tree: OpeningTree): Map<string, string> =>
-  new Map([...lineNames(tree)].map(([leafId, name]) => [displayName(name), leafId]));
+/** The plan's lines: the session list's rows at desktop width, the header's dots where the side panels are not. */
+const planned = (page: Page) => page.locator('[data-testid="session-line"], [data-testid="plan-dot"]');
 
-const dots = (page: Page) => page.getByTestId('plan-dot');
-const dotTitles = (page: Page): Promise<string[]> => dots(page).evaluateAll((els) => els.map((el) => el.getAttribute('title') ?? ''));
-
-/** The chapter of each planned line shown in the header's dots. */
-async function dotChapters(page: Page, tree: OpeningTree): Promise<(string | null)[]> {
-  const byName = leafByName(tree);
-  return (await dotTitles(page)).map((title) => {
-    const leafId = byName.get(title);
-    if (leafId === undefined) throw new Error(`no line is named ${title}`);
-    return chapterOf(tree, leafId);
-  });
+/** The chapter of each planned line, by its leaf id. */
+async function planChapters(page: Page, tree: OpeningTree): Promise<(string | null)[]> {
+  const leaves = await planned(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-leaf') ?? ''));
+  return leaves.map((leafId) => chapterOf(tree, leafId));
 }
 
 async function enterPractice(page: Page): Promise<void> {
   await page.getByTestId('mode-practice').click();
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
-  await expect(dots(page).first()).toBeVisible();
+  await expect(planned(page).first()).toBeVisible();
 }
+
+/** The text a sighted reader sees in `el` (the visually hidden parts left out), whitespace collapsed. */
+const shownText = (page: Page, selector: string): Promise<string> =>
+  page.locator(selector).evaluate((el) => {
+    const copy = el.cloneNode(true) as typeof el;
+    for (const hidden of copy.querySelectorAll('.visually-hidden')) hidden.remove();
+    return (copy.textContent ?? '').replace(/\s+/g, ' ').trim();
+  });
 
 const stored = (page: Page) =>
   page.evaluate(() => (globalThis as unknown as { localStorage: { getItem(k: string): string | null } }).localStorage.getItem('chess-tree:progress'));
@@ -47,7 +48,7 @@ const stored = (page: Page) =>
 test('chapters: a fresh Italian session plans new lines from the most played chapter only, and the header names it with its progress', async ({ page }) => {
   await page.goto('/?seed=42#/italian');
   await enterPractice(page);
-  const chapters = await dotChapters(page, ITALIAN);
+  const chapters = await planChapters(page, ITALIAN);
   expect(chapters.length).toBeGreaterThan(0);
   expect(new Set(chapters)).toEqual(new Set(['g8f6']));
   await expect(page.getByTestId('chapter-name')).toHaveText('Two Knights Defense');
@@ -56,6 +57,46 @@ test('chapters: a fresh Italian session plans new lines from the most played cha
   // Punish has no chapters.
   await page.getByTestId('practice-kind-punish').click();
   await expect(page.getByTestId('chapter-toggle')).toHaveCount(0);
+});
+
+test('the Practice header at 1440 carries only the line: the longest line name in the data in full, nothing overflowing; the chapter picker heads the session list; no dots', async ({ page }) => {
+  const [openingId, leafId, name] = AVAILABLE.flatMap((id) => [...lineNames(read(id))].map(([leaf, n]) => [id, leaf, displayName(n)] as const)).reduce(
+    (a, b) => (b[2].length > a[2].length ? b : a),
+  );
+  expect(name, 'data: the longest line name of every opening').toBe('Accelerated London System · 4.Nf3 · 5.Bxd6');
+  await page.goto(`/#/learn/${openingId}?node=${leafId}&mode=practice`);
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('practice-line-name')).toHaveText(name);
+  // The row holds the name and nothing else: no family (it would repeat the chapter), no picker, no dots.
+  expect(await shownText(page, '.practice-head')).toBe(name);
+  await expect(page.locator('.practice-head [data-testid="chapter-toggle"]')).toHaveCount(0);
+  await expect(page.getByTestId('plan-dots')).toHaveCount(0);
+  // In full: not cut, not overflowing the header, the header no wider than the board.
+  const fits = await page.evaluate(() => {
+    const d = (globalThis as unknown as { document: { querySelector(s: string): { scrollWidth: number; clientWidth: number; getBoundingClientRect(): { left: number; right: number } } } }).document;
+    const [title, head, board] = ['[data-testid="practice-line-name"]', '.practice-head', '.practice-board'].map((s) => d.querySelector(s));
+    const [t, h, b] = [title, head, board].map((el) => el.getBoundingClientRect());
+    return { title: title.scrollWidth <= title.clientWidth, head: head.scrollWidth <= head.clientWidth, inside: t.left >= h.left && t.right <= h.right, width: h.right <= b.right + 1 && h.left >= b.left - 1 };
+  });
+  expect(fits).toEqual({ title: true, head: true, inside: true, width: true });
+  // The chapter is the session's scope: its picker replaces the list's "Session" label.
+  const session = page.getByTestId('practice-session');
+  await expect(session.getByTestId('chapter-toggle')).toBeVisible();
+  await expect(session.locator('h3')).toHaveCount(0);
+  const [toggle, list] = [await session.getByTestId('chapter-toggle').boundingBox(), await session.locator('.session-lines').boundingBox()];
+  expect(toggle!.y + toggle!.height, 'the picker is above the list').toBeLessThanOrEqual(list!.y);
+  if (process.env.HEADER_SHOTS) await page.screenshot({ path: `${process.env.HEADER_SHOTS}/longest-name-1440.png` });
+});
+
+test('the line\'s family is shown only when it is not the chapter: the Fritz Variation (Two Knights Defense) in the Two Knights chapter has none; the Polerio lines keep theirs', async ({ page }) => {
+  const leafOf = (shown: string) => [...lineNames(ITALIAN)].find(([, n]) => displayName(n) === shown)![0];
+  await page.goto(`/#/learn/italian?node=${leafOf('Fritz Variation')}&mode=practice`);
+  await expect(page.getByTestId('practice-line-name')).toHaveText('Fritz Variation');
+  await expect(page.getByTestId('chapter-name')).toHaveText('Two Knights Defense');
+  await expect(page.getByTestId('practice-line-context')).toHaveCount(0);
+  await page.goto(`/#/learn/italian?node=${leafOf('Bogoljubow Variation · 8…Bb7')}&mode=practice`);
+  await expect(page.getByTestId('practice-line-name')).toHaveText('Bogoljubow Variation · 8…Bb7');
+  await expect(page.getByTestId('practice-line-context')).toHaveText('Polerio Defense');
 });
 
 test('chapters: the picker lists the four chapters most played first; picking 3…Bc5 plans its lines at once, and the pick survives a reload', async ({ page }) => {
@@ -70,6 +111,11 @@ test('chapters: the picker lists the four chapters most played first; picking 3�
     /^Paris Defense 3…d6\s*0 of 5 lines$/,
   ]);
   await expect(options.first()).toHaveAttribute('aria-current', 'true');
+  // It opens in the session panel, on screen.
+  const listBox = await page.getByTestId('chapter-list').boundingBox();
+  expect(listBox!.x + listBox!.width, 'the list is on screen').toBeLessThanOrEqual(1440);
+  await expect(page.getByTestId('practice-session').getByTestId('chapter-list')).toBeVisible();
+  if (process.env.HEADER_SHOTS) await page.screenshot({ path: `${process.env.HEADER_SHOTS}/picker-open-1440.png` });
   // Escape closes it and gives focus back.
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('chapter-list')).toHaveCount(0);
@@ -80,13 +126,13 @@ test('chapters: the picker lists the four chapters most played first; picking 3�
   await expect(page.getByTestId('chapter-list')).toHaveCount(0);
   await expect(page.getByTestId('chapter-name')).toHaveText('Classical Variation');
   await expect(page.getByTestId('chapter-progress')).toHaveText('0 of 9 lines learned');
-  await expect.poll(async () => new Set(await dotChapters(page, ITALIAN))).toEqual(new Set(['f8c5']));
+  await expect.poll(async () => new Set(await planChapters(page, ITALIAN))).toEqual(new Set(['f8c5']));
   await expect.poll(async () => JSON.parse((await stored(page)) ?? '{}').chapters?.italian?.id).toBe('f8c5');
 
   await page.reload();
   await enterPractice(page);
   await expect(page.getByTestId('chapter-name')).toHaveText('Classical Variation');
-  expect(new Set(await dotChapters(page, ITALIAN))).toEqual(new Set(['f8c5']));
+  expect(new Set(await planChapters(page, ITALIAN))).toEqual(new Set(['f8c5']));
 });
 
 test('chapters: due lines in two chapters come first, grouped by chapter, then new lines from the current chapter; the picker shows the due counts', async ({ page }) => {
@@ -112,7 +158,7 @@ test('chapters: due lines in two chapters come first, grouped by chapter, then n
   }, text);
   await page.goto('/?seed=42#/italian');
   await enterPractice(page);
-  expect(await dotChapters(page, ITALIAN)).toEqual(plan);
+  expect(await planChapters(page, ITALIAN)).toEqual(plan);
   await expect(page.getByTestId('chapter-name')).toHaveText('Two Knights Defense');
   await page.getByTestId('chapter-toggle').click();
   const dueOf = (keysOfChapter: string[]) => keysOfChapter.filter((k) => keys.has(k)).length;
@@ -128,16 +174,21 @@ test('chapters as Black (the Sicilian): new lines from 2.Nf3, the most played of
   expect(first.reply).toBe('2.Nf3');
   await expect(page.getByTestId('chapter-name')).toHaveText(first.name);
   await expect(page.getByTestId('chapter-progress')).toHaveText(`0 of ${first.leafIds.length} lines learned`);
-  expect(new Set(await dotChapters(page, SICILIAN))).toEqual(new Set(['g1f3']));
+  expect(new Set(await planChapters(page, SICILIAN))).toEqual(new Set(['g1f3']));
   await page.getByTestId('chapter-toggle').click();
   await expect(page.getByTestId('chapter-option')).toHaveCount(chaptersOf(SICILIAN).length);
   await expect(page.getByTestId('chapter-option').nth(1)).toContainText('2.Bc4');
 });
 
-test('chapters at 390 × 844: the chapter has a row of its own in the header, the list opens on screen, and a pick works; no sideways scroll', async ({ page }) => {
+test('chapters at 390 × 844: under the line name, the chapter has a row of its own and the dots one after it; the list opens on screen, and a pick works; no sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?seed=42#/italian');
   await enterPractice(page);
+  await expect(page.getByTestId('practice-session')).toHaveCount(0);
+  const [name, picker, dots] = await Promise.all(['practice-line-name', 'chapter-toggle', 'plan-dots'].map((id) => page.getByTestId(id).boundingBox()));
+  expect(picker!.y, 'the chapter under the name').toBeGreaterThanOrEqual(name!.y + name!.height - 1);
+  expect(dots!.y, 'the dots under the chapter').toBeGreaterThanOrEqual(picker!.y + picker!.height - 1);
+  if (process.env.HEADER_SHOTS) await page.screenshot({ path: `${process.env.HEADER_SHOTS}/phone-390.png` });
   const within = async (testId: string) => {
     const box = await page.getByTestId(testId).boundingBox();
     if (box === null) throw new Error(`${testId} is not rendered`);
@@ -147,6 +198,7 @@ test('chapters at 390 × 844: the chapter has a row of its own in the header, th
   for (const id of ['chapter-toggle', 'practice-kind-lines', 'practice-kind-punish']) await within(id);
   await page.getByTestId('chapter-toggle').click();
   await within('chapter-list');
+  if (process.env.HEADER_SHOTS) await page.screenshot({ path: `${process.env.HEADER_SHOTS}/phone-390-picker-open.png` });
   const sideways = () =>
     page.evaluate(() => {
       const g = globalThis as unknown as { innerWidth: number; document: { documentElement: { scrollWidth: number } } };
@@ -155,6 +207,6 @@ test('chapters at 390 × 844: the chapter has a row of its own in the header, th
   expect(await sideways()).toBe(false);
   await page.getByTestId('chapter-option').nth(2).click();
   await expect(page.getByTestId('chapter-name')).toHaveText('Anti-Fried Liver Defense');
-  await expect.poll(async () => new Set(await dotChapters(page, ITALIAN))).toEqual(new Set(['h7h6']));
+  await expect.poll(async () => new Set(await planChapters(page, ITALIAN))).toEqual(new Set(['h7h6']));
   expect(await sideways()).toBe(false);
 });

@@ -7,7 +7,8 @@ import type { PracticeKind } from './PracticePanel'
 const PUNISH_DOTS = 12
 
 /**
- * The session plan as dots (practice-fork spec "8. Screen and components": the header): one per planned line,
+ * The session plan as dots (practice-fork spec "8. Screen and components": the header, only where the side panels
+ * are not; there the session list has the plan): one per planned line,
  * its state by colour and shape, the line's name as its label. A line back after a slip is a dashed dot. In
  * Punish: the punishes done and the one in hand.
  */
@@ -24,6 +25,7 @@ export function PlanDots({ tree, kind, plan: whole }: { tree: OpeningTree; kind:
             key={i}
             className="plan-dot"
             data-testid="plan-dot"
+            data-leaf={entry.leafId}
             data-state={entry.state}
             data-retry={entry.retryOf !== null || undefined}
             aria-current={entry.state === 'now' ? 'step' : undefined}

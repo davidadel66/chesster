@@ -1,12 +1,11 @@
 import type { ReactNode } from 'react'
 import type { PracticeName } from '../practice/names'
+import type { PlanRow } from '../practice/plan'
 import type { PlanEntry } from '../practice/session'
 
 /** One row of the session list: a line (or punish) by name, with its latest state (`planRows`). */
-export interface SessionRow {
-  id: string
+export interface SessionRow extends PlanRow {
   name: PracticeName
-  state: PlanEntry['state']
 }
 
 const RADIUS = 17
@@ -44,31 +43,43 @@ interface SessionPanelProps {
   /** The Lines / Punish toggle. */
   toggle: ReactNode
   today: { reviews: number; goal: number }
+  /** What heads the list: the chapter picker (the session's scope); null for the "Session" label (Punish). */
+  listHead: ReactNode
   rows: SessionRow[]
 }
 
 /** The session (practice-fork spec §8; the right panel): the toggle, today's goal, and the session's lines by name. */
-export function SessionPanel({ toggle, today, rows }: SessionPanelProps) {
+export function SessionPanel({ toggle, today, listHead, rows }: SessionPanelProps) {
   return (
     <aside className="practice-rail practice-rail--session" data-testid="practice-session" aria-label="Session and today’s goal">
       {toggle}
       <GoalRing reviews={today.reviews} goal={today.goal} />
+      {listHead ?? (rows.length > 0 && <h3>Session</h3>)}
       {rows.length > 0 && (
-        <>
-          <h3>Session</h3>
-          <ol className="session-lines">
-            {rows.map((row) => (
-              <li key={row.id} data-testid="session-line" data-state={row.state} aria-current={row.state === 'now' ? 'step' : undefined}>
-                <Mark state={row.state} />
-                <span className="session-line-name">
-                  {row.name.title}
-                  {row.name.replies.length > 0 && <i> · {row.name.replies.join(' · ')}</i>}
-                  <span className="visually-hidden">, {row.state}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
-        </>
+        <ol className="session-lines" aria-label="This session’s lines">
+          {rows.map((row) => (
+            <li
+              key={row.leafId}
+              data-testid="session-line"
+              data-leaf={row.leafId}
+              data-state={row.state}
+              data-again={row.again || undefined}
+              aria-current={row.state === 'now' ? 'step' : undefined}
+            >
+              <Mark state={row.state} />
+              <span className="session-line-name">
+                {row.name.title}
+                {row.name.replies.length > 0 && <i> · {row.name.replies.join(' · ')}</i>}
+                <span className="visually-hidden">, {row.state}</span>
+              </span>
+              {row.again && (
+                <small className="session-again">
+                  <span className="visually-hidden">, </span>again
+                </small>
+              )}
+            </li>
+          ))}
+        </ol>
       )}
     </aside>
   )
