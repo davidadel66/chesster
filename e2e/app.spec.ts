@@ -1755,7 +1755,7 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   await expect(doneChip(page)).toHaveText(doneSub(L, 0));
   await expect(doneChip(page)).toHaveAttribute('data-tone', 'success');
   await expect(lineName(page)).toHaveText('Fried Liver Attack · 7…Ke6');
-  await expect(page.locator('.practice-foot-actions button')).toHaveText(['Review', 'Play on', /^Next/]);
+  await expect(page.locator('.practice-foot-actions button')).toHaveText(['Why', 'Review', 'Play on', /^Next/]);
   for (const id of ['practice-hint', 'practice-skip']) await expect(page.getByTestId(id), id).toHaveCount(0);
   await page.screenshot({ path: 'test-results/practice.png' });
 
@@ -2310,6 +2310,11 @@ test('fits one screen, Practice: at the start, after a wrong move, and at the en
   await expect(reviewButton(page)).toBeVisible();
   softly(await oneScreenViolations(page, ['practice-this-line', 'practice-session', 'practice-review', 'practice-play-on', 'practice-next', 'practice-done-chip'], panels), 'Practice fits one screen at the end of a line').toEqual([]);
   softly(await page.getByTestId('practice-this-line').evaluate((el) => el.scrollHeight <= el.clientHeight), 'the whole line shows without scrolling').toBe(true);
+
+  // Why's note in the foot (easier-learning 04): still one screen.
+  await page.getByTestId('practice-why').click();
+  await expect(page.getByTestId('practice-note')).toBeVisible();
+  softly(await oneScreenViolations(page, ['practice-this-line', 'practice-session', 'practice-why', 'practice-next', 'practice-note'], panels), 'Practice fits one screen with a note open').toEqual([]);
 });
 
 test('practice board does not jump: the board stays put while the opponent replies, the cue changes and a wrong move shows its line', async ({ page }) => {
@@ -4782,6 +4787,145 @@ test('practice This line: a move you play by hand gains its cue under its row; a
   await expect(thisLine(page).getByTestId('line-cue')).toHaveText([await lineCueOf(L2.steps[first].before, L2.steps[first].uci)]);
 });
 
+// ---------------------------------------------------------------------------------------------
+// easier-learning 04: Why, after your move. A quiet "Why" in the foot shows the note of the move you last played
+// by hand in the foot's left slot; at desktop width a click on a played move in This line does the same. While a
+// note is open the reply and the next line wait; it costs nothing.
+// ---------------------------------------------------------------------------------------------
+
+const whyButton = (page: Page) => page.getByTestId('practice-why');
+const practiceNote = (page: Page) => page.getByTestId('practice-note');
+const footButtons = (page: Page) => page.locator('.practice-foot-actions button');
+
+test('practice Why (easier-learning 04): after 1.e4 by hand, Why shows its note in the foot and the reply waits; a second press or Escape closes it and the reply comes; your next move closes it; it costs nothing; at the end of a line it holds the next line', async ({ page }) => {
+  test.setTimeout(60_000);
+  const L = await seededLine(TREE, oneTree(TREE), 42);
+  expect(L.steps[0].uci, 'the Italian starts 1.e4').toBe('e2e4');
+  const last = L.steps[L.steps.length - 1];
+  const e4Note = await noteOf(DEFAULT_POSITION, 'e2e4');
+  const lastNote = await noteOf(fenAfterMoves(last.before), last.uci);
+
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await expect(whyButton(page), 'nothing played by hand yet').toHaveCount(0);
+
+  // 1.e4 by hand: Why joins the foot, first, the note closed.
+  await clickMove(page, 'e2e4');
+  await expect(drillStatus(page)).toHaveText('Black replies…');
+  await expect(footButtons(page)).toHaveText(['Why', 'Hint', 'Skip']);
+  await expect(whyButton(page)).toHaveAttribute('aria-expanded', 'false');
+  await expect(practiceNote(page)).toHaveCount(0);
+
+  // Pressed: 1.e4's note alone in the foot's left slot, and the reply waits as long as it is open.
+  await whyButton(page).click();
+  await expect(practiceNote(page)).toHaveText(e4Note);
+  await expect(page.locator('.practice-foot-left')).toHaveText(e4Note);
+  await expect(whyButton(page)).toHaveAttribute('aria-expanded', 'true');
+  await page.clock.runFor(OPPONENT_MS * 4);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), 'the reply waits while the note is open').toHaveAttribute('data-line', lineAttr(['e2e4']));
+  await expect(drillStatus(page)).toHaveText('Black replies…');
+
+  // A second press closes it; Escape too; then the reply comes.
+  await whyButton(page).click();
+  await expect(practiceNote(page), 'a second press closes it').toHaveCount(0);
+  await whyButton(page).click();
+  await expect(practiceNote(page)).toHaveText(e4Note);
+  await page.keyboard.press('Escape');
+  await expect(practiceNote(page), 'Escape closes it').toHaveCount(0);
+  await expect(whyButton(page)).toHaveAttribute('aria-expanded', 'false');
+  await clockedReply(page, L.steps[1].before);
+  await expect(drillStatus(page)).toHaveText('Your move');
+
+  // At your move Why still reads 1.e4; its note takes the cue's place until your next move, which closes it.
+  await expect(page.getByTestId('practice-cue')).toBeVisible();
+  await whyButton(page).click();
+  await expect(practiceNote(page)).toHaveText(e4Note);
+  await expect(page.getByTestId('practice-cue')).toHaveCount(0);
+  await clickMove(page, L.steps[1].uci);
+  await expect(practiceNote(page), 'your next move closes it').toHaveCount(0);
+  await clockedReply(page, L.steps[2].before);
+
+  // The rest of the line: every move clean, though Why was pressed.
+  await playLine(page, L, { from: 2, clocked: true });
+  await expect(doneChip(page), 'Why costs nothing').toHaveText(doneSub(L, 0));
+  await expect(doneChip(page)).toHaveAttribute('data-tone', 'success');
+
+  // The end of the line: Why beside Review, Play on and Next; open, it holds the next line past 2.2s.
+  await expect(footButtons(page)).toHaveText(['Why', 'Review', 'Play on', /^Next/]);
+  await whyButton(page).click();
+  await expect(practiceNote(page)).toHaveText(lastNote);
+  await page.clock.runFor(AUTO_NEXT_MS + 500);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(lineNo(page), 'the next line waits while the note is open').toHaveText('Line 1');
+  await expect(doneChip(page)).toHaveText(doneSub(L, 0));
+  // Closed, the next line goes on.
+  await page.keyboard.press('Escape');
+  await expect(practiceNote(page)).toHaveCount(0);
+  await clockedNextLine(page, 2);
+  await expect(whyButton(page), 'a new line: nothing played by hand yet').toHaveCount(0);
+});
+
+test('practice This line notes (easier-learning 04): at 1440 wide a click on a played move shows its note in the foot, the same way as Why; the reply you are to answer is not clickable', async ({ page }) => {
+  test.setTimeout(60_000);
+  const L = await seededLine(TREE, oneTree(TREE), 42);
+  const e4Note = await noteOf(DEFAULT_POSITION, 'e2e4');
+  const e5Note = await noteOf(fenAfterMoves(['e2e4']), L.steps[1].before[1]);
+  const end = L.finalMoves.length - 1;
+  const endNote = await noteOf(fenAfterMoves(L.finalMoves.slice(0, end)), L.finalMoves[end]);
+  const cellButton = (san: string) => thisLine(page).getByRole('button', { name: san, exact: true });
+
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await clickMove(page, 'e2e4');
+  await clockedReply(page, L.steps[1].before);
+
+  // 1…e5 is the reply you are to answer: not a button, and a click on it shows nothing.
+  await expect(lineCells(page)).toHaveText(['e4', 'e5']);
+  await expect(cellButton('e5')).toHaveCount(0);
+  await lineCells(page).nth(1).click();
+  await expect(practiceNote(page)).toHaveCount(0);
+  await expect(page.getByTestId('practice-cue'), 'the cue stays').toBeVisible();
+
+  // 1.e4 shows its note in the cue's place; a second click closes it.
+  await cellButton('e4').click();
+  await expect(practiceNote(page)).toHaveText(e4Note);
+  await expect(cellButton('e4')).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByTestId('practice-cue')).toHaveCount(0);
+  await cellButton('e4').click();
+  await expect(practiceNote(page)).toHaveCount(0);
+  await expect(page.getByTestId('practice-cue')).toBeVisible();
+
+  // Answered, 1…e5 is clickable; open, its note holds the next reply until Escape.
+  await clickMove(page, L.steps[1].uci);
+  await cellButton('e5').click();
+  await expect(practiceNote(page)).toHaveText(e5Note);
+  await page.clock.runFor(OPPONENT_MS * 4);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), 'the reply waits while the note is open').toHaveAttribute('data-line', lineAttr(L.steps[2].before.slice(0, -1)));
+  await page.keyboard.press('Escape');
+  await expect(practiceNote(page)).toHaveCount(0);
+  await clockedReply(page, L.steps[2].before);
+  const toAnswer = sanLine(L.steps[2].before).at(-1)!;
+  await expect(lineCells(page).last()).toHaveText(toAnswer);
+  await expect(cellButton(toAnswer), 'the next reply to answer is not clickable').toHaveCount(0);
+  await expect(cellButton('e5'), 'the one before it is').toHaveCount(1);
+
+  // The line's end: every move is clickable; open, a note holds the next line; closed, Next goes on.
+  await playLine(page, L, { from: 2, clocked: true });
+  await expect(doneChip(page), 'reading notes costs nothing').toHaveText(doneSub(L, 0));
+  await expect(thisLine(page).getByRole('button')).toHaveCount(L.finalMoves.length);
+  await lineCells(page).last().click();
+  await expect(practiceNote(page)).toHaveText(endNote);
+  await page.clock.runFor(AUTO_NEXT_MS + 500);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(lineNo(page), 'the next line waits while the note is open').toHaveText('Line 1');
+  await lineCells(page).last().click();
+  await expect(practiceNote(page), 'a second click closes it').toHaveCount(0);
+  await page.getByTestId('practice-next').click();
+  await expect(lineNo(page)).toHaveText('Line 2');
+});
+
 test('practice end of a line: Enter starts the next line at once; Play on starts a bot game from the line’s last position', async ({ page }) => {
   test.setTimeout(120_000);
   const [L1, L2] = await freshPlan(TREE, 42);
@@ -5589,6 +5733,10 @@ test('Punish mode still drills a leaf mistake: with the Fried Liver punish due, 
   await expect(page.getByTestId('session-line')).toHaveText(['Fried Liver Attack · 8…Nb4?, now']);
   await expect(page.getByTestId('practice-hint')).toHaveText('Hint piece');
   if (process.env.PF08_SHOTS) await page.screenshot({ path: `${process.env.PF08_SHOTS}/punish-1440.png` });
+  // The mistake is the reply you are to answer: its note stays shut (easier-learning 04), and no Why yet.
+  const mistakeCell = page.getByTestId('practice-this-line').getByRole('button', { name: 'Nb4', exact: true });
+  await expect(mistakeCell).toHaveCount(0);
+  await expect(page.getByTestId('practice-why')).toHaveCount(0);
 
   await clickMove(page, mistake.punish.uci);
   await expect(drillStatus(page)).toHaveText('Punished!');
@@ -5598,6 +5746,14 @@ test('Punish mode still drills a leaf mistake: with the Fried Liver punish due, 
   await expect(cells.last()).not.toHaveAttribute('data-replayed');
   expect(await rowStates(page)).toEqual(['clean']);
   await expect(page.getByTestId('session-line')).toHaveText(['Fried Liver Attack · 8…Nb4?, clean']);
+
+  // Why: the punish's note; punished, the mistake's note opens from This line.
+  const afterMistake = fenAfterMoves([...line, mistake.uci]);
+  await page.getByTestId('practice-why').click();
+  await expect(page.getByTestId('practice-note')).toHaveText(await noteOf(afterMistake, mistake.punish.uci));
+  await mistakeCell.click();
+  await expect(page.getByTestId('practice-note')).toHaveText(await noteOf(fenAfterMoves(line), mistake.uci));
+  await expect(doneChip(page), 'reading costs nothing').toHaveText('1 of 1 clean');
 });
 
 test('Punish mode hint ladder: two presses (piece, then move) solve the punish, recorded as a slip', async ({ page }) => {

@@ -33,6 +33,7 @@ import { KindToggle, PracticeHeader } from './PracticeHeader'
 import { SessionPanel } from './SessionPanel'
 import type { SessionRow } from './SessionPanel'
 import { Board } from './StudyBoard'
+import { noteFor } from './lineView'
 
 /** design-v2 §4.3 / inventory §1.10 timings. */
 export const OPPONENT_MS = 550
@@ -186,6 +187,14 @@ export function PracticePanel({
   const [hand, setHand] = useState<{ ply: number; clean: boolean }[]>([])
   const handClean = hand.filter((h) => h.clean).length
   const lastHand = hand.at(-1)?.ply ?? -1
+  const line = useMemo(() => replayUcis(drill.moves), [drill.moves])
+  // The note open in the foot (easier-learning 04), by its move's ply: Why's (your last move by hand) or a move
+  // clicked in This line. A try at your move or a Hint press closes it, as does Escape or a second press.
+  const [noteAt, setNoteAt] = useState<number | null>(null)
+  const noteText = noteAt === null ? undefined : noteFor(notes, line, noteAt)
+  const noteOpen = noteText !== undefined
+  const whyNote = noteFor(notes, line, lastHand)
+  const toggleNote = (at: number) => setNoteAt((open) => (open === at ? null : at))
 
   const stopped = stop !== null
   const settled = kind === 'lines' ? session.settled : NONE_SETTLED
@@ -232,12 +241,14 @@ export function PracticePanel({
   // Timers call the latest props through effect events; a newer drill state cancels a pending one.
   // A ply that plays itself (the opponent's, or yours when settled) is no review.
   const selfDelay = replaying ? (ply === 0 ? REPLAY_START_MS : REPLAY_PLY_MS) : forkPause ? FORK_PAUSE_MS : OPPONENT_MS
+  // An open note holds the ply at the normal pace (the reply); the replay and the fork pause go on.
   const selfPlay = useEffectEvent(() => onDrill(playItself(drill, rng)))
+  const held = noteOpen && !replaying && !forkPause
   useEffect(() => {
-    if (!playsItself) return
+    if (!playsItself || held) return
     const timer = setTimeout(selfPlay, selfDelay)
     return () => clearTimeout(timer)
-  }, [drill, playsItself, selfDelay])
+  }, [drill, playsItself, selfDelay, held])
 
   // Skip the replay: Space, Enter, → or a click on the board goes to the first ply that waits for you.
   const skipReplay = useEffectEvent(() => onDrill(takeOver(drill, settled, rng)))
@@ -256,6 +267,7 @@ export function PracticePanel({
   const playMoveRung = useEffectEvent(() => {
     if (expected === null) return
     setSelected(null)
+    setNoteAt(null)
     onDrill(submitMove(drill, expected))
     onReview(moveKey(drill.fen, expected), false) // the move rung is a slip
     setHand((h) => [...h, { ply, clean: false }])
@@ -268,12 +280,13 @@ export function PracticePanel({
     return () => clearTimeout(timer)
   }, [moveShown, ply, yourMove, newMove])
 
+  // After the plan's last line nothing follows by itself; an open note holds the next line until it closes.
   const nextLine = useEffectEvent(() => onNextLine())
   useEffect(() => {
-    if (drill.status !== 'complete' || stopped) return // after the plan's last line nothing follows by itself
+    if (drill.status !== 'complete' || stopped || noteOpen) return
     const timer = setTimeout(nextLine, NEXT_LINE_MS)
     return () => clearTimeout(timer)
-  }, [drill.status, stopped])
+  }, [drill.status, stopped, noteOpen])
 
   // Enter is Next (a button or link in focus keeps the key).
   const complete = drill.status === 'complete'
@@ -287,6 +300,16 @@ export function PracticePanel({
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [complete, stopped])
+
+  // Escape closes the note.
+  useEffect(() => {
+    if (!noteOpen) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setNoteAt(null)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [noteOpen])
 
   useEffect(() => {
     if (flash === null) return
@@ -302,6 +325,7 @@ export function PracticePanel({
     const uci = from + to + (promotes ? 'q' : '')
     const next = submitMove(drill, uci)
     onDrill(next)
+    setNoteAt(null)
     if (next.lastResult === 'correct') {
       setSelected(null)
       // Exactly one review per move, once it's played.
@@ -344,11 +368,11 @@ export function PracticePanel({
   const hint = () => {
     if (rungs.next === null) return
     slipOnce()
+    setNoteAt(null)
     setPressed({ ply, asked: press(rungs) })
   }
 
   // The board's square layers.
-  const line = useMemo(() => replayUcis(drill.moves), [drill.moves])
   const squareStyles: Record<string, CSSProperties> = {}
   const paint = (square: string, style: CSSProperties) => {
     squareStyles[square] = { ...squareStyles[square], ...style }
@@ -417,8 +441,11 @@ export function PracticePanel({
   // The moves so far, as the line panel shows them. A punish drill opens on its position: the moves to it are
   // muted like a replay, and the mistake takes the fork reply's accent.
   const accentPly = kind === 'punish' ? drill.trunk.length : (fork?.ply ?? -1)
+  // The reply you are to answer keeps its note shut: it can give your move away.
+  const mover = (i: number): Side => (i % 2 === 0 ? 'white' : 'black')
+  const toAnswer = !complete && line.length > 0 && mover(line.length - 1) === opponent ? line.length - 1 : -1
   const cells: LineCell[] = line.map((move, i) => {
-    const mine = (i % 2 === 0) === (side === 'white')
+    const mine = mover(i) === side
     const byHand = hand.find((h) => h.ply === i)
     const key = mine && byHand && kind === 'lines' ? moveKey(i === 0 ? DEFAULT_POSITION : line[i - 1].fen, move.uci) : null
     return {
@@ -428,6 +455,7 @@ export function PracticePanel({
       accent: i === accentPly,
       slipped: byHand?.clean === false,
       cue: key !== null && notes.cues && Object.hasOwn(notes.cues, key) ? parseCue(notes.cues[key]) : null,
+      note: i === toAnswer || noteFor(notes, line, i) === undefined ? null : noteAt === i ? 'open' : 'closed',
     }
   })
   const rows: SessionRow[] = useMemo(
@@ -450,7 +478,7 @@ export function PracticePanel({
 
   return (
     <div className="practice-shell" data-wide={wide || undefined} data-testid="drill-line" data-line={formatLine(line.map((m) => m.san))}>
-      {wide && <LinePanel cells={cells} />}
+      {wide && <LinePanel cells={cells} onNote={toggleNote} />}
       <section className="practice-main">
         <PracticeHeader kind={kind} name={nameWithoutChapter} no={session.lineNo} again={again}>
           {/* With the side panels the session list has the chapter, the plan and the toggle. */}
@@ -497,7 +525,11 @@ export function PracticePanel({
         </div>
         <PracticeFoot
           left={
-            wrong ? (
+            noteText !== undefined ? (
+              <p className="practice-note" data-testid="practice-note">
+                {noteText}
+              </p>
+            ) : wrong ? (
               <p className="practice-slip" data-testid="practice-slip">
                 <span className="practice-slip-head">
                   {struck && <s data-testid="slip-move">{struck}</s>} not quite
@@ -531,6 +563,11 @@ export function PracticePanel({
             ) : null
           }
         >
+          {whyNote !== undefined && (
+            <button type="button" data-testid="practice-why" aria-expanded={noteAt === lastHand} onClick={() => toggleNote(lastHand)}>
+              Why
+            </button>
+          )}
           {!stopped && !complete && (
             <>
               {/* Gone once the ladder has nothing left to give; between your moves it waits, naming no rung. */}

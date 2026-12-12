@@ -13,32 +13,45 @@ export interface LineCell {
   slipped: boolean
   /** Its idea cue, once you played it by hand. */
   cue: Cue | null
+  /**
+   * Its note in the foot, open or closed; null when there is none to open: the move has no note, or it is the
+   * reply you are to answer (its note can give your move away).
+   */
+  note: 'open' | 'closed' | null
 }
 
-function Cell({ cell, current }: { cell: LineCell | undefined; current: boolean }) {
+function Cell({ cell, current, onNote }: { cell: LineCell | undefined; current: boolean; onNote: () => void }) {
   if (cell === undefined) return <span />
-  return (
-    <span
-      className="line-move"
-      data-testid="drill-move"
-      data-mine={cell.mine || undefined}
-      data-replayed={cell.replayed || undefined}
-      data-accent={cell.accent || undefined}
-      data-slip={cell.slipped || undefined}
-      aria-current={current ? 'step' : undefined}
-    >
+  const props = {
+    className: 'line-move',
+    'data-testid': 'drill-move',
+    'data-mine': cell.mine || undefined,
+    'data-replayed': cell.replayed || undefined,
+    'data-accent': cell.accent || undefined,
+    'data-slip': cell.slipped || undefined,
+    'aria-current': current ? ('step' as const) : undefined,
+  }
+  const text = (
+    <>
       {cell.san}
       {cell.slipped && <span className="visually-hidden"> (slipped)</span>}
-    </span>
+    </>
+  )
+  if (cell.note === null) return <span {...props}>{text}</span>
+  return (
+    <button type="button" {...props} aria-expanded={cell.note === 'open'} onClick={onNote}>
+      {text}
+    </button>
   )
 }
 
 /**
  * This line (practice-fork spec §8; the left panel): numbered rows of White's and Black's move, filling in as
  * they are played. Your moves are strong, replayed ones muted, the fork reply accented, a slipped move marked;
- * under each move you played by hand, its cue.
+ * under each move you played by hand, its cue. A click on a move with a note opens it in the foot, or closes
+ * it (`onNote`, by the move's index in the line; easier-learning 04).
  */
-export function LinePanel({ cells }: { cells: LineCell[] }) {
+export function LinePanel({ cells, onNote }: { cells: LineCell[]; onNote: (i: number) => void }) {
   const rows = Array.from({ length: Math.ceil(cells.length / 2) }, (_, k) => k)
   return (
     <aside className="practice-rail practice-rail--line" data-testid="practice-this-line" aria-labelledby="practice-this-line-h">
@@ -49,8 +62,8 @@ export function LinePanel({ cells }: { cells: LineCell[] }) {
           return (
             <li key={k} className="line-row">
               <span className="line-no">{k + 1}</span>
-              <Cell cell={cells[2 * k]} current={2 * k === cells.length - 1} />
-              <Cell cell={cells[2 * k + 1]} current={2 * k + 1 === cells.length - 1} />
+              <Cell cell={cells[2 * k]} current={2 * k === cells.length - 1} onNote={() => onNote(2 * k)} />
+              <Cell cell={cells[2 * k + 1]} current={2 * k + 1 === cells.length - 1} onNote={() => onNote(2 * k + 1)} />
               {cue && (
                 <span className="line-cue" data-testid="line-cue">
                   {cue.text}

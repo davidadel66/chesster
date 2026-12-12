@@ -2,11 +2,11 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
-import { isMainLine, nodeAtPly, nodeCard, openingNameAt } from './lineView';
+import { isMainLine, nodeAtPly, nodeCard, noteFor, openingNameAt } from './lineView';
 import { lineMoves } from '../tree/format';
 import { SPEEDS, TREE_PARAMS } from '../openings';
 import { oneTree } from '../tree/types';
-import type { BandTree, Opening, OpeningTree, TreeNode } from '../tree/types';
+import type { BandTree, NoteTable, Opening, OpeningTree, TreeNode } from '../tree/types';
 
 // design-v2 spec §1 "Note card title", §4.2 (Centre, `.note-below`) and §8. The note title is
 // `{moveLabel} — {opening name}` where the opening name is that of the node reached at the cursor (the
@@ -508,5 +508,50 @@ describe('nodeCard', () => {
   it('a reply card with no answer: no reply row, highlighting the opponent move', () => {
     expect(nodeCard(qg, qgBand.nodes['e7e6.b1c3.c7c6.e2e3.g8f6'])).toEqual({ move: '4…Nf6', aside: '75%', reply: '', lastUci: 'g8f6' });
     expect(nodeCard(black, blackBand.nodes[BK_B])).toEqual({ move: '4.O-O', aside: '50%', reply: '', lastUci: 'e1g1' });
+  });
+});
+
+// ---------------------------------------------------------------------------
+// noteFor: the why-note of one move of a line, shared by Explore's note card and Practice's Why
+// (easier-learning 04). The expected notes are the Italian notes file's own text, quoted.
+// ---------------------------------------------------------------------------
+
+describe('noteFor', () => {
+  const italianNotes = JSON.parse(
+    readFileSync(new URL('../data/italian.notes.json', import.meta.url), 'utf8'),
+  ) as NoteTable;
+
+  /** A line as Explore and Practice hold it: each move's SAN, UCI and the position after it. */
+  function lineOf(ucis: string[]): { san: string; uci: string; fen: string }[] {
+    const chess = new Chess();
+    return ucis.map((uci) => ({ san: playUci(chess, uci).san, uci, fen: chess.fen() }));
+  }
+
+  it('a move with a note: the first move is read from the initial position, a later one from the position before it', () => {
+    const line = lineOf(['e2e4', 'e7e5']);
+    expect(noteFor(italianNotes, line, 0)).toBe(
+      'White grabs space in the centre and opens lines for the queen and the light-squared bishop, the most popular way to start the game.',
+    );
+    expect(noteFor(italianNotes, line, 1)).toBe(
+      'Black matches White in the centre, claiming space of its own and opening lines for the dark-squared bishop and the queen.',
+    );
+  });
+
+  it('a move without a note, or no move at that index: undefined', () => {
+    const line = lineOf(['a2a3', 'e7e5']);
+    expect(noteFor(italianNotes, line, 0)).toBeUndefined();
+    expect(noteFor(italianNotes, line, -1)).toBeUndefined();
+    expect(noteFor(italianNotes, line, 2)).toBeUndefined();
+    expect(noteFor(italianNotes, [], 0)).toBeUndefined();
+  });
+
+  it('a punish: the mistake and the punish after the trunk are read from the positions they are played in', () => {
+    const line = lineOf([...italian.trunk, 'c6d4', 'f3d4']); // 3…Nd4?, 4.Nxd4
+    expect(noteFor(italianNotes, line, line.length - 2)).toBe(
+      "A cheeky trap: if White grabs the e5 pawn, Black's queen jumps to g5 with a crushing attack, but the move is objectively dubious.",
+    );
+    expect(noteFor(italianNotes, line, line.length - 1)).toBe(
+      'White simply trades off the knight, sidestepping the trap and leaving Black with doubled d-pawns and slower development.',
+    );
   });
 });
