@@ -16,6 +16,7 @@
     "build-tree": "tsx scripts/build-tree.ts",
     "build-mistakes": "tsx scripts/build-mistakes.ts",
     "build-evals": "tsx scripts/build-evals.ts",
+    "build-costs": "tsx scripts/build-costs.ts",
     "notes-todo": "tsx scripts/notes-todo.ts",
     "cues-todo": "tsx scripts/cues-todo.ts",
     "build-stats": "tsx scripts/build-stats.ts",
