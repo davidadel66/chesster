@@ -161,11 +161,13 @@ const ALL_KEYS = [E4, NF3, BC4, D3, NC3, C3_R1A, C3_R2];
 // DFS lines in children order: R1b .25, R1a .125, R2a .125, R3 .125 → S = .625 (≠ 1, so a missing
 // normalisation is detectable). Normalised cumulative: R1b .4, R1a .6, R2a .8, R3 1.0.
 // (BFS would give R3 first; alphabetical would give R2a first.) New moves on a fresh record: 5, 5, 4, 3.
+// Beside each key, its node's pathShare (the trunk's are 1): 4.d3 is played at R1 (.5), 5.Nc3 at R1b (.25), 5.c3
+// at R1a (.125), 4.c3 at R2 (.25).
 const LINES = [
-  { leafId: R1b, weight: 0.25, keys: [E4, NF3, BC4, D3, NC3] },
-  { leafId: R1a, weight: 0.125, keys: [E4, NF3, BC4, D3, C3_R1A] },
-  { leafId: R2a, weight: 0.125, keys: [E4, NF3, BC4, C3_R2] },
-  { leafId: R3, weight: 0.125, keys: [E4, NF3, BC4] },
+  { leafId: R1b, weight: 0.25, keys: [E4, NF3, BC4, D3, NC3], shares: [1, 1, 1, 0.5, 0.25] },
+  { leafId: R1a, weight: 0.125, keys: [E4, NF3, BC4, D3, C3_R1A], shares: [1, 1, 1, 0.5, 0.125] },
+  { leafId: R2a, weight: 0.125, keys: [E4, NF3, BC4, C3_R2], shares: [1, 1, 1, 0.25] },
+  { leafId: R3, weight: 0.125, keys: [E4, NF3, BC4], shares: [1, 1, 1] },
 ];
 
 
@@ -265,7 +267,7 @@ describe('newSession', () => {
 // ---------------------------------------------------------------------------
 
 describe('linesOf', () => {
-  it('every childless node, depth-first in children order, weight = pathShare, with the keys of your moves along it (trunk included)', () => {
+  it('every childless node, depth-first in children order, weight = pathShare, with the keys of your moves along it (trunk included) and the share of each one’s node', () => {
     expect(linesOf(TREE)).toEqual(LINES);
   });
 
@@ -281,8 +283,8 @@ describe('linesOf', () => {
     expect(ids).not.toContain(R2);
   });
 
-  it("root-only band → one line, 'root', weight 1, the trunk's moves of yours", () => {
-    expect(linesOf(BARE_TREE)).toEqual([{ leafId: 'root', weight: 1, keys: [E4, NF3, BC4] }]);
+  it("root-only band → one line, 'root', weight 1, the trunk's moves of yours (share 1 each)", () => {
+    expect(linesOf(BARE_TREE)).toEqual([{ leafId: 'root', weight: 1, keys: [E4, NF3, BC4], shares: [1, 1, 1] }]);
   });
 
   it("a Black tree: your moves are the trunk's odd plies and the learner moves", () => {
@@ -291,8 +293,8 @@ describe('linesOf', () => {
     const e5 = keyAfter(['e2e4'], 'e7e5');
     const nc6 = keyAfter(['e2e4', 'e7e5', 'g1f3'], 'b8c6');
     expect(linesOf(black)).toEqual([
-      { leafId: 'g1f3.b8c6', weight: 0.6, keys: [e5, nc6] },
-      { leafId: 'f1c4', weight: 0.4, keys: [e5] },
+      { leafId: 'g1f3.b8c6', weight: 0.6, keys: [e5, nc6], shares: [1, 0.6] },
+      { leafId: 'f1c4', weight: 0.4, keys: [e5], shares: [1] },
     ]);
   });
 });
@@ -341,6 +343,50 @@ describe('pickLine: New moves when nothing is due', () => {
     expect(rng).not.toHaveBeenCalled();
     expect(s.current).toEqual({ leafId: R1b, slips: 0 });
     expect(s.stop).toBeNull();
+  });
+});
+
+describe('pickLine: the main line first (easier-learning 01; ADR 0012 addendum)', () => {
+  // One chapter, 3…Nf6 4.d3 (share .6), and 3…Bc5 4.c3 (.4). After 4.d3 the replies are, most played first:
+  //   M:  4…Be7 5.Nc3              share .5 → pathShare .3   (the main line: 5 moves of yours)
+  //   A:  4…Bc5 5.c3               share .3 → pathShare .18  (5 moves of yours)
+  //   C:  4…h6 5.O-O, then 5…d6 6.c3  share .2 → .12, then .9 → .108  (6 moves of yours: the most)
+  const D = 'g8f6.d2d3';
+  const M = 'g8f6.d2d3.f8e7.b1c3';
+  const A = 'g8f6.d2d3.f8c5.c2c3';
+  const C = 'g8f6.d2d3.h7h6.e1g1';
+  const C2 = 'g8f6.d2d3.h7h6.e1g1.d7d6.c2c3';
+  const B = 'f8c5.c2c3';
+  const MAIN = treeOf(
+    buildBand([D, B], [
+      { id: D, share: 0.6, games: 6000, children: [M, A, C] },
+      { id: M, share: 0.5, games: 3000, children: [] },
+      { id: A, share: 0.3, games: 1800, children: [] },
+      { id: C, share: 0.2, games: 1200, children: [C2] },
+      { id: C2, share: 0.9, games: 1080, children: [] },
+      { id: B, share: 0.4, games: 4000, children: [] },
+    ]),
+  );
+  const keysOf = (leafId: string) => linesOf(MAIN).find((l) => l.leafId === leafId)!.keys;
+
+  it('a fresh record: the line with the most played reply at every branch (M), though C has more New moves that fit', () => {
+    expect(keysOf(C2)).toHaveLength(6);
+    expect(keysOf(M)).toHaveLength(5);
+    const rng = noRng();
+    expect(pickLine(newSession(), MAIN, emptyProgress(), NOW, rng).leafId).toBe(M);
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it('M settled: the most played branch left (A, 4…Bc5 at .18), though C has more New moves (5.O-O .12, 6.c3 .108)', () => {
+    const s = session({ settled: keysOf(M), introduced: keysOf(M) });
+    const rng = noRng();
+    expect(pickLine(s, MAIN, emptyProgress(), NOW, rng).leafId).toBe(A);
+    expect(rng).not.toHaveBeenCalled();
+  });
+
+  it('the same once M is learned in the record (its moves Learning, not due)', () => {
+    const p = progressWith(Object.fromEntries(keysOf(M).map((k) => [k, { due: TOMORROW, state: 'learning' as const }])));
+    expect(pickLine(session(), MAIN, p, NOW, noRng()).leafId).toBe(A);
   });
 });
 
@@ -1080,9 +1126,13 @@ describe("smoke: the real Italian's one tree", () => {
     }
   });
 
-  it('a fresh session introduces New moves (the first line has the most, ≤ 10) until the cap; Learn 10 more goes on to /20', () => {
-    const counts = dfsLeaves.map((id) => yourKeys(id).length);
-    const most = Math.max(...counts.filter((n) => n <= NEW_PER_SESSION));
+  it('a fresh session introduces New moves (the first line is the main line) until the cap; Learn 10 more goes on to /20', () => {
+    /** The most played reply at every node, from the root to a leaf. */
+    let mainLeaf = 'root';
+    while (band.nodes[mainLeaf].children.length > 0) {
+      const { children } = band.nodes[mainLeaf];
+      mainLeaf = children.reduce((a, b) => (band.nodes[b].opponentMove!.games > band.nodes[a].opponentMove!.games ? b : a));
+    }
     const rng = mulberry32(2026);
     let s = newSession();
     let p = emptyProgress();
@@ -1105,7 +1155,7 @@ describe("smoke: the real Italian's one tree", () => {
     };
 
     playUntilStop();
-    expect(yourKeys(picked[0])).toHaveLength(most);
+    expect(picked[0]).toBe(mainLeaf);
     expect(s.stop, 'New moves remain at this level').toBe('cap');
     expect(s.introduced.length).toBeGreaterThanOrEqual(10);
     const firstStop = picked.length;

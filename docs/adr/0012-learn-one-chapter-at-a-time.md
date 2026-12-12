@@ -25,3 +25,9 @@ Decided:
 - A fresh session's lines all share the first reply, so the fork and the replay do more work: more of each line plays by itself.
 - A plan can end with fewer than 8 lines at a chapter's end; Keep going starts the next chapter.
 - Punish mode is unchanged.
+
+## Addendum (easier-learning 01, 2026-12-12): each chapter starts on its main line
+
+Within the current chapter the step rule took the line with the most New moves that fit the session's allowance; how often a line is played only broke ties. A fresh Italian opened on "Polerio Defense · Bogoljubow Variation · 8…Bb7" (2.2% of games), and the Italian, London, Caro-Kann and Dutch all started off their main line. Now the lines that fit are ranked by how often their New moves are played, compared in move order (each move's share is its node's `pathShare`, `Line.shares` in `src/practice/lines.ts`, 1 for the band line's): at the first move where two lines differ, the more played one wins; then the most New moves; then one rng call. A chapter starts on its main line (the most played reply at every move: the Italian's is the Fried Liver, 7…Ke6), and each later line is the most played branch not yet learned, one changed reply off a line you know, which is what the fork shows. The due tier, the fewest fallback, Review anyway and the planner's fold don't change. `src/data/first-line.test.ts` holds every opening's first plan to its first chapter's main line. Approved with the learning-UX review's four changes (`.scratch/easier-learning/`); a two-way door.
+
+Rejected: ranking by the leaf's weight (its `pathShare`), which favours lines that end early: it starts on the main line in 4 of 12 openings and would open the French on 3.Nd2 (9%) over 3.e5 (37%); the move-order share starts on it in 12 of 12.

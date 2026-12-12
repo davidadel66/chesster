@@ -76,23 +76,45 @@ export function newSession(): PracticeSession {
 export { linesOf } from './lines'
 export type { Line } from './lines'
 
-/** A line and how many of its moves count for the tier picking it (due, or New). */
+/**
+ * A line, how many of its moves count for the tier picking it (due, or New) and, beside each counted move in
+ * move order, how often its position is reached (`Line.shares`).
+ */
 interface Scored {
   line: Line
   count: number
+  shares: number[]
+}
+
+type Order = (a: Scored, b: Scored) => number
+
+/** The most counted moves first (the due tier), then the heavier line. */
+const most: Order = (a, b) => b.count - a.count || b.line.weight - a.line.weight
+
+/** The fewest counted moves first (no New line fits the room left), then the heavier line. */
+const fewest: Order = (a, b) => a.count - b.count || b.line.weight - a.line.weight
+
+/**
+ * The main line first (the New tier; ADR 0012 addendum): the counted moves compared in move order, and at the
+ * first whose share differs the more played one wins (a line whose moves run out first comes after); then the
+ * most counted moves. Not the leaf's weight: that favours lines that end early.
+ */
+const mainLine: Order = (a, b) => {
+  for (let i = 0; i < Math.max(a.shares.length, b.shares.length); i++) {
+    const d = (b.shares[i] ?? -1) - (a.shares[i] ?? -1)
+    if (d !== 0) return d
+  }
+  return b.count - a.count
 }
 
 /**
- * The line with the most (or fewest) counted moves, then the greatest weight; an exact tie is broken by one
- * `rng()` call, in line order. Lines skipped this session come after all others, the oldest skip first.
- * Null when there are none.
+ * The first line by `order`; an exact tie is broken by one `rng()` call, in line order. Lines skipped this
+ * session come after all others, the oldest skip first. Null when there are none.
  */
-function choose(scored: Scored[], order: 'most' | 'fewest', skipped: string[], rng: Rng): Line | null {
+function choose(scored: Scored[], order: Order, skipped: string[], rng: Rng): Line | null {
   if (scored.length === 0) return null
-  const sign = order === 'most' ? -1 : 1
   const skipRank = (x: Scored) => skipped.indexOf(x.line.leafId) // -1: never skipped
-  const cmp = (a: Scored, b: Scored) =>
-    skipRank(a) - skipRank(b) || sign * (a.count - b.count) || b.line.weight - a.line.weight
+  const cmp = (a: Scored, b: Scored) => skipRank(a) - skipRank(b) || order(a, b)
   const top = scored.reduce((a, b) => (cmp(b, a) < 0 ? b : a))
   const tied = scored.filter((x) => cmp(x, top) === 0)
   if (tied.length === 1) return tied[0].line
@@ -116,12 +138,14 @@ function weighted(lines: Line[], rng: Rng): Line {
  * step rule that `planLines` folds). Settled moves count as neither due nor New (ADR 0011):
  * - the line with the most due moves, from any chapter, but while the chapter of the line started last
  *   (`lastLine`) has due lines, one of them: a session finishes one chapter's reviews before the next's;
- * - else, while this session has introduced fewer New moves than its allowance, the line of the current
- *   chapter (`currentChapter`) with the most New moves that fit the room left (none fits: the fewest);
+ * - else, while this session has introduced fewer New moves than its allowance, among the lines of the current
+ *   chapter (`currentChapter`) whose New moves fit the room left, the main line first: their New moves compared
+ *   in move order, the more played one wins at the first difference, then the most New moves (none fits: the
+ *   line with the fewest);
  * - else, after "Review anyway", one weighted pick over the current chapter's lines (every line without one);
  * - else none (`leafId` null), and `stop` says why: 'cap' while the current chapter has New moves left (or
  *   any chapter has, with no room left), 'chapter-done' while only other chapters have, else 'caught-up'.
- * Ties go to the heavier line, then one `rng()` call. A picked line starts with no slips.
+ * Due and fewest ties go to the heavier line; a tie left goes to one `rng()` call. A picked line starts with no slips.
  */
 export function pickLine(
   s: PracticeSession,
@@ -135,19 +159,22 @@ export function pickLine(
   const inChapter = (l: Line) => chapter === null || chapterOf(tree, l.leafId) === chapter
   const counted = (count: (key: string) => boolean): Scored[] =>
     lines
-      .map((line) => ({ line, count: line.keys.filter((k) => !s.settled.includes(k) && count(k)).length }))
+      .map((line) => {
+        const shares = line.shares.filter((_, i) => !s.settled.includes(line.keys[i]) && count(line.keys[i]))
+        return { line, count: shares.length, shares }
+      })
       .filter((x) => x.count > 0)
   const due = counted((k) => isDue(progress, k, now))
   const group = s.lastLine === null ? null : chapterOf(tree, s.lastLine)
   // A skipped line does not hold its chapter's place: it waits behind every other due line, as before.
   const grouped = due.filter((x) => group !== null && chapterOf(tree, x.line.leafId) === group && !s.skipped.includes(x.line.leafId))
-  let line = choose(grouped.length > 0 ? grouped : due, 'most', s.skipped, rng)
+  let line = choose(grouped.length > 0 ? grouped : due, most, s.skipped, rng)
   const allNews = counted((k) => moveState(progress, k) === 'new')
   const news = allNews.filter((x) => inChapter(x.line))
   const room = s.newAllowance - s.introduced.length
   if (line === null && room > 0) {
     const fits = news.filter((x) => x.count <= room)
-    line = choose(fits, 'most', s.skipped, rng) ?? choose(news, 'fewest', s.skipped, rng)
+    line = choose(fits, mainLine, s.skipped, rng) ?? choose(news, fewest, s.skipped, rng)
   }
   if (line === null && s.reviewAnyway) line = weighted(lines.filter(inChapter), rng)
   const leafId = line?.leafId ?? null

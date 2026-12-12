@@ -1717,7 +1717,7 @@ async function playLine(
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(line.finalMoves));
 }
 
-test('practice happy path: the seed-42 line (newSession + pickLine + startDrill to its leaf) played by clicks → "{m} of {m} clean" on the board, the line named throughout, Review and Play on offered; Line 2 starts 2.2s later', async ({ page }) => {
+test('practice happy path: the seed-42 line (newSession + pickLine + startDrill to its leaf: the Two Knights main line) played by clicks → "{m} of {m} clean" on the board, the line named throughout, Review and Play on offered; Line 2 starts 2.2s later', async ({ page }) => {
   test.setTimeout(60_000);
   const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
@@ -1727,10 +1727,11 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   await gotoClocked(page, '/?seed=42#/italian');
   await enterPractice(page);
 
-  // Line 1: named from the first move (its family small beside it).
+  // Line 1: the first chapter's main line (easier-learning 01), named from the first move; its family is the
+  // chapter's name (Two Knights Defense), so it is not repeated.
   await expect(lineNo(page)).toHaveText('Line 1');
-  await expect(lineName(page)).toHaveText('Bogoljubow Variation · 8…Bb7');
-  await expect(lineContext(page)).toHaveText('Polerio Defense');
+  await expect(lineName(page)).toHaveText('Fried Liver Attack · 7…Ke6');
+  await expect(lineContext(page)).toHaveCount(0);
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
   await expect(doneChip(page)).toBeHidden();
   await expect(reviewButton(page)).toHaveCount(0);
@@ -1753,7 +1754,7 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   // Done: the chip in the success tone, the same name, and Review, Play on and Next under the board.
   await expect(doneChip(page)).toHaveText(doneSub(L, 0));
   await expect(doneChip(page)).toHaveAttribute('data-tone', 'success');
-  await expect(lineName(page)).toHaveText('Bogoljubow Variation · 8…Bb7');
+  await expect(lineName(page)).toHaveText('Fried Liver Attack · 7…Ke6');
   await expect(page.locator('.practice-foot-actions button')).toHaveText(['Review', 'Play on', /^Next/]);
   for (const id of ['practice-hint', 'practice-skip']) await expect(page.getByTestId(id), id).toHaveCount(0);
   await page.screenshot({ path: 'test-results/practice.png' });

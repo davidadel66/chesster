@@ -103,7 +103,7 @@ One run of Practice on one opening, from the moment you start it until you leave
 _Avoid_: round, run
 
 **Chapter**:
-One of the opponent's first replies after the trunk, with every line through it: the Italian's chapters are 3…Nf6 (Two Knights Defense), 3…Bc5, 3…h6 and 3…d6. Practice teaches new lines one chapter at a time, most played first; a chapter is learned once none of its moves is New. You can pick another in Practice.
+One of the opponent's first replies after the trunk, with every line through it: the Italian's chapters are 3…Nf6 (Two Knights Defense), 3…Bc5, 3…h6 and 3…d6. Practice teaches new lines one chapter at a time, most played first, each starting on its main line (the most played reply at every move); a chapter is learned once none of its moves is New. You can pick another in Practice.
 _Avoid_: branch, section, unit
 
 **Session plan**:

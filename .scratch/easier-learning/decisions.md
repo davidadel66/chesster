@@ -15,3 +15,8 @@ After the learning-UX review, Claude proposed four changes and asked whether the
 - **Only "four" of the review's sixteen items.** "All of them" answered a table of four; the other twelve stay in the report. Rejected: building all sixteen (several need product calls David hasn't made: repertoire defaults, bot games before a line ends, the eval's point of view).
 - **The cost data includes punish positions**, and Punish uses the same rules for also-good and costs, so the two modes don't differ in what a wrong try says.
 - **Equal means within 20 cp at `ENGINE_DEPTH`**, the margin `build-tree` uses to pick your move (ADR 0009, `pickMargin`), so "also good" agrees with how the taught move was chosen. Rejected: 30 cp (the current "edge" line), which would call moves good that the picker would not have taught.
+
+## Decided while building (agent, 2026-12-12; two-way doors)
+
+- **01: the main-line order compares share values move by move** (`mainLine` in `src/practice/session.ts`): when two lines' New moves have the same share at a move (sibling replies played exactly as often), the next move decides; a line whose New moves run out first comes after (the same as "then the most New moves"). Rejected: treating the first differing move as decisive by node, so equal shares there fall straight to the most New moves; it would hand those rare ties to the longer line rather than the more played continuation.
+- **01: the New tier drops the leaf weight as a tie-break**: after the move-order share and the most New moves, a tie goes to one rng call, as the ticket orders it. Rejected: the heavier leaf before rng (the old tie-break); with equal shares at every New move the leaf weights differ only below your last New move, which says nothing about the lines' New moves.
