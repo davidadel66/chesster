@@ -17,12 +17,14 @@ const asWord = (text: string) => new RegExp(`(?<![A-Za-z0-9])${escape(text)}(?![
 const CASTLING = /(?:O-O|0-0)|(?<![A-Za-z])castl/i
 
 /**
- * True when `note` names `move`: by its SAN without a check or mate sign ("Nxf7", "d4", "dxe5"), by its destination
- * square as a word ("the d5 pawn"), or, for castling, by O-O, 0-0 or a word starting "castl" (any case). A square
- * inside another move ("Bc4") is that move's, not a word of its own.
+ * True when `note` names `move`: by its SAN without a check or mate sign ("Nxf7", "d4", "dxe5"), for a piece move by
+ * the same piece to the same square in any SAN form ("…Ne5" for Nxe5, "Nd2" for Nbd2), by its destination square as
+ * a word ("the d5 pawn"), or, for castling, by O-O, 0-0 or a word starting "castl" (any case). A square inside
+ * another move ("Bc4") is that move's, not a word of its own.
  */
 export function givesAway(note: string, move: AskedMove): boolean {
   const san = move.san.replace(/[+#]+$/, '')
   if (asWord(san).test(note) || asWord(move.to).test(note)) return true
+  if (/^[KQRBN]/.test(san) && new RegExp(`(?<![A-Za-z0-9])${san[0]}[a-h]?[1-8]?x?${move.to}(?![A-Za-z0-9])`).test(note)) return true
   return san.startsWith('O-O') && CASTLING.test(note)
 }
