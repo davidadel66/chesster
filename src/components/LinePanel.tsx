@@ -14,8 +14,9 @@ export interface LineCell {
   /** Its idea cue, once you played it by hand. */
   cue: Cue | null
   /**
-   * Its note in the foot, open or closed; null when there is none to open: the move has no note, or it is the
-   * reply you are to answer (its note can give your move away).
+   * Its note in the foot, open or closed; null when there is none to open: the move has no note, it is the
+   * reply you are to answer, or (at a Learning or Known move) its note names the move you are asked for
+   * (`givesAway`): either can give your move away.
    */
   note: 'open' | 'closed' | null
 }
