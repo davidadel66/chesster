@@ -58,7 +58,7 @@ _Avoid_: profile, account, save
 One recall of one of your moves in Practice, either clean or a slip. Only Practice counts; looking at a move in Explore is not a review. A session reviews each of your moves once; a move you slipped on is reviewed again when it next comes up.
 
 **Slip**:
-A review that wasn't clean: a wrong attempt, or any hint you asked for. An idea cue shown by itself on a New move is not a slip.
+A review that wasn't clean: a wrong attempt, or any hint you asked for. An idea cue shown by itself on a New move is not a slip, and nor is an equally good move (within 20 cp of the taught one, "also good") tried on a New move; on a Learning or Known move it is one.
 _Avoid_: mistake, error (those describe moves on the board)
 
 **New / Learning / Known**:

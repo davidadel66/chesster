@@ -1898,7 +1898,7 @@ button:disabled {
   text-transform: uppercase;
 }
 
-/* A wrong attempt: the tried move struck through, "not quite", the cue, then what the move costs. */
+/* A wrong attempt: the tried move struck through, "not quite", the cue, then what the move costs (an also-good one: below). */
 .practice-slip {
   display: flex;
   flex-wrap: wrap;
@@ -1921,6 +1921,14 @@ button:disabled {
 
 .slip-consequence[data-kind='playable'] {
   color: var(--muted);
+}
+
+/* A move as good as the taught one (easier-learning 05): said in place of "not quite", in a neutral tone. */
+.slip-consequence[data-kind='equal'] {
+  flex-basis: auto;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 24px;
 }
 
 .practice-stop {

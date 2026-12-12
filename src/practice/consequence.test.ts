@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest'
 import { consequence, costOf, costVerdict, readCost } from './consequence'
-import type { CostTable, Evaluation } from '../tree/types'
+import type { CostTable, Evaluation, MoveCost } from '../tree/types'
 
 describe('consequence', () => {
-  it('is null when either eval is missing', () => {
+  it('is null when either eval is missing and the cost table has no entry', () => {
     expect(consequence(undefined, { cp: 0 }, 'white', 'Ng5')).toBeNull()
     expect(consequence({ cp: 0 }, undefined, 'white', 'Ng5')).toBeNull()
+    expect(consequence(undefined, undefined, 'white', 'Ng5', null)).toBeNull()
+  })
+
+  it('is also good within 20 cp of the taught move (ADR 0009\'s margin), never naming the taught move', () => {
+    expect(consequence({ cp: 40 }, { cp: 20 }, 'white', 'd4')).toEqual({ kind: 'equal', text: 'd4 is also good · this line plays another' })
+    expect(consequence({ cp: 40 }, { cp: 40 }, 'white', 'd4')?.kind).toBe('equal')
+    expect(consequence({ cp: 40 }, { cp: 19 }, 'white', 'd4')?.kind).toBe('playable')
+    // Better than the taught move is also good.
+    expect(consequence({ cp: 10 }, { cp: 40 }, 'white', 'd4')?.kind).toBe('equal')
   })
 
   it('costs about a pawn from 1.0 up, in pawns beyond that (capped at 9)', () => {
@@ -20,16 +29,14 @@ describe('consequence', () => {
     expect(consequence({ cp: 20 }, { cp: -79 }, 'white', 'Ng5')?.kind).toBe('edge')
   })
 
-  it('is also playable under 0.3, without naming the taught move', () => {
-    const playable = consequence({ cp: 24 }, { cp: 11 }, 'white', 'Ng5')
+  it('is also playable from 21 cp to under 0.3, without naming the taught move', () => {
+    const playable = consequence({ cp: 40 }, { cp: 15 }, 'white', 'Ng5')
     expect(playable).toEqual({ kind: 'playable', text: 'Ng5 is also playable.' })
-    // Better than the taught move is also playable.
-    expect(consequence({ cp: 10 }, { cp: 40 }, 'white', 'Ng5')?.kind).toBe('playable')
   })
 
   it('reads the evals from your side: the same numbers flip for Black', () => {
     expect(consequence({ cp: -20 }, { cp: 80 }, 'black', 'Nc6')?.kind).toBe('pawns')
-    expect(consequence({ cp: 20 }, { cp: -80 }, 'black', 'Nc6')?.kind).toBe('playable')
+    expect(consequence({ cp: 20 }, { cp: -80 }, 'black', 'Nc6')?.kind).toBe('equal')
   })
 
   it('names forced mates: allowed by the tried move, or missed by it', () => {
@@ -41,8 +48,36 @@ describe('consequence', () => {
     expect(consequence({ cp: 0 }, { result: '0-1' }, 'white', 'Ng5')?.kind).toBe('allows-mate')
   })
 
-  it('compares two mates for you by speed, as pawns at most', () => {
-    expect(consequence({ mate: 2 }, { mate: 5 }, 'white', 'Ng5')?.kind).toBe('playable')
+  it('compares two mates for you by speed: a slower mate is also good', () => {
+    expect(consequence({ mate: 2 }, { mate: 5 }, 'white', 'Ng5')?.kind).toBe('equal')
+  })
+
+  describe('from the cost table, when the evals lack either position', () => {
+    it('says each kind with the texts of the evals path', () => {
+      const at = (cost: MoveCost) => consequence(undefined, undefined, 'white', 'a4', costVerdict(cost))
+      expect(at(0)).toEqual({ kind: 'equal', text: 'a4 is also good · this line plays another' })
+      expect(at(-60)?.kind).toBe('equal')
+      expect(at(25)).toEqual({ kind: 'playable', text: 'a4 is also playable.' })
+      expect(at(40)).toEqual({ kind: 'edge', text: 'a4 gives up some of your edge.' })
+      expect(at(160)).toEqual({ kind: 'pawns', text: 'a4 costs about a pawn.' })
+      expect(at(230)?.text).toBe('a4 costs about 2 pawns.')
+      expect(at(1000)?.text).toBe('a4 costs about 9 pawns.')
+      expect(at('allows-mate')).toEqual({ kind: 'allows-mate', text: 'a4 allows a forced mate.' })
+      expect(at('misses-mate')).toEqual({ kind: 'misses-mate', text: 'a4 misses a forced mate.' })
+    })
+
+    it('is also good at 0 and 20 cp, also playable at 21', () => {
+      expect(consequence(undefined, undefined, 'black', 'Nc6', costVerdict(0))?.kind).toBe('equal')
+      expect(consequence(undefined, undefined, 'black', 'Nc6', costVerdict(20))?.kind).toBe('equal')
+      expect(consequence(undefined, undefined, 'black', 'Nc6', costVerdict(21))?.kind).toBe('playable')
+    })
+
+    it('reads the table with one eval missing, and the evals first when both are there', () => {
+      expect(consequence({ cp: 30 }, undefined, 'white', 'a4', costVerdict(40))?.kind).toBe('edge')
+      expect(consequence(undefined, { cp: 30 }, 'white', 'a4', costVerdict(40))?.kind).toBe('edge')
+      expect(consequence({ cp: 30 }, { cp: -200 }, 'white', 'a4', costVerdict(0))).toEqual({ kind: 'pawns', text: 'a4 costs about 2 pawns.' })
+      expect(consequence({ cp: 30 }, { cp: 30 }, 'white', 'a4', costVerdict('allows-mate'))?.kind).toBe('equal')
+    })
   })
 })
 

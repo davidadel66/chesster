@@ -9,10 +9,12 @@ import type { DrillState, Rng } from '../drill'
 import { prefersReducedMotion } from '../motion'
 import type { Side } from '../openings'
 import type { ChapterStatus } from '../practice/chapters'
-import { consequence } from '../practice/consequence'
+import { consequence, readCost } from '../practice/consequence'
+import type { Consequence } from '../practice/consequence'
 import { parseCue } from '../practice/cue'
 import { lineFork } from '../practice/fork'
 import { cleanReview, ladder, press } from '../practice/hint'
+import type { Tries } from '../practice/hint'
 import { practiceName } from '../practice/names'
 import { planRows, planScore } from '../practice/plan'
 import type { PlanEnd } from '../practice/plan'
@@ -108,12 +110,15 @@ interface PracticePanelProps {
   onNextChapter: () => void
 }
 
-/** The last legal wrong attempt at a ply: its SAN and the position after it (for the slip line's consequence). */
+/** The last legal wrong attempt at a ply: its SAN and what it costs (null when no data covers it). */
 interface Tried {
   ply: number
   san: string
-  fenAfter: string
+  consequence: Consequence | null
 }
+
+/** No try yet at the move you're on. */
+const NO_TRIES: Tries = { missed: false, alsoGood: false }
 
 /** SAN and the position after `uci` on `fen`, or null if it's illegal. */
 function tryMove(fen: string, uci: string): { san: string; fenAfter: string } | null {
@@ -179,7 +184,7 @@ export function PracticePanel({
   const [selected, setSelected] = useState<string | null>(null)
   const [flash, setFlash] = useState<{ square: string; seq: number } | null>(null)
   const [pressed, setPressed] = useState({ ply: 0, asked: 0 }) // the rungs Hint presses asked for at a ply
-  const [wrongPly, setWrongPly] = useState<number | null>(null) // the ply of a wrong attempt
+  const [tries, setTries] = useState<Tries & { ply: number }>({ ply: -1, ...NO_TRIES }) // the wrong tries at a ply
   const [tried, setTried] = useState<Tried | null>(null)
 
   const [reduced] = useState(prefersReducedMotion)
@@ -220,12 +225,14 @@ export function PracticePanel({
   const expected = expectedMove(drill)
   const wrong = yourMove && (drill.lastResult === 'wrong' || drill.lastResult === 'illegal')
 
-  /** The line's result counts moves, not presses: the first wrong attempt or Hint press at a move is its slip. */
-  const attemptedWrong = wrongPly === ply
+  // Any wrong try at the move you're on, also good or not: the ladder counts it.
+  const triesHere = tries.ply === ply ? tries : NO_TRIES
+  const attemptedWrong = triesHere.missed || triesHere.alsoGood
 
   // The hint ladder at the move you're on (ADR 0013): its idea cue (lines only), showing by itself on a New move;
-  // a miss on a New move shows the move, and each miss on a Learning or Known move climbs a rung. An illegal try
-  // is a miss (a slip, as before), but the climb counts the legal ones (`wrongAttempts`), at least one once missed.
+  // a wrong try on a New move shows the move, and each wrong try on a Learning or Known move climbs a rung, an
+  // also-good one too (ADR 0014). An illegal try is a miss (a slip, as before), but the climb counts the legal ones
+  // (`wrongAttempts`), at least one once missed.
   const yourKey = yourMove && expected !== null ? moveKey(drill.fen, expected) : null
   const cueText = kind === 'lines' && yourKey !== null && notes.cues && Object.hasOwn(notes.cues, yourKey) ? notes.cues[yourKey] : null
   const newMove = yourKey !== null && isNew(yourKey)
@@ -234,8 +241,11 @@ export function PracticePanel({
   const rungs = ladder({ cue: cueText !== null, isNew: newMove, wrong: misses }, presses)
   const moveShown = rungs.shown.includes('move')
   const cue = cueText !== null && rungs.shown.includes('idea') ? parseCue(cueText) : null
-  const slipOnce = () => {
-    if (!attemptedWrong && presses === 0) onSlip()
+  // The line's result counts moves, not presses: the first try or press that makes the move's review a slip
+  // (`cleanReview`) is its one slip; an also-good try on a New move is none (ADR 0014).
+  const cleanSoFar = cleanReview({ isNew: newMove }, triesHere, presses)
+  const slipIfNow = (next: Tries, asked: number) => {
+    if (cleanSoFar && !cleanReview({ isNew: newMove }, next, asked)) onSlip()
   }
 
   // Timers call the latest props through effect events; a newer drill state cancels a pending one.
@@ -319,6 +329,19 @@ export function PracticePanel({
 
   const pieceAt = (square: string) => new Chess(drill.fen).get(square as Square)
 
+  /** A legal wrong try at your move: its SAN and what it costs against the taught move, from the evals or the cost table. */
+  const evalAt = (fen: string): Evaluation | undefined => {
+    const key = positionKey(fen)
+    return Object.hasOwn(evals.evals, key) ? evals.evals[key] : undefined
+  }
+  const judge = (uci: string): Omit<Tried, 'ply'> | null => {
+    const attempt = tryMove(drill.fen, uci)
+    const taught = expected === null ? null : tryMove(drill.fen, expected)
+    if (attempt === null || taught === null) return null
+    const fromTable = readCost(evals.costs, drill.fen, uci)
+    return { san: attempt.san, consequence: consequence(evalAt(taught.fenAfter), evalAt(attempt.fenAfter), side, attempt.san, fromTable) }
+  }
+
   /** Submits from→to (auto-queening a pawn on the last rank); true if it was the book move. */
   const submit = (from: string, to: string): boolean => {
     const promotes = pieceAt(from)?.type === 'p' && (to[1] === '8' || to[1] === '1')
@@ -329,16 +352,19 @@ export function PracticePanel({
     if (next.lastResult === 'correct') {
       setSelected(null)
       // Exactly one review per move, once it's played.
-      const clean = cleanReview(attemptedWrong, presses)
+      const clean = cleanSoFar
       onReview(moveKey(drill.fen, uci), clean)
       setHand((h) => [...h, { ply, clean }])
       return true
     }
-    // Wrong or illegal: flash the target, keep the selection, count one slip for this move.
-    setFlash((f) => ({ square: to, seq: (f?.seq ?? 0) + 1 }))
-    slipOnce()
-    setWrongPly(ply)
-    const attempt = next.lastResult === 'wrong' ? tryMove(drill.fen, uci) : null
+    // Wrong or illegal: keep the selection and say what the move costs. A move as good as the taught one is said
+    // in a neutral tone; any other is a miss: the target flashes, and it is the move's slip if none came before.
+    const attempt = next.lastResult === 'wrong' ? judge(uci) : null
+    const alsoGood = attempt?.consequence?.kind === 'equal'
+    const after = alsoGood ? { ...triesHere, alsoGood } : { ...triesHere, missed: true }
+    if (!alsoGood) setFlash((f) => ({ square: to, seq: (f?.seq ?? 0) + 1 }))
+    slipIfNow(after, presses)
+    setTries({ ply, ...after })
     setTried(attempt ? { ply, ...attempt } : null)
     return false
   }
@@ -367,9 +393,10 @@ export function PracticePanel({
   /** One rung up the ladder. Any press makes the review a slip, counted once per move. */
   const hint = () => {
     if (rungs.next === null) return
-    slipOnce()
+    const asked = press(rungs)
+    slipIfNow(triesHere, asked)
     setNoteAt(null)
-    setPressed({ ply, asked: press(rungs) })
+    setPressed({ ply, asked })
   }
 
   // The board's square layers.
@@ -397,15 +424,11 @@ export function PracticePanel({
   const again = session.plan.findLast((e) => e.state !== 'next')?.retryOf != null
 
   // The slip (practice-fork spec §8): after a wrong attempt, the tried move struck through, "not quite" and
-  // what it costs, until the right move is played. Nothing here names the taught move.
-  const taught = wrong && expected !== null ? tryMove(drill.fen, expected) : null
-  const struck = wrong && tried !== null && tried.ply === ply ? tried.san : null
-  const evalAt = (fen: string): Evaluation | undefined => {
-    const key = positionKey(fen)
-    return Object.hasOwn(evals.evals, key) ? evals.evals[key] : undefined
-  }
-  const slipCost =
-    taught && tried !== null && tried.ply === ply ? consequence(evalAt(taught.fenAfter), evalAt(tried.fenAfter), side, tried.san) : null
+  // what it costs, until the right move is played; a move as good as the taught one says so instead, in a neutral
+  // tone (easier-learning 05). Nothing here names the taught move.
+  const lastTry = wrong && tried !== null && tried.ply === ply ? tried : null
+  const slipCost = lastTry?.consequence ?? null
+  const alsoGoodNow = slipCost?.kind === 'equal'
 
   // The status, announced by a visually hidden live region: the turn, a wrong attempt, the result, the stop.
   // What shows instead is the board, the cue and the chip.
@@ -432,7 +455,7 @@ export function PracticePanel({
   } else if (complete) status = kind === 'punish' ? 'Punished!' : 'Line complete!'
   else if (replaying || (playsItself && !opponentToMove)) status = 'Replaying…'
   else if (opponentToMove) status = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
-  else if (wrong) status = 'Not quite'
+  else if (wrong) status = alsoGoodNow ? 'Also good' : 'Not quite'
   else status = kind === 'punish' ? 'Punish it' : 'Your move'
   // After the plan's last line the session's result is the status; the line's own follows, named.
   const lineResult = !complete ? null : sessionDone ? `This line: ${result}` : result
@@ -531,15 +554,21 @@ export function PracticePanel({
               </p>
             ) : wrong ? (
               <p className="practice-slip" data-testid="practice-slip">
-                <span className="practice-slip-head">
-                  {struck && <s data-testid="slip-move">{struck}</s>} not quite
-                </span>
+                {alsoGoodNow ? (
+                  <span className="slip-consequence" data-testid="slip-consequence" data-kind="equal">
+                    {slipCost.text}
+                  </span>
+                ) : (
+                  <span className="practice-slip-head">
+                    {lastTry && <s data-testid="slip-move">{lastTry.san}</s>} not quite
+                  </span>
+                )}
                 {cue && (
                   <span className="practice-cue" data-testid="practice-cue">
                     {cue.piece && <b>{cue.piece}</b>} {cue.text}
                   </span>
                 )}
-                {slipCost && (
+                {slipCost && !alsoGoodNow && (
                   <span className="slip-consequence" data-testid="slip-consequence" data-kind={slipCost.kind}>
                     {slipCost.text}
                   </span>

@@ -6,13 +6,13 @@ describe('ladder', () => {
     const at = ladder({ cue: true, isNew: true }, 0)
     expect(at.shown).toEqual(['idea'])
     expect(at.next).toBe('move')
-    expect(cleanReview(false, 0)).toBe(true)
+    expect(cleanReview({ isNew: true }, { missed: false, alsoGood: false }, 0)).toBe(true)
   })
 
   it('one press on a New move with a cue shows the move: the idea was already showing, and nothing is left', () => {
     const asked = press(ladder({ cue: true, isNew: true }, 0))
     expect(ladder({ cue: true, isNew: true }, asked)).toEqual({ shown: ['idea', 'move'], next: null })
-    expect(cleanReview(false, asked)).toBe(false)
+    expect(cleanReview({ isNew: true }, { missed: false, alsoGood: false }, asked)).toBe(false)
   })
 
   it('shows nothing on a Learning or Known move with a cue; next is the idea, and pressing is not clean', () => {
@@ -20,7 +20,7 @@ describe('ladder', () => {
     expect(at.shown).toEqual([])
     expect(at.next).toBe('idea')
     expect(ladder({ cue: true, isNew: false }, 1)).toEqual({ shown: ['idea'], next: 'piece' })
-    expect(cleanReview(false, 1)).toBe(false)
+    expect(cleanReview({ isNew: false }, { missed: false, alsoGood: false }, 1)).toBe(false)
   })
 
   it('has only the move on a New move without a cue: one press shows it', () => {
@@ -32,7 +32,7 @@ describe('ladder', () => {
   it('one wrong try on a New move shows the move, with a cue or without; it is a slip, and nothing is left to ask', () => {
     expect(ladder({ cue: true, isNew: true, wrong: 1 }, 0)).toEqual({ shown: ['idea', 'move'], next: null })
     expect(ladder({ cue: false, isNew: true, wrong: 1 }, 0)).toEqual({ shown: ['move'], next: null })
-    expect(cleanReview(true, 0)).toBe(false)
+    expect(cleanReview({ isNew: true }, { missed: true, alsoGood: false }, 0)).toBe(false)
   })
 
   it('starts at the piece on a Learning or Known move without a cue', () => {
@@ -81,9 +81,29 @@ describe('ladder', () => {
 })
 
 describe('cleanReview', () => {
-  it('is clean only with no wrong attempt and no press', () => {
-    expect(cleanReview(false, 0)).toBe(true)
-    expect(cleanReview(true, 0)).toBe(false)
-    expect(cleanReview(false, 2)).toBe(false)
+  const NONE = { missed: false, alsoGood: false }
+  const NEW = { isNew: true }
+  const LEARNING = { isNew: false }
+
+  it('is clean only with no miss and no press', () => {
+    expect(cleanReview(NEW, NONE, 0)).toBe(true)
+    expect(cleanReview(LEARNING, NONE, 0)).toBe(true)
+    expect(cleanReview(NEW, { missed: true, alsoGood: false }, 0)).toBe(false)
+    expect(cleanReview(LEARNING, { missed: true, alsoGood: false }, 0)).toBe(false)
+    expect(cleanReview(NEW, NONE, 1)).toBe(false)
+    expect(cleanReview(LEARNING, NONE, 2)).toBe(false)
+  })
+
+  it('an also-good try on a New move is clean: it was a guess from the cue (easier-learning 05)', () => {
+    expect(cleanReview(NEW, { missed: false, alsoGood: true }, 0)).toBe(true)
+  })
+
+  it('an also-good try on a Learning or Known move is a slip: the repertoire move was not recalled', () => {
+    expect(cleanReview(LEARNING, { missed: false, alsoGood: true }, 0)).toBe(false)
+  })
+
+  it('an also-good try does not undo a miss or a press', () => {
+    expect(cleanReview(NEW, { missed: true, alsoGood: true }, 0)).toBe(false)
+    expect(cleanReview(NEW, { missed: false, alsoGood: true }, 1)).toBe(false)
   })
 })

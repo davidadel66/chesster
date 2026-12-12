@@ -9,7 +9,7 @@ export type Rung = 'idea' | 'piece' | 'move'
 /** The whole ladder of a Learning or Known move with a cue; a wrong try reaches one more of it. */
 const ALL: Rung[] = ['idea', 'piece', 'move']
 
-/** The move you are on: whether it has an idea cue, whether it was New before this review, and the wrong tries at it so far. */
+/** The move you are on: whether it has an idea cue, whether it was New before this review, and the wrong tries at it so far (also-good ones too). */
 export interface HintMove {
   cue: boolean
   isNew: boolean
@@ -44,7 +44,20 @@ export function press(at: Ladder): number {
   return at.shown.length + (at.next === null ? 0 : 1)
 }
 
-/** The clean rule: no wrong attempt and no Hint press (`asked` 0). The cue shown by itself costs nothing. */
-export function cleanReview(wrongAttempt: boolean, asked: number): boolean {
-  return !wrongAttempt && asked === 0
+/**
+ * The tries at the move so far: a miss (an illegal move, or a legal one worse than the taught move) and a move as
+ * good as the taught one (within 20 cp, `consequence`'s `equal`).
+ */
+export interface Tries {
+  missed: boolean
+  alsoGood: boolean
+}
+
+/**
+ * The clean rule: no miss and no Hint press (`asked` 0). The cue shown by itself costs nothing. An also-good try
+ * (easier-learning 05, ADR 0014) is no slip on a New move, a guess from the cue, and a slip on a Learning or Known
+ * move, whose repertoire move wasn't recalled.
+ */
+export function cleanReview(move: Pick<HintMove, 'isNew'>, tries: Tries, asked: number): boolean {
+  return !tries.missed && asked === 0 && (move.isNew || !tries.alsoGood)
 }

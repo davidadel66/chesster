@@ -4,11 +4,12 @@ import { positionKey, povScore } from '../tree/annotations'
 import type { CostTable, Evaluation, MoveCost } from '../tree/types'
 
 /**
- * What a wrong attempt in Practice costs, from the evals (gamification spec "Slips teach", as amended by
- * practice-fork): one line in your view, comparing the position after the taught move with the position after the move you tried.
- * Null when either eval is missing (evals cover tree positions only, so most wrong moves have none).
+ * What a wrong attempt in Practice costs (gamification spec "Slips teach", as amended by practice-fork and
+ * easier-learning 05): one line in your view, comparing the position after the taught move with the position after
+ * the move you tried. Read from the evals when both positions have one, else from the opening's cost table, which
+ * has every move tried where Practice asks for yours; null when neither has it. A move within 20 cp is also good.
  */
-export type ConsequenceKind = 'pawns' | 'edge' | 'playable' | 'allows-mate' | 'misses-mate'
+export type ConsequenceKind = 'equal' | 'pawns' | 'edge' | 'playable' | 'allows-mate' | 'misses-mate'
 export interface Consequence {
   kind: ConsequenceKind
   text: string
@@ -33,23 +34,28 @@ function lossScore(ev: Evaluation, side: Side): number {
   return matesFor(ev, side) ? MATE_SCORE : -MATE_SCORE
 }
 
+/** `fromTable`: the tried move's verdict from the cost table (`readCost`), read only when either eval is missing. */
 export function consequence(
   taught: Evaluation | undefined,
   tried: Evaluation | undefined,
   side: Side,
   triedSan: string,
+  fromTable: CostVerdict | null = null,
 ): Consequence | null {
-  if (taught === undefined || tried === undefined) return null
-  const cost = costOf(taught, tried, side)
-  if (cost === 'allows-mate') return { kind: 'allows-mate', text: `${triedSan} allows a forced mate.` }
-  if (cost === 'misses-mate') return { kind: 'misses-mate', text: `${triedSan} misses a forced mate.` }
-  if (cost >= PAWN_CP) {
-    const pawns = Math.floor(cost / PAWN_CP)
+  const verdict = taught !== undefined && tried !== undefined ? costVerdict(costOf(taught, tried, side)) : fromTable
+  if (verdict === null) return null
+  // Never names the taught move (practice-fork).
+  const { kind, loss } = verdict
+  if (kind === 'equal') return { kind, text: `${triedSan} is also good · this line plays another` }
+  if (kind === 'allows-mate') return { kind, text: `${triedSan} allows a forced mate.` }
+  if (kind === 'misses-mate') return { kind, text: `${triedSan} misses a forced mate.` }
+  if (kind === 'pawns') {
+    const pawns = Math.floor((loss ?? PAWN_CP) / PAWN_CP)
     const text = pawns <= 1 ? `${triedSan} costs about a pawn.` : `${triedSan} costs about ${Math.min(pawns, 9)} pawns.`
-    return { kind: 'pawns', text }
+    return { kind, text }
   }
-  if (cost >= EDGE_CP) return { kind: 'edge', text: `${triedSan} gives up some of your edge.` }
-  return { kind: 'playable', text: `${triedSan} is also playable.` } // never names the taught move (practice-fork)
+  if (kind === 'edge') return { kind, text: `${triedSan} gives up some of your edge.` }
+  return { kind, text: `${triedSan} is also playable.` }
 }
 
 /**
@@ -67,9 +73,8 @@ export function costOf(taught: Evaluation, tried: Evaluation, side: Side): MoveC
 }
 
 /** How a tried move reads: as good as the taught move (`equal`), or what it gives up. */
-export type CostKind = 'equal' | ConsequenceKind
 export interface CostVerdict {
-  kind: CostKind
+  kind: ConsequenceKind
   loss: number | null // centipawns from your side; null for a mate
 }
 
