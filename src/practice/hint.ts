@@ -1,31 +1,41 @@
 /**
- * The hint ladder (practice-fork spec §6): help with the move you are on, a rung at a time. With an idea cue
- * the rungs are idea, piece, move; without one, piece, move. Pure: the panel keeps only how many rungs were asked for.
+ * The hint ladder (practice-fork spec §6, amended by easier-learning 02 and ADR 0013): help with the move you are
+ * on, a rung at a time. A New move's rungs are the idea (when it has a cue) and the move: the first wrong try or
+ * the first press shows the move. A Learning or Known move's are idea, piece, move (piece, move without a cue),
+ * and each wrong try at it climbs one more by itself. Pure: the panel keeps only how many rungs were asked for.
  */
 export type Rung = 'idea' | 'piece' | 'move'
 
-/** The move you are on: whether it has an idea cue, whether it was New before this review, and whether a wrong attempt was made at it. */
+/** The whole ladder of a Learning or Known move with a cue; a wrong try reaches one more of it. */
+const ALL: Rung[] = ['idea', 'piece', 'move']
+
+/** The move you are on: whether it has an idea cue, whether it was New before this review, and the wrong tries at it so far. */
 export interface HintMove {
   cue: boolean
   isNew: boolean
-  wrong?: boolean
+  wrong?: number
 }
 
 export interface Ladder {
-  /** The rungs showing, in order: the idea shown by itself (a New move, or after a wrong attempt), then the ones asked for. */
+  /** The rungs showing, in order: those shown by themselves (the idea on a New move, those wrong tries reached), then the ones asked for. */
   shown: Rung[]
   /** What the next press gives (the Hint button's label); null after the last rung. */
   next: Rung | null
 }
 
 /**
- * The ladder on `move` when Hint presses have asked for its first `asked` rungs (0: no press yet). A cue that
- * shows by itself is not asked for: it costs nothing on a New move, and nothing more after a wrong attempt.
+ * The ladder on `move` when Hint presses have asked for its first `asked` rungs (0: no press yet). What shows by
+ * itself is not asked for: the cue costs nothing on a New move, and the rungs a wrong try reaches nothing more.
+ * On a Learning or Known move the k-th wrong try reaches the k-th of idea, piece, move, so without a cue the first
+ * shows nothing new; presses and wrong tries combine by the max.
  */
 export function ladder(move: HintMove, asked: number): Ladder {
-  const rungs: Rung[] = move.cue ? ['idea', 'piece', 'move'] : ['piece', 'move']
-  const free = move.cue && (move.isNew || move.wrong === true) ? 1 : 0
-  const count = Math.min(Math.max(free, asked), rungs.length)
+  const steps: Rung[] = move.isNew ? ['move'] : ['piece', 'move']
+  const rungs: Rung[] = move.cue ? ['idea', ...steps] : steps
+  const wrong = move.wrong ?? 0
+  const free = move.cue && move.isNew ? 1 : 0
+  const tried = wrong === 0 ? 0 : move.isNew ? rungs.length : wrong - (ALL.length - rungs.length)
+  const count = Math.min(Math.max(free, asked, tried), rungs.length)
   return { shown: rungs.slice(0, count), next: rungs[count] ?? null }
 }
 

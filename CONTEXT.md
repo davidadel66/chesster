@@ -127,7 +127,7 @@ A prompt of two to six words saying what your move is for: the aim and, where na
 _Avoid_: hint (that is the ladder), note (that is the full explanation), tip
 
 **Hint**:
-Help with the move you are on, as a ladder of three rungs: the idea cue, then the piece highlighted, then the move shown. Any rung you ask for makes the review a slip.
+Help with the move you are on, as a ladder of rungs. On a New move: the idea cue (shown by itself), then the move shown, which you play yourself. On a Learning or Known move: the idea cue, then the piece highlighted, then the move shown. A wrong try climbs it too: straight to the move on a New move, one rung each otherwise. Any rung you ask for makes the review a slip.
 _Avoid_: show move (it is the last rung, not a separate thing)
 
 ## Your games

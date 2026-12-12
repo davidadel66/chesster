@@ -214,13 +214,15 @@ export function PracticePanel({
   /** The line's result counts moves, not presses: the first wrong attempt or Hint press at a move is its slip. */
   const attemptedWrong = wrongPly === ply
 
-  // The hint ladder at the move you're on: its idea cue (lines only; a move without one starts at the piece),
-  // showing by itself when the move is New or after a wrong attempt.
+  // The hint ladder at the move you're on (ADR 0013): its idea cue (lines only), showing by itself on a New move;
+  // a miss on a New move shows the move, and each miss on a Learning or Known move climbs a rung. An illegal try
+  // is a miss (a slip, as before), but the climb counts the legal ones (`wrongAttempts`), at least one once missed.
   const yourKey = yourMove && expected !== null ? moveKey(drill.fen, expected) : null
   const cueText = kind === 'lines' && yourKey !== null && notes.cues && Object.hasOwn(notes.cues, yourKey) ? notes.cues[yourKey] : null
   const newMove = yourKey !== null && isNew(yourKey)
   const presses = pressed.ply === ply ? pressed.asked : 0
-  const rungs = ladder({ cue: cueText !== null, isNew: newMove, wrong: attemptedWrong }, presses)
+  const misses = attemptedWrong ? Math.max(1, drill.wrongAttempts) : 0
+  const rungs = ladder({ cue: cueText !== null, isNew: newMove, wrong: misses }, presses)
   const moveShown = rungs.shown.includes('move')
   const cue = cueText !== null && rungs.shown.includes('idea') ? parseCue(cueText) : null
   const slipOnce = () => {
@@ -258,11 +260,13 @@ export function PracticePanel({
     onReview(moveKey(drill.fen, expected), false) // the move rung is a slip
     setHand((h) => [...h, { ply, clean: false }])
   })
+  // The move rung plays the move by itself, but not a New move's: that one you play (ADR 0013). Whether the move
+  // is New doesn't change while it waits: its review is written only once it's played.
   useEffect(() => {
-    if (!moveShown || !yourMove) return
+    if (!moveShown || !yourMove || newMove) return
     const timer = setTimeout(playMoveRung, SHOW_MOVE_MS)
     return () => clearTimeout(timer)
-  }, [moveShown, ply, yourMove])
+  }, [moveShown, ply, yourMove, newMove])
 
   const nextLine = useEffectEvent(() => onNextLine())
   useEffect(() => {
@@ -356,8 +360,9 @@ export function PracticePanel({
   }
   if (selected) paint(selected, SELECTED)
   if (flash) paint(flash.square, WRONG)
+  // The piece rung rings the from-square; the move rung both (a New move's ladder has no piece rung).
   if (yourMove && expected !== null) {
-    if (rungs.shown.includes('piece')) paint(expected.slice(0, 2), RING)
+    if (rungs.shown.includes('piece') || moveShown) paint(expected.slice(0, 2), RING)
     if (moveShown) paint(expected.slice(2, 4), RING)
   }
 
@@ -528,9 +533,12 @@ export function PracticePanel({
         >
           {!stopped && !complete && (
             <>
-              <button type="button" data-testid="practice-hint" disabled={!yourMove || expected === null || rungs.next === null} onClick={hint}>
-                Hint{rungs.next && <span className="hint-rung"> {rungs.next}</span>}
-              </button>
+              {/* Gone once the ladder has nothing left to give; between your moves it waits, naming no rung. */}
+              {rungs.next !== null && (
+                <button type="button" data-testid="practice-hint" disabled={!yourMove || expected === null} onClick={hint}>
+                  Hint{yourKey !== null && <span className="hint-rung"> {rungs.next}</span>}
+                </button>
+              )}
               <button type="button" data-testid="practice-skip" onClick={onSkip}>
                 Skip
               </button>

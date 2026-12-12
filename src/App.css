@@ -1868,10 +1868,6 @@ button:disabled {
   font-weight: 400;
 }
 
-.practice-foot-actions button:disabled .hint-rung {
-  color: inherit;
-}
-
 /* The idea cue: the piece bold, "New" when it shows by itself. */
 .practice-cue {
   display: flex;

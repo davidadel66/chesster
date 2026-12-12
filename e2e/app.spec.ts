@@ -1558,7 +1558,7 @@ test('fits one screen, Explore: no page scroll, moves panel and note never scrol
 /** design-v2 §4.3 timings. */
 const OPPONENT_MS = 550; // the opponent's reply after a correct move
 const AUTO_NEXT_MS = 2200; // the next line after Line complete!
-const SHOW_MS = 700; // the Hint ladder's move rung auto-plays
+const SHOW_MS = 700; // the move rung plays a Learning or Known move by itself (a New one you play: ADR 0013)
 /**
  * Clocked tests: after an opponent reply lands, run the paused clock this much more so react-chessboard's
  * move animation (a 300ms setTimeout by default) commits its internal position before the next click.
@@ -1861,7 +1861,7 @@ function fenAfterMoves(moves: string[]): string {
   return chess.fen();
 }
 
-test('practice slip: a wrong move with an eval in the data shows the struck move, "not quite" and its consequence, never the taught move or its note; a hint keeps it', async ({ page }) => {
+test('practice slip: a wrong move with an eval in the data shows the struck move, "not quite" and its consequence, never the taught move or its note; the move shown on the board keeps it', async ({ page }) => {
   test.setTimeout(60_000);
   // Along the seed-42 line, find a move of yours where some other legal move leads to a position the evals
   // cover, so the slip can say what it costs. The one tree's evals rarely cover a move it doesn't teach, so
@@ -1932,17 +1932,19 @@ test('practice slip: a wrong move with an eval in the data shows the struck move
   expect(note, 'the taught move has a note').toBeDefined();
   await expect(page.locator('body')).not.toContainText(note!);
 
-  // A hint rings the piece; the slip stays until the right move is played.
-  await page.getByTestId('practice-hint').click();
-  await expect(squareFill(page, step.uci.slice(0, 2))).toHaveCSS('box-shadow', /inset/);
+  // The move is New, so the miss shows it (easier-learning 02): both squares ringed, by the board alone; the slip
+  // stays until it is played.
+  await expect(squareFill(page, step.uci.slice(0, 2))).toHaveCSS('box-shadow', HINT_RING);
+  await expect(squareFill(page, step.uci.slice(2, 4))).toHaveCSS('box-shadow', HINT_RING);
+  await expect(page.getByTestId('practice-hint')).toHaveCount(0);
   await expect(slip(page)).toContainText('not quite');
 
-  // A wrong attempt and a hint at the same move are one slip in the line's result.
+  // The wrong attempt is one slip in the line's result.
   await playLine(page, L, { from: found.k, afterWrong: true });
   await expect(doneChip(page)).toHaveText(doneSub(L, 1));
 });
 
-test('practice hint ladder: "Hint piece" rings the from-square only and then reads "Hint move"; a second press rings both squares and plays the move 700ms later as a slip; one slip per move; no Show move button', async ({ page }) => {
+test('practice hint ladder on a New move (easier-learning 02): the button reads "Hint move"; one press rings both squares, the button goes and nothing plays by itself; you play the move by hand, a slip; one slip per move; no Show move button', async ({ page }) => {
   test.setTimeout(60_000);
   const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
@@ -1952,47 +1954,82 @@ test('practice hint ladder: "Hint piece" rings the from-square only and then rea
 
   await gotoClocked(page, '/?seed=42#/italian');
   await enterPractice(page);
-  await expect(hint).toHaveText('Hint piece');
+  await expect(hint).toHaveText('Hint move');
   await expect(page.getByTestId('practice-show'), 'Show move is gone').toHaveCount(0);
   await expect(squareFill(page, 'e2'), 'no ring before the hint').toHaveCSS('box-shadow', NOT_HINT_RING);
 
-  // Rung 1, the piece: only the from-square is ringed, nothing is played.
-  await hint.click();
-  await expect(squareFill(page, first.uci.slice(0, 2)), 'the from-square is ringed').toHaveCSS('box-shadow', HINT_RING);
-  await expect(squareFill(page, first.uci.slice(2, 4)), 'the to-square is not ringed').toHaveCSS('box-shadow', NOT_HINT_RING);
-  await expect(hint).toHaveText('Hint move');
-  await page.clock.runFor(SHOW_MS + 100);
-  await page.waitForTimeout(COMMIT_MS);
-  await expect(drillLine(page), 'the piece rung plays nothing').toHaveAttribute('data-line', '');
-
-  // Rung 2, the move: both squares ringed, no rung left, the move played 700ms later.
+  // One press, the move: both squares ringed, no rung left, and nothing plays by itself.
   await hint.click();
   await expect(squareFill(page, first.uci.slice(0, 2)), 'from-square ringed').toHaveCSS('box-shadow', HINT_RING);
   await expect(squareFill(page, first.uci.slice(2, 4)), 'to-square ringed').toHaveCSS('box-shadow', HINT_RING);
+  await expect(hint, 'no rung left').toHaveCount(0);
+  await expect(page.getByTestId('practice-skip')).toBeVisible();
+  await page.clock.runFor(SHOW_MS + 800);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), 'a New move is not played by itself').toHaveAttribute('data-line', '');
+  await expect(drillStatus(page)).toHaveText('Your move');
+
+  // You play it by hand. While Black replies the button waits, naming no rung.
+  await clickMove(page, first.uci);
+  await expect(drillStatus(page)).toHaveText('Black replies…');
   await expect(hint).toHaveText('Hint');
   await expect(hint).toBeDisabled();
-  await page.clock.runFor(SHOW_MS - 50);
-  await page.waitForTimeout(COMMIT_MS);
-  await expect(drillLine(page), 'not played 650ms after the move rung').toHaveAttribute('data-line', '');
-  await page.clock.runFor(100);
-  await expect(drillLine(page), 'played by 750ms').toHaveAttribute('data-line', lineAttr([first.uci]));
-  await expect(drillStatus(page)).toHaveText('Black replies…');
   await clockedReply(page, second.before);
 
   // Move 2: the ladder starts again; one press, then the move by hand: a second slip.
-  await expect(hint).toHaveText('Hint piece');
+  await expect(hint).toHaveText('Hint move');
   await hint.click();
   await expect(squareFill(page, second.uci.slice(0, 2)), 'move 2 from-square ringed').toHaveCSS('box-shadow', HINT_RING);
-  await expect(squareFill(page, second.uci.slice(2, 4)), 'move 2 to-square not ringed').toHaveCSS('box-shadow', NOT_HINT_RING);
+  await expect(squareFill(page, second.uci.slice(2, 4)), 'move 2 to-square ringed').toHaveCSS('box-shadow', HINT_RING);
 
   await playLine(page, L, { from: 1, clocked: true });
-  // The line's result is not clean: one slip per move, however many presses.
+  // The line's result is not clean: one slip per move.
   await expect(doneChip(page)).toHaveText(doneSub(L, 2));
   // Both reviews are slips in the record; a move played first try is clean.
   const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
-  expect(moves[moveKey(fenAfterMoves(first.before), first.uci)].clean, 'the move rung records a slip').toBe(0);
-  expect(moves[moveKey(fenAfterMoves(second.before), second.uci)].clean, 'a piece hint makes the review a slip').toBe(0);
+  expect(moves[moveKey(fenAfterMoves(first.before), first.uci)].clean, 'the move rung makes the review a slip').toBe(0);
+  expect(moves[moveKey(fenAfterMoves(second.before), second.uci)].clean, 'so does the second').toBe(0);
   expect(moves[moveKey(fenAfterMoves(L.steps[2].before), L.steps[2].uci)].clean, 'no hint, first try: clean').toBe(1);
+});
+
+test('practice miss on a New move (easier-learning 02): the first wrong try rings both squares of the taught move at once and nothing plays by itself; you play it by hand, and the line counts it as a slip', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = oneTree(TREE);
+  const L = await seededLine(TREE, band, 42);
+  const [first, second] = L.steps;
+  const { moveKey } = await annotations();
+  expect(first.uci, 'the Italian starts 1.e4').toBe('e2e4');
+
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await expect(squareFill(page, 'e4'), 'no ring before the miss').toHaveCSS('box-shadow', NOT_HINT_RING);
+
+  // 1.d4 instead: at once both squares of 1.e4 are ringed, and Hint has nothing left to give.
+  await clickMove(page, 'd2d4');
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await expect(squareFill(page, 'e2'), 'the from-square is ringed').toHaveCSS('box-shadow', HINT_RING);
+  await expect(squareFill(page, 'e4'), 'the to-square is ringed').toHaveCSS('box-shadow', HINT_RING);
+  await expect(page.getByTestId('practice-hint'), 'no rung left').toHaveCount(0);
+
+  // Nothing plays by itself: 1.5 s later the move still waits for you.
+  await page.clock.runFor(1500);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), 'not played by itself').toHaveAttribute('data-line', '');
+  await expect(drillStatus(page)).toHaveText('Not quite');
+
+  // You play it: the line goes on, the rings go, and the next move has its own ladder.
+  await clickMove(page, first.uci);
+  await expect(drillStatus(page)).toHaveText('Black replies…');
+  await clockedReply(page, second.before);
+  await expect(squareFill(page, 'e2')).toHaveCSS('box-shadow', NOT_HINT_RING);
+  await expect(page.getByTestId('practice-hint')).toHaveText('Hint move');
+  await playLine(page, L, { from: 1, clocked: true });
+
+  // One slip in the line's result, and the miss is the move's review: a slip.
+  await expect(doneChip(page)).toHaveText(doneSub(L, 1));
+  const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
+  expect(moves[moveKey(fenAfterMoves(first.before), first.uci)].clean, 'the miss makes the review a slip').toBe(0);
+  expect(moves[moveKey(fenAfterMoves(second.before), second.uci)].clean, 'first try: clean').toBe(1);
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -2010,7 +2047,7 @@ async function cueOf(before: string[], uci: string): Promise<string> {
   return cue.replace(':', '');
 }
 
-test('practice cue on a New move: the cue for 1.e4 shows by itself, tagged New, the button reads "Hint piece", and playing it first try is a clean review; after a wrong attempt the cue stays in the slip, untagged', async ({ page }) => {
+test('practice cue on a New move: the cue for 1.e4 shows by itself, tagged New, the button reads "Hint move", and playing it first try is a clean review; after a wrong attempt the cue stays in the slip, untagged, and the move is shown', async ({ page }) => {
   const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   const [first, second] = L.steps;
@@ -2024,7 +2061,7 @@ test('practice cue on a New move: the cue for 1.e4 shows by itself, tagged New, 
   await expect(cueNew(page)).toHaveText('New');
   await expect(cueLine(page)).toHaveText(`New${await cueOf(first.before, first.uci)}`);
   await expect(cueLine(page).locator('b')).toHaveText('Pawn');
-  await expect(page.getByTestId('practice-hint')).toHaveText('Hint piece');
+  await expect(page.getByTestId('practice-hint')).toHaveText('Hint move');
 
   // First try, no press: clean, although the cue showed.
   await clickMove(page, first.uci);
@@ -2040,7 +2077,8 @@ test('practice cue on a New move: the cue for 1.e4 shows by itself, tagged New, 
   await expect(cueLine(page)).toHaveCount(1);
   await expect(slip(page).getByTestId('practice-cue')).toHaveText(secondCue);
   await expect(cueNew(page)).toHaveCount(0);
-  await expect(page.getByTestId('practice-hint')).toHaveText('Hint piece');
+  await expect(squareFill(page, second.uci.slice(2, 4)), 'the move is shown').toHaveCSS('box-shadow', HINT_RING);
+  await expect(page.getByTestId('practice-hint')).toHaveCount(0);
 });
 
 test('practice cue on a Learning move: nothing shows by itself and the button reads "Hint idea"; pressing shows the cue, untagged, and the review is a slip; further presses give the piece, then the move', async ({ page }) => {
@@ -2075,7 +2113,7 @@ test('practice cue on a Learning move: nothing shows by itself and the button re
   await expect(hint).toHaveText('Hint move');
   await expect(cueLine(page), 'the cue stays while you climb').toHaveCount(1);
   await hint.click();
-  await expect(hint).toBeDisabled();
+  await expect(hint, 'no rung left').toHaveCount(0);
   await expect(drillLine(page)).toHaveAttribute('data-line', /^1\.e4/, OPPONENT_WAIT);
 
   // Asking for the idea made the review a slip: the clean run is back to 0.
@@ -2099,6 +2137,51 @@ test('practice cue on a Learning move: asking for the idea alone, then playing t
   await expect(drillLine(page)).toHaveAttribute('data-line', /^1\.e4/, OPPONENT_WAIT);
   const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
   expect(moves[e4].clean).toBe(0);
+});
+
+test('practice misses on a Learning move climb the ladder by themselves (easier-learning 02): the first shows the idea, the second rings the piece, the third the target too, and the move then plays itself 700ms later as a slip', async ({ page }) => {
+  const { moveKey } = await annotations();
+  const e4 = moveKey(fenAfterMoves([]), 'e2e4');
+  // 1.e4 reviewed cleanly once before, and due again: Learning. Every Italian line starts with it.
+  const record = { version: 1, moves: { [e4]: { state: 'learning', clean: 1, due: '2020-01-01', last: 0 } }, index: {}, days: {}, goal: 20 };
+  await page.addInitScript((stored) => {
+    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', stored);
+  }, JSON.stringify(record));
+  const hint = page.getByTestId('practice-hint');
+
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await expect(hint).toHaveText('Hint idea');
+  await expect(cueLine(page), 'no cue by itself on a Learning move').toHaveCount(0);
+
+  // Miss 1 (1.d4): the idea, in the slip; nothing ringed.
+  await clickMove(page, 'd2d4');
+  await expect(slip(page).getByTestId('practice-cue')).toHaveText(await cueOf([], 'e2e4'));
+  await expect(squareFill(page, 'e2')).toHaveCSS('box-shadow', NOT_HINT_RING);
+  await expect(hint).toHaveText('Hint piece');
+
+  // Miss 2 (1.c4): the piece, no press needed.
+  await clickMove(page, 'c2c4');
+  await expect(squareFill(page, 'e2'), 'the piece is ringed').toHaveCSS('box-shadow', HINT_RING);
+  await expect(squareFill(page, 'e4'), 'the target is not').toHaveCSS('box-shadow', NOT_HINT_RING);
+  await expect(hint).toHaveText('Hint move');
+  await page.clock.runFor(SHOW_MS + 100);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), 'the piece rung plays nothing').toHaveAttribute('data-line', '');
+
+  // Miss 3 (1.Nf3): the target too, no rung left, and the move plays itself 700ms later.
+  await clickMove(page, 'g1f3');
+  await expect(squareFill(page, 'e2')).toHaveCSS('box-shadow', HINT_RING);
+  await expect(squareFill(page, 'e4'), 'the target is ringed').toHaveCSS('box-shadow', HINT_RING);
+  await expect(hint, 'no rung left').toHaveCount(0);
+  await page.clock.runFor(SHOW_MS - 50);
+  await page.waitForTimeout(COMMIT_MS);
+  await expect(drillLine(page), 'not played 650ms after the move rung').toHaveAttribute('data-line', '');
+  await page.clock.runFor(100);
+  await expect(drillLine(page), 'played by 750ms').toHaveAttribute('data-line', lineAttr(['e2e4']));
+
+  const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
+  expect(moves[e4].clean, 'the misses make the review a slip').toBe(0);
 });
 
 // A move without a cue falls back to the piece rung: covered by src/practice/hint.test.ts (`cue: false`), since
@@ -2192,7 +2275,7 @@ test('practice shell at 1440 × 900: This line | the 680 board under its one-lin
   const foot = await boxOf(page, '.practice-foot');
   expect(foot.y, 'the foot is under the board').toBeGreaterThanOrEqual(board.y + board.height);
   await expect(page.getByTestId('practice-cue')).toBeVisible();
-  await expect(page.locator('.practice-foot-actions button')).toHaveText(['Hint piece', 'Skip']);
+  await expect(page.locator('.practice-foot-actions button')).toHaveText(['Hint move', 'Skip']);
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
   await expect(lineNo(page)).toHaveText('Line 1');
   await expect(reviewAnywayButton(page), 'not caught up').toHaveCount(0);
@@ -2215,10 +2298,12 @@ test('fits one screen, Practice: at the start, after a wrong move, and at the en
   softly(board.y + board.height, 'Practice board bottom on the 900px screen').toBeLessThanOrEqual(VIEWPORT_H);
   await softly.poll(() => oneScreenViolations(page, [...bottoms, 'practice-cue'], panels), { ...LAYOUT_POLL, message: 'Practice fits one screen at the start' }).toEqual([]);
 
-  // A wrong move: the struck move, "not quite" and the cue.
+  // A wrong move: the struck move, "not quite" and the cue; the move is New, so it is shown and Hint has gone.
   await clickMove(page, 'd2d4');
   await expect(drillStatus(page)).toHaveText('Not quite');
-  await softly.poll(() => oneScreenViolations(page, [...bottoms, 'practice-slip'], panels), { ...LAYOUT_POLL, message: 'Practice fits one screen at Not quite' }).toEqual([]);
+  await expect(page.getByTestId('practice-hint')).toHaveCount(0);
+  const shown = bottoms.filter((id) => id !== 'practice-hint');
+  await softly.poll(() => oneScreenViolations(page, [...shown, 'practice-slip'], panels), { ...LAYOUT_POLL, message: 'Practice fits one screen at Not quite' }).toEqual([]);
 
   // The seed-42 line to its end: the whole line in the panel, the chip, Review, Play on and Next.
   await playLine(page, L, { afterWrong: true });
