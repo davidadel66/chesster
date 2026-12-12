@@ -2043,7 +2043,7 @@ test('practice miss on a New move (easier-learning 02): the first wrong try ring
 // ---------------------------------------------------------------------------------------------
 
 const MUTED = 'rgb(107, 100, 91)'; // --muted: the neutral tone of an also-good try
-const DANGER = 'rgb(185, 28, 28)'; // --danger: a miss
+const DANGER = 'rgb(185, 28, 28)'; // --danger: a wrong attempt that is not also good, a slipped move
 const consequenceLine = (page: Page) => slip(page).getByTestId('slip-consequence');
 
 /** What trying `uci` after `before` costs in `opening`'s cost table (centipawns from your side, or a mate). */
@@ -4874,7 +4874,7 @@ test('practice This line: a move you play by hand gains its cue under its row; a
   await playLine(page, L1, { from: last, clocked: true, afterWrong: true });
   const slipped = lineCells(page).nth(L1.steps[last].before.length);
   await expect(slipped).toHaveAttribute('data-slip', 'true');
-  await expect(slipped).toHaveCSS('color', 'rgb(185, 28, 28)'); // --danger
+  await expect(slipped).toHaveCSS('color', DANGER);
   await expect(thisLine(page).locator('[data-slip]')).toHaveCount(1);
   await expect(thisLine(page).getByTestId('line-cue'), 'a cue under every move you played by hand').toHaveCount(L1.steps.length);
   await expect(thisLine(page).locator('[data-replayed]'), 'Line 1 has no replay').toHaveCount(0);
@@ -5047,6 +5047,64 @@ test('practice This line notes (easier-learning 04): at 1440 wide a click on a p
   await expect(practiceNote(page), 'a second click closes it').toHaveCount(0);
   await page.getByTestId('practice-next').click();
   await expect(lineNo(page)).toHaveText('Line 2');
+});
+
+test('practice notes that name the move you are asked for (review of easier-learning): at a Learning 5.d4, 4.c3’s note ("prepares d4") is offered neither by Why nor in This line; once 5.d4 is played it is', async ({ page }) => {
+  test.setTimeout(60_000);
+  const band = oneTree(TREE);
+  const { moveKey } = await annotations();
+  // The pair from the data: the Giuoco Piano, 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5 4.c3 Nf6 5.d4, where 4.c3's note names d4.
+  const beforeC3 = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'];
+  const beforeD4 = [...beforeC3, 'c2c3', 'g8f6'];
+  const asWord = (square: string) => new RegExp(`(?<![A-Za-z0-9])${square}(?![A-Za-z0-9])`);
+  const c3Note = await noteOf(fenAfterMoves(beforeC3), 'c2c3');
+  expect(c3Note, "data: 4.c3's note names d4").toMatch(asWord('d4'));
+  const e4Note = await noteOf(DEFAULT_POSITION, 'e2e4');
+  expect(e4Note, "data: 1.e4's note does not").not.toMatch(asWord('d4'));
+  const d4 = moveKey(fenAfterMoves(beforeD4), 'd2d4');
+
+  // 5.d4 reviewed cleanly once and due today: Learning. Every other move is New, so the plan opens on a line
+  // through 5.d4 (the due tier).
+  const text = JSON.stringify({ version: 1, moves: { [d4]: { state: 'learning', clean: 1, due: '2026-10-05', last: TODAY_DUE - 86_400_000 } }, index: {}, days: {}, goal: 20 });
+  await page.addInitScript((stored) => {
+    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', stored);
+  }, text);
+  const { newSession } = await sessionModule();
+  const { planLines } = await planModule();
+  const { parseProgress } = await progressModule();
+  const [first] = planLines(newSession(), TREE, parseProgress(text), TODAY_DUE, mulberry32(42));
+  const L = lineTo(TREE, band, first.leafId);
+  const at = L.steps.findIndex((step) => stepKey(step) === d4);
+  expect(at, 'data: the first line plays 5.d4').toBeGreaterThan(0);
+  expect(L.steps[at].before, 'data: after 4.c3 Nf6').toEqual(beforeD4);
+  const cellButton = (san: string) => thisLine(page).getByRole('button', { name: san, exact: true });
+
+  await gotoClocked(page, '/?seed=42#/italian', TODAY_DUE);
+  await enterPractice(page);
+  for (let k = 0; k < at; k++) {
+    await clickMove(page, L.steps[k].uci);
+    await clockedPlies(page, L, L.steps[k].before.length + 1, L.steps[k + 1].before.length);
+  }
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(lineCells(page)).toHaveCount(beforeD4.length);
+
+  // At 5.d4: no Why (your last move was 4.c3), and 4.c3 in This line is text; 1.e4, whose note doesn't name d4, is a button.
+  await expect(whyButton(page)).toHaveCount(0);
+  await expect(lineCells(page).nth(beforeC3.length)).toHaveText('c3');
+  await expect(cellButton('c3')).toHaveCount(0);
+  await lineCells(page).nth(beforeC3.length).click();
+  await expect(practiceNote(page)).toHaveCount(0);
+  await expect(cellButton('e4')).toHaveCount(1);
+  await expect(page.locator('body')).not.toContainText(c3Note);
+
+  // Played: 4.c3's note is offered again (the reply waits while it is open), and Why reads 5.d4's.
+  await clickMove(page, 'd2d4');
+  await expect(drillStatus(page)).toHaveText('Black replies…');
+  await expect(whyButton(page)).toHaveCount(1);
+  await cellButton('c3').click();
+  await expect(practiceNote(page)).toHaveText(c3Note);
+  await whyButton(page).click();
+  await expect(practiceNote(page)).toHaveText(await noteOf(fenAfterMoves(beforeD4), 'd2d4'));
 });
 
 test('practice end of a line: Enter starts the next line at once; Play on starts a bot game from the line’s last position', async ({ page }) => {

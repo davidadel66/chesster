@@ -1,6 +1,6 @@
-import { Chess } from 'chess.js'
 import { describe, expect, it } from 'vitest'
 import { askedPositions, costPass, formatEvalsFile, triedMoves } from './costs'
+import { fenAfter } from '../src/tree/format'
 import type { EvalTable, Evaluation, Mistake, OpeningTree, TreeNode } from '../src/tree/types'
 
 // The pure parts of `build-costs` (easier-learning spec "Testing Decisions"): which positions get a cost table,
@@ -97,11 +97,6 @@ describe('triedMoves: every legal move but the taught ones', () => {
 })
 
 describe('costPass: what each tried move costs, and what is left to search', () => {
-  const after = (fen: string, uci: string) => {
-    const chess = new Chess(fen)
-    chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
-    return chess.fen()
-  }
   const lookup = (entries: [string, Evaluation][]) => {
     const byKey = new Map(entries.map(([fen, ev]) => [key(fen), ev]))
     return (k: string) => byKey.get(k)
@@ -113,35 +108,35 @@ describe('costPass: what each tried move costs, and what is left to search', () 
   const FULL_DEPTH_BELOW = 200
 
   it('costs a move with a full-depth eval against the taught move\'s, and asks for the screen of every move without one', () => {
-    const full = lookup([[after(START, 'e2e4'), { cp: 30 }], [after(START, 'd2d4'), { cp: 25 }], [after(START, 'c2c4'), { cp: 60 }]])
+    const full = lookup([[fenAfter(START, 'e2e4'), { cp: 30 }], [fenAfter(START, 'd2d4'), { cp: 25 }], [fenAfter(START, 'c2c4'), { cp: 60 }]])
     const pass = costPass([OPENING], 'white', { full, screen: lookup([]) }, FULL_DEPTH_BELOW)
     expect(pass.positions).toEqual({ [key(START)]: { c2c4: -30, d2d4: 5 } })
     expect(pass.full).toEqual([])
     expect(pass.screen).toHaveLength(17)
-    expect(pass.screen).toContain(after(START, 'a2a3'))
-    expect(pass.screen).not.toContain(after(START, 'd2d4'))
+    expect(pass.screen).toContain(fenAfter(START, 'a2a3'))
+    expect(pass.screen).not.toContain(fenAfter(START, 'd2d4'))
   })
 
   it('keeps a screened cost at or over the full-depth line, or a mate it allows; anything else is searched again at full depth', () => {
-    const full = lookup([[after(START, 'e2e4'), { cp: 30 }]])
+    const full = lookup([[fenAfter(START, 'e2e4'), { cp: 30 }]])
     const screen = lookup([
-      [after(START, 'a2a3'), { cp: -170 }], // 200: kept
-      [after(START, 'a2a4'), { cp: -169 }], // 199: again
-      [after(START, 'g1f3'), { cp: 20 }], // 10: again
-      [after(START, 'f2f3'), { mate: -4 }], // allows a mate: kept
+      [fenAfter(START, 'a2a3'), { cp: -170 }], // 200: kept
+      [fenAfter(START, 'a2a4'), { cp: -169 }], // 199: again
+      [fenAfter(START, 'g1f3'), { cp: 20 }], // 10: again
+      [fenAfter(START, 'f2f3'), { mate: -4 }], // allows a mate: kept
     ])
     const pass = costPass([OPENING], 'white', { full, screen }, FULL_DEPTH_BELOW)
     expect(pass.positions[key(START)]).toEqual({ a2a3: 200, f2f3: 'allows-mate' })
-    expect(pass.full).toEqual([after(START, 'a2a4'), after(START, 'g1f3')])
+    expect(pass.full).toEqual([fenAfter(START, 'a2a4'), fenAfter(START, 'g1f3')])
     expect(pass.screen).toHaveLength(15)
   })
 
   it('scores a game-over position by chess.js, never searched; a missed mate is searched again', () => {
-    const screen = lookup([[after(MATE, 'g1a7'), { cp: 900 }]])
+    const screen = lookup([[fenAfter(MATE, 'g1a7'), { cp: 900 }]])
     const pass = costPass([MATING], 'white', { full: lookup([]), screen }, FULL_DEPTH_BELOW)
     expect(pass.positions[key(MATE)]).toEqual({ g1g6: 'misses-mate' }) // the taught move mates; Qg6 stalemates
-    expect(pass.full).toEqual([after(MATE, 'g1a7')])
-    expect(pass.screen).not.toContain(after(MATE, 'g1g6'))
+    expect(pass.full).toEqual([fenAfter(MATE, 'g1a7')])
+    expect(pass.screen).not.toContain(fenAfter(MATE, 'g1g6'))
   })
 
   it('lists each position to search once, and a complete pass has every move of every position', () => {
@@ -149,7 +144,7 @@ describe('costPass: what each tried move costs, and what is left to search', () 
     const viaNf3 = { key: key(AFTER_NC6), fen: AFTER_NC6, taught: ['f1c4'] }
     const AFTER_NC3_NC6 = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/2N5/PPPP1PPP/R1BQKBNR w KQkq - 2 3'
     const viaNc3 = { key: key(AFTER_NC3_NC6), fen: AFTER_NC3_NC6, taught: ['f1c4'] }
-    const taught = lookup([[after(AFTER_NC6, 'f1c4'), { cp: 30 }], [after(AFTER_NC3_NC6, 'f1c4'), { cp: 30 }]])
+    const taught = lookup([[fenAfter(AFTER_NC6, 'f1c4'), { cp: 30 }], [fenAfter(AFTER_NC3_NC6, 'f1c4'), { cp: 30 }]])
     const first = costPass([viaNf3, viaNc3], 'white', { full: taught, screen: lookup([]) }, FULL_DEPTH_BELOW)
     expect(first.screen).toHaveLength(26 + 30 - 2)
     expect(first.screen.filter((fen) => key(fen) === key(AFTER_NC6_NC3))).toHaveLength(1)
@@ -164,7 +159,7 @@ describe('costPass: what each tried move costs, and what is left to search', () 
 
   it('compares against the better taught move where two are taught, from your side', () => {
     const black = { key: key(ROOT), fen: ROOT, taught: ['b8c6', 'g8f6'] }
-    const full = lookup([[after(ROOT, 'b8c6'), { cp: 40 }], [after(ROOT, 'g8f6'), { cp: 25 }], [after(ROOT, 'd7d6'), { cp: 50 }]])
+    const full = lookup([[fenAfter(ROOT, 'b8c6'), { cp: 40 }], [fenAfter(ROOT, 'g8f6'), { cp: 25 }], [fenAfter(ROOT, 'd7d6'), { cp: 50 }]])
     const pass = costPass([black], 'black', { full, screen: lookup([]) }, FULL_DEPTH_BELOW)
     expect(pass.positions[key(ROOT)].d7d6).toBe(25)
     expect(pass.positions[key(ROOT)]).not.toHaveProperty('b8c6')

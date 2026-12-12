@@ -369,7 +369,7 @@ describe('pickLine: the main line first (easier-learning 01; ADR 0012 addendum)'
   );
   const keysOf = (leafId: string) => linesOf(MAIN).find((l) => l.leafId === leafId)!.keys;
 
-  it('a fresh record: the line with the most played reply at every branch (M), though C has more New moves that fit', () => {
+  it('a fresh record: the line with the most played reply at every move (M), though C has more New moves that fit', () => {
     expect(keysOf(C2)).toHaveLength(6);
     expect(keysOf(M)).toHaveLength(5);
     const rng = noRng();
@@ -377,7 +377,7 @@ describe('pickLine: the main line first (easier-learning 01; ADR 0012 addendum)'
     expect(rng).not.toHaveBeenCalled();
   });
 
-  it('M settled: the most played branch left (A, 4…Bc5 at .18), though C has more New moves (5.O-O .12, 6.c3 .108)', () => {
+  it('M settled: the most played line left (A, 4…Bc5 at .18), though C has more New moves (5.O-O .12, 6.c3 .108)', () => {
     const s = session({ settled: keysOf(M), introduced: keysOf(M) });
     const rng = noRng();
     expect(pickLine(s, MAIN, emptyProgress(), NOW, rng).leafId).toBe(A);
@@ -1127,12 +1127,13 @@ describe("smoke: the real Italian's one tree", () => {
   });
 
   it('a fresh session introduces New moves (the first line is the main line) until the cap; Learn 10 more goes on to /20', () => {
-    /** The most played reply at every node, from the root to a leaf. */
+    /** The most played reply at every node, from the root to a leaf: by share, then games (as src/data/first-line.test.ts). */
+    const playedMore = (a: string, b: string) => {
+      const [x, y] = [band.nodes[a].opponentMove!, band.nodes[b].opponentMove!];
+      return y.share > x.share || (y.share === x.share && y.games > x.games) ? b : a;
+    };
     let mainLeaf = 'root';
-    while (band.nodes[mainLeaf].children.length > 0) {
-      const { children } = band.nodes[mainLeaf];
-      mainLeaf = children.reduce((a, b) => (band.nodes[b].opponentMove!.games > band.nodes[a].opponentMove!.games ? b : a));
-    }
+    while (band.nodes[mainLeaf].children.length > 0) mainLeaf = band.nodes[mainLeaf].children.reduce(playedMore);
     const rng = mulberry32(2026);
     let s = newSession();
     let p = emptyProgress();

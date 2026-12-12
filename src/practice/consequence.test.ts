@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { consequence, costOf, costVerdict, readCost } from './consequence'
-import type { CostTable, Evaluation, MoveCost } from '../tree/types'
+import { consequence, costOf, costVerdict, judgeTry, readCost } from './consequence'
+import type { CostTable, EvalTable, Evaluation, MoveCost } from '../tree/types'
 
-describe('consequence', () => {
-  it('is null when either eval is missing and the cost table has no entry', () => {
+describe('consequence: the evals path', () => {
+  it('is null when either eval is missing', () => {
     expect(consequence(undefined, { cp: 0 }, 'white', 'Ng5')).toBeNull()
     expect(consequence({ cp: 0 }, undefined, 'white', 'Ng5')).toBeNull()
-    expect(consequence(undefined, undefined, 'white', 'Ng5', null)).toBeNull()
+    expect(consequence(undefined, undefined, 'white', 'Ng5')).toBeNull()
   })
 
   it('is also good within 20 cp of the taught move (ADR 0009\'s margin), never naming the taught move', () => {
@@ -51,33 +51,60 @@ describe('consequence', () => {
   it('compares two mates for you by speed: a slower mate is also good', () => {
     expect(consequence({ mate: 2 }, { mate: 5 }, 'white', 'Ng5')?.kind).toBe('equal')
   })
+})
 
-  describe('from the cost table, when the evals lack either position', () => {
-    it('says each kind with the texts of the evals path', () => {
-      const at = (cost: MoveCost) => consequence(undefined, undefined, 'white', 'a4', costVerdict(cost))
-      expect(at(0)).toEqual({ kind: 'equal', text: 'a4 is also good · this line plays another' })
-      expect(at(-60)?.kind).toBe('equal')
-      expect(at(25)).toEqual({ kind: 'playable', text: 'a4 is also playable.' })
-      expect(at(40)).toEqual({ kind: 'edge', text: 'a4 gives up some of your edge.' })
-      expect(at(160)).toEqual({ kind: 'pawns', text: 'a4 costs about a pawn.' })
-      expect(at(230)?.text).toBe('a4 costs about 2 pawns.')
-      expect(at(1000)?.text).toBe('a4 costs about 9 pawns.')
-      expect(at('allows-mate')).toEqual({ kind: 'allows-mate', text: 'a4 allows a forced mate.' })
-      expect(at('misses-mate')).toEqual({ kind: 'misses-mate', text: 'a4 misses a forced mate.' })
-    })
+describe('judgeTry: what trying a move instead of the taught one costs, from the evals or the cost table', () => {
+  // 1.e4 e5 2.Nf3, Black to move: 2…Nc6 taught. Evals are keyed by the positions after each move, costs by the one before.
+  const FEN = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2'
+  const AFTER_NC6 = 'r1bqkbnr/pppp1ppp/2n5/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -'
+  const AFTER_NF6 = 'rnbqkb1r/pppp1ppp/5n2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -'
+  const AFTER_F6 = 'rnbqkbnr/pppp2pp/5p2/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R w KQkq -'
+  const POSITION = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -'
+  const table = (evals: EvalTable['evals'], costs?: Record<string, MoveCost>): EvalTable => ({
+    engine: 'SF',
+    depth: 20,
+    evals,
+    ...(costs && { costs: { screenDepth: 14, fullDepthBelow: 300, positions: { [POSITION]: costs } } }),
+  })
 
-    it('is also good at 0 and 20 cp, also playable at 21', () => {
-      expect(consequence(undefined, undefined, 'black', 'Nc6', costVerdict(0))?.kind).toBe('equal')
-      expect(consequence(undefined, undefined, 'black', 'Nc6', costVerdict(20))?.kind).toBe('equal')
-      expect(consequence(undefined, undefined, 'black', 'Nc6', costVerdict(21))?.kind).toBe('playable')
+  it('reads the evals when both positions have one, whatever the table says', () => {
+    expect(judgeTry(table({ [AFTER_NC6]: { cp: 30 }, [AFTER_NF6]: { cp: 250 } }, { g8f6: 0 }), FEN, 'b8c6', 'g8f6', 'black')).toEqual({
+      kind: 'pawns',
+      text: 'Nf6 costs about 2 pawns.',
     })
+    expect(judgeTry(table({ [AFTER_NC6]: { cp: 30 }, [AFTER_NF6]: { cp: 30 } }, { g8f6: 'allows-mate' }), FEN, 'b8c6', 'g8f6', 'black')?.kind).toBe('equal')
+  })
 
-    it('reads the table with one eval missing, and the evals first when both are there', () => {
-      expect(consequence({ cp: 30 }, undefined, 'white', 'a4', costVerdict(40))?.kind).toBe('edge')
-      expect(consequence(undefined, { cp: 30 }, 'white', 'a4', costVerdict(40))?.kind).toBe('edge')
-      expect(consequence({ cp: 30 }, { cp: -200 }, 'white', 'a4', costVerdict(0))).toEqual({ kind: 'pawns', text: 'a4 costs about 2 pawns.' })
-      expect(consequence({ cp: 30 }, { cp: 30 }, 'white', 'a4', costVerdict('allows-mate'))?.kind).toBe('equal')
-    })
+  it('reads the cost table when either position has no eval', () => {
+    const costs = { g8f6: 12, f7f6: 160 }
+    expect(judgeTry(table({ [AFTER_NC6]: { cp: 30 } }, costs), FEN, 'b8c6', 'f7f6', 'black')).toEqual({ kind: 'pawns', text: 'f6 costs about a pawn.' })
+    expect(judgeTry(table({ [AFTER_F6]: { cp: 30 } }, costs), FEN, 'b8c6', 'f7f6', 'black')?.kind).toBe('pawns')
+    expect(judgeTry(table({}, costs), FEN, 'b8c6', 'g8f6', 'black')).toEqual({ kind: 'equal', text: 'Nf6 is also good · this line plays another' })
+  })
+
+  it('is null when neither has it', () => {
+    expect(judgeTry(table({ [AFTER_NC6]: { cp: 30 } }), FEN, 'b8c6', 'f7f6', 'black')).toBeNull()
+    expect(judgeTry(table({ [AFTER_NC6]: { cp: 30 } }, { g8f6: 12 }), FEN, 'b8c6', 'f7f6', 'black')).toBeNull()
+  })
+
+  it('says each kind from the table with the texts of the evals path', () => {
+    const at = (cost: MoveCost) => judgeTry(table({}, { f7f6: cost }), FEN, 'b8c6', 'f7f6', 'black')
+    expect(at(0)).toEqual({ kind: 'equal', text: 'f6 is also good · this line plays another' })
+    expect(at(-60)?.kind).toBe('equal')
+    expect(at(25)).toEqual({ kind: 'playable', text: 'f6 is also playable.' })
+    expect(at(40)).toEqual({ kind: 'edge', text: 'f6 gives up some of your edge.' })
+    expect(at(160)).toEqual({ kind: 'pawns', text: 'f6 costs about a pawn.' })
+    expect(at(230)?.text).toBe('f6 costs about 2 pawns.')
+    expect(at(1000)?.text).toBe('f6 costs about 9 pawns.')
+    expect(at('allows-mate')).toEqual({ kind: 'allows-mate', text: 'f6 allows a forced mate.' })
+    expect(at('misses-mate')).toEqual({ kind: 'misses-mate', text: 'f6 misses a forced mate.' })
+  })
+
+  it('is also good from the table at 0 and 20 cp, also playable at 21', () => {
+    const at = (cost: MoveCost) => judgeTry(table({}, { g8f6: cost }), FEN, 'b8c6', 'g8f6', 'black')?.kind
+    expect(at(0)).toBe('equal')
+    expect(at(20)).toBe('equal')
+    expect(at(21)).toBe('playable')
   })
 })
 

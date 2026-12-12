@@ -20,7 +20,7 @@ describe.each(AVAILABLE)('the first line: %s', (id) => {
   const tree = loadTree(id)
   const band = oneTree(tree)
 
-  /** The first chapter (the most played reply to the band line), then the most played reply at every node. */
+  /** The first chapter (the most played reply to the band line), then the most played reply at every node: by share, then games (as src/practice/session.test.ts). */
   const mainLeaf = (): string => {
     const playedMore = (a: string, b: string) => {
       const [x, y] = [band.nodes[a].opponentMove!, band.nodes[b].opponentMove!]

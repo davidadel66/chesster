@@ -3,7 +3,7 @@ import type { Side } from '../src/openings'
 import { finishedEval } from '../src/game/finished'
 import { costOf } from '../src/practice/consequence'
 import { positionKey, povScore } from '../src/tree/annotations'
-import { bandLine, playUci, replayUcis } from '../src/tree/format'
+import { bandLine, fenAfter, replayUcis } from '../src/tree/format'
 import { mistakesOf, oneTree } from '../src/tree/types'
 import type { EvalTable, Evaluation, MoveCost, OpeningTree } from '../src/tree/types'
 
@@ -33,20 +33,14 @@ export function askedPositions(tree: OpeningTree): AskedPosition[] {
     if (found === undefined) byKey.set(key, { key, fen, taught: [uci] })
     else if (!found.taught.includes(uci)) found.taught.push(uci)
   }
-  const after = (fen: string, uci: string) => {
-    const chess = new Chess(fen)
-    playUci(chess, uci)
-    return chess.fen()
-  }
-
   const line = replayUcis(bandLine(tree, band))
   for (let i = tree.learner === 'white' ? 0 : 1; i < line.length; i += 2) add(i === 0 ? new Chess().fen() : line[i - 1].fen, line[i].uci)
   for (const node of Object.values(band.nodes)) {
     if (node.parentId === null || !node.opponentMove || !node.learnerMove) continue
-    add(after(band.nodes[node.parentId].fen, node.opponentMove.uci), node.learnerMove.uci)
+    add(fenAfter(band.nodes[node.parentId].fen, node.opponentMove.uci), node.learnerMove.uci)
   }
   for (const node of Object.values(band.nodes)) {
-    for (const mistake of mistakesOf(node)) add(after(node.fen, mistake.uci), mistake.punish.uci)
+    for (const mistake of mistakesOf(node)) add(fenAfter(node.fen, mistake.uci), mistake.punish.uci)
   }
   return [...byKey.values()]
 }
@@ -93,9 +87,7 @@ export function costPass(asked: AskedPosition[], side: Side, evals: CostEvals, f
 
   for (const position of asked) {
     const taughtEvals = position.taught.map((uci) => {
-      const chess = new Chess(position.fen)
-      playUci(chess, uci)
-      const ev = fullEval(chess.fen())
+      const ev = fullEval(fenAfter(position.fen, uci))
       if (ev === undefined) throw new Error(`No eval after ${uci} at ${position.key}: run npm run build-evals first`)
       return ev
     })

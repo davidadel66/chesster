@@ -6,6 +6,13 @@ export function playUci(chess: Chess, uci: string) {
   return chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
 }
 
+/** FEN after playing a standard-UCI move on `fen`; chess.js throws if it's illegal. */
+export function fenAfter(fen: string, uci: string): string {
+  const chess = new Chess(fen)
+  playUci(chess, uci)
+  return chess.fen()
+}
+
 /** `plyBefore` = half-moves already played: even → `3.Bc4`, odd → `3…Nf6` (U+2026). */
 export function moveLabel(plyBefore: number, san: string): string {
   return plyBefore % 2 === 0 ? `${plyBefore / 2 + 1}.${san}` : `${(plyBefore + 1) / 2}…${san}`

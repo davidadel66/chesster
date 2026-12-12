@@ -1,7 +1,9 @@
+import { Chess } from 'chess.js'
 import { TREE_PARAMS } from '../openings'
 import type { Side } from '../openings'
 import { positionKey, povScore } from '../tree/annotations'
-import type { CostTable, Evaluation, MoveCost } from '../tree/types'
+import { fenAfter, playUci } from '../tree/format'
+import type { CostTable, EvalTable, Evaluation, MoveCost } from '../tree/types'
 
 /**
  * What a wrong attempt in Practice costs (gamification spec "Slips teach", as amended by practice-fork and
@@ -20,7 +22,7 @@ const PAWN_CP = 100
 const EDGE_CP = 30
 /** Within this of the taught move (inclusive) a move is as good: the margin `build-tree` picks your move by (ADR 0009). */
 const EQUAL_CP = TREE_PARAMS.pickMargin
-/** A cost's loss is capped here: "about 9 pawns" is the most a wrong try says. */
+/** A cost's loss is capped here: "about 9 pawns" is the most a wrong attempt says. */
 const MAX_LOSS_CP = 1000
 
 /** A mate (or a decided game) for `side` in `ev`, judged on the sign of its sortable score. */
@@ -34,18 +36,31 @@ function lossScore(ev: Evaluation, side: Side): number {
   return matesFor(ev, side) ? MATE_SCORE : -MATE_SCORE
 }
 
-/** `fromTable`: the tried move's verdict from the cost table (`readCost`), read only when either eval is missing. */
-export function consequence(
-  taught: Evaluation | undefined,
-  tried: Evaluation | undefined,
-  side: Side,
-  triedSan: string,
-  fromTable: CostVerdict | null = null,
-): Consequence | null {
-  const verdict = taught !== undefined && tried !== undefined ? costVerdict(costOf(taught, tried, side)) : fromTable
-  if (verdict === null) return null
-  // Never names the taught move (practice-fork).
-  const { kind, loss } = verdict
+/**
+ * What trying `triedUci` instead of the taught move at `fenBefore` costs, from `table`: its evals when both positions
+ * after have one, else its cost table; null when neither has it. Both moves must be legal (chess.js throws).
+ */
+export function judgeTry(table: EvalTable, fenBefore: string, taughtUci: string, triedUci: string, side: Side): Consequence | null {
+  const chess = new Chess(fenBefore)
+  const { san } = playUci(chess, triedUci)
+  const evalAt = (fen: string): Evaluation | undefined => {
+    const key = positionKey(fen)
+    return Object.hasOwn(table.evals, key) ? table.evals[key] : undefined
+  }
+  const fromEvals = consequence(evalAt(fenAfter(fenBefore, taughtUci)), evalAt(chess.fen()), side, san)
+  if (fromEvals !== null) return fromEvals
+  const fromTable = readCost(table.costs, fenBefore, triedUci)
+  return fromTable === null ? null : said(fromTable, san)
+}
+
+/** The evals path alone: what the tried move costs given the evals after the taught move and after it; null when either is missing. */
+export function consequence(taught: Evaluation | undefined, tried: Evaluation | undefined, side: Side, triedSan: string): Consequence | null {
+  if (taught === undefined || tried === undefined) return null
+  return said(costVerdict(costOf(taught, tried, side)), triedSan)
+}
+
+/** A verdict as the line a wrong attempt shows. Never names the taught move (practice-fork). */
+function said({ kind, loss }: CostVerdict, triedSan: string): Consequence {
   if (kind === 'equal') return { kind, text: `${triedSan} is also good · this line plays another` }
   if (kind === 'allows-mate') return { kind, text: `${triedSan} allows a forced mate.` }
   if (kind === 'misses-mate') return { kind, text: `${triedSan} misses a forced mate.` }
