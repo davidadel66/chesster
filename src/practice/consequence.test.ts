@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { consequence } from './consequence'
+import { consequence, costOf, costVerdict, readCost } from './consequence'
+import type { CostTable, Evaluation } from '../tree/types'
 
 describe('consequence', () => {
   it('is null when either eval is missing', () => {
@@ -42,5 +43,97 @@ describe('consequence', () => {
 
   it('compares two mates for you by speed, as pawns at most', () => {
     expect(consequence({ mate: 2 }, { mate: 5 }, 'white', 'Ng5')?.kind).toBe('playable')
+  })
+})
+
+describe('costOf: what a tried move loses against the taught move (the cost table\'s value)', () => {
+  const kind = (taught: Evaluation, tried: Evaluation, side: 'white' | 'black' = 'white') => costVerdict(costOf(taught, tried, side)).kind
+
+  it('is the centipawns lost from your side, the same numbers flipping for Black', () => {
+    expect(costOf({ cp: 40 }, { cp: -35 }, 'white')).toBe(75)
+    expect(costOf({ cp: -40 }, { cp: 35 }, 'black')).toBe(75)
+    expect(costOf({ cp: 10 }, { cp: 60 }, 'white')).toBe(-50) // the engine prefers the tried move
+  })
+
+  it('is equal up to 20 cp (ADR 0009\'s margin), playable under 30, some of your edge under 100, then pawns', () => {
+    expect(kind({ cp: 40 }, { cp: 20 })).toBe('equal')
+    expect(kind({ cp: 40 }, { cp: 19 })).toBe('playable')
+    expect(kind({ cp: 40 }, { cp: 11 })).toBe('playable')
+    expect(kind({ cp: 40 }, { cp: 10 })).toBe('edge')
+    expect(kind({ cp: 40 }, { cp: -59 })).toBe('edge')
+    expect(kind({ cp: 40 }, { cp: -60 })).toBe('pawns')
+    expect(kind({ cp: 10 }, { cp: 60 })).toBe('equal')
+    expect(kind({ cp: -40 }, { cp: -19 }, 'black')).toBe('playable')
+  })
+
+  it('caps the loss at ±1000 cp', () => {
+    expect(costOf({ cp: 0 }, { cp: -5000 }, 'white')).toBe(1000)
+    expect(costOf({ cp: 0 }, { cp: 5000 }, 'white')).toBe(-1000)
+  })
+
+  it('names forced mates both ways, judged from your side', () => {
+    expect(costOf({ cp: 50 }, { mate: -3 }, 'white')).toBe('allows-mate')
+    expect(costOf({ mate: 2 }, { cp: 300 }, 'white')).toBe('misses-mate')
+    expect(costOf({ cp: -50 }, { mate: 3 }, 'black')).toBe('allows-mate')
+    expect(costOf({ mate: -2 }, { cp: -300 }, 'black')).toBe('misses-mate')
+    // A mate for you either way compares by speed; a mate you allow is a loss only when the taught move doesn't allow one.
+    expect(costOf({ mate: 2 }, { mate: 5 }, 'white')).toBe(3)
+    expect(costOf({ mate: -6 }, { mate: -2 }, 'white')).toBe(4)
+    expect(costOf({ cp: 0 }, { mate: 4 }, 'white')).toBe(-1000)
+  })
+
+  it('scores a game-over tried position by its result', () => {
+    expect(costOf({ cp: 150 }, { result: '1/2-1/2' }, 'white')).toBe(150) // stalemate throws away your edge
+    expect(costOf({ cp: -10 }, { result: '1/2-1/2' }, 'black')).toBe(10)
+    expect(costOf({ cp: 300 }, { result: '1-0' }, 'white')).toBe(-1000) // the tried move mates
+    expect(kind({ cp: -300 }, { result: '0-1' }, 'black')).toBe('equal')
+    expect(costOf({ mate: 3 }, { result: '1/2-1/2' }, 'white')).toBe('misses-mate')
+  })
+
+  it('compares a mate now with a mate later by speed: a checkmate is a mate in 0', () => {
+    expect(costOf({ result: '1-0' }, { mate: 3 }, 'white')).toBe(3) // the taught move mates, the tried one mates in 3
+    expect(costOf({ result: '0-1' }, { mate: -2 }, 'black')).toBe(2)
+    expect(costOf({ mate: 2 }, { result: '1-0' }, 'white')).toBe(-2)
+    expect(costOf({ result: '1-0' }, { cp: 400 }, 'white')).toBe('misses-mate')
+  })
+})
+
+describe('costVerdict: a cost table entry as the loss and kind a wrong try reads', () => {
+  it('reads a loss in centipawns by the thresholds', () => {
+    expect(costVerdict(-1000)).toEqual({ kind: 'equal', loss: -1000 })
+    expect(costVerdict(20)).toEqual({ kind: 'equal', loss: 20 })
+    expect(costVerdict(21)).toEqual({ kind: 'playable', loss: 21 })
+    expect(costVerdict(29)).toEqual({ kind: 'playable', loss: 29 })
+    expect(costVerdict(30)).toEqual({ kind: 'edge', loss: 30 })
+    expect(costVerdict(99)).toEqual({ kind: 'edge', loss: 99 })
+    expect(costVerdict(100)).toEqual({ kind: 'pawns', loss: 100 })
+    expect(costVerdict(1000)).toEqual({ kind: 'pawns', loss: 1000 })
+  })
+
+  it('reads a mate without a loss', () => {
+    expect(costVerdict('allows-mate')).toEqual({ kind: 'allows-mate', loss: null })
+    expect(costVerdict('misses-mate')).toEqual({ kind: 'misses-mate', loss: null })
+  })
+})
+
+describe('readCost: the verdict of a tried move from an opening\'s cost table', () => {
+  // 1.e4 e5 2.Nf3, Black to move (clocks differ from the key: the table is keyed by position).
+  const FEN = 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2'
+  const COSTS: CostTable = {
+    screenDepth: 14,
+    fullDepthBelow: 200,
+    positions: { 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq -': { g8f6: 12, f7f6: 160, d8h4: 'allows-mate' } },
+  }
+
+  it('looks the move up by the position before it and its standard UCI', () => {
+    expect(readCost(COSTS, FEN, 'g8f6')).toEqual({ kind: 'equal', loss: 12 })
+    expect(readCost(COSTS, FEN, 'f7f6')).toEqual({ kind: 'pawns', loss: 160 })
+    expect(readCost(COSTS, FEN.replace(' 1 2', ' 0 7'), 'd8h4')).toEqual({ kind: 'allows-mate', loss: null })
+  })
+
+  it('is null without a table, a position or a move in it (the taught move has none)', () => {
+    expect(readCost(undefined, FEN, 'g8f6')).toBeNull()
+    expect(readCost(COSTS, FEN, 'b8c6')).toBeNull()
+    expect(readCost(COSTS, 'rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', 'g8f6')).toBeNull()
   })
 })

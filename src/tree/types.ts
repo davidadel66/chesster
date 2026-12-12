@@ -103,6 +103,24 @@ export interface EvalTable {
   engine: string
   depth: number
   evals: Record<string, Evaluation> // key = positionKey
+  costs?: CostTable // absent until `build-costs` has run for the opening
+}
+/**
+ * What a tried move loses against the taught move, from your side (`costOf` in `src/practice/consequence.ts`):
+ * centipawns, capped at ±1000 (negative: the engine prefers the tried move), or a forced mate the tried move
+ * allows or the taught move had and the tried one misses.
+ */
+export type MoveCost = number | 'allows-mate' | 'misses-mate'
+/**
+ * The cost of every legal move but the taught one at each position where Practice asks for your move or a punish
+ * (`npm run build-costs`, easier-learning spec "The cost data"). A move is searched at `screenDepth` first; one
+ * whose cost there is under `fullDepthBelow` is searched again at the file's `depth`, against the taught move's
+ * eval at that depth, so every cost under a pawn (also good, playable, some of your edge) is a full-depth one.
+ */
+export interface CostTable {
+  screenDepth: number
+  fullDepthBelow: number // centipawns
+  positions: Record<string, Record<string, MoveCost>> // key = positionKey of the asked position, then the tried move's standard UCI
 }
 export interface NoteTable {
   notes: Record<string, string> // key = moveKey
