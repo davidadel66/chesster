@@ -1,6 +1,6 @@
 # 04: Why, after your move
 
-Status: done (built on feat/easier-learning)
+Status: done (merged into master at 13d9cc2)
 
 Blocked by: 02 (the foot's left slot and the ladder it shares)
 
@@ -41,3 +41,7 @@ Size: M
 - Tests: `lineView.test.ts` "noteFor" (a move with a note, without one, out of range, the Nd4 mistake and its punish). e2e (`e2e/app.spec.ts`): "practice Why" (clocked: Why after 1.e4, the note, the reply held past 4 × 550 ms, a second press and Escape close it, the reply then comes; the note replaces the New cue until the next move closes it; the line ends "m of m clean"; at the end Why holds the next line past 2.2 s and, closed, the next line comes), "practice This line notes" (1440: 1…e5 not a button while you are to answer it, 1.e4 opens and closes its note, 1…e5 opens once answered and holds the reply, every move a button at the end, a note holds the next line, Next goes on); the Punish leaf test gains Why (the punish's note) and the mistake shut until punished; the happy path's foot reads Why, Review, Play on, Next; the fits-one-screen test checks a note open. Both holds checked to fail when removed.
 - Docs: CLAUDE.md (This line, the foot, a "Why" bullet, the end of a line). Seven build decisions in `decisions.md`.
 - Deviation: none from the ticket.
+
+## Comments
+
+- 2026-12-13: merged into master at 13d9cc2 (merge of `feat/easier-learning`, at David's request); closed.

@@ -1,6 +1,6 @@
 # 05: Also good, and what a move costs, in Practice
 
-Status: done (built on feat/easier-learning)
+Status: done (merged into master at 13d9cc2)
 
 Blocked by: 03 (the cost table), 04 (shared files)
 
@@ -45,3 +45,7 @@ Size: M
 - Docs: CLAUDE.md ("Cues and hints", the gamification sentence, the cost table gotcha), CONTEXT.md's Slip, `docs/BACKLOG.md` (the simple engine verdict: Practice part done, Explore left), ADR 0014. Six build decisions in `decisions.md`.
 - Checks: lint, `npm test` (2971 passed, 3 skipped), build green. The whole e2e suite (`CI=1 npm run e2e`, load average about 12): 242 of 252; the 10 failures were outside Practice (gallery G3/G5/G6/G7, branch replay ×2, route view transition, zoom control, games-book load: lazy-chunk timeouts) and all 10 passed on one rerun. The New also-good e2e test was checked to fail ("7 of 8 clean") when `cleanReview` drops the New exemption.
 - Deviation: none from the ticket.
+
+## Comments
+
+- 2026-12-13: merged into master at 13d9cc2 (merge of `feat/easier-learning`, at David's request); closed.

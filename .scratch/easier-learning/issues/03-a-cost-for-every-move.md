@@ -1,6 +1,6 @@
 # 03: A cost for every move
 
-Status: done (built on feat/easier-learning-03)
+Status: done (merged into master at 13d9cc2)
 
 Blocked by: none
 
@@ -46,3 +46,6 @@ Data and scripts only; the app reads it in ticket 05.
 - **Data test** (`src/data/opening-evals.test.ts`, all 12): the table's positions are exactly the positions of `yourMoveKeys` + `punishKeys`; each lists every legal move but the taught ones; no taught move appears; values are integers in ±1000 or a mate token; `screenDepth` < `depth` and `fullDepthBelow` ≥ 100; where two moves are taught at one position (once, in the French), the evals hold the position after each.
 - **Deviation:** none from the ticket's list; `scripts/engine-cache.ts` and `scripts/build-evals.ts` were touched too (the cache helpers; keeping the table). Docs: `CLAUDE.md` Commands and Gotchas.
 
+## Comments
+
+- 2026-12-13: merged into master at 13d9cc2 (merge of `feat/easier-learning`, at David's request); closed.

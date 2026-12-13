@@ -1,6 +1,6 @@
 # Easier learning: show the new move, start on the main line, accept good moves, say why
 
-Status: ready-for-agent (approved by David on 2026-12-12: "yes do all of them", on the review's four top changes)
+Status: done (merged into master at 13d9cc2)
 
 Source: the learning-UX review of 2026-12-12 (12 agents: a first-run walk in a real browser, code audits, outside research; every proposal checked against the code by an adversarial verifier). Full report, screenshots and simulations: `/private/tmp/claude-501/s/352680249200/scratchpad/learning-ux/report.md` and that folder (outside the repo; read it for evidence, never copy it in). Decisions: `decisions.md` beside this file.
 
@@ -78,3 +78,7 @@ Order: 01, 02, 04 and 05 all change `PracticePanel.tsx` and `e2e/app.spec.ts`, s
 | 03 | [A cost for every move](issues/03-a-cost-for-every-move.md) | — | M |
 | 04 | [Why, after your move](issues/04-why-after-your-move.md) | 02 | M |
 | 05 | [Also good, and what a move costs, in Practice](issues/05-also-good-in-practice.md) | 03, 04 | M |
+
+## Comments
+
+- 2026-12-13: merged into master at 13d9cc2 (merge of `feat/easier-learning`, at David's request); closed.

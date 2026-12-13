@@ -1,6 +1,6 @@
 # 01: The main line first
 
-Status: done (built on feat/easier-learning)
+Status: done (merged into master at 13d9cc2)
 
 Blocked by: none
 
@@ -35,3 +35,7 @@ Size: S
 - Docs: ADR 0012 addendum (and why not leaf weight), CLAUDE.md's step-rule sentence, CONTEXT.md's Chapter. Two build decisions in `decisions.md`.
 - Checks: lint, `npm test`, build green; `e2e/app.spec.ts` + `e2e/chapters.spec.ts` 98 of 98. The whole suite ran once under heavy machine load (another worktree's Stockfish pool, load average 20 to 120): 236 of 245; the 9 failures were lazy-chunk load timeouts (gallery, landing, entering Practice). On rerun 4 passed; the 5 left (gallery G11, B1, B3; app "progress streak", "progress in the gallery") fail the same way on the base code under the same load, and none of them reaches the changed modules. Worth one rerun on a quiet machine.
 - No deviation from the ticket.
+
+## Comments
+
+- 2026-12-13: merged into master at 13d9cc2 (merge of `feat/easier-learning`, at David's request); closed.

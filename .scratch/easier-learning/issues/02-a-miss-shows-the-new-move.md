@@ -1,6 +1,6 @@
 # 02: A miss on a New move shows the move
 
-Status: done (built on feat/easier-learning)
+Status: done (merged into master at 13d9cc2)
 
 Blocked by: 01 (shared files: `PracticePanel.tsx`, `e2e/app.spec.ts`)
 
@@ -42,3 +42,7 @@ Size: M
 - Docs: ADR 0013 (amends practice-fork's ladder and its move rung), CLAUDE.md "Cues and hints" (the one place the ladder is described) and the cue gotcha's sentence (now points there), CONTEXT.md "Hint". Three build decisions in `decisions.md`.
 - Checks: lint, `npm test` (2868 passed), build green; the hint and wrong-move e2e tests green. The whole suite ran once under heavy load (load average 20 to 50, other worktrees busy): 237 of 247; none of the 10 failures is in Practice. Rerun once, 6 passed; then branch replay and navigation passed (navigation twice on the branch and the base). Zoom control (`app.spec.ts:1185`) and gallery G3 wheel (`gallery.spec.ts:318`) fail the same way on the base commit (ticket 01) under the same load, and neither reaches the changed code. Worth one rerun on a quiet machine.
 - Deviation: none from the ticket. Two readings the ticket left open (a cue-less Learning move's first wrong try, an illegal try) are decided in `decisions.md`.
+
+## Comments
+
+- 2026-12-13: merged into master at 13d9cc2 (merge of `feat/easier-learning`, at David's request); closed.
