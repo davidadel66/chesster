@@ -24,14 +24,24 @@ export function lineView(
 ): LineView {
   const current = cursor === -1 ? null : moves[cursor]
   const fen = current ? current.fen : DEFAULT_POSITION
-  const fenBefore = cursor > 0 ? moves[cursor - 1].fen : DEFAULT_POSITION
   return {
     fen,
     evaluation: evals.evals[positionKey(fen)],
     squareStyles: current ? { [current.uci.slice(0, 2)]: HIGHLIGHT, [current.uci.slice(2, 4)]: HIGHLIGHT } : {},
     label: current ? moveLabel(cursor, current.san) : null,
-    note: current ? notes.notes[moveKey(fenBefore, current.uci)] : undefined,
+    note: noteFor(notes, moves, cursor),
   }
+}
+
+/**
+ * The why-note of move `i` of a line (each move's UCI and the position after it, as `replayUcis` lists them),
+ * read from the position it is played in: Explore's note card and Practice's Why. Undefined when the opening's
+ * notes have none, or the line has no move `i`.
+ */
+export function noteFor(notes: NoteTable, line: readonly { uci: string; fen: string }[], i: number): string | undefined {
+  if (i < 0 || i >= line.length) return undefined
+  const key = moveKey(i === 0 ? DEFAULT_POSITION : line[i - 1].fen, line[i].uci)
+  return Object.hasOwn(notes.notes, key) ? notes.notes[key] : undefined
 }
 
 /**

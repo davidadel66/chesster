@@ -1855,6 +1855,11 @@ button:disabled {
   color: var(--accent);
 }
 
+/* Why, while its note is open. */
+.practice-foot-actions button[aria-expanded='true'] {
+  color: var(--text);
+}
+
 .practice-foot-actions kbd {
   margin-left: 4px;
   font: inherit;
@@ -1866,10 +1871,6 @@ button:disabled {
 .hint-rung {
   color: var(--edge);
   font-weight: 400;
-}
-
-.practice-foot-actions button:disabled .hint-rung {
-  color: inherit;
 }
 
 /* The idea cue: the piece bold, "New" when it shows by itself. */
@@ -1897,7 +1898,7 @@ button:disabled {
   text-transform: uppercase;
 }
 
-/* A wrong attempt: the tried move struck through, "not quite", the cue, then what the move costs. */
+/* A wrong attempt: the tried move struck through, "not quite", the cue, then what the move costs (an also-good one: below). */
 .practice-slip {
   display: flex;
   flex-wrap: wrap;
@@ -1922,9 +1923,23 @@ button:disabled {
   color: var(--muted);
 }
 
+/* A move as good as the taught one (easier-learning 05): said in place of "not quite", in a neutral tone. */
+.slip-consequence[data-kind='equal'] {
+  flex-basis: auto;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 24px;
+}
+
 .practice-stop {
   font-size: 16px;
   line-height: 24px;
+}
+
+/* Why: a move's note, in the left slot while it is open (easier-learning 04). */
+.practice-note {
+  font-size: 14px;
+  line-height: 20px;
 }
 
 /* The line so far as one row, where there is no line panel. */
@@ -2049,6 +2064,26 @@ button:disabled {
 
 .line-move[data-replayed] {
   opacity: 0.5;
+}
+
+/* A move whose note can be opened: the same text, a button. */
+button.line-move {
+  padding: 0;
+  border: none;
+  background: none;
+  text-align: left;
+}
+
+button.line-move:hover,
+button.line-move[aria-expanded='true'] {
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: 3px;
+}
+
+button.line-move[aria-expanded='true'] {
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
 }
 
 /* States shared by the panel's cells and the row under the board; after the base rules, so they win. */

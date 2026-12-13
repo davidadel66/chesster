@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { formatEval, positionKey, showablePositions } from '../src/tree/annotations'
 import type { EvalTable, Evaluation, OpeningTree } from '../src/tree/types'
+import { formatEvalsFile } from './costs'
 import { dataPath, selectOpeningsWithTree } from './openings-cli'
 import { ENGINE_DEPTH, evaluateAll, gameOverResult } from './stockfish'
 
@@ -44,7 +45,9 @@ for (const opening of selectOpeningsWithTree()) {
     if (!ev) throw new Error(`No eval for ${key}`)
     evals[key] = ev
   }
-  const table: EvalTable = { engine: ENGINE_LABEL, depth: ENGINE_DEPTH, evals }
-  writeFileSync(out, JSON.stringify(table, null, 2) + '\n')
+  // The move costs are kept as they are (build-costs, run after this, brings them up to date with the tree).
+  const costs = previous?.depth === ENGINE_DEPTH ? previous.costs : undefined
+  const table: EvalTable = { engine: ENGINE_LABEL, depth: ENGINE_DEPTH, evals, ...(costs && { costs }) }
+  writeFileSync(out, formatEvalsFile(table))
   console.log(`${opening.id}: evaluated ${fresh.size} new, kept ${kept.size}, total ${keys.length}`)
 }

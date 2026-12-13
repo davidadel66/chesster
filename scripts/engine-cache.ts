@@ -7,7 +7,8 @@ import { ENGINE_DEPTH, analyseAll, gameOverResult } from './stockfish'
 
 /** The git-ignored cache of explorer calls and engine results the data scripts share. */
 export const CACHE_DIR = 'scripts/.cache'
-const EVAL_CACHE = `${CACHE_DIR}/evals-d${ENGINE_DEPTH}.json` // positionKey → Evaluation (Stockfish 19)
+/** positionKey → Evaluation (Stockfish 19) searched at `depth`: ENGINE_DEPTH's is shared by every data script, build-costs screens at a lower one. */
+const evalCacheFile = (depth: number) => `${CACHE_DIR}/evals-d${depth}.json`
 const BEST_CACHE = `${CACHE_DIR}/best-d${ENGINE_DEPTH}.json` // positionKey → best move (standard UCI), for the mistakes
 
 function isEvaluation(v: unknown): v is Evaluation {
@@ -55,13 +56,23 @@ function writeCache(file: string, data: unknown): void {
   renameSync(`${file}.tmp`, file)
 }
 
+/** The cached evals at `depth`; at ENGINE_DEPTH, seeded with every committed evals file. */
+export function readEvalCache(depth: number): Record<string, Evaluation> {
+  return { ...(depth === ENGINE_DEPTH ? committedEvals() : {}), ...validEvals(readJson(evalCacheFile(depth))) }
+}
+
+/** Replaces the cache of evals at `depth` (written to a temporary file, then renamed). */
+export function writeEvalCache(depth: number, evals: Record<string, Evaluation>): void {
+  writeCache(evalCacheFile(depth), evals)
+}
+
 /**
  * Engine evaluator: Stockfish 19 at ENGINE_DEPTH, cached by positionKey; only misses hit the engine. Your move needs
  * evals alone (seeded from every committed evals file); the mistakes need best moves too, which only the
  * best-move cache holds, so a position evaluated before the mistakes existed is analysed once more.
  */
 export function createCachedEvaluator(): Required<PositionEvaluator> {
-  const evalCache: Record<string, Evaluation> = { ...committedEvals(), ...validEvals(readJson(EVAL_CACHE)) }
+  const evalCache = readEvalCache(ENGINE_DEPTH)
   const bestCache: Record<string, string> = validBest(readJson(BEST_CACHE))
   async function analyse(fens: string[], needBest: boolean): Promise<Analysis[]> {
     const misses = new Map<string, string>() // positionKey → fen
@@ -79,7 +90,7 @@ export function createCachedEvaluator(): Required<PositionEvaluator> {
         evalCache[key] = a.ev
         if (a.best !== null) bestCache[key] = a.best
       }
-      writeCache(EVAL_CACHE, evalCache)
+      writeEvalCache(ENGINE_DEPTH, evalCache)
       writeCache(BEST_CACHE, bestCache)
     }
     return fens.map((fen) => {

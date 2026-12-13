@@ -1,6 +1,6 @@
-import { Chess, DEFAULT_POSITION } from 'chess.js'
+import { DEFAULT_POSITION } from 'chess.js'
 import type { Side } from './openings'
-import { bandLine, playUci } from './tree/format'
+import { bandLine, fenAfter } from './tree/format'
 import { oneTree } from './tree/types'
 import type { BandTree, OpeningTree, TreeNode } from './tree/types'
 
@@ -29,13 +29,6 @@ export interface DrillState {
   wrongAttempts: number // wrong legal attempts at the current expected move
   lastResult: 'correct' | 'wrong' | 'illegal' | null
   targetLeafId?: string // set: the opponent always plays toward this leaf (no rng); absent: weighted by share
-}
-
-/** FEN after playing a standard-UCI move on `fen`; chess.js throws if it's illegal. */
-function fenAfter(fen: string, uci: string): string {
-  const chess = new Chess(fen)
-  playUci(chess, uci)
-  return chess.fen()
 }
 
 const inTrunk = (state: DrillState) => state.moves.length < state.trunk.length

@@ -58,7 +58,7 @@ _Avoid_: profile, account, save
 One recall of one of your moves in Practice, either clean or a slip. Only Practice counts; looking at a move in Explore is not a review. A session reviews each of your moves once; a move you slipped on is reviewed again when it next comes up.
 
 **Slip**:
-A review that wasn't clean: a wrong attempt, or any hint you asked for. An idea cue shown by itself on a New move is not a slip.
+A review that wasn't clean: a wrong attempt, or any hint you asked for. An idea cue shown by itself on a New move is not a slip, and nor is an equally good move (within 20 cp of the taught one, "also good") tried on a New move; on a Learning or Known move it is one.
 _Avoid_: mistake, error (those describe moves on the board)
 
 **New / Learning / Known**:
@@ -103,7 +103,7 @@ One run of Practice on one opening, from the moment you start it until you leave
 _Avoid_: round, run
 
 **Chapter**:
-One of the opponent's first replies after the trunk, with every line through it: the Italian's chapters are 3…Nf6 (Two Knights Defense), 3…Bc5, 3…h6 and 3…d6. Practice teaches new lines one chapter at a time, most played first; a chapter is learned once none of its moves is New. You can pick another in Practice.
+One of the opponent's first replies after the trunk, with every line through it: the Italian's chapters are 3…Nf6 (Two Knights Defense), 3…Bc5, 3…h6 and 3…d6. Practice teaches new lines one chapter at a time, most played first, each starting on its main line (the most played reply at every move); a chapter is learned once none of its moves is New. You can pick another in Practice.
 _Avoid_: branch, section, unit
 
 **Session plan**:
@@ -127,7 +127,7 @@ A prompt of two to six words saying what your move is for: the aim and, where na
 _Avoid_: hint (that is the ladder), note (that is the full explanation), tip
 
 **Hint**:
-Help with the move you are on, as a ladder of three rungs: the idea cue, then the piece highlighted, then the move shown. Any rung you ask for makes the review a slip.
+Help with the move you are on, as a ladder of rungs. On a New move: the idea cue (shown by itself), then the move shown, which you play yourself. On a Learning or Known move: the idea cue, then the piece highlighted, then the move shown. A wrong attempt climbs it too: straight to the move on a New move, one rung each otherwise. Any rung you ask for makes the review a slip.
 _Avoid_: show move (it is the last rung, not a separate thing)
 
 ## Your games

@@ -4,8 +4,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import { Chess, DEFAULT_POSITION } from 'chess.js';
 import { AVAILABLE, OPENINGS } from '../openings';
 import type { OpeningConfig } from '../openings';
-import { positionKey, showablePositions } from '../tree/annotations';
+import { positionKey, punishKeys, showablePositions, yourMoveKeys } from '../tree/annotations';
 import { bandLine } from '../tree/format';
+import { oneTree } from '../tree/types';
 import type { EvalTable, OpeningTree } from '../tree/types';
 
 // Invariants on the REAL committed evals (study-board spec §4.5 "Evals", §4.3 output format), for
@@ -59,8 +60,8 @@ describe.each(PRESENT)('$id.evals.json', (cfg) => {
   });
 
   describe('top level', () => {
-    it('has exactly { engine, depth, evals }', () => {
-      expect(Object.keys(EVALS()).sort()).toEqual(['depth', 'engine', 'evals']);
+    it('has exactly { engine, depth, evals, costs }', () => {
+      expect(Object.keys(EVALS()).sort()).toEqual(['costs', 'depth', 'engine', 'evals']);
       expect(typeof EVALS().evals).toBe('object');
       expect(EVALS().evals).not.toBeNull();
       expect(Array.isArray(EVALS().evals)).toBe(false);
@@ -168,6 +169,77 @@ describe.each(PRESENT)('$id.evals.json', (cfg) => {
         .filter(([, ev]) => 'mate' in ev && !(Math.abs(ev.mate) <= 10))
         .map(([k, ev]) => `${k} → ${JSON.stringify(ev)}`);
       expect(bad).toEqual([]);
+    });
+  });
+  // The cost table (easier-learning spec "The cost data"; build-costs): every legal move but the taught one at each
+  // position where Practice asks for your move or a punish, as Practice's own move keys list them.
+  describe('costs', () => {
+    const COSTS = () => EVALS().costs!;
+    /** positionKey → the moves taught there, from progress's move keys: your moves (trunk included) and the punishes. */
+    const TAUGHT = new Map<string, Set<string>>();
+    const band = oneTree(TREE);
+    for (const k of [...yourMoveKeys(TREE, band), ...punishKeys(band)]) {
+      const [position, uci] = k.split('|');
+      if (!TAUGHT.has(position)) TAUGHT.set(position, new Set());
+      TAUGHT.get(position)!.add(uci);
+    }
+    const legal = (position: string): string[] =>
+      new Chess(`${position} 0 1`).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
+
+    it('screens below full depth and searches every cost under a pawn again at full depth', () => {
+      expect(Object.keys(COSTS()).sort()).toEqual(['fullDepthBelow', 'positions', 'screenDepth']);
+      expect(isInt(COSTS().screenDepth)).toBe(true);
+      expect(COSTS().screenDepth).toBeGreaterThan(0);
+      expect(COSTS().screenDepth).toBeLessThan(EVALS().depth);
+      expect(isInt(COSTS().fullDepthBelow)).toBe(true);
+      expect(COSTS().fullDepthBelow).toBeGreaterThanOrEqual(100);
+    });
+
+    it('has exactly the positions where Practice asks for your move or a punish', () => {
+      expect(TAUGHT.size).toBeGreaterThan(0);
+      expect(Object.keys(COSTS().positions).sort()).toEqual([...TAUGHT.keys()].sort());
+    });
+
+    it('costs every legal move but the taught ones there', () => {
+      const bad: string[] = [];
+      for (const [position, taught] of TAUGHT) {
+        const expected = legal(position).filter((uci) => !taught.has(uci)).sort();
+        const got = Object.keys(COSTS().positions[position] ?? {}).sort();
+        if (JSON.stringify(got) !== JSON.stringify(expected)) bad.push(`${position}: ${got.length} of ${expected.length}`);
+      }
+      expect(bad).toEqual([]);
+    });
+
+    it('never lists a taught move', () => {
+      const listed: string[] = [];
+      for (const [position, taught] of TAUGHT) {
+        for (const uci of taught) if (Object.hasOwn(COSTS().positions[position] ?? {}, uci)) listed.push(`${position}|${uci}`);
+      }
+      expect(listed).toEqual([]);
+    });
+
+    it("every value is an integer in [-1000, 1000], 'allows-mate' or 'misses-mate'", () => {
+      const bad: string[] = [];
+      for (const [position, moves] of Object.entries(COSTS().positions)) {
+        for (const [uci, cost] of Object.entries(moves)) {
+          const ok = (isInt(cost) && cost >= -1000 && cost <= 1000) || cost === 'allows-mate' || cost === 'misses-mate';
+          if (!ok) bad.push(`${position}|${uci} → ${JSON.stringify(cost)}`);
+        }
+      }
+      expect(bad).toEqual([]);
+    });
+
+    it('where lines teach two moves at one position, the evals hold the position after each (so each costs the other)', () => {
+      const missing: string[] = [];
+      for (const [position, taught] of TAUGHT) {
+        if (taught.size < 2) continue;
+        for (const uci of taught) {
+          const chess = new Chess(`${position} 0 1`);
+          chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+          if (!Object.hasOwn(EVALS().evals, positionKey(chess.fen()))) missing.push(`${position}|${uci}`);
+        }
+      }
+      expect(missing).toEqual([]);
     });
   });
 });
