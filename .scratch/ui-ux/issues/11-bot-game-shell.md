@@ -64,6 +64,17 @@ Branch `feat/ui-ux-11`.
 - **Removed:** `app-body--practice`, `--practice-board-size`, and every rule only the old layout used (`practice-area`, `-column`, `-label-row`, `-side`, `-thinking`, `-how`, `-panel`, `-status`, `-title`, `-sub`, `-actions`, `-counter*`, `-list*`, `game-score*`, `game-worst*`, `game-material`, `game-actions`). `src/styles.test.ts` checks they stay gone.
 - **e2e:** `e2e/fakes/engine.ts` gains `installScriptedBot(page, answer)`: the worker posts each search to a route, the test answers it in Node, and a promise can hold the answer. It also gains `plainBot(evals, best)`: the first legal move, scored from a table. `e2e/bots.spec.ts` adds five tests: the 1440 layout, after a game (result, numbers, worst move, Back to Practice's result), no engine, the live region, and 390. Its three rating tests read `game-opponent`. `e2e/screens.ts`'s `bot-game` now plays with the scripted bot. The old fake answered `go movetime` with `bestmove (none)`, so the shot showed an engine error once the bot was to move. A new `bot-game-over` screen joins `npm run shots` and the axe check. Also updated: `e2e/side-mark.spec.ts` (the bot's name carries its king, the header chip yours) and the Play on test in `e2e/app.spec.ts` (the game replaces Practice's `drill-line`).
 
+### After the review (branch `fix/ui-ux-panels`)
+
+- **The rail and the strip are This line's** (`LinePanel` with `title="Game"`, `follow` and `testId="game-moves"`; `LineStrip` with `follow` and `testId="game-strip"`): the cells are `{ mine, replayed: i < book }`, so a move is `drill-move` with `data-replayed`; `GameMoves`, `GameStrip` and their `.game-moves` / `data-book` rules are gone. A long game's list scrolls and takes focus (axe's scrollable-region-focusable).
+- **Board input is `useBoardInput` / `useTypedMove`** (`src/components/useBoardInput.ts`), shared with Practice and Masters; the piece picked belongs to its position.
+- **`gameView` says more:** `result` is ADR 0015's `ResultLine`, `message` a string (always the danger tone: `.game-message`), and `thinking`, `canAnalyse` and `primary` ('exit' | 'lichess' | null) are decided there.
+- **"Thinking…" shows only with the side panels** (`.game-thinking`); below 1100px the live region says it, so the header never grows and the board never moves as the bot thinks.
+- **A bot move found after Resign is dropped,** and the game is scored and saved once (`ended`).
+- **No score's numbers when no move past the book was scored:** the foot's muted line says so alone.
+- **With "/" open below 1100px** the strip stays beside the field (narrower), so the licence stays on screen.
+- **The costliest move's board is never under 96px;** the right rail scrolls on a short, wide window.
+
 ### Two-way doors decided
 
 - **An engine that never loads reads "No engine here: it didn't load"** (status `no-engine`, from `EngineLoadError`). A browser without Worker/WebAssembly reads "No engine here: this browser can't run it", and an engine that fails after loading reads "The engine stopped". The acceptance asks for "No engine here" on the 404 route, and an engine that never arrived is "no engine" more than "stopped". The error's own text goes into the line's `title`, not on screen.

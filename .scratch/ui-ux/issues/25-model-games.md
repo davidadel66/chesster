@@ -63,6 +63,12 @@ Branch `feat/ui-ux-25`. Before/after shots (scripts in `/private/tmp/claude-501/
 - **Records nothing.** No review, tally, streak or progress field; the record stays version 1 and e2e checks localStorage is byte-for-byte unchanged by a game.
 - **ADR** `docs/adr/0019-model-games.md`.
 
+### After the review (branch `fix/ui-ux-panels`)
+
+- **Masters agrees with Lines** (decisions #17, ADR 0019): `startGuess(game, side, from, taught)` takes `taughtKeys(tree)`; at a position still in the tree, the move Lines teaches is `also-good` ("{san} is also good · the game plays another", neutral, no flash or "wrong" sound, status "Also good"), the master's move then plays, and the move counts as guessed (`goodGuess`; `guessScore` is now `guessCount`).
+- **Shared with Practice and the bot game:** `useBoardInput` / `useTypedMove`, `useSessionSheet` (the sheet closes when the window leaves the phone width), `FootResult`, `EnterKey`, `usePopover` (the games' picker: capture-phase outside press, Escape through `ignoreKey`), `moverAt`, `isLegalUci`, `SIDE_NAME`. `LinePanel`'s `onNote` is optional (Masters passes none).
+- **`loadMasters`** resolves to null when the chunk doesn't arrive and doesn't keep the failure.
+
 ### Two-way doors decided here
 
 1. **Guessing starts at the trunk's end:** the trunk's moves are on the board at once, muted in the rail, and not counted; the opening's own lines are Practice's. The board's last-move squares appear from the first move after it.
