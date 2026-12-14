@@ -11,7 +11,10 @@ const LINKS: { section: SiteSection; label: string; href: string }[] = [
 ]
 
 interface SiteHeaderProps {
-  /** The section this page is in (its link is marked as the current page); null on the landing and not-found. */
+  /**
+   * The section this page is in (its link is marked as the current page); null off the three sections (the landing,
+   * the first run, credits, not found). The compact header has no links, so it doesn't read it.
+   */
   current: SiteSection | null
   testId?: string
   /** Page controls after the account chip (the streak, the mode toggle, the landing's button). */
@@ -33,12 +36,15 @@ interface SiteHeaderProps {
  * Practice on a phone, where the board needs the height.
  */
 export function SiteHeader({ current, testId, end, children, compact = false }: SiteHeaderProps) {
+  const brand = (
+    <a href="#/" className="brand" data-testid="brand-link">
+      chess<em>ter</em>
+    </a>
+  )
   if (compact)
     return (
       <header className="app-header app-header--compact" data-testid={testId}>
-        <a href="#/" className="brand" data-testid="brand-link">
-          chess<em>ter</em>
-        </a>
+        {brand}
         <div className="compact-centre">{children}</div>
         <div className="compact-end">{end}</div>
       </header>
@@ -46,9 +52,7 @@ export function SiteHeader({ current, testId, end, children, compact = false }: 
   return (
     <header className="app-header" data-testid={testId}>
       <nav className="header-start" aria-label="Site">
-        <a href="#/" className="brand" data-testid="brand-link">
-          chess<em>ter</em>
-        </a>
+        {brand}
         {LINKS.map((l) => (
           <a
             key={l.section}

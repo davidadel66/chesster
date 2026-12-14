@@ -1,4 +1,4 @@
-import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PieceRenderObject } from 'react-chessboard'
 import { useAccountData, valueOr } from './account/accountData'
@@ -152,9 +152,11 @@ interface RootProps {
 
 export function Root({ initialPrefs, initialPieces }: RootProps) {
   const route = useRoute()
-  // The tab's title names the page; the study app then names its own (Explore, Practice and a bot game are its state).
+  // The tab's title names the page; on the study route the opening, which the study app refines (Explore, Practice
+  // and a bot game are its state). A layout effect: it runs before the study app's passive one in the commit that
+  // shows both, so the app's title is the one that stays.
   const title = pageTitle(route)
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.title = title
   }, [title])
   const session = useSession()

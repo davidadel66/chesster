@@ -1,6 +1,7 @@
 import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { CSSProperties } from 'react'
+import { cssToken } from '../cssToken'
 
 // What a board draws on its squares (tokens in App.css). The tints are colours: a later one covers an earlier one
 // (the last move < the picked piece < a wrong try's flash). The marks are images over the colour: a dot where the
@@ -120,11 +121,6 @@ const ring = (colour: MarkColour): CSSProperties => ({
 /** Your rings as layers (paintSquares), each over whatever the board already draws on its square. */
 export function ringLayers(rings: Rings): SquareLayer[] {
   return Object.entries(rings).map(([square, colour]) => [square, ring(colour)])
-}
-
-/** A token's value as the page computes it ('' with no document). */
-export function cssToken(token: string): string {
-  return typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue(token)
 }
 
 /** The marks' colours as the light theme sets them (App.css), for a page that has none. */

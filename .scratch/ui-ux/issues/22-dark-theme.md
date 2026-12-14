@@ -109,3 +109,8 @@ Branch `feat/ui-ux-22`. ADR: `docs/adr/0018-dark-theme-follows-the-system.md`. L
 
 - **The reply arrows in dark** are the light ink, as this ticket asked; the board stays a (darker) wood, so dark ink would also read there. Kept light; one token read if you'd rather have them dark.
 - **The blunder grade in dark** is a magenta-red: the palette checker found no red in the dark band far enough from the error orange.
+
+### After the review (branch `fix/ui-ux-explore`)
+
+- **The last-move tint was checked on the dark wood and kept** (spec-6): the light `--last-move`, `rgba(155, 199, 0, 0.42)`, is translucent, so on the darker squares it is darker too, and it reads on both square colours without glaring (shots `dark-prev.png` against `light-prev.png` in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/fix/explore/after/`: b8 and c6 after 2…Nc6). The dark block sets no `--last-move` of its own; green keeps its yellow.
+- `--flame-bg` is gone from both blocks (nothing read it since Profile went card-less); `styles.test.ts` now fails on any light token with no reader.

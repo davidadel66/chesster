@@ -249,10 +249,14 @@ async function headerInOneRow(page: Page, width: number): Promise<void> {
   const head = header(page);
   const items = [head.getByTestId('brand-link'), head.locator('h1'), head.getByTestId('mode-explore'), head.getByTestId('mode-practice'), head.getByTestId('settings-gear')];
   const boxes = await Promise.all(items.map(boxOf));
+  // The bar's middle, above its 1px border: the row sits in it whatever the wider header's rules at this width say.
+  const bar = await boxOf(head);
+  const middle = bar.y + (bar.height - 1) / 2;
   for (const [i, b] of boxes.entries()) {
     expect(b.x, `item ${i} left`).toBeGreaterThanOrEqual(0);
     expect(b.x + b.width, `item ${i} right`).toBeLessThanOrEqual(width);
     if (i > 0) expect(b.x, `item ${i} after item ${i - 1}`).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width - 0.5);
+    expect(Math.abs(b.y + b.height / 2 - middle), `item ${i} centred in the bar at ${width}px`).toBeLessThanOrEqual(1);
   }
 }
 

@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react'
-import { SIDE_LABEL } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import { ModeToggle } from './ModeToggle'
-import { SideMark } from './SideMark'
+import { SideChip } from './SideMark'
 import { SiteHeader } from './SiteHeader'
 import type { SiteSection } from './SiteHeader'
 import { usePhone, useWide } from './useWide'
@@ -61,12 +60,7 @@ export function StudyShell({ opening, practice }: { opening: OpeningConfig; prac
   const centre = (
     <>
       <span className="loading-title">{opening.name}</span>
-      {!compact && (
-        <span className="side-chip">
-          <SideMark side={opening.learner} />
-          as {SIDE_LABEL[opening.learner]}
-        </span>
-      )}
+      {!compact && <SideChip side={opening.learner} />}
     </>
   )
   // The mode toggle, then the settings gear's place.

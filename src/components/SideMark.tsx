@@ -1,4 +1,5 @@
 import { defaultPieces } from 'react-chessboard'
+import { SIDE_LABEL } from '../openings'
 import type { Side } from '../openings'
 
 /**
@@ -9,6 +10,16 @@ export function SideMark({ side }: { side: Side }) {
   return (
     <span className="side-mark" data-side={side} aria-hidden="true">
       {side === 'white' ? defaultPieces.wK() : defaultPieces.bK()}
+    </span>
+  )
+}
+
+/** "as White" / "as Black" with your side's king: the study header's chip (and its loading shell's). */
+export function SideChip({ side, testId }: { side: Side; testId?: string }) {
+  return (
+    <span className="side-chip" data-testid={testId}>
+      <SideMark side={side} />
+      as {SIDE_LABEL[side]}
     </span>
   )
 }
