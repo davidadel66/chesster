@@ -84,4 +84,6 @@ Branch `feat/ui-ux-11`.
 
 ### Checks
 
-`npm run lint`, `npm test` (86 files, 3,041 tests) and `npm run build` are clean after merging feat/ui-ux. Playwright with `E2E_PORT=5311`: bots, side-mark, practice-result, header (45 tests), a11y's bot-game and bot-game-over, and app.spec's Play on tests all pass. The first run right after the merge had 5 first-load failures (rating tests, a side chip, a clean line) in specs this ticket doesn't change in those parts. They passed on the rerun: this is load and Vite re-optimising after the merge.
+After merging feat/ui-ux, including ticket 16, `npm run lint`, `npm test` (86 files, 3,046 tests) and `npm run build` are clean. Playwright with `E2E_PORT=5311`: bots (8), side-mark, practice-result and header (48 in all), a11y's bot-game and bot-game-over, and app.spec's Play on tests pass.
+
+Each run on a fresh dev server lost its first test or first few to a cold first load: Explore or Practice not drawn within 5 s, before any game starts. The tests hit were rating tests, a side chip and a clean line. Each passed on a rerun (bots.spec alone: 8 of 8), so this is load and Vite's first optimisation, not this change.
