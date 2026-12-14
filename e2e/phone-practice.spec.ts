@@ -3,6 +3,7 @@ import { Chess } from 'chess.js';
 import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { yourMoveKeys } from '../src/tree/annotations';
 import { bandLine } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
@@ -170,6 +171,23 @@ test('the line’s name opens the sheet: Lines/Punish and the chapters; the sess
   await expect(sheet(page).getByTestId('chapter-option'), 'Punish has no chapters').toHaveCount(0);
 });
 
+test('with no line to name (caught up), the sheet is still one tap away: the head names the lines', async ({ page }) => {
+  // Every move of yours Known, none due before 2099: Practice stops at once, with no line in hand.
+  const known = { state: 'known', clean: 3, due: '2099-01-01', last: Date.now() - 86_400_000 };
+  const record = { version: 1, moves: Object.fromEntries(yourMoveKeys(TREE, BAND).map((k) => [k, known])), openingIndex: {}, days: {}, goal: 20 };
+  await page.addInitScript((stored) => {
+    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', stored);
+  }, JSON.stringify(record));
+  await installFakeSupabase(page);
+  await page.goto('/?seed=42#/learn/italian?mode=practice');
+  await expect(status(page)).toHaveText('All caught up', WAIT);
+  const name = page.getByTestId('practice-line-name').getByRole('button');
+  await expect(name).toHaveText('Lines');
+  await name.tap();
+  await expect(sheet(page).getByTestId('practice-kind-lines')).toHaveAttribute('aria-pressed', 'true');
+  await expect(bar(page).getByTestId('practice-review-anyway'), 'the stop’s action is in the bar').toBeVisible();
+});
+
 test('a chapter picked in the sheet starts its lines', async ({ page }) => {
   await openPractice(page);
   await page.getByTestId('practice-line-name').getByRole('button').tap();
@@ -210,6 +228,8 @@ test('the bottom bar: Hint and Skip pinned to the bottom, then Review, Play on a
     expect((await boxOf(button)).width, `${id}: 44px wide`).toBeGreaterThanOrEqual(44);
   }
   expect(await bar(page).evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { position: string } }).getComputedStyle(el).position)).toBe('fixed');
+  // The page may run under a phone's rounded corners and home bar; the bar pads itself by the safe area.
+  await expect(page.locator('meta[name="viewport"]')).toHaveAttribute('content', /viewport-fit=cover/);
   await fitsBetween(page, 844, 'practice-cue');
 
   await playLine(page);
@@ -281,6 +301,29 @@ test('the bot game on a phone: the same short header and bottom bar (Resign, Pla
   await bar(page).getByTestId('game-exit').tap();
   await expect(page.getByTestId('practice-outcome')).toBeVisible();
   await expect(header(page).getByTestId('nav-openings')).toHaveCount(0);
+});
+
+test('740 × 800, the longest name with a streak: the short header is one row, the name cut short rather than pushing the controls off', async ({ page }) => {
+  await page.setViewportSize({ width: 740, height: 800 });
+  const today = new Date();
+  const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  await page.addInitScript((day) => {
+    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem(
+      'chess-tree:progress',
+      JSON.stringify({ version: 1, moves: {}, openingIndex: {}, days: { [day]: { reviews: 20, goal: 20 } }, goal: 20 }),
+    );
+  }, iso);
+  await installFakeSupabase(page);
+  await page.goto('/?seed=42#/learn/scandinavian?mode=practice');
+  await expect(header(page).locator('h1')).toHaveText('Scandinavian Defense');
+  await expect(header(page).getByTestId('streak-chip')).toHaveCount(0);
+  await headerInOneRow(page, 740);
+  expect((await boxOf(header(page))).height).toBeLessThanOrEqual(64);
+  await page.setViewportSize({ width: 360, height: 740 });
+  await headerInOneRow(page, 360);
+  const h1 = header(page).locator('h1');
+  expect(await h1.evaluate((el) => (el as unknown as { scrollWidth: number; clientWidth: number }).scrollWidth > (el as unknown as { clientWidth: number }).clientWidth), 'cut short at 360').toBe(true);
+  expect(await h1.evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { textOverflow: string } }).getComputedStyle(el).textOverflow)).toBe('ellipsis');
 });
 
 test('768 × 1024 (a tablet) keeps the layout above 760px: the one header, the chapter, dots and toggle under the name (which is no button), the foot’s actions under the board; no side panels', async ({ page }) => {

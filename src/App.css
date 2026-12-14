@@ -280,7 +280,10 @@ body,
   margin: 0;
 }
 
+/* The viewport covers the whole screen (viewport-fit=cover, for Practice's bottom bar on a phone: ui-ux 19), so a
+   phone held sideways keeps every page clear of its notch, as it was before. */
 body {
+  padding-inline: max(0px, env(safe-area-inset-left)) max(0px, env(safe-area-inset-right));
   font-family: var(--font-sans);
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
@@ -2971,7 +2974,8 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-/* Phones: the header wraps (the name, then the dots and the toggle); the cue wraps under its piece. */
+/* Phones: the header wraps (the name, then the dots: the chapter and the toggle are in the sheet the name opens,
+   ui-ux 19); the cue wraps under its piece. */
 @media (max-width: 760px) {
   .practice-shell {
     padding-block: var(--space-3);
@@ -2995,16 +2999,6 @@ button.line-move[aria-expanded='true'] {
 
   .practice-head-end {
     justify-content: space-between;
-  }
-
-  /* The chapter on a row of its own, above the dots and the toggle. */
-  .practice-head-end .chapter-picker {
-    flex-basis: 100%;
-  }
-
-  /* Masters' "Game 1 of 3" is short: it shares the toggle's row. */
-  .practice-head-end .guess-picker {
-    flex-basis: auto;
   }
 
   .practice-head .plan-dots {
@@ -3177,8 +3171,9 @@ button.line-move[aria-expanded='true'] {
    slot (a cue or a slip: three lines) and the bar; the bar is pinned to the bottom, over the safe area. */
 @media (max-width: 760px) {
   :root {
-    --phone-bar-h: calc(44px + 2 * var(--space-2));
-    --drill-chrome-h: calc(var(--space-3) + 62px + 2 * var(--space-3) + 60px + var(--phone-bar-h) + var(--space-3) + env(safe-area-inset-bottom));
+    --phone-bar-h: calc(44px + 2 * var(--space-2) + 1px); /* a row of 44px targets and the hairline over it */
+    --phone-head-h: calc(44px + var(--space-2) + 10px); /* the line's name (a 44px target), then the plan's dots */
+    --drill-chrome-h: calc(var(--space-3) + var(--phone-head-h) + 2 * var(--space-3) + 60px + var(--phone-bar-h) + var(--space-3) + env(safe-area-inset-bottom));
     --drill-board-size: min(680px, calc(100svh - var(--compact-header-h) - var(--drill-chrome-h)), calc(100vw - 2 * var(--drill-pad-x)));
   }
 
@@ -3188,6 +3183,15 @@ button.line-move[aria-expanded='true'] {
 
   .app--compact .practice-shell {
     padding-bottom: calc(var(--phone-bar-h) + var(--space-3) + env(safe-area-inset-bottom));
+  }
+
+  /* The loading shell holds the board's place: under the line's name and its dots. */
+  .app--compact .loading-drill {
+    padding-block: var(--space-3);
+  }
+
+  .app--compact .loading-drill-head {
+    min-height: var(--phone-head-h);
   }
 
   .practice-foot-actions {
@@ -3221,10 +3225,21 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-/* No Enter key on a touch screen: the ↵ beside Next goes. */
+/* No Enter key on a touch screen: the ↵ beside Next goes. A tap tints a button while the finger is down, and no
+   hover tint stays behind once it lifts. */
 @media (max-width: 760px) and (pointer: coarse) {
   .practice-foot-actions kbd {
     display: none;
+  }
+}
+
+@media (max-width: 760px) and (hover: none) {
+  .practice-foot-actions :is(button, a):hover:not(:disabled) {
+    background: none;
+  }
+
+  .practice-foot-actions :is(button, a):active:not(:disabled) {
+    background: var(--hover);
   }
 }
 
@@ -3398,7 +3413,7 @@ button.line-move[aria-expanded='true'] {
   content: '';
 }
 
-.app-header--compact h1 {
+.app-header--compact :is(h1, .loading-title) {
   font-size: var(--fs-20);
   line-height: 44px;
   white-space: nowrap;
@@ -3409,7 +3424,8 @@ button.line-move[aria-expanded='true'] {
   align-items: center;
 }
 
-.app-header--compact .icon-button {
+.app-header--compact .icon-button,
+.loading-gear {
   width: 44px;
   height: 44px;
 }
