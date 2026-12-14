@@ -203,22 +203,21 @@ describe('App.css dark theme (ui-ux 22)', () => {
       '--text', '--muted', '--accent', '--accent-strong', '--link-hover', '--on-accent',
       '--success', '--success-bg', '--success-border', '--danger', '--backdrop',
       '--piece-white', '--piece-black', '--piece-black-edge', '--piece-black-outline',
-      '--square-light', '--square-dark', '--coord-on-light', '--coord-on-dark',
+      '--board-wood-light', '--board-wood-dark', '--board-green-light', '--board-green-dark', '--board-blue-light', '--board-blue-dark',
+      '--board-grey-light', '--board-grey-dark', '--coord-on-light', '--coord-on-dark',
       '--skeleton', '--skeleton-shine', '--shadow-board', '--shadow-pop', '--shadow-sm',
     ]
     expect(wanted.filter((t) => !set.has(t))).toEqual([])
   })
 
-  it('gives each board preset a dark variant (squares and coordinates) inside the dark block', () => {
+  it('gives each board preset dark coordinates inside the dark block (its squares come from the dark :root’s --board-* tokens)', () => {
     const presets = new Map<string, string[]>()
     for (const d of darkDecls) {
       const m = BOARD_PRESET.exec(d.selector)
       if (m) presets.set(m[1], [...(presets.get(m[1]) ?? []), d.prop])
     }
     expect([...presets.keys()].sort()).toEqual(['blue', 'green', 'grey'])
-    for (const [name, props] of presets) {
-      expect(props, name).toEqual(expect.arrayContaining(['--square-light', '--square-dark', '--coord-on-light', '--coord-on-dark']))
-    }
+    for (const [name, props] of presets) expect(props, name).toEqual(expect.arrayContaining(['--coord-on-light', '--coord-on-dark']))
   })
 
   it('names the sides with --piece-white / --piece-black, never the old eval tokens', () => {

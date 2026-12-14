@@ -22,7 +22,13 @@ interface Probe {
     body: { appendChild(e: unknown): void; removeChild(e: unknown): void };
     createElement(t: string): { style: { color: string } };
   };
-  getComputedStyle(e: unknown): { getPropertyValue(p: string): string; color: string; backgroundColor: string; filter: string };
+  getComputedStyle(e: unknown): {
+    getPropertyValue(p: string): string;
+    color: string;
+    backgroundColor: string;
+    backgroundImage: string;
+    filter: string;
+  };
 }
 
 /** A colour token as the browser computes a colour (`rgb(…)` / `rgba(…)`). */
@@ -37,7 +43,7 @@ const tokenColour = (page: Page, token: string) =>
     return colour;
   }, token);
 
-const css = (loc: Locator, prop: 'backgroundColor' | 'color' | 'filter') =>
+const css = (loc: Locator, prop: 'backgroundColor' | 'backgroundImage' | 'color' | 'filter') =>
   loc.evaluate((el, p) => (globalThis as unknown as Probe).getComputedStyle(el)[p], prop);
 const bodyBackground = (page: Page) => css(page.locator('body'), 'backgroundColor');
 
@@ -133,6 +139,17 @@ test.describe('dark system', () => {
     expect(drawn).toEqual({ light: await tokenColour(page, '--square-light'), dark: await tokenColour(page, '--square-dark') });
     expect(drawn.light).not.toBe(WOOD.light);
     expect(drawn.dark).not.toBe(WOOD.dark);
+  });
+
+  test("the settings' Green swatch is the dark green board that picking it gives", async ({ page }) => {
+    await screen('practice').open(page);
+    await page.getByTestId('settings-gear').click();
+    const green = page.getByTestId('settings-pop').getByRole('button', { name: 'Green', exact: true });
+    const halves = [...(await css(green, 'backgroundImage')).matchAll(/rgba?\([^)]*\)/g)].map((m) => m[0]);
+    await green.click();
+    const square = (sq: string) => css(page.locator('.practice-board').locator(`[data-square="${sq}"]`), 'backgroundColor');
+    expect(halves).toEqual([await square('h1'), await square('a1')]);
+    expect(halves).not.toEqual(['rgb(235, 236, 208)', 'rgb(119, 149, 86)']); // the light green
   });
 
   test("Explore's reply arrows are not the light theme's ink: they are the dark --text", async ({ page }) => {

@@ -272,8 +272,17 @@ html[data-board='grey'] {
     --piece-black-outline: drop-shadow(1px 0 0 var(--piece-black-edge)) drop-shadow(-1px 0 0 var(--piece-black-edge))
       drop-shadow(0 1px 0 var(--piece-black-edge)) drop-shadow(0 -1px 0 var(--piece-black-edge));
     --on-accent: #0b1020;
-    --square-light: #cdb08a;
-    --square-dark: #9c7553; /* black pieces 5.1:1 */
+    /* The boards a step darker (each preset's squares, so the settings' swatches show what you'd get): wood keeps
+       black pieces at 5.1:1 on its dark square, the presets at 5:1 or more; the coordinates are wood's here and each
+       preset's below, every one at least 4.5:1 on its square. */
+    --board-wood-light: #cdb08a;
+    --board-wood-dark: #9c7553;
+    --board-green-light: #cfd1b0;
+    --board-green-dark: #6a8a4c;
+    --board-blue-light: #c9d0d4;
+    --board-blue-dark: #7f95a1;
+    --board-grey-light: #d0ccc4;
+    --board-grey-dark: #958f86;
     --coord-on-light: #3f2a19; /* 6.5:1 */
     --coord-on-dark: #120a03; /* 4.8:1 */
     --frame-wood: #7d5b3d;
@@ -316,22 +325,16 @@ html[data-board='grey'] {
   }
 
   html[data-board='green'] {
-    --square-light: #cfd1b0;
-    --square-dark: #6a8a4c;
     --coord-on-light: #3f5426; /* 5.7:1 */
     --coord-on-dark: #0e1806; /* 4.7:1 */
   }
 
   html[data-board='blue'] {
-    --square-light: #c9d0d4;
-    --square-dark: #7f95a1;
     --coord-on-light: #33495a; /* 6.0:1 */
     --coord-on-dark: #0c1a22; /* 5.7:1 */
   }
 
   html[data-board='grey'] {
-    --square-light: #d0ccc4;
-    --square-dark: #958f86;
     --coord-on-light: #45403a; /* 6.4:1 */
     --coord-on-dark: #171512; /* 5.7:1 */
   }
