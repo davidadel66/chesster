@@ -17,7 +17,7 @@ import {
 } from '../progress/progress'
 import type { Goal, Progress } from '../progress/progress'
 import { readiness, readinessParts } from '../progress/readiness'
-import { learnHash } from '../route'
+import { learnHash, startHash } from '../route'
 import { SideMark } from './SideMark'
 import { SiteHeader } from './SiteHeader'
 
@@ -63,8 +63,8 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
         {!hasPractised(progress) ? (
           <section className="progress-empty" data-testid="progress-empty" aria-labelledby="progress-empty-title">
             <h2 id="progress-empty-title">Practise any opening to start your streak.</h2>
-            <a href="#/openings" className="btn-primary" data-testid="progress-openings">
-              Browse openings
+            <a href={startHash()} className="btn-primary" data-testid="progress-openings">
+              Start learning
             </a>
           </section>
         ) : (

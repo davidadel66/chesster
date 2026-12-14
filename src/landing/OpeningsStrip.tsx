@@ -1,6 +1,6 @@
 import { MiniBoard } from '../components/MiniBoard'
-import { AVAILABLE, OPENINGS } from '../openings'
-import type { Side } from '../openings'
+import { sideOpenings } from '../openings'
+import type { OpeningConfig, Side } from '../openings'
 import stats from '../data/openings.stats.json'
 import { formatLine, formatPercent, replayUcis, sanLine } from '../tree/format'
 import { openingStats } from '../tree/stats'
@@ -11,10 +11,7 @@ const SIDES: { side: Side; label: string }[] = [
 ]
 
 /** The available openings of each side, in catalogue order: White's five, Black's seven. */
-const BY_SIDE: Record<Side, typeof OPENINGS> = {
-  white: OPENINGS.filter((o) => o.learner === 'white' && AVAILABLE.includes(o.id)),
-  black: OPENINGS.filter((o) => o.learner === 'black' && AVAILABLE.includes(o.id)),
-}
+const BY_SIDE: Record<Side, OpeningConfig[]> = { white: sideOpenings('white'), black: sideOpenings('black') }
 
 /** The strip's White / Black switch: the one segmented control. */
 export function SideToggle({ side, onChange }: { side: Side; onChange: (side: Side) => void }) {
