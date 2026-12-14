@@ -107,6 +107,23 @@ Branch `feat/ui-ux-05` (merged with `feat/ui-ux` after ticket 06). Shots: BEFORE
 9. **The React Flow attribution stays visible** (see the owner question).
 10. **A window widened past 1180px and narrowed again remembers whether the drawer was open** (no effect resets it).
 
+### After the review (branch `fix/ui-ux-explore`)
+
+Fixes of the review's explore-header-css findings (`review-results.json`), each with its test first. Shots: `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/fix/explore/after/`.
+
+- **The drawer closes when focus leaves it** (correctness-2): a `focusin` outside it closes it, the toggle included (the open drawer covers the toggle), without moving focus. Tab past its last stop, Shift+Tab into the header or a menu that opens in the header now closes it first.
+- **The drawer never outlives Explore** (correctness-3): it is open only while Explore shows (`drawerOpen` needs `mode === 'explore'` and no bot game), and leaving Explore (the mode toggle, Practise this line, Play on) closes it, so its listeners go with it and it comes back closed. Door #10 (a resize past 1180px remembers it) still holds within Explore.
+- **On a phone the open drawer is a modal dialog** (`role="dialog"`, `aria-modal`; the panel is a `div` with `role="complementary"` otherwise, since an `aside` may not be a dialog): it covers the header too.
+- **Its header fits at 320–375px** (correctness-4): at ≤ 760px it takes the page gutter, the tools never shrink and sit at the end, the title ends in an ellipsis; at ≤ 420px the title is visually hidden (it still names the heading).
+- **The × is focused by a ref** App passes to `TreeCanvas` (`closeRef`), not found by its test id.
+- **Nodes are marked on the label, never a ring** (spec-1, plan rule 8): the selected node's move and the hovered reply's are in the accent with a 2px accent underline (the label clips sideways only, `overflow-x: clip`, so the underline shows); your line's moves are 600, every other node's 500 (with the opacity as before). Door #5 holds: the hovered reply is marked like the selection. `app.spec`'s tree focus test checks the label.
+- **The moves panel sits on the page** (spec-2): no fill of its own (nor its loading twin), only its hairline.
+- **The zoom stepper is bare** (standards-9): − and + as 32px icons with the level in muted text, no box; the tree header's text and icon buttons no longer lift on hover.
+- **The step icons are 32px wide** (spec-3): no gap between the seven (about 33.6px each).
+- **Tokens**: `--study-bar-h` (the Tree toggle's 28px row) and `--header-tools-h` (the two-row header's 36px controls).
+- e2e: `explore-sizes.spec.ts` gains the drawer's focus, Explore-only and 320/360/375px tests (with axe on the dialog's own rules), the node marks, the moves panel and zoom stepper in the card-less test and the step icons' width.
+- Seen, not changed: axe finds a serious colour-contrast on a dimmed node's "+N" chip (the node's 0.75 opacity over the chip's muted text) in the open phone drawer; it predates this branch's fixes and is the tree's focus dimming, not the drawer.
+
 ### Checks
 
 From the worktree: `npm run lint`, `npm test` (3003 passed), `npm run build`; `E2E_PORT=5305 CI=1 npx playwright test e2e/explore-sizes.spec.ts e2e/side-mark.spec.ts e2e/a11y.spec.ts e2e/landing.spec.ts e2e/header.spec.ts e2e/gallery.spec.ts e2e/bots.spec.ts` after the merge, and before it the same set plus `e2e/app.spec.ts`, `e2e/games-book.spec.ts` and `e2e/chapters.spec.ts`. In the first full `app.spec` run under load, four timing tests failed (route view transition, zoom control, branch replay cancel, progress streak) and passed when run again alone.

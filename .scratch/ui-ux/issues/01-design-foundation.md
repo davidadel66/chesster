@@ -170,3 +170,8 @@ Two rules beside the type roles: **headline** (`.num-headline`: serif 400, line-
 - The axe check runs at 1440×900 only (the ticket's wording); the shots cover the other sizes.
 - `--fs-64` is unused after the two titles moved to the H1; kept as the scale's top step for the landing and later tickets.
 - Checks run from the worktree: `npm run lint`, `npm test`, `npm run build`, and with `E2E_PORT=5301 CI=1`: `e2e/a11y.spec.ts`, `e2e/side-mark.spec.ts`, `e2e/header.spec.ts`, `e2e/app.spec.ts` (99 passed), and chapters, gallery, games-book, games-stages, games, bots, profile, tally, progress-eras (138 of 139 in one run; gallery B3, the Black CTA's Back, timed out on the first, cold run of the lazy gallery chunk and passed 14 of 14 when run again alone).
+
+### After the review (branch `fix/ui-ux-explore`)
+
+- Explore's moves panel (and its loading twin) lost its `--surface` fill (spec-2), so "`--bg` everywhere except Practice's tint and Explore's canvas" now holds.
+- The guard grew: a colour literal now also means `hwb`/`lab`/`lch`/`oklab`/`oklch`/`color-mix`/`color()` and a named colour in a value (outside `var()` and quotes); and every token the light `:root` defines must be read somewhere in `App.css` or `src/` (a name built in code, `var(--mark-${colour})`, counts for each token it can make), except `--fs-64`, kept for new text. It still doesn't check the one chip, one segmented control or one overlay: those are one shared rule each, by review.

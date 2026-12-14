@@ -75,3 +75,8 @@ Branch `feat/ui-ux-03`. Shots: `/private/tmp/claude-501/s/352680249200/scratchpa
 - e2e under load: with five ticket worktrees running suites at once (load average 30–50), timing tests fail on the base and on this branch alike: `bots.spec.ts` (Explore's branch replay doesn't reach `end-of-line` within 5 s), `app.spec.ts` zoom control, `chapters.spec.ts` and a few context teardowns. They pass or fail from run to run: alternating base and branch runs of `bots.spec.ts` + the zoom test (8 tests each) failed 4 and 1 on the base, 0 and 1 on the branch; the rest of `app.spec.ts` (101 tests), `chapters.spec.ts` alone and every spec of the header's screens (header, profile, a11y, landing, gallery, side-mark: 105) pass.
 - On the two-row header the Tab order (the DOM's, unchanged) goes links → the centre's controls (the gallery's White/Black, second row) → the account chip (first row) → the page's controls (second row). Moving the chip before the centre would need explicit placement at every width; left as is.
 
+
+### After the review (branch `fix/ui-ux-explore`)
+
+- **The study route has a title of its own** (spec-7): `pageTitle` names the opening ("Scotch Game · chesster") for an available learn route instead of null, and Root sets it in a layout effect, which runs before App's passive one in the commit that shows both, so App's "… · Explore · chesster" still wins. A load error, a render error and the loading shell now carry the opening's name instead of the previous page's title (`explore-sizes.spec.ts`' error test checks both, and the way in from Progress).
+- The second row's 36px is a token, `--header-tools-h` (its four readers), beside `--header-row-h`.
