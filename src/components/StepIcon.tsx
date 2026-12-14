@@ -1,9 +1,11 @@
 /** The moves panel's 14px step icons (design-v2 inventory §5.4); they draw in `currentColor`. */
-export function StepIcon({ kind }: { kind: 'first' | 'prev' | 'next' | 'last' | 'replay' }) {
-  if (kind === 'replay') {
+export function StepIcon({ kind }: { kind: 'first' | 'prev' | 'next' | 'last' | 'replay' | 'flip' }) {
+  if (kind === 'replay' || kind === 'flip') {
+    // Replay: a circling arrow. Flip: one arrow up, one down (the board turned round, ui-ux 4.4).
+    const d = kind === 'replay' ? 'M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3' : 'M5 13V3M2.5 5.5L5 3l2.5 2.5M11 3v10M8.5 10.5L11 13l2.5-2.5'
     return (
       <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-        <path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3" />
+        <path d={d} />
       </svg>
     )
   }
