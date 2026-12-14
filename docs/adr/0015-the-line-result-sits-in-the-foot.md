@@ -24,3 +24,7 @@ Decided:
 - e2e reads the result at `practice-outcome` (`data-tone`); `practice-result` stays the live region's span.
 - Below 1100 px the line strip no longer shows at a line's end (This line's moves are in the strip until then).
 - The landing's Practice demo keeps its own chip (`.success-chip`), a picture of the board, not Practice.
+
+## Addendum (ui-ux 29, 2026-12-14): the slot as built by the later tickets
+
+Two later tickets put more in the same slot and one beside it, without changing the rule above. The order is now: an open note, else the wrong-move line or the cue, else "Punish it" (ui-ux 16: at 1100 px and wider, a punish before its first try), else the line's result, else the stop's line, else below 1100 px the line so far. A field opened by "/" (ui-ux 24) sits beside whatever the slot shows. At a Lines stop with nothing left due here, the stop's one action can be the link "Next: {opening} · N due" (ui-ux 23); the result's text and tones are unchanged.
