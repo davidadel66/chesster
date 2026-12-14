@@ -1,6 +1,6 @@
 # 09: My Games: card-less, and the game dialog's chrome
 
-Status: built (feat/ui-ux-09)
+Status: done (merged into feat/ui-ux at e60718b)
 
 Blocked by: 01 (tokens, number roles, one segmented control, one overlay style), 04 (the short error text on the games error state; both touch `GamesPage.tsx`)
 
