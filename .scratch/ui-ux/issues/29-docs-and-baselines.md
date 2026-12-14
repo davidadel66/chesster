@@ -1,6 +1,6 @@
 # 29: Docs and visual baselines
 
-Status: ready-for-agent
+Status: built (feat/ui-ux-29), partly: the CLAUDE.md, CONTEXT.md and BACKLOG.md changes wait as a patch for the owner
 
 Blocked by: 01–26 and 30 (every ticket built in this pass; 27 and 28 are wontfix)
 
@@ -47,4 +47,28 @@ Read `.scratch/ui-ux/issues/01-…` to `30-…` (their As built sections, not on
 
 ## As built
 
-(to fill in)
+Built on `feat/ui-ux-29` from `feat/ui-ux` at 21d1734. Tickets 26 (piece sets) and 30 (New allowance follows the goal) were not built or merged when this ran (both still `ready-for-agent`), so nothing here describes them; the docs say what the code does today (the allowance is still 10, "Learn 10 more"; pieces are cburnett only).
+
+### Visual baselines (built, committed)
+
+- `e2e/visual.spec.ts`: 14 screens (landing, both galleries, Explore at the Italian root, Practice at a line's start and at a line's end, the bot game, Progress, My Games, Profile signed out and signed in, Credits, the first run's two steps) at 1440×900 and 390×844 in light, and the same 14 at 1440×900 in dark (`colorScheme: 'dark'`): 42 PNGs, 3.6 MB, in `e2e/visual.spec.ts-snapshots/` (`*-chromium-darwin.png`, made on macOS, Apple silicon, with Playwright's Chromium and SwiftShader). The spec's header says how to update them.
+- The screens come from `e2e/screens.ts` (the shots, axe and dark specs' list), which now takes an optional moment (`OpenAt { now }`): Progress seeds its record, and My Games and Profile their fixtures, the fake Supabase's clock (`aheadMs`) and "synced …" text, from that moment, so nothing on a baseline depends on the day it runs. The other specs pass no moment and behave as before.
+- What holds them still: `reducedMotion: 'reduce'`, `timezoneId: 'UTC'`, `locale: 'en-US'`; the page's clock installed at 2026-12-10 12:00 UTC before the page opens (time still runs, so the app loads normally), then, after `document.fonts.ready` and 300 ms for pending frames (React Flow's fit), paused (`page.clock.pauseAt`, retried a little later when the page's clock is already past the moment asked), so a line's end is shot before its 2.2 s advance and no timer moves anything; the pointer parked in the bottom-left corner (the bot game's 390 shot otherwise caught the button under it hovered); `animations: 'disabled'`; masks on the gallery's WebGL stage (`.g-canvas`) and the landing's hero board, scoped to the landing (Profile's sign-in board shares the class and is still under reduced motion, so it stays in the picture).
+- `maxDiffPixelRatio: 0.001`: a run at 0 passed all 42, so the margin is only for antialiasing noise. Passed twice in a row with no update between, at 4 and at 6 workers under load.
+
+### The docs
+
+- **Done in the branch**: `docs/CHANGELOG.md` (one entry for the pass, `Commits: 45ea508..21d1734`, what a learner sees); ADR 0015 and ADR 0016 each have a short addendum for what later tickets added (0015: the foot's left slot now also holds "Punish it", the "/" field beside it, and "Next: {opening} · N due" as a stop's action; 0016: Masters' `GuessPanel` is a fourth panel that sounds). ADRs 0017, 0018 and 0019 exist and match what was built; the 0012 addendum does not exist yet, which is right: ticket 30 writes it.
+- **Not applied: `CLAUDE.md`, `CONTEXT.md`, `docs/BACKLOG.md`.** The run's own instructions said not to edit these three files, and the permission check refused the edit to `CLAUDE.md` when I tried it. So the changes are a patch for the owner to read and apply: `.scratch/ui-ux/29-docs.patch` (`git apply .scratch/ui-ux/29-docs.patch` from the repo root; it applies cleanly to 21d1734). It covers:
+  - `CLAUDE.md`: light/dark and the PWA in the intro; the header (one row from 1100px, the second row between 721 and 1099px with `--header-h` 116 vs `--header-row-h` 64, ADR 0017's short header, the gear and the opening switcher in the study app, tab titles); the landing's `startAction` ("Review · N due", the first run), its tinted band, White/Black strip and footer; `#/start` and `#/credits`; Explore (`--board-size`, `ReplyChips`, the note under a hairline, seven step icons with flip and Analyse, `SHORT_WINDOW`, the drawer at ≤ 1180px, one column at ≤ 760px); Practice (one shell for `PracticePanel`, `GuessPanel` and `GamePanel`; This line empty until the first move; the foot's slot order; ↵ on a stop's action; "Next: {opening} · N due"; "{san} is a little worse."; typed moves; the result in the foot, ADR 0015, surviving a bot game; Analyse; the phone header, sheet and bar; `practice-heard`; `Unbroken`); new bullets for Masters (ADR 0019) and for the board, sound (ADR 0016) and keys; the bot game on Practice's shell (the "340px" sentence deleted); My Games, Progress, Profile and the gallery card-less, with `accountProblem` and the auth probe; Settings (`chess-tree:prefs`, presets, `data-board`); the pass's folder in the specs list; Commands (`E2E_PORT`, `e2e:pwa`, `shots`, the visual update, `build-masters`); Conventions (React Flow's CSS in `TreeCanvas.tsx`, `@axe-core/playwright`, `vite-plugin-pwa`, axe in light and dark, the visual baselines and how to update them, the token rule with the presets, the dark block, `styles.test.ts` and the `colors.ts` / arrow exceptions); Gotchas (lazy routes, loading shells and the lazy Supabase client; the PWA's cache and never precaching `public/engine/`; the pieces' Tab stops; settings in e2e). After it, the acceptance grep finds no "340px", "Loading" only as `LoadingShell.tsx`, "main.tsx" only where it is still true (fonts, the prefs, `App.css`), "Learn 10 more" once (still true until 30 lands), and none of "practice-done-chip", "side-swatch", "games-card", "progress-card".
+  - `CONTEXT.md`: Review · N due, First run, New allowance (10, as built today), Line's result, Master game, Guess, and a new "The board and settings" section (Settings, Board preset, Mark).
+  - `docs/BACKLOG.md`: the pass in Recently done (the oldest entry dropped to keep ten), 26 and 30 as still to build, 27 and 28 as deferred by the owner, the open owner questions and leftovers from the tickets' As built, and the "Code-split the bundle" idea replaced by what is left of it (the gallery's three.js chunk, the landing's chess libraries).
+
+### Two-way doors
+
+- Dark baselines at 1440×900 only (the ticket's optional set); 390 in dark is the same layout as light.
+- `maxDiffPixelRatio` 0.001 rather than the ticket's 0.01: a pixel-exact run passed, so a tighter margin catches more; raise it if another machine's Chromium drifts.
+- The baselines are darwin-only; on Linux CI they would be written on first run, not compared. No CI exists yet.
+- The patch, not edits, for the three files (above); applying it is the owner's call.
+- When 26 or 30 lands: 30 changes the seed plan of the Practice screens (the session rail), so `npx playwright test e2e/visual.spec.ts --update-snapshots` and a look at the Practice PNGs; the docs then need the allowance ("equals the goal", "Learn {goal} more"), the 0012 addendum and, for 26, the piece sets in Settings and CONTEXT.md. 26 leaves the default pieces as they are, so its baselines should not move.
+- Not run: the whole e2e suite (only the specs that read `e2e/screens.ts`, plus the visual spec).

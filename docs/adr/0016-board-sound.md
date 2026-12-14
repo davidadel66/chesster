@@ -44,3 +44,7 @@ Decided:
 - `window` gets a `chesster:sound` event (`{ name, gain, delayMs }`) for every play that starts: the e2e seam (`e2e/sound.spec.ts` installs a fake `AudioContext` and records them), harmless in production.
 - A move made during the opponent's slide knocks within 60 ms of the reply's scheduled knock, and the two are heard as one.
 - The gains and delays are first guesses, to be tuned by ear; a WAV render of the six is the quickest way to listen to them outside the app.
+
+## Addendum (ui-ux 29, 2026-12-14): a fourth panel
+
+Masters (ADR 0019) came after this record: `GuessPanel` sounds as Practice does, through the same hooks, so the panels that sound are four (Practice, Explore, Masters, the bot game). Its Skip knocks, since it plays one ply on the board. `Board` still plays nothing.
