@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import type { OpeningConfig, Side } from '../openings'
 import { ModeToggle } from './ModeToggle'
-import { SideMark } from './SideMark'
+import { SideChip } from './SideMark'
 import { SiteHeader } from './SiteHeader'
 import type { SiteSection } from './SiteHeader'
 import { usePhone } from './useWide'
@@ -48,8 +48,6 @@ function InertToggle({ labels, pressed, mode = false }: { labels: [string, strin
   )
 }
 
-const sideName = (side: Side) => (side === 'white' ? 'White' : 'Black')
-
 /** The study app's shell: the opening in the header, and Explore's or Practice's board where it will be. */
 export function StudyShell({ opening, practice }: { opening: OpeningConfig; practice: boolean }) {
   // Practice on a phone has its short header (ui-ux 19): the name alone, the icon toggle and the gear's place.
@@ -57,12 +55,7 @@ export function StudyShell({ opening, practice }: { opening: OpeningConfig; prac
   const centre = (
     <>
       <span className="loading-title">{opening.name}</span>
-      {!compact && (
-        <span className="side-chip">
-          <SideMark side={opening.learner} />
-          as {sideName(opening.learner)}
-        </span>
-      )}
+      {!compact && <SideChip side={opening.learner} />}
     </>
   )
   const end = compact ? (

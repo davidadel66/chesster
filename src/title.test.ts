@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { pageTitle, studyTitle } from './title'
 
-// ui-ux ticket 03 (plan 1.10): every tab has a title. Root titles the routes; the study app titles itself, since
+// ui-ux ticket 03 (plan 1.10): every tab has a title. Root titles the routes; the study app refines its own, since
 // Explore, Practice and a bot game are its own state, not routes.
 
 describe('pageTitle', () => {
@@ -20,9 +20,9 @@ describe('pageTitle', () => {
     expect(pageTitle({ name: 'start', side: 'black' })).toBe('Start · chesster')
   })
 
-  it('leaves an opening the app has to the study app, and calls any other "Not found"', () => {
-    expect(pageTitle({ name: 'learn', openingId: 'italian', mode: 'practice' })).toBeNull()
-    expect(pageTitle({ name: 'learn', openingId: 'sicilian', node: 'x' })).toBeNull()
+  it('names an opening the app has (the study app refines it once it draws, so a load or render error keeps it), and calls any other "Not found"', () => {
+    expect(pageTitle({ name: 'learn', openingId: 'italian', mode: 'practice' })).toBe('Italian Game · chesster')
+    expect(pageTitle({ name: 'learn', openingId: 'sicilian', node: 'x' })).toBe('Sicilian Defense · chesster')
     expect(pageTitle({ name: 'learn', openingId: 'nope' })).toBe('Not found · chesster')
   })
 })

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { DEFAULT_POSITION } from 'chess.js';
@@ -26,6 +27,8 @@ test('a broken tree chunk shows the render fallback (Reload, a link home); a mis
   await expect(fallback.getByRole('button', { name: 'Reload' })).toBeVisible();
   await expect(fallback.getByRole('link', { name: 'Home' })).toHaveAttribute('href', '#/');
   await expect(page.getByTestId('load-error')).toHaveCount(0);
+  // The tab names the opening even though the study app never drew (ui-ux 03: every route sets a title).
+  await expect(page).toHaveTitle('London System · chesster');
 
   await page.goto('about:blank');
   await page.route(/scotch\.tree\.json/, (route) => route.fulfill({ status: 404, body: 'Not found' }));
@@ -33,6 +36,16 @@ test('a broken tree chunk shows the render fallback (Reload, a link home); a mis
   await expect(page.getByTestId('load-error')).toBeVisible();
   await expect(page.getByTestId('load-error')).toContainText("Couldn't load this opening.");
   await expect(page.getByTestId('render-error')).toHaveCount(0);
+  await expect(page).toHaveTitle('Scotch Game · chesster');
+
+  // Coming from another page, the tab doesn't keep that page's title.
+  await page.goto('/#/progress');
+  await expect(page).toHaveTitle('Progress · chesster');
+  await page.evaluate(() => {
+    (globalThis as unknown as { location: { hash: string } }).location.hash = '#/learn/scotch';
+  });
+  await expect(page.getByTestId('load-error')).toBeVisible();
+  await expect(page).toHaveTitle('Scotch Game · chesster');
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -190,8 +203,25 @@ test('card-less at 1440×900: the note, the replies, the step icons and the mate
     '[data-testid="material-white"]',
     '[data-testid="material-black"]',
     '[data-testid="tree-node"]',
+    // The moves panel sits on the page (only its hairline on the left), and the zoom stepper is bare icons and text.
+    '.moves-panel',
+    '.zoom-control',
+    '.zoom-control button',
   ];
   for (const part of parts) expect(await boxed(page, part), part).toEqual([]);
+  // The step icons are 32px hit areas, all seven in the 260px panel.
+  const steps = await page.locator('.step-buttons > *').evaluateAll((els) =>
+    els.map((el) => {
+      const r = (el as unknown as { getBoundingClientRect(): { width: number; height: number } }).getBoundingClientRect();
+      return { id: (el as unknown as { dataset: { testid: string } }).dataset.testid, width: r.width, height: r.height };
+    }),
+  );
+  expect(steps).toHaveLength(7);
+  for (const s of steps) expect(Math.min(s.width, s.height), `${s.id} ${s.width}×${s.height}`).toBeGreaterThanOrEqual(32);
+  for (const id of ['zoom-out', 'zoom-in']) {
+    const b = await box(page, `[data-testid="${id}"]`);
+    expect(Math.min(b.width, b.height), `${id} is a 32px hit area`).toBeGreaterThanOrEqual(32);
+  }
 
   // Hovering a reply or a node draws no box either.
   await page.getByTestId('reply-option').first().hover();
@@ -204,6 +234,53 @@ test('card-less at 1440×900: the note, the replies, the step icons and the mate
   await openAt(page, leaf);
   await expect(page.getByTestId('end-of-line')).toBeVisible();
   expect(await boxed(page, '[data-testid="end-of-line"]')).toEqual([]);
+});
+
+/** How a tree node shows its state: its board's outline, and its move's colour, underline and weight. */
+async function nodeMarks(page: Page, id: string) {
+  const node = page.locator(`[data-testid="tree-node"][data-node-id="${id}"]`);
+  const board = await node.locator('.mini-board').evaluate((el) => {
+    const cs = (globalThis as unknown as { getComputedStyle(e: unknown): Record<string, string> }).getComputedStyle(el);
+    return cs.outlineStyle === 'none' || parseFloat(cs.outlineWidth) === 0 ? 'none' : `${cs.outlineWidth} ${cs.outlineStyle} ${cs.outlineColor}`;
+  });
+  const move = await node.locator('.position-node-move').evaluate((el) => {
+    const cs = (globalThis as unknown as { getComputedStyle(e: unknown): Record<string, string> }).getComputedStyle(el);
+    return { color: cs.color, underline: cs.textDecorationLine.includes('underline') ? cs.textDecorationColor : null, weight: Number(cs.fontWeight) };
+  });
+  return { ring: board, ...move };
+}
+
+test('tree nodes mark selection and hover on the label (the accent and an accent underline), never a ring round the board; your line is weightier than its replies', async ({ page }) => {
+  await openAt(page);
+  const accent = await page.evaluate(() => {
+    const g = globalThis as unknown as { document: { createElement(t: string): { style: { color: string } }; body: { append(e: unknown): void } }; getComputedStyle(e: unknown): { color: string } };
+    const probe = g.document.createElement('span');
+    probe.style.color = 'var(--accent)';
+    g.document.body.append(probe);
+    return g.getComputedStyle(probe).color;
+  });
+  const [first, second] = BAND.nodes.root.children;
+  await page.locator(`[data-testid="tree-node"][data-node-id="${first}"]`).click();
+  await expect(page.getByTestId(`rf__node-${first}`)).toHaveClass(/is-selected/);
+
+  const selected = await nodeMarks(page, first);
+  expect(selected.ring, 'the selected board has no ring').toBe('none');
+  expect(selected.color, 'the selected move is in the accent').toBe(accent);
+  expect(selected.underline, 'the selected move is underlined in the accent').toBe(accent);
+
+  // Your line (the root, the pick) against the pick's replies: weight as well as opacity.
+  const reply = BAND.nodes[first].children[0];
+  expect((await nodeMarks(page, 'root')).weight, 'your line is weightier than its replies').toBeGreaterThan((await nodeMarks(page, reply)).weight);
+  expect((await nodeMarks(page, reply)).underline, 'a reply is not underlined').toBeNull();
+
+  // A reply under the pointer below the board: its node's move turns accent and underlined, and its board has no ring.
+  await page.locator(`[data-testid="reply-option"][data-node-id="${reply}"]`).hover();
+  await expect(page.locator(`[data-testid="tree-node"][data-node-id="${reply}"]`)).toHaveAttribute('data-hovered', 'true');
+  const hovered = await nodeMarks(page, reply);
+  expect(hovered.ring, 'the hovered reply has no ring').toBe('none');
+  expect(hovered.color).toBe(accent);
+  expect(hovered.underline).toBe(accent);
+  expect((await nodeMarks(page, second)).ring, 'nor has any other node').toBe('none');
 });
 
 // ---------------------------------------------------------------------------------------------
@@ -264,6 +341,88 @@ test('at 1000×800 the tree is behind a "Tree" toggle: it opens as a drawer fitt
   await expect(root).toBeHidden();
   await expect(toggle).toBeFocused();
 });
+
+/** Whether focus is on an element outside the tree drawer (not on the page's body). */
+const focusOutsideDrawer = (page: Page) =>
+  page.evaluate(() => {
+    const d = (globalThis as unknown as { document: { activeElement: unknown; body: unknown; querySelector(s: string): { contains(e: unknown): boolean } | null } }).document;
+    return d.activeElement !== null && d.activeElement !== d.body && !d.querySelector('.tree-panel')?.contains(d.activeElement);
+  });
+
+test('at 1000×800 focus leaving the drawer closes it: Shift+Tab into the page’s header, or Tab past its last stop, never lands on a control under it', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await openAt(page);
+  const toggle = page.getByTestId('tree-toggle');
+  const drawer = page.locator('.tree-panel');
+  await expect(drawer, 'a drawer, not a modal, beside the board').not.toHaveAttribute('aria-modal', 'true');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(drawer).toHaveAttribute('data-drawer', 'open');
+  await expect(page.getByTestId('tree-close')).toBeFocused();
+
+  // Back through its header (×, zoom in, zoom out, Collapse, Expand) and out into the page's header: it closes, and
+  // focus stays where the key took it.
+  for (let k = 0; k < 8 && (await drawer.getAttribute('data-drawer')) === 'open'; k++) await page.keyboard.press('Shift+Tab');
+  await expect(drawer).toHaveAttribute('data-drawer', 'closed');
+  expect(await focusOutsideDrawer(page), 'focus is in the header').toBe(true);
+  await expect(toggle).not.toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  // Forward from its last stop (the canvas's attribution link) to the toggle, which the open drawer covers.
+  await toggle.click();
+  await expect(drawer).toHaveAttribute('data-drawer', 'open');
+  await page.locator('.tree-panel .react-flow__attribution a').focus();
+  await page.keyboard.press('Tab');
+  await expect(drawer).toHaveAttribute('data-drawer', 'closed');
+  await expect(toggle).toBeFocused();
+});
+
+test('at 1000×800 the drawer never outlives Explore: Explore comes back from Practice with it closed', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await openAt(page);
+  const drawer = page.locator('.tree-panel');
+  await page.getByTestId('tree-toggle').click();
+  await expect(drawer).toHaveAttribute('data-drawer', 'open');
+  // Clicks that move neither the pointer nor focus (an assistive technology's activation): nothing else closes it.
+  await page.getByTestId('mode-practice').dispatchEvent('click');
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+  await page.getByTestId('mode-explore').dispatchEvent('click');
+  await expect(page.getByTestId('tree-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await expect(drawer).toHaveAttribute('data-drawer', 'closed');
+});
+
+for (const width of [320, 360, 375]) {
+  test(`at ${width}px the full-screen drawer is a modal whose header fits: the title on one line or none, every tool and the × on screen`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 740 });
+    await openAt(page);
+    await page.getByTestId('tree-toggle').click();
+    const drawer = page.locator('.tree-panel');
+    await expect(drawer).toHaveAttribute('data-drawer', 'open');
+    await expect(drawer, 'over the whole screen, it is a modal dialog').toHaveAttribute('role', 'dialog');
+    await expect(drawer).toHaveAttribute('aria-modal', 'true');
+    const fits = await page.locator('.tree-header').evaluate((el) => {
+      const h = el as unknown as { scrollWidth: number; clientWidth: number };
+      return h.scrollWidth <= h.clientWidth;
+    });
+    expect(fits, 'nothing in the drawer’s header runs past it').toBe(true);
+    for (const id of ['expand-all', 'collapse-all', 'zoom-out', 'zoom-in', 'tree-close']) {
+      const b = await box(page, `[data-testid="${id}"]`);
+      expect(b.x, `${id} left`).toBeGreaterThanOrEqual(0);
+      expect(b.x + b.width, `${id} right`).toBeLessThanOrEqual(width);
+    }
+    const title = page.locator('.tree-title');
+    if (await title.isVisible()) expect((await box(page, '.tree-title')).height, 'the title on one line').toBeLessThanOrEqual(20);
+    if (width === 360) {
+      // The dialog's own markup passes axe: its role on its element (an aside may not be a dialog), its name, its attributes.
+      const rules = ['aria-allowed-role', 'aria-dialog-name', 'aria-allowed-attr', 'aria-valid-attr-value', 'aria-required-attr'];
+      const results = await new AxeBuilder({ page }).include('.tree-panel').withRules(rules).analyze();
+      expect(results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    }
+    await page.getByTestId('tree-close').click();
+    await expect(drawer).toHaveAttribute('data-drawer', 'closed');
+    await expect(page.getByTestId('tree-toggle')).toBeFocused();
+  });
+}
 
 // ---------------------------------------------------------------------------------------------
 // Phones (plan 2.2): one column, never a 0px board, never the error boundary.
