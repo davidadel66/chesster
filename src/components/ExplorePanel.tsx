@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import { defaultArrowOptions } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
 import { prefersReducedMotion } from '../motion'
+import { useMoveSound } from '../sound/useMoveSound'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
 import { oneTree } from '../tree/types'
 import type { OpeningTree, TreeNode } from '../tree/types'
@@ -65,6 +66,9 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
   const canReplay = start !== null && !reducedMotion
   const [cursor, setCursor] = useState(() => (canReplay ? start : last))
   const [autoplay, setAutoplay] = useState(canReplay)
+  // Board sound (ADR 0016): a step forward by one ply (→, a step icon, the branch replay) knocks as the piece lands.
+  const shown = useMemo(() => moves.slice(0, cursor + 1).map((m) => m.uci), [moves, cursor])
+  useMoveSound(shown, { landMs: BOARD_ANIMATION_MS })
 
   /**
    * Every cursor move. One that changes the chip row also drops the hovered chip: it is gone from under the
