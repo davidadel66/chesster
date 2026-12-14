@@ -4,11 +4,13 @@ import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
-import { prefersReducedMotion } from '../motion'
+import { BOARD_SLIDE_MS, prefersReducedMotion } from '../motion'
 import type { Side } from '../openings'
 import { gameResult, gameTitle, guessMove, guessResult, guessScore, guessTurn, lastTreeNode, playOpponent, skipGuess, startGuess } from '../practice/guess'
 import type { GuessState } from '../practice/guess'
 import { heardMove } from '../practice/heard'
+import { play } from '../sound/player'
+import { DONE_AFTER_MS, WRONG_GAIN, useMoveSound, useSoundWhen } from '../sound/useMoveSound'
 import { formatLine, uciToSan } from '../tree/format'
 import type { MasterGame } from '../tree/types'
 import { MoveArrow } from './ForkOverlay'
@@ -72,6 +74,12 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
   const yourMove = turn === 'you' && state.reveal === null
   const fen = state.fens[state.ply]
 
+  // Board sound (ADR 0016, as Practice's): your correct guess knocks at once; the opponent's move and the master's
+  // (after a wrong guess, or Skip) as they land; the game's end sounds "done" once, 350 ms after its last knock.
+  const landMs = state.marks[state.ply - 1] === 'guessed' ? 0 : BOARD_SLIDE_MS
+  useMoveSound(state.ucis.slice(0, state.ply), { landMs })
+  useSoundWhen(done, 'done', { landMs, afterMs: DONE_AFTER_MS })
+
   // The opponent's move plays itself; after a wrong guess the master's move shows, then plays.
   useEffect(() => {
     if (turn !== 'opponent') return
@@ -117,6 +125,7 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
     if (outcome === 'correct') return true
     setTried({ ply: state.ply, san: uciToSan(fen, uci) })
     setFlash((f) => ({ square: to, seq: (f?.seq ?? 0) + 1 }))
+    play('wrong', { gain: WRONG_GAIN })
     return false
   }
   const onPieceDrop = ({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean => {
