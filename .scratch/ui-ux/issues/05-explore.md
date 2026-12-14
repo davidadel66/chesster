@@ -1,6 +1,6 @@
 # 05: Explore: holds at every size, card-less
 
-Status: built (feat/ui-ux-05)
+Status: done (merged into feat/ui-ux at 0e8682b)
 
 Blocked by: 01 (tokens, the one chip, the side marker)
 
