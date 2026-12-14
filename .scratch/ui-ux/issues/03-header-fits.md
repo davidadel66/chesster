@@ -1,6 +1,6 @@
 # 03: The header fits, and every tab has a title
 
-Status: ready-for-agent
+Status: built (feat/ui-ux-03)
 
 Blocked by: 01 (tokens)
 
@@ -45,4 +45,30 @@ E2E port: 5303 (`E2E_PORT=5303 npm run e2e`)
 
 ## As built
 
-(to fill in)
+Branch `feat/ui-ux-03`. Shots: `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/03/` (`before/` and `after/`: each screen at 740, 820, 900, 1000 and 1100 × 800, and `header/` the header alone; `probe/` the headers with a streak showing; `wide/` 1440 and 390, pixel-identical to ticket 01's AFTER except the Profile sign-in board's animation frame). The 1100×800 shots are pixel-identical before and after, so `npm run shots` was not rerun whole.
+
+### Tab titles (1.10)
+
+- `src/title.ts` (pure, `src/title.test.ts`): `pageTitle(route)` gives "chesster" (landing), "Openings · chesster" (both gallery routes), "Progress · chesster", "My Games · chesster", "Profile · chesster", "Not found · chesster" (a learn route whose id isn't in `AVAILABLE`), and null for an available study route. `studyTitle(name, view)` gives "Italian Game · Explore · chesster", "… · Practice · …", "… · Bot game · …".
+- `Root` sets `document.title` in an effect keyed on `pageTitle(route)` and skips null, so it never overwrites the study app's (a child's effect runs before its parent's in one commit). `App` sets it in an effect keyed on `config.name` and its view (`'game'` while a bot game is on, else `mode`).
+- While an opening's data loads (the Suspense fallback), the tab keeps the previous page's title for that moment. Two-way door: a fallback that titled itself would be one more component for a flash.
+
+### The header between 721 and 1099px (1.2)
+
+- `.nav-link` is `white-space: nowrap` at every width, and `.header-start` lost its `min-width: 0`, so the links' grid column is never narrower than the links (at ≥ 1100 the centre shifts right a few pixels rather than overlapping when space is short; at 1440 nothing moves).
+- `@media (min-width: 721px) and (max-width: 1099px)` (`src/App.css`, after `.nav-link`): the header grid is `minmax(0, 1fr) auto` with a 64px first row (`--header-row-h`, the new token `--header-h` now reads). First row: the brand and links at its start, the end slot at its end, the same on every page. On a page with a centre (`.header-centre:not(:empty)`, the study app and the gallery), `.header-end` becomes `display: contents`: the account chip stays at the first row's end, and the centre takes the second row's start (the h1 ends in an ellipsis if it must) while the page's own controls (`.header-tools`) take its end. A page with an empty centre keeps one 64px row.
+- `SiteHeader` wraps the `end` slot in `<div className="header-tools">` (`display: contents` outside that range, so ≤ 720 and ≥ 1100 lay out exactly as before).
+- `:root:has(.header-centre:not(:empty))` sets `--header-h` to 64 + 36 + 16 = 116px in that range (the second row is as tall as its controls, with a 16px margin under it), so `--board-size`, `--drill-board-size` and `--practice-board-size` subtract both rows. Pages with an empty centre keep 64px, so the Profile sign-in's `min-height` (the only other reader) is unchanged. The gallery doesn't read `--header-h` (its body is the flex remainder).
+- e2e (`e2e/header.spec.ts`): at 740, 820, 900 and 1050 with today's goal met (the streak chip showing, the widest end slot) on Explore, Practice (Italian, and the Scandinavian as Black: the longest name), both gallery routes, the landing, Progress, My Games and Profile: no two items overlap (brand, links, h1, side chip, gallery toggle, account chip, each end control), each lies inside the header's side padding, and each link and the account chip is one line (`Range.getClientRects`). At 820×800 the Explore board and Practice's Hint/Skip lie under the header and inside the screen, and the page doesn't scroll (red with two rows and the old 64px `--header-h`: the foot ended at 831). The 1440 and 390 geometry test also runs at 820.
+
+### Calls made (two-way doors)
+
+1. **The page's controls go to the second row too, and the centre sits at its start, not centred.** The ticket put the end slot on the first row and the centre alone on the second, centred. Measured with a streak: the first row then needs 709px on the study page and 751px on the Black gallery, against 676px inside the gutters at 740 (it fits at 820 by 5px). So the second row holds the centre (start) and the page's own controls (end); the first row is the brand, the links and the account chip, identical on every page at a width. At 740 the widest second row (Scandinavian Defense + as Black | streak + Explore/Practice) uses 556 of 676px.
+2. **The range ends at 1099px, not 1000.** With the three-column grid, the Scandinavian with a streak needs about 1070px; at 1050 the end slot ran 19px into the right gutter. 1100 is also the app's other breakpoint (Practice's side panels, `useWide`). The 1050 test fails with a 1000px bound.
+3. **Second row 36px + 16px under it (header 116px).** The brand sits 18px from the top, the second row 18px under it and 16px above the border; 12px under it looked cramped, 48px rows centred left 7px.
+
+### Seen, not changed
+
+- Practice below 1100px: its own header (name, chapter picker, dots, Lines/Punish) is taller than the 156px `--drill-board-size` allows, so `.practice-foot`'s box ends 18px under the screen at 820×800 (its buttons are inside); at 740 (the dots wrap to a third row) the line strip and buttons are cut at the bottom, before and after this ticket alike. Tickets 02 and 19 own that foot and header.
+- Explore from 721 to 1099 still has a ~100–300px board (its columns); ticket 05.
+
