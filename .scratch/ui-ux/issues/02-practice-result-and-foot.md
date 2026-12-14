@@ -1,6 +1,6 @@
 # 02: Practice: the result in the foot, and the foot that fits
 
-Status: built (feat/ui-ux-02)
+Status: done (merged into feat/ui-ux at 538c39a)
 
 Blocked by: 01 (tokens, the chip and overlay styles)
 
