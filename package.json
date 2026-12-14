@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",
+    "shots": "playwright test --config playwright.shots.config.ts",
     "build-tree": "tsx scripts/build-tree.ts",
     "build-mistakes": "tsx scripts/build-mistakes.ts",
     "build-evals": "tsx scripts/build-evals.ts",
