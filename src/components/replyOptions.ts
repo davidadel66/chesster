@@ -1,7 +1,7 @@
 import type { Arrow } from 'react-chessboard'
 import { moveLabel } from '../tree/format'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
-import { cssToken } from './boardMarks'
+import { cssToken, parseColour } from '../cssToken'
 import { nodeAtPly } from './lineView'
 
 /** One reply at the cursor's position (a child of the node there): picking it selects that child. */
@@ -61,16 +61,10 @@ export interface ArrowColours {
   accent: string
 }
 
-/** A hex (#rgb, #rrggbb) or rgb()/rgba() colour as `r, g, b`; null for anything else. */
+/** A hex (#rgb, #rrggbb) or rgb()/rgba() colour as `r, g, b` (its alpha dropped); null for anything else. */
 function channels(css: string): string | null {
-  const value = css.trim()
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(value)
-  if (hex) {
-    const h = hex[1].length === 3 ? [...hex[1]].map((c) => c + c).join('') : hex[1]
-    return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16)).join(', ')
-  }
-  const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*[\d.]+\s*)?\)$/.exec(value)
-  return rgb ? `${rgb[1]}, ${rgb[2]}, ${rgb[3]}` : null
+  const c = parseColour(css)
+  return c === null ? null : `${c.r}, ${c.g}, ${c.b}`
 }
 
 /** The ink and the accent from the page's tokens (`read`: getComputedStyle on <html>), each falling back to light's. */

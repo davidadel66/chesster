@@ -1013,7 +1013,7 @@ test('light theme: study — light opaque surfaces, dark text, React Flow in lig
     { label: 'body', locator: page.locator('body'), background: LIGHT_BG },
     { label: '.app-header', locator: page.locator('.app-header'), background: LIGHT_BG },
     { label: '.tree-panel', locator: page.locator('.tree-panel'), background: LIGHT_BG },
-    { label: '.moves-panel', locator: page.locator('.moves-panel'), background: LIGHT_BG },
+    // The moves panel has no fill of its own: it shows the page's (explore-sizes.spec's card-less test).
     // Text: luminance < 0.2.
     { label: 'body', locator: page.locator('body'), text: DARK_TEXT },
     { label: 'h1', locator: studyH1(page), text: DARK_TEXT },
@@ -6237,8 +6237,8 @@ test('tree focus: after picking a deep node by chips, its line is in focus — p
   await expect.poll(() => idsOutsideCanvas(page, [next]), { ...IMMEDIATE, message: 'the picked reply is in view at once' }).toEqual([]);
 });
 
-// ui-ux 05: nodes are bare boards, so the ring is on the node's mini board.
-test('tree focus: hovering a reply chip rings its board in the tree (accent outline, fully opaque); moving off clears it; keyboard focus does the same; opacity transitions when motion is allowed', async ({ page }) => {
+// ui-ux 05: nodes are bare boards; the hovered reply is marked on its label (the accent and an underline), never a ring.
+test('tree focus: hovering a reply chip marks its node in the tree (its move in the accent, underlined, fully opaque; no ring round the board); moving off clears it; keyboard focus does the same; opacity transitions when motion is allowed', async ({ page }) => {
   const band = oneTree(TREE);
   const [first, second] = band.nodes.root.children;
   await page.goto('/#/italian');
@@ -6251,10 +6251,11 @@ test('tree focus: hovering a reply chip rings its board in the tree (accent outl
   await expect(treeNode(page, second)).toHaveAttribute('data-hovered', 'true');
   await expect(page.locator('[data-testid="tree-node"][data-hovered]')).toHaveCount(1);
   await expect.poll(() => cssOf(treeNode(page, second), 'opacity')).toBe('1');
-  const board = treeNode(page, second).locator('.mini-board');
-  expect(await cssOf(board, 'outline-style')).toBe('solid');
-  expect(await cssOf(board, 'outline-color')).toBe(ACCENT_RGB);
-  expect(await cssOf(board, 'outline-width')).toBe('2px');
+  expect(await cssOf(treeNode(page, second).locator('.mini-board'), 'outline-style')).toBe('none');
+  const move = treeNode(page, second).locator('.position-node-move');
+  expect(await cssOf(move, 'color')).toBe(ACCENT_RGB);
+  expect(await cssOf(move, 'text-decoration-line')).toBe('underline');
+  expect(await cssOf(move, 'text-decoration-color')).toBe(ACCENT_RGB);
 
   await page.getByTestId('move-note').hover();
   await expect(page.locator('[data-testid="tree-node"][data-hovered]')).toHaveCount(0);
