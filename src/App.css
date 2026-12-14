@@ -178,13 +178,15 @@
   --board-gap: var(--space-3);
   --study-pad-x: var(--space-4); /* the Explore board column hugs the board: just this much on each side */
   --note-min-h: 104px;
-  --options-h: 40px; /* the reply chips under the Explore board */
-  /* 620px at 1440×900; smaller windows shrink it so the reply chips and the note still fit under it. */
-  --board-size: min(
-    620px,
-    calc(100vh - var(--header-h) - var(--space-5) - var(--space-3) - var(--options-h) - var(--space-3) - var(--note-min-h) - var(--space-4)),
-    calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 2 * var(--study-pad-x))
-  );
+  --options-h: 48px; /* the replies under the Explore board: two text lines and the share bar */
+  /* Explore's board: 620px at 1440×900; smaller windows shrink it so the replies and the note still fit under it
+     (the height term) beside the tree and the moves panel (the width term), never below 240px. The terms change
+     with the layout (ui-ux 05): a short window moves the note to the moves panel, a tablet puts the tree in a
+     drawer, a phone is one column that scrolls. */
+  --study-bar-space: 0px; /* the "Tree" toggle's row above the board, when the tree is a drawer */
+  --board-h: calc(100vh - var(--header-h) - var(--space-5) - var(--study-bar-space) - var(--space-3) - var(--options-h) - var(--space-3) - var(--note-min-h) - var(--space-4));
+  --board-w: calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 2 * var(--study-pad-x));
+  --board-size: max(240px, min(620px, var(--board-h), var(--board-w)));
   /* A bot game: 680px at 1440×900, between its two label rows (20px + 12px gap each). */
   --practice-board-size: min(
     680px,
@@ -200,6 +202,29 @@
 @media (min-width: 1100px) {
   :root {
     --drill-board-size: min(680px, calc(100vh - var(--header-h) - 156px), calc(100vw - 2 * var(--drill-pad-x) - 2 * (180px + var(--space-7))));
+  }
+}
+
+/* Explore on a short window: the note sits in the moves panel (ExplorePanel's SHORT_WINDOW), not under the board. */
+@media (max-height: 820px) and (min-width: 761px) {
+  :root {
+    --board-h: calc(100vh - var(--header-h) - var(--space-5) - var(--study-bar-space) - var(--space-3) - var(--options-h) - var(--space-4));
+  }
+}
+
+/* Explore on a tablet: the tree is a drawer, so the board column takes the row beside the moves panel (its own
+   width: `.study` is the container), under the "Tree" toggle's row. */
+@media (max-width: 1180px) {
+  :root {
+    --study-bar-space: calc(28px + var(--space-3));
+    --board-w: calc(100cqw - var(--eval-w) - var(--board-gap));
+  }
+}
+
+/* Explore on a phone: one column that scrolls, so only the width limits the board. */
+@media (max-width: 760px) {
+  :root {
+    --board-h: 620px;
   }
 }
 
@@ -547,17 +572,15 @@ dialog::backdrop {
   }
 }
 
-/* Lift and press. Never `.node-toggle`; only `.position-node` (not React Flow's wrapper) lifts as a card. */
+/* Lift and press for buttons. Never `.node-toggle`; no card lifts (tree nodes are bare boards, ui-ux 05). */
 @media (prefers-reduced-motion: no-preference) {
   :is(
       .btn-primary,
       .btn-secondary,
       .btn-danger,
-      .step-buttons button,
       .g-nav button,
       .practice-actions button,
-      .tree-header button,
-      .reply-option
+      .tree-header button
     ) {
     transition:
       transform 150ms var(--ease-out),
@@ -570,11 +593,9 @@ dialog::backdrop {
       .btn-primary,
       .btn-secondary,
       .btn-danger,
-      .step-buttons button,
       .g-nav button,
       .practice-actions button,
-      .tree-header button,
-      .reply-option
+      .tree-header button
     ):hover:not(:disabled) {
     transform: translateY(-1px);
     box-shadow: var(--shadow-sm);
@@ -584,29 +605,19 @@ dialog::backdrop {
       .btn-primary,
       .btn-secondary,
       .btn-danger,
-      .step-buttons button,
       .g-nav button,
       .practice-actions button,
-      .tree-header button,
-      .reply-option
+      .tree-header button
     ):active:not(:disabled) {
     transform: scale(0.98);
   }
 
   .position-node {
-    transition:
-      transform 150ms var(--ease-out),
-      box-shadow 150ms var(--ease-out),
-      opacity 200ms var(--ease-out);
+    transition: opacity 200ms var(--ease-out);
   }
 
   .tree-canvas .react-flow__edge {
     transition: opacity 200ms var(--ease-out);
-  }
-
-  .position-node:hover {
-    transform: translateY(-2px);
-    box-shadow: var(--shadow-pop);
   }
 }
 
@@ -703,6 +714,30 @@ dialog::backdrop {
   background: var(--bg);
 }
 
+/* Above the board when the tree is a drawer: the "Tree" toggle, at the eval bar's edge. */
+.study-bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  width: calc(var(--eval-w) + var(--board-gap) + var(--board-size));
+  height: 28px;
+}
+
+.text-button.tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-left: calc(-1 * var(--space-2));
+  color: var(--text);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.text-button.tree-toggle:hover {
+  color: var(--accent);
+}
+
 .board-area {
   display: flex;
   gap: var(--board-gap);
@@ -723,87 +758,115 @@ dialog::backdrop {
   min-height: var(--note-min-h);
 }
 
-/* ---- Reply chips: the replies at the cursor, under the board (or the end of the line) ---- */
+/* ---- Replies: the replies at the cursor under the board, one ruled row of text cells (or the end of the line) ---- */
 
 .reply-options {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)); /* the tree keeps up to five replies */
+  display: flex;
+  flex-wrap: wrap; /* the last resort: a row too narrow for its replies' moves takes a second line */
   flex-shrink: 0;
-  gap: var(--space-2);
   box-sizing: border-box;
-  width: calc(var(--eval-w) + var(--board-gap) + var(--board-size)); /* as wide as the note */
-  height: var(--options-h);
+  width: calc(var(--eval-w) + var(--board-gap) + var(--board-size)); /* as wide as the eval bar + board */
+  min-height: var(--options-h);
 }
 
+/* One cell: the reply and its share, your move under it, then the share as a bar. Hairlines between cells. */
 .reply-option {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
-  justify-content: center;
-  gap: 1px;
-  min-width: 0;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  gap: 2px;
+  min-width: min-content; /* never narrower than its reply: the row wraps instead */
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-3) 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
   text-align: left;
+  cursor: pointer;
 }
 
-.reply-option:hover,
-.reply-option[data-hovered='true'] {
-  border-color: var(--accent);
+.reply-option:first-child {
+  padding-left: 0;
+  border-left: 0;
 }
 
+/* The reply, then its share on the same line when the cell has room for both; else the share wraps onto a
+   second line that the fixed height hides (the bar still shows it). */
 .reply-option-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
+  height: 16px;
+  overflow: hidden;
 }
 
-.reply-option-move,
+.reply-option-move {
+  flex: none;
+  font-size: var(--fs-13);
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.reply-option-share {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 16px;
+}
+
+/* Your move under the reply: cut before the reply ever is (it adds nothing to the cell's minimum width). */
 .reply-option-yours {
+  width: 0;
+  min-width: 100%;
+  min-height: 15px;
   overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.reply-option-move {
-  font-size: var(--fs-13);
-  font-weight: 600;
-  line-height: 16px;
+.reply-option-bar {
+  display: block;
+  height: 2px;
+  margin-top: var(--space-1);
 }
 
-.reply-option-share {
-  flex-shrink: 0;
-  color: var(--muted);
-  font-size: var(--fs-11);
-  font-weight: 500;
+.reply-option-bar span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
 }
 
-.reply-option-yours {
-  color: var(--muted);
-  font-size: var(--fs-12);
-  line-height: 15px;
-}
-
+.reply-option:hover .reply-option-move,
+.reply-option[data-hovered='true'] .reply-option-move,
 .reply-option:hover .reply-option-yours,
 .reply-option[data-hovered='true'] .reply-option-yours {
   color: var(--accent);
 }
 
+.reply-option:hover .reply-option-bar span,
+.reply-option[data-hovered='true'] .reply-option-bar span {
+  background: var(--accent);
+}
+
+/* The end of a line: words on the page, the one filled button, then Play on as text. */
 .reply-options--end {
-  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
-  padding: 0 var(--space-1) 0 var(--space-4);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-control);
 }
 
 .end-of-line-text {
+  flex: 1;
   min-width: 0;
   overflow: hidden; /* a narrow row gives up the label before the buttons */
   text-overflow: ellipsis;
@@ -821,6 +884,11 @@ dialog::backdrop {
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-control);
   font-size: var(--fs-13);
+}
+
+.text-button.practise-line {
+  font-size: var(--fs-13);
+  cursor: pointer;
 }
 
 /* ---- Eval bar ---- */
@@ -880,18 +948,15 @@ dialog::backdrop {
   color: var(--eval-white);
 }
 
-/* ---- Move note ---- */
+/* ---- Move note: text on the page under a hairline, no card (Explore, ui-ux 05; the landing's §02, ui-ux 06) ---- */
 
 .move-note {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   margin: 0;
-  padding: var(--space-4) var(--space-5);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
+  padding: var(--space-3) 0 0;
+  border-top: 1px solid var(--border);
 }
 
 .move-note-head {
@@ -915,6 +980,42 @@ dialog::backdrop {
   color: var(--muted);
   font-size: var(--fs-14);
   line-height: 1.55;
+}
+
+/* Explore's note: under the board it starts at the eval bar's edge; in the moves panel (a short window) it sits
+   under the opening, inside the panel's padding. */
+.study-note {
+  gap: var(--space-1);
+}
+
+.study-note h3 {
+  font-size: var(--fs-16);
+  line-height: 1.35;
+}
+
+/* In the panel the note gives way first on a very short window: it scrolls, so the moves keep three rows. */
+.note-side {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: var(--space-4);
+  overflow-y: auto;
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.moves-panel .move-rows {
+  min-height: 104px; /* three rows */
+}
+
+/* The panel is narrow: the title at body size, the badge under it. */
+.note-side .move-note-head {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.note-side h3 {
+  font-size: var(--fs-14);
 }
 
 /* ---- One segmented control (ui-ux 01): borderless, on --surface-2; the pressed segment on --surface with
@@ -1043,11 +1144,30 @@ dialog::backdrop {
   text-align: center;
 }
 
+.tree-close {
+  width: 28px;
+  height: 28px;
+  margin-left: var(--space-2);
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  font-size: var(--fs-20);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.tree-close:hover {
+  color: var(--text);
+}
+
 .tree-canvas {
   flex: 1;
   min-width: 0;
   min-height: 0;
 }
+
 
 .react-flow {
   --xy-background-color: var(--surface-2);
@@ -1089,7 +1209,8 @@ dialog::backdrop {
   opacity: var(--focus-faded-opacity);
 }
 
-/* One card (inventory §5.2): mini board, then `{move} {share}`, then `→ {reply}`. */
+/* One node (ui-ux 05): a bare mini board, then `{move} {share}`, then `→ {reply}`, on the canvas with no card.
+   Selection rings the board; your line, its replies and the rest read by weight and opacity. */
 .position-node {
   position: relative;
   display: flex;
@@ -1097,22 +1218,22 @@ dialog::backdrop {
   align-items: center;
   box-sizing: border-box;
   padding: var(--space-2) var(--space-2) 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
+  border: 0;
+  background: none;
   color: var(--text);
-  box-shadow: var(--shadow-pop);
   cursor: pointer;
 }
 
-/* State lives on React Flow's wrapper; the border is drawn on the card so it lifts with it. */
-.react-flow__node.is-selected .position-node {
-  padding: var(--space-2) var(--space-2) 0;
-  border: 2px solid var(--accent);
+.position-node .mini-board {
+  overflow: hidden;
+  border-radius: var(--radius-mini);
+  outline: 2px solid transparent;
+  outline-offset: 2px;
 }
 
-.position-node[data-focus='path'] {
-  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+/* State lives on React Flow's wrapper: the selected node's board is ringed in the accent, its move too. */
+.react-flow__node.is-selected .position-node .mini-board {
+  outline-color: var(--accent);
 }
 
 .position-node[data-focus='option'] {
@@ -1123,16 +1244,18 @@ dialog::backdrop {
   opacity: var(--focus-faded-opacity);
 }
 
-/* The reply whose chip is under the pointer (or focused), whatever its focus. */
+/* The reply whose cell is under the pointer (or focused), whatever its focus; and a node under the pointer. */
 .position-node[data-hovered='true'] {
   opacity: 1;
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
 }
 
-.position-node .mini-board {
-  overflow: hidden;
-  border-radius: var(--radius-mini);
+.position-node[data-hovered='true'] .mini-board {
+  outline-color: var(--accent);
+}
+
+.position-node[data-hovered='true'] .position-node-move,
+.position-node:hover .position-node-move {
+  color: var(--accent);
 }
 
 /* Inline SVGs would sit on the text baseline and spill into the square below. */
@@ -1153,7 +1276,7 @@ dialog::backdrop {
   display: flex;
   justify-content: space-between;
   gap: var(--space-1);
-  margin-top: var(--space-1);
+  margin-top: var(--space-2);
   font-weight: 600;
 }
 
@@ -1230,13 +1353,13 @@ dialog::backdrop {
   background: var(--surface);
 }
 
-/* Side swatch and name left; captures and the `+N` lead (or "—") right. */
+/* A side's material (ui-ux 05): its lead, then the pieces it has captured ("+2 ♞"); empty when level. The row
+   keeps its height either way, so the panel doesn't jump as you step. */
 .material-row {
   display: flex;
   flex-shrink: 0;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-1);
   height: 24px;
   overflow: hidden;
   font-size: var(--fs-13);
@@ -1244,25 +1367,13 @@ dialog::backdrop {
 }
 
 .moves-panel .material-row {
-  height: 48px;
+  height: 32px;
   padding: 0 var(--space-4);
 }
 
 /* The opponent's row on top, yours at the bottom (the board faces your side). */
-.moves-panel > .material-row:first-child {
-  border-bottom: 1px solid var(--border);
-}
-
 .moves-panel > .material-row:last-child {
   margin-top: auto;
-  border-top: 1px solid var(--border);
-}
-
-.material-side {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  gap: var(--space-2);
 }
 
 /* Your side: a small king of your colour (SideMark). */
@@ -1278,20 +1389,11 @@ dialog::backdrop {
   height: 100%;
 }
 
-.material-gain {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
 .material-score {
-  margin-left: var(--space-1);
+  margin-right: var(--space-1);
   color: var(--success);
   font-weight: 600;
-}
-
-.material-level {
-  color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .material-icon {
@@ -1330,12 +1432,13 @@ dialog::backdrop {
   font-size: var(--fs-12);
 }
 
+/* The step icons (ui-ux 05): bare icons in 32px hit areas, the next one in the accent, the disabled ones muted. */
 .step-buttons {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   flex-shrink: 0;
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 
@@ -1343,22 +1446,25 @@ dialog::backdrop {
   display: flex;
   align-items: center;
   justify-content: center;
-  height: 34px;
+  height: 32px;
   padding: 0;
   border: none;
   border-radius: var(--radius-control);
-  background: var(--surface-2);
+  background: none;
   color: var(--text);
+  cursor: pointer;
 }
 
 .step-buttons button:hover:not(:disabled) {
-  background: var(--hover);
+  color: var(--accent);
 }
 
-.step-buttons .step-primary,
+.step-buttons .step-primary {
+  color: var(--accent);
+}
+
 .step-buttons .step-primary:hover:not(:disabled) {
-  background: var(--accent);
-  color: var(--on-accent);
+  color: var(--link-hover);
 }
 
 /* Numbered rows (`1. e4 e5`) filling the rest of the panel; Explore's cells are buttons, Practice's spans. */
@@ -1408,7 +1514,87 @@ dialog::backdrop {
 }
 
 .step-buttons button:disabled {
-  opacity: 0.4;
+  color: var(--border-strong);
+  cursor: default;
+}
+
+/* ---- Explore below 1180px: the tree as a drawer; below 760px, one column (ui-ux 05) ---- */
+
+@media (max-width: 1180px) {
+  .app-body--explore {
+    grid-template-columns: minmax(0, 1fr) var(--side-w);
+  }
+
+  /* Its own stacking context, so the board's arrows (z-index 20) stay under the open drawer. */
+  .app-body--explore .study {
+    container-type: inline-size;
+    isolation: isolate;
+  }
+
+  /* Out of the grid, over the board column from the left, under the header; not drawn while closed. React
+     Flow measures it again when it opens, and the canvas refits its focus to the new size. */
+  .tree-panel[data-drawer] {
+    position: fixed;
+    top: var(--header-h);
+    bottom: 0;
+    left: 0;
+    z-index: 20;
+    width: min(560px, calc(100vw - var(--space-7)));
+    border-right: 0;
+    box-shadow: var(--shadow-pop);
+  }
+
+  .tree-panel[data-drawer='closed'] {
+    display: none;
+  }
+}
+
+@media (max-width: 1180px) and (prefers-reduced-motion: no-preference) {
+  .tree-panel[data-drawer='open'] {
+    transition: transform 200ms var(--ease-out);
+  }
+
+  @starting-style {
+    .tree-panel[data-drawer='open'] {
+      transform: translateX(-100%);
+    }
+  }
+}
+
+@media (max-width: 760px) {
+  /* The page is one column that scrolls: the board (with its eval bar), the replies, the note, then the moves. */
+  .app-body--explore {
+    display: block;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .app-body--explore .study {
+    overflow: visible;
+    padding-top: var(--space-4);
+  }
+
+  .moves-panel {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+
+  .moves-panel .move-rows {
+    flex: none;
+    overflow: visible;
+  }
+
+  .moves-panel > .material-row:last-child {
+    margin-top: 0;
+  }
+
+  /* The drawer takes the whole screen, over the header (whose height varies here). */
+  .tree-panel[data-drawer] {
+    top: 0;
+    z-index: 30;
+    width: 100vw;
+    box-shadow: none;
+  }
 }
 
 /* ---- The board-and-panel layout (design-v2 §4.3, inventory §6), now the bot game's: board area | 340px panel ---- */
@@ -2645,7 +2831,7 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-/* A failed opening load (ErrorBoundary's default fallback). */
+/* A failed opening load (ErrorBoundary's fallback for a LoadFailure). */
 .load-error {
   padding: var(--space-6);
   color: var(--muted);
@@ -2653,6 +2839,34 @@ button.line-move[aria-expanded='true'] {
 
 .load-error button {
   margin-left: var(--space-2);
+}
+
+/* Any other error while drawing (ErrorBoundary's render fallback): one line on the page, two text actions. */
+.render-error {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  max-width: var(--text-col);
+  padding: var(--space-7) var(--page-gutter);
+}
+
+.render-error p {
+  margin: 0;
+  font-size: var(--fs-16);
+  font-weight: 600;
+}
+
+.render-error-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.render-error-actions .text-button {
+  font-size: var(--fs-14);
+  text-decoration: none;
+  cursor: pointer;
 }
 
 /* Not-found: brand bar, then a short centered column. */
@@ -4498,15 +4712,10 @@ button.line-move[aria-expanded='true'] {
   color: var(--text);
 }
 
-/* The note under the board as text under a hairline, not a card. */
+/* The note under the board: text under a hairline (the .move-note base), set in from the eval chip. */
 .move-note.engine-note {
   margin-left: var(--space-5);
-  padding: var(--space-4) 0 0;
-  border: 0;
-  border-top: 1px solid var(--border);
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
+  padding-top: var(--space-4);
 }
 
 .practice-demo {

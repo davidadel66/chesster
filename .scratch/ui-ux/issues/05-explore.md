@@ -1,6 +1,6 @@
 # 05: Explore: holds at every size, card-less
 
-Status: ready-for-agent
+Status: built (feat/ui-ux-05)
 
 Blocked by: 01 (tokens, the one chip, the side marker)
 
@@ -57,4 +57,56 @@ Today: `.app-body--explore` is `minmax(var(--tree-w), 1fr) auto var(--side-w)` (
 
 ## As built
 
-(to fill in)
+Branch `feat/ui-ux-05` (merged with `feat/ui-ux` after ticket 06). Shots: BEFORE `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/05/before/`, AFTER `.../built/05/after/` (`italian`, `italian-node`, `italian-drawer`, `italian-expanded`, `italian-end`, `sicilian` at 1440×900, 1440×780, 1366×650, 1280×600, 1180×800, 1000×800, 820×1180, 760×900, 390×844; script `.../built/05/shots.mjs`, reduced motion).
+
+### Errors (2.2)
+
+- `src/loadFailure.ts`: `LoadFailure`, code or data that didn't arrive. `OpeningLoadError extends LoadFailure` (`src/data/registry.ts`, with `openingId` and the import's error as `cause`): `load()` wraps a rejected import in it; an id that isn't available stays a plain `Error` (nothing was fetched). Root's gallery `lazy()` wraps its chunk failure in a `LoadFailure` too, so `gallery.spec`'s failed-chunk test still shows `load-error`.
+- `ErrorBoundary`: `getDerivedStateFromError(error)` records `'load'` for a `LoadFailure` (`LoadError`, "Couldn't load this opening.", Retry reloads) and `'render'` for anything else: `RenderError` ("Something went wrong on this page." with a Reload text button and a Home link to `#/`, `role="alert"`, `data-testid="render-error"`, on the page with the tokens, no card). An explicit `fallback` (the landing's `null`) still wins for both.
+
+### Laptops (2.1: the lever is height)
+
+- `useMediaQuery(query)` (`src/components/useMediaQuery.ts`, `useSyncExternalStore`). `SHORT_WINDOW = '(max-height: 820px) and (min-width: 761px)'` (`ExplorePanel`): the one `MoveNote` renders in the moves panel under the opening block (`study-note note-side`), else under the replies (`study-note note-below`). 1440×900 keeps it under the board.
+- `--board-size: max(240px, min(620px, var(--board-h), var(--board-w)))` (`App.css :root`); the terms are swapped per layout: a short window's `--board-h` drops the note's 12 + 104px; `--options-h` is 48px (two lines and the bar); `--study-bar-space` takes the Tree toggle's row on tablets. Boards: 1440×900 620 (unchanged), 1440×780 616, 1366×650 486 (was 370), 1280×600 436, 1000×800 596 (was ≈ 296 with clipped chips).
+- In the panel the note's title is 14px with the Main line badge under it; the note shrinks and scrolls before the move list drops below three rows (`.moves-panel .move-rows { min-height: 104px }`), which happens only on very short windows (1440×520, the existing auto-scroll test). The material rows there are 32px (were 48).
+
+### Tablets, ≤ 1180px (2.2)
+
+- `TREE_AS_DRAWER = '(max-width: 1180px)'` in `App`: the `aside.tree-panel` (`id="opening-tree"`, `aria-label`) carries `data-drawer="open" | "closed"`; `TreeToggle` (`src/components/TreeToggle.tsx`: a small tree icon and "Tree", `aria-expanded`, `aria-controls`) sits in a 28px `.study-bar` row above the board, at the eval bar's edge. The grid is `minmax(0, 1fr) var(--side-w)`; the board column is an inline-size container (`--board-w: 100cqw − eval − gap`, so a desktop scrollbar can't push it sideways) and `isolation: isolate` (the board's arrows, z-index 20, stay under the drawer).
+- The drawer: fixed from the left under the header, `min(560px, 100vw − 48px)`, `--shadow-pop` (it floats), slides in by `@starting-style` when motion is allowed. Closed it is `display: none` (React Flow puts `visibility: visible` inline on its nodes, so a hidden-but-laid-out drawer still showed them); React Flow measures it again when it opens and `applyFocus` refits on the new size, and opening also bumps `focus.seq`. Its "container has no size" warning (error 004, dev only) is silenced only while the tree is a drawer (`quietWhileClosed`).
+- Closing: Escape and the drawer's × (`tree-close`, in the tree header, only in a drawer) give focus back to the toggle; a pointer-down outside closes it without moving focus. Opening moves focus to ×. A pick inside keeps it open (refitted to the pick).
+
+### Phones, ≤ 760px (2.2)
+
+- One column scrolling inside `main`: the Tree row, the board with its eval bar (`--board-h: 620px`, width only: 322px at 390), the replies, the note, then the moves panel (material, opening, step icons, moves, material) at full width with a hairline above; no sideways scroll at 390. The drawer covers the whole screen, over the header (whose height varies there).
+
+### Card-less (6.3)
+
+- **Replies** (`ReplyChips`, `.reply-option*`): one row of text cells split by 1px `--border` hairlines (none before the first; its text starts at the eval bar's edge): the reply 13/600 with its share 11 muted beside it, `→ {your move}` under them, a 2px bar whose width is the share (`--border-strong`; the hovered or focused cell's text and bar in the accent). The reply never truncates: the head is one 16px line that wraps the share onto a hidden second line when the cell is narrow (the bar still shows it); each cell is at least its reply wide (`min-width: min-content`), and the row wraps when they don't fit; your move gives way first (`width: 0; min-width: 100%`, ellipsis). No lift. End of line: "End of line" in muted text, Practise this line the one filled button, Play on a `text-button`; the dashed box is gone.
+- **Note**: the `.move-note` base is now text under a 1px `--border` rule (no border box, radius, fill or shadow), 14 muted text; Explore's `.study-note` title is 16/600. The merge folded the landing's card-less override (ticket 06) into the same base: `.move-note.engine-note` keeps only its indent and top padding.
+- **Tree nodes** (`.position-node`): bare mini boards with the label under them, no card, no shadow, no lift. Prototyped at 1440×900, default and after Expand: the labels sit close enough to their boards, so **no hairline under the board**. The selected node's board and the hovered reply's board get a 2px accent outline (offset 2px) and their move turns accent; replies 0.75, the rest 0.35 (as before); a node under the pointer turns its move accent. The `+N` toggle chip and the material chip stay.
+- **Step icons**: bare 32px hit areas; the next icon in the accent; disabled ones `--border-strong`; hover turns an icon accent. No lift.
+- **Material** (`MaterialRow`): `+N` (success, 600, tabular) then the captured pieces, empty when level, always rendered so the panel doesn't jump; no side name, no "—", **no side mark** (the board faces you and the captured pieces' colour says whose they are). `data-testid="material-{side}"` and `data-score` kept. The bot game's rows (`GamePanel`) take the same form.
+
+### Tests
+
+- `e2e/explore-sizes.spec.ts` (new, 8 tests): the render fallback vs `LoadError` (a served module with no tree vs a 404 chunk); 1440×780, 1366×650, 1280×600 (board ≥ 430 at 1366×650 and as large as the height allows elsewhere, every reply's SAN whole in its cell at the root and at the five-reply node, the whole note on screen including the longest); 1440×900 as before; card-less at 1440 (no shadow, fill or multi-side border on the note, replies, step icons, material rows, tree nodes, also hovered, and the end of a line); 1000×800 (Tree toggle, the drawer fitted to the line, Escape and × return focus, a pick keeps it open, a click outside closes it); 390×844 (one column, board ≥ 300, no sideways scroll, stepping, the five-reply node, the full-screen drawer).
+- `src/data/registry.test.ts`: a failed import rejects with an `OpeningLoadError` (id, cause); an unavailable id is no load error.
+- Updated: `e2e/app.spec.ts` (material: no side names or "—", the lead first; the black-side study drops its side-name check; tree focus checks the ring on the hovered reply's mini board); `e2e/side-mark.spec.ts` (the material rows carry no mark).
+
+### Two-way doors decided here
+
+1. **The Tree toggle sits above the board**, not in the header: the header's centre is crowded at 721–1000px and ticket 03 owns it. It costs 40px of the board's height on tablets (1000×800: 596px).
+2. **A pick in the drawer keeps it open** (refitted); the ticket names only Escape and a click outside.
+3. **The short-window breakpoint is 820px tall** (1440×900 unchanged; 1440×780 and below move the note).
+4. **No hairline under tree-node boards** (the prototype read fine without one).
+5. **The hovered reply's ring is the selection's colour**, told apart by place (one is your node, the other its reply), as before.
+6. **The material rows lose the side mark** ticket 01 gave them ("no side name").
+7. **The share bar's width is the reply's share of games** (absolute, not relative to the top reply).
+8. **The gallery's chunk failure stays "Couldn't load this opening."** (a `LoadFailure`): pre-existing wording; ticket 07 owns the gallery.
+9. **The React Flow attribution stays visible** (see the owner question).
+10. **A window widened past 1180px and narrowed again remembers whether the drawer was open** (no effect resets it).
+
+### Checks
+
+From the worktree: `npm run lint`, `npm test` (3003 passed), `npm run build`; `E2E_PORT=5305 CI=1 npx playwright test e2e/explore-sizes.spec.ts e2e/side-mark.spec.ts e2e/a11y.spec.ts e2e/landing.spec.ts e2e/header.spec.ts e2e/gallery.spec.ts e2e/bots.spec.ts` after the merge, and before it the same set plus `e2e/app.spec.ts`, `e2e/games-book.spec.ts` and `e2e/chapters.spec.ts`. In the first full `app.spec` run under load, four timing tests failed (route view transition, zoom control, branch replay cancel, progress streak) and passed when run again alone.
