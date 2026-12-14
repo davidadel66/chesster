@@ -2037,8 +2037,8 @@ dialog::backdrop {
   min-width: 0;
 }
 
-/* A line's result is one short phrase: as wide as it is, so it stays beside the buttons when it fits. */
-.practice-foot-left:has(> .practice-outcome) {
+/* A line's result, or a stop's line, is one short phrase: as wide as it is, so it stays beside the buttons when it fits. */
+.practice-foot-left:has(> :is(.practice-outcome, .practice-stop)) {
   flex-basis: auto;
 }
 
@@ -2046,13 +2046,18 @@ dialog::backdrop {
   margin: 0;
 }
 
+/* Never wider than the foot: on a phone, a stop's actions with the next opening wrap, flush right. */
 .practice-foot-actions {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-1);
+  max-width: 100%;
   margin-left: auto;
 }
 
+/* Text buttons, and the links among them (a stop's next opening due, ui-ux 8.1; the bot game's Lichess link), alike. */
 .practice-foot-actions :is(button, a) {
   padding: var(--space-1) var(--space-2);
   border: none;
