@@ -85,6 +85,8 @@ Branch `feat/ui-ux-17`. Shots: BEFORE `/private/tmp/claude-501/s/352680249200/sc
 
 `npm run lint` clean; `npm test` 98 files, 3272 passed (3 skipped); `npm run build` green. `E2E_PORT=5317 CI=1 npx playwright test` on `keys`, `settings`, `header`, `board`, `sound`, `a11y`, `explore-sizes`, `practice-result`, `bots`, `masters`, `chapters`, `side-mark`, `daily-loop`, `next-opening`: 150 of 151, the one a `bots` timing test (signed in, the bot's rating label) that failed under load and passes alone (`bots` 9 of 9). `app` 101 of 101 (the existing key tests: skip the replay with Space/Enter/→, Enter next, Escape closes the note; the h1 and side-chip tests). `keys` (14) and `a11y` (26, with the two new screens) 40 of 40.
 
+After merging `feat/ui-ux` (tickets 21 PWA and 22 dark theme; no conflicts; `npm install` for `vite-plugin-pwa`): `npm run lint` clean; `npm test` 101 files, 3293 passed (3 skipped); `npm run build` green (PWA precache 16 entries); `keys`, `a11y`, `dark`, `settings`, `header` 104 of 104 (the dark axe pass covers the two new screens). Dark shots: `after/dark-switcher-1440x900.png`, `after/dark-keys-1440x900.png` (everything here reads tokens, so the dark palette carries over).
+
 ### Owner questions
 
 - Shortcuts with focus on a button: letters (H, S, F, M, ?) work, the arrows don't while the button has keyboard focus, Space and Enter press the button. If you want every shortcut off on any focused button, it is one line in `ignoreKey`.
