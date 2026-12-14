@@ -353,7 +353,8 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
         </span>
       </SiteHeader>
       {game !== null ? (
-        <main className="app-body app-body--practice">
+        // The bot game on Practice's shell (ui-ux 11): its moves | the board | the material and the score.
+        <main className="app-body app-body--drill">
           <GamePanel
             key={game.seq}
             startMoves={game.startMoves}

@@ -3,7 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { SCREENS } from './screens';
 
 // ui-ux ticket 01 (chrome-walk R3): your side is a small king of your colour, not a bordered square that reads
-// as an unchecked checkbox: in the study header's side chip, the bot game's label rows and Progress's side groups
+// as an unchecked checkbox: in the study header's side chip, the bot game's header and Progress's side groups
 // (the moves panel's material rows lost theirs in ticket 05).
 
 const screen = (name: string) => SCREENS.find((s) => s.name === name)!;
@@ -51,9 +51,12 @@ test("Progress: each side's group carries its king", async ({ page }) => {
   await noSwatch(page);
 });
 
-test("the bot game: the bot's row and yours carry each side's king", async ({ page }) => {
+// ui-ux 11: the bot game sits on Practice's shell; the bot's name above the board carries its king, and your side
+// is the study header's chip.
+test("the bot game: the bot's name carries its king, the header's side chip yours", async ({ page }) => {
   test.setTimeout(90_000);
   await screen('bot-game').open(page);
-  expect(await marks(page.locator('.practice-side'))).toEqual(['black', 'white']);
+  expect(await marks(page.getByTestId('game-opponent'))).toEqual(['black']);
+  expect(await marks(page.getByTestId('side-chip'))).toEqual(['white']);
   await noSwatch(page);
 });

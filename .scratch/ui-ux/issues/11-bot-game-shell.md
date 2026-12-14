@@ -1,6 +1,6 @@
 # 11: The bot game on Practice's shell
 
-Status: ready-for-agent
+Status: done (merged into feat/ui-ux at f43261b)
 
 Blocked by: 02 (the shell's foot and the result in it; both change `App.tsx` and the shell CSS)
 
@@ -48,4 +48,42 @@ Move it onto Practice's shell (`main.app-body--drill`, `.practice-shell`, as `Pr
 
 ## As built
 
-(to fill in)
+Branch `feat/ui-ux-11`.
+
+### What exists now, where
+
+- **The shell.** `App` renders the game inside `main.app-body--drill` (`src/App.tsx`), and `GamePanel` (`src/components/GamePanel.tsx`) renders `.practice-shell.game-shell` with `data-wide` from 1100px, as `PracticePanel` does. The shell carries `data-testid="game-line"` and the game's SAN in `data-line` at every width (it was the moves `<ol>`). `useWide` moved from `PracticePanel` to `src/components/useWide.ts`, shared by both.
+- **Header** (`.practice-head.game-head`): during play the bot's king (`SideMark`, 20px) and "Bot · about 1300" in the line name's serif place (`game-opponent`), with "Thinking…" small and muted beside it while the bot is to move (`game-thinking`). Once the game is over (from the last move or Resign, while it is still being scored), the result title replaces both: `h2[data-testid="game-status"][data-tone]`, "You won" (success), "A draw" (neutral), "You lost" / "You resigned" (danger).
+- **Board:** the same `Board` at `--drill-board-size` (680 at 1440×900), your side at the bottom, only your pieces drag.
+- **Foot** (`PracticeFoot`, which gains an optional `after` row): the left slot shows the no-engine / stopped line (`game-sub`, danger), or after scoring "Your first N moves past the book, scored by the engine." (`game-scored`, muted), or below 1100px the moves as one row (`game-strip`, scrolled to the last move, the book muted). The actions are text buttons: Resign (only while you can resign), "Play this on Lichess" (`game-lichess`, an `<a>` styled like the buttons), and Leave game / Back (`game-exit`). The `after` row holds your material (below 1100px) at the left and the licence at the right: "Engine: Stockfish 19 (GPL-3.0) · source" (`game-licence`, 12px muted, with the source link), always on screen.
+- **Left rail (≥ 1100px):** `GameMoves`, "Game" over This line's rows (`.line-rows`, `.line-row`, `.line-move`; `data-testid="game-moves"`, each move `game-move` with `data-book`). The book is muted, the game is in ink with your moves strong, and the last move carries `aria-current="step"` and a 2px accent underline. The list is capped at the board's height and scrolls to the last move.
+- **Right rail (≥ 1100px):** `.game-side`, as tall as the header gap plus the board: the opponent's `MaterialRow` level with the board's top edge, yours level with its bottom edge, and the score between them once it exists.
+- **Score** (`GameScoreView`, `game-score`): two numbers in the inline number role (`.game-numbers dd`, Inter 600 24px, tabular) under eyebrow labels "Pawns lost per move" (`game-loss`) and "Blunders" (`game-blunders`), with a hairline between them. Under them, the costliest move (`game-worst`): its `MiniBoard` and "{move} was the costliest: +0.3 → -2.5. Better was {san}." (`game-better`). Below 1100px the score sits under the foot, with the board at 144px beside its line.
+- **Live region:** `p.visually-hidden[role=status][data-testid="game-live"]` says "The book ends here", "Your move", "{Side} thinks…", "Scoring your moves…", the result, "No engine here" or "The engine stopped". Nothing visible shows the turn.
+- **The texts** are pure: `gameView(moment)` and `scoredText(n)` in `src/game/view.ts` (+ `view.test.ts`) give the live text, the result and its tone, the foot's message, whether Resign shows, and the exit's label.
+- **Removed:** `app-body--practice`, `--practice-board-size`, and every rule only the old layout used (`practice-area`, `-column`, `-label-row`, `-side`, `-thinking`, `-how`, `-panel`, `-status`, `-title`, `-sub`, `-actions`, `-counter*`, `-list*`, `game-score*`, `game-worst*`, `game-material`, `game-actions`). `src/styles.test.ts` checks they stay gone.
+- **e2e:** `e2e/fakes/engine.ts` gains `installScriptedBot(page, answer)`: the worker posts each search to a route, the test answers it in Node, and a promise can hold the answer. It also gains `plainBot(evals, best)`: the first legal move, scored from a table. `e2e/bots.spec.ts` adds five tests: the 1440 layout, after a game (result, numbers, worst move, Back to Practice's result), no engine, the live region, and 390. Its three rating tests read `game-opponent`. `e2e/screens.ts`'s `bot-game` now plays with the scripted bot. The old fake answered `go movetime` with `bestmove (none)`, so the shot showed an engine error once the bot was to move. A new `bot-game-over` screen joins `npm run shots` and the axe check. Also updated: `e2e/side-mark.spec.ts` (the bot's name carries its king, the header chip yours) and the Play on test in `e2e/app.spec.ts` (the game replaces Practice's `drill-line`).
+
+### Two-way doors decided
+
+- **An engine that never loads reads "No engine here: it didn't load"** (status `no-engine`, from `EngineLoadError`). A browser without Worker/WebAssembly reads "No engine here: this browser can't run it", and an engine that fails after loading reads "The engine stopped". The acceptance asks for "No engine here" on the 404 route, and an engine that never arrived is "no engine" more than "stopped". The error's own text goes into the line's `title`, not on screen.
+- **The result replaces the bot's name** (the ticket's "replaces it"), so "Bot · about 1300" is gone after the game.
+- **The draw's tone is `neutral`** (it was `ink`), the same three tones as ADR 0015's line result.
+- **Resign is hidden, not disabled,** once it can't be used. **The primary is Back after a game, and "Play this on Lichess" with no engine**, since it is the only way to play then.
+- **The licence row is inside the foot** (`after`), within the foot's 56px reserve at desktop, so the 680 board still fits 1440×900 and every chrome budget of Practice holds. Checked at 1440×900, 1366×650, 1100×800, 1000×800, 820×1000 and 390×844: the licence is on screen in each.
+- **Below 1100px the material sits in the board's own rows:** the opponent's at the header row's end, yours at the start of the licence row. This reads the ticket's "under the board's header/foot rows" as no extra rows, so the board keeps its size.
+- **Book moves are muted by colour, not opacity** (Practice's replayed moves use 0.5 opacity). At 0.5 axe failed them at 2.0–3.3:1. The bot's moves past the book are in ink. The current move is an accent underline (selection rule 8), with 4px under the list so the last row's underline isn't clipped.
+- **The worst-move board is as wide as the rail but at most the board's size minus 240px.** At 1366×650 a full-width board pushed "Better was" out of the rail.
+- **Number columns size to their labels** (`auto auto`, `text-wrap: balance`): "Pawns lost / per move" in the 236px rail, one line on a phone.
+- **"Your first move past the book"** for one move (it read "Your first 1 move").
+- **The scored line stays in the foot's left slot**, as the ticket says, though the numbers are in the right rail. It wraps to two lines at 1366×650.
+
+### Shots
+
+`/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/11/before/` and `.../after/`, from `bot.shots.ts` in that folder. They show playing (two moves in) and over (resigned and scored, with a costliest move) at 1440×900, 1366×650, 1100×800 and 390×844, each also full-page. They add no engine at 1440 and 390, and after only: a long game (the rail scrolled), 1000×800 and 820×1000, and 2× details of the moves, the score and the foot. `npm run shots` output for `bot-game` (before and after) and `bot-game-over` (after) is in `.../built/11/npm-shots/`.
+
+### Checks
+
+After merging feat/ui-ux, including ticket 16, `npm run lint`, `npm test` (86 files, 3,046 tests) and `npm run build` are clean. Playwright with `E2E_PORT=5311`: bots (8), side-mark, practice-result and header (48 in all), a11y's bot-game and bot-game-over, and app.spec's Play on tests pass.
+
+Each run on a fresh dev server lost its first test or first few to a cold first load: Explore or Practice not drawn within 5 s, before any game starts. The tests hit were rating tests, a side chip and a clean line. Each passed on a rerun (bots.spec alone: 8 of 8), so this is load and Vite's first optimisation, not this change.

@@ -4,31 +4,26 @@ import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
 import type { Rng } from '../drill'
-import { ENGINE_LABEL, ENGINE_SOURCE_URL, botRating, createEngine, engineSupported, strengthFor, thinkingDelay } from '../game/engine'
+import { ENGINE_LABEL, ENGINE_SOURCE_URL, EngineLoadError, botRating, createEngine, engineSupported, strengthFor, thinkingDelay } from '../game/engine'
 import type { BotEngine } from '../game/engine'
 import { SCORE_DEPTH, lichessUrl, oobFields, outcomeOf, replay, scoreMove, summarise, yourOobPlies } from '../game/score'
 import type { GameScore, MoveScore } from '../game/score'
+import { gameView, scoredText } from '../game/view'
+import type { GameStatus } from '../game/view'
 import { matchGame } from '../games/match'
 import type { Side } from '../openings'
+import { heardMove } from '../practice/heard'
 import type { GameRatings, GameSummary } from '../progress/progress'
 import { formatEval } from '../tree/annotations'
 import { formatLine, moveLabel } from '../tree/format'
 import { MaterialRow } from './MaterialRow'
 import { MiniBoard } from './MiniBoard'
-import { MoveRows } from './MoveRows'
+import { PracticeFoot } from './PracticeFoot'
 import { SideMark } from './SideMark'
 import { Board } from './StudyBoard'
 import { LAST_MOVE, SELECTED, checkLayers, destinationLayers, paintSquares } from './boardMarks'
 import type { SquareLayer } from './boardMarks'
-
-const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
-
-type Status =
-  | 'unsupported' // no Web Worker or WebAssembly here
-  | 'playing'
-  | 'scoring' // the game is over; the engine scores your out-of-book moves
-  | 'scored'
-  | 'error' // the engine failed
+import { useWide } from './useWide'
 
 interface GamePanelProps {
   startMoves: string[] // the line so far (standard UCI from the initial position): the game plays on from here
@@ -48,23 +43,28 @@ interface GamePanelProps {
  * A bot game from the end of a line (gamification spec "Bot games"): you play your side on the Practice board
  * against Stockfish 19 lite in a Web Worker at the bot's strength; the engine loads only here. When the game
  * ends (mate, draw or Resign) your first eight moves past the book are scored and the game is saved.
+ *
+ * It sits on Practice's shell (ui-ux 11): the game's moves | the bot (then the result), the board and the foot,
+ * with the engine's licence under it | the material and, after the game, the score. Below 1100px one column:
+ * the opponent's material in the header row, yours beside the licence, the moves as one row in the foot, the
+ * score under it. The turn is announced in a hidden live region, as Practice's status.
  */
 export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy, onExit }: GamePanelProps) {
   const { config, tree } = useOpeningData()
+  const wide = useWide()
   const side = config.learner
   const opponent: Side = side === 'white' ? 'black' : 'white'
   const yours = side === 'white' ? 'w' : 'b'
   const [moves, setMoves] = useState<string[]>(startMoves)
-  const [status, setStatus] = useState<Status>(() => (engineSupported() ? 'playing' : 'unsupported'))
+  const [status, setStatus] = useState<GameStatus>(() => (engineSupported() ? 'playing' : 'unsupported'))
   const [resigned, setResigned] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [dragFrom, setDragFrom] = useState<string | null>(null) // the piece held in a drag, if one is
   const [score, setScore] = useState<GameScore | null>(null)
-  const [thinking, setThinking] = useState(false)
   const [errorText, setErrorText] = useState<string | null>(null)
   const fail = (e: unknown) => {
     setErrorText(e instanceof Error ? e.message : String(e))
-    setStatus('error')
+    setStatus(e instanceof EngineLoadError ? 'no-engine' : 'error')
   }
   const engineRef = useRef<BotEngine | null>(null)
   const [playedAt] = useState(Date.now) // when the game started: its id and the summary's time
@@ -78,7 +78,7 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
   const yourMove = status === 'playing' && !over && toMove === side
 
   // The engine lives as long as the game screen does (one per game: the screen is remounted per game).
-  const supported = status !== 'unsupported'
+  const supported = status !== 'unsupported' && status !== 'no-engine'
   useEffect(() => {
     if (!supported) return
     let disposed = false // a disposed engine's pending calls reject; that is not an error (StrictMode remounts)
@@ -160,7 +160,6 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
   const botMove = useEffectEvent(async () => {
     const engine = engineRef.current
     if (!engine) return
-    setThinking(true)
     try {
       const uci = await engine.bestMove(fen)
       if (!engineRef.current) return // the screen went away meanwhile
@@ -172,8 +171,6 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
       afterMove([...moves, uci])
     } catch (e) {
       if (engineRef.current === engine) fail(e) // a disposed engine's pending move rejects; that is not an error
-    } finally {
-      setThinking(false)
     }
   })
   useEffect(() => {
@@ -218,47 +215,48 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
   layers.push(...checkLayers(fen))
   const squareStyles = paintSquares(layers)
 
-  let title: string
-  let sub: string
-  let tone: 'ink' | 'danger' | 'success' = 'ink'
-  if (status === 'unsupported') {
-    title = 'No engine here'
-    sub = 'This browser can’t run the engine (it needs WebAssembly). Play the position on Lichess instead.'
-    tone = 'danger'
-  } else if (status === 'error') {
-    title = 'The engine stopped'
-    sub = `Something went wrong with the engine${errorText ? ` (${errorText})` : ''}. Play the position on Lichess instead.`
-    tone = 'danger'
-  } else if (status === 'scoring') {
-    title = 'Scoring your moves…'
-    sub = 'The engine looks at your first moves past the book.'
-  } else if (status === 'scored' || over) {
-    title = outcome === 'win' ? 'You won' : outcome === 'draw' ? 'A draw' : resigned ? 'You resigned' : 'You lost'
-    tone = outcome === 'win' ? 'success' : outcome === 'loss' ? 'danger' : 'ink'
-    sub = 'Here is how your play past the book went.'
-  } else if (yourMove) {
-    title = moves.length === startMoves.length ? 'The book ends here' : 'Your move'
-    sub = `Play on against the bot (${strength.label}). Resign whenever you like.`
-  } else {
-    title = `${SIDE_NAME[opponent]} thinks…`
-    sub = thinking ? 'The engine is choosing a move.' : 'The bot takes a moment before each move.'
-  }
-
+  const view = gameView({ status, outcome, resigned, toMove, side, atBookEnd: moves.length === startMoves.length })
+  const thinkingNow = status === 'playing' && !over && toMove === opponent
+  const book = startMoves.length
+  const lichess = (
+    <a data-testid="game-lichess" data-primary={view.message !== null || undefined} href={lichessUrl(fen, side)} target="_blank" rel="noreferrer">
+      Play this on Lichess
+    </a>
+  )
+  const scoreView = score !== null && <GameScoreView score={score} side={side} />
+  // The bot's last move, for screen readers (ui-ux 3.6): "Black played 12…Nf6." until you answer it.
+  const heard = moves.length > book ? heardMove(sans, side) : ''
   return (
-    <>
-      <section className="practice-area">
-        <div className="practice-column">
-          <div className="practice-label-row">
-            <span className="practice-side">
-              <SideMark side={opponent} />
-              Bot · {strength.label}
-            </span>
-            {status === 'playing' && !over && toMove === opponent && (
-              <span className="practice-thinking" data-testid="game-thinking">
-                Thinking…
-              </span>
+    <div className="practice-shell game-shell" data-wide={wide || undefined} data-testid="game-line" data-line={formatLine(sans)}>
+      {wide && <GameMoves sans={sans} book={book} side={side} />}
+      <section className="practice-main">
+        <header className="practice-head game-head">
+          <div className="practice-head-name">
+            {view.result !== null ? (
+              <h2 className="practice-line-name game-result" data-testid="game-status" data-tone={view.result.tone}>
+                {view.result.text}
+              </h2>
+            ) : (
+              <>
+                <h2 className="practice-line-name game-opponent" data-testid="game-opponent">
+                  <SideMark side={opponent} />
+                  Bot · {strength.label}
+                </h2>
+                {thinkingNow && (
+                  <small className="practice-line-again" data-testid="game-thinking">
+                    Thinking…
+                  </small>
+                )}
+              </>
             )}
           </div>
+          {!wide && (
+            <div className="practice-head-end">
+              <MaterialRow fen={fen} side={opponent} />
+            </div>
+          )}
+        </header>
+        <div className="practice-board">
           <Board
             fen={fen}
             orientation={side}
@@ -273,105 +271,162 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
               squareStyles,
             }}
           />
-          <div className="practice-label-row">
-            <span className="practice-side">
-              <SideMark side={side} />
-              You · {SIDE_NAME[side]}
-            </span>
-            <span className="practice-how game-licence" data-testid="game-licence">
-              Engine: {ENGINE_LABEL} ·{' '}
-              <a href={ENGINE_SOURCE_URL} target="_blank" rel="noreferrer">
-                source
-              </a>
-            </span>
-          </div>
         </div>
+        <PracticeFoot
+          left={
+            view.message !== null ? (
+              <p className="game-message" data-testid="game-sub" data-tone={view.message.tone} title={errorText ?? undefined}>
+                {view.message.text}
+              </p>
+            ) : score !== null ? (
+              <p className="game-scored" data-testid="game-scored">
+                {scoredText(score.scored)}
+              </p>
+            ) : !wide && sans.length > 0 ? (
+              <GameStrip sans={sans} book={book} side={side} />
+            ) : null
+          }
+          after={
+            <>
+              {!wide && <MaterialRow fen={fen} side={side} />}
+              <p className="game-licence" data-testid="game-licence">
+                Engine: {ENGINE_LABEL} ·{' '}
+                <a href={ENGINE_SOURCE_URL} target="_blank" rel="noreferrer">
+                  source
+                </a>
+              </p>
+            </>
+          }
+        >
+          {view.canResign && (
+            <button type="button" data-testid="game-resign" onClick={resign}>
+              Resign
+            </button>
+          )}
+          {lichess}
+          <button type="button" data-testid="game-exit" data-primary={view.exit === 'Back' && view.message === null ? true : undefined} onClick={onExit}>
+            {view.exit}
+          </button>
+        </PracticeFoot>
+        {!wide && scoreView}
       </section>
-
-      <aside className="practice-panel game-panel">
-        <div className="practice-status">
-          <div className="micro-label">Bot game · {config.name}</div>
-          <h2 data-testid="game-status" className="practice-title" data-tone={tone}>
-            {title}
-          </h2>
-          <p data-testid="game-sub" className="practice-sub">
-            {sub}
-          </p>
-        </div>
-
-        <div className="practice-actions game-actions">
-          <button type="button" data-testid="game-resign" disabled={status !== 'playing' || over} onClick={resign}>
-            Resign
-          </button>
-          <a className="btn-link" data-testid="game-lichess" href={lichessUrl(fen, side)} target="_blank" rel="noreferrer">
-            Play this on Lichess
-          </a>
-          <button type="button" className="practice-skip" data-testid="game-exit" onClick={onExit}>
-            {status === 'scored' || status === 'unsupported' || status === 'error' ? 'Back' : 'Leave game'}
-          </button>
-        </div>
-
-        {score !== null && (
-          <div className="game-score" data-testid="game-score">
-            <div className="practice-counter-grid">
-              <div className="practice-counter">
-                <span className="practice-counter-value" data-testid="game-loss">
-                  {score.avgLoss === null ? '—' : (score.avgLoss / 100).toFixed(2)}
-                </span>
-                <span className="practice-counter-caption">pawns lost per move</span>
-              </div>
-              <div className="practice-counter">
-                <span className="practice-counter-value" data-testid="game-blunders">
-                  {score.scored === 0 ? '—' : score.blunders}
-                </span>
-                <span className="practice-counter-caption">blunders</span>
-              </div>
-            </div>
-            <p className="game-score-caption" data-testid="game-scored">
-              {score.scored === 0
-                ? 'No move of yours past the book to score.'
-                : `Your first ${score.scored} ${score.scored === 1 ? 'move' : 'moves'} past the book, scored by the engine.`}
-            </p>
-            {score.worst && (
-              <div className="game-worst" data-testid="game-worst">
-                <MiniBoard fen={score.worst.fenBefore} size={160} orientation={side} lastMove={[score.worst.uci.slice(0, 2), score.worst.uci.slice(2, 4)]} />
-                <div className="game-worst-text">
-                  <strong>{moveLabel(score.worst.ply, score.worst.san)}</strong> was the costliest: {formatEval(score.worst.before)} →{' '}
-                  {formatEval(score.worst.after)}.
-                  {score.worst.best !== null && (
-                    <>
-                      {' '}
-                      Better was <strong data-testid="game-better">{sanOf(score.worst.fenBefore, score.worst.best)}</strong>.
-                    </>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        <div className="practice-list">
-          <div className="practice-list-head">
-            <span>Game</span>
-          </div>
-          <ol data-testid="game-line" className="move-rows" data-line={formatLine(sans)}>
-            <MoveRows
-              sans={sans}
-              renderMove={(i, san) => (
-                <span className="move-cell" data-testid="game-move" data-book={i < startMoves.length ? 'true' : undefined} aria-current={i === sans.length - 1 ? 'step' : undefined}>
-                  {san}
-                </span>
-              )}
-            />
-          </ol>
-        </div>
-
-        <div className="game-material">
+      {wide && (
+        <aside className="practice-rail practice-rail--session game-side" aria-label="Material and score">
           <MaterialRow fen={fen} side={opponent} />
+          {scoreView}
           <MaterialRow fen={fen} side={side} />
+        </aside>
+      )}
+      <p className="visually-hidden" role="status" data-testid="game-live">
+        <span data-testid="game-heard">{heard}</span>
+        {heard !== '' && ' '}
+        <span data-testid="game-turn">{view.live}</span>
+      </p>
+    </div>
+  )
+}
+
+/** The mover of the move at line index `i` (White's are the even ones). */
+const moverOf = (i: number): Side => (i % 2 === 0 ? 'white' : 'black')
+
+/**
+ * The game's moves at the left (≥ 1100px), as This line shows a line: numbered rows, the book's muted, the
+ * game's in ink with yours strong, the last one current. It scrolls, the last move kept in view.
+ */
+function GameMoves({ sans, book, side }: { sans: string[]; book: number; side: Side }) {
+  const list = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    const el = list.current
+    if (el) el.scrollTop = el.scrollHeight
+  }, [sans.length])
+  const cell = (i: number) =>
+    i < sans.length ? (
+      <span
+        className="line-move"
+        data-testid="game-move"
+        data-mine={moverOf(i) === side || undefined}
+        data-book={i < book ? 'true' : undefined}
+        aria-current={i === sans.length - 1 ? 'step' : undefined}
+      >
+        {sans[i]}
+      </span>
+    ) : (
+      <span />
+    )
+  return (
+    <aside className="practice-rail practice-rail--line game-moves" data-testid="game-moves" aria-labelledby="game-moves-h">
+      <h3 id="game-moves-h">Game</h3>
+      <ol ref={list} className="line-rows">
+        {Array.from({ length: Math.ceil(sans.length / 2) }, (_, k) => (
+          <li key={k} className="line-row">
+            <span className="line-no">{k + 1}</span>
+            {cell(2 * k)}
+            {cell(2 * k + 1)}
+          </li>
+        ))}
+      </ol>
+    </aside>
+  )
+}
+
+/** Below 1100px: the game's moves as one row in the foot, scrolled to the last. */
+function GameStrip({ sans, book, side }: { sans: string[]; book: number; side: Side }) {
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = row.current
+    if (el) el.scrollLeft = el.scrollWidth
+  }, [sans.length])
+  return (
+    <div ref={row} className="line-strip game-strip" data-testid="game-strip">
+      {sans.map((san, i) => (
+        <span key={i} data-mine={moverOf(i) === side || undefined} data-book={i < book || undefined}>
+          {i % 2 === 0 ? `${i / 2 + 1}.` : ''}
+          {san}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/**
+ * The score of your play past the book: pawns lost per move and blunders (labels above), then the costliest
+ * move on a small board with what it cost and the engine's better move.
+ */
+function GameScoreView({ score, side }: { score: GameScore; side: Side }) {
+  const { worst } = score
+  return (
+    <div className="game-score" data-testid="game-score">
+      <dl className="game-numbers">
+        <div>
+          <dt>Pawns lost per move</dt>
+          <dd className="num" data-testid="game-loss">
+            {score.avgLoss === null ? '–' : (score.avgLoss / 100).toFixed(2)}
+          </dd>
         </div>
-      </aside>
-    </>
+        <div>
+          <dt>Blunders</dt>
+          <dd className="num" data-testid="game-blunders">
+            {score.scored === 0 ? '–' : score.blunders}
+          </dd>
+        </div>
+      </dl>
+      {worst && (
+        <figure className="game-worst" data-testid="game-worst">
+          <div className="game-worst-board">
+            <MiniBoard fen={worst.fenBefore} orientation={side} lastMove={[worst.uci.slice(0, 2), worst.uci.slice(2, 4)]} />
+          </div>
+          <figcaption>
+            <strong>{moveLabel(worst.ply, worst.san)}</strong> was the costliest: {formatEval(worst.before)} → {formatEval(worst.after)}.
+            {worst.best !== null && (
+              <>
+                {' '}
+                Better was <strong data-testid="game-better">{sanOf(worst.fenBefore, worst.best)}</strong>.
+              </>
+            )}
+          </figcaption>
+        </figure>
+      )}
+    </div>
   )
 }
 

@@ -142,9 +142,9 @@ test('bot game: the bot’s check glows under your king, and a picked piece show
   await installScriptedBot(page, { 'r1bqk1nr/ppp2ppp/2np4/8/1bBPP3/2N2N2/PP3PPP/R1BQK2R': 'b4c3' });
   await page.goto(`/?engine=${BOT_URL}#/learn/italian?node=f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b4.b1c3`);
   await page.getByTestId('play-on').click();
-  const board = page.locator('.practice-area .board-wrapper');
+  const board = page.locator('.game-shell .board-wrapper');
   await expect.poll(async () => withMark(await squareMarks(board), 'check'), WAIT).toEqual(['e1']);
-  await expect(page.getByTestId('game-status')).toHaveText('Your move');
+  await expect(page.getByTestId('game-turn')).toHaveText('Your move');
 
   // The pawn on b2 can only take the checking bishop: a ring on c3, no dot.
   await board.locator('[data-square="b2"]').click();
