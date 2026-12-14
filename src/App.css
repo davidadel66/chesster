@@ -2663,6 +2663,11 @@ button.line-move[aria-expanded='true'] {
   font-size: var(--fs-13);
 }
 
+/* A failed load with no detail line (ui-ux 04): its Retry keeps the gap a line would leave. */
+.games-state .games-state-title + .btn-primary {
+  margin-top: var(--space-2);
+}
+
 .games-state .games-status-list {
   margin-bottom: var(--space-4);
 }

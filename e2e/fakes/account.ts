@@ -57,6 +57,11 @@ export interface FakeState {
   user: FakeUser;
   signedIn: boolean;
   deleted: boolean;
+  /**
+   * The account service down (a paused project, an outage): while on, the auth health check, Google's authorize
+   * page and the email link's OTP all answer 503; while off the health check answers 200.
+   */
+  authDown: boolean;
   progress: Record<string, { record: unknown; updated_at: string }>;
   /** Reading the progress record answers 500 while `progressReadDown` (a blip, an error, a paused project). */
   progressReadDown: boolean;
@@ -151,6 +156,7 @@ export async function installFakeSupabase(
     user,
     signedIn: false,
     deleted: false,
+    authDown: false,
     progress: opts.remote === undefined ? {} : { [user.id]: { record: opts.remote, updated_at: '2026-10-05T10:00:00Z' } },
     connections: opts.connections ?? [],
     games: opts.games ?? [],
@@ -193,6 +199,12 @@ export async function installFakeSupabase(
       route.fulfill({ status, contentType: 'application/json', headers, body: JSON.stringify(body) });
 
     // ---- auth
+    if (path === '/auth/v1/health') {
+      return state.authDown ? json(503, { message: 'the account service is unavailable' }) : json(200, { version: 'fake', name: 'GoTrue', description: 'fake auth' });
+    }
+    if (state.authDown && (path === '/auth/v1/authorize' || path === '/auth/v1/otp')) {
+      return json(503, { message: 'the account service is unavailable' });
+    }
     if (path === '/auth/v1/authorize') {
       // The provider's page: straight back to the app with a code (the PKCE exchange follows).
       const redirect = url.searchParams.get('redirect_to') ?? 'http://localhost:5199/#/profile';

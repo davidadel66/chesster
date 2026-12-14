@@ -9,6 +9,7 @@ import type { AnalysisQueue } from '../account/analysisQueue'
 import { PLATFORM_LABEL, syncNow } from '../account/connections'
 import type { Connection } from '../account/connections'
 import { useNow } from '../account/now'
+import { accountProblem } from '../account/problems'
 import { useSession } from '../account/session'
 import type { Session } from '../account/session'
 import { syncedText, visitFailure } from '../account/synced'
@@ -65,6 +66,11 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
     if (rowsLoad.status === 'error') reload('analysis')
   }
 
+  // A failed read says it in short text (ui-ux 04): "Accounts are offline right now" when no answer came, else
+  // nothing beyond the title; never the raw error.
+  const failedRead = connectionsLoad.status === 'error' ? connectionsLoad.message : gamesLoad.status === 'error' ? gamesLoad.message : null
+  const loadProblem = accountProblem('load', failedRead === null ? null : { message: failedRead })
+
   const syncing = refreshing || visitSync.status === 'syncing'
   const refresh = useCallback(async () => {
     if (userId === null || syncing) return
@@ -81,8 +87,10 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
   }, [userId, syncing, applySync, reload])
   // A reload that failed after games had landed keeps them on screen and says so; a failed sync on visit shows
   // beside Refresh until a later sync (a Refresh) lands.
-  const shownNotice =
-    (account.gamesReloadError !== null ? `Your games didn’t reload: ${account.gamesReloadError}` : null) ?? notice ?? visitFailure(visitSync, connections.map((c) => c.last_synced_at))
+  // Its error in short text, as a failed load's.
+  const reloadProblem = account.gamesReloadError === null ? undefined : accountProblem('load', { message: account.gamesReloadError })
+  const reloadNotice = reloadProblem === undefined ? null : reloadProblem === null ? 'Your games didn’t reload' : `Your games didn’t reload · ${reloadProblem}`
+  const shownNotice = reloadNotice ?? notice ?? visitFailure(visitSync, connections.map((c) => c.last_synced_at))
 
   // The page's rows: the store's (the ones read, then each the queue writes), folded in a few at a time; the count
   // is live. Until the store's rows have landed there are none to show, and no count.
@@ -128,7 +136,11 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
         {state === 'loading' && <StateBlock testId="games-loading" title="Loading your games…" busy />}
         {state === 'error' && (
           <StateBlock testId="games-error" title="Your games didn’t load.">
-            <p className="games-state-detail">{connectionsLoad.status === 'error' ? connectionsLoad.message : gamesLoad.status === 'error' ? gamesLoad.message : ''}</p>
+            {loadProblem !== null && (
+              <p className="games-state-detail" data-testid="games-error-detail">
+                {loadProblem}
+              </p>
+            )}
             <button type="button" className="btn-primary" data-testid="games-retry" onClick={retry}>
               Retry
             </button>
