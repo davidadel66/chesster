@@ -17,6 +17,7 @@ import { formatLine, moveLabel } from '../tree/format'
 import { MaterialRow } from './MaterialRow'
 import { MiniBoard } from './MiniBoard'
 import { MoveRows } from './MoveRows'
+import { SideMark } from './SideMark'
 import { Board } from './StudyBoard'
 
 const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
@@ -247,7 +248,7 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
         <div className="practice-column">
           <div className="practice-label-row">
             <span className="practice-side">
-              <span className="side-swatch" data-side={opponent} aria-hidden="true" />
+              <SideMark side={opponent} />
               Bot · {strength.label}
             </span>
             {status === 'playing' && !over && toMove === opponent && (
@@ -263,7 +264,7 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
           />
           <div className="practice-label-row">
             <span className="practice-side">
-              <span className="side-swatch" data-side={side} aria-hidden="true" />
+              <SideMark side={side} />
               You · {SIDE_NAME[side]}
             </span>
             <span className="practice-how game-licence" data-testid="game-licence">

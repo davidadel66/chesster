@@ -6,6 +6,7 @@ import type { Mode } from './components/ModeToggle'
 import { GamePanel } from './components/GamePanel'
 import { PracticePanel } from './components/PracticePanel'
 import type { CompletedLine, PracticeKind } from './components/PracticePanel'
+import { SideMark } from './components/SideMark'
 import { SiteHeader } from './components/SiteHeader'
 import { StreakChip } from './components/StreakChip'
 import { TreeCanvas } from './components/TreeCanvas'
@@ -295,7 +296,7 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
       >
         <h1>{config.name}</h1>
         <span className="side-chip" data-testid="side-chip">
-          <span className="side-swatch" data-side={config.learner} aria-hidden="true" />
+          <SideMark side={config.learner} />
           as {config.learner === 'white' ? 'White' : 'Black'}
         </span>
       </SiteHeader>

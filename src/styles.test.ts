@@ -1,0 +1,139 @@
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+
+// The design foundation (ui-ux ticket 01): one token block on :root, and every type size, weight, radius, shadow
+// and spacing length in src/App.css read from it. App.css is read as text, the way the data tests read JSON.
+
+interface Decl {
+  /** The rule's selector (or keyframe step), and the at-rules it sits in, outermost first. */
+  selector: string
+  at: string[]
+  prop: string
+  value: string
+  line: number
+}
+
+/** The declarations of a stylesheet and the selectors of its rules. A small brace walker: enough for App.css. */
+function parse(css: string): { decls: Decl[]; rules: { selector: string; at: string[] }[] } {
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, (c) => c.replace(/[^\n]/g, ' '))
+  const decls: Decl[] = []
+  const rules: { selector: string; at: string[] }[] = []
+  const stack: string[] = []
+  let start = 0
+  const lineAt = (i: number) => text.slice(0, i).split('\n').length
+  const declaration = (end: number) => {
+    const raw = text.slice(start, end)
+    const colon = raw.indexOf(':')
+    if (colon < 0 || stack.length === 0) return
+    const head = stack[stack.length - 1]
+    if (head.startsWith('@media') || head.startsWith('@supports')) return
+    const offset = start + raw.length - raw.trimStart().length
+    decls.push({
+      selector: head,
+      at: stack.slice(0, -1),
+      prop: raw.slice(0, colon).trim().toLowerCase(),
+      value: raw.slice(colon + 1).trim(),
+      line: lineAt(offset),
+    })
+  }
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i]
+    if (ch === '{') {
+      const header = text.slice(start, i).trim().replace(/\s+/g, ' ')
+      stack.push(header)
+      if (!header.startsWith('@')) rules.push({ selector: header, at: stack.slice(0, -1) })
+      start = i + 1
+    } else if (ch === ';') {
+      declaration(i)
+      start = i + 1
+    } else if (ch === '}') {
+      declaration(i)
+      stack.pop()
+      start = i + 1
+    }
+  }
+  return { decls, rules }
+}
+
+const css = readFileSync(new URL('./App.css', import.meta.url), 'utf8')
+const { decls, rules } = parse(css)
+
+/** Inside a `:root` block (the tokens) or a `@font-face` (the font's own metrics). */
+const inTokens = (d: Decl) => d.selector.startsWith(':root') || d.selector.startsWith('@font-face')
+const styles = decls.filter((d) => !inTokens(d))
+
+/** Layout tokens that stand for a spacing step (`--board-gap: var(--space-3)`), in every :root block. */
+const spaceAliases = new Set(
+  decls.filter((d) => d.selector.startsWith(':root') && d.prop.startsWith('--') && /^var\(--space-\d\)$/.test(d.value)).map((d) => d.prop),
+)
+const where = (d: Decl) => `App.css:${d.line} ${d.selector} { ${d.prop}: ${d.value} }`
+
+/** The parts of a value split on spaces and commas outside parentheses. */
+function parts(value: string): string[] {
+  const out: string[] = []
+  let depth = 0
+  let cur = ''
+  for (const ch of value) {
+    if (ch === '(') depth++
+    if (ch === ')') depth--
+    if (depth === 0 && (ch === ' ' || ch === ',')) {
+      if (cur) out.push(cur)
+      cur = ''
+    } else cur += ch
+  }
+  if (cur) out.push(cur)
+  return out
+}
+
+/**
+ * A spacing length that needs no token: 0, auto, a 1–3px hairline offset, a percentage, or a calc() / min() /
+ * max() / clamp() whose own lengths are only tokens, hairlines, percentages, viewport units and multipliers (the
+ * board-size formulas and negative tokens, `calc(-1 * var(--space-2))`).
+ */
+function freeSpacing(part: string): boolean {
+  if (/^var\(--space-\d\)$/.test(part)) return true
+  const alias = /^var\((--[a-z0-9-]+)\)$/.exec(part)
+  if (alias && spaceAliases.has(alias[1])) return true
+  if (part === '0' || part === 'auto' || part === 'inherit' || part === 'unset' || part === 'initial') return true
+  if (/^-?\d*\.?\d+%$/.test(part)) return true
+  if (/^-?(1|2|3|0?\.5|1\.5)px$/.test(part)) return true
+  if (/^(calc|min|max|clamp)\(/.test(part)) {
+    const lengths = part.replace(/var\([^)]*\)/g, '').match(/-?\d*\.?\d+[a-z%]*/g) ?? []
+    return lengths.every((l) => /^-?\d*\.?\d+$/.test(l) || /%$|vw$|vh$|dvh$|svh$/.test(l) || /^-?(1|2|3|0?\.5|1\.5)px$/.test(l) || /^-?0[a-z]*$/.test(l))
+  }
+  return false
+}
+
+describe('App.css design tokens', () => {
+  it('has exactly one :root token block outside media queries and attribute overrides', () => {
+    const roots = rules.filter((r) => r.selector === ':root' && r.at.length === 0)
+    expect(roots).toHaveLength(1)
+  })
+
+  it('reads every font-size from the type scale (or inherit, or an em value)', () => {
+    const bad = styles.filter((d) => d.prop === 'font-size' && !/^var\(--fs-[a-z0-9]+\)$/.test(d.value) && d.value !== 'inherit' && !/^\d*\.?\d+em$/.test(d.value))
+    expect(bad.map(where)).toEqual([])
+  })
+
+  it('uses only the weights 400, 500 and 600', () => {
+    const bad = styles.filter((d) => d.prop === 'font-weight' && !['400', '500', '600', 'inherit'].includes(d.value))
+    expect(bad.map(where)).toEqual([])
+  })
+
+  it('reads every border-radius from the radius tokens (or 50% for circles, or 0)', () => {
+    const bad = styles.filter((d) => d.prop.endsWith('radius') && !parts(d.value).every((p) => /^var\(--radius-[a-z]+\)$/.test(p) || p === '50%' || p === '0'))
+    expect(bad.map(where)).toEqual([])
+  })
+
+  it('reads every box-shadow from the shadow tokens (or none, or an inset ring of a colour token)', () => {
+    const ok = (layer: string) => /^var\(--shadow-[a-z-]+\)$/.test(layer) || layer === 'none' || /^inset( [\d.]+(px)?){3,4} var\(--[a-z0-9-]+\)$/.test(layer)
+    const bad = styles.filter((d) => d.prop === 'box-shadow' && !d.value.split(/,(?![^(]*\))/).every((l) => ok(l.trim())))
+    expect(bad.map(where)).toEqual([])
+  })
+
+  it('reads every gap, padding and margin from the spacing scale (or 0, auto, a hairline, a percentage, a formula)', () => {
+    const spacing = /^(gap|row-gap|column-gap|padding(-[a-z-]+)?|margin(-[a-z-]+)?)$/
+    const bad = styles.filter((d) => spacing.test(d.prop) && !parts(d.value).every(freeSpacing))
+    expect(bad.map(where)).toEqual([])
+  })
+})
