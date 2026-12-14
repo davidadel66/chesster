@@ -104,7 +104,7 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
   })
   const refreshRow = (
     <div className="games-status-actions">
-      <button type="button" className="btn-secondary" data-testid="games-refresh" disabled={syncing} onClick={() => void refresh()}>
+      <button type="button" className="text-button games-refresh" data-testid="games-refresh" disabled={syncing} onClick={() => void refresh()}>
         {syncing ? syncingText(connections.find((c) => c.next !== undefined)?.next) : 'Refresh'}
       </button>
       {shownNotice && (
@@ -127,7 +127,6 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
         )}
         {state === 'out' && (
           <StateBlock testId="games-signed-out" title="Connect Lichess or Chess.com to see your games here.">
-            <p>That needs an account: your games are synced to it whenever you visit.</p>
             <a href="#/profile" className="btn-primary" data-testid="games-signin">
               Sign in
             </a>
@@ -148,7 +147,7 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
         )}
         {state === 'no-site' && (
           <StateBlock testId="games-no-site" title="No site connected yet.">
-            <p>Connect Lichess or Chess.com on your profile, and your rated blitz, rapid and classical games in your openings show here.</p>
+            <p>Your rated blitz, rapid and classical games in your openings show here.</p>
             <a href="#/profile" className="btn-primary" data-testid="games-connect">
               Connect a site
             </a>
@@ -157,12 +156,14 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
         {state === 'empty' && (
           <StateBlock testId="games-empty" title="No games yet.">
             <p>Your rated blitz, rapid and classical games in your openings show here once they’re synced.</p>
-            <StatusList connections={connections} />
-            {refreshRow}
+            <div className="games-status">
+              <StatusList connections={connections} />
+              {refreshRow}
+            </div>
           </StateBlock>
         )}
         {state === 'populated' && (
-          <section className="games-card games-status" data-testid="games-status" data-games-state="" aria-label="Connected sites">
+          <section className="games-status" data-testid="games-status" data-games-state="" aria-label="Connected sites">
             <StatusList connections={connections} />
             {refreshRow}
           </section>
@@ -180,10 +181,10 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
   )
 }
 
-/** The page's one state: a title, a line or two and its one action. */
+/** The page's one state, on the page with no box (ui-ux 09, card-less rule 9): a title, at most one line and its one action. */
 function StateBlock({ testId, title, busy, children }: { testId: string; title: string; busy?: boolean; children?: ReactNode }) {
   return (
-    <section className="games-card games-state" data-testid={testId} data-games-state="" aria-busy={busy || undefined}>
+    <section className="games-state" data-testid={testId} data-games-state="" aria-busy={busy || undefined}>
       <p className="games-state-title" role={busy ? 'status' : undefined}>
         {title}
       </p>

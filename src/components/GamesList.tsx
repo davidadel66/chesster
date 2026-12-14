@@ -12,7 +12,8 @@ const FIRST_ROWS = 8
  * The games list (game-analysis spec "Games"): one row per game of the selection, newest first, with its date,
  * site and speed, opening as side, result, accuracy, a bar of its stages and its turning point; eight, then
  * "Show all". A game without its analysis yet (the rows are still being read, or the engine hasn't reached it)
- * shows its own facts with the analysis's cells blank, and doesn't open (fast-sync 02). On a phone each row is a card.
+ * shows its own facts with the analysis's cells blank, and doesn't open (fast-sync 02). No frame (ui-ux 09): an ink
+ * rule over the table and hairlines between rows; on a phone each row is two lines and its stage bar.
  */
 export function GamesList({ games, now, onOpen }: { games: (AnalysedGame | ListedGame)[]; now: number; onOpen: (game: AnalysedGame) => void }) {
   const [all, setAll] = useState(false)
@@ -21,7 +22,7 @@ export function GamesList({ games, now, onOpen }: { games: (AnalysedGame | Liste
   return (
     <section className="games-list-section" aria-labelledby="games-list-title" data-testid="games-list">
       <h2 id="games-list-title">Games</h2>
-      <div className="games-card games-list">
+      <div className="games-list">
         <div className="games-list-head" aria-hidden="true">
           <span>Date</span>
           <span>Opening</span>
@@ -38,7 +39,7 @@ export function GamesList({ games, now, onOpen }: { games: (AnalysedGame | Liste
           ))}
         </ol>
         {games.length > FIRST_ROWS && !all && (
-          <button type="button" className="btn-secondary games-list-more" data-testid="games-show-all" onClick={() => setAll(true)}>
+          <button type="button" className="text-button games-list-more" data-testid="games-show-all" onClick={() => setAll(true)}>
             Show all {games.length} games
           </button>
         )}

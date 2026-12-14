@@ -1,6 +1,6 @@
 # 07: Gallery: phones, card-less stats, a quicker stage
 
-Status: ready-for-agent
+Status: done (merged into feat/ui-ux at e6c8797)
 
 Blocked by: 01 (tokens, the one segmented control, the number roles)
 
@@ -56,4 +56,52 @@ E2E port: 5307 (`E2E_PORT=5307 npm run e2e`)
 
 ## As built
 
-(to fill in)
+Branch `feat/ui-ux-07`, merged with `feat/ui-ux` at tickets 02, 03 and 05 (clean). Shots in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/07/`: `before/` and `after/` from `shots.mjs` (both routes at 1440×900, 1366×650, 1100×800 and 390×844 with touch, plus a full page at 390; the WebGL stage unmasked and settled; `knight-*` are 2× crops of the board; `before/cards-*` every opening at 1440 and 1100; `after/` adds 820×800), and `shots-before/` / `shots-after/` from `npm run shots` (the two gallery screens at the four sizes, stage masked; before = ticket 01's after, the gallery being unchanged since).
+
+### The stage (7.3, decisions #12)
+
+- **Timeline** (`src/gallery/stage/timeline.ts`): a ply is 250 ms (`MOVE_MS` 200, `MOVE_GAP_MS` 50); `FIRST_MOVE_MS` 500; `BRANCH_GAP_MS` 80, `BRANCH_STAGGER_MS` 70, `RING_MS` 200, `TUBE_DELAY_MS` 60, `TUBE_MS` 320, `CARD_DELAY_MS` 280, `CARD_MS` 300. The last of five cards lands 990 ms after the last ply lands. Italian (5 plies, 4 replies) is done at 2.62 s (was 6.33 s), the Scotch (7 plies, 4 replies) at 3.12 s (was 7.85 s), the London (3 plies, 5 replies) at 2.19 s. The drop-in is quicker too (`DROP_STAGGER_MS` 14 → 8, `DROP_MS` 380 → 320, done at 568 ms) so the first move at 500 ms starts after the second rank has landed. `timeline.test.ts` pins every number by hand, plus "a ply is 250 ms" and "the last card lands within 1 s of the last ply".
+- The move arcs are lower for a 200 ms slide (`Stage.ts`): knight 1.2 → 0.9, other pieces 0.55 → 0.4, the castling rook 0.8 → 0.6. The capture shrink already ran on `MOVE_MS`.
+- **Cards that never overlap** (`src/gallery/stage/layout.ts`): `cardWorldPos` puts the cards in a row square to the still camera (along its level right, 3.1 apart, the ends curling 0.2·u² towards it and dropping 0.15 a step), centred a little left of the old middle so the row sits over the board on screen. New `stageFov(aspect)`: the camera's vertical field is `CAMERA.fov` (34°) at the framed aspect (`FRAMED_ASPECT` 1.14, the 1440 stage) and wider, and widens on a narrower canvas so the horizontal field stays the same; `Stage.resize` sets it. That is what keeps five cards (and the board) across at 1100×800 and on a phone; the scene is smaller there. `layout.test.ts` projects each card's corners (over its bob) with three's own `PerspectiveCamera` at the canvas sizes of 1440×900 (959×836), 1366×650 (910×586), 1100×800 (732×736) and 390×844 (390×473): for n = 2…5, White and Black, no two cards come within 4 px, and for n = 1…5 every card lies inside the canvas. Gaps now: 18–22 px at 1440, 14–17 at 1100, 7–9 on a phone (they were −3.5 to 18 at 1440). The old "no card covers the board" and "left to right" tests still pass.
+- **1100×800 finding** (the verifier's unverified part): before, the fifth card ran past the canvas (projected 616–753 px in a 733 px canvas: `sweep/shots/gallery-black-m-1.png`), and the CTA was in view for the Italian but cut for the King's Pawn Game (its title on two lines: 87 % of the CTA in view, measured by the new e2e on the old CSS). After: the row spans 83–680 px of 732 and the CTA is fully in view on both routes' five-reply screens (e2e).
+- **The knight** (`src/gallery/stage/pieces3d.ts`, `knight()`): a head and neck in side profile (crest, poll, forehead, nose, mouth, chin, jaw, throat, chest) drawn with Bézier curves and extruded 0.2 wide with a 0.07 round bevel, then carved by a width function (narrow at the muzzle and the poll, a little fuller at the cheeks and the neck base), smoothed with three's `toCreasedNormals` (from `three/addons/utils/BufferGeometryUtils.js`, inside the three package and the gallery chunk); a mane in soft locks along the crest (its own thin extrusion) and two cone ears leaning forward; on the same lathe base as before with a slightly shaped collar. Every part of the knight now turns to face the opponent (`PieceKit.make`; before only the head turned). Checked by eye at the stage's camera for both sides (`after/knight-gallery-white.png`, `after/knight-gallery-black.png`): your own knights show the mane and ears from behind, the opponent's show the face; the old ones were slabs (`before/knight-*`).
+
+### Card-less stats (6.4)
+
+- `GalleryStats`: the four cells sit in a 2×2 grid split by a hairline cross. The cross is the grid's own `::before` / `::after` in a 1px middle column and row (`grid-template-columns: 1fr 1px 1fr`, rows `auto 1px auto`, the cells placed by `nth-child`), so the cells have no border, fill or shadow (the acceptance test reads their computed style). Values stay in the headline number role (serif 34, decisions #8), captions 13 muted.
+- Readiness is one line, "Ready N" (success colour) over its 6px bar, or "Not started" with no bar (never a wall of 0 %); the caption line ("of 100: …", "You haven’t practised it") is gone.
+- The ← / → are bare icon buttons (no border, no fill; `--hover` tint on hover), so the Study CTA is the only filled button. The current pager dot keeps its accent pill: a 6px mark, not an action (the test leaves `.g-dot` out).
+- The stats column is `max(340px, 33.333%)` (480 at 1440, as before; at 820 it keeps 340 instead of 273), with 32px side padding up to 1100px; in a window up to 720px tall (≥ 761px wide) its gaps and top padding drop a step, so at 1366×650 the CTA sits in view with room under it (it was below the fold before).
+
+### Phones (2.4)
+
+- At ≤ 760px `.gallery` is `height: auto; min-height: 100svh` and scrolls; the body is one column: the stage on top, full width, `50svh` (min 320px), a hairline under it; the stats under it with 16px side padding. The title takes the phone H1 (34, from ticket 01's type role). The header (ticket 03's) keeps the toggle, the dots and the arrows in view.
+- The wheel: at ≤ 760px (`STACKED` in `Gallery.tsx`, read with `matchMedia` in the handler) the wheel is the page's and never steps; ←/→, the dots and the arrows still step. A touch scroll sends no wheel events, so nothing traps it.
+- The 2D fallback (no WebGL) on a phone puts its board and reply list in the stage's flow (they were absolutely placed for a tall stage).
+- The cursor hint is `display: none` under `@media (hover: none), (pointer: coarse)`; no "Drag to look around".
+
+### Tests
+
+- Vitest: `src/gallery/stage/timeline.test.ts` (new numbers), `src/gallery/stage/layout.test.ts` (`stageFov`, projected cards apart and in view at four sizes).
+- Playwright, new `e2e/gallery-layout.spec.ts`: 390×844 with `hasTouch` + `isMobile` on both routes (no sideways scroll, stage full width over the stats, title whole, one value a cell and at most two caption lines, blurb ≥ 300px, CTA fully in view after scrolling the page, hint hidden), the header controls in view with tap stepping, a narrow mouse window's wheel scrolling the page, 1100×800 on each side's first five-reply opening (the fifth card inside the real canvas by the stage's camera, the CTA in view, screenshots to `test-results/gallery-1100-*.png`), 1440 card-less (no box on the cells, readiness or arrows; no caption; one accent-filled action) and a practised opening's "Ready N" line over its bar.
+- `e2e/gallery.spec.ts`: G1 and B2 remount the first stage while the clock is paused (`restartFirstStage`: → then ←) before probing ply marks, because the first mount falls somewhere in `openGalleryWithClock`'s 500 ms window, wider than a 250 ms ply; the `stageClock` comment says so. Everything else follows `stageTimeline`.
+
+### Calls made (two-way doors)
+
+1. The quicker drop-in (not in the ticket), so the first ply starts at 500 ms after the pieces have landed.
+2. One row square to the camera plus a field of view that widens on narrow canvases, not a second row for five cards: one rule for every count and size, and the cards stay in reply order left to right.
+3. The phone stage at 50svh, not 56: the scene is width-bound there, and 56 left about 80px empty above and below it.
+4. The hairline cross from grid pseudo-elements, not borders on the cells, so "no box on a cell" holds literally.
+5. The arrows lost their border and fill (card-less rule 10: borders only on inputs; rule 7: one filled button).
+6. A narrow window's wheel scrolls the page: the ticket asked only that touch scrolling not be trapped, but a mouse at ≤ 760px would otherwise never reach the stats.
+7. The CTA stays anchored to the column's bottom at desktop sizes (design-v2), which leaves a gap under the readiness line at 1440×900.
+
+### Seen, not changed
+
+- On a phone the reply cards are about 58px wide and their text can't be read; the visually hidden reply list still carries them for screen readers (owner question).
+- At 1100×800 and 820×800 a long CTA ("Study the King's Pawn Game as Black →") wraps to two lines in the narrower column.
+- A full-page Playwright screenshot under `isMobile` showed the cursor hint once; `matchMedia('(hover: none)')` and the computed `display: none` say it is hidden on touch, and the e2e check is on the live page.
+
+### Checks
+
+From the worktree after the merge: `npm run lint` (clean), `npm test` (85 files, 3033 passed, 3 skipped), `npm run build` (ok), and `E2E_PORT=5307 CI=1 npx playwright test e2e/gallery.spec.ts e2e/gallery-layout.spec.ts e2e/header.spec.ts e2e/a11y.spec.ts` with the a11y run limited to the two gallery screens (60 passed), plus `e2e/app.spec.ts --grep "nav-openings|view transition|gallery"` (8 passed).

@@ -249,6 +249,17 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    // A new account: nothing connected yet ("Bring your games").
+    name: 'profile-new',
+    fullPage: true,
+    open: async (page) => {
+      const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD });
+      await presetSignedIn(page, fake);
+      await load(page, '/#/profile', 'profile-signed-in');
+      await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'not-connected');
+    },
+  },
+  {
     name: 'not-found',
     open: async (page) => {
       await installFakeSupabase(page);

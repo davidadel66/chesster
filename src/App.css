@@ -91,8 +91,6 @@
   --site-lichess: #2b2a28;
   --site-chesscom: #5d9948;
   --bar-sheen: rgba(255, 255, 255, 0.55);
-  --invite-ring: rgba(29, 78, 216, 0.28);
-  --invite-ring-0: rgba(29, 78, 216, 0);
   --focus-ring-soft: rgba(29, 78, 216, 0.15);
   /* Google's sign-in button, light theme (developers.google.com/identity/branding-guidelines). */
   --google-fill: #fff;
@@ -116,8 +114,6 @@
   --shadow-avatar: 0 0 0 3px var(--card-ink), 0 0 0 5px var(--card-gold); /* the player card's avatar ring */
   --shadow-pulse-live: 0 0 0 0 var(--live-ring); /* the "synced" dot's pulse, from */
   --shadow-pulse-live-out: 0 0 0 8px var(--live-ring-0); /* to */
-  --shadow-pulse-invite: 0 0 0 0 var(--invite-ring); /* the first-run invite's pulse */
-  --shadow-pulse-invite-out: 0 0 0 8px var(--invite-ring-0);
   --hero-shadow: rgba(28, 25, 23, 0.22); /* the hero board's shadow blob */
 
   /* Type and motion */
@@ -422,7 +418,8 @@ dialog::backdrop {
 .num-headline,
 .progress-tally-count,
 .progress-due-count,
-.g-value {
+.g-value,
+.games-kpis-row dd {
   font-family: var(--font-serif);
   font-weight: 400;
   font-synthesis-weight: none;
@@ -431,13 +428,13 @@ dialog::backdrop {
 
 .num,
 .goal-ring b,
-.games-kpis-row dd,
 .game-numbers dd,
 .stage-seg-value,
 .game-dialog-acc dd,
 .later-kpis dd,
 .book-tiles dd,
 .pf-stat-value,
+.pf-rating strong,
 .pf-tile-count strong {
   font-family: var(--font-sans);
   font-weight: 600;
@@ -2920,40 +2917,50 @@ button.line-move[aria-expanded='true'] {
   max-width: var(--text-col);
 }
 
-/* The Games page (profiles 03): one state block at a time (or the connection status row), then the report. */
+/* The Games page (profiles 03): one state at a time (or the connection status line), then the report. Card-less
+   (ui-ux 09): a state is a title, at most one line and one button on the page; the status is one meta line with
+   Refresh at its right and a hairline under it. */
 .simple-page-body.games-body {
   max-width: var(--page-max);
 }
 
 .games-state {
-  margin-bottom: var(--space-4);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: var(--text-col);
 }
 
 .simple-page-body .games-state-title {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   color: var(--text);
   font-family: var(--font-serif);
-  font-size: var(--fs-24);
+  font-size: var(--fs-28);
   font-weight: 400;
   font-synthesis-weight: none;
   line-height: 1.2;
 }
 
 .simple-page-body .games-state p:not(.games-state-title) {
-  margin-bottom: var(--space-4);
+  margin: 0;
 }
 
 .simple-page-body .games-state .games-state-detail {
-  font-size: var(--fs-13);
+  font-size: var(--fs-14);
 }
 
-/* A failed load with no detail line (ui-ux 04): its Retry keeps the gap a line would leave. */
-.games-state .games-state-title + .btn-primary {
-  margin-top: var(--space-2);
+/* The state's one button sits a group's gap below its words. */
+.games-state > .btn-primary {
+  margin-top: var(--space-3);
 }
 
-.games-state .games-status-list {
-  margin-bottom: var(--space-4);
+/* No games yet: the status is a line of the state, Refresh beside it, no rule under it. */
+.games-state .games-status {
+  justify-content: flex-start;
+  margin-top: var(--space-3);
+  padding-bottom: 0;
+  border-bottom: 0;
 }
 
 .games-status {
@@ -2961,15 +2968,16 @@ button.line-move[aria-expanded='true'] {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
-  margin-bottom: var(--space-4);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-2) var(--space-5);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
 }
 
+/* One meta line: "Lichess DavidOnLichess synced just now · Chess.com davidcc synced just now". */
 .games-status-list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-5);
+  gap: var(--space-1) var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -2980,6 +2988,11 @@ button.line-move[aria-expanded='true'] {
   display: inline-flex;
   gap: var(--space-2);
   align-items: baseline;
+}
+
+.games-status-list li + li::before {
+  color: var(--muted);
+  content: '·';
 }
 
 .games-status-list li[data-error='true'] .games-status-when {
@@ -2997,8 +3010,37 @@ button.line-move[aria-expanded='true'] {
 
 .games-status-actions {
   display: flex;
+  flex-direction: row-reverse;
   align-items: center;
   gap: var(--space-3);
+  margin-right: calc(-1 * var(--space-2));
+}
+
+/* My Games' text actions (Refresh, Show game, Show all, the hotspots' Practise): Practice's foot buttons, a size up. */
+.games-body .text-button {
+  font-size: var(--fs-14);
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.games-body .text-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.games-body .text-button:disabled {
+  cursor: default;
+}
+
+.games-body .text-button.games-refresh {
+  font-size: var(--fs-13);
+}
+
+.text-button.text-link,
+.games-body .text-button.text-link,
+.games-body .text-button.text-link:hover {
+  color: var(--accent);
+  text-decoration: none;
 }
 
 .games-analysis {
@@ -3123,14 +3165,12 @@ button.line-move[aria-expanded='true'] {
   gap: var(--space-2);
 }
 
+/* The strip's shape: hairlines above and below, each stage topped by its colour rule (ui-ux 09). */
 .games-skeleton-strip {
   display: flex;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .games-skeleton-seg {
@@ -3139,8 +3179,8 @@ button.line-move[aria-expanded='true'] {
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-3) var(--space-3) var(--space-3);
-  border-left: 3px solid var(--seg);
+  padding: var(--space-3);
+  box-shadow: inset 0 4px 0 var(--seg);
 }
 
 .skeleton {
@@ -3228,6 +3268,8 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
+/* The headline (ui-ux 09): three numbers in the headline role, eyebrow labels above, the sentence in the serif
+   face beside them. */
 .games-headline {
   display: flex;
   flex-wrap: wrap;
@@ -3242,18 +3284,17 @@ button.line-move[aria-expanded='true'] {
 }
 
 .games-kpis-row dd {
-  margin: 2px 0 0;
-  font-size: var(--fs-34);
-  letter-spacing: -0.02em;
-  line-height: 1.1;
+  margin: var(--space-2) 0 0;
+  font-size: var(--fs-44);
 }
 
 .games-kpis-row .games-kpi-wdl {
-  margin: 0;
+  margin: var(--space-1) 0 0;
   color: var(--muted);
+  font-family: var(--font-sans);
   font-size: var(--fs-13);
-  font-weight: 400;
-  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
 }
 
 .simple-page-body .games-insight {
@@ -3265,14 +3306,13 @@ button.line-move[aria-expanded='true'] {
   line-height: 1.25;
 }
 
+/* The stage strip (ui-ux 09): tabs on the page between two hairlines, each topped by its stage's colour rule; the
+   focused stage's tabs a light tint. */
 .stage-strip {
   display: flex;
   gap: var(--space-1);
-  padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .stage-seg {
@@ -3282,9 +3322,9 @@ button.line-move[aria-expanded='true'] {
   align-items: flex-start;
   gap: 3px;
   min-width: 136px;
-  padding: var(--space-3) var(--space-3) var(--space-3);
+  padding: 0 var(--space-3) var(--space-3);
   border: 0;
-  border-radius: var(--radius-pop);
+  border-radius: 0;
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -3292,12 +3332,8 @@ button.line-move[aria-expanded='true'] {
   cursor: pointer;
 }
 
-.stage-seg:hover {
-  background: var(--surface-2);
-}
-
 .stage-seg[aria-selected='true'] {
-  background: var(--hover);
+  background: var(--surface-2);
 }
 
 /* A stage's colour, wherever a stage is drawn (the strip, the games' bars, the game's bands): `--seg`. */
@@ -3330,13 +3366,17 @@ button.line-move[aria-expanded='true'] {
   --grade: var(--grade-blunder);
 }
 
+/* The tab's top rule, the tab's full width (its padding cancelled). */
 .stage-seg-bar {
   align-self: stretch;
-  height: 10px;
-  margin-bottom: var(--space-2);
-  border-radius: var(--radius-mini);
+  height: 4px;
+  margin: 0 calc(-1 * var(--space-3)) var(--space-3);
   background: var(--seg);
   opacity: 0.35;
+}
+
+.stage-seg:hover .stage-seg-bar {
+  opacity: 0.6;
 }
 
 .stage-seg[aria-selected='true'] .stage-seg-bar {
@@ -3377,14 +3417,15 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-/* The games list (game-analysis 05): a row per game, its stages as a bar; on a phone, cards. */
+/* The games list (game-analysis 05): a row per game, its stages as a bar. No frame (ui-ux 09): an ink rule over
+   the table, hairlines between rows; on a phone, each row two lines and its bar. */
 .games-list-section h2 {
   margin: var(--space-2) 0 var(--space-4);
 }
 
 .games-list {
   --game-cols: 180px minmax(160px, 1.4fr) 56px 72px minmax(140px, 1.6fr) minmax(120px, 1fr);
-  padding: var(--space-2) var(--space-4) var(--space-4);
+  border-top: 1px solid var(--text);
 }
 
 .games-list-head,
@@ -3417,7 +3458,7 @@ button.line-move[aria-expanded='true'] {
   width: 100%;
   padding: var(--space-3) var(--space-2);
   border: 0;
-  border-radius: var(--radius-control);
+  border-radius: 0;
   background: transparent;
   color: var(--text);
   font: inherit;
@@ -3470,7 +3511,7 @@ button.line-move[aria-expanded='true'] {
 }
 
 .games-list-more {
-  margin-top: var(--space-4);
+  margin: var(--space-3) 0 0 calc(-1 * var(--space-2));
 }
 
 /* One game (game-analysis 05): a modal dialog; full screen on a phone. */
@@ -3498,17 +3539,73 @@ button.line-move[aria-expanded='true'] {
   line-height: 1.15;
 }
 
+/* The site as a text link and Close as a bare ×, the ×'s glyph at the dialog's padding edge (ui-ux 09). */
 .game-dialog-actions {
   display: flex;
   flex-shrink: 0;
+  align-items: center;
   gap: var(--space-2);
+  margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-2)) 0 0;
 }
 
+.game-dialog-site {
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  color: var(--accent);
+  font-size: var(--fs-14);
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.game-dialog-site:hover {
+  background: var(--hover);
+}
+
+/* A bare icon (the dialog's ×, ← and →): a 32px hit area, no border; a tint under the pointer. */
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--fs-20);
+  line-height: 1;
+  cursor: pointer;
+}
+
+.icon-button:hover:not(:disabled) {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.icon-button:disabled {
+  color: var(--border-soft);
+  cursor: default;
+}
+
+/* The accuracy per stage: inline numbers split by vertical hairlines. */
 .game-dialog-acc {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-6);
+  gap: var(--space-2) 0;
   margin: var(--space-4) 0 var(--space-3);
+}
+
+.game-dialog-acc > div {
+  padding: 0 var(--space-5);
+  border-left: 1px solid var(--border);
+}
+
+.game-dialog-acc > div:first-child {
+  padding-left: 0;
+  border-left: 0;
 }
 
 .game-dialog-acc dt {
@@ -3684,8 +3781,7 @@ button.line-move[aria-expanded='true'] {
 }
 
 .game-step {
-  min-width: 36px;
-  padding: var(--space-1) var(--space-3);
+  font-size: var(--fs-16);
 }
 
 .simple-page-body .game-move-line {
@@ -3716,8 +3812,21 @@ button.line-move[aria-expanded='true'] {
   box-shadow: none;
 }
 
-/* Phones: one column; the filters as rows (the opening full width); the strip a 2×2 grid of equal tiles. */
+/* Phones: one column; the sites one under the other; the filters as rows (the opening full width); the strip a 2×2
+   grid of equal tabs between its hairlines. */
 @media (max-width: 760px) {
+  .games-status {
+    column-gap: var(--space-3);
+  }
+
+  .games-status-list {
+    flex-direction: column;
+  }
+
+  .games-status-list li + li::before {
+    content: none;
+  }
+
   .games-filterbar .games-select {
     flex: 1 0 100%;
   }
@@ -3767,11 +3876,8 @@ button.line-move[aria-expanded='true'] {
     font-size: var(--fs-28);
   }
 
-  /* The games list: a card per game (date · site, opening, result, accuracy, stage bar, turning point). */
-  .games-list {
-    padding: var(--space-1) var(--space-3) var(--space-4);
-  }
-
+  /* The games list: a hairline row per game, two lines (date · site and the result; the opening and the
+     accuracy) over its stage bar; the turning point is the dialog's (ui-ux 09). */
   .games-list-head {
     display: none;
   }
@@ -3779,13 +3885,11 @@ button.line-move[aria-expanded='true'] {
   .game-row {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      'date date'
-      'opening result'
-      'accuracy accuracy'
-      'stages stages'
-      'turn turn';
+      'date result'
+      'opening accuracy'
+      'stages stages';
     gap: var(--space-1) var(--space-3);
-    padding: var(--space-3) var(--space-1);
+    padding: var(--space-3) 0;
   }
 
   .game-row-date {
@@ -3795,23 +3899,26 @@ button.line-move[aria-expanded='true'] {
 
   .game-row-opening {
     grid-area: opening;
+    min-width: 0;
   }
 
   .game-row-result {
     grid-area: result;
+    text-align: right;
   }
 
   .game-row-accuracy {
     grid-area: accuracy;
+    text-align: right;
   }
 
   .game-stage-bar {
     grid-area: stages;
+    margin-top: var(--space-1);
   }
 
   .game-row-turn {
-    grid-area: turn;
-    font-size: var(--fs-12);
+    display: none;
   }
 
   /* One game: the whole screen; the boards stacked, played above best. */
@@ -3828,15 +3935,37 @@ button.line-move[aria-expanded='true'] {
 
   .game-dialog-head {
     flex-direction: column-reverse;
-    gap: var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .game-dialog-actions {
+    align-self: flex-end;
   }
 
   .game-dialog-head h2 {
     font-size: var(--fs-24);
   }
 
+  /* The accuracies 2×2, split by a hairline cross. */
   .game-dialog-acc {
-    gap: var(--space-2) var(--space-4);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+
+  .game-dialog-acc > div {
+    padding: 0 var(--space-4);
+  }
+
+  .game-dialog-acc > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .game-dialog-acc > div:nth-child(n + 3) {
+    margin-top: var(--space-2);
+    padding-top: var(--space-2);
+    border-top: 1px solid var(--border);
   }
 
   .game-dialog-acc dd {
@@ -3856,16 +3985,6 @@ button.line-move[aria-expanded='true'] {
 /* Progress can't be saved here: one muted line under the title (the page's own p style). */
 .simple-page-body .progress-notice {
   font-size: var(--fs-13);
-}
-
-/* My Games' boxes, until ui-ux ticket 09 takes them off the page. */
-.games-card {
-  box-sizing: border-box;
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
 }
 
 /* Nothing practised yet: a heading and one button on the page, in place of everything else. */
@@ -5038,26 +5157,31 @@ button.line-move[aria-expanded='true'] {
   gap: var(--space-2);
 }
 
-/* Icon squares (inventory §1.4): only the glyph colour marks the ends. */
+/* Bare icon buttons (ui-ux 07: no box); a tint on hover, and only the glyph colour marks the ends. */
 .g-nav button {
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 1px solid var(--border);
+  border: none;
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: none;
   color: var(--text);
   font-size: var(--fs-16);
   font-weight: 500;
+}
+
+.g-nav button:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 .g-nav button:disabled {
   color: var(--border-strong);
 }
 
+/* The stage and the stats: a third for the stats, never under 340px (tablets keep a readable column). */
 .gallery-body {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) max(340px, 33.333%);
   flex: 1;
   min-height: 0;
 }
@@ -5103,6 +5227,13 @@ button.line-move[aria-expanded='true'] {
   bottom: 22px;
   color: var(--muted);
   font-size: var(--fs-12);
+}
+
+/* Touch screens have no cursor to move (the stage reads only pointermove; a touch drag scrolls the page). */
+@media (hover: none), (pointer: coarse) {
+  .g-overlay-hint {
+    display: none;
+  }
 }
 
 /* No WebGL: the trunk's end position and the replies, in 2D. */
@@ -5266,24 +5397,57 @@ button.line-move[aria-expanded='true'] {
   white-space: nowrap;
 }
 
+/* Four numbers, no boxes (ui-ux 07): a 2×2 grid split by a hairline cross. The cross is the grid's own two
+   pseudo-elements, placed in a 1px middle column and row, so the cells stay bare. */
 .g-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  grid-template-rows: auto 1px auto;
+  gap: var(--space-4) var(--space-5);
+}
+
+.g-grid::before,
+.g-grid::after {
+  content: '';
+  background: var(--border);
+}
+
+.g-grid::before {
+  grid-row: 1 / -1;
+  grid-column: 2;
+}
+
+.g-grid::after {
+  grid-row: 2;
+  grid-column: 1 / -1;
 }
 
 .g-cell {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
+  min-width: 0;
+}
+
+.g-cell:nth-child(1) {
+  grid-area: 1 / 1;
+}
+
+.g-cell:nth-child(2) {
+  grid-area: 1 / 3;
+}
+
+.g-cell:nth-child(3) {
+  grid-area: 3 / 1;
+}
+
+.g-cell:nth-child(4) {
+  grid-area: 3 / 3;
 }
 
 .g-value {
   font-size: var(--fs-34);
+  white-space: nowrap;
 }
 
 .g-caption {
@@ -5292,22 +5456,11 @@ button.line-move[aria-expanded='true'] {
   line-height: 1.35;
 }
 
-/* Your readiness: "Ready N" with a bar, or "Not started" (no bar, so never a wall of 0%). */
+/* Your readiness, one line: "Ready N" over its bar, or "Not started" (no bar, so never a wall of 0%). */
 .g-mastery {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-}
-
-.g-mastery-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
 }
 
 .g-mastery-value {
@@ -5318,11 +5471,6 @@ button.line-move[aria-expanded='true'] {
 
 .g-mastery[data-started='false'] .g-mastery-value {
   color: var(--text);
-}
-
-.g-mastery-caption {
-  color: var(--muted);
-  font-size: var(--fs-13);
 }
 
 .g-mastery-bar {
@@ -5349,6 +5497,78 @@ button.line-move[aria-expanded='true'] {
   padding: var(--space-4) var(--space-5);
 }
 
+/* A short window (a 1366×650 laptop): a tighter rhythm, so the CTA sits in view with room under it. */
+@media (max-height: 720px) and (min-width: 761px) {
+  .g-stats {
+    gap: var(--space-4);
+    padding-top: var(--space-6);
+  }
+}
+
+/* Up to 1100px the stats column is narrower: less side padding, so a long name keeps to fewer lines. */
+@media (max-width: 1100px) {
+  .g-stats {
+    padding: var(--space-7) var(--space-6) var(--space-6);
+  }
+}
+
+/* Phones (ui-ux 07, plan 2.4): the stage on top, full width, and the stats under it; the page scrolls. */
+@media (max-width: 760px) {
+  .gallery {
+    height: auto;
+    min-height: 100svh;
+    overflow: visible;
+  }
+
+  .gallery-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .g-stage {
+    height: 50svh;
+    min-height: 320px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .g-overlay {
+    left: var(--space-4);
+  }
+
+  .g-overlay-top {
+    top: var(--space-4);
+  }
+
+  .g-overlay-hint {
+    bottom: var(--space-4);
+  }
+
+  /* Without WebGL the 2D board and the reply list sit in the stage's flow. */
+  .g-stage[data-fallback='true'] {
+    height: auto;
+    padding: var(--space-9) 0 var(--space-5);
+  }
+
+  .g-stage[data-fallback='true'] .g-fallback,
+  .g-stage[data-fallback='true'] .g-replies {
+    position: static;
+    transform: none;
+  }
+
+  .g-stage[data-fallback='true'] .g-replies {
+    margin-top: var(--space-4);
+  }
+
+  .g-stats {
+    padding: var(--space-6) var(--space-4) var(--space-7);
+    overflow: visible;
+  }
+
+  .btn-primary.g-cta {
+    margin-top: var(--space-2);
+  }
+}
+
 /* Middlegame & endgame (game-analysis 07): the stage's numbers, its biggest blunders as board pairs, errors by
    move and eval by stage. Phones: one column, the board pairs stacked. */
 .later-stage {
@@ -5358,18 +5578,22 @@ button.line-move[aria-expanded='true'] {
   margin-top: var(--space-4);
 }
 
+/* The four numbers: a row split by vertical hairlines (ui-ux 09). */
 .later-kpis {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 0;
   margin: 0;
 }
 
 .later-kpis > div {
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
+  padding: var(--space-1) var(--space-4);
+  border-left: 1px solid var(--border);
+}
+
+.later-kpis > div:first-child {
+  padding-left: 0;
+  border-left: 0;
 }
 
 .later-kpis dt {
@@ -5385,6 +5609,13 @@ button.line-move[aria-expanded='true'] {
   line-height: 1.1;
 }
 
+/* Each section on the page under a hairline (ui-ux 09). */
+.later-section {
+  min-width: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
 .later-section h3 {
   margin: 0 0 var(--space-3);
 }
@@ -5394,53 +5625,66 @@ button.line-move[aria-expanded='true'] {
   font-size: var(--fs-14);
 }
 
+/* The biggest blunders: hairline rows, the two boards, then the words and Show game beside them. */
 .later-blunders {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .later-blunder {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'boards meta'
+    'boards show';
+  grid-template-rows: auto 1fr;
+  align-items: start;
+  justify-items: start;
+  gap: var(--space-2) var(--space-5);
+  padding: var(--space-4) 0;
+}
+
+.later-blunder + .later-blunder {
+  border-top: 1px solid var(--border);
+}
+
+.later-blunder:first-child {
+  padding-top: var(--space-1);
 }
 
 .later-blunder-meta {
-  color: var(--muted);
-  font-size: var(--fs-12);
+  grid-area: meta;
+}
+
+.later-blunder .later-boards {
+  grid-area: boards;
+}
+
+.later-blunder .later-show {
+  grid-area: show;
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.later-blunder-meta {
+  color: var(--text);
+  font-size: var(--fs-14);
   font-variant-numeric: tabular-nums;
 }
 
 .later-boards {
   display: flex;
-  gap: var(--space-3);
-  width: 100%;
+  gap: var(--space-4);
 }
 
 .game-board.later-board {
-  flex: 1 1 0;
-  width: auto;
-  min-width: 0;
-  max-width: 200px;
-}
-
-.later-show {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-13);
+  width: 180px;
 }
 
 .later-charts {
   display: grid;
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 
 .later-chart {
@@ -5535,56 +5779,82 @@ button.line-move[aria-expanded='true'] {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .later-blunders {
-    grid-template-columns: minmax(0, 1fr);
+  .later-kpis > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
   }
 
-  .later-boards {
+  .later-kpis > div:nth-child(n + 3) {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+  }
+
+  .later-blunder {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'meta'
+      'boards'
+      'show';
+  }
+
+  .later-blunder .later-boards {
     flex-direction: column;
+    width: 100%;
   }
 
   .game-board.later-board {
-    flex: none;
     width: min(100%, 300px);
-    max-width: none;
   }
 }
 
 
 /* Book & after book (game-analysis 06): your openings, the chosen one's numbers, its costliest habit, who leaves
-   the book, your first moves on your own, more hotspots and the dumbbell. */
+   the book, your first moves on your own, more hotspots and the dumbbell. Card-less (ui-ux 09): the openings are
+   rows, the chosen one marked by a 2px accent rule; the numbers a row split by hairlines; the habit the page's one
+   tinted band; the charts and hotspots on the page under hairlines. */
 
 .book-body {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: var(--space-4);
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: var(--space-6);
   margin-top: var(--space-4);
 }
 
 .book-openings {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
 }
 
 .book-opening {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
+  padding: var(--space-3) var(--space-3) var(--space-3) var(--space-4);
+  border: 0;
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
   text-align: left;
+  cursor: pointer;
 }
 
 .book-opening[aria-pressed='true'] {
-  border-color: var(--accent);
-  outline: 1px solid var(--accent);
+  border-left-color: var(--accent);
+}
+
+.book-opening:hover:not([aria-pressed='true']) {
+  border-left-color: var(--border-strong);
 }
 
 .book-opening-name {
   font-size: var(--fs-14);
+  font-weight: 500;
+}
+
+.book-opening[aria-pressed='true'] .book-opening-name {
   font-weight: 600;
 }
 
@@ -5610,15 +5880,19 @@ button.line-move[aria-expanded='true'] {
 .book-tiles {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: var(--space-3);
+  gap: 0;
   margin: 0;
 }
 
 .book-tiles > div {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
+  min-width: 0;
+  padding: var(--space-1) var(--space-4);
+  border-left: 1px solid var(--border);
+}
+
+.book-tiles > div:first-child {
+  padding-left: 0;
+  border-left: 0;
 }
 
 .book-tiles dt {
@@ -5638,12 +5912,15 @@ button.line-move[aria-expanded='true'] {
   margin: 0 0 var(--space-3);
 }
 
+/* The page's one tinted band: edge to edge of its column, no border, no radius. */
 .book-habit {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-4) var(--space-5);
+  padding: var(--space-5) var(--space-6);
+  background: var(--surface-2);
 }
 
 .book-habit-text {
@@ -5669,8 +5946,14 @@ button.line-move[aria-expanded='true'] {
 .book-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  align-items: center;
+  gap: var(--space-3);
   margin-top: var(--space-4);
+}
+
+/* A text action first in the row: its words line up with the text above it. */
+.book-actions > .text-button:first-child {
+  margin-left: calc(-1 * var(--space-2));
 }
 
 .book-habit .game-board {
@@ -5680,11 +5963,13 @@ button.line-move[aria-expanded='true'] {
 .book-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-6);
 }
 
 .book-card {
   min-width: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
 }
 
 .book-chart {
@@ -5824,18 +6109,25 @@ button.line-move[aria-expanded='true'] {
   background: var(--surface);
 }
 
+/* More hotspots: hairline rows, the board beside the words and two text actions. */
 .book-hotspots {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-direction: column;
 }
 
 .book-hotspot {
   display: flex;
-  gap: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
+  align-items: flex-start;
+  gap: var(--space-4);
+  padding: var(--space-3) 0;
+}
+
+.book-hotspot:first-child {
+  padding-top: 0;
+}
+
+.book-hotspot + .book-hotspot {
+  border-top: 1px solid var(--border);
 }
 
 .book-hotspot-board {
@@ -5860,33 +6152,61 @@ button.line-move[aria-expanded='true'] {
 }
 
 .book-hotspot .book-actions {
-  margin-top: var(--space-3);
+  gap: var(--space-1);
+  margin-top: var(--space-2);
 }
 
-.book-hotspot .btn-primary,
-.book-hotspot .btn-secondary {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-13);
-}
-
-/* Phones: the openings as a row of chips, the numbers 2×2, the charts one above the other, the boards stacked. */
+/* Phones: the openings a row of tabs (the chosen one underlined), the numbers 2×2 split by a hairline cross, the
+   charts one above the other, the boards stacked; the habit's band reaches the screen's edges. */
 @media (max-width: 760px) {
   .book-body {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-4);
   }
 
   .book-openings {
     flex-direction: row;
     overflow-x: auto;
-    padding-bottom: var(--space-1);
+    border-bottom: 1px solid var(--border);
   }
 
   .book-opening {
     flex: none;
+    padding: var(--space-2) var(--space-3);
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+  }
+
+  .book-opening:first-child {
+    padding-left: 0;
+  }
+
+  .book-opening[aria-pressed='true'] {
+    border-bottom-color: var(--accent);
+  }
+
+  .book-opening:hover:not([aria-pressed='true']) {
+    border-bottom-color: var(--border-strong);
   }
 
   .book-tiles {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .book-tiles > div:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .book-tiles > div:nth-child(n + 3) {
+    margin-top: var(--space-3);
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+  }
+
+  .book-habit {
+    margin: 0 calc(-1 * var(--page-gutter));
+    padding: var(--space-5) var(--page-gutter);
   }
 
   .book-grid {
@@ -5911,7 +6231,8 @@ button.line-move[aria-expanded='true'] {
 }
 
 /* Profile (redesign) — `#/profile`: the signed-out Sign in (Google, an email link, the tilted board beside),
-   the signed-in player card (dark), the sites as tiles, and Sign out with a quiet Delete account. */
+   the signed-in player card (dark; the page's one object), the sites as open columns under ink rules, and Sign
+   out with a quiet Delete account (ui-ux 10: card-less around the card). */
 
 .pf-page {
   gap: 0;
@@ -6008,43 +6329,6 @@ button.line-move[aria-expanded='true'] {
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
-}
-
-.pf-perks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pf-perks li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  font-size: var(--fs-13);
-  font-weight: 500;
-}
-
-.pf-perk-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--success-bg);
-  color: var(--success);
-}
-
-.pf-perk-icon.pf-perk-flame {
-  background: var(--flame-bg);
-  color: var(--flame);
 }
 
 /* Google's button: white, a 1px stroke inside the edge, 12px | G | 10px | text | 12px, 14/20 medium. */
@@ -6156,73 +6440,82 @@ button.line-move[aria-expanded='true'] {
   border-color: var(--danger);
 }
 
-.pf-send,
-.pf-cc-connect {
+/* A field's submit (Send link, Connect): a text button in the accent beside its input, tinted on hover; muted
+   until the field has something to send. */
+.pf-submit {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-width: 104px;
   height: 42px;
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--accent);
+  font-size: var(--fs-14);
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.pf-submit:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.pf-submit:disabled {
+  color: var(--border-soft);
+  cursor: default;
 }
 
 .pf-cc-connect {
   height: 40px;
-  min-width: 96px;
 }
 
-.pf-send:disabled,
-.pf-cc-connect:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
+/* The link is on its way: one line on the page (ui-ux 10), the address muted, then Resend and Change as links
+   (on a phone they wrap together onto a second line). */
 .pf-sent {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--success-border);
-  border-radius: var(--radius-pop);
-  background: var(--success-bg);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--fs-14);
+}
+
+.pf-sent-head,
+.pf-sent-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.pf-sent-actions {
+  column-gap: var(--space-3);
 }
 
 .pf-sent-icon {
   display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--surface);
   color: var(--success);
 }
 
-.pf-sent-text {
-  display: flex;
-  flex: 1 1 160px;
-  flex-direction: column;
-  min-width: 0;
-  font-size: var(--fs-14);
+.pf-sent-icon svg {
+  width: 16px;
+  height: 16px;
 }
 
-.pf-sent-text span {
+.pf-sent-to {
+  min-width: 0;
   color: var(--muted);
   font-size: var(--fs-13);
   overflow-wrap: anywhere;
 }
 
-.pf-sent-actions {
-  display: flex;
-  gap: var(--space-4);
-}
-
-/* The decorative board: smaller than the landing's. (Not faded: its muted labels must keep 4.5:1.) */
+/* The decorative board: smaller than the landing's, alone (no made-up figures beside it, ui-ux 10). */
 .pf-signin-visual {
   position: relative;
   min-width: 0;
@@ -6230,92 +6523,6 @@ button.line-move[aria-expanded='true'] {
 
 .pf-hero {
   height: 460px;
-}
-
-.pf-float {
-  position: absolute;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
-  font-size: var(--fs-13);
-  font-weight: 600;
-}
-
-.pf-float-sync {
-  top: 10%;
-  left: 6%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.pf-float-games {
-  right: 0;
-  bottom: 8%;
-  width: 240px;
-}
-
-.pf-float-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: var(--space-2);
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.pf-float-head strong {
-  color: var(--text);
-  font-family: var(--font-serif);
-  font-size: var(--fs-28);
-  font-weight: 400;
-}
-
-.pf-teaser {
-  display: flex;
-  gap: 3px;
-  height: 44px;
-}
-
-.pf-teaser-seg {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  padding: 0 var(--space-2);
-  overflow: hidden;
-  border-top: 3px solid var(--seg);
-  background: var(--surface-2);
-  font-size: var(--fs-11);
-  line-height: 1.2;
-  white-space: nowrap;
-  transform-origin: left;
-}
-
-.pf-teaser-seg strong {
-  font-size: var(--fs-13);
-}
-
-.pf-teaser-seg span {
-  color: var(--muted);
-}
-
-.pf-seg-book {
-  --seg: var(--stage-book);
-}
-
-.pf-seg-after-book {
-  --seg: var(--stage-after-book);
-}
-
-.pf-seg-middlegame {
-  --seg: var(--stage-middlegame);
-}
-
-.pf-seg-endgame {
-  --seg: var(--stage-endgame);
 }
 
 .pf-live-dot {
@@ -6333,10 +6540,11 @@ button.line-move[aria-expanded='true'] {
 
 /* ---- Signed in ---- */
 
+/* Signed in: the card, the sites and the foot, 48px apart (a section's gap). */
 .pf-hub {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-7);
   width: calc(100% - 2 * var(--page-gutter));
   max-width: 880px;
   margin: var(--space-7) auto 0;
@@ -6433,36 +6641,41 @@ button.line-move[aria-expanded='true'] {
   color: var(--card-ink-muted);
 }
 
+/* The ratings: text rows on the card (ui-ux 10), site · speed, the rating, the trend; the columns line up. */
 .pf-ratings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: baseline;
+  row-gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .pf-rating {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
-  border: 1px solid var(--card-ink-line);
-  border-radius: var(--radius-control);
-  background: var(--card-ink-fill);
-  font-size: var(--fs-12);
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: baseline;
 }
 
-.pf-rating strong {
-  font-size: var(--fs-20);
-}
-
-.pf-rating-speed {
+.pf-rating-name {
   color: var(--card-ink-muted);
+  font-size: var(--fs-13);
+}
+
+/* The gaps are paddings, so a column no row fills (no trend anywhere) takes no room. */
+.pf-rating strong {
+  padding-left: var(--space-3);
+  font-size: var(--fs-20);
+  letter-spacing: -0.01em;
+  text-align: right;
 }
 
 .pf-rating em {
+  padding-left: var(--space-2);
   color: var(--card-ink-muted);
+  font-size: var(--fs-12);
   font-style: normal;
   font-weight: 600;
 }
@@ -6563,13 +6776,14 @@ button.line-move[aria-expanded='true'] {
 }
 
 .pf-section {
-  margin: var(--space-4) 0 0;
+  margin: 0 0 var(--space-4);
 }
 
+/* The sites: two open columns, each under a 2px ink rule (ui-ux 10); stacked on phones. */
 .pf-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -6580,21 +6794,8 @@ button.line-move[aria-expanded='true'] {
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
-  padding: var(--space-5);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
-}
-
-.pf-tile[data-state='not-connected'] {
-  border-style: dashed;
-  background: var(--bg);
-}
-
-.pf-tile[data-invite] {
-  border: 1px solid var(--invite-ring);
-  background: var(--surface);
+  padding-top: var(--space-4);
+  border-top: 2px solid var(--text);
 }
 
 .pf-tile-head {
@@ -6662,18 +6863,19 @@ button.line-move[aria-expanded='true'] {
   height: 10px;
 }
 
+/* "170 games" (the inline number role) and the sync state, on one baseline. */
 .pf-tile-figures {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2) var(--space-5);
 }
 
 .pf-tile-count {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  gap: var(--space-2);
 }
 
 .pf-tile-count strong {
@@ -6684,15 +6886,18 @@ button.line-move[aria-expanded='true'] {
 
 .pf-tile-count span {
   color: var(--muted);
-  font-size: var(--fs-12);
+  font-size: var(--fs-13);
 }
 
 .pf-tile-synced {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-2);
   min-width: 0;
-  padding-bottom: var(--space-1);
+}
+
+.pf-tile-synced > :not(.pf-status-text) {
+  align-self: center;
 }
 
 .pf-status-text {
@@ -6719,6 +6924,7 @@ button.line-move[aria-expanded='true'] {
   flex: 1 1 180px;
 }
 
+/* A small secondary button (My Games' analysis Retry). */
 .btn-secondary.pf-small {
   padding: var(--space-2) var(--space-3);
   font-size: var(--fs-13);
@@ -6758,8 +6964,10 @@ button.line-move[aria-expanded='true'] {
   font-weight: 500;
 }
 
+/* Lichess's sign-in: its own dark button, as wide as its words (full width on phones). */
 .pf-connect-lichess {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
@@ -6780,20 +6988,23 @@ button.line-move[aria-expanded='true'] {
   opacity: 0.6;
 }
 
+/* The ··· menu's toggle: a bare icon, tinted on hover. */
 .pf-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--border);
+  margin-right: calc(-1 * var(--space-2));
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: none;
   color: var(--muted);
   cursor: pointer;
 }
 
-.pf-icon-btn:hover:not(:disabled) {
+.pf-icon-btn:hover:not(:disabled),
+.pf-icon-btn[aria-expanded='true'] {
   background: var(--hover);
   color: var(--text);
 }
@@ -6849,13 +7060,28 @@ button.line-move[aria-expanded='true'] {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--border);
 }
 
 .pf-foot .pf-notice {
   flex-basis: 100%;
+}
+
+/* Sign out: a text button, its text on the column's edge; tinted on hover. */
+.pf-text-btn {
+  margin-left: calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: 500;
+}
+
+.pf-text-btn:hover {
+  background: var(--hover);
 }
 
 .pf-quiet-danger {
@@ -6899,22 +7125,8 @@ button.line-move[aria-expanded='true'] {
   .pf-signin-panel > *,
   .pf-card,
   .pf-tile,
-  .pf-float,
   .pf-sent {
     animation: pf-rise 0.5s var(--ease-out) backwards;
-  }
-
-  .pf-perks,
-  .pf-float-sync {
-    animation-delay: 0.1s;
-  }
-
-  .pf-float-games {
-    animation-delay: 0.3s;
-  }
-
-  .pf-teaser-seg {
-    animation: pf-grow-x 0.7s var(--ease-out) 0.4s backwards;
   }
 
   .pf-days span {
@@ -6927,12 +7139,6 @@ button.line-move[aria-expanded='true'] {
 
   .pf-live-dot:not([data-error]) {
     animation: pf-live 2s infinite;
-  }
-
-  .pf-tile[data-invite] {
-    animation:
-      pf-rise 0.5s var(--ease-out) backwards,
-      pf-invite 2.4s ease-in-out 1s infinite;
   }
 
   .pf-bar-fill {
@@ -6957,12 +7163,6 @@ button.line-move[aria-expanded='true'] {
   from {
     opacity: 0;
     transform: translateY(12px);
-  }
-}
-
-@keyframes pf-grow-x {
-  from {
-    transform: scaleX(0);
   }
 }
 
@@ -6997,16 +7197,6 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-@keyframes pf-invite {
-  0%,
-  100% {
-    box-shadow: var(--shadow-pulse-invite);
-  }
-  50% {
-    box-shadow: var(--shadow-pulse-invite-out);
-  }
-}
-
 @media (max-width: 760px) {
   .pf-title {
     font-size: var(--fs-34);
@@ -7019,23 +7209,19 @@ button.line-move[aria-expanded='true'] {
     margin-top: var(--space-2);
   }
 
+  /* The board's shadow is wider than a phone: the page clips it at the screen's edges (clipping the board's own
+     box would cut the shadow off flat under the board). */
+  .pf-page {
+    overflow-x: clip;
+  }
+
   .pf-signin-visual {
     order: -1;
-    overflow-x: clip;
   }
 
   .pf-signin .pf-hero {
     margin: calc(-1 * var(--space-7)) 0 calc(-1 * var(--space-8));
     transform: scale(0.75);
-  }
-
-  .pf-float-sync {
-    top: 2%;
-  }
-
-  .pf-float-games {
-    bottom: 0;
-    width: 196px;
   }
 
   .pf-state,
@@ -7058,9 +7244,8 @@ button.line-move[aria-expanded='true'] {
   }
 
   .pf-ratings {
-    flex-direction: row;
-    flex-wrap: wrap;
     width: 100%;
+    grid-template-columns: max-content max-content 1fr;
   }
 
   .pf-stats {
@@ -7086,5 +7271,9 @@ button.line-move[aria-expanded='true'] {
 
   .pf-tiles {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pf-connect-lichess {
+    align-self: stretch;
   }
 }

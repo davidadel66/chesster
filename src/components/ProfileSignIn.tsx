@@ -55,17 +55,6 @@ export function SignIn({ farewell }: { farewell: Notice | null }) {
         <h1 id="pf-signin-title" className="pf-title">
           Sign in
         </h1>
-        <ul className="pf-perks" aria-label="With an account">
-          <li>
-            <span className="pf-perk-icon">{Icon.sync}</span>Synced
-          </li>
-          <li>
-            <span className="pf-perk-icon">{Icon.check}</span>Games analysed
-          </li>
-          <li>
-            <span className="pf-perk-icon pf-perk-flame">{Icon.flame}</span>Streak kept
-          </li>
-        </ul>
         {sent === null ? (
           <>
             <GoogleButton onProblem={(text) => setNotice(text === null ? null : { kind: 'error', text })} />
@@ -93,7 +82,7 @@ export function SignIn({ farewell }: { farewell: Notice | null }) {
                   }}
                   onBlur={() => email.trim() !== '' && setProblem(emailProblem(email))}
                 />
-                <button type="submit" className="btn-secondary pf-send" data-testid="signin-email-send" disabled={sending || email.trim() === ''}>
+                <button type="submit" className="pf-submit" data-testid="signin-email-send" disabled={sending || email.trim() === ''}>
                   {sending ? (
                     <>
                       <Spinner /> Sending…
@@ -111,13 +100,15 @@ export function SignIn({ farewell }: { farewell: Notice | null }) {
             </form>
           </>
         ) : (
-          <div className="pf-sent" role="status" data-testid="signin-sent">
-            <span className="pf-sent-icon">{Icon.mail}</span>
-            <div className="pf-sent-text">
+          <p className="pf-sent" role="status" data-testid="signin-sent">
+            <span className="pf-sent-head">
+              <span className="pf-sent-icon">{Icon.mail}</span>
               <strong>Check your inbox</strong>
-              <span data-testid="signin-sent-to">{sent.to}</span>
-            </div>
-            <div className="pf-sent-actions">
+              <span className="pf-sent-to" data-testid="signin-sent-to">
+                {sent.to}
+              </span>
+            </span>
+            <span className="pf-sent-actions">
               <button type="button" className="pf-link" data-testid="signin-resend" disabled={sent.again === 'sending'} onClick={() => void resend()}>
                 {sent.again === 'sending' ? 'Sending…' : sent.again === 'sent' ? 'Sent again' : 'Resend'}
               </button>
@@ -125,15 +116,16 @@ export function SignIn({ farewell }: { farewell: Notice | null }) {
                 type="button"
                 className="pf-link"
                 data-testid="signin-change"
+                aria-label="Change email"
                 onClick={() => {
                   setSent(null)
                   setNotice(null)
                 }}
               >
-                Change email
+                Change
               </button>
-            </div>
-          </div>
+            </span>
+          </p>
         )}
         {notice && <NoticeLine testId="profile-notice" notice={notice} />}
       </section>
@@ -175,8 +167,8 @@ function GoogleButton({ onProblem }: { onProblem: (text: string | null) => void 
   )
 }
 
-// The Italian's first twelve plies, looped on the tilted board. The visual is decorative (aria-hidden): its
-// My Games figures below are placeholders, not anyone's data.
+// The Italian's first twelve plies, looped on the tilted board. The visual is decorative (aria-hidden), and
+// shows no figures: signed out, there are none to show (ui-ux 10).
 const LINE = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5', 'c2c3', 'g8f6', 'd2d4', 'e5d4', 'c3d4', 'c5b4']
 const PLY_MS = 1400
 const HOLD_MS = 3200
@@ -193,7 +185,7 @@ function BoardLoop({ size }: { size: number }) {
   return <AnimatedBoard key={cycle} moves={LINE} played={played} size={size} upright />
 }
 
-/** The decorative side: the landing's tilted board, a "Synced" chip and a My Games card, toned down. */
+/** The decorative side: the landing's tilted board, toned down, alone. */
 function SignInVisual() {
   const [ref, width] = useWidth(520)
   const board = Math.round(Math.min(340, Math.max(220, width - 180)))
@@ -203,29 +195,6 @@ function SignInVisual() {
         <div className="hero-shadow" />
         <div className="hero-board">
           <BoardLoop size={board} />
-        </div>
-      </div>
-      <div className="pf-float pf-float-sync">
-        <span className="pf-live-dot" />
-        Synced
-      </div>
-      <div className="pf-float pf-float-games">
-        <div className="pf-float-head">
-          <span>Your games</span>
-          <strong>87%</strong>
-        </div>
-        <div className="pf-teaser">
-          {[
-            ['book', '9', 'Book', 9],
-            ['after-book', '91%', 'After book', 8],
-            ['middlegame', '84%', 'Middle', 18],
-            ['endgame', '77%', 'End', 11],
-          ].map(([k, v, label, grow]) => (
-            <div key={k} className={`pf-teaser-seg pf-seg-${k}`} style={{ flexGrow: grow as number }}>
-              <strong>{v}</strong>
-              <span>{label}</span>
-            </div>
-          ))}
         </div>
       </div>
     </div>

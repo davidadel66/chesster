@@ -51,7 +51,8 @@ test('connections: a failed read shows on each row with Retry, and Retry loads t
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
   await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'error');
-  await expect(page.getByTestId('connection-lichess-error')).toContainText('the database is unavailable');
+  // Short text, never the database's own words (ui-ux 04, 10): a read that failed with an answer is the title alone.
+  await expect(page.getByTestId('connection-lichess-error')).toHaveText('Didn’t load');
   await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-state', 'error');
   await expect(page.getByTestId('profile-connections')).not.toContainText('not connected');
   fake.connectionsDown = false;
@@ -368,6 +369,101 @@ test('signed out: one block with Sign in, and no account sections', async ({ pag
   await expect(page.getByTestId('profile-foot')).toHaveCount(0);
 });
 
+// ---- Card-less (ui-ux 10): the player card is the page's one object; everything else is lines, spacing and type.
+
+/**
+ * Each element under `root` that draws a box (a fill, a shadow, a border on more than one side, or a border
+ * thicker than a hairline that isn't the 2px ink rule on top), except what `skip` matches (and its insides).
+ */
+async function boxes(page: Page, root: string, skip: string): Promise<string[]> {
+  return page.locator(root).evaluateAll(
+    (roots, skipSel) => {
+      type El = { matches(s: string): boolean; closest(s: string): unknown; querySelectorAll(s: string): ArrayLike<El>; className: unknown; tagName: string; getAttribute(n: string): string | null };
+      const g = globalThis as unknown as { getComputedStyle(el: unknown): Record<string, string> };
+      const out: string[] = [];
+      for (const r of roots as unknown as El[]) {
+        for (const el of [r, ...Array.from(r.querySelectorAll('*'))]) {
+          if (el.closest(skipSel)) continue;
+          const cs = g.getComputedStyle(el);
+          const name = `${el.tagName.toLowerCase()}${el.getAttribute('data-testid') ? `[${el.getAttribute('data-testid')}]` : ''}.${String(el.getAttribute('class') ?? '')}`;
+          if (cs.boxShadow !== 'none') out.push(`${name}: shadow ${cs.boxShadow}`);
+          if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') out.push(`${name}: fill ${cs.backgroundColor}`);
+          if (cs.backgroundImage !== 'none') out.push(`${name}: image ${cs.backgroundImage.slice(0, 40)}`);
+          const sides = ['Top', 'Right', 'Bottom', 'Left'].filter((s) => cs[`border${s}Style`] !== 'none' && parseFloat(cs[`border${s}Width`]) > 0);
+          if (sides.length > 1) out.push(`${name}: border on ${sides.join(', ')}`);
+          for (const s of sides) if (parseFloat(cs[`border${s}Width`]) > 1 && !(s === 'Top' && cs.borderTopWidth === '2px')) out.push(`${name}: a ${cs[`border${s}Width`]} ${s} border`);
+        }
+      }
+      return out;
+    },
+    skip,
+  );
+}
+
+test('signed out: no made-up figures beside the board (no “87%”, no floating Synced pill); the perk pills are gone', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await installFakeSupabase(page);
+  await page.goto('/#/profile');
+  const out = page.getByTestId('profile-signed-out');
+  await expect(out).toBeVisible();
+  await expect(page.locator('.pf-signin-visual .hero-board'), 'the tilted board stays').toBeVisible();
+  await expect(out.getByText('87%')).toHaveCount(0);
+  await expect(out.getByText(/Your games|After book|Middle/)).toHaveCount(0);
+  await expect(page.locator('.pf-signin-visual').getByText('Synced')).toHaveCount(0);
+  // The page is the title, Google's button and the email field (ui-ux 10: the perks went, rather than a line under the title).
+  await expect(out.getByText(/Games analysed|Streak kept/)).toHaveCount(0);
+  await expect(out.locator('li')).toHaveCount(0);
+});
+
+test('signed out: “Check your inbox” after sending is one line on the page with Resend, no box', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await installFakeSupabase(page);
+  await page.goto('/#/profile');
+  await page.getByTestId('signin-email').fill('david@example.com');
+  await page.getByTestId('signin-email-send').click();
+  const sent = page.getByTestId('signin-sent');
+  await expect(sent).toContainText('Check your inbox');
+  await expect(sent.getByTestId('signin-sent-to')).toHaveText('david@example.com');
+  await expect(sent.getByTestId('signin-resend')).toHaveText('Resend');
+  expect((await sent.boundingBox())!.height, 'one line').toBeLessThan(28);
+  expect(await boxes(page, '[data-testid="signin-sent"]', '.never'), 'no box').toEqual([]);
+});
+
+/** What may draw a box on the signed-in page: the player card (the one object), what floats, and marks that aren't surfaces. */
+const NOT_SURFACES = [
+  '[data-testid="profile-signed-in"]', // the player card
+  'dialog',
+  '.pf-menu-list', // the ··· menu's popover
+  '.pf-mark', // a site's logo
+  '.pf-verified', // the verified tick
+  '.pf-live-dot', // the sync state's dot
+  '.pf-bar', // the analysis bar (track and fill)
+  'input', // borders only on inputs
+].join(', ');
+
+test('signed in: the player card is the only surface; each site is an open column under a 2px ink rule', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const fake = await installFakeSupabase(page, {
+    connections: [lichess(), { platform: 'chesscom', username: 'davidb', verified: false, last_synced_at: new Date().toISOString(), last_error: null }],
+    games: [rated('l1', 'lichess', 'blitz', 1, 1847), rated('c1', 'chesscom', 'rapid', 3, 1720)],
+  });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-state', 'connected');
+  await expect(page.getByTestId('connection-lichess-games')).toBeVisible();
+  await expect(page.getByTestId('profile-signed-in')).toHaveCSS('background-image', /gradient/);
+  expect(await boxes(page, 'main', NOT_SURFACES), 'nothing else draws a box').toEqual([]);
+  for (const site of ['lichess', 'chesscom']) {
+    const column = page.getByTestId(`connection-${site}`);
+    await expect(column).toHaveCSS('border-top', /^2px solid rgb\(28, 25, 23\)/); // --text
+    await expect(column).toHaveCSS('box-shadow', 'none');
+    await expect(column).toHaveCSS('border-radius', '0px');
+  }
+  // The ··· menu keeps its popover.
+  await page.getByTestId('connection-lichess-menu').click();
+  await expect(page.locator('.pf-menu-list')).toHaveCSS('box-shadow', /rgba/);
+});
+
 // Accounts offline (ui-ux 04): with the account service down (a paused project), a sign-in says so on the page
 // instead of leaving for a browser error; the probe runs only on a press or a submit.
 const healthChecks = (fake: { requests: string[] }) => fake.requests.filter((r) => r.includes('/auth/v1/health'));
@@ -442,7 +538,7 @@ const rated = (id: string, platform: 'lichess' | 'chesscom', speed: string, days
   summary: { source: platform, playedAt: Date.now() - daysAgo * DAY, side: 'black', speed, ratings: { white: 1500, black: rating }, inBookPlies: 4, needed: [] },
 });
 
-test('the player card: name, email, since when, a rating chip per site with its 30-day change, the numbers and the last 28 days', async ({ page }) => {
+test('the player card: name, email, since when, a rating row per site with its 30-day change, the numbers and the last 28 days', async ({ page }) => {
   const today = new Date();
   const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
@@ -470,8 +566,12 @@ test('the player card: name, email, since when, a rating chip per site with its 
   await expect(card.getByTestId('profile-name')).toHaveText('david');
   await expect(card.getByTestId('profile-email')).toHaveText('david@example.com');
   await expect(card.getByTestId('profile-since')).toHaveText(/^Since (Sep|Oct) 2026$/); // the fake account was made 2026-10-01T00:00Z, local time either side
-  await expect(card.getByTestId('profile-rating-lichess')).toHaveText('Lichess 1847Blitz+12');
-  await expect(card.getByTestId('profile-rating-chesscom'), 'no game 30 days older: no change').toHaveText('Chess.com 1720Rapid');
+  // Text rows (ui-ux 10): site · speed, the rating, the trend's arrow in its colour; no chip boxes.
+  const lichessRating = card.getByTestId('profile-rating-lichess');
+  await expect(lichessRating).toHaveText('Lichess · Blitz1847↑up 12');
+  await expect(lichessRating.locator('[data-trend="up"]')).toHaveCSS('color', 'rgb(74, 222, 128)'); // --rating-up
+  await expect(card.getByTestId('profile-rating-chesscom'), 'no game 30 days older: no change').toHaveText('Chess.com · Rapid1720');
+  expect(await boxes(page, '[data-testid^="profile-rating-"]', '.never'), 'no chip boxes').toEqual([]);
   await expect(card.getByTestId('profile-streak')).toHaveText('1');
   await expect(card.getByTestId('profile-known')).toHaveText('2');
   await expect(card.getByTestId('profile-openings')).toHaveText('2');
@@ -482,14 +582,19 @@ test('the player card: name, email, since when, a rating chip per site with its 
   await expect(page.getByRole('heading', { level: 2, name: 'Sites' })).toBeVisible();
 });
 
-test('a new account (nothing connected): the inviting first run, dashes for the numbers, no rating chip', async ({ page }) => {
+test('a new account (nothing connected): the first run on the page, no box (a heading and the connect actions), dashes for the numbers, no rating', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' }); // a still screenshot
   const fake = await installFakeSupabase(page);
   await presetSignedIn(page, fake);
   await page.goto('/#/profile');
   await expect(page.getByRole('heading', { level: 2, name: 'Bring your games' })).toBeVisible();
-  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-invite', 'true');
-  await expect(page.getByTestId('connection-chesscom')).toHaveAttribute('data-invite', 'true');
+  await expect(page.getByTestId('connect-lichess')).toBeVisible();
+  await expect(page.getByTestId('chesscom-username')).toBeVisible();
+  for (const site of ['lichess', 'chesscom']) await expect(page.getByTestId(`connection-${site}`)).toHaveAttribute('data-state', 'not-connected');
+  // The connect actions are the controls on it; nothing holds them in a box.
+  expect(await boxes(page, 'main', `${NOT_SURFACES}, .pf-connect-lichess, .pf-cc-connect`), 'no box').toEqual([]);
+  const sites = page.getByTestId('profile-connections');
+  await expect(sites.locator('p'), 'no description line').toHaveCount(0);
   for (const stat of ['profile-streak', 'profile-known', 'profile-openings', 'profile-analysed']) await expect(page.getByTestId(stat)).toHaveText('—');
   await expect(page.locator('[data-testid^="profile-rating-"]')).toHaveCount(0);
   await page.screenshot({ path: 'test-results/profile-1440-new.png', fullPage: true });
@@ -554,6 +659,10 @@ test('390px wide: no state scrolls sideways (signed out, link sent, new account,
   await expect(page.getByTestId('connection-chesscom-status')).toContainText('last sync failed');
   await expect(page.getByTestId('profile-rating-lichess')).toBeVisible();
   expect(await sideways(page)).toBe(0);
+  const [lichessColumn, chesscomColumn] = [await page.getByTestId('connection-lichess').boundingBox(), await page.getByTestId('connection-chesscom').boundingBox()];
+  expect(chesscomColumn!.y, 'the site columns stack').toBeGreaterThan(lichessColumn!.y + lichessColumn!.height);
+  expect(chesscomColumn!.x).toBe(lichessColumn!.x);
+  expect(await boxes(page, 'main', NOT_SURFACES), 'no boxes at 390 either').toEqual([]);
   await page.screenshot({ path: 'test-results/profile-390-signed-in.png', fullPage: true });
 });
 
