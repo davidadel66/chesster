@@ -1869,7 +1869,7 @@ button:disabled {
 
 /* The Hint button names the rung the next press gives. */
 .hint-rung {
-  color: var(--edge);
+  color: var(--muted);
   font-weight: 400;
 }
 
@@ -5921,11 +5921,10 @@ button.line-move[aria-expanded='true'] {
   gap: 16px;
 }
 
-/* The decorative board: smaller and quieter than the landing's. */
+/* The decorative board: smaller than the landing's. (Not faded: its muted labels must keep 4.5:1.) */
 .pf-signin-visual {
   position: relative;
   min-width: 0;
-  opacity: 0.92;
 }
 
 .pf-hero {

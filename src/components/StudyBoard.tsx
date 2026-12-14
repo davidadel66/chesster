@@ -1,6 +1,7 @@
+import { cloneElement } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { Chessboard } from 'react-chessboard'
-import type { ChessboardOptions } from 'react-chessboard'
+import { Chessboard, defaultPieces } from 'react-chessboard'
+import type { ChessboardOptions, PieceRenderObject } from 'react-chessboard'
 import type { Side } from '../openings'
 import type { Evaluation } from '../tree/types'
 import { EvalBar } from './EvalBar'
@@ -19,6 +20,19 @@ interface StudyBoardProps {
 const ALPHA_NOTATION: CSSProperties = { fontSize: 11, fontWeight: 600, bottom: 3, right: 4, pointerEvents: 'none' }
 const NUMERIC_NOTATION: CSSProperties = { fontSize: 11, fontWeight: 600, top: 3, left: 4, pointerEvents: 'none' }
 
+const PIECE_NAMES: Record<string, string> = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' }
+
+/**
+ * The cburnett pieces, each named ("White knight"): react-chessboard wraps every piece in a draggable
+ * role="button" with no name of its own, so the piece's picture gives it one (axe: aria-command-name).
+ */
+const NAMED_PIECES: PieceRenderObject = Object.fromEntries(
+  Object.entries(defaultPieces).map(([code, render]) => {
+    const name = `${code[0] === 'w' ? 'White' : 'Black'} ${PIECE_NAMES[code[1]]}`
+    return [code, (props?: Parameters<typeof render>[0]) => cloneElement(render(props), { role: 'img', 'aria-label': name })]
+  }),
+)
+
 interface BoardProps {
   fen: string
   orientation?: Side // the side at the bottom (coordinates follow it); White when absent (the landing)
@@ -34,6 +48,7 @@ export function Board({ fen, orientation = 'white', options, children }: BoardPr
         options={{
           alphaNotationStyle: ALPHA_NOTATION,
           numericNotationStyle: NUMERIC_NOTATION,
+          pieces: NAMED_PIECES,
           ...options,
           boardOrientation: orientation,
           position: fen,
