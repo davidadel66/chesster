@@ -41,7 +41,7 @@ export function EngineShowcase({ config, active }: { config: OpeningConfig; acti
     <div className="engine-visual">
       <div className="engine-board-row">
         <EvalBar evaluation={evaluation} />
-        <div className="board-card engine-board">
+        <div className="engine-board">
           <Board
             fen={fen}
             options={{
