@@ -1,6 +1,6 @@
 # 10: Profile: card-less around the player card
 
-Status: ready-for-agent
+Status: built (feat/ui-ux-10)
 
 Blocked by: 04 (both touch `ProfileSignIn.tsx`: the offline notice and the short error text)
 
@@ -49,4 +49,50 @@ Ticket 01 must have landed (tokens); it is in this ticket's history through 04.
 
 ## As built
 
-(to fill in)
+Branch `feat/ui-ux-10`.
+
+### What exists now
+
+**Signed out** (`src/components/ProfileSignIn.tsx`, CSS "Signed out" in the Profile section of `src/App.css`)
+- The page is the title, Google's button, "or" and the email field, with the tilted board beside it (above it on phones), alone. The floating "Synced" pill and the "Your games 87%" card with its made-up stage figures are gone (`SignInVisual` is the board only; `.pf-float*`, `.pf-teaser*`, `.pf-seg-*` and the `pf-grow-x` keyframes removed).
+- The three perk pills (`.pf-perks`) are gone, not turned into a line (see the doors below).
+- "Check your inbox" (`.pf-sent`, `signin-sent`) is one line on the page, no box: a small mail icon in `--success`, **Check your inbox**, the address muted, then Resend and Change as accent links (`.pf-sent-head` and `.pf-sent-actions` wrap as two groups, so on a phone the links go together onto a second line). Change carries `aria-label="Change email"`. At 1440 the line is 397px of the 400px column.
+- Send link is a text submit (`.pf-submit`: accent 14/600, tinted on hover, `--border-soft` while disabled) beside the bordered field. Google's button is unchanged (Google's branding).
+- Phones: the board's shadow (wider than the screen) is clipped by the page (`.pf-page { overflow-x: clip }` at ≤ 760px), not by the board's own box, which had cut the shadow off flat under the board.
+
+**Signed in** (`src/components/ProfilePage.tsx`, CSS "Signed in")
+- The player card is unchanged as an object (dark, radius, shadow, the stats with their hairlines, the "Since" chip).
+- Its ratings (`RatingRow`, was `RatingChipView`) are text rows in a subgrid: "Lichess · Blitz" muted 13, the rating Inter 600 20 (in the number role list), then the 30-day trend: `↑12` in `--rating-up`, `↓40` in `--rating-down` (the arrow `aria-hidden`, a visually hidden "up"/"down" before the number), `±0` muted. No site mark, no border, no fill. The column gaps are paddings, so a grid with no trend anywhere ends flush with the card's edge.
+- The sites (`.pf-tiles`, each `.pf-tile`): two open columns 32px apart, each under a 2px `--text` ink rule, 16px below it to the content; no border, fill, radius or shadow (the dashed not-connected tile and the first run's pulsing ring are gone, with `data-invite`, the `invite` prop, `--invite-ring*`, `--shadow-pulse-invite*` and `@keyframes pf-invite`). Stacked under 760px. Inside: the mark, name and user, the ··· toggle; then "170 games" on one baseline (the count Inter 600 24, "games" muted 13) with the sync state on the same baseline at the right; the analysis bar; Your games →.
+- The ··· toggle (`.pf-icon-btn`) is a bare icon, `--hover` tint on hover and while open; its menu keeps the overlay surface.
+- Retry (a failed read, a failed sync) is an accent text link (`.pf-link`); Sign out is a text button (`.pf-text-btn`, text on the column's edge, tinted on hover); Delete account stays the quiet danger link; both dialogs keep their surface.
+- Chess.com's Connect is the same text submit as Send link; Lichess's dark connect button is as wide as its words above 760px (full width on phones).
+- A failed read of the connections says "Didn’t load", plus " · Accounts are offline right now" / " · Wait a minute, then try again" when `accountProblem('load', …)` has words for it, never the database's own message (ticket 04 deferred this to here).
+- Spacing: the card, the sites and the foot are 48px apart (`.pf-hub` gap); the section heading sits 16px over the rules; the foot is its hairline with 16px under it.
+- **First run**: the same page with "Bring your games" over the two columns (mark, "Not connected", the connect action), no box and no line under the heading. **States** (accounts off, checking) were already on the page with no box; unchanged.
+
+**Tests**
+- `e2e/profile.spec.ts`: a `boxes(page, root, skip)` helper (a fill, a background image, a shadow, a border on more than one side, or a border thicker than a hairline other than the 2px top rule). New tests: signed out shows no "87%", no stage figures, no floating "Synced", no perk list; the inbox notice is one line (under 28px) with Resend and no box; signed in with both sites, nothing under `main` draws a box except the card, dialogs, the menu popover, the site marks, the verified tick, the live dot, the analysis bar and inputs, each column has the 2px `--text` top rule, no shadow, no radius, and the menu keeps its popover. Changed: the player card test reads the rating rows ("Lichess · Blitz1847↑up 12", the arrow's colour, no boxes); the first-run test checks the heading, the connect actions, no box and no line instead of `data-invite`; the 390 test also checks the columns stack and nothing draws a box; the failed-read test expects "Didn’t load" without the raw words.
+- `e2e/screens.ts`: a `profile-new` screen (first run), so `npm run shots` and the axe check cover it.
+
+### Two-way doors decided
+
+- **The perks went** rather than becoming one line. With them, "Synced · Games analysed · Streak kept" sat under the title as a description line; the owner's rule is short titles with no description lines, and the shots read calmer as title, Google, email. Putting the line back is one `<p>` (the test allows either).
+- **The trend is an arrow and the magnitude** (`↑12`, `↓40`), as the ticket says, with `±0` for no change; the site is named in text (no mark) in the rating rows.
+- **"Change email" reads "Change"** (named "Change email" for screen readers) so the inbox line fits one line in the 400px column.
+- **Send link and Chess.com's Connect are text submits**, not bordered or filled buttons (card-less rules 7 and 10: one filled button per screen, borders only on inputs). On the first run the one filled button is Lichess's connect (its own sign-in, like Google's).
+- **Lichess's connect button is as wide as its words** on desktop (a full-width dark bar was the heaviest thing on the first run); full width on phones.
+- **"170 games" on one line** with the sync state on its baseline, instead of the number over a "games" label: the column reads as text, and the e2e text ("170games") is unchanged.
+- **Retry is an accent link, Sign out a text button** (they were bordered `btn-secondary` boxes).
+- **`.btn-secondary.pf-small` stays** in the CSS: My Games' analysis Retry (`AnalysisProgress.tsx`) uses it; ticket 09 owns that page.
+- **The "Since" chip on the card stays** (ticket 01's one chip; the card is the object and keeps its insides apart from the rating chips the ticket names).
+- **The failed-read text mapping** (ticket 04's deferral) is done here because it is the tile being restyled; the sync errors ("last sync failed: …", "The sync failed: …") still show the API's and sites' words (pinned by `synced.test.ts`; a later pass over sync errors).
+
+### Checks
+
+- `npm run lint` clean; `npm test` 85 files, 3018 passed; `npm run build` ok.
+- `E2E_PORT=5310 CI=1 npx playwright test e2e/profile.spec.ts e2e/account.spec.ts` 37 passed; `e2e/a11y.spec.ts -g profile` 3 passed (profile-out, profile, profile-new).
+
+### Shots
+
+Before/after in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/10/{before,after}/` (script `profile.shots.ts`, config `shots.config.ts` there): `profile-out`, `profile` and `profile-new` at 1440×900, 1366×650, 1100×800 and 390×844; `profile-sent`, `profile-rich` (ratings with trends, one site failed) and `profile-failed` (a sync notice with Retry) at 1440 and 390; `profile-menu` (the ··· menu open) at 1440. `npm run shots -- -g profile` after: `.../built/10/after-npm-shots/`.
