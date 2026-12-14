@@ -2,7 +2,7 @@ import { withoutLevel } from '../progress/progress'
 import type { GameSummary } from '../progress/progress'
 import type { Connection } from './connections'
 import { fetchAllPages } from './paging'
-import { supabase } from './supabase'
+import { getSupabase } from './supabase'
 
 /**
  * The account's games (profiles 03): read through row-level security, every row in pages ordered by id (the
@@ -11,7 +11,7 @@ import { supabase } from './supabase'
  * Rejects when a page fails.
  */
 export async function loadAccountGames(userId: string): Promise<Record<string, GameSummary>> {
-  const client = supabase
+  const client = await getSupabase()
   if (!client) return {}
   const rows = await fetchAllPages(async (from, to, first) => {
     const { data, error, count } = await client.from('games').select('id, summary', first ? { count: 'exact' } : undefined).eq('user_id', userId).order('id').range(from, to)
@@ -30,12 +30,14 @@ export function gamesOfRows(rows: readonly { id: string; summary: GameSummary }[
 
 /** How many of the account's games came from a site (the Disconnect confirmation); null when it can't be read. */
 export async function countSiteGames(userId: string, platform: Connection['platform']): Promise<number | null> {
+  const supabase = await getSupabase().catch(() => null)
   if (!supabase) return null
   const { count, error } = await supabase.from('games').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('platform', platform)
   return error || count === null ? null : count
 }
 
 export async function saveBotGame(userId: string, id: string, game: GameSummary): Promise<boolean> {
+  const supabase = await getSupabase().catch(() => null)
   if (!supabase) return false
   const { error } = await supabase
     .from('games')

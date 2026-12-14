@@ -506,6 +506,7 @@ dialog::backdrop {
 .serif,
 .brand,
 .app-header h1,
+.app-header .loading-title,
 .panel-opening,
 .hero-title,
 .story-h2,
@@ -700,7 +701,8 @@ dialog::backdrop {
   display: contents;
 }
 
-.app-header h1 {
+.app-header h1,
+.app-header .loading-title {
   margin: 0;
   font-size: var(--fs-24);
   line-height: 1;
@@ -2857,7 +2859,8 @@ button.line-move[aria-expanded='true'] {
     min-height: 36px;
   }
 
-  .app-header h1 {
+  .app-header h1,
+  .app-header .loading-title {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -3488,6 +3491,126 @@ button.line-move[aria-expanded='true'] {
 .skeleton-panel {
   height: 320px;
   border-radius: var(--radius-pop);
+}
+
+/* ---- Loading shells (ui-ux 20): a lazy page's header, then its layout as placeholders, the board where the board
+   will land (Explore's column and Practice's are drawn with their own rules, so the sizes follow them) ---- */
+
+.loading-board {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-board);
+}
+
+/* Its squares, faintly: the light ones (a8, h1) a little lighter, so the block reads as a board. */
+.loading-board::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-board);
+  background: conic-gradient(transparent 25%, var(--skeleton-shine) 0 50%, transparent 0 75%, var(--skeleton-shine) 0) 0 0 / 25% 25%;
+  opacity: 0.25;
+  content: '';
+}
+
+/* Practice: the shell's padding and the header row over the board, as PracticePanel's at 1100px and wider. */
+.loading-drill {
+  display: grid;
+  justify-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-4) var(--drill-pad-x);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.loading-drill-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: var(--drill-board-size);
+}
+
+.loading-drill-head {
+  min-height: 36px;
+}
+
+/* Explore: the tree's column and the moves panel's, empty, around the eval bar and the board. */
+.loading-tree {
+  border-right: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.loading-side {
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.board-area .loading-board {
+  width: var(--board-size);
+}
+
+.loading-eval {
+  width: var(--eval-w);
+  height: var(--board-size);
+  border-radius: var(--radius-mini);
+}
+
+.study-bar.loading-study-bar {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .loading-tree {
+    display: none;
+  }
+
+  .study-bar.loading-study-bar {
+    display: flex;
+  }
+}
+
+@media (max-width: 760px) {
+  .loading-side {
+    display: none;
+  }
+
+  .loading-drill {
+    padding-block: var(--space-3);
+  }
+}
+
+/* The gallery: the stage's backdrop, and the stats column's first lines (the name, then the description). */
+.loading-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.loading-lines--text {
+  gap: var(--space-2);
+}
+
+.loading-line {
+  width: 100%;
+  max-width: 360px;
+  height: 14px;
+}
+
+.loading-line--eyebrow {
+  width: 72px;
+  height: 10px;
+}
+
+.loading-line--title {
+  width: 70%;
+  height: 40px;
+}
+
+.loading-line--short {
+  width: 55%;
 }
 
 @media (prefers-reduced-motion: no-preference) {
