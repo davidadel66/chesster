@@ -8,9 +8,13 @@ import '@fontsource/instrument-serif/400-italic.css'
 // otherwise outranks it, so the later load changes nothing.
 import './App.css'
 import { Root } from './Root'
+import { registerServiceWorker } from './pwa/register'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Root />
   </StrictMode>,
 )
+
+// Installable, with offline Practice (ui-ux 21): the worker exists only in a production build.
+if (import.meta.env.PROD) registerServiceWorker()

@@ -5,8 +5,9 @@ const PORT = Number(process.env.E2E_PORT ?? 5199)
 
 export default defineConfig({
   testDir: 'e2e',
-  // e2e/shots is `npm run shots` (playwright.shots.config.ts), never part of the suite.
-  testIgnore: ['**/shots/**'],
+  // e2e/shots is `npm run shots` (playwright.shots.config.ts) and e2e/pwa is `npm run e2e:pwa` (a production build,
+  // playwright.pwa.config.ts): never part of the suite.
+  testIgnore: ['**/shots/**', '**/pwa/**'],
   projects: [
     {
       name: 'chromium',
