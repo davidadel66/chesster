@@ -74,3 +74,73 @@ export function checkLayers(fen: string): SquareLayer[] {
   const king = checkedKing(fen)
   return king === null ? [] : [[king, CHECK]]
 }
+
+// Your own marks (ui-ux 8.7): a right-click rings a square, a right-drag draws an arrow (react-chessboard's own), in
+// Lichess's colours by the key held. Both go with the position: a move clears them, and so does a left click.
+
+/** A mark's colour. */
+export type MarkColour = 'green' | 'red' | 'blue'
+
+/** The keys held as a mark is made (a mouse event has them). */
+export interface MarkKeys {
+  shiftKey: boolean
+  ctrlKey: boolean
+  altKey: boolean
+  metaKey: boolean
+}
+
+/**
+ * The colour the keys held give: none green, Shift or Ctrl red, Alt or Meta blue. Alt wins over Shift and Shift
+ * over Meta, the order react-chessboard reads them in for an arrow, so a ring and an arrow drawn alike match.
+ */
+export function markColour(keys: MarkKeys): MarkColour {
+  if (keys.altKey) return 'blue'
+  if (keys.shiftKey || keys.ctrlKey) return 'red'
+  return keys.metaKey ? 'blue' : 'green'
+}
+
+/** The squares you have ringed, each with its colour. */
+export type Rings = Readonly<Record<string, MarkColour>>
+
+/** A right-click on `square`: rings it, takes its ring off when it has one of this colour, else recolours it. */
+export function toggleRing(rings: Rings, square: string, colour: MarkColour): Rings {
+  if (rings[square] !== colour) return { ...rings, [square]: colour }
+  const { [square]: _off, ...rest } = rings
+  return rest
+}
+
+/**
+ * A ring near the square's edge, as an image: it sits over the tints and the dots, and beside a hint's ring (a
+ * shadow), which it never wipes. Wider out than a capture's ring, so both show on one square.
+ */
+const ring = (colour: MarkColour): CSSProperties => ({
+  backgroundImage: `radial-gradient(circle closest-side, transparent 0 84%, var(--mark-${colour}) 86% 97%, transparent 99%)`,
+})
+
+/** Your rings as layers (paintSquares), each over whatever the board already draws on its square. */
+export function ringLayers(rings: Rings): SquareLayer[] {
+  return Object.entries(rings).map(([square, colour]) => [square, ring(colour)])
+}
+
+/** A token's value as the page computes it ('' with no document). */
+export function cssToken(token: string): string {
+  return typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue(token)
+}
+
+/** The marks' colours as the light theme sets them (App.css), for a page that has none. */
+const MARK_FALLBACK: Record<MarkColour, string> = {
+  green: 'rgba(21, 120, 27, 0.75)',
+  red: 'rgba(136, 32, 32, 0.75)',
+  blue: 'rgba(0, 48, 136, 0.75)',
+}
+
+/**
+ * The arrows' colours by the key held, for react-chessboard's `arrowOptions.colors` (it reads Alt, then Shift, Ctrl,
+ * Meta): the `--mark-*` tokens' values, read from the page when the board's options are built, since an arrow is
+ * drawn with SVG attributes, which can't read a token. `read`: getComputedStyle on <html>.
+ */
+export function markArrowColours(read: (token: string) => string = cssToken) {
+  const colour = (c: MarkColour) => read(`--mark-${c}`).trim() || MARK_FALLBACK[c]
+  const [green, red, blue] = [colour('green'), colour('red'), colour('blue')]
+  return { default: green, shift: red, ctrl: red, alt: blue, meta: blue }
+}

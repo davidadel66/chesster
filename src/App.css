@@ -59,6 +59,10 @@
   --dest-dot: rgba(28, 25, 23, 0.2); /* a square the picked piece can move to */
   --dest-capture: rgba(28, 25, 23, 0.2); /* the ring round a piece it can take */
   --check: rgba(220, 38, 38, 0.85); /* the glow under a king in check */
+  /* Your own marks, Lichess's colours (a right-click's ring, a right-drag's arrow): no key, Shift or Ctrl, Alt or Meta */
+  --mark-green: rgba(21, 120, 27, 0.75);
+  --mark-red: rgba(136, 32, 32, 0.75);
+  --mark-blue: rgba(0, 48, 136, 0.75);
 
   /* Game analysis: the four stages (categorical, in this order; validated with the dataviz palette checker:
      After book and Endgame fall under 3:1 on white, so every stage always carries its name). */

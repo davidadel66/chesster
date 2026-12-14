@@ -103,3 +103,11 @@ export function lichessUrl(fen: string, side: Side): string {
   return `https://lichess.org/?fen=${fen.replaceAll(' ', '_')}&color=${side}#ai`
 }
 
+
+/**
+ * Lichess's analysis board on a position, from your side (ui-ux 8.3): the FEN (spaces become `_`) and the side,
+ * nothing about you.
+ */
+export function lichessAnalysisUrl(fen: string, side: Side): string {
+  return `https://lichess.org/analysis/${fen.replaceAll(' ', '_')}?color=${side}`
+}
