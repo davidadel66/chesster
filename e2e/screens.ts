@@ -129,15 +129,24 @@ const GAME_SPECS: FixtureSpec[] = [
   { ...base, id: 'ib', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'win', daysAgo: 10, book: 8, drift: [0.1, 0, 0] },
 ];
 
-const lichess = (): FakeConnection => ({ platform: 'lichess', username: 'DavidOnLichess', verified: true, last_synced_at: new Date().toISOString(), last_error: null });
-const chesscom = (): FakeConnection => ({ platform: 'chesscom', username: 'david_chess', verified: true, last_synced_at: new Date().toISOString(), last_error: null });
+const lichess = (now: number): FakeConnection => ({ platform: 'lichess', username: 'DavidOnLichess', verified: true, last_synced_at: new Date(now).toISOString(), last_error: null });
+const chesscom = (now: number): FakeConnection => ({ platform: 'chesscom', username: 'david_chess', verified: true, last_synced_at: new Date(now).toISOString(), last_error: null });
 const EMPTY_RECORD = { version: 1, moves: {}, index: {}, days: {}, goal: 20 };
+
+/**
+ * When a screen is opened. `now` (ms) is the page's clock when the caller has fixed it (`page.clock`, the visual
+ * baselines): the seeded record, the games and the fake server's clock are dated from it, so a screen that shows
+ * dates or counts due moves reads the same whatever day it runs. Without it, the real time.
+ */
+export interface OpenAt {
+  now?: number;
+}
 
 export interface Screen {
   /** File-safe name: the shot is `<name>-<w>x<h>.png`. */
   name: string;
   /** Seeds what the screen needs, loads it and waits until it is drawn. */
-  open(page: Page): Promise<void>;
+  open(page: Page, at?: OpenAt): Promise<void>;
   /** Shoot the whole page, not just the viewport. */
   fullPage?: boolean;
 }
@@ -287,8 +296,8 @@ export const SCREENS: Screen[] = [
   {
     name: 'progress',
     fullPage: true,
-    open: async (page) => {
-      await storeProgress(page, practisedRecord(Date.now()));
+    open: async (page, at) => {
+      await storeProgress(page, practisedRecord(at?.now ?? Date.now()));
       await installFakeSupabase(page);
       await load(page, '/#/progress', 'progress-page');
     },
@@ -303,9 +312,11 @@ export const SCREENS: Screen[] = [
   {
     name: 'games',
     fullPage: true,
-    open: async (page) => {
-      const fixtures = analysedFixtures(Date.now(), GAME_SPECS);
-      const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [lichess()], games: fixtures.games, analysis: fixtures.analysis });
+    open: async (page, at) => {
+      const now = at?.now ?? Date.now();
+      const fixtures = analysedFixtures(now, GAME_SPECS);
+      const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [lichess(now)], games: fixtures.games, analysis: fixtures.analysis });
+      fake.aheadMs = now - Date.now(); // the fake server's clock is the page's
       await presetSignedIn(page, fake);
       await load(page, '/#/games', 'book-body');
     },
@@ -320,9 +331,11 @@ export const SCREENS: Screen[] = [
   {
     name: 'profile',
     fullPage: true,
-    open: async (page) => {
-      const fixtures = analysedFixtures(Date.now(), GAME_SPECS);
-      const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [lichess(), chesscom()], games: fixtures.games, analysis: fixtures.analysis });
+    open: async (page, at) => {
+      const now = at?.now ?? Date.now();
+      const fixtures = analysedFixtures(now, GAME_SPECS);
+      const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [lichess(now), chesscom(now)], games: fixtures.games, analysis: fixtures.analysis });
+      fake.aheadMs = now - Date.now();
       await presetSignedIn(page, fake);
       await load(page, '/#/profile', 'profile-signed-in');
       await expect(page.getByTestId('profile-connections')).toBeVisible();
