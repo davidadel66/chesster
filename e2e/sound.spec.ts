@@ -7,6 +7,7 @@ import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
+import { SCREENS } from './screens';
 
 // ui-ux ticket 13 (ADR 0016): board sound from Practice, Explore and the bot game only, and only when the moves
 // grow by one ply. A fake AudioContext (always running, its nodes no-ops) stands in for Web Audio; every play that
@@ -315,4 +316,61 @@ test('the bot game: the bot’s move knocks after its slide, yours at once; the 
   const after = await heard(page);
   expect(after.filter((s) => s.name === 'end'), 'once').toEqual([{ name: 'end', gain: 1, delayMs: 400 }]);
   expect(after.at(-1)?.name).toBe('end');
+});
+
+/** A screen of `e2e/screens.ts`, opened with the fake Web Audio in place. */
+async function openScreen(page: Page, name: string): Promise<void> {
+  const screen = SCREENS.find((s) => s.name === name);
+  if (!screen) throw new Error(`no screen ${name}`);
+  await installFakeAudio(page);
+  await screen.open(page);
+}
+
+const contexts = (page: Page) => page.evaluate(() => (globalThis as unknown as { __audioContexts: number }).__audioContexts);
+
+test('no sound off the three panels: the landing, both gallery routes, the profile and the game dialog stay silent, and make no audio context', async ({ page }) => {
+  test.setTimeout(120_000);
+  // The landing: its hero board loops; the engine board and the practice demo play moves as they scroll in.
+  await openScreen(page, 'landing');
+  await page.mouse.click(10, 300);
+  await page.mouse.wheel(0, 4000);
+  await page.waitForTimeout(3000);
+  expect(await heard(page), 'landing').toEqual([]);
+  expect(await contexts(page), 'landing').toBe(0);
+
+  // The gallery, White and Black: each opening's line plays on the stage.
+  for (const route of ['gallery-white', 'gallery-black']) {
+    await openScreen(page, route);
+    await page.getByTestId('gallery-next').click();
+    await page.waitForTimeout(2500);
+    expect(await heard(page), route).toEqual([]);
+    expect(await contexts(page), route).toBe(0);
+  }
+
+  // The profile, signed out: its tilted board.
+  await openScreen(page, 'profile-out');
+  await page.mouse.click(10, 300);
+  await page.waitForTimeout(1000);
+  expect(await heard(page), 'profile').toEqual([]);
+
+  // My Games: a game's dialog, stepped through its moves.
+  await openScreen(page, 'games');
+  await page.getByTestId('games-list').getByTestId('game-row').first().click();
+  await expect(page.getByTestId('game-dialog')).toBeVisible();
+  for (let k = 0; k < 3; k++) if (await page.getByTestId('game-next').isEnabled()) await page.getByTestId('game-next').click();
+  await page.keyboard.press('ArrowRight');
+  await page.waitForTimeout(500);
+  expect(await heard(page), 'game dialog').toEqual([]);
+  expect(await contexts(page), 'game dialog').toBe(0);
+});
+
+test('under reduced motion there is no slide, so the reply knocks at once: reduced motion never mutes', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await openPractice(page);
+  await clickMove(page, 'e2e4');
+  await expect(status(page)).toHaveText('Your move', WAIT);
+  await expect.poll(() => heard(page)).toEqual([
+    { name: 'move', gain: 1, delayMs: 0 },
+    { name: 'move', gain: 1, delayMs: 0 },
+  ]);
 });
