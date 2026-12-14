@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { useMediaQuery } from './useMediaQuery'
 
 /** The side panels need this much width; below it only the header, the board and the foot remain. */
 const WIDE = '(min-width: 1100px)'
@@ -13,4 +14,15 @@ export function useWide(): boolean {
     },
     () => window.matchMedia(WIDE).matches,
   )
+}
+
+/** A phone: App.css's phone rules (`max-width: 760px`) start here too. */
+const PHONE = '(max-width: 760px)'
+
+/**
+ * Whether the window is a phone's (ui-ux 19, ADR 0017): Practice and the bot game then have the short header, the
+ * line's name opens the session's sheet, and the foot's actions sit in a bar at the bottom.
+ */
+export function usePhone(): boolean {
+  return useMediaQuery(PHONE)
 }

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
@@ -19,11 +19,12 @@ import { LinePanel, LineStrip } from './LinePanel'
 import type { LineCell } from './LinePanel'
 import { OPPONENT_MS, SHOW_MOVE_MS, WRONG_FLASH_MS } from './PracticePanel'
 import { PRACTICE_ACTIONS_ID, PracticeFoot } from './PracticeFoot'
+import { SessionSheet, SheetName } from './SessionSheet'
 import { Board } from './StudyBoard'
 import { LAST_MOVE, SELECTED, WRONG, checkLayers, destinationLayers, paintSquares } from './boardMarks'
 import type { SquareLayer } from './boardMarks'
 import { skipToControls } from './skipToControls'
-import { useWide } from './useWide'
+import { usePhone, useWide } from './useWide'
 
 const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
 
@@ -52,7 +53,8 @@ const nameOf = (game: MasterGame) => `${gameTitle(game)} · ${game.year}`
  * `key`) per game.
  *
  * The game's moves | the players, the board and the foot | the toggle and the games. Below 1100px one column:
- * the games' picker and the toggle under the players, the moves as one row in the foot.
+ * the games' picker and the toggle under the players, the moves as one row in the foot. On a phone the players'
+ * names open a sheet with the toggle and the games, as Practice's line name does (ui-ux 19).
  */
 export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPanelProps) {
   const { config, tree } = useOpeningData()
@@ -60,6 +62,9 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
   const opponent: Side = side === 'white' ? 'black' : 'white'
   const yours = side === 'white' ? 'w' : 'b'
   const wide = useWide()
+  const phone = usePhone()
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const sheetId = useId()
   const game = games[index] ?? games[0]
   const [state, setState] = useState<GuessState>(() => startGuess(game, side, tree.trunk.length))
   const [from] = useState(state.ply) // the trunk's end: the moves before it are known, shown muted
@@ -202,10 +207,16 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
         <header className="practice-head">
           <div className="practice-head-name">
             <h2 className="practice-line-name" data-testid="guess-title">
-              {nameOf(game)}
+              {phone ? (
+                <SheetName open={sheetOpen} onOpen={() => setSheetOpen(true)} sheetId={sheetId}>
+                  {nameOf(game)}
+                </SheetName>
+              ) : (
+                nameOf(game)
+              )}
             </h2>
           </div>
-          {!wide && (
+          {!wide && !phone && (
             <div className="practice-head-end">
               <GamePicker count={games.length} index={index}>
                 {list}
@@ -214,6 +225,19 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
             </div>
           )}
         </header>
+        {phone && sheetOpen && (
+          <SessionSheet id={sheetId} label="Session" onClose={() => setSheetOpen(false)}>
+            {toggle}
+            <GameList
+              games={games}
+              index={index}
+              onPick={(i) => {
+                setSheetOpen(false)
+                onPick(i)
+              }}
+            />
+          </SessionSheet>
+        )}
         <div className="practice-board">
           <Board
             fen={fen}

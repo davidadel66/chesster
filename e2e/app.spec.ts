@@ -5208,6 +5208,13 @@ test('practice end of a line: Enter starts the next line at once; Play on starts
   await expect(page.getByTestId('game-moves')).toBeVisible();
 });
 
+/** The session sheet (ui-ux 19) once it has slid up: its animations are done. */
+async function sheetUp(page: Page): Promise<void> {
+  await page
+    .getByTestId('session-sheet')
+    .evaluate((el) => Promise.all((el as unknown as { getAnimations(): { finished: Promise<unknown> }[] }).getAnimations().map((a) => a.finished)));
+}
+
 test('practice at 390 × 844: no side panels and no sideways scroll; the board fits the width with the cue (wrapped under its piece), Hint and Skip below it; both toggles are reachable; the fork labels fit; Punish fits too and shows no fork', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -5226,15 +5233,21 @@ test('practice at 390 × 844: no side panels and no sideways scroll; the board f
   for (const id of ['practice-this-line', 'practice-session', 'practice-goal', 'session-line']) await expect(page.getByTestId(id), id).toHaveCount(0);
   softly(await scrollsSideways(page), 'sideways scroll at the start').toBe(false);
 
-  // The board fits the width; the cue, Hint and Skip are below it; Lines / Punish and Explore / Practice are on screen.
+  // The board fits the width; the cue, Hint and Skip are below it (Hint and Skip in the bar at the bottom, ui-ux 19);
+  // Explore / Practice, the name and the dots above it; Lines / Punish in the sheet the name opens, on screen.
   const board = await practiceBoardBox(page);
   softly(board.x, 'board left edge').toBeGreaterThanOrEqual(0);
   softly(board.x + board.width, 'board right edge').toBeLessThanOrEqual(390);
   softly(board.width, 'the board uses the width').toBeGreaterThanOrEqual(340);
   for (const id of ['practice-cue', 'practice-hint', 'practice-skip']) softly((await onScreen(id)).y, `${id} is below the board`).toBeGreaterThanOrEqual(board.y + board.height);
-  for (const id of ['practice-kind-lines', 'practice-kind-punish', 'mode-explore', 'mode-practice', 'plan-dots', 'practice-line-name']) {
+  for (const id of ['mode-explore', 'mode-practice', 'plan-dots', 'practice-line-name']) {
     softly((await onScreen(id)).y, `${id} is above the board`).toBeLessThan(board.y);
   }
+  await page.getByTestId('practice-line-name').getByRole('button').click();
+  await sheetUp(page);
+  for (const id of ['practice-kind-lines', 'practice-kind-punish']) await onScreen(id);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('session-sheet')).toHaveCount(0);
   const piece = await page.getByTestId('practice-cue').locator('b').boundingBox();
   const text = await page.getByTestId('practice-cue').locator('.cue-text').boundingBox();
   softly(text!.y, 'the cue wraps under its piece').toBeGreaterThanOrEqual(piece!.y + piece!.height - 1);
@@ -5266,16 +5279,21 @@ test('practice at 390 × 844: no side panels and no sideways scroll; the board f
   await page.waitForTimeout(COMMIT_MS);
   if (SHELL_SHOTS) await page.screenshot({ path: `${SHELL_SHOTS}/fork-moment-390.png` });
 
-  // Punish: the same shell, no fork, nothing sideways; the toggle stays on screen.
+  // Punish (from the sheet): the same shell, no fork, nothing sideways; the toggle stays one tap away.
+  await page.getByTestId('practice-line-name').getByRole('button').click();
   await page.getByTestId('practice-kind-punish').click();
-  await expect(page.getByTestId('practice-kind-punish')).toHaveAttribute('aria-pressed', 'true');
   await expect(lineNo(page)).toHaveText('Punish 1');
   await page.clock.runFor(OPPONENT_MS + 50);
   await expect(drillStatus(page)).toHaveText('Punish it');
   await page.clock.runFor(SETTLE_MS);
   await expect(forkOverlay(page), 'Punish has no fork').toHaveCount(0);
   await expect(page.getByTestId('practice-this-line')).toHaveCount(0);
-  for (const id of ['practice-kind-lines', 'practice-kind-punish', 'practice-hint', 'practice-skip', 'practice-line-name']) await onScreen(id);
+  for (const id of ['practice-hint', 'practice-skip', 'practice-line-name']) await onScreen(id);
+  await page.getByTestId('practice-line-name').getByRole('button').click();
+  await sheetUp(page);
+  await expect(page.getByTestId('practice-kind-punish')).toHaveAttribute('aria-pressed', 'true');
+  for (const id of ['practice-kind-lines', 'practice-kind-punish']) await onScreen(id);
+  await page.keyboard.press('Escape');
   const punishBoard = await practiceBoardBox(page);
   softly(punishBoard.x + punishBoard.width, 'Punish: board right edge').toBeLessThanOrEqual(390);
   softly(await scrollsSideways(page), 'sideways scroll in Punish').toBe(false);

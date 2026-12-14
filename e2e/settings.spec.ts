@@ -310,11 +310,16 @@ for (const size of [
       await page.goto('about:blank');
       await page.goto(`/${hash}`);
       await expect(page.getByTestId('mode-explore')).toBeVisible(WAIT);
-      await expect(header(page).getByTestId('streak-chip')).toHaveText(/^1[12]\d-day streak$/);
+      // Practice on a phone has its short header (ui-ux 19): the brand, the name, the icon toggle and the gear only.
+      const compact = size.width <= 760 && hash.includes('practice');
+      if (compact) await expect(header(page).getByTestId('streak-chip')).toHaveCount(0);
+      else await expect(header(page).getByTestId('streak-chip')).toHaveText(/^1[12]\d-day streak$/);
       await page.evaluate(() => (globalThis as unknown as { document: { fonts: { ready: Promise<unknown> } } }).document.fonts.ready);
       await expect(gear(page), hash).toBeInViewport({ ratio: 1 });
 
-      const items = header(page).locator('[data-testid="brand-link"], .header-start > a.nav-link, .header-centre > *, .header-end > :not(.header-tools), .header-tools > *');
+      const items = header(page).locator(
+        '[data-testid="brand-link"], .header-start > a.nav-link, .header-centre > *, .header-end > :not(.header-tools), .header-tools > *, .compact-centre > *, .compact-end > *',
+      );
       const boxes: { name: string; box: Box }[] = [];
       for (const item of await items.all()) {
         const box = await item.boundingBox();

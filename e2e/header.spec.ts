@@ -426,7 +426,8 @@ for (const width of [740, 820, 900, 1050]) {
     await installFakeSupabase(page);
     await storeProgress(page, STREAK_TODAY());
     await page.setViewportSize({ width, height: 800 });
-    for (const s of MIDDLE_SURFACES) {
+    // Up to 760px Practice has its own short header (ui-ux 19): e2e/phone-practice.spec.ts checks it there.
+    for (const s of MIDDLE_SURFACES.filter((m) => width > 760 || !m.hash.includes('mode=practice'))) {
       await open(page, s.hash, s.ready);
       await headerFontsLoaded(page);
       if (s.name.startsWith('study') || s.name.startsWith('gallery')) await expect(header(page).getByTestId('streak-chip'), s.name).toBeVisible();
