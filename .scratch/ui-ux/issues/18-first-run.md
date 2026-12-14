@@ -1,6 +1,6 @@
 # 18: First run: side, then opening, then Practice
 
-Status: built (feat/ui-ux-18)
+Status: done (merged into feat/ui-ux at d6452eb)
 
 Blocked by: 16 (the landing's CTA logic and Progress's empty state)
 
