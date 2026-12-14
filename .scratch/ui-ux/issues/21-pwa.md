@@ -1,6 +1,6 @@
 # 21: Installable, with offline Practice
 
-Status: built (feat/ui-ux-21)
+Status: done (merged into feat/ui-ux at cbb1990)
 
 Blocked by: 20 (the chunks this caches are the ones ticket 20 splits)
 
