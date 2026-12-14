@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, MouseEvent } from 'react'
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
@@ -33,7 +33,7 @@ import { ForkOverlay } from './ForkOverlay'
 import { LinePanel, LineStrip } from './LinePanel'
 import type { LineCell } from './LinePanel'
 import { PlanDots } from './PlanDots'
-import { PracticeFoot } from './PracticeFoot'
+import { PRACTICE_ACTIONS_ID, PracticeFoot } from './PracticeFoot'
 import { KindToggle, PracticeHeader } from './PracticeHeader'
 import { SessionPanel } from './SessionPanel'
 import type { SessionRow } from './SessionPanel'
@@ -62,6 +62,13 @@ const NONE_SETTLED: string[] = []
 const RING: CSSProperties = { boxShadow: 'inset 0 0 0 4px var(--hint-ring)' }
 
 const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
+
+/** "Skip to controls": past This line, the header and the board's pieces to the foot's first action (else the foot). */
+function skipToControls(e: MouseEvent<HTMLAnchorElement>) {
+  e.preventDefault() // the hash is the route
+  const actions = document.getElementById(PRACTICE_ACTIONS_ID)
+  ;(actions?.querySelector<HTMLElement>('button:not(:disabled)') ?? actions)?.focus()
+}
 
 /** One of your moves played by hand on a line: its ply and whether its review was clean. */
 export interface HandMove {
@@ -519,6 +526,9 @@ export function PracticePanel({
   const nameWithoutChapter = named !== null && kind === 'lines' && named.context === chapterFamily ? { ...named, context: null } : named
   return (
     <div className="practice-shell" data-wide={wide || undefined} data-testid="drill-line" data-line={formatLine(line.map((m) => m.san))}>
+      <a className="skip-link" href={`#${PRACTICE_ACTIONS_ID}`} onClick={skipToControls}>
+        Skip to controls
+      </a>
       {wide && <LinePanel cells={cells} onNote={toggleNote} />}
       <section className="practice-main">
         <PracticeHeader kind={kind} name={nameWithoutChapter} no={session.lineNo} again={again}>

@@ -1,4 +1,4 @@
-import { cloneElement } from 'react'
+import { cloneElement, useLayoutEffect, useRef } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Chessboard, defaultPieces } from 'react-chessboard'
 import type { ChessboardOptions, PieceRenderObject } from 'react-chessboard'
@@ -44,13 +44,45 @@ interface BoardProps {
   fen: string
   orientation?: Side // the side at the bottom (coordinates follow it); White when absent (the landing)
   options: BoardOptions
+  /** A board that only shows a position (a game's boards, a blunder pair, the landing's): no focus, no pointer. */
+  inert?: boolean
   children?: ReactNode
 }
 
+/** A piece as react-chessboard renders it: a dnd-kit draggable, `aria-disabled` when it can't be dragged. */
+const PIECE = '[aria-roledescription="draggable"]'
+
+/**
+ * Keeps only the pieces that can be dragged in the Tab order. dnd-kit gives every piece `tabIndex` 0 and passes no
+ * attributes through, so each piece that can't move (the opponent's, every piece on a board you can't move on) is
+ * set to -1 here, and back to 0 once it can. A MutationObserver follows the pieces react-chessboard mounts and
+ * the `aria-disabled` it flips, renders of Board or not; React never writes the attribute again while its own value
+ * (0) is unchanged. Your pieces stay stops: they are the keyboard's way to move.
+ */
+function usePieceTabStops() {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const wrapper = ref.current
+    if (wrapper === null) return
+    const sync = () => {
+      for (const piece of wrapper.querySelectorAll<HTMLElement>(PIECE)) {
+        const stop = piece.getAttribute('aria-disabled') === 'true' ? -1 : 0
+        if (piece.tabIndex !== stop) piece.tabIndex = stop
+      }
+    }
+    sync()
+    const watch = new MutationObserver(sync)
+    watch.observe(wrapper, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-disabled'] })
+    return () => watch.disconnect()
+  }, [])
+  return ref
+}
+
 /** The big board on its own (Practice has no eval bar); the only place a `Chessboard` is rendered. */
-export function Board({ fen, orientation = 'white', options, children }: BoardProps) {
+export function Board({ fen, orientation = 'white', options, inert = false, children }: BoardProps) {
+  const ref = usePieceTabStops()
   return (
-    <div className="board-wrapper">
+    <div className="board-wrapper" ref={ref} inert={inert || undefined}>
       <Chessboard
         options={{
           alphaNotationStyle: ALPHA_NOTATION,

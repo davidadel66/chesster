@@ -20,7 +20,7 @@ export const DEST_CAPTURE: CSSProperties = {
   backgroundImage: 'radial-gradient(circle closest-side, transparent 0 77%, var(--dest-capture) 80% 95%, transparent 98%)',
 }
 /** The king in check. */
-export const CHECK: CSSProperties = { backgroundImage: 'radial-gradient(circle, var(--check) 0 22%, transparent 72%)' }
+export const CHECK: CSSProperties = { backgroundImage: 'radial-gradient(circle, var(--check) 0 30%, transparent 80%)' }
 
 /** A square the picked piece can move to; a capture (en passant too) is drawn as a ring, any other move as a dot. */
 export interface Destination {

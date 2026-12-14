@@ -2033,6 +2033,7 @@ dialog::backdrop {
 /* ---- Practice (practice-fork spec §8): This line | header, board, foot | the session. No cards, no borders. ---- */
 
 .practice-shell {
+  position: relative; /* for the skip link */
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
@@ -2062,9 +2063,41 @@ dialog::backdrop {
   width: 100%;
 }
 
-.practice-board [data-square]:focus,
-.practice-board [data-square] *:focus {
+/* A piece in focus (only the pieces you can move are Tab stops): a ring for the keyboard, drawn inside the square
+   so .board-wrapper's overflow doesn't clip it; none for a click. */
+.board-wrapper [aria-roledescription='draggable']:focus {
   outline: none;
+}
+
+.board-wrapper [aria-roledescription='draggable']:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+
+/* "Skip to controls": Practice's first stop, out of sight until it has focus; then a small tab at the shell's top
+   left. Absolute, so it takes no column of the shell's grid. */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 5;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--accent);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.skip-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The header: the line's name in the serif face, in full (it wraps rather than cut), "again", the family small

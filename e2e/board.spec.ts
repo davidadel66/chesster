@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { installFakeSupabase } from './fakes/account';
+import { installFakeSupabase, presetSignedIn } from './fakes/account';
+import { analysedFixtures } from './fakes/analysis';
 
 // ui-ux ticket 12 (board basics): a picked piece shows where it can go (a dot, a ring on a capture), a king in
 // check glows, the board's colours come from tokens with four presets on <html data-board>, the board has a focus
@@ -253,4 +254,106 @@ test('board presets: blue and grey each change the squares; an unknown preset is
       seen.push(c.dark);
     }
   }
+});
+
+/** What has focus: its test id or role, whether it is a piece (and yours to move), and its outline as drawn. */
+const focused = (page: Page) =>
+  page.evaluate(() => {
+    type El = { getAttribute(n: string): string | null; closest(s: string): unknown; textContent: string | null };
+    const el = (globalThis as unknown as { document: { activeElement: El | null } }).document.activeElement;
+    const view = globalThis as unknown as { getComputedStyle(e: unknown): { outlineStyle: string; outlineWidth: string; outlineOffset: string; outlineColor: string } };
+    if (el === null) return null;
+    const o = view.getComputedStyle(el);
+    return {
+      piece: el.getAttribute('aria-roledescription') === 'draggable',
+      movable: el.getAttribute('aria-disabled') === 'false',
+      inShell: el.closest('.practice-shell') !== null,
+      inFoot: el.closest('#practice-actions') !== null,
+      inBoard: el.closest('.board-wrapper') !== null,
+      text: (el.textContent ?? '').trim(),
+      outline: { style: o.outlineStyle, width: o.outlineWidth, offset: o.outlineOffset, color: o.outlineColor },
+    };
+  });
+
+test('Practice by keyboard: “Skip to controls” is the first stop in the practice area and goes to the foot; the board’s stops are your pieces only, each with a focus ring', async ({ page }) => {
+  await openPractice(page);
+  const accent = await tokenColour(page, '--accent-strong');
+
+  // From the page's start, the first stop inside the practice area is the skip link; following it lands in the foot.
+  let first = null;
+  for (let i = 0; i < 40 && first === null; i++) {
+    await page.keyboard.press('Tab');
+    const f = await focused(page);
+    if (f?.inShell) first = f;
+  }
+  expect(first?.text).toBe('Skip to controls');
+  const skip = page.getByRole('link', { name: 'Skip to controls' });
+  expect((await skip.boundingBox())!.width, 'shown while it has focus').toBeGreaterThan(40);
+  await page.keyboard.press('Enter');
+  expect((await focused(page))?.inFoot, 'focus in the foot’s actions').toBe(true);
+  expect((await skip.boundingBox())!.width, 'out of sight again').toBeLessThanOrEqual(1);
+  await expect(page).toHaveURL(/#\/learn\/italian/); // the route stays
+
+  // From the skip link, Tab through the board to the foot: every stop on the board is a piece of yours.
+  await skip.focus();
+  const pieces = [];
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab');
+    const f = (await focused(page))!;
+    if (f.inFoot) break;
+    if (f.inBoard) {
+      expect(f.piece && f.movable, 'only pieces you can move are stops on the board').toBe(true);
+      expect(f.outline, 'a visible ring, inside the square').toEqual({ style: 'solid', width: '2px', offset: '-2px', color: accent });
+      pieces.push(f);
+    }
+  }
+  expect(pieces.length).toBe(16); // White's pieces at the start: yours, on your move
+});
+
+test('Explore by keyboard: no piece and no tree edge is a Tab stop (the tree’s positions are), and a right-drag still draws an arrow', async ({ page }) => {
+  await installFakeSupabase(page);
+  await page.goto('/#/learn/italian');
+  const board = page.locator('.study .board-wrapper');
+  await expect(board.locator('[data-square="e4"]')).toBeVisible(WAIT);
+  await expect(page.locator('.react-flow__edge').first()).toBeAttached();
+  await expect(page.locator('.react-flow__edge[tabindex]')).toHaveCount(0);
+  expect(await page.locator('.react-flow__node[tabindex="0"]').count(), 'the positions stay stops').toBeGreaterThan(0);
+  const pieces = board.locator('[aria-roledescription="draggable"]');
+  await expect(pieces).toHaveCount(32);
+  await expect.poll(() => pieces.evaluateAll((els) => els.filter((e) => (e as unknown as { tabIndex: number }).tabIndex >= 0).length)).toBe(0);
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab');
+    expect((await focused(page))?.inBoard ?? false, `stop ${i + 1} is not on the board`).toBe(false);
+  }
+
+  const arrows = board.locator('path[marker-end]');
+  const before = await arrows.count();
+  const from = (await board.locator('[data-square="d2"]').boundingBox())!;
+  const to = (await board.locator('[data-square="d4"]').boundingBox())!;
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down({ button: 'right' });
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 5 });
+  await page.mouse.up({ button: 'right' });
+  await expect(arrows).toHaveCount(before + 1);
+});
+
+test('display boards are inert: the Middlegame’s blunder pairs and the game dialog’s boards take no focus and no pointer', async ({ page }) => {
+  const fixtures = analysedFixtures();
+  const connection = { platform: 'lichess' as const, username: 'DavidOnLichess', verified: true, last_synced_at: new Date().toISOString(), last_error: null };
+  const fake = await installFakeSupabase(page, { remote: { version: 1, moves: {}, index: {}, days: {}, goal: 20 }, connections: [connection], games: fixtures.games, analysis: fixtures.analysis });
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  await page.getByTestId('stage-middlegame').click();
+  const inert = (l: Locator) => l.locator('.board-wrapper').evaluateAll((els) => els.map((e) => (e as unknown as { inert: boolean }).inert));
+
+  const blunder = page.getByTestId('blunder').first();
+  await expect(blunder.getByTestId('blunder-board-played')).toBeVisible(WAIT);
+  expect(await inert(blunder)).toEqual([true, true]);
+
+  await blunder.getByTestId('blunder-show').click();
+  const dialog = page.getByTestId('game-dialog');
+  await expect(dialog.getByTestId('game-board-played')).toBeVisible();
+  const boards = await inert(dialog);
+  expect(boards.length).toBeGreaterThan(0);
+  expect(boards.every(Boolean), 'every board in the dialog').toBe(true);
 });

@@ -102,6 +102,7 @@ function BlunderBoards({ card }: { card: BlunderCard }) {
           <Board
             fen={b.fen}
             orientation={card.game.game.side}
+            inert
             options={{
               id: `blunder-${card.id}-${move.ply}-${b.key}`,
               allowDragging: false,
