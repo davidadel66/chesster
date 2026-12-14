@@ -24,6 +24,8 @@ export function pageTitle(route: Route): string | null {
       return `My Games · ${APP}`
     case 'profile':
       return `Profile · ${APP}`
+    case 'credits':
+      return `Credits · ${APP}`
     case 'start':
       return `Start · ${APP}`
     case 'learn':

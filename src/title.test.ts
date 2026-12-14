@@ -12,6 +12,7 @@ describe('pageTitle', () => {
     expect(pageTitle({ name: 'progress' })).toBe('Progress · chesster')
     expect(pageTitle({ name: 'games', query: 'range=1y&side=black' })).toBe('My Games · chesster')
     expect(pageTitle({ name: 'profile' })).toBe('Profile · chesster')
+    expect(pageTitle({ name: 'credits' })).toBe('Credits · chesster')
   })
 
   it('calls both steps of the first run "Start" (ui-ux 18)', () => {

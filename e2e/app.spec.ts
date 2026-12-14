@@ -1581,6 +1581,10 @@ const shownText = (page: Page): Promise<string> =>
     return (copy.textContent ?? '').replace(/\s+/g, ' ');
   });
 const drillStatus = (page: Page) => page.getByTestId('drill-status');
+/** The hidden live region (practice-fork §8): what a screen reader hears, the heard move first, then drill-status. */
+const liveRegion = (page: Page) => page.getByTestId('practice-live');
+/** The opponent's move, heard before "Your move" (ui-ux 3.6); empty otherwise. */
+const heard = (page: Page) => page.getByTestId('practice-heard');
 const drillLine = (page: Page) => page.getByTestId('drill-line');
 const lineNo = (page: Page) => page.getByTestId('practice-line-no');
 const lineName = (page: Page) => page.getByTestId('practice-line-name');
@@ -1824,6 +1828,62 @@ test('practice wrong move: a wrong target says Not quite, flashes red and keeps 
   await expect(doneChip(page), 'one slip is no alarm (ADR 0015)').toHaveAttribute('data-tone', 'neutral');
   await expect(live, 'the result is announced').toHaveText(`Line complete! ${doneSub(L, 1)}`);
   await expect(lineName(page)).toHaveText(L.name);
+});
+
+test("screen readers hear the opponent's move (ui-ux 3.6): after 1.e4 by hand and Black's reply the live region reads \"Black played 1…e5. Your move\" while drill-status still reads \"Your move\"; nothing is heard before it or while Black replies; as Black, White's 1.e4 is heard", async ({ page }) => {
+  test.setTimeout(60_000);
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await expect(heard(page), 'no move yet').toHaveText('');
+  await expect(liveRegion(page)).toHaveText('Your move');
+
+  await clickMove(page, 'e2e4');
+  await expect(drillStatus(page)).toHaveText('Black replies…');
+  await expect(heard(page), 'your own move is not heard').toHaveText('');
+  await page.clock.runFor(OPPONENT_MS + 50);
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(heard(page)).toHaveText('Black played 1…e5.');
+  await expect(liveRegion(page)).toHaveText('Black played 1…e5. Your move');
+  expect(
+    await liveRegion(page).evaluate((el) => [...el.children].map((c) => c.getAttribute('data-testid'))),
+    'the heard move first, then the status',
+  ).toEqual(['practice-heard', 'drill-status']);
+
+  // A wrong try: the reply is still the move you answer.
+  await clickMove(page, 'a2a3');
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await expect(liveRegion(page)).toHaveText('Black played 1…e5. Not quite');
+
+  // As Black, White moves first.
+  await page.clock.resume();
+  await page.goto('about:blank');
+  await page.goto('/?seed=42#/learn/sicilian?mode=practice');
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+  await expect(heard(page)).toHaveText('White played 1.e4.');
+  await expect(liveRegion(page)).toHaveText('White played 1.e4. Your move');
+});
+
+test('screen readers hear the take-over (ui-ux 3.6): Line 2 opens on a replay; once it hands over, the heard move is the last one Black played', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // the replay jumps to the take-over
+  const [L1, L2] = await freshPlan(TREE, 42);
+  const settled = new Set<string>();
+
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await playLine(page, L1, { clocked: true, settled });
+  await expect(heard(page), 'nothing at the end of a line').toHaveText('');
+
+  await page.clock.runFor(AUTO_NEXT_MS + 50);
+  await expect(lineNo(page)).toHaveText('Line 2');
+  const before = L2.steps[handOver(L2, settled)].before;
+  expect(before.length, 'data: Line 2 replays more than the trunk').toBeGreaterThan(5);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(before));
+  await expect(drillStatus(page)).toHaveText('Your move');
+  const ply = before.length - 1;
+  const said = `Black played ${moveLabel(ply, sanLine(before)[ply])}.`;
+  await expect(heard(page)).toHaveText(said);
+  await expect(liveRegion(page)).toHaveText(`${said} Your move`);
 });
 
 test('practice illegal move: an illegal attempt also says Not quite; it and a legal wrong move at the same move count one slip', async ({ page }) => {
@@ -5143,7 +5203,9 @@ test('practice end of a line: Enter starts the next line at once; Play on starts
   await expect(page.getByTestId('practice-next')).toHaveCount(0);
   await page.getByTestId('practice-play-on').click();
   await expect(page.getByTestId('game-line')).toHaveAttribute('data-line', lineAttr(L2.finalMoves));
-  await expect(practicePanel(page), 'the game takes the place of Practice').toHaveCount(0);
+  // The game sits on Practice's shell (ui-ux 11), in place of Practice's line.
+  await expect(page.getByTestId('drill-line'), 'the game takes the place of Practice').toHaveCount(0);
+  await expect(page.getByTestId('game-moves')).toBeVisible();
 });
 
 test('practice at 390 × 844: no side panels and no sideways scroll; the board fits the width with the cue (wrapped under its piece), Hint and Skip below it; both toggles are reachable; the fork labels fit; Punish fits too and shows no fork', async ({ page }) => {
@@ -5903,6 +5965,9 @@ test('Punish mode still drills a leaf mistake: with the Fried Liver punish due, 
   await expect(lineContext(page)).toHaveText('Two Knights Defense');
   await expect(drillStatus(page)).toHaveText('Punish it', OPPONENT_WAIT);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr([...line, mistake.uci]));
+  // ui-ux 3.6: a screen reader hears the mistake before "Punish it".
+  await expect(heard(page)).toHaveText('Black played 8…Nb4?');
+  await expect(liveRegion(page)).toHaveText('Black played 8…Nb4? Punish it');
   // The shell (practice-fork 08): no fork; This line has the moves to the position muted and the mistake
   // accented; the dots and the session list hold this one punish.
   await expect(page.getByTestId('fork-overlay'), 'Punish has no fork').toHaveCount(0);

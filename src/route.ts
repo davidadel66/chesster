@@ -10,6 +10,7 @@ export type Route =
   | { name: 'progress' }
   | { name: 'profile' }
   | { name: 'games'; query: string }
+  | { name: 'credits' }
   /** The first run (ui-ux 18): pick a side, then (`side` set) one of its openings. */
   | { name: 'start'; side?: Side }
 
@@ -20,8 +21,9 @@ const START = /^start(?:\?(.*))?$/
 /**
  * Strips one leading `#`, then one leading `/`, then lowercases; exact segments only (a trailing slash is
  * the landing). `#/openings` is the gallery as White and `#/openings/black` as Black; `#/learn/<id>` is the
- * study app (`#/italian` is an alias); `#/progress` is the progress page; `#/start` is the first run (its side step,
- * or with `?side=white|black` that side's openings). Ids aren't validated here — Root renders NotFound for unknown ones.
+ * study app (`#/italian` is an alias); `#/progress` is the progress page; `#/credits` the credits page; `#/start` is the
+ * first run (its side step, or with `?side=white|black` that side's openings). Ids aren't validated here — Root renders
+ * NotFound for unknown ones.
  */
 export function parseRoute(hash: string): Route {
   let rest = hash
@@ -32,6 +34,7 @@ export function parseRoute(hash: string): Route {
   if (rest === 'openings/black') return { name: 'openings', side: 'black' }
   if (rest === 'progress') return { name: 'progress' }
   if (rest === 'profile') return { name: 'profile' }
+  if (rest === 'credits') return { name: 'credits' }
   // `#/games?range=1y&side=black…`: the Games page's filters (parsed by the page, `parseFilters`).
   const games = GAMES.exec(rest)
   if (games) return { name: 'games', query: games[1] ?? '' }

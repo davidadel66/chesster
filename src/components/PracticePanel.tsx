@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Square } from 'chess.js'
@@ -16,6 +16,7 @@ import { parseCue } from '../practice/cue'
 import { lineFork } from '../practice/fork'
 import type { LineFork } from '../practice/fork'
 import { givesAway } from '../practice/giveAway'
+import { heardMove } from '../practice/heard'
 import { cleanReview, ladder, press } from '../practice/hint'
 import type { WrongAttempts } from '../practice/hint'
 import { practiceName } from '../practice/names'
@@ -40,6 +41,7 @@ import type { SessionRow } from './SessionPanel'
 import { Board } from './StudyBoard'
 import { Unbroken } from './Unbroken'
 import { noteFor } from './lineView'
+import { useWide } from './useWide'
 
 /** design-v2 §4.3 / inventory §1.10 timings. */
 export const OPPONENT_MS = 550
@@ -144,20 +146,6 @@ interface Tried {
 
 /** No wrong attempt yet at the move you're on. */
 const NO_WRONG_ATTEMPTS: WrongAttempts = { notAlsoGood: false, alsoGood: false }
-
-/** The side panels need this much width; below it only the header, the board and the foot remain. */
-const WIDE = '(min-width: 1100px)'
-
-function useWide(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const media = window.matchMedia(WIDE)
-      media.addEventListener('change', onChange)
-      return () => media.removeEventListener('change', onChange)
-    },
-    () => window.matchMedia(WIDE).matches,
-  )
-}
 
 /**
  * Focused Practice (practice-fork spec §8): This line | the header, the board and the foot | the session. The
@@ -490,6 +478,9 @@ export function PracticePanel({
   // move played by hand has no count to say ("Line complete!" alone, never "0 of 0").
   const lineSaid = !complete || counted === null ? null : sessionDone ? `This line: ${counted}` : counted
   const detail = [lineSaid, stopText === status ? null : stopText].filter((part) => part !== null).join('. ')
+  // Before "Your move", what the opponent just played (ui-ux 3.6): the reply, the fork's new reply, the last ply of a
+  // replay once it hands over; in Punish, the mistake ("White played 6.Nxe5?"). Its own span, so the status keeps its titles.
+  const heard = yourMove ? heardMove(line.map((m) => m.san), side, kind === 'punish' ? { mistakeAt: drill.trunk.length } : {}) : ''
   // What the foot shows once a line is done (ADR 0015): the plan's result with its stop's line, else the line's.
   const outcome = sessionDone ? sessionResult(score, stopText) : complete ? lineOutcome : null
 
@@ -684,6 +675,8 @@ export function PracticePanel({
       </section>
       {wide && <SessionPanel toggle={toggle} today={today} listHead={picker} rows={rows} />}
       <p className="visually-hidden" role="status" data-testid="practice-live">
+        <span data-testid="practice-heard">{heard}</span>
+        {heard !== '' && ' '}
         <span data-testid="drill-status">{status}</span>
         {detail !== '' && <span data-testid="practice-result">{sessionDone ? '. ' : ' '}{detail}</span>}
       </p>

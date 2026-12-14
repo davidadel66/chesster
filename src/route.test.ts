@@ -112,6 +112,16 @@ describe('parseRoute', () => {
     });
   });
 
+  describe("'credits' → the credits page (ui-ux 3.7)", () => {
+    it.each(['#/credits', '#credits', '/credits', '#/Credits'])('parseRoute(%j)', (hash) => {
+      expect(parseRoute(hash)).toStrictEqual({ name: 'credits' });
+    });
+
+    it.each(['#/credits/', '#/credit', '#/credits/pieces'])('parseRoute(%j) → landing (exact segment only)', (hash) => {
+      expect(parseRoute(hash)).toStrictEqual(LANDING);
+    });
+  });
+
   describe("'learn/<id>?node=<id>' opens on a line (a hotspot's link)", () => {
     it('parses the node, and learnHash writes it', () => {
       expect(parseRoute('#/learn/italian?node=g8f6.f3g5')).toStrictEqual({ name: 'learn', openingId: 'italian', node: 'g8f6.f3g5' });
