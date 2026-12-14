@@ -1,6 +1,6 @@
 # 07: Gallery: phones, card-less stats, a quicker stage
 
-Status: built (feat/ui-ux-07)
+Status: done (merged into feat/ui-ux at e6c8797)
 
 Blocked by: 01 (tokens, the one segmented control, the number roles)
 
