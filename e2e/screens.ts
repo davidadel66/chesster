@@ -9,7 +9,7 @@ import { oneTree } from '../src/tree/types';
 import type { BandTree, OpeningTree } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
-import { FAKE_ENGINE_URL, installFakeEngine } from './fakes/engine';
+import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
 import { LONG, SHORT, analysedFixtures } from './fakes/analysis';
 import type { FixtureSpec } from './fakes/analysis';
 
@@ -256,15 +256,43 @@ export const SCREENS: Screen[] = [
     },
   },
   {
-    // Practice → a line's end → Play on, with the scripted engine (it never moves: the board waits on your move).
+    // Practice → a line's end → Play on, with the scripted bot (it plays the first legal move): your move after its reply.
     name: 'bot-game',
     open: async (page) => {
       await installFakeSupabase(page);
-      await installFakeEngine(page, []);
-      await load(page, `/?seed=42&engine=${FAKE_ENGINE_URL}#/learn/italian?mode=practice`, 'drill-status');
+      await installScriptedBot(page, plainBot());
+      await load(page, `/?seed=42&engine=${SCRIPTED_BOT_URL}#/learn/italian?mode=practice`, 'drill-status');
       await playLineToEnd(page, 'italian');
       await page.getByTestId('practice-play-on').click();
-      await expect(page.getByTestId('game-resign')).toBeVisible();
+      await expect(page.getByTestId('game-live')).toHaveText('Your move', OPPONENT_WAIT);
+    },
+  },
+  {
+    // The bot game over (ui-ux 11): one move past the book, which the scripted engine scores 2.8 pawns worse than
+    // its first legal move, then Resign: the result, the score and the costliest move.
+    name: 'bot-game-over',
+    open: async (page) => {
+      const evals = new Map<string, number>();
+      const best = new Map<string, string>();
+      await installFakeSupabase(page);
+      await installScriptedBot(page, plainBot(evals, best));
+      await load(page, `/?seed=42&engine=${SCRIPTED_BOT_URL}#/learn/italian?mode=practice`, 'drill-status');
+      await playLineToEnd(page, 'italian');
+      await page.getByTestId('practice-play-on').click();
+      await expect(page.getByTestId('game-live')).toHaveText('Your move', OPPONENT_WAIT);
+      const chess = new Chess();
+      for (const token of ((await page.getByTestId('game-line').getAttribute('data-line')) ?? '').split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
+      const moves = chess.moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? '')).sort();
+      const [better, played] = [moves[0], moves.at(-1)!];
+      evals.set(chess.fen(), 30);
+      best.set(chess.fen(), better);
+      chess.move({ from: played.slice(0, 2), to: played.slice(2, 4), promotion: played[4] });
+      evals.set(chess.fen(), -250);
+      await page.locator(`[data-square="${played.slice(0, 2)}"]`).click();
+      await page.locator(`[data-square="${played.slice(2, 4)}"]`).click();
+      await expect(page.getByTestId('game-live')).toHaveText('Your move', OPPONENT_WAIT);
+      await page.getByTestId('game-resign').click();
+      await expect(page.getByTestId('game-worst')).toBeVisible(OPPONENT_WAIT);
     },
   },
 ];

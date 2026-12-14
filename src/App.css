@@ -187,12 +187,6 @@
   --board-h: calc(100vh - var(--header-h) - var(--space-5) - var(--study-bar-space) - var(--space-3) - var(--options-h) - var(--space-3) - var(--note-min-h) - var(--space-4));
   --board-w: calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 2 * var(--study-pad-x));
   --board-size: max(240px, min(620px, var(--board-h), var(--board-w)));
-  /* A bot game: 680px at 1440×900, between its two label rows (20px + 12px gap each). */
-  --practice-board-size: min(
-    680px,
-    calc(100vh - var(--header-h) - 2 * (20px + 12px) - 48px),
-    calc(100vw - 340px - 48px)
-  );
   /* Practice: 680px at 1440×900, under its header (36px) and over its foot (56px), 12px gaps, 16px above and
      below (the 156px). Short windows keep room for a four-line foot (80px: a note of up to about 170 characters,
      ui-ux 1.6). Narrower windows have no side panels; with them the board leaves each at least 180px. */
@@ -382,6 +376,7 @@ dialog::backdrop {
 .practice-rail h3,
 .progress-group-title,
 .games-kpis-row dt,
+.game-numbers dt,
 .game-dialog-meta,
 .game-board-caption,
 .book-habit h3,
@@ -427,8 +422,7 @@ dialog::backdrop {
 .num-headline,
 .progress-tally-count,
 .progress-due-count,
-.g-value,
-.practice-counter-value {
+.g-value {
   font-family: var(--font-serif);
   font-weight: 400;
   font-synthesis-weight: none;
@@ -438,6 +432,7 @@ dialog::backdrop {
 .num,
 .goal-ring b,
 .games-kpis-row dd,
+.game-numbers dd,
 .stage-seg-value,
 .game-dialog-acc dd,
 .later-kpis dd,
@@ -587,7 +582,6 @@ dialog::backdrop {
       .btn-secondary,
       .btn-danger,
       .g-nav button,
-      .practice-actions button,
       .tree-header button
     ) {
     transition:
@@ -602,7 +596,6 @@ dialog::backdrop {
       .btn-secondary,
       .btn-danger,
       .g-nav button,
-      .practice-actions button,
       .tree-header button
     ):hover:not(:disabled) {
     transform: translateY(-1px);
@@ -614,7 +607,6 @@ dialog::backdrop {
       .btn-secondary,
       .btn-danger,
       .g-nav button,
-      .practice-actions button,
       .tree-header button
     ):active:not(:disabled) {
     transform: scale(0.98);
@@ -698,10 +690,6 @@ dialog::backdrop {
 
 .app-body--explore {
   grid-template-columns: minmax(var(--tree-w), 1fr) auto var(--side-w);
-}
-
-.app-body--practice {
-  grid-template-columns: minmax(0, 1fr) 340px;
 }
 
 .app-body--drill {
@@ -1605,54 +1593,6 @@ dialog::backdrop {
   }
 }
 
-/* ---- The board-and-panel layout (design-v2 §4.3, inventory §6), now the bot game's: board area | 340px panel ---- */
-
-.practice-area {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 0;
-  padding: var(--space-5);
-  overflow: hidden;
-  background: var(--surface-2);
-}
-
-.practice-column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  width: var(--practice-board-size);
-}
-
-.practice-column .board-wrapper {
-  position: relative;
-  width: 100%;
-}
-
-/* Fixed height, so "Thinking…" never moves the board. */
-.practice-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  height: 20px;
-  font-size: var(--fs-13);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.practice-side {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.practice-thinking,
-.practice-how {
-  color: var(--muted);
-}
-
 .success-chip {
   padding-left: var(--space-1);
 }
@@ -1762,108 +1702,6 @@ dialog::backdrop {
   }
 }
 
-.practice-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 0;
-  padding: var(--space-6) var(--space-5) var(--space-5);
-  overflow-y: auto;
-  border-left: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.practice-status {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-
-.practice-title {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: var(--fs-34);
-  font-weight: 400;
-  line-height: 1.05;
-  font-synthesis-weight: none;
-}
-
-.practice-title[data-tone='danger'] {
-  color: var(--danger);
-}
-
-.practice-title[data-tone='success'] {
-  color: var(--success);
-}
-
-.practice-sub {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--fs-14);
-  line-height: 1.5;
-}
-
-/* Bot games (gamification 04): the board-and-panel layout, plus the score card. */
-.game-actions .btn-link {
-  align-self: center;
-  justify-self: center;
-  color: var(--accent);
-  font-size: var(--fs-12);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.game-actions .btn-link:hover {
-  text-decoration: underline;
-}
-
-.game-licence a {
-  color: inherit;
-}
-
-.game-score {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  flex-shrink: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface-2);
-}
-
-.game-score-caption {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--fs-13);
-}
-
-.game-worst {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-}
-
-.game-worst-text {
-  font-size: var(--fs-13);
-  line-height: 1.5;
-}
-
-.game-material {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-
-.game-move[data-book='true'] {
-  color: var(--muted);
-}
-
 .practice-kind button {
   padding: var(--space-1) var(--space-3);
   font-size: var(--fs-12);
@@ -1914,91 +1752,6 @@ dialog::backdrop {
   border-style: solid;
   border-radius: var(--radius-pill);
   background: var(--accent);
-}
-
-.practice-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  flex-shrink: 0;
-  gap: var(--space-2);
-}
-
-.practice-actions button {
-  height: 36px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: transparent;
-  font-size: var(--fs-13);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.practice-actions button:hover:not(:disabled) {
-  background: var(--surface-2);
-}
-
-.practice-actions button:disabled {
-  opacity: 0.4;
-}
-
-.practice-actions .practice-skip {
-  color: var(--muted);
-}
-
-/* The played moves: a card that takes the panel's spare height and scrolls. */
-.practice-list {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-}
-
-.practice-list-head {
-  display: flex;
-  flex-shrink: 0;
-  align-items: baseline;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-2);
-  font-size: var(--fs-12);
-  font-weight: 600;
-}
-
-.practice-list .move-no {
-  background: var(--bg);
-}
-
-.practice-list .move-row [aria-current='step'] {
-  font-weight: 500;
-}
-
-.practice-counter-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-}
-
-.practice-counter {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--bg);
-}
-
-.practice-counter-value {
-  font-size: var(--fs-28);
-}
-
-.practice-counter-caption {
-  color: var(--muted);
-  font-size: var(--fs-12);
 }
 
 /* ---- Practice (practice-fork spec §8): This line | header, board, foot | the session. No cards, no borders. ---- */
@@ -2241,7 +1994,7 @@ dialog::backdrop {
   margin-left: auto;
 }
 
-.practice-foot-actions button {
+.practice-foot-actions :is(button, a) {
   padding: var(--space-1) var(--space-2);
   border: none;
   border-radius: var(--radius-control);
@@ -2249,10 +2002,11 @@ dialog::backdrop {
   color: var(--muted);
   font-size: var(--fs-13);
   font-weight: 500;
+  text-decoration: none;
   white-space: nowrap;
 }
 
-.practice-foot-actions button:hover:not(:disabled) {
+.practice-foot-actions :is(button, a):hover:not(:disabled) {
   background: var(--hover);
   color: var(--text);
 }
@@ -2261,7 +2015,7 @@ dialog::backdrop {
   color: var(--border-soft);
 }
 
-.practice-foot-actions button[data-primary] {
+.practice-foot-actions :is(button, a)[data-primary] {
   color: var(--accent);
 }
 
@@ -2687,6 +2441,199 @@ button.line-move[aria-expanded='true'] {
   from {
     opacity: 0;
     transform: translateY(4px);
+  }
+}
+
+/* ---- The bot game on Practice's shell (ui-ux 11): the game's moves | the bot (then the result), the board, the
+   foot and the engine's licence | the material and the score. No cards: rows, rules and type. ---- */
+
+/* The bot in the line name's place, its king before it; once the game is over, the result in its tone. */
+.game-opponent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.game-opponent .side-mark {
+  width: 20px;
+  height: 20px;
+}
+
+.game-result[data-tone='success'] {
+  color: var(--success);
+}
+
+.game-result[data-tone='danger'] {
+  color: var(--danger);
+}
+
+/* The foot's one line: no engine to play (danger), or what the score covers (muted). */
+.game-message,
+.game-scored {
+  font-size: var(--fs-14);
+  line-height: 24px;
+}
+
+.game-message[data-tone='danger'] {
+  color: var(--danger);
+}
+
+.game-scored {
+  color: var(--muted);
+}
+
+/* Under the foot's row: your material (below 1100px), and the engine's licence at the right, small and muted
+   (gamification story 30: always on the game screen). */
+.practice-foot-after {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.game-licence {
+  margin: 0 0 0 auto;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  white-space: nowrap;
+}
+
+.game-licence a {
+  color: inherit;
+}
+
+/* The game's moves at the left: This line's rows, held to the board's height and scrolled to the last move. */
+.game-moves {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--space-7) + var(--drill-board-size));
+  overflow: hidden;
+}
+
+.game-moves .line-rows {
+  min-height: 0;
+  padding-bottom: var(--space-1); /* room for the current move's underline in the last row */
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* The game's moves, here and in the strip: the book's muted, the game's in ink, yours strong. */
+.game-moves .line-move:not([data-book]),
+.game-strip span:not([data-book]) {
+  color: var(--text);
+}
+
+.game-moves .line-move[data-book],
+.game-strip span[data-book] {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.game-moves .line-move[aria-current='step'] {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* Below 1100px, in the foot: the moves as one row, scrolled to the last. */
+.game-strip {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+/* The material and the score at the right: the opponent's row level with the board's top edge, yours with its
+   bottom edge, the score between them. */
+.game-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  align-self: start;
+  height: calc(var(--space-7) + var(--drill-board-size));
+}
+
+.game-side > .material-row:last-child {
+  margin-top: auto;
+}
+
+.game-score {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Two numbers, labels above, a hairline between them. */
+.game-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+  align-items: end;
+  margin: 0;
+}
+
+.game-numbers > div + div {
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--border);
+}
+
+.game-numbers > div:first-child {
+  padding-right: var(--space-4);
+}
+
+.game-numbers dt {
+  text-wrap: balance;
+}
+
+.game-numbers dd {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-24);
+  line-height: 1.1;
+}
+
+.game-worst {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+/* As wide as the rail, but no taller than leaves the caption and your material room beside a short board. */
+.game-worst-board {
+  width: min(100%, calc(var(--drill-board-size) - 240px));
+}
+
+.game-worst figcaption {
+  font-size: var(--fs-13);
+  line-height: 20px;
+}
+
+.game-worst strong {
+  font-weight: 600;
+}
+
+/* Below 1100px one column: the opponent's material at the header row's end, the score under the foot with the
+   costliest move's board beside its line. */
+@media (max-width: 1099px) {
+  .game-head .practice-head-end {
+    flex: 0 1 auto;
+  }
+
+  .game-score {
+    padding-top: var(--space-3);
+  }
+
+  .game-worst {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .game-worst-board {
+    flex: none;
+    width: 144px;
   }
 }
 

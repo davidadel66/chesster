@@ -5,13 +5,14 @@ import type { ReactNode } from 'react'
  * open note (easier-learning 04), else the wrong-move line, or the idea cue, else the line's or the session's
  * result (ADR 0015), or a stop's line, else (without side panels) the line so far. Right: Why once
  * a move played by hand has a note, then Hint and Skip while playing; Review, Play on and Next after a line; the
- * one action of a stop.
+ * one action of a stop. `after`: a row of its own under both (the bot game's engine licence).
  */
-export function PracticeFoot({ left, children }: { left: ReactNode; children: ReactNode }) {
+export function PracticeFoot({ left, children, after }: { left: ReactNode; children: ReactNode; after?: ReactNode }) {
   return (
     <div className="practice-foot">
       <div className="practice-foot-left">{left}</div>
       <div className="practice-foot-actions">{children}</div>
+      {after !== undefined && <div className="practice-foot-after">{after}</div>}
     </div>
   )
 }

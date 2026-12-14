@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Square } from 'chess.js'
@@ -40,6 +40,7 @@ import type { SessionRow } from './SessionPanel'
 import { Board } from './StudyBoard'
 import { Unbroken } from './Unbroken'
 import { noteFor } from './lineView'
+import { useWide } from './useWide'
 
 /** design-v2 §4.3 / inventory §1.10 timings. */
 export const OPPONENT_MS = 550
@@ -141,20 +142,6 @@ interface Tried {
 
 /** No wrong attempt yet at the move you're on. */
 const NO_WRONG_ATTEMPTS: WrongAttempts = { notAlsoGood: false, alsoGood: false }
-
-/** The side panels need this much width; below it only the header, the board and the foot remain. */
-const WIDE = '(min-width: 1100px)'
-
-function useWide(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const media = window.matchMedia(WIDE)
-      media.addEventListener('change', onChange)
-      return () => media.removeEventListener('change', onChange)
-    },
-    () => window.matchMedia(WIDE).matches,
-  )
-}
 
 /**
  * Focused Practice (practice-fork spec §8): This line | the header, the board and the foot | the session. The

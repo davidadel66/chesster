@@ -5146,7 +5146,9 @@ test('practice end of a line: Enter starts the next line at once; Play on starts
   await expect(page.getByTestId('practice-next')).toHaveCount(0);
   await page.getByTestId('practice-play-on').click();
   await expect(page.getByTestId('game-line')).toHaveAttribute('data-line', lineAttr(L2.finalMoves));
-  await expect(practicePanel(page), 'the game takes the place of Practice').toHaveCount(0);
+  // The game sits on Practice's shell (ui-ux 11), in place of Practice's line.
+  await expect(page.getByTestId('drill-line'), 'the game takes the place of Practice').toHaveCount(0);
+  await expect(page.getByTestId('game-moves')).toBeVisible();
 });
 
 test('practice at 390 × 844: no side panels and no sideways scroll; the board fits the width with the cue (wrapped under its piece), Hint and Skip below it; both toggles are reachable; the fork labels fit; Punish fits too and shows no fork', async ({ page }) => {
