@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { Chess } from 'chess.js'
 import { AVAILABLE, openingById } from '../openings'
 import type { MasterGame, MastersFile } from '../tree/types'
-import { loadMasters } from './registry'
+import { loadMasters, mastersByOpening } from './registry'
 
 // Invariants on the committed master games (ui-ux 25, ADR 0019): `npm run build-masters` writes 1–3 per opening, as
 // `src/data/<id>.masters.json`; an opening may have none (no file). Each game replays legally from the start
@@ -50,6 +50,15 @@ describe('the masters files', () => {
       expect(Math.ceil(game.sans.length / 2)).toBeGreaterThanOrEqual(25)
       expect(game.result).not.toBe(opening.learner === 'white' ? '0-1' : '1-0')
     })
+  })
+})
+
+describe('mastersByOpening: the files the registry finds (decisions #18)', () => {
+  it('keys each `./<id>.masters.json` by its opening, so an opening without a file has no entry', () => {
+    const load = () => Promise.resolve({ default: { games: [] } })
+    const found = mastersByOpening({ './italian.masters.json': load, './dutch.masters.json': load, './retired.masters.json': load })
+    expect(Object.keys(found).sort()).toEqual(['dutch', 'italian'])
+    expect(found.italian).toBe(load)
   })
 })
 

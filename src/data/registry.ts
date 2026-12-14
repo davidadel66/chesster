@@ -124,24 +124,27 @@ export function __setImporterForTest(fn: ((id: OpeningId) => Promise<JsonModules
   cache.clear()
 }
 
+type MastersModule = { default: MastersFile }
+type MastersLoader = () => Promise<MastersModule>
+
 /**
- * The openings with master games (ui-ux 25, ADR 0019), one explicit `import()` each, so each file is its own chunk,
- * apart from the opening's tree. An opening without a `<id>.masters.json` has no entry.
+ * The openings with master games (ui-ux 25, ADR 0019), by id, out of a glob of `./<id>.masters.json`: a path that
+ * names no available opening is left out.
  */
-const MASTERS: Partial<Record<OpeningId, () => Promise<{ default: MastersFile }>>> = {
-  italian: () => import('./italian.masters.json'),
-  'ruy-lopez': () => import('./ruy-lopez.masters.json'),
-  scotch: () => import('./scotch.masters.json'),
-  london: () => import('./london.masters.json'),
-  'queens-gambit': () => import('./queens-gambit.masters.json'),
-  'kings-pawn': () => import('./kings-pawn.masters.json'),
-  sicilian: () => import('./sicilian.masters.json'),
-  french: () => import('./french.masters.json'),
-  'caro-kann': () => import('./caro-kann.masters.json'),
-  scandinavian: () => import('./scandinavian.masters.json'),
-  'queens-pawn': () => import('./queens-pawn.masters.json'),
-  dutch: () => import('./dutch.masters.json'),
+export function mastersByOpening(modules: Record<string, MastersLoader>): Partial<Record<OpeningId, MastersLoader>> {
+  const found: Partial<Record<OpeningId, MastersLoader>> = {}
+  for (const [path, load] of Object.entries(modules)) {
+    const id = AVAILABLE.find((a) => path === `./${a}.masters.json`)
+    if (id !== undefined) found[id] = load
+  }
+  return found
 }
+
+/**
+ * Found by glob (decisions #18), each file its own lazy chunk apart from the opening's tree: an opening whose
+ * `build-masters` picked no game has no file, and so no entry, with nothing else to change.
+ */
+const MASTERS = mastersByOpening(import.meta.glob<MastersModule>('./*.masters.json'))
 
 const mastersCache = new Map<OpeningId, Promise<MastersFile | null>>()
 
