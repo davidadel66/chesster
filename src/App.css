@@ -3225,6 +3225,13 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
+/* The narrowest phones: closer buttons, so the bot game's three ("Play this on Lichess" among them) keep one row. */
+@media (max-width: 380px) {
+  .practice-foot-actions :is(button, a) {
+    padding-inline: var(--space-2);
+  }
+}
+
 /* No Enter key on a touch screen: the ↵ beside Next goes. A tap tints a button while the finger is down, and no
    hover tint stays behind once it lifts. */
 @media (max-width: 760px) and (pointer: coarse) {
@@ -5329,6 +5336,11 @@ button.line-move[aria-expanded='true'] {
   display: flex;
   justify-content: center;
   pointer-events: none;
+}
+
+/* Under Practice's short header on a phone (ui-ux 19). */
+body:has(.app--compact) .toast-region {
+  top: calc(var(--compact-header-h) + var(--space-3));
 }
 
 /* The toast floats: the chip's pill on the overlay's surface and shadow. */
