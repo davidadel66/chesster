@@ -245,6 +245,20 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    // The move field "/" opens, with an illegal entry refused, and a ring on e4 (ui-ux 24).
+    name: 'practice-typed',
+    open: async (page) => {
+      await installFakeSupabase(page);
+      await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
+      await expect(page.getByTestId('drill-status')).toHaveText('Your move', OPPONENT_WAIT);
+      await page.locator('.practice-board [data-square="e4"]').click({ button: 'right' });
+      await page.keyboard.press('/');
+      await page.keyboard.type('Nf9');
+      await page.keyboard.press('Enter');
+      await expect(page.getByRole('textbox', { name: 'Type a move' })).toHaveAttribute('aria-invalid', 'true');
+    },
+  },
+  {
     name: 'progress-empty',
     open: async (page) => {
       await installFakeSupabase(page);
