@@ -2,21 +2,14 @@ import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 import { analysedFixtures } from './fakes/analysis';
+import { SCRIPTED_BOT_URL, installScriptedBot } from './fakes/engine';
+import { openPractice, status } from './practice';
 
 // ui-ux ticket 12 (board basics): a picked piece shows where it can go (a dot, a ring on a capture), a king in
 // check glows, the board's colours come from tokens with four presets on <html data-board>, the board has a focus
 // ring and only the pieces you can move are Tab stops, and the display boards are inert.
 
 const WAIT = { timeout: 15_000 };
-
-const status = (page: Page) => page.getByTestId('drill-status');
-
-/** Practice on the Italian, seed 42 (its first line is the Fried Liver), fresh; waits for the first "Your move". */
-async function openPractice(page: Page): Promise<void> {
-  await installFakeSupabase(page);
-  await page.goto('/?seed=42#/learn/italian?mode=practice');
-  await expect(status(page)).toHaveText('Your move', WAIT);
-}
 
 /** Plays `uci` by two clicks, then waits for the opponent's reply. */
 async function play(page: Page, uci: string): Promise<void> {
@@ -117,30 +110,11 @@ test('Explore: the king in check glows (the Fried Liver, 7.Qf3+), and only that 
   expect(marks.f3.tint).toBe('last-move');
 });
 
-// A scripted bot for the bot game (through `?engine=`): it answers one position, by its board, and no other.
-const BOT_URL = '/e2e-board-bot.js';
-async function installScriptedBot(page: Page, replies: Record<string, string>): Promise<void> {
-  const script = `
-const REPLIES = ${JSON.stringify(replies)};
-let board = null;
-onmessage = (e) => {
-  const cmd = String(e.data);
-  if (cmd === 'uci') postMessage('uciok');
-  else if (cmd === 'isready') postMessage('readyok');
-  else if (cmd.startsWith('position fen ')) board = cmd.slice('position fen '.length).split(' ')[0];
-  else if (cmd.startsWith('go movetime') && REPLIES[board]) postMessage('bestmove ' + REPLIES[board]);
-};`;
-  await page.route(
-    (url) => url.pathname === BOT_URL,
-    (route) => route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'cache-control': 'no-store' }, body: script }),
-  );
-}
-
 test('bot game: the bot’s check glows under your king, and a picked piece shows only the moves that answer it', async ({ page }) => {
   await installFakeSupabase(page);
-  // 3…Bc5 4.c3 d6 5.d4 exd4 6.cxd4 Bb4+ 7.Nc3, then the bot plays 7…Bxc3+.
-  await installScriptedBot(page, { 'r1bqk1nr/ppp2ppp/2np4/8/1bBPP3/2N2N2/PP3PPP/R1BQK2R': 'b4c3' });
-  await page.goto(`/?engine=${BOT_URL}#/learn/italian?node=f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b4.b1c3`);
+  // 3…Bc5 4.c3 d6 5.d4 exd4 6.cxd4 Bb4+ 7.Nc3, then the bot plays 7…Bxc3+ (and answers no other position).
+  await installScriptedBot(page, (fen, go) => (go.startsWith('go movetime') && fen.startsWith('r1bqk1nr/ppp2ppp/2np4/8/1bBPP3/2N2N2/PP3PPP/R1BQK2R ') ? ['bestmove b4c3'] : null));
+  await page.goto(`/?engine=${SCRIPTED_BOT_URL}#/learn/italian?node=f8c5.c2c3.d7d6.d2d4.e5d4.c3d4.c5b4.b1c3`);
   await page.getByTestId('play-on').click();
   const board = page.locator('.game-shell .board-wrapper');
   await expect.poll(async () => withMark(await squareMarks(board), 'check'), WAIT).toEqual(['e1']);

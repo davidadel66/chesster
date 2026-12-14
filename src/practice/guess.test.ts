@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { MasterGame, OpeningTree } from '../tree/types'
-import { GUESS_MOVES, gameResult, gameTitle, guessMove, guessResult, guessScore, guessTurn, lastTreeNode, playOpponent, skipGuess, startGuess } from './guess'
+import { GUESS_MOVES, gameResult, gameTitle, guessMove, guessResult, guessCount, guessTurn, lastTreeNode, playOpponent, skipGuess, startGuess, taughtKeys } from './guess'
 
 /** Carlsen – Nakamura, Chessable Masters 2025 (Lichess masters id SirnWkMC): an Italian White won in 41 moves. */
 const CARLSEN_NAKAMURA: MasterGame = {
@@ -69,6 +69,34 @@ describe('guessMove: your guess at your move', () => {
   })
 })
 
+describe('the move Lines teaches is a good guess (decisions #17)', () => {
+  const italian = JSON.parse(readFileSync(new URL('../data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree
+  // After 3…Nf6 the tree teaches 4.Ng5; Carlsen played 4.d3.
+  const atYourMove = () => playOpponent(startGuess(CARLSEN_NAKAMURA, 'white', TRUNK, taughtKeys(italian)))
+
+  it('the taught move is also good: the master’s move is shown, then played; it counts as guessed', () => {
+    const { state, outcome } = guessMove(atYourMove(), 'f3g5')
+    expect(outcome).toBe('also-good')
+    expect(state.ply, 'not played: the game plays the master’s').toBe(TRUNK + 1)
+    expect(state.reveal).toEqual({ tried: 'f3g5', master: 'd2d3' })
+    const played = skipGuess(state)
+    expect(played.ply).toBe(TRUNK + 2)
+    expect(played.marks).toEqual({ [TRUNK + 1]: 'also-good' })
+    expect(guessCount(played)).toEqual({ guessed: 1, total: 1 })
+  })
+
+  it('a move the tree doesn’t teach there is still wrong, and without the tree the taught move is too', () => {
+    expect(guessMove(atYourMove(), 'b1c3').outcome).toBe('wrong')
+    expect(guessMove(playOpponent(startGuess(CARLSEN_NAKAMURA, 'white', TRUNK)), 'f3g5').outcome).toBe('wrong')
+  })
+
+  it('once the game has left the tree, no move is taught', () => {
+    // 4.d3 h6 5.O-O: the position after 4…h6 is in no line of the tree, so 5.Ng5 there is only wrong.
+    const at = playOpponent(guessMove(atYourMove(), 'd2d3').state)
+    expect(guessMove(at, 'f3g5').outcome).toBe('wrong')
+  })
+})
+
 describe('skipGuess: Skip plays the master’s move', () => {
   it('plays it at your move, marked skipped (not guessed)', () => {
     const state = skipGuess(playOpponent(startGuess(CARLSEN_NAKAMURA, 'white', TRUNK)))
@@ -114,10 +142,10 @@ describe('the end and the score', () => {
 
   it('counts your moves guessed of your moves decided: a miss and a skip are not guessed', () => {
     const fresh = startGuess(CARLSEN_NAKAMURA, 'white', TRUNK)
-    expect(guessScore(fresh)).toEqual({ guessed: 0, total: 0 })
+    expect(guessCount(fresh)).toEqual({ guessed: 0, total: 0 })
     // White's moves after the trunk: plies 6, 8, …, 58 (4.d3 to 30.Qa1): 27 of them.
     const state = playThrough('white', (ply) => (ply === 6 ? 'wrong' : ply === 8 ? 'skip' : 'right'))
-    expect(guessScore(state)).toEqual({ guessed: 25, total: 27 })
+    expect(guessCount(state)).toEqual({ guessed: 25, total: 27 })
     expect(state.marks[6]).toBe('missed')
     expect(state.marks[8]).toBe('skipped')
   })
@@ -125,7 +153,7 @@ describe('the end and the score', () => {
   it('as Black, your moves are Black’s', () => {
     const state = playThrough('black', () => 'right')
     // Black's moves from 3…Nf6 (ply 5) to 30…Bb5 (ply 59): 28 of them.
-    expect(guessScore(state)).toEqual({ guessed: 28, total: 28 })
+    expect(guessCount(state)).toEqual({ guessed: 28, total: 28 })
   })
 })
 

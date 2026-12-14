@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useOpeningData } from '../data/registry'
 import { lichessAnalysisUrl } from '../game/score'
-import { ignoreKey, isShortcut } from '../keys'
+import { isShortcut, useWindowKey } from '../keys'
 import { prefersReducedMotion } from '../motion'
 import { useMoveSound } from '../sound/useMoveSound'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
@@ -110,7 +110,7 @@ export function ExplorePanel({
   }
 
   // ← → Home End step through the line, F flips the board (ui-ux 4.4), through the one key filter.
-  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+  useWindowKey((e) => {
     if (isShortcut(e, 'f')) return onFlip()
     const next: Record<string, (c: number) => number> = {
       ArrowLeft: (c) => Math.max(-1, c - 1),
@@ -118,13 +118,8 @@ export function ExplorePanel({
       Home: () => -1,
       End: () => last,
     }
-    if (Object.hasOwn(next, e.key) && !ignoreKey(e)) navigate(next[e.key])
+    if (Object.hasOwn(next, e.key)) navigate(next[e.key])
   })
-  useEffect(() => {
-    const listener = (e: KeyboardEvent) => onKeyDown(e)
-    window.addEventListener('keydown', listener)
-    return () => window.removeEventListener('keydown', listener)
-  }, [])
 
   // Keep the current move visible in the scrollable move list (a DOM side effect, not state). Only the list
   // scrolls: scrollIntoView would also scroll the window sideways on a narrow screen, shifting the header.

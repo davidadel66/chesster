@@ -1,6 +1,6 @@
-import type { SoundName } from './moveSound'
 import { soundOn } from './mute'
 import { SOUND_NAMES, renderSound } from './synth'
+import type { SoundName } from './synth'
 
 /**
  * Board sound's playback (ADR 0016): plain Web Audio, one context made on the first touch or key, the six sounds

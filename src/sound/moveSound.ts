@@ -1,8 +1,6 @@
 import { Chess } from 'chess.js'
 import { playUci } from '../tree/format'
-
-/** The six sounds (ADR 0016): synthesised for now; recorded files can replace them under the same names. */
-export type SoundName = 'move' | 'capture' | 'check' | 'wrong' | 'done' | 'end'
+import type { SoundName } from './synth'
 
 /** What a move sounds like, before it is played as the six sounds. */
 export type MoveSound = 'check' | 'capture' | 'move' | 'castle' | 'promote'
@@ -19,12 +17,6 @@ export interface Knock {
   atMs: number
 }
 
-/** A ply's sound and how it is played. */
-export interface PlySound {
-  sound: MoveSound
-  knocks: Knock[]
-}
-
 /** The second knock of a castle: the rook after the king. */
 export const CASTLE_GAP_MS = 90
 
@@ -39,25 +31,25 @@ export function moveSound(move: PlayedMove): MoveSound {
   return 'move'
 }
 
-/** The move's sound as the six play it: a castle knocks twice; a promotion, which has none of its own, as its capture or move. */
-export function plySound(move: PlayedMove): PlySound {
+/** The move's knocks, as the six sounds play it: a castle knocks twice; a promotion, which has none of its own, as its capture or move. */
+export function plySound(move: PlayedMove): Knock[] {
   const sound = moveSound(move)
   const knock = (name: SoundName): Knock => ({ name, atMs: 0 })
   switch (sound) {
     case 'castle':
-      return { sound, knocks: [knock('move'), { name: 'move', atMs: CASTLE_GAP_MS }] }
+      return [knock('move'), { name: 'move', atMs: CASTLE_GAP_MS }]
     case 'promote':
-      return { sound, knocks: [knock(isCapture(move) ? 'capture' : 'move')] }
+      return [knock(isCapture(move) ? 'capture' : 'move')]
     default:
-      return { sound, knocks: [knock(sound)] }
+      return [knock(sound)]
   }
 }
 
 /**
- * The sound of the moves' change (standard UCI from the initial position): the added ply's when `next` is `prev`
+ * The knocks of the moves' change (standard UCI from the initial position): the added ply's when `next` is `prev`
  * plus exactly one ply, else none (a mount, a back step, a jump, another line, a ply that can't be played).
  */
-export function stepSound(prev: readonly string[], next: readonly string[]): PlySound | null {
+export function stepSound(prev: readonly string[], next: readonly string[]): Knock[] | null {
   if (next.length !== prev.length + 1 || prev.some((uci, i) => next[i] !== uci)) return null
   const chess = new Chess()
   try {

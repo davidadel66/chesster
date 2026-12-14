@@ -7,6 +7,7 @@
  * rest comes in two palettes, light and dark (ui-ux 22, ADR 0018), picked by the system's setting when a stage
  * starts (`stagePalette`): each card mirrors its theme's tokens (colors.test.ts reads App.css to check).
  */
+import { cssToken, parseColour } from '../../cssTokens'
 
 // three.js materials and lights (light)
 export const FRAME = 0x9a6c45 // board frame (wood)
@@ -113,16 +114,10 @@ export interface BoardColours {
   lastMove3d: { color: number | string; opacity: number }
 }
 
-/** A token's value as the page computes it ('' with no document or no such token). */
-function cssToken(token: string): string {
-  return typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue(token)
-}
-
-/** A hex or rgb()/rgba() colour split into an opaque colour and its alpha; null for any other form. */
+/** A hex or rgb()/rgba() colour split into an opaque colour (a hex as it is) and its alpha; null for any other form. */
 function splitAlpha(css: string): { color: string; opacity: number } | null {
-  if (/^#[0-9a-f]{3}([0-9a-f]{3})?$/i.test(css)) return { color: css, opacity: 1 }
-  const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/.exec(css)
-  return m ? { color: `rgb(${m[1]}, ${m[2]}, ${m[3]})`, opacity: m[4] === undefined ? 1 : Number(m[4]) } : null
+  const c = parseColour(css)
+  return c === null ? null : { color: css.startsWith('#') ? css : `rgb(${c.r}, ${c.g}, ${c.b})`, opacity: c.a }
 }
 
 /** The board's colours from the page's tokens (`read`: getComputedStyle on <html>), each falling back to its constant. */

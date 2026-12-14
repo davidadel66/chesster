@@ -1,15 +1,15 @@
-import { useEffect, useEffectEvent, useId, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
-import { Chess, DEFAULT_POSITION } from 'chess.js'
-import type { Square } from 'chess.js'
-import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
+import { DEFAULT_POSITION } from 'chess.js'
+import type { SquareHandlerArgs } from 'react-chessboard'
 import { moverAt } from '../analysis/stages'
 import { useOpeningData } from '../data/registry'
 import { expectedMove, submitMove } from '../drill'
 import { lichessAnalysisUrl } from '../game/score'
 import type { DrillState, Rng } from '../drill'
-import { ignoreKey, isShortcut } from '../keys'
+import { isShortcut, useWindowKey } from '../keys'
 import { BOARD_SLIDE_MS, prefersReducedMotion } from '../motion'
+import { SIDE_NAME } from '../openings'
 import type { Side } from '../openings'
 import type { ChapterStatus } from '../practice/chapters'
 import { judgeTry } from '../practice/consequence'
@@ -38,24 +38,25 @@ import { ForkOverlay } from './ForkOverlay'
 import { LinePanel, LineStrip } from './LinePanel'
 import type { LineCell } from './LinePanel'
 import { PlanDots } from './PlanDots'
-import { PRACTICE_ACTIONS_ID, PracticeFoot } from './PracticeFoot'
+import { EnterKey, FootResult, PRACTICE_ACTIONS_ID, PracticeFoot } from './PracticeFoot'
 import { KindToggle, PracticeHeader } from './PracticeHeader'
 import type { PracticeMode } from './PracticeHeader'
 import { SessionSheet } from './SessionSheet'
+import { useSessionSheet } from './useSessionSheet'
 import { SessionPanel } from './SessionPanel'
 import type { SessionRow } from './SessionPanel'
 import { Board } from './StudyBoard'
 import { TypedMove } from './TypedMove'
-import { LAST_MOVE, SELECTED, WRONG, checkLayers, destinationLayers, paintSquares } from './boardMarks'
+import { paintSquares } from './boardMarks'
 import type { SquareLayer } from './boardMarks'
 import { Unbroken } from './Unbroken'
 import { noteFor } from './lineView'
 import { skipToControls } from './skipToControls'
-import { usePhone, useWide } from './useWide'
+import { useBoardInput, useTypedMove } from './useBoardInput'
+import { useWide } from './useWide'
 
 /** design-v2 §4.3 / inventory §1.10 timings. */
 export const OPPONENT_MS = 550
-export const WRONG_FLASH_MS = 650
 export const SHOW_MOVE_MS = 700
 export const NEXT_LINE_MS = 2200
 /** The replay (practice-fork spec "4. Replay timing"): its first ply, each ply after it, and a piece's slide. */
@@ -71,10 +72,13 @@ const NONE_SETTLED: string[] = []
 // The hint's rings on its squares (tokens in App.css), drawn as shadows over the board's other marks (boardMarks).
 const RING: CSSProperties = { boxShadow: 'inset 0 0 0 4px var(--hint-ring)' }
 
-const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
-
-/** The key a primary foot action answers to (Next, a stop's one action): shown, not read (the button is). */
-const ENTER_KEY = <kbd aria-hidden="true">↵</kbd>
+/** A stop's one action (ui-ux 4.2): its label (by today's goal), its test id, and the prop it calls. */
+const STOP_ACTIONS: Record<PlanEnd, { label: (goal: number) => string; testId: string; run: 'onKeepGoing' | 'onLearnMore' | 'onNextChapter' | 'onReviewAnyway' }> = {
+  more: { label: () => 'Keep going', testId: 'practice-keep-going', run: 'onKeepGoing' },
+  cap: { label: (goal) => `Learn ${goal} more`, testId: 'practice-learn-more', run: 'onLearnMore' },
+  'chapter-done': { label: () => 'Next chapter', testId: 'practice-next-chapter', run: 'onNextChapter' },
+  'caught-up': { label: () => 'Review anyway', testId: 'practice-review-anyway', run: 'onReviewAnyway' },
+}
 
 /** One of your moves played by hand on a line: its ply and whether its review was clean. */
 export interface HandMove {
@@ -200,18 +204,11 @@ export function PracticePanel({
   const wide = useWide()
   // On a phone the line's name opens a sheet with the chapters and Lines/Punish (ui-ux 19); while it is open the
   // reply and the next line wait, as for an open note.
-  const phone = usePhone()
-  const [sheetOpen, setSheetOpen] = useState(false)
-  const sheetId = useId()
-  const yours = side === 'white' ? 'w' : 'b' // chess.js colour and react-chessboard pieceType prefix
-  const [selected, setSelected] = useState<string | null>(null)
-  const [dragFrom, setDragFrom] = useState<string | null>(null) // the piece held in a drag, if one is
-  const [flash, setFlash] = useState<{ square: string; seq: number } | null>(null)
+  const sheet = useSessionSheet()
   const [pressed, setPressed] = useState({ ply: 0, asked: 0 }) // the rungs Hint presses asked for at a ply
   const [attempts, setAttempts] = useState<WrongAttempts & { ply: number }>({ ply: -1, ...NO_WRONG_ATTEMPTS }) // the wrong attempts at a ply
   const [tried, setTried] = useState<Tried | null>(null)
   const [dropped, setDropped] = useState(-1) // the ply of your last move dropped or clicked on the board: no slide
-  const [typingAt, setTypingAt] = useState<number | null>(null) // the ply "/" opened the move field at (ui-ux 8.2)
 
   const [reduced] = useState(prefersReducedMotion)
   // Mounted again on a completed line (back from a bot game): what it showed, kept with it.
@@ -297,7 +294,7 @@ export function PracticePanel({
   const selfDelay = replaying ? (ply === 0 ? REPLAY_START_MS : REPLAY_PLY_MS) : forkPause ? FORK_PAUSE_MS : OPPONENT_MS
   // An open note holds the ply at the normal pace (the reply); the replay and the fork pause go on.
   const selfPlay = useEffectEvent(() => onDrill(playItself(drill, rng), soFar(hand)))
-  const held = (noteOpen || sheetOpen) && !replaying && !forkPause
+  const held = (noteOpen || sheet.open) && !replaying && !forkPause
   useEffect(() => {
     if (!playsItself || held) return
     const timer = setTimeout(selfPlay, selfDelay)
@@ -305,21 +302,15 @@ export function PracticePanel({
   }, [drill, playsItself, selfDelay, held])
 
   // Skip the replay: Space, Enter, → or a click on the board goes to the first ply that waits for you.
-  const skipReplay = useEffectEvent(() => onDrill(takeOver(drill, settled, rng), soFar(hand)))
-  useEffect(() => {
-    if (!skippable) return
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.key !== ' ' && e.key !== 'Enter' && e.key !== 'ArrowRight') || ignoreKey(e)) return
-      e.preventDefault()
-      skipReplay()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [skippable])
+  const skipReplay = () => onDrill(takeOver(drill, settled, rng), soFar(hand))
+  useWindowKey((e) => {
+    if (!skippable || (e.key !== ' ' && e.key !== 'Enter' && e.key !== 'ArrowRight')) return
+    e.preventDefault()
+    skipReplay()
+  })
 
   const playMoveRung = useEffectEvent(() => {
     if (expected === null) return
-    setSelected(null)
     setNoteAt(null)
     const played = [...hand, { ply, clean: false }] // the move rung is a slip
     onDrill(submitMove(drill, expected), soFar(played))
@@ -337,18 +328,19 @@ export function PracticePanel({
   // After the plan's last line nothing follows by itself; an open note holds the next line until it closes.
   const nextLine = useEffectEvent(() => onNextLine())
   useEffect(() => {
-    if (drill.status !== 'complete' || stopped || noteOpen || sheetOpen) return
+    if (drill.status !== 'complete' || stopped || noteOpen || sheet.open) return
     const timer = setTimeout(nextLine, NEXT_LINE_MS)
     return () => clearTimeout(timer)
-  }, [drill.status, stopped, noteOpen, sheetOpen])
+  }, [drill.status, stopped, noteOpen, sheet.open])
 
   // A stop's one action (ui-ux 4.2): Keep going, Learn {goal} more, Next chapter, or Review anyway when caught up; or,
   // with nothing left due here and moves due in another opening, Practice there (ui-ux 8.1).
   const next = nextOpening === null ? null : { ...nextOpening, href: learnHash(nextOpening.openingId, undefined, 'practice') }
-  const ownAction = stop === null ? null : { more: onKeepGoing, cap: onLearnMore, 'chapter-done': onNextChapter, 'caught-up': onReviewAnyway }[stop]
+  const stopHandlers = { onKeepGoing, onLearnMore, onNextChapter, onReviewAnyway }
+  const own = stop === null ? null : { ...STOP_ACTIONS[stop], run: stopHandlers[STOP_ACTIONS[stop].run] }
   const stopAction =
     next === null
-      ? ownAction
+      ? (own?.run ?? null)
       : () => {
           location.hash = next.href
         }
@@ -356,33 +348,17 @@ export function PracticePanel({
   const ownPrimary = next === null
   // Enter is the next step: Next after a line, else a stop's one action (a button or link in focus keeps the key).
   const complete = drill.status === 'complete'
-  const enter = useEffectEvent(() => (stopAction !== null ? stopAction() : nextLine()))
-  useEffect(() => {
-    if (!complete && !stopped) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || ignoreKey(e)) return
-      e.preventDefault()
-      enter()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [complete, stopped])
+  useWindowKey((e) => {
+    if ((!complete && !stopped) || e.key !== 'Enter') return
+    e.preventDefault()
+    if (stopAction !== null) stopAction()
+    else onNextLine()
+  })
 
   // Escape closes the note (not while a dialog or menu over the page takes it).
-  useEffect(() => {
-    if (!noteOpen) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !ignoreKey(e)) setNoteAt(null)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [noteOpen])
-
-  useEffect(() => {
-    if (flash === null) return
-    const timer = setTimeout(() => setFlash(null), WRONG_FLASH_MS)
-    return () => clearTimeout(timer)
-  }, [flash])
+  useWindowKey((e) => {
+    if (noteOpen && e.key === 'Escape') setNoteAt(null)
+  })
 
   // Board sound (ADR 0016): each ply as it lands (your move dropped or clicked at once, anything else after its
   // slide; a replay's quieter), and "done" once the line is complete. A mount or a jump is silent.
@@ -390,20 +366,11 @@ export function PracticePanel({
   useMoveSound(drill.moves, { quiet: replayed, landMs })
   useSoundWhen(drill.status === 'complete', 'done', { landMs, afterMs: DONE_AFTER_MS })
 
-  const pieceAt = (square: string) => new Chess(drill.fen).get(square as Square)
-
-  /** Submits from→to (auto-queening a pawn on the last rank); true if it was the book move. */
-  const submit = (from: string, to: string): boolean => {
-    const promotes = pieceAt(from)?.type === 'p' && (to[1] === '8' || to[1] === '1')
-    return tryMove(from + to + (promotes ? 'q' : ''))
-  }
-
   /** Tries your move (standard UCI), dropped, clicked or typed: a try like any; true if it was the book move. */
   const tryMove = (uci: string): boolean => {
     const next = submitMove(drill, uci)
     setNoteAt(null)
     if (next.lastResult === 'correct') {
-      setSelected(null)
       // Exactly one review per move, once it's played.
       const clean = cleanSoFar
       const played = [...hand, { ply, clean }]
@@ -422,7 +389,7 @@ export function PracticePanel({
     const alsoGood = attempt?.consequence?.kind === 'equal'
     const after = alsoGood ? { ...attemptsHere, alsoGood } : { ...attemptsHere, notAlsoGood: true }
     if (!alsoGood) {
-      setFlash((f) => ({ square: uci.slice(2, 4), seq: (f?.seq ?? 0) + 1 }))
+      input.flashWrong(uci.slice(2, 4))
       play('wrong', { gain: WRONG_GAIN })
     }
     slipIfNow(after, presses)
@@ -431,31 +398,14 @@ export function PracticePanel({
     return false
   }
 
-  const onPieceDrop = ({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean => {
-    setDragFrom(null)
-    // A drop back on the source square (jittery click / drag-back) is not a move.
-    if (!targetSquare || targetSquare === sourceSquare || !yourMove) return false
-    return submit(sourceSquare, targetSquare)
-  }
-
-  // Only your pieces can be dragged: an opponent piece doesn't move at all, so it's never a slip.
-  const canDragPiece = ({ piece }: PieceHandlerArgs) => piece.pieceType.startsWith(yours)
-
-  // Click-to-move. Wired to onSquareClick only: a click on a piece bubbles to its square, so also
-  // wiring onPieceClick would run this twice per click. Only your pieces can be selected; an opponent
-  // piece is only ever a target (a capture).
-  const onSquareClick = ({ square }: SquareHandlerArgs) => {
-    if (skippable) return onDrill(takeOver(drill, settled, rng), soFar(hand))
-    if (!yourMove) return
-    const isYourPiece = pieceAt(square)?.color === yours
-    if (square === selected) setSelected(null)
-    else if (isYourPiece) setSelected(square)
-    else if (selected !== null) submit(selected, square)
-  }
+  // Your board input: a drop, a click-to-move or (below) a typed move, each tried as above.
+  const input = useBoardInput({ fen: drill.fen, side, yourMove, onTry: tryMove })
+  // A click on the board during the replay or the fork's pause skips it.
+  const onSquareClick = (args: SquareHandlerArgs) => (skippable ? skipReplay() : input.options.onSquareClick(args))
 
   /** A move typed in the field: closed, then tried as a drop is (a wrong one's slip line then shows). */
   const typed = (uci: string) => {
-    setTypingAt(null)
+    typedMove.close()
     tryMove(uci)
   }
 
@@ -472,13 +422,9 @@ export function PracticePanel({
   const playing = !stopped && !complete
   const canHint = playing && rungs.next !== null && yourMove && expected !== null
   // "/" opens the move field on your move (ui-ux 8.2); it closes with the move played, or when the ply moves on.
-  const canType = playing && yourMove && expected !== null
-  const typing = canType && typingAt === ply
-  const onShortcut = useEffectEvent((e: KeyboardEvent) => {
-    if (canType && !typing && isShortcut(e, '/')) {
-      e.preventDefault() // not typed into the field it opens
-      setTypingAt(ply)
-    } else if (canHint && isShortcut(e, 'h')) {
+  const typedMove = useTypedMove(ply, playing && yourMove && expected !== null)
+  useWindowKey((e) => {
+    if (canHint && isShortcut(e, 'h')) {
       e.preventDefault()
       hint()
     } else if (playing && isShortcut(e, 's')) {
@@ -486,22 +432,11 @@ export function PracticePanel({
       onSkip()
     }
   })
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => onShortcut(e)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
 
-  // The board's square layers, bottom first: the last move, the piece picked, a wrong try's flash; on your move the
-  // picked (or held) piece's legal moves, every one alike (a dot is no hint); the glow under a king in check; the
-  // hint's rings: the piece rung rings the from-square, the move rung both (a New move's ladder has no piece rung).
-  const layers: SquareLayer[] = []
-  const last = drill.moves.at(-1)
-  if (last) layers.push([last.slice(0, 2), LAST_MOVE], [last.slice(2, 4), LAST_MOVE])
-  if (selected) layers.push([selected, SELECTED])
-  if (flash) layers.push([flash.square, WRONG])
-  if (yourMove) layers.push(...destinationLayers(drill.fen, dragFrom ?? selected))
-  layers.push(...checkLayers(drill.fen))
+  // The board's square layers: the input's (the last move, the piece picked, a wrong try's flash, the picked or held
+  // piece's legal moves, every one alike (a dot is no hint), the glow under a king in check), then the hint's rings:
+  // the piece rung rings the from-square, the move rung both (a New move's ladder has no piece rung).
+  const layers: SquareLayer[] = input.layers(drill.moves.at(-1))
   if (yourMove && expected !== null) {
     if (rungs.shown.includes('piece') || moveShown) layers.push([expected.slice(0, 2), RING])
     if (moveShown) layers.push([expected.slice(2, 4), RING])
@@ -531,6 +466,7 @@ export function PracticePanel({
   const score = planScore(session.plan)
   let status: string
   let stopText: string | null = null // a stop's one line, beside its action; after a plan's lines, in its result
+  let asked = false // the status asks for your move (or the punish): nothing else is going on
   const chapterName = chapters.list.find((c) => c.chapter.id === chapters.current)?.chapter.name
   const chapterDone = chapterName === undefined ? 'All caught up' : `All caught up in ${chapterName}`
   if (sessionDone) {
@@ -548,10 +484,13 @@ export function PracticePanel({
   else if (replaying || (playsItself && !opponentToMove)) status = 'Replaying…'
   else if (opponentToMove) status = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
   else if (wrong) status = alsoGoodNow ? 'Also good' : 'Not quite'
-  else status = kind === 'punish' ? 'Punish it' : 'Your move'
+  else {
+    status = kind === 'punish' ? 'Punish it' : 'Your move'
+    asked = true
+  }
   // A punish at desktop width, before your first try (ui-ux 4.5): the status title in the foot, in the cue's place
   // (Punish has no cues). Below 1100px the line so far is there instead.
-  const punishIt = wide && kind === 'punish' && status === 'Punish it' && !attemptedWrong
+  const punishIt = wide && kind === 'punish' && asked && !attemptedWrong
   // After the plan's last line the session's result is the status; the line's own follows, named. A line with no
   // move played by hand has no count to say ("Line complete!" alone, never "0 of 0").
   const lineSaid = !complete || counted === null ? null : sessionDone ? `This line: ${counted}` : counted
@@ -593,7 +532,7 @@ export function PracticePanel({
   // The foot's left slot (PracticeFoot); the move field, when open, goes before it.
   const footLeft =
     noteText !== undefined ? (
-      <p className="practice-note" data-testid="practice-note">
+      <p className="practice-note" data-testid="practice-note" ref={showWhole}>
         {noteText}
       </p>
     ) : wrong ? (
@@ -635,15 +574,7 @@ export function PracticePanel({
         {status}
       </p>
     ) : outcome !== null ? (
-      <p className="practice-outcome" data-testid="practice-outcome" data-tone={outcome.tone}>
-        {outcome.tone === 'success' && (
-          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-            <circle cx="8" cy="8" r="8" />
-            <path d="M4.5 8.3l2.3 2.3 4.7-5" />
-          </svg>
-        )}
-        {outcome.text}
-      </p>
+      <FootResult result={outcome} testId="practice-outcome" />
     ) : stopText !== null ? (
       <p className="practice-stop" data-testid="practice-stop">
         {stopText}
@@ -670,25 +601,25 @@ export function PracticePanel({
           name={nameWithoutChapter}
           no={session.lineNo}
           again={again}
-          sheet={phone ? { open: sheetOpen, onOpen: () => setSheetOpen(true), id: sheetId, label: kind === 'punish' ? 'Punish' : (chapter?.name ?? 'Lines') } : undefined}
+          sheet={sheet.phone ? { open: sheet.open, onOpen: sheet.show, id: sheet.id, label: kind === 'punish' ? 'Punish' : (chapter?.name ?? 'Lines') } : undefined}
         >
           {/* With the side panels the session list has the chapter, the plan and the toggle; on a phone the sheet
               has the chapter and the toggle. */}
           {!wide && (
             <>
-              {!phone && picker}
+              {!sheet.phone && picker}
               <PlanDots tree={tree} kind={kind} plan={session.plan} />
-              {!phone && toggle}
+              {!sheet.phone && toggle}
             </>
           )}
         </PracticeHeader>
-        {phone && sheetOpen && (
-          <SessionSheet id={sheetId} label="Session" onClose={() => setSheetOpen(false)}>
+        {sheet.open && (
+          <SessionSheet id={sheet.id} label="Session" onClose={sheet.hide}>
             <KindToggle
               kind={kind}
               masters={masters}
               onChange={(next) => {
-                setSheetOpen(false)
+                sheet.hide()
                 onKindChange(next)
               }}
             />
@@ -697,7 +628,7 @@ export function PracticePanel({
                 chapters={chapters.list}
                 current={chapters.current}
                 onPick={(id) => {
-                  setSheetOpen(false)
+                  sheet.hide()
                   if (id !== chapters.current) onPickChapter(id)
                 }}
               />
@@ -710,11 +641,7 @@ export function PracticePanel({
             orientation={side}
             options={{
               id: 'practice',
-              allowDragging: yourMove,
-              canDragPiece,
-              onPieceDrag: ({ square }) => setDragFrom(square),
-              onPieceDragCancel: () => setDragFrom(null),
-              onPieceDrop,
+              ...input.options,
               onSquareClick,
               squareStyles,
               ...(reduced ? { showAnimations: false } : replayed ? { animationDurationInMs: REPLAY_ANIMATION_MS } : {}),
@@ -725,9 +652,9 @@ export function PracticePanel({
         </div>
         <PracticeFoot
           left={
-            typing ? (
+            typedMove.typing ? (
               <>
-                <TypedMove fen={drill.fen} onMove={typed} onClose={() => setTypingAt(null)} />
+                <TypedMove fen={drill.fen} onMove={typed} onClose={typedMove.close} />
                 {footLeft}
               </>
             ) : (
@@ -770,39 +697,30 @@ export function PracticePanel({
           )}
           {complete && !stopped && (
             <button type="button" data-primary data-testid="practice-next" onClick={onNextLine}>
-              Next {ENTER_KEY}
+              Next <EnterKey />
             </button>
           )}
           {/* A stop's one action is the primary one, with ↵ as Next has; Review anyway beside Next chapter stays plain.
               With another opening due, its link is the one action and the stop's own stay beside it, plain. */}
-          {stop === 'more' && (
-            <button type="button" data-primary data-testid="practice-keep-going" onClick={onKeepGoing}>
-              Keep going {ENTER_KEY}
-            </button>
-          )}
-          {stop === 'cap' && (
-            <button type="button" data-primary={ownPrimary || undefined} data-testid="practice-learn-more" onClick={onLearnMore}>
-              Learn {today.goal} more{ownPrimary && <> {ENTER_KEY}</>}
-            </button>
-          )}
           {stop === 'chapter-done' && (
             <button type="button" data-testid="practice-review-anyway" onClick={onReviewAnyway}>
               Review anyway
             </button>
           )}
-          {stop === 'chapter-done' && (
-            <button type="button" data-primary={ownPrimary || undefined} data-testid="practice-next-chapter" onClick={onNextChapter}>
-              Next chapter{ownPrimary && <> {ENTER_KEY}</>}
-            </button>
-          )}
-          {stop === 'caught-up' && (
-            <button type="button" data-primary={ownPrimary || undefined} data-testid="practice-review-anyway" onClick={onReviewAnyway}>
-              Review anyway{ownPrimary && <> {ENTER_KEY}</>}
+          {own !== null && (
+            <button type="button" data-primary={ownPrimary || undefined} data-testid={own.testId} onClick={own.run}>
+              {own.label(today.goal)}
+              {ownPrimary && (
+                <>
+                  {' '}
+                  <EnterKey />
+                </>
+              )}
             </button>
           )}
           {next !== null && (
             <a href={next.href} data-primary data-testid="practice-next-opening">
-              Next: {next.name} · {next.due} due {ENTER_KEY}
+              Next: {next.name} · {next.due} due <EnterKey />
             </a>
           )}
         </PracticeFoot>
@@ -816,4 +734,12 @@ export function PracticePanel({
       </p>
     </div>
   )
+}
+
+/**
+ * An opened note is shown whole: on a phone a long one can run past the room kept for the foot, so the shell scrolls
+ * it into view above the bar (its scroll padding); where it already shows, nothing moves.
+ */
+function showWhole(note: HTMLElement | null): void {
+  note?.scrollIntoView({ block: 'nearest' })
 }

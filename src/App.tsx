@@ -20,13 +20,14 @@ import { TreeToggle } from './components/TreeToggle'
 import { useMediaQuery } from './components/useMediaQuery'
 import { usePhone } from './components/useWide'
 import { loadMasters, useOpeningData } from './data/registry'
+import { ignoreKey } from './keys'
 import type { KeysScreen } from './keys'
 import { mulberry32, startDrill } from './drill'
 import type { DrillState, Rng } from './drill'
 import { engineUrlParam } from './game/engine'
 import { expandAll, expandPath } from './layout'
 import { prefersReducedMotion } from './motion'
-import { AVAILABLE, openingById } from './openings'
+import { AVAILABLE, SIDE_NAME, openingById } from './openings'
 import type { Prefs } from './prefs/prefs'
 import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from './practice/plan'
 import { replayEnd, takeOver } from './practice/ply'
@@ -123,10 +124,7 @@ export default function App({
   const [masters, setMasters] = useState<MastersFile | null>(null)
   useEffect(() => {
     let live = true
-    loadMasters(config.id).then(
-      (file) => live && setMasters(file),
-      () => {},
-    )
+    void loadMasters(config.id).then((file) => live && setMasters(file))
     return () => {
       live = false
     }
@@ -136,6 +134,9 @@ export default function App({
   const pickGame = (index: number) => setGuess((g) => ({ index, seq: g.seq + 1 }))
   // A bot game from the end of a line (gamification "Bot games"): the moves it starts from, and its number (a new key per game).
   const [game, setGame] = useState<{ startMoves: string[]; seq: number } | null>(null)
+  // The screen showing, decided once: a bot game over everything, else Explore, else Practice's Masters (once the
+  // opening has master games) or its lines and punishes. The body, the header, the title and the "?" sheet read it.
+  const screen: KeysScreen = game !== null ? 'game' : mode === 'explore' ? 'explore' : kind === 'masters' && masterGames.length > 0 ? 'masters' : 'practice'
   const [selectedNodeId, setSelectedNodeId] = useState(startNode)
   // Explore's board turned round (F or the flip button, ui-ux 4.4): kept while you move through the tree, never saved.
   const [flipped, setFlipped] = useState(false)
@@ -172,7 +173,7 @@ export default function App({
   const [hover, setHover] = useState<{ key: string; id: string } | null>(null)
   const hoveredOption = hover !== null && hover.key === panelKey ? hover.id : null
   // The tab's title names the opening and what you are doing in it (Root leaves the study route to this).
-  const view: StudyView = game !== null ? 'game' : mode
+  const view: StudyView = screen === 'masters' ? 'practice' : screen
   useEffect(() => {
     document.title = studyTitle(config.name, view)
   }, [config.name, view])
@@ -199,7 +200,7 @@ export default function App({
     if (refocus) treeToggle.current?.focus()
   }
   const onDrawerKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.key === 'Escape') closeTree(true)
+    if (e.key === 'Escape' && !ignoreKey(e)) closeTree(true)
   })
   const onDrawerPointer = useEffectEvent((e: PointerEvent) => {
     const target = e.target as Node
@@ -357,8 +358,8 @@ export default function App({
   // Why Practice has no line in hand or to come, if so. For lines it is derived from the session and the record
   // as they are after the last review (`planEnd`); a punish session carries the stop of its last pick.
   const stop = useMemo(
-    () => (mode !== 'practice' || kind === 'masters' ? null : kind === 'punish' ? session.stop : planEnd(session, tree, progress, pickedAt)),
-    [mode, kind, session, tree, progress, pickedAt],
+    () => (screen !== 'practice' ? null : kind === 'punish' ? session.stop : planEnd(session, tree, progress, pickedAt)),
+    [screen, kind, session, tree, progress, pickedAt],
   )
 
   // A Lines stop with nothing left due here ('more' means more is) and moves due in another opening: the stop's
@@ -389,9 +390,7 @@ export default function App({
   // On a phone, Practice and the bot game have the short header (ui-ux 19, ADR 0017): the board needs the height.
   // Explore keeps the one header.
   const phone = usePhone()
-  const compact = phone && (mode === 'practice' || game !== null)
-  // The screen the "?" sheet lists the keys of (ui-ux 4.4).
-  const keysScreen: KeysScreen = game !== null ? 'game' : mode === 'explore' ? 'explore' : kind === 'masters' && masterGames.length > 0 ? 'masters' : 'practice'
+  const compact = phone && screen !== 'explore'
 
   /** "Practise this line" (Explore, at the end of a line): a fresh Practice session that starts on that line. */
   const practiseLine = (leafId: string) => {
@@ -413,15 +412,15 @@ export default function App({
           </>
         }
       >
-        <OpeningSwitcher current={config} mode={game !== null ? 'practice' : mode} progress={progress} />
+        <OpeningSwitcher current={config} mode={screen === 'explore' ? 'explore' : 'practice'} progress={progress} />
         {!compact && (
           <span className="side-chip" data-testid="side-chip">
             <SideMark side={config.learner} />
-            as {config.learner === 'white' ? 'White' : 'Black'}
+            as {SIDE_NAME[config.learner]}
           </span>
         )}
       </SiteHeader>
-      {game !== null ? (
+      {screen === 'game' && game !== null ? (
         // The bot game on Practice's shell (ui-ux 11): its moves | the board | the material and the score.
         <main className="app-body app-body--drill">
           <GamePanel
@@ -435,7 +434,7 @@ export default function App({
             onExit={() => setGame(null)}
           />
         </main>
-      ) : mode === 'explore' ? (
+      ) : screen === 'explore' ? (
         // tree | study | moves panel; ExplorePanel renders the last two (design-v2 §8.5).
         <main className="app-body app-body--explore">
           <aside
@@ -475,7 +474,7 @@ export default function App({
             onFlip={() => setFlipped((f) => !f)}
           />
         </main>
-      ) : kind === 'masters' && masterGames.length > 0 ? (
+      ) : screen === 'masters' ? (
         // Masters (ui-ux 25): the game's moves | the players, the board | the toggle and the games; remounted per game.
         <main className="app-body app-body--drill">
           <GuessPanel
@@ -520,7 +519,7 @@ export default function App({
           />
         </main>
       )}
-      <KeysSheet screen={keysScreen} />
+      <KeysSheet screen={screen} />
     </div>
   )
 }

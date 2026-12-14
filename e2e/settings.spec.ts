@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { Chess } from 'chess.js';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { bandLine } from '../src/tree/format';
 import { materialDiff } from '../src/tree/material';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
 import { heardSounds, installFakeAudio } from './fakes/audio';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
+import * as practice from './practice';
+import { movesPlayed, status } from './practice';
 
 // ui-ux ticket 14 (decisions #6): the settings gear in the study pages' header (Explore, Practice, the bot game)
 // with Sound on/off and the board's colours, kept on this device under `chess-tree:prefs`, never in the progress
@@ -27,36 +27,17 @@ const LEAF = (() => {
   return id;
 })();
 
-const status = (page: Page) => page.getByTestId('drill-status');
 const header = (page: Page) => page.locator('header.app-header');
 const gear = (page: Page) => header(page).getByRole('button', { name: 'Settings' });
 const settings = (page: Page) => page.getByRole('dialog', { name: 'Settings' });
 const soundSwitch = (page: Page) => settings(page).getByRole('switch', { name: 'Sound' });
 const swatch = (page: Page, name: string) => settings(page).getByRole('button', { name, exact: true });
 
-/** Practice on the Italian, seed 42; waits for the first "Your move". */
-async function openPractice(page: Page): Promise<void> {
-  await page.goto('/?seed=42#/learn/italian?mode=practice');
-  await expect(status(page)).toHaveText('Your move', WAIT);
-}
+/** Practice on the Italian, seed 42 (each test installs the fake Supabase first); waits for the first "Your move". */
+const openPractice = (page: Page) => practice.openPractice(page, { account: false });
 
-/** The UCI moves played so far, read back from drill-line's SAN `data-line`. */
-async function movesPlayed(page: Page): Promise<string[]> {
-  const chess = new Chess();
-  const text = (await page.getByTestId('drill-line').getAttribute('data-line')) ?? '';
-  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-  return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
-}
-
-/** Your move after `moves` in the tree: the band line's, then the learner move of the node reached. */
-function yourMoveAfter(moves: string[]): string {
-  const line = bandLine(TREE, BAND);
-  if (moves.length < line.length) return line[moves.length];
-  const prefix = moves.slice(line.length).join('.');
-  const node = Object.values(BAND.nodes).find((n) => n.learnerMove && n.id === `${prefix}.${n.learnerMove.uci}`);
-  if (!node) throw new Error(`no move of yours after ${prefix}`);
-  return node.learnerMove!.uci;
-}
+/** Your move after `moves` in the Italian. */
+const yourMoveAfter = (moves: string[]) => practice.yourMoveAfter(TREE, BAND, moves);
 
 /** Plays your next move by clicks and waits for the reply. */
 async function playYourMove(page: Page): Promise<void> {
@@ -505,3 +486,38 @@ for (const size of [
     }
   });
 }
+
+test('the gear closes on a press anywhere else, even where the press is taken: Explore’s tree, the board; the chapter list too', async ({ page }) => {
+  await installFakeSupabase(page);
+  await page.goto('/#/learn/italian');
+  await expect(page.locator('.react-flow__pane')).toBeVisible(WAIT);
+  await gear(page).click();
+  await expect(settings(page)).toBeVisible();
+  // The tree's pane (d3-zoom stops the mouse's events going on).
+  await page.locator('.react-flow__pane').click({ position: { x: 40, y: 40 } });
+  await expect(settings(page)).toBeHidden();
+
+  await openPractice(page);
+  await gear(page).click();
+  await expect(settings(page)).toBeVisible();
+  await page.locator('.practice-board [data-square="a6"]').click();
+  await expect(settings(page)).toBeHidden();
+  await page.getByTestId('chapter-toggle').click();
+  await expect(page.getByTestId('chapter-option').first()).toBeVisible();
+  await page.locator('.practice-board [data-square="a6"]').click();
+  await expect(page.getByTestId('chapter-option')).toHaveCount(0);
+});
+
+test.describe('on a touch screen', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('a tap on the board closes the gear (react-chessboard takes the touch, so no mouse event follows)', async ({ page }) => {
+    await installFakeSupabase(page);
+    await openPractice(page);
+    await gear(page).tap();
+    await expect(settings(page)).toBeVisible();
+    await page.locator('.practice-board [data-square="a6"]').tap();
+    await expect(settings(page)).toBeHidden();
+    await expect(status(page), 'the tap played nothing').toHaveText('Your move');
+  });
+});

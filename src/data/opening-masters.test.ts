@@ -6,7 +6,7 @@ import { AVAILABLE, openingById } from '../openings'
 import type { MasterGame, MastersFile } from '../tree/types'
 import { loadMasters } from './registry'
 
-// Invariants on the committed model games (ui-ux 25, ADR 0019): `npm run build-masters` writes 1–3 per opening, as
+// Invariants on the committed master games (ui-ux 25, ADR 0019): `npm run build-masters` writes 1–3 per opening, as
 // `src/data/<id>.masters.json`; an opening may have none (no file). Each game replays legally from the start
 // through the opening's trunk, reaches move 25, and your side won or drew it; nothing but the listed fields.
 

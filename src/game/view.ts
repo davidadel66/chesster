@@ -1,4 +1,6 @@
+import { SIDE_NAME } from '../openings'
 import type { Side } from '../openings'
+import type { ResultLine } from '../practice/result'
 import type { GameOutcome } from '../progress/progress'
 
 /**
@@ -18,20 +20,22 @@ export interface GameMoment {
   atBookEnd: boolean
 }
 
-export type Tone = 'success' | 'neutral' | 'danger'
-
 export interface GameView {
   /** The status for the visually hidden live region: the turn, the scoring, the result, or the engine's trouble. */
   live: string
-  /** The result title in the header, once the game is over. */
-  result: { text: string; tone: Tone } | null
-  /** The foot's one line when there is no engine to play. */
-  message: { text: string; tone: Tone } | null
+  /** The result title in the header, once the game is over (ADR 0015's tones). */
+  result: ResultLine | null
+  /** The foot's one line when there is no engine to play (said in the danger tone). */
+  message: string | null
   canResign: boolean
+  /** The bot is thinking: its turn in a game in play. */
+  thinking: boolean
+  /** The game is over: its last position can be analysed on Lichess. */
+  canAnalyse: boolean
   exit: 'Leave game' | 'Back'
+  /** The foot's primary action: Back once the game is over, Play this on Lichess with no engine; none in play. */
+  primary: 'exit' | 'lichess' | null
 }
-
-const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
 
 /**
  * What the bot game says at a moment (ui-ux 11, on Practice's shell): the result shows as a title, an engine
@@ -40,17 +44,19 @@ const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
 export function gameView({ status, outcome, resigned, toMove, side, atBookEnd }: GameMoment): GameView {
   const result = outcome === null ? null : resultOf(outcome, resigned)
   const exit = status === 'playing' || status === 'scoring' ? 'Leave game' : 'Back'
-  const problem = (text: string, live: string): GameView => ({ live, result, message: { text, tone: 'danger' }, canResign: false, exit })
+  const base = { result, canResign: false, thinking: false, canAnalyse: result !== null, exit, primary: exit === 'Back' ? 'exit' : null } as const
+  const problem = (message: string, live: string): GameView => ({ ...base, live, message, primary: 'lichess' })
   if (status === 'unsupported') return problem('No engine here: this browser can’t run it', 'No engine here')
   if (status === 'no-engine') return problem('No engine here: it didn’t load', 'No engine here')
   if (status === 'error') return problem('The engine stopped', 'The engine stopped')
-  if (status === 'scoring') return { live: 'Scoring your moves…', result, message: null, canResign: false, exit }
-  if (result !== null) return { live: result.text, result, message: null, canResign: false, exit }
-  const live = toMove !== side ? `${SIDE_NAME[toMove]} thinks…` : atBookEnd ? 'The book ends here' : 'Your move'
-  return { live, result: null, message: null, canResign: true, exit }
+  if (status === 'scoring') return { ...base, live: 'Scoring your moves…', message: null }
+  if (result !== null) return { ...base, live: result.text, message: null }
+  const thinking = toMove !== side
+  const live = thinking ? `${SIDE_NAME[toMove]} thinks…` : atBookEnd ? 'The book ends here' : 'Your move'
+  return { ...base, live, message: null, canResign: true, thinking }
 }
 
-function resultOf(outcome: GameOutcome, resigned: boolean): { text: string; tone: Tone } {
+function resultOf(outcome: GameOutcome, resigned: boolean): ResultLine {
   if (outcome === 'win') return { text: 'You won', tone: 'success' }
   if (outcome === 'draw') return { text: 'A draw', tone: 'neutral' }
   return { text: resigned ? 'You resigned' : 'You lost', tone: 'danger' }

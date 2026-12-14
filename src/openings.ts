@@ -13,6 +13,10 @@ export type OpeningId =
   | 'dutch'
 /** The colour you play in an opening (CONTEXT.md "Side"). */
 export type Side = 'white' | 'black'
+
+/** A side as the app writes it: "White", "Black". */
+export const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
+
 export interface OpeningConfig {
   id: OpeningId
   name: string

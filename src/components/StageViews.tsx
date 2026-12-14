@@ -1,5 +1,4 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
 import { STAGE_LABEL, formatPawns } from '../analysis/aggregate'
 import type { AnalysedGame, StageRow } from '../analysis/aggregate'
 import { blunderMeta, blunders, errorsByMove, evalScale, stageNumbers } from '../analysis/laterStages'
@@ -7,8 +6,7 @@ import type { BlunderCard, MoveBin } from '../analysis/laterStages'
 import { GRADE_LABEL } from '../analysis/oneGame'
 import { STAGES } from '../analysis/stages'
 import { Board } from './StudyBoard'
-
-const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
+import { LAST_MOVE } from './boardMarks'
 
 interface LaterStageProps {
   stage: 'middlegame' | 'endgame'

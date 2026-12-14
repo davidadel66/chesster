@@ -207,11 +207,13 @@
   --board-h: calc(100vh - var(--header-h) - var(--space-5) - var(--study-bar-space) - var(--space-3) - var(--options-h) - var(--space-3) - var(--note-min-h) - var(--space-4));
   --board-w: calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 2 * var(--study-pad-x));
   --board-size: max(240px, min(620px, var(--board-h), var(--board-w)));
-  /* Practice: 680px at 1440×900, under its header (36px) and over its foot (56px), 12px gaps, 16px above and
-     below (the 156px). Short windows keep room for a four-line foot (80px: a note of up to about 170 characters,
-     ui-ux 1.6). Narrower windows have no side panels; with them the board leaves each at least 180px. */
+  /* Practice: 680px at 1440×900, under its header (36px, --practice-head-h: more rows between 761 and 1099px) and
+     over its foot (56px), 12px gaps, 16px above and below (the 156px). Short windows keep room for a four-line foot
+     (80px: a note of up to about 170 characters, ui-ux 1.6). Narrower windows have no side panels; with them the
+     board leaves each at least 180px. */
   --drill-pad-x: var(--space-5);
-  --drill-chrome-h: 156px;
+  --practice-head-h: 36px;
+  --drill-chrome-h: calc(var(--practice-head-h) + 120px);
   --drill-board-size: min(680px, calc(100vh - var(--header-h) - var(--drill-chrome-h)), calc(100vw - 2 * var(--drill-pad-x)));
 }
 
@@ -347,7 +349,35 @@ html[data-board='grey'] {
 
 @media (max-height: 800px) {
   :root {
-    --drill-chrome-h: 180px;
+    --drill-chrome-h: calc(var(--practice-head-h) + 144px);
+  }
+}
+
+/* Between 761 and 1099px the header wraps under the name (the side panels' controls move into it), so each shell
+   keeps its own header's rows: Practice three (the name; the chapter and the dots; the toggle), Masters two (the
+   name; the picker and the toggle), the bot game one. Declared on the shells (and Practice's loading shell), so the
+   board's size follows their own header. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .practice-shell,
+  .loading-drill {
+    --practice-head-h: calc(36px + var(--space-2) + 24px + var(--space-2) + 34px);
+    --drill-chrome-h: calc(var(--practice-head-h) + 120px);
+    --drill-board-size: min(680px, calc(100vh - var(--header-h) - var(--drill-chrome-h)), calc(100vw - 2 * var(--drill-pad-x)));
+  }
+
+  .practice-shell.guess-shell {
+    --practice-head-h: calc(36px + var(--space-2) + 34px);
+  }
+
+  .practice-shell.game-shell {
+    --practice-head-h: 36px;
+  }
+}
+
+@media (min-width: 761px) and (max-width: 1099px) and (max-height: 800px) {
+  .practice-shell,
+  .loading-drill {
+    --drill-chrome-h: calc(var(--practice-head-h) + 144px);
   }
 }
 
@@ -2345,7 +2375,8 @@ button.settings-row:focus-visible .switch {
 }
 
 .practice-line-context,
-.practice-line-again {
+.practice-line-again,
+.game-thinking {
   flex-shrink: 0;
   color: var(--muted);
   font-size: var(--fs-14);
@@ -3152,7 +3183,7 @@ button.line-move[aria-expanded='true'] {
   line-height: 24px;
 }
 
-.game-message[data-tone='danger'] {
+.game-message {
   color: var(--danger);
 }
 
@@ -3181,9 +3212,8 @@ button.line-move[aria-expanded='true'] {
   color: inherit;
 }
 
-/* The game's moves at the left (the bot game's, a master game's): This line's rows, held to the board's height and
-   scrolled to the last move. */
-.game-moves,
+/* A whole game's moves at the left (the bot game's, a master game's): This line's rows, held to the board's height
+   and scrolled to the last move. */
 .practice-rail--line[data-follow] {
   display: flex;
   flex-direction: column;
@@ -3191,7 +3221,6 @@ button.line-move[aria-expanded='true'] {
   overflow: hidden;
 }
 
-.game-moves .line-rows,
 .practice-rail--line[data-follow] .line-rows {
   min-height: 0;
   padding-bottom: var(--space-1); /* room for the current move's underline in the last row */
@@ -3199,31 +3228,42 @@ button.line-move[aria-expanded='true'] {
   scrollbar-width: thin;
 }
 
-/* The game's moves, here and in the strip: the book's muted, the game's in ink, yours strong. */
-.game-moves .line-move:not([data-book]),
-.game-strip span:not([data-book]) {
+/* The bot game's moves, in the rail and in the strip: the book's muted by colour (not opacity: axe), the game's in
+   ink, yours strong, the last one underlined. */
+.game-shell :is(.line-move, .line-strip span):not([data-replayed]) {
   color: var(--text);
 }
 
-.game-moves .line-move[data-book],
-.game-strip span[data-book] {
+.game-shell :is(.line-move, .line-strip span)[data-replayed] {
   color: var(--muted);
   font-weight: 400;
+  opacity: 1;
 }
 
-.game-moves .line-move[aria-current='step'] {
+.game-shell .line-move[aria-current='step'] {
   text-decoration: underline;
   text-decoration-color: var(--accent);
   text-decoration-thickness: 2px;
   text-underline-offset: 4px;
 }
 
-/* Below 1100px, in the foot: the moves as one row, scrolled to the last. */
-.game-strip {
+/* Below 1100px, in the foot: a whole game's moves as one row, scrolled to the last. */
+.line-strip[data-follow] {
   flex-wrap: nowrap;
   overflow-x: auto;
   scrollbar-width: none;
   white-space: nowrap;
+}
+
+/* With the move field open, the game's row stays beside it, narrower, so the foot keeps its height and the licence
+   under it stays on screen. */
+.practice-foot-left:has(> .typed-move):has(> .line-strip[data-follow]) {
+  flex-wrap: nowrap;
+}
+
+.practice-foot-left:has(> .typed-move) > .line-strip[data-follow] {
+  flex: 1 1 0;
+  min-width: 0;
 }
 
 /* The material and the score at the right: the opponent's row level with the board's top edge, yours with its
@@ -3234,6 +3274,7 @@ button.line-move[aria-expanded='true'] {
   gap: var(--space-5);
   align-self: start;
   height: calc(var(--space-7) + var(--drill-board-size));
+  overflow-y: auto;
 }
 
 .game-side > .material-row:last-child {
@@ -3281,9 +3322,10 @@ button.line-move[aria-expanded='true'] {
   margin: 0;
 }
 
-/* As wide as the rail, but no taller than leaves the caption and your material room beside a short board. */
+/* As wide as the rail, but no taller than leaves the caption and your material room beside a short board; never under
+   96px (a short, wide window: the rail scrolls then). */
 .game-worst-board {
-  width: min(100%, calc(var(--drill-board-size) - 240px));
+  width: min(100%, max(96px, calc(var(--drill-board-size) - 240px)));
 }
 
 .game-worst figcaption {
@@ -3544,8 +3586,15 @@ button.line-move[aria-expanded='true'] {
    slot (a cue or a slip: three lines) and the bar; the bar is pinned to the bottom, over the safe area. */
 @media (max-width: 760px) {
   :root {
-    --phone-bar-h: calc(44px + 2 * var(--space-2) + 1px); /* a row of 44px targets and the hairline over it */
     --phone-head-h: calc(44px + var(--space-2) + 10px); /* the line's name (a 44px target), then the plan's dots */
+  }
+
+  /* The bar: its rows of 44px targets (one at least; PracticeFoot measures them into --phone-bar-rows, as a stop's
+     actions can take more) and the hairline over it. Declared on the shell too, so the shell's board and padding
+     follow its own bar. */
+  :root,
+  .practice-shell {
+    --phone-bar-h: calc(max(44px, var(--phone-bar-rows, 44px)) + 2 * var(--space-2) + 1px);
     --drill-chrome-h: calc(var(--space-3) + var(--phone-head-h) + 2 * var(--space-3) + 60px + var(--phone-bar-h) + var(--space-3) + env(safe-area-inset-bottom));
     --drill-board-size: min(680px, calc(100svh - var(--compact-header-h) - var(--drill-chrome-h)), calc(100vw - 2 * var(--drill-pad-x)));
   }
@@ -3554,8 +3603,10 @@ button.line-move[aria-expanded='true'] {
     height: 100svh;
   }
 
+  /* The bar's room under the foot; a long note scrolls into view above it (PracticePanel's showWhole). */
   .app--compact .practice-shell {
     padding-bottom: calc(var(--phone-bar-h) + var(--space-3) + env(safe-area-inset-bottom));
+    scroll-padding-bottom: calc(var(--phone-bar-h) + var(--space-3) + env(safe-area-inset-bottom));
   }
 
   /* The loading shell holds the board's place: under the line's name and its dots. */
@@ -3573,10 +3624,10 @@ button.line-move[aria-expanded='true'] {
     right: 0;
     bottom: 0;
     left: 0;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: flex-end;
-    gap: var(--space-1);
+    gap: 0 var(--space-1); /* rows of 44px targets touch: text buttons, no boxes */
     max-width: none;
     margin: 0;
     padding: var(--space-2) var(--space-3) calc(var(--space-2) + env(safe-area-inset-bottom));
@@ -3584,9 +3635,10 @@ button.line-move[aria-expanded='true'] {
     background: var(--surface);
   }
 
-  /* 44px tall: 20px lines and 12px above and below; a long one (the next opening due) wraps inside itself. */
+  /* 44px tall: a 20px line and 12px above and below; labels stay whole, and actions that don't fit wrap to the next
+     row, so the one action (last) stays at the bottom right, by the thumb. */
   .practice-foot-actions :is(button, a) {
-    flex: 0 1 auto;
+    flex: 0 0 auto;
     box-sizing: border-box;
     min-width: 44px;
     min-height: 44px;
@@ -3594,7 +3646,18 @@ button.line-move[aria-expanded='true'] {
     font-size: var(--fs-14);
     line-height: 20px;
     text-align: center;
-    white-space: normal;
+    white-space: nowrap;
+  }
+
+  /* The next opening due (a stop's one action, ui-ux 8.1) on a row of its own, at the end. */
+  .practice-foot-actions:has(> [data-testid='practice-next-opening'])::after {
+    content: '';
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .practice-foot-actions > [data-testid='practice-next-opening'] {
+    order: 2;
   }
 }
 
@@ -4481,7 +4544,7 @@ button.line-move[aria-expanded='true'] {
 }
 
 .loading-drill-head {
-  min-height: 36px;
+  min-height: var(--practice-head-h);
 }
 
 /* Explore: the tree's column and the moves panel's, empty, around the eval bar and the board. */

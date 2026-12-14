@@ -1,7 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { Chess } from 'chess.js'
-import type { Square } from 'chess.js'
-import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
+import { moverAt } from '../analysis/stages'
 import { useOpeningData } from '../data/registry'
 import type { Rng } from '../drill'
 import { ENGINE_LABEL, ENGINE_SOURCE_URL, EngineLoadError, botRating, createEngine, engineSupported, strengthFor, thinkingDelay } from '../game/engine'
@@ -11,22 +9,23 @@ import type { GameScore, MoveScore } from '../game/score'
 import { gameView, scoredText } from '../game/view'
 import type { GameStatus } from '../game/view'
 import { matchGame } from '../games/match'
-import { isShortcut } from '../keys'
 import type { Side } from '../openings'
 import { heardMove } from '../practice/heard'
 import type { GameRatings, GameSummary } from '../progress/progress'
 import { BOARD_SLIDE_MS } from '../motion'
 import { END_AFTER_MS, useMoveSound, useSoundWhen } from '../sound/useMoveSound'
 import { formatEval } from '../tree/annotations'
-import { formatLine, moveLabel } from '../tree/format'
+import { formatLine, isLegalUci, moveLabel, uciToSan } from '../tree/format'
+import { LinePanel, LineStrip } from './LinePanel'
+import type { LineCell } from './LinePanel'
 import { MaterialRow } from './MaterialRow'
 import { MiniBoard } from './MiniBoard'
 import { PracticeFoot } from './PracticeFoot'
 import { SideMark } from './SideMark'
 import { Board } from './StudyBoard'
 import { TypedMove } from './TypedMove'
-import { LAST_MOVE, SELECTED, checkLayers, destinationLayers, paintSquares } from './boardMarks'
-import type { SquareLayer } from './boardMarks'
+import { paintSquares } from './boardMarks'
+import { useBoardInput, useTypedMove } from './useBoardInput'
 import { useWide } from './useWide'
 
 interface GamePanelProps {
@@ -51,20 +50,19 @@ interface GamePanelProps {
  * It sits on Practice's shell (ui-ux 11): the game's moves | the bot (then the result), the board and the foot,
  * with the engine's licence under it | the material and, after the game, the score. Below 1100px one column:
  * the opponent's material in the header row, yours beside the licence, the moves as one row in the foot, the
- * score under it. The turn is announced in a hidden live region, as Practice's status.
+ * score under it. The turn is announced in a hidden live region, as Practice's status; "Thinking…" shows beside the
+ * bot only with the side panels (below 1100px the header keeps its height, so the board never moves under a tap).
  */
 export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy, onExit }: GamePanelProps) {
   const { config, tree } = useOpeningData()
   const wide = useWide()
   const side = config.learner
   const opponent: Side = side === 'white' ? 'black' : 'white'
-  const yours = side === 'white' ? 'w' : 'b'
   const [moves, setMoves] = useState<string[]>(startMoves)
   const [status, setStatus] = useState<GameStatus>(() => (engineSupported() ? 'playing' : 'unsupported'))
   const [resigned, setResigned] = useState(false)
-  const [selected, setSelected] = useState<string | null>(null)
-  const [dragFrom, setDragFrom] = useState<string | null>(null) // the piece held in a drag, if one is
-  const [typingAt, setTypingAt] = useState<number | null>(null) // the ply "/" opened the move field at (ui-ux 8.2)
+  // The game has ended (mate, draw or Resign) and is scored once: a bot move that lands after it is dropped.
+  const ended = useRef(false)
   const [score, setScore] = useState<GameScore | null>(null)
   const [errorText, setErrorText] = useState<string | null>(null)
   const fail = (e: unknown) => {
@@ -76,15 +74,14 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
   const [strength] = useState(() => strengthFor(rating)) // fixed for the game, whatever loads meanwhile
 
   const { fen, sans } = useMemo(() => replay(moves), [moves])
-  const chess = useMemo(() => new Chess(fen), [fen])
-  const toMove: Side = chess.turn() === 'w' ? 'white' : 'black'
+  const toMove: Side = moverAt(moves.length) // the moves run from the initial position
   const outcome = outcomeOf(fen, side, resigned)
   const over = outcome !== null
   const yourMove = status === 'playing' && !over && toMove === side
 
   // Board sound (ADR 0016): your move knocks at once, the bot's as it lands; the game's end (mate, draw or Resign)
   // sounds once, 400 ms after its last move.
-  const landMs = moves.length > 0 && moverOf(moves.length - 1) === side ? 0 : BOARD_SLIDE_MS
+  const landMs = moves.length > 0 && moverAt(moves.length - 1) === side ? 0 : BOARD_SLIDE_MS
   useMoveSound(moves, { landMs })
   useSoundWhen(over, 'end', { landMs: resigned ? 0 : landMs, afterMs: END_AFTER_MS })
 
@@ -151,20 +148,25 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
     setStatus('scored')
   }
 
+  /** The game is over: scored and saved, once. */
+  const end = (finalMoves: string[], result: GameSummary['result']) => {
+    if (ended.current) return
+    ended.current = true
+    setStatus('scoring')
+    void scoreGame(finalMoves, result)
+  }
+
   /** A move is on the board (yours or the bot's): the game goes on, or it is over and gets scored. */
   const afterMove = (nextMoves: string[]) => {
     setMoves(nextMoves)
     const result = outcomeOf(replay(nextMoves).fen, side, false)
-    if (result !== null) {
-      setStatus('scoring')
-      void scoreGame(nextMoves, result)
-    }
+    if (result !== null) end(nextMoves, result)
   }
 
   const resign = () => {
+    if (ended.current) return
     setResigned(true)
-    setStatus('scoring')
-    void scoreGame(moves, 'loss')
+    end(moves, 'loss')
   }
 
   // The bot's move: after a thinking delay, from the engine (the latest state through an effect event).
@@ -173,12 +175,9 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
     if (!engine) return
     try {
       const uci = await engine.bestMove(fen)
-      if (!engineRef.current) return // the screen went away meanwhile
-      try {
-        new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
-      } catch {
-        throw new Error(`illegal engine move ${uci}`)
-      }
+      // The screen went away meanwhile, or the game ended (Resign during the search): the move is not played.
+      if (!engineRef.current || ended.current) return
+      if (!isLegalUci(fen, uci)) throw new Error(`illegal engine move ${uci}`)
       afterMove([...moves, uci])
     } catch (e) {
       if (engineRef.current === engine) fail(e) // a disposed engine's pending move rejects; that is not an error
@@ -190,86 +189,48 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
     return () => clearTimeout(timer)
   }, [status, over, toMove, opponent, fen, rng])
 
-  const pieceAt = (square: string) => chess.get(square as Square)
-  /** Plays from→to (auto-queening a pawn on the last rank) if it is legal. */
-  const submit = (from: string, to: string): boolean => {
-    const promotes = pieceAt(from)?.type === 'p' && (to[1] === '8' || to[1] === '1')
-    return tryMove(from + to + (promotes ? 'q' : ''))
-  }
   /** Plays your move (standard UCI), dropped, clicked or typed, if it is legal. */
   const tryMove = (uci: string): boolean => {
-    try {
-      new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
-    } catch {
-      return false
-    }
-    setSelected(null)
+    if (!isLegalUci(fen, uci)) return false
     afterMove([...moves, uci])
     return true
   }
+  // Your board input (a drop, a click-to-move) and the move field "/" opens on your move (ui-ux 8.2), as in Practice.
+  const input = useBoardInput({ fen, side, yourMove, onTry: tryMove })
+  const typedMove = useTypedMove(moves.length, yourMove)
 
-  // "/" opens the move field on your move (ui-ux 8.2), as in Practice; Enter plays the move as a drop does.
-  const typing = yourMove && typingAt === moves.length
-  const onShortcut = useEffectEvent((e: KeyboardEvent) => {
-    if (!yourMove || typing || !isShortcut(e, '/')) return
-    e.preventDefault() // not typed into the field it opens
-    setTypingAt(moves.length)
-  })
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => onShortcut(e)
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [])
-  const onPieceDrop = ({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean => {
-    setDragFrom(null)
-    if (!targetSquare || targetSquare === sourceSquare || !yourMove) return false
-    return submit(sourceSquare, targetSquare)
-  }
-  const canDragPiece = ({ piece }: PieceHandlerArgs) => yourMove && piece.pieceType.startsWith(yours)
-  const onSquareClick = ({ square }: SquareHandlerArgs) => {
-    if (!yourMove) return
-    const isYourPiece = pieceAt(square)?.color === yours
-    if (square === selected) setSelected(null)
-    else if (isYourPiece) setSelected(square)
-    else if (selected !== null) submit(selected, square)
-  }
-
-  // The last move (once the game has one), the piece picked, its legal moves on your move, a king in check.
-  const layers: SquareLayer[] = []
-  const last = moves.at(-1)
-  if (last && moves.length > startMoves.length) layers.push([last.slice(0, 2), LAST_MOVE], [last.slice(2, 4), LAST_MOVE])
-  if (selected) layers.push([selected, SELECTED])
-  if (yourMove) layers.push(...destinationLayers(fen, dragFrom ?? selected))
-  layers.push(...checkLayers(fen))
-  const squareStyles = paintSquares(layers)
-
-  const view = gameView({ status, outcome, resigned, toMove, side, atBookEnd: moves.length === startMoves.length })
-  const thinkingNow = status === 'playing' && !over && toMove === opponent
+  // The last move (once the game has one past the book), the piece picked, its legal moves on your move, a king in check.
   const book = startMoves.length
+  const squareStyles = paintSquares(input.layers(moves.length > book ? moves.at(-1) : null))
+
+  const view = gameView({ status, outcome, resigned, toMove, side, atBookEnd: moves.length === book })
   const lichess = (
-    <a data-testid="game-lichess" data-primary={view.message !== null || undefined} href={lichessUrl(fen, side)} target="_blank" rel="noreferrer">
+    <a data-testid="game-lichess" data-primary={view.primary === 'lichess' || undefined} href={lichessUrl(fen, side)} target="_blank" rel="noreferrer">
       Play this on Lichess
     </a>
   )
-  const scoreView = score !== null && <GameScoreView score={score} side={side} />
+  // The score once one of your moves past the book was scored; with none, the foot's one line says so.
+  const scoreView = score !== null && score.scored > 0 && <GameScoreView score={score} side={side} />
+  // The game's moves as This line shows a line: the book's muted, the game's in ink, yours strong, the last current.
+  const cells: LineCell[] = sans.map((san, i) => ({ san, mine: moverAt(i) === side, replayed: i < book, accent: false, slipped: false, cue: null, note: null }))
   // The foot's left slot; the move field, when open, goes before it.
   const footLeft =
     view.message !== null ? (
-      <p className="game-message" data-testid="game-sub" data-tone={view.message.tone} title={errorText ?? undefined}>
-        {view.message.text}
+      <p className="game-message" data-testid="game-sub" title={errorText ?? undefined}>
+        {view.message}
       </p>
     ) : score !== null ? (
       <p className="game-scored" data-testid="game-scored">
         {scoredText(score.scored)}
       </p>
     ) : !wide && sans.length > 0 ? (
-      <GameStrip sans={sans} book={book} side={side} />
+      <LineStrip cells={cells} follow testId="game-strip" />
     ) : null
   // The bot's last move, for screen readers (ui-ux 3.6): "Black played 12…Nf6." until you answer it.
   const heard = moves.length > book ? heardMove(sans, side) : ''
   return (
     <div className="practice-shell game-shell" data-wide={wide || undefined} data-testid="game-line" data-line={formatLine(sans)}>
-      {wide && <GameMoves sans={sans} book={book} side={side} />}
+      {wide && <LinePanel cells={cells} title="Game" follow testId="game-moves" />}
       <section className="practice-main">
         <header className="practice-head game-head">
           <div className="practice-head-name">
@@ -283,8 +244,8 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
                   <SideMark side={opponent} />
                   Bot · {strength.label}
                 </h2>
-                {thinkingNow && (
-                  <small className="practice-line-again" data-testid="game-thinking">
+                {view.thinking && wide && (
+                  <small className="game-thinking" data-testid="game-thinking">
                     Thinking…
                   </small>
                 )}
@@ -303,27 +264,22 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
             orientation={side}
             options={{
               id: 'game',
-              allowDragging: yourMove,
-              canDragPiece,
-              onPieceDrag: ({ square }) => setDragFrom(square),
-              onPieceDragCancel: () => setDragFrom(null),
-              onPieceDrop,
-              onSquareClick,
+              ...input.options,
               squareStyles,
             }}
           />
         </div>
         <PracticeFoot
           left={
-            typing ? (
+            typedMove.typing ? (
               <>
                 <TypedMove
                   fen={fen}
                   onMove={(uci) => {
-                    setTypingAt(null)
+                    typedMove.close()
                     tryMove(uci)
                   }}
-                  onClose={() => setTypingAt(null)}
+                  onClose={typedMove.close}
                 />
                 {footLeft}
               </>
@@ -350,12 +306,12 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
           )}
           {lichess}
           {/* After the game, its last position on Lichess's analysis board (ui-ux 8.3). */}
-          {over && (
+          {view.canAnalyse && (
             <a href={lichessAnalysisUrl(fen, side)} target="_blank" rel="noopener noreferrer" data-testid="game-analyse">
               Analyse
             </a>
           )}
-          <button type="button" data-testid="game-exit" data-primary={view.exit === 'Back' && view.message === null ? true : undefined} onClick={onExit}>
+          <button type="button" data-testid="game-exit" data-primary={view.primary === 'exit' || undefined} onClick={onExit}>
             {view.exit}
           </button>
         </PracticeFoot>
@@ -377,72 +333,9 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
   )
 }
 
-/** The mover of the move at line index `i` (White's are the even ones). */
-const moverOf = (i: number): Side => (i % 2 === 0 ? 'white' : 'black')
-
 /**
- * The game's moves at the left (≥ 1100px), as This line shows a line: numbered rows, the book's muted, the
- * game's in ink with yours strong, the last one current. It scrolls, the last move kept in view.
- */
-function GameMoves({ sans, book, side }: { sans: string[]; book: number; side: Side }) {
-  const list = useRef<HTMLOListElement>(null)
-  useEffect(() => {
-    const el = list.current
-    if (el) el.scrollTop = el.scrollHeight
-  }, [sans.length])
-  const cell = (i: number) =>
-    i < sans.length ? (
-      <span
-        className="line-move"
-        data-testid="game-move"
-        data-mine={moverOf(i) === side || undefined}
-        data-book={i < book ? 'true' : undefined}
-        aria-current={i === sans.length - 1 ? 'step' : undefined}
-      >
-        {sans[i]}
-      </span>
-    ) : (
-      <span />
-    )
-  return (
-    <aside className="practice-rail practice-rail--line game-moves" data-testid="game-moves" aria-labelledby="game-moves-h">
-      <h3 id="game-moves-h">Game</h3>
-      <ol ref={list} className="line-rows">
-        {Array.from({ length: Math.ceil(sans.length / 2) }, (_, k) => (
-          <li key={k} className="line-row">
-            <span className="line-no">{k + 1}</span>
-            {cell(2 * k)}
-            {cell(2 * k + 1)}
-          </li>
-        ))}
-      </ol>
-    </aside>
-  )
-}
-
-/** Below 1100px: the game's moves as one row in the foot, scrolled to the last. */
-function GameStrip({ sans, book, side }: { sans: string[]; book: number; side: Side }) {
-  const row = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = row.current
-    if (el) el.scrollLeft = el.scrollWidth
-  }, [sans.length])
-  return (
-    // It scrolls sideways, so it takes focus and the arrow keys can scroll it (axe: scrollable-region-focusable).
-    <div ref={row} className="line-strip game-strip" data-testid="game-strip" role="group" aria-label="Moves" tabIndex={0}>
-      {sans.map((san, i) => (
-        <span key={i} data-mine={moverOf(i) === side || undefined} data-book={i < book || undefined}>
-          {i % 2 === 0 ? `${i / 2 + 1}.` : ''}
-          {san}
-        </span>
-      ))}
-    </div>
-  )
-}
-
-/**
- * The score of your play past the book: pawns lost per move and blunders (labels above), then the costliest
- * move on a small board with what it cost and the engine's better move.
+ * The score of your play past the book, once a move of yours was scored: pawns lost per move and blunders (labels
+ * above), then the costliest move on a small board with what it cost and the engine's better move.
  */
 function GameScoreView({ score, side }: { score: GameScore; side: Side }) {
   const { worst } = score
@@ -452,13 +345,13 @@ function GameScoreView({ score, side }: { score: GameScore; side: Side }) {
         <div>
           <dt>Pawns lost per move</dt>
           <dd className="num" data-testid="game-loss">
-            {score.avgLoss === null ? '–' : (score.avgLoss / 100).toFixed(2)}
+            {((score.avgLoss ?? 0) / 100).toFixed(2)}
           </dd>
         </div>
         <div>
           <dt>Blunders</dt>
           <dd className="num" data-testid="game-blunders">
-            {score.scored === 0 ? '–' : score.blunders}
+            {score.blunders}
           </dd>
         </div>
       </dl>
@@ -484,9 +377,5 @@ function GameScoreView({ score, side }: { score: GameScore; side: Side }) {
 
 /** SAN of a standard-UCI move from `fen`; the UCI itself if it can't be played. */
 function sanOf(fen: string, uci: string): string {
-  try {
-    return new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] }).san
-  } catch {
-    return uci
-  }
+  return isLegalUci(fen, uci) ? uciToSan(fen, uci) : uci
 }

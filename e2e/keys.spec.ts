@@ -7,6 +7,7 @@ import { oneTree } from '../src/tree/types';
 import type { MastersFile, OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
+import { status } from './practice';
 
 // ui-ux ticket 17 (plan 4.3, 4.4): the opening switcher in the study header, the "?" sheet of the screen's keys,
 // H (Hint), S (Skip), F (flip, Explore) and M (sound), all through one key filter (src/keys.ts): a key is the page's
@@ -15,7 +16,6 @@ import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
 
 const WAIT = { timeout: 15_000 };
 
-const status = (page: Page) => page.getByTestId('drill-status');
 const lineMoves = (page: Page) => page.getByTestId('line-move');
 const current = (page: Page) => page.locator('[data-testid="line-move"][aria-current="step"]');
 
@@ -137,6 +137,38 @@ test.describe('Practice', () => {
 
     await page.keyboard.press('s');
     await expect(lineNo(page)).toHaveText('Line 2');
+  });
+
+  test('inside the open settings popover H, S and "?" wait (it is a dialog); M still turns the sound off there', async ({ page }) => {
+    const gear = page.getByTestId('settings-gear');
+    await keyboardFocus(page, gear);
+    await page.keyboard.press('Enter');
+    const pop = page.getByTestId('settings-pop');
+    await expect(pop).toBeVisible();
+    await expect(pop.getByRole('switch')).toBeFocused();
+    await page.keyboard.press('h');
+    await page.keyboard.press('Tab'); // the first board swatch
+    await page.keyboard.press('s');
+    await page.keyboard.press('?');
+    await page.waitForTimeout(300);
+    await expect(hint(page), 'H was the popover’s').toHaveText('Hint move');
+    await expect(squareFill(page, 'e2')).not.toHaveCSS('box-shadow', HINT_RING);
+    await expect(lineNo(page), 'S was the popover’s').toHaveText('Line 1');
+    await expect(page.getByRole('dialog', { name: 'Shortcuts' }), '"?" was the popover’s').toBeHidden();
+    await expect(pop).toBeVisible();
+
+    // M is the gear's own key: it turns the sound off from inside its popover too.
+    await expect(pop.getByRole('switch')).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('m');
+    await expect(pop.getByRole('switch')).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByTestId('sound-said')).toHaveText('Sound off');
+
+    // Escape closes only the popover, and the page's keys are back.
+    await page.keyboard.press('Escape');
+    await expect(pop).toHaveCount(0);
+    await expect(gear).toBeFocused();
+    await page.keyboard.press('h');
+    await expect(squareFill(page, 'e2')).toHaveCSS('box-shadow', HINT_RING);
   });
 
   test('a piece picked with the mouse leaves H to the page (a click focuses the piece)', async ({ page }) => {

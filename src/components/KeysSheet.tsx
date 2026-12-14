@@ -1,6 +1,6 @@
-import { useEffect, useEffectEvent, useId, useRef } from 'react'
+import { useId, useRef } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent, MouseEvent as ReactMouseEvent } from 'react'
-import { isShortcut, SCREEN_KEYS } from '../keys'
+import { isShortcut, SCREEN_KEYS, useWindowKey } from '../keys'
 import type { KeysScreen } from '../keys'
 
 /**
@@ -14,7 +14,7 @@ export function KeysSheet({ screen }: { screen: KeysScreen }) {
   const back = useRef<Element | null>(null) // what had focus before it opened
   const titleId = useId()
 
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
+  useWindowKey((e) => {
     const d = dialog.current
     if (d === null || d.open || !isShortcut(e, '?')) return
     e.preventDefault()
@@ -22,11 +22,6 @@ export function KeysSheet({ screen }: { screen: KeysScreen }) {
     d.showModal()
     d.focus() // the sheet itself, not its close button: no ring on the × as it opens
   })
-  useEffect(() => {
-    const listener = (e: KeyboardEvent) => onKey(e)
-    window.addEventListener('keydown', listener)
-    return () => window.removeEventListener('keydown', listener)
-  }, [])
 
   const close = () => dialog.current?.close()
   // Closed any way (Escape is the dialog's own): focus goes back.
