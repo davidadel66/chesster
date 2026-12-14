@@ -1,6 +1,6 @@
 # 19: Phone Practice
 
-Status: built (feat/ui-ux-19)
+Status: done (merged into feat/ui-ux at ccaae90)
 
 Blocked by: 02 (Practice's foot and result), 03 (the header's media queries), 11 (the bot game on the same shell), 14 (the gear in the study header)
 
