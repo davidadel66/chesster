@@ -249,6 +249,14 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    name: 'credits',
+    fullPage: true,
+    open: async (page) => {
+      await installFakeSupabase(page);
+      await load(page, '/#/credits', 'credits-page');
+    },
+  },
+  {
     name: 'not-found',
     open: async (page) => {
       await installFakeSupabase(page);

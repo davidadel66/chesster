@@ -118,6 +118,7 @@ export default function StoryBelowFold() {
         </span>
         <span className="footer-links">
           <a href="#/openings">Openings</a>
+          <a href="#/credits">Credits</a>
           <span>© 2026</span>
         </span>
       </footer>
