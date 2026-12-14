@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { displayName, lineNames } from '../src/practice/names';
+import { localDate } from '../src/progress/progress';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
@@ -250,7 +251,8 @@ async function headerGeometry(page: Page) {
   };
 }
 
-for (const width of [1440, 390]) {
+// 820: the first row of the two-row header (ui-ux 03) is the one geometry there.
+for (const width of [1440, 820, 390]) {
   test(`${width}px wide: the header sits in the same place on every page, with the brand and the three links at the same x, y, width and height`, async ({ page }) => {
     // The gallery's three.js stage renders under SwiftShader, which is slow.
     test.setTimeout(120_000);
@@ -319,6 +321,104 @@ for (const width of [1440, 390]) {
     expect(Math.abs(inkWidth - after.brand!.width), `the wordmark is ${inkWidth}px wide in a ${after.brand!.width}px box`).toBeLessThanOrEqual(0.5);
   });
 }
+
+// Between phones and desktops (ui-ux ticket 03): from 721 to 1099px wide a page's centre (the opening's name and
+// side, the gallery's White/Black) and its own controls sit on a second row, so nothing in the header overlaps.
+
+/** Today's goal met: the streak chip shows, the widest the study and gallery headers' end slot gets. */
+const STREAK_TODAY = () => ({ version: 1, moves: {}, openingIndex: {}, days: { [localDate(Date.now())]: { reviews: 20, goal: 20 } }, goal: 20 });
+
+/** The pages whose header the middle widths are checked on: the study app in both modes, then SURFACES' others. */
+const MIDDLE_SURFACES: { name: string; hash: string; ready: string }[] = [
+  { name: 'study (Explore)', hash: '#/learn/italian', ready: 'mode-explore' },
+  { name: 'study (Practice)', hash: '#/learn/italian?mode=practice', ready: 'mode-practice' },
+  { name: 'study as Black (Practice)', hash: '#/learn/scandinavian?mode=practice', ready: 'mode-practice' },
+  ...SURFACES.filter((s) => s.name !== 'study'),
+];
+
+/** The header's items: the brand, each link, the page's centre (h1, side chip, toggle) and the end slot's controls. */
+async function headerItems(page: Page): Promise<{ name: string; box: { x: number; y: number; width: number; height: number } }[]> {
+  const items = header(page).locator('[data-testid="brand-link"], .header-start > a.nav-link, .header-centre > *, .header-end > :not(.header-tools), .header-tools > *');
+  const out = [];
+  for (const item of await items.all()) {
+    const box = await item.boundingBox();
+    expect(box, 'a header item has a box').not.toBeNull();
+    const name = (await item.getAttribute('data-testid')) ?? (await item.evaluate((e) => `${e.tagName.toLowerCase()}.${e.className}`));
+    out.push({ name, box: box! });
+  }
+  return out;
+}
+
+/** The lines a link's text is drawn on. */
+const textLines = (page: Page, testId: string) =>
+  header(page)
+    .getByTestId(testId)
+    .evaluate((el) => {
+      const g = globalThis as unknown as { document: { createRange(): { selectNodeContents(n: unknown): void; getClientRects(): { length: number } } } };
+      const range = g.document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    });
+
+// 1050: the two rows last to 1099px, since a long name (Scandinavian Defense) and a streak don't fit one row there.
+for (const width of [740, 820, 900, 1050]) {
+  test(`${width}px wide: no two of the header's items overlap, each lies inside the screen's gutters, and each link is one line`, async ({ page }) => {
+    // Nine full loads, two of them the gallery's three.js stage under SwiftShader, which is slow.
+    test.setTimeout(120_000);
+    await installFakeSupabase(page);
+    await storeProgress(page, STREAK_TODAY());
+    await page.setViewportSize({ width, height: 800 });
+    for (const s of MIDDLE_SURFACES) {
+      await open(page, s.hash, s.ready);
+      await headerFontsLoaded(page);
+      if (s.name.startsWith('study') || s.name.startsWith('gallery')) await expect(header(page).getByTestId('streak-chip'), s.name).toBeVisible();
+      const items = await headerItems(page);
+      // Inside the screen, and inside the header's side padding (the page gutter).
+      const pad = await header(page).evaluate((h) => {
+        const g = globalThis as unknown as { getComputedStyle(e: unknown): { paddingLeft: string; paddingRight: string } };
+        const st = g.getComputedStyle(h);
+        return { left: parseFloat(st.paddingLeft), right: parseFloat(st.paddingRight) };
+      });
+      for (const { name, box } of items) {
+        expect(box.x, `${s.name}: ${name} left`).toBeGreaterThanOrEqual(pad.left - 0.5);
+        expect(box.x + box.width, `${s.name}: ${name} right`).toBeLessThanOrEqual(width - pad.right + 0.5);
+        expect(box.y, `${s.name}: ${name} top`).toBeGreaterThanOrEqual(0);
+      }
+      for (let i = 0; i < items.length; i++)
+        for (let j = i + 1; j < items.length; j++) {
+          const [a, b] = [items[i].box, items[j].box];
+          const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+          const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+          expect(across > 0.5 && down > 0.5, `${s.name}: ${items[i].name} overlaps ${items[j].name}`).toBe(false);
+        }
+      for (const id of ['nav-openings', 'nav-progress', 'nav-games', 'account-chip'])
+        expect(await textLines(page, id), `${s.name}: ${id} on one line`).toBe(1);
+    }
+  });
+}
+
+test('820px wide: the Explore and Practice boards fit under the two-row header without the page scrolling', async ({ page }) => {
+  await installFakeSupabase(page);
+  await page.setViewportSize({ width: 820, height: 800 });
+  const pageScroll = () =>
+    page.evaluate(() => {
+      const d = (globalThis as unknown as { document: { documentElement: { scrollHeight: number; clientHeight: number } } }).document.documentElement;
+      return d.scrollHeight - d.clientHeight;
+    });
+  for (const [hash, ready, last] of [
+    ['#/learn/italian', 'mode-explore', '.board-wrapper'],
+    ['#/learn/italian?mode=practice', 'mode-practice', '.practice-foot-actions'],
+  ] as const) {
+    await open(page, hash, ready);
+    await headerFontsLoaded(page);
+    const head = (await header(page).boundingBox())!;
+    const board = (await page.locator('.board-wrapper').first().boundingBox())!;
+    expect(board.y, `${hash}: the board starts under the header`).toBeGreaterThanOrEqual(head.y + head.height);
+    const end = (await page.locator(last).first().boundingBox())!;
+    expect(end.y + end.height, `${hash}: ${last} ends inside the screen`).toBeLessThanOrEqual(800);
+    expect(await pageScroll(), `${hash}: the page does not scroll`).toBeLessThanOrEqual(0);
+  }
+});
 
 // Tab titles (ui-ux ticket 03): Root names each route; the study app names the opening and what you are doing in it.
 

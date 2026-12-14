@@ -170,7 +170,8 @@
   --focus-faded-opacity: 0.35;
 
   /* Sizes */
-  --header-h: 64px;
+  --header-row-h: 64px; /* the header's one row (two between 721 and 1099px on a page with a centre) */
+  --header-h: var(--header-row-h);
   --tree-w: 380px; /* the tree column's minimum: in Explore it takes all the width the board column doesn't need */
   --side-w: 260px;
   --eval-w: 24px; /* wide enough for a 10px "+0.3" label (the design's 14px clips it) */
@@ -645,11 +646,11 @@ dialog::backdrop {
   background: var(--surface);
 }
 
+/* No min-width: 0: the links never wrap, so their column is never narrower than they are (ui-ux 03). */
 .header-start {
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  min-width: 0;
 }
 
 .header-centre {
@@ -665,6 +666,11 @@ dialog::backdrop {
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
+}
+
+/* The page's own controls in the end slot: laid out with the account chip, except on a two-row header. */
+.header-tools {
+  display: contents;
 }
 
 .app-header h1 {
@@ -2522,6 +2528,7 @@ button.line-move[aria-expanded='true'] {
   color: var(--muted);
   font-size: var(--fs-14);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .nav-link:hover {
@@ -2535,6 +2542,68 @@ button.line-move[aria-expanded='true'] {
   text-decoration-color: var(--accent-strong);
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
+}
+
+/* Between phones and desktops (ui-ux 03): the links, the page's centre and its controls don't fit one row, so a
+   page with a centre (the study app, the gallery) moves the centre and its own controls to a second row, the
+   centre at its start and the controls at its end, and keeps the brand, the links and the account chip on the
+   first, the one geometry of every page at a width. A page with an empty centre keeps one row. */
+@media (min-width: 721px) and (max-width: 1099px) {
+  /* The boards' sizes subtract --header-h, so on a two-row page it is both rows: the second is as tall as its
+     controls (36px) with a 16px margin under it. */
+  :root:has(.header-centre:not(:empty)) {
+    --header-h: calc(var(--header-row-h) + 36px + var(--space-4));
+  }
+
+  .app-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: var(--header-row-h);
+    align-content: start;
+    row-gap: 0;
+  }
+
+  .header-start {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: start;
+  }
+
+  .header-end {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: end;
+  }
+
+  .header-centre {
+    grid-area: 2 / 1;
+    justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .header-centre:empty {
+    display: none;
+  }
+
+  .header-centre:not(:empty) + .header-end {
+    display: contents;
+  }
+
+  .header-centre:not(:empty) + .header-end > .account-chip {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: end;
+  }
+
+  .header-centre:not(:empty) + .header-end > .header-tools {
+    display: flex;
+    grid-area: 2 / 2;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .app-header h1 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 /* Narrow screens: the header wraps instead of pushing the page sideways. */
