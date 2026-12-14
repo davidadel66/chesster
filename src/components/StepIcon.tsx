@@ -1,8 +1,13 @@
 /** The moves panel's 14px step icons (design-v2 inventory §5.4); they draw in `currentColor`. */
-export function StepIcon({ kind }: { kind: 'first' | 'prev' | 'next' | 'last' | 'replay' | 'flip' }) {
-  if (kind === 'replay' || kind === 'flip') {
-    // Replay: a circling arrow. Flip: one arrow up, one down (the board turned round, ui-ux 4.4).
-    const d = kind === 'replay' ? 'M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3' : 'M5 13V3M2.5 5.5L5 3l2.5 2.5M11 3v10M8.5 10.5L11 13l2.5-2.5'
+export function StepIcon({ kind }: { kind: 'first' | 'prev' | 'next' | 'last' | 'replay' | 'flip' | 'analyse' }) {
+  if (kind === 'replay' || kind === 'flip' || kind === 'analyse') {
+    // Replay: a circling arrow. Flip: one arrow up, one down (the board turned round, ui-ux 4.4). Analyse: a
+    // magnifying glass (the position on Lichess's analysis board, ui-ux 8.3).
+    const d = {
+      replay: 'M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3',
+      flip: 'M5 13V3M2.5 5.5L5 3l2.5 2.5M11 3v10M8.5 10.5L11 13l2.5-2.5',
+      analyse: 'M7 11.5a4.5 4.5 0 1 0 0-9a4.5 4.5 0 0 0 0 9zM10.3 10.3L14 14',
+    }[kind]
     return (
       <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d={d} />

@@ -6,11 +6,12 @@ import { useOpeningData } from '../data/registry'
 import type { Rng } from '../drill'
 import { ENGINE_LABEL, ENGINE_SOURCE_URL, EngineLoadError, botRating, createEngine, engineSupported, strengthFor, thinkingDelay } from '../game/engine'
 import type { BotEngine } from '../game/engine'
-import { SCORE_DEPTH, lichessUrl, oobFields, outcomeOf, replay, scoreMove, summarise, yourOobPlies } from '../game/score'
+import { SCORE_DEPTH, lichessAnalysisUrl, lichessUrl, oobFields, outcomeOf, replay, scoreMove, summarise, yourOobPlies } from '../game/score'
 import type { GameScore, MoveScore } from '../game/score'
 import { gameView, scoredText } from '../game/view'
 import type { GameStatus } from '../game/view'
 import { matchGame } from '../games/match'
+import { isShortcut } from '../keys'
 import type { Side } from '../openings'
 import { heardMove } from '../practice/heard'
 import type { GameRatings, GameSummary } from '../progress/progress'
@@ -23,6 +24,7 @@ import { MiniBoard } from './MiniBoard'
 import { PracticeFoot } from './PracticeFoot'
 import { SideMark } from './SideMark'
 import { Board } from './StudyBoard'
+import { TypedMove } from './TypedMove'
 import { LAST_MOVE, SELECTED, checkLayers, destinationLayers, paintSquares } from './boardMarks'
 import type { SquareLayer } from './boardMarks'
 import { useWide } from './useWide'
@@ -62,6 +64,7 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
   const [resigned, setResigned] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
   const [dragFrom, setDragFrom] = useState<string | null>(null) // the piece held in a drag, if one is
+  const [typingAt, setTypingAt] = useState<number | null>(null) // the ply "/" opened the move field at (ui-ux 8.2)
   const [score, setScore] = useState<GameScore | null>(null)
   const [errorText, setErrorText] = useState<string | null>(null)
   const fail = (e: unknown) => {
@@ -188,11 +191,15 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
   }, [status, over, toMove, opponent, fen, rng])
 
   const pieceAt = (square: string) => chess.get(square as Square)
+  /** Plays from→to (auto-queening a pawn on the last rank) if it is legal. */
   const submit = (from: string, to: string): boolean => {
     const promotes = pieceAt(from)?.type === 'p' && (to[1] === '8' || to[1] === '1')
-    const uci = from + to + (promotes ? 'q' : '')
+    return tryMove(from + to + (promotes ? 'q' : ''))
+  }
+  /** Plays your move (standard UCI), dropped, clicked or typed, if it is legal. */
+  const tryMove = (uci: string): boolean => {
     try {
-      new Chess(fen).move({ from, to, promotion: promotes ? 'q' : undefined })
+      new Chess(fen).move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
     } catch {
       return false
     }
@@ -200,6 +207,19 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
     afterMove([...moves, uci])
     return true
   }
+
+  // "/" opens the move field on your move (ui-ux 8.2), as in Practice; Enter plays the move as a drop does.
+  const typing = yourMove && typingAt === moves.length
+  const onShortcut = useEffectEvent((e: KeyboardEvent) => {
+    if (!yourMove || typing || !isShortcut(e, '/')) return
+    e.preventDefault() // not typed into the field it opens
+    setTypingAt(moves.length)
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => onShortcut(e)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
   const onPieceDrop = ({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean => {
     setDragFrom(null)
     if (!targetSquare || targetSquare === sourceSquare || !yourMove) return false
@@ -232,6 +252,19 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
     </a>
   )
   const scoreView = score !== null && <GameScoreView score={score} side={side} />
+  // The foot's left slot; the move field, when open, goes before it.
+  const footLeft =
+    view.message !== null ? (
+      <p className="game-message" data-testid="game-sub" data-tone={view.message.tone} title={errorText ?? undefined}>
+        {view.message.text}
+      </p>
+    ) : score !== null ? (
+      <p className="game-scored" data-testid="game-scored">
+        {scoredText(score.scored)}
+      </p>
+    ) : !wide && sans.length > 0 ? (
+      <GameStrip sans={sans} book={book} side={side} />
+    ) : null
   // The bot's last move, for screen readers (ui-ux 3.6): "Black played 12…Nf6." until you answer it.
   const heard = moves.length > book ? heardMove(sans, side) : ''
   return (
@@ -282,17 +315,21 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
         </div>
         <PracticeFoot
           left={
-            view.message !== null ? (
-              <p className="game-message" data-testid="game-sub" data-tone={view.message.tone} title={errorText ?? undefined}>
-                {view.message.text}
-              </p>
-            ) : score !== null ? (
-              <p className="game-scored" data-testid="game-scored">
-                {scoredText(score.scored)}
-              </p>
-            ) : !wide && sans.length > 0 ? (
-              <GameStrip sans={sans} book={book} side={side} />
-            ) : null
+            typing ? (
+              <>
+                <TypedMove
+                  fen={fen}
+                  onMove={(uci) => {
+                    setTypingAt(null)
+                    tryMove(uci)
+                  }}
+                  onClose={() => setTypingAt(null)}
+                />
+                {footLeft}
+              </>
+            ) : (
+              footLeft
+            )
           }
           after={
             <>
@@ -312,6 +349,12 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
             </button>
           )}
           {lichess}
+          {/* After the game, its last position on Lichess's analysis board (ui-ux 8.3). */}
+          {over && (
+            <a href={lichessAnalysisUrl(fen, side)} target="_blank" rel="noopener noreferrer" data-testid="game-analyse">
+              Analyse
+            </a>
+          )}
           <button type="button" data-testid="game-exit" data-primary={view.exit === 'Back' && view.message === null ? true : undefined} onClick={onExit}>
             {view.exit}
           </button>

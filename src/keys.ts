@@ -63,7 +63,7 @@ export function ignoreKey(e: KeyPress, clicked: unknown = focusedByClick()): boo
   return PRESS.has(e.key) || (keyboard && STEER.has(e.key))
 }
 
-/** A one-key shortcut (H, S, F, M, ?): that key in either case, not held down, where the filter passes it. */
+/** A one-key shortcut (H, S, F, M, ?, /): that key in either case, not held down, where the filter passes it. */
 export function isShortcut(e: KeyPress & { readonly repeat: boolean }, key: string, clicked: unknown = focusedByClick()): boolean {
   return e.key.toLowerCase() === key && !e.repeat && !ignoreKey(e, clicked)
 }
@@ -78,6 +78,19 @@ export interface KeyRow {
   mouse?: boolean
 }
 
+/**
+ * Your marks on any board you can point at (ui-ux 8.7): a right-click rings a square, a right-drag draws an arrow,
+ * green, or red with Shift (or Ctrl), blue with Alt (or Meta).
+ */
+const MARKS: KeyRow[] = [
+  { keys: ['Right-click'], action: 'Mark square', mouse: true },
+  { keys: ['Right-drag'], action: 'Draw arrow', mouse: true },
+  { keys: ['Shift', 'Alt'], action: 'Red, blue' },
+]
+
+/** "/" opens the move field on your move (ui-ux 8.2). */
+const TYPE_A_MOVE: KeyRow = { keys: ['/'], action: 'Type a move' }
+
 /** What the "?" sheet lists on each screen: only that screen's keys. */
 export const SCREEN_KEYS: Record<KeysScreen, KeyRow[]> = {
   explore: [
@@ -85,20 +98,23 @@ export const SCREEN_KEYS: Record<KeysScreen, KeyRow[]> = {
     { keys: ['Home', 'End'], action: 'First, last' },
     { keys: ['F'], action: 'Flip board' },
     { keys: ['M'], action: 'Sound on/off' },
-    { keys: ['Right-drag'], action: 'Draw arrow', mouse: true },
+    ...MARKS,
   ],
   practice: [
     { keys: ['Space', 'Enter', '→'], action: 'Skip replay' },
     { keys: ['Enter'], action: 'Next line' },
+    TYPE_A_MOVE,
     { keys: ['H'], action: 'Show hint' },
     { keys: ['S'], action: 'Skip line' },
     { keys: ['Esc'], action: 'Close note' },
     { keys: ['M'], action: 'Sound on/off' },
+    ...MARKS,
   ],
-  game: [{ keys: ['M'], action: 'Sound on/off' }],
+  game: [TYPE_A_MOVE, { keys: ['M'], action: 'Sound on/off' }, ...MARKS],
   masters: [
     { keys: ['S'], action: 'Skip move' },
     { keys: ['Enter'], action: 'Next game' },
     { keys: ['M'], action: 'Sound on/off' },
+    ...MARKS,
   ],
 }

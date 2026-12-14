@@ -1,6 +1,7 @@
 import type { Arrow } from 'react-chessboard'
 import { moveLabel } from '../tree/format'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
+import { cssToken } from './boardMarks'
 import { nodeAtPly } from './lineView'
 
 /** One reply at the cursor's position (a child of the node there): picking it selects that child. */
@@ -58,11 +59,6 @@ const HOT_ALPHA = 0.9 // the hovered option
 export interface ArrowColours {
   ink: string
   accent: string
-}
-
-/** A token's value as the page computes it ('' with no document). */
-function cssToken(token: string): string {
-  return typeof document === 'undefined' ? '' : getComputedStyle(document.documentElement).getPropertyValue(token)
 }
 
 /** A hex (#rgb, #rrggbb) or rgb()/rgba() colour as `r, g, b`; null for anything else. */

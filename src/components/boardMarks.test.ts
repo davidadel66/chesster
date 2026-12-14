@@ -1,6 +1,6 @@
 import { DEFAULT_POSITION } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { CHECK, DEST_CAPTURE, DEST_DOT, LAST_MOVE, SELECTED, checkLayers, checkedKing, destinationLayers, destinations, paintSquares } from './boardMarks'
+import { CHECK, DEST_CAPTURE, DEST_DOT, LAST_MOVE, SELECTED, checkLayers, checkedKing, destinationLayers, destinations, markArrowColours, markColour, paintSquares, ringLayers, toggleRing } from './boardMarks'
 
 /** The destinations as "square" or "square×" (a capture), sorted: easy to read against the board. */
 const marks = (fen: string, from: string) =>
@@ -100,5 +100,60 @@ describe('the marks as layers', () => {
   it('glows under the king in check, and nowhere without a check', () => {
     expect(checkLayers('r1bq1b1r/ppp2kpp/2n5/3np3/2B5/5Q2/PPPP1PPP/RNB1K2R b KQ - 1 7')).toEqual([['f7', CHECK]])
     expect(checkLayers(DEFAULT_POSITION)).toEqual([])
+  })
+})
+
+describe('your marks (right-click rings and right-drag arrows)', () => {
+  const held = (keys: Partial<Record<'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey', boolean>>) => ({
+    shiftKey: false,
+    ctrlKey: false,
+    altKey: false,
+    metaKey: false,
+    ...keys,
+  })
+
+  it('takes its colour from the key held: none green, Shift or Ctrl red, Alt or Meta blue; Alt first, as the arrows', () => {
+    expect(markColour(held({}))).toBe('green')
+    expect(markColour(held({ shiftKey: true }))).toBe('red')
+    expect(markColour(held({ ctrlKey: true }))).toBe('red')
+    expect(markColour(held({ altKey: true }))).toBe('blue')
+    expect(markColour(held({ metaKey: true }))).toBe('blue')
+    expect(markColour(held({ shiftKey: true, altKey: true }))).toBe('blue')
+    expect(markColour(held({ shiftKey: true, metaKey: true }))).toBe('red')
+  })
+
+  it('rings a square, takes the ring off with the same colour, and recolours it with another', () => {
+    const one = toggleRing({}, 'e4', 'green')
+    expect(one).toEqual({ e4: 'green' })
+    expect(toggleRing(one, 'd4', 'red')).toEqual({ e4: 'green', d4: 'red' })
+    expect(toggleRing(one, 'e4', 'green')).toEqual({})
+    expect(toggleRing(one, 'e4', 'blue')).toEqual({ e4: 'blue' })
+    expect(one, 'unchanged').toEqual({ e4: 'green' })
+  })
+
+  it('draws each ring as an image in its colour’s token, over the last move’s tint and beside a hint’s ring', () => {
+    const layers = ringLayers({ e4: 'green', d5: 'red' })
+    expect(layers.map(([square]) => square)).toEqual(['e4', 'd5'])
+    expect(layers[0][1].backgroundImage).toContain('var(--mark-green)')
+    expect(layers[1][1].backgroundImage).toContain('var(--mark-red)')
+    const hint = { boxShadow: 'inset 0 0 0 4px var(--hint-ring)' }
+    const e4 = paintSquares([['e4', LAST_MOVE], ['e4', hint], ['e4', DEST_DOT], ...layers]).e4
+    expect(e4.backgroundColor).toBe('var(--last-move)')
+    expect(e4.boxShadow).toBe(hint.boxShadow)
+    expect(e4.backgroundImage).toBe(`${layers[0][1].backgroundImage}, ${DEST_DOT.backgroundImage}`)
+  })
+
+  it('gives the arrows the tokens’ colours by the key held (SVG can’t read a token), else its own', () => {
+    const tokens: Record<string, string> = { '--mark-green': ' #00ff00', '--mark-red': 'rgba(255, 0, 0, 0.5)', '--mark-blue': '#0000ff' }
+    expect(markArrowColours((t) => tokens[t] ?? '')).toEqual({
+      default: '#00ff00',
+      shift: 'rgba(255, 0, 0, 0.5)',
+      ctrl: 'rgba(255, 0, 0, 0.5)',
+      alt: '#0000ff',
+      meta: '#0000ff',
+    })
+    const fallback = markArrowColours(() => '')
+    expect(fallback.default).toMatch(/^rgba\(/)
+    expect(new Set(Object.values(fallback)).size, 'three colours').toBe(3)
   })
 })

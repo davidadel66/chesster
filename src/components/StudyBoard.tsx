@@ -1,13 +1,17 @@
-import { cloneElement, useLayoutEffect, useRef } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
-import { Chessboard, defaultPieces } from 'react-chessboard'
-import type { ChessboardOptions, PieceRenderObject } from 'react-chessboard'
+import { cloneElement, useLayoutEffect, useRef, useState } from 'react'
+import type { CSSProperties, MouseEvent, ReactNode } from 'react'
+import { Chessboard, defaultArrowOptions, defaultPieces } from 'react-chessboard'
+import type { ChessboardOptions, PieceRenderObject, SquareHandlerArgs } from 'react-chessboard'
 import type { Side } from '../openings'
 import type { Evaluation } from '../tree/types'
 import { EvalBar } from './EvalBar'
+import { markArrowColours, markColour, paintSquares, ringLayers, toggleRing } from './boardMarks'
+import type { Rings } from './boardMarks'
 
-/** Board options; the position and the orientation are props of their own. */
-type BoardOptions = Omit<ChessboardOptions, 'position' | 'boardOrientation'>
+type ArrowOptions = NonNullable<ChessboardOptions['arrowOptions']>
+
+/** Board options; the position and the orientation are props of their own. The arrow options the board doesn't set. */
+type BoardOptions = Omit<ChessboardOptions, 'position' | 'boardOrientation' | 'arrowOptions'> & { arrowOptions?: Partial<ArrowOptions> }
 
 interface StudyBoardProps {
   fen: string
@@ -26,6 +30,14 @@ const ON_DARK_NOTATION: CSSProperties = { color: 'var(--coord-on-dark)' }
 // own defaults are wood literals.
 const LIGHT_SQUARE: CSSProperties = { backgroundColor: 'var(--square-light)' }
 const DARK_SQUARE: CSSProperties = { backgroundColor: 'var(--square-dark)' }
+
+/**
+ * Every arrow, the replies' (Explore) and yours: opaque paths, each arrow's colour carrying its alpha, a little slimmer
+ * than react-chessboard's. Your arrows' colours (by the key held) are the `--mark-*` tokens, read as the board renders.
+ */
+const ARROWS: Omit<ArrowOptions, 'colors'> = { ...defaultArrowOptions, opacity: 1, arrowWidthDenominator: 6 }
+
+const NO_RINGS: Rings = {}
 
 const PIECE_NAMES: Record<string, string> = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' }
 
@@ -78,9 +90,39 @@ function usePieceTabStops() {
   return ref
 }
 
+type SquareMouse = (args: SquareHandlerArgs, e: MouseEvent) => void
+
+/**
+ * Your rings (ui-ux 8.7): a right-click on a square (the right button down and up on it) toggles a ring in the
+ * colour of the key held; a right-drag is an arrow instead (react-chessboard's). They belong to the position they
+ * were drawn on, so the next one shows none, and a left click clears them, as it clears the arrows. Read from the
+ * mouse buttons rather than `onSquareRightClick`: on a Mac the context menu event comes as the button goes down,
+ * so every right-drag would ring its first square too.
+ */
+function useRings(fen: string, enabled: boolean, clearOnClick: boolean, down?: SquareMouse, up?: SquareMouse) {
+  const [drawn, setDrawn] = useState<{ fen: string; rings: Rings }>({ fen, rings: NO_RINGS })
+  const from = useRef<string | null>(null) // where the right button went down
+  const rings = enabled && drawn.fen === fen ? drawn.rings : NO_RINGS
+  const onSquareMouseDown: SquareMouse = (args, e) => {
+    from.current = e.button === 2 ? args.square : null
+    if (e.button === 0 && clearOnClick && rings !== NO_RINGS) setDrawn({ fen, rings: NO_RINGS })
+    down?.(args, e)
+  }
+  const onSquareMouseUp: SquareMouse = (args, e) => {
+    if (enabled && e.button === 2 && from.current === args.square) setDrawn({ fen, rings: toggleRing(rings, args.square, markColour(e)) })
+    if (e.button === 2) from.current = null
+    up?.(args, e)
+  }
+  return { rings, onSquareMouseDown, onSquareMouseUp }
+}
+
 /** The big board on its own (Practice has no eval bar); the only place a `Chessboard` is rendered. */
 export function Board({ fen, orientation = 'white', options, inert = false, children }: BoardProps) {
   const ref = usePieceTabStops()
+  // Your marks: rings by right-click, arrows by right-drag, on every board you can point at (not the inert ones).
+  const marks = !inert && options.allowDrawingArrows !== false
+  const { rings, onSquareMouseDown, onSquareMouseUp } = useRings(fen, marks, options.clearArrowsOnClick !== false, options.onSquareMouseDown, options.onSquareMouseUp)
+  const squareStyles = rings === NO_RINGS ? options.squareStyles : paintSquares([...Object.entries(options.squareStyles ?? {}), ...ringLayers(rings)])
   return (
     <div className="board-wrapper" ref={ref} inert={inert || undefined}>
       <Chessboard
@@ -93,6 +135,10 @@ export function Board({ fen, orientation = 'white', options, inert = false, chil
           darkSquareStyle: DARK_SQUARE,
           pieces: NAMED_PIECES,
           ...options,
+          squareStyles,
+          arrowOptions: { ...ARROWS, colors: marks ? markArrowColours() : defaultArrowOptions.colors, ...options.arrowOptions },
+          onSquareMouseDown,
+          onSquareMouseUp,
           boardOrientation: orientation,
           position: fen,
         }}

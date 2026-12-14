@@ -6,6 +6,7 @@ import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from '
 import { moverAt } from '../analysis/stages'
 import { useOpeningData } from '../data/registry'
 import { expectedMove, submitMove } from '../drill'
+import { lichessAnalysisUrl } from '../game/score'
 import type { DrillState, Rng } from '../drill'
 import { ignoreKey, isShortcut } from '../keys'
 import { BOARD_SLIDE_MS, prefersReducedMotion } from '../motion'
@@ -45,6 +46,7 @@ import { SessionSheet } from './SessionSheet'
 import { SessionPanel } from './SessionPanel'
 import type { SessionRow } from './SessionPanel'
 import { Board } from './StudyBoard'
+import { TypedMove } from './TypedMove'
 import { LAST_MOVE, SELECTED, WRONG, checkLayers, destinationLayers, paintSquares } from './boardMarks'
 import type { SquareLayer } from './boardMarks'
 import { Unbroken } from './Unbroken'
@@ -210,6 +212,7 @@ export function PracticePanel({
   const [attempts, setAttempts] = useState<WrongAttempts & { ply: number }>({ ply: -1, ...NO_WRONG_ATTEMPTS }) // the wrong attempts at a ply
   const [tried, setTried] = useState<Tried | null>(null)
   const [dropped, setDropped] = useState(-1) // the ply of your last move dropped or clicked on the board: no slide
+  const [typingAt, setTypingAt] = useState<number | null>(null) // the ply "/" opened the move field at (ui-ux 8.2)
 
   const [reduced] = useState(prefersReducedMotion)
   // Mounted again on a completed line (back from a bot game): what it showed, kept with it.
@@ -393,7 +396,11 @@ export function PracticePanel({
   /** Submits from→to (auto-queening a pawn on the last rank); true if it was the book move. */
   const submit = (from: string, to: string): boolean => {
     const promotes = pieceAt(from)?.type === 'p' && (to[1] === '8' || to[1] === '1')
-    const uci = from + to + (promotes ? 'q' : '')
+    return tryMove(from + to + (promotes ? 'q' : ''))
+  }
+
+  /** Tries your move (standard UCI), dropped, clicked or typed: a try like any; true if it was the book move. */
+  const tryMove = (uci: string): boolean => {
     const next = submitMove(drill, uci)
     setNoteAt(null)
     if (next.lastResult === 'correct') {
@@ -416,7 +423,7 @@ export function PracticePanel({
     const alsoGood = attempt?.consequence?.kind === 'equal'
     const after = alsoGood ? { ...attemptsHere, alsoGood } : { ...attemptsHere, notAlsoGood: true }
     if (!alsoGood) {
-      setFlash((f) => ({ square: to, seq: (f?.seq ?? 0) + 1 }))
+      setFlash((f) => ({ square: uci.slice(2, 4), seq: (f?.seq ?? 0) + 1 }))
       play('wrong', { gain: WRONG_GAIN })
     }
     slipIfNow(after, presses)
@@ -447,6 +454,12 @@ export function PracticePanel({
     else if (selected !== null) submit(selected, square)
   }
 
+  /** A move typed in the field: closed, then tried as a drop is (a wrong one's slip line then shows). */
+  const typed = (uci: string) => {
+    setTypingAt(null)
+    tryMove(uci)
+  }
+
   /** One rung up the ladder. Any press makes the review a slip, counted once per move. */
   const hint = () => {
     if (rungs.next === null) return
@@ -459,8 +472,14 @@ export function PracticePanel({
   // H and S (ui-ux 4.4): Hint and Skip, while their buttons are shown (and Hint's enabled), through the key filter.
   const playing = !stopped && !complete
   const canHint = playing && rungs.next !== null && yourMove && expected !== null
+  // "/" opens the move field on your move (ui-ux 8.2); it closes with the move played, or when the ply moves on.
+  const canType = playing && yourMove && expected !== null
+  const typing = canType && typingAt === ply
   const onShortcut = useEffectEvent((e: KeyboardEvent) => {
-    if (canHint && isShortcut(e, 'h')) {
+    if (canType && !typing && isShortcut(e, '/')) {
+      e.preventDefault() // not typed into the field it opens
+      setTypingAt(ply)
+    } else if (canHint && isShortcut(e, 'h')) {
       e.preventDefault()
       hint()
     } else if (playing && isShortcut(e, 's')) {
@@ -572,6 +591,68 @@ export function PracticePanel({
     [session.plan, tree, kind],
   )
 
+  // The foot's left slot (PracticeFoot); the move field, when open, goes before it.
+  const footLeft =
+    noteText !== undefined ? (
+      <p className="practice-note" data-testid="practice-note">
+        {noteText}
+      </p>
+    ) : wrong ? (
+      <p className="practice-slip" data-testid="practice-slip">
+        {alsoGoodNow ? (
+          <span className="slip-consequence" data-testid="slip-consequence" data-kind="equal">
+            {slipCost.text}
+          </span>
+        ) : (
+          <span className="practice-slip-head">
+            {lastTry && <s data-testid="slip-move">{lastTry.san}</s>} not quite
+          </span>
+        )}
+        {cue && (
+          <span className="practice-cue" data-testid="practice-cue">
+            {cue.piece && <b>{cue.piece}</b>} <Unbroken text={cue.text} />
+          </span>
+        )}
+        {slipCost && !alsoGoodNow && (
+          <span className="slip-consequence" data-testid="slip-consequence" data-kind={slipCost.kind}>
+            {slipCost.text}
+          </span>
+        )}
+      </p>
+    ) : cue ? (
+      <p className="practice-cue" data-testid="practice-cue" key={ply}>
+        {newMove && !attemptedWrong && (
+          <span className="cue-new" data-testid="cue-new">
+            New
+          </span>
+        )}
+        {cue.piece && <b>{cue.piece}</b>}{' '}
+        <span className="cue-text">
+          <Unbroken text={cue.text} />
+        </span>
+      </p>
+    ) : punishIt ? (
+      <p className="practice-cue" data-testid="practice-punish-it">
+        {status}
+      </p>
+    ) : outcome !== null ? (
+      <p className="practice-outcome" data-testid="practice-outcome" data-tone={outcome.tone}>
+        {outcome.tone === 'success' && (
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <circle cx="8" cy="8" r="8" />
+            <path d="M4.5 8.3l2.3 2.3 4.7-5" />
+          </svg>
+        )}
+        {outcome.text}
+      </p>
+    ) : stopText !== null ? (
+      <p className="practice-stop" data-testid="practice-stop">
+        {stopText}
+      </p>
+    ) : !wide && cells.length > 0 ? (
+      <LineStrip cells={cells} />
+    ) : null
+
   const toggle = <KindToggle kind={kind} masters={masters} onChange={onKindChange} />
   const picker = kind === 'lines' && chapters.list.length > 0 ? <ChapterPicker chapters={chapters.list} current={chapters.current} onPick={onPickChapter} /> : null
   // The family only when it says something the chapter does not (a chapter sharing its family adds " · {reply}").
@@ -645,65 +726,14 @@ export function PracticePanel({
         </div>
         <PracticeFoot
           left={
-            noteText !== undefined ? (
-              <p className="practice-note" data-testid="practice-note">
-                {noteText}
-              </p>
-            ) : wrong ? (
-              <p className="practice-slip" data-testid="practice-slip">
-                {alsoGoodNow ? (
-                  <span className="slip-consequence" data-testid="slip-consequence" data-kind="equal">
-                    {slipCost.text}
-                  </span>
-                ) : (
-                  <span className="practice-slip-head">
-                    {lastTry && <s data-testid="slip-move">{lastTry.san}</s>} not quite
-                  </span>
-                )}
-                {cue && (
-                  <span className="practice-cue" data-testid="practice-cue">
-                    {cue.piece && <b>{cue.piece}</b>} <Unbroken text={cue.text} />
-                  </span>
-                )}
-                {slipCost && !alsoGoodNow && (
-                  <span className="slip-consequence" data-testid="slip-consequence" data-kind={slipCost.kind}>
-                    {slipCost.text}
-                  </span>
-                )}
-              </p>
-            ) : cue ? (
-              <p className="practice-cue" data-testid="practice-cue" key={ply}>
-                {newMove && !attemptedWrong && (
-                  <span className="cue-new" data-testid="cue-new">
-                    New
-                  </span>
-                )}
-                {cue.piece && <b>{cue.piece}</b>}{' '}
-                <span className="cue-text">
-                  <Unbroken text={cue.text} />
-                </span>
-              </p>
-            ) : punishIt ? (
-              <p className="practice-cue" data-testid="practice-punish-it">
-                {status}
-              </p>
-            ) : outcome !== null ? (
-              <p className="practice-outcome" data-testid="practice-outcome" data-tone={outcome.tone}>
-                {outcome.tone === 'success' && (
-                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                    <circle cx="8" cy="8" r="8" />
-                    <path d="M4.5 8.3l2.3 2.3 4.7-5" />
-                  </svg>
-                )}
-                {outcome.text}
-              </p>
-            ) : stopText !== null ? (
-              <p className="practice-stop" data-testid="practice-stop">
-                {stopText}
-              </p>
-            ) : !wide && cells.length > 0 ? (
-              <LineStrip cells={cells} />
-            ) : null
+            typing ? (
+              <>
+                <TypedMove fen={drill.fen} onMove={typed} onClose={() => setTypingAt(null)} />
+                {footLeft}
+              </>
+            ) : (
+              footLeft
+            )
           }
         >
           {whyNote !== undefined && (
@@ -732,6 +762,11 @@ export function PracticePanel({
               <button type="button" data-testid="practice-play-on" onClick={onPlayOn}>
                 Play on
               </button>
+              {/* The line's last position on Lichess's analysis board (ui-ux 8.3): only once it's played, so it can't
+                  look up a move you are asked for. */}
+              <a href={lichessAnalysisUrl(drill.fen, side)} target="_blank" rel="noopener noreferrer" data-testid="practice-analyse">
+                Analyse
+              </a>
             </>
           )}
           {complete && !stopped && (
