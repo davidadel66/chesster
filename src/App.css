@@ -5068,6 +5068,14 @@ button.line-move[aria-expanded='true'] {
   padding: var(--space-4) var(--space-5);
 }
 
+/* A short window (a 1366×650 laptop): a tighter rhythm, so the CTA sits in view with room under it. */
+@media (max-height: 720px) and (min-width: 761px) {
+  .g-stats {
+    gap: var(--space-4);
+    padding-top: var(--space-6);
+  }
+}
+
 /* Up to 1100px the stats column is narrower: less side padding, so a long name keeps to fewer lines. */
 @media (max-width: 1100px) {
   .g-stats {
