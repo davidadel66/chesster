@@ -4,10 +4,16 @@ import '@fontsource-variable/inter/wght.css'
 import '@fontsource/instrument-serif/400.css'
 import '@fontsource/instrument-serif/400-italic.css'
 import '@xyflow/react/dist/style.css'
+import { applyPrefs } from './prefs/apply'
+import { loadPrefs } from './prefs/storage'
 import { Root } from './Root'
+
+// The device's settings take effect before the first render, so no board paints in the wrong colours.
+const prefs = loadPrefs()
+applyPrefs(prefs)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Root />
+    <Root initialPrefs={prefs} />
   </StrictMode>,
 )

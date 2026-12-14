@@ -6,6 +6,7 @@ import type { Mode } from './components/ModeToggle'
 import { GamePanel } from './components/GamePanel'
 import { PracticePanel } from './components/PracticePanel'
 import type { CompletedLine, LineSoFar, PracticeKind } from './components/PracticePanel'
+import { SettingsGear } from './components/SettingsGear'
 import { SideMark } from './components/SideMark'
 import { SiteHeader } from './components/SiteHeader'
 import { StreakChip } from './components/StreakChip'
@@ -20,6 +21,7 @@ import { engineUrlParam } from './game/engine'
 import { expandAll, expandPath } from './layout'
 import { prefersReducedMotion } from './motion'
 import { AVAILABLE, openingById } from './openings'
+import type { Prefs } from './prefs/prefs'
 import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from './practice/plan'
 import { replayEnd, takeOver } from './practice/ply'
 import { autoChapter, chapterStatus, currentChapter, nextChapter } from './practice/chapters'
@@ -84,9 +86,25 @@ interface AppProps {
   initialNode?: string
   /** Start in Practice (a Practise link, `?mode=practice`): on the line through `initialNode` if there is one. */
   initialMode?: Mode
+  /** The device's settings, for the header's gear (ui-ux 14). */
+  prefs: Prefs
+  onPrefs: (next: Prefs) => void
 }
 
-export default function App({ progress, onReview, onPractise, onChapter, onGamePlayed, onBotGameBusy, botRating, streak, initialNode, initialMode }: AppProps) {
+export default function App({
+  progress,
+  onReview,
+  onPractise,
+  onChapter,
+  onGamePlayed,
+  onBotGameBusy,
+  botRating,
+  streak,
+  initialNode,
+  initialMode,
+  prefs,
+  onPrefs,
+}: AppProps) {
   const { config, tree } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const startNode = initialNode !== undefined && Object.hasOwn(graph.nodes, initialNode) ? initialNode : 'root'
@@ -353,6 +371,7 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
           <>
             <StreakChip streak={streak} />
             <ModeToggle mode={mode} onChange={changeMode} />
+            <SettingsGear prefs={prefs} onChange={onPrefs} />
           </>
         }
       >
