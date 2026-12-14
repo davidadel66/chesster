@@ -30,3 +30,11 @@ The plan is `plan.md` (synthesis of five research reports, a critic and a verifi
 - **Review reminders: skip for now.** Ticket 28 is wontfix for this pass.
 - **Choosing your own repertoire move: skip for now** (ADR 0009 stands). Ticket 27 is wontfix for this pass.
 - **Piece sets: yes, download two** permissively licensed sets (CC0, MIT or Apache, per lila's COPYING) from lichess-org/lila on GitHub, credited on the Credits page, chosen in the settings popover. Built as ticket 26 after ticket 14.
+
+## Calls made after the build and the review (2026-12-14; two-way doors)
+
+16. **Due counts that open Lines count only your moves** (review practice-spec-1): "Review · N due", Progress's due link and "Next: {opening} · N due" count and rank by due moves of yours; due punishes stay with Punish.
+17. **Masters agrees with Lines** (review practice-spec-3): at a position still in the opening's tree, the move Lines teaches counts as a good guess ("also good", neutral, like ADR 0014's equal move), then the master's move plays. build-masters asks each chapter's position as well, prefers over-the-board classical games when the event says so (falls back otherwise), keeps the explorer's 3100 ms interval through the shared client, and normalises player names with a small table.
+18. **An opening with no master games has no file**, and the registry finds the files with `import.meta.glob` (review scripts-e2e-correctness-3).
+19. **A new service worker never breaks the open page** (review pages-correctness-1): the fix is chosen by the fixer with a test that switches builds; recorded in ticket 21's As built.
+20. **The implementers' open questions** (`/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/owner-questions.md`) keep the implementers' choices unless the review found a defect; the few that need the owner's eye (the sounds by ear, the gallery knight, the app icon, toast placement) go to the owner in the final report.
