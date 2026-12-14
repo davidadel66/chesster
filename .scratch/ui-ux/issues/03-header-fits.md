@@ -71,4 +71,5 @@ Branch `feat/ui-ux-03`. Shots: `/private/tmp/claude-501/s/352680249200/scratchpa
 
 - Practice below 1100px: its own header (name, chapter picker, dots, Lines/Punish) is taller than the 156px `--drill-board-size` allows, so `.practice-foot`'s box ends 18px under the screen at 820×800 (its buttons are inside); at 740 (the dots wrap to a third row) the line strip and buttons are cut at the bottom, before and after this ticket alike. Tickets 02 and 19 own that foot and header.
 - Explore from 721 to 1099 still has a ~100–300px board (its columns); ticket 05.
+- On the two-row header the Tab order (the DOM's, unchanged) goes links → the centre's controls (the gallery's White/Black, second row) → the account chip (first row) → the page's controls (second row). Moving the chip before the centre would need explicit placement at every width; left as is.
 
