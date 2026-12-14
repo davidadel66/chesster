@@ -4189,6 +4189,25 @@ button.line-move[aria-expanded='true'] {
   color: var(--accent);
 }
 
+/* With some due, "16 moves due" is the link to them (ui-ux 4.1): the accent count, then the muted words on a soft
+   underline (Profile's quiet link), which darkens with the words on hover and focus. */
+.progress-due-link,
+.progress-due-link:hover {
+  color: inherit;
+}
+
+.progress-due-link .progress-due-words {
+  text-decoration: underline;
+  text-decoration-color: var(--border-soft);
+  text-underline-offset: 3px;
+}
+
+.progress-due-link:hover .progress-due-words,
+.progress-due-link:focus-visible .progress-due-words {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
 @media (max-width: 640px) {
   .progress-summary-due {
     padding-top: var(--space-5);
