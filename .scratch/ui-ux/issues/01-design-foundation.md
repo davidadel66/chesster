@@ -1,6 +1,6 @@
 # 01: Design foundation
 
-Status: built (feat/ui-ux-01)
+Status: done (merged into feat/ui-ux at ef2875f)
 
 Blocked by: none (goes first and alone: it rewrites values across `src/App.css`; decisions #1)
 
