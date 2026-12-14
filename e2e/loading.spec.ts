@@ -107,6 +107,31 @@ test('390×844: the study shell fits the phone (no sideways scroll), its block a
   expect(await box(page.locator('header.app-header')), 'the same header height').toEqual(heldHead);
 });
 
+for (const [width, height] of [
+  [1000, 800],
+  [820, 800],
+  [1000, 1200],
+]) {
+  test(`${width}×${height}: Practice's shell holds the header's rows of controls too (no side panels), so the board lands where the block was (review pages-spec-3)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const release = await hold(page, STUDY_APP);
+    await page.goto('/#/learn/italian?mode=practice');
+    const shell = page.getByTestId('loading');
+    await expect(shell).toBeVisible();
+    const held = await box(shell.getByTestId('loading-board'));
+    expect(held.height).toBe(held.width);
+    release();
+    await expect(page.getByTestId('drill-status')).toHaveText('Your move');
+    // One line of name, as the Italian's first line has here.
+    await expect(page.getByTestId('practice-line-name')).toBeVisible();
+    expect((await page.getByTestId('practice-line-name').boundingBox())!.height).toBeLessThan(40);
+    const board = await box(page.locator('.practice-board .board-wrapper'));
+    expect(board.width).toBe(held.width);
+    expect(board.x).toBe(held.x);
+    expect(Math.abs(board.y - held.y), 'the board lands where the block was').toBeLessThanOrEqual(1);
+  });
+}
+
 /** The running animation's name on `el` ('none' when there is none). */
 const animationOf = (el: unknown) =>
   (globalThis as unknown as { getComputedStyle(e: unknown): { animationName: string } }).getComputedStyle(el).animationName;

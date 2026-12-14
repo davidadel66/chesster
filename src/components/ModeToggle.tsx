@@ -7,6 +7,11 @@ interface ModeToggleProps {
   onChange: (mode: Mode) => void
   /** Icons in place of the words, each a 44px target named by its label (Practice's short header on a phone). */
   icons?: boolean
+  /**
+   * Drawn as it will be, for a loading shell: no clicks, no focus, out of the accessibility tree, and without its
+   * test ids, so nothing waiting for the study app's toggle finds this one.
+   */
+  inert?: boolean
 }
 
 /** Explore: a root and its two replies, as the tree draws them. */
@@ -31,11 +36,11 @@ const PRACTICE_ICON = (
 const LABELS: Record<Mode, string> = { explore: 'Explore', practice: 'Practice' }
 const ICONS: Record<Mode, ReactNode> = { explore: EXPLORE_ICON, practice: PRACTICE_ICON }
 
-export function ModeToggle({ mode, onChange, icons = false }: ModeToggleProps) {
+export function ModeToggle({ mode, onChange, icons = false, inert = false }: ModeToggleProps) {
   const option = (value: Mode) => (
     <button
       type="button"
-      data-testid={`mode-${value}`}
+      data-testid={inert ? undefined : `mode-${value}`}
       aria-pressed={mode === value}
       aria-label={icons ? LABELS[value] : undefined}
       title={icons ? LABELS[value] : undefined}
@@ -45,7 +50,7 @@ export function ModeToggle({ mode, onChange, icons = false }: ModeToggleProps) {
     </button>
   )
   return (
-    <div className={icons ? 'button-group button-group--mode button-group--icons' : 'button-group button-group--mode'} role="group" aria-label="Mode">
+    <div className={icons ? 'button-group button-group--mode button-group--icons' : 'button-group button-group--mode'} role="group" aria-label="Mode" inert={inert}>
       {option('explore')}
       {option('practice')}
     </div>

@@ -457,6 +457,37 @@ test('signed out: “Check your inbox” after sending is one line on the page w
   expect(await boxes(page, '[data-testid="signin-sent"]', '.never'), 'no box').toEqual([]);
 });
 
+test('signed out: “Check your inbox” stays one line with a long address: the address gives way, Resend and Change stay (review pages-spec-2)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await installFakeSupabase(page);
+  const address = 'firstname.lastname@company.com';
+  for (const [width, height] of [
+    [1440, 900],
+    [1100, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('about:blank');
+    await page.goto('/#/profile');
+    await page.getByTestId('signin-email').fill(address);
+    await page.getByTestId('signin-email-send').click();
+    const sent = page.getByTestId('signin-sent');
+    await expect(sent).toContainText('Check your inbox');
+    await expect(sent.getByTestId('signin-sent-to'), 'the whole address on hover').toHaveAttribute('title', address);
+    expect((await sent.boundingBox())!.height, `one line at ${width}`).toBeLessThan(28);
+    const top = async (id: string) => Math.round((await sent.getByTestId(id).boundingBox())!.y);
+    expect(await top('signin-resend'), `Resend on the address's line at ${width}`).toBe(await top('signin-sent-to'));
+    expect(await top('signin-change'), `Change on it too at ${width}`).toBe(await top('signin-sent-to'));
+  }
+  // On a phone the links may wrap under the address, inside the width.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('about:blank');
+  await page.goto('/#/profile');
+  await page.getByTestId('signin-email').fill(address);
+  await page.getByTestId('signin-email-send').click();
+  await expect(page.getByTestId('signin-resend')).toBeVisible();
+  expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBe(390);
+});
+
 /** What may draw a box on the signed-in page: the player card (the one object), what floats, and marks that aren't surfaces. */
 const NOT_SURFACES = [
   '[data-testid="profile-signed-in"]', // the player card
