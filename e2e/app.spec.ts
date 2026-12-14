@@ -163,13 +163,15 @@ interface SeededLine {
 /**
  * The first line the app plays with `?seed=<seed>` on a fresh progress record (design-v2 §6; progress spec
  * "Practice line picking"): entering Practice is the first rng use (§8.4), so it is a fresh session's `pickLine`
- * on an empty record and `mulberry32(seed)`.
+ * on an empty record and `mulberry32(seed)`, the session allowing the record's goal in New moves (`goal`: one
+ * picked on Progress first; else the default).
  */
-async function seededLine(tree: OpeningTree, band: BandTree, seed: number): Promise<SeededLine> {
+async function seededLine(tree: OpeningTree, band: BandTree, seed: number, goal?: number): Promise<SeededLine> {
   const { newSession, pickLine } = await sessionModule();
   const { emptyProgress } = await progressModule();
   const rng = mulberry32(seed);
-  const { leafId } = pickLine(newSession(), tree, emptyProgress(), Date.now(), rng);
+  const fresh = emptyProgress();
+  const { leafId } = pickLine(newSession(goal ?? fresh.goal), tree, fresh, Date.now(), rng);
   if (leafId === null) throw new Error('a fresh record always has New moves to pick');
   return lineTo(tree, band, leafId, rng);
 }
@@ -1726,7 +1728,7 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
   expect(L.steps.length, 'at least the learner trunk moves').toBeGreaterThanOrEqual(3);
-  expect(L.steps.length, 'a first line fits the 10 New moves of a session').toBeLessThanOrEqual(10);
+  expect(L.steps.length, 'a first line fits the New moves of a session at the default goal (20)').toBeLessThanOrEqual(20);
 
   await gotoClocked(page, '/?seed=42#/italian');
   await enterPractice(page);
@@ -4060,7 +4062,7 @@ async function playCurrentLine(page: Page, tree: OpeningTree, band: BandTree): P
 
 /**
  * Waits for the next line (Line `no`) or for the session to stop (Keep going: the plan is done and more is
- * due; Learn 10 more: the New allowance is used up; Review anyway: caught up); true for a line.
+ * due; Learn {goal} more: the New allowance is used up; Review anyway: caught up); true for a line.
  */
 async function nextLineOrStop(page: Page, no: number): Promise<boolean> {
   const stopButton = keepGoingButton(page).or(learnMoreButton(page)).or(reviewAnywayButton(page));
@@ -4081,7 +4083,7 @@ async function nextLineOrStop(page: Page, no: number): Promise<boolean> {
 /** The progress key of your move `i` of a line (its moves from the start): first 4 FEN fields | UCI. */
 const keyAt = (moves: string[], i: number): string => progressKey(moves.slice(0, i), moves[i]);
 
-test('progress due first: the next day Practice serves the line you played first, "Due today" counting its moves; New this session starts again at 0/10', async ({ page }) => {
+test('progress due first: the next day Practice serves the line you played first, "Due today" counting its moves; New this session starts again at 0', async ({ page }) => {
   test.setTimeout(90_000);
   const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
@@ -4158,7 +4160,7 @@ test('progress caught up: with every move of the tree Known and none due, Practi
   const { newSession, pickLine, reviewAnyway } = await sessionModule();
   const { parseProgress } = await progressModule();
   const rng = mulberry32(42);
-  const first = pickLine(newSession(), TREE, parseProgress(text), day0, rng);
+  const first = pickLine(newSession(parseProgress(text).goal), TREE, parseProgress(text), day0, rng);
   expect(first.leafId, 'nothing to pick').toBeNull();
   const anyway = pickLine(reviewAnyway(first.session), TREE, parseProgress(text), day0, rng);
   const R = lineTo(TREE, band, anyway.leafId!);
@@ -4199,46 +4201,81 @@ test('progress caught up: with every move of the tree Known and none due, Practi
   await expect(drillStatus(page)).toHaveText('Your move', { timeout: 15_000 }); // after the replay
 });
 
-test('progress New allowance: a fresh seeded session stops at its 10 New moves with "Learn 10 more", not "All caught up"; clicking it goes on with a new line, the counter reading /20', async ({ page }) => {
-  test.setTimeout(120_000);
-  const band = oneTree(TREE);
-  const L = await seededLine(TREE, band, 42);
-  await page.clock.install({ time: new Date(2026, 9, 5, 10, 0).getTime() });
-
-  await page.goto('/?seed=42#/italian');
-  await enterPractice(page);
-  await playLine(page, L);
-  // Every line played cleanly until the session stops (a fresh session introduces 10 New moves, a few lines).
+/**
+ * From Line `no` on, every line played cleanly by clicks, Keep going pressed between plans, until the session
+ * stops otherwise (Learn more, Review anyway, Next chapter). The lines played, and the number the next line
+ * would have had.
+ */
+async function playToStop(page: Page, band: BandTree, no: number): Promise<{ lines: string[][]; no: number }> {
   const lines: string[][] = [];
-  let no = 2;
-  for (; no <= 6; no++) {
-    if (!(await nextLineOrStop(page, no))) break;
+  for (; no < 40; no++) {
+    if (!(await nextLineOrStop(page, no))) {
+      if ((await keepGoingButton(page).count()) === 0) break;
+      await keepGoingButton(page).click(); // a plan is done and more is due or New: the next plan
+      await expect(lineNo(page)).toHaveText(`Line ${no}`);
+    }
     lines.push(await playCurrentLine(page, TREE, band));
   }
-  const introduced = introducedSoFar(L, lines);
-  expect(introduced, 'the allowance is used up').toBeGreaterThanOrEqual(10);
-  expect(yourKeysAt(TREE, band).size, 'data: New moves remain at this level').toBeGreaterThan(introduced);
+  return { lines, no };
+}
 
-  // The cap, not caught up: its message, Learn 10 more, the counters; nothing to play.
-  await expect(learnMoreButton(page)).toHaveText('Learn 10 more ↵');
-  await expect(reviewAnywayButton(page)).toHaveCount(0);
-  // (practice-fork 02: the session was planned, so the stop comes as the end of its plan.)
-  await expect(drillStatus(page)).toHaveText(`Session done · ${no - 1} of ${no - 1} clean`);
-  await expect(keepGoingButton(page)).toHaveCount(0);
-  expect(await rowStates(page), 'every planned line is clean').toEqual(Array(no - 1).fill('clean'));
-  await page.clock.runFor(AUTO_NEXT_MS + 1_000);
-  await expect(lineNo(page), 'nothing follows by itself').toHaveText(`Line ${no - 1}`);
-  for (const id of ['practice-hint', 'practice-skip']) await expect(page.getByTestId(id), id).toHaveCount(0);
-  await page.screenshot({ path: 'test-results/practice-cap.png' });
+/** Today's reviews on the session panel's ring, which must read "{n} of {goal} today". */
+async function ringReviews(page: Page, goal: number): Promise<number> {
+  const text = (await page.getByTestId('practice-goal').textContent())?.trim() ?? '';
+  const m = new RegExp(`^(\\d+) of ${goal} today$`).exec(text);
+  expect(m, `the ring reads "{n} of ${goal} today": ${text}`).not.toBeNull();
+  return Number(m![1]);
+}
 
-  // Learn 10 more: the next line at once, with room for 10 more New moves.
-  await learnMoreButton(page).click();
-  await expect(lineNo(page)).toHaveText(`Line ${no}`);
-  await expect(learnMoreButton(page)).toHaveCount(0);
-  const more = await playCurrentLine(page, TREE, band);
-  const after = introducedSoFar(L, [...lines, more]);
-  expect(after, 'the new line introduced New moves').toBeGreaterThan(introduced);
-});
+// ui-ux 30 (owner, 2026-12-13; ADR 0012 addendum): a session's New allowance is the daily goal, so a first session
+// can reach the goal; Learn more adds the goal.
+for (const { goal, picked } of [
+  { goal: 20, picked: false },
+  { goal: 10, picked: true },
+]) {
+  test(`New allowance follows the goal: ${picked ? `with the goal set to ${goal} on Progress` : `at the default goal (${goal})`}, a fresh seeded session introduces ${goal} New moves before the cap (Keep going between plans), the ring at ${goal} of ${goal} today or more; "Learn ${goal} more" goes on with New moves`, async ({ page }) => {
+    test.setTimeout(300_000);
+    const band = oneTree(TREE);
+    const L = await seededLine(TREE, band, 42, goal);
+    await page.clock.install({ time: new Date(2026, 9, 5, 10, 0).getTime() });
+
+    if (picked) {
+      // Progress shows the goal picker once you have practised: a past day's tally, no move remembered (all New).
+      await storeProgress(page, habitRecord({ '2026-10-01': { reviews: 3, goal: 20 } }));
+      await page.goto('/?seed=42#/progress');
+      await goalButton(page, goal).click();
+      await expect(goalButton(page, goal)).toHaveAttribute('aria-pressed', 'true');
+      await reloadAt(page, '#/italian');
+    } else {
+      await page.goto('/?seed=42#/italian');
+    }
+    await enterPractice(page);
+    await playLine(page, L);
+    const { lines, no } = await playToStop(page, band, 2);
+
+    // The cap, at the goal: not before it (the last line took the session to it), and with New moves left.
+    const introduced = introducedSoFar(L, lines);
+    const beforeLast = lines.length === 0 ? 0 : introducedSoFar(L, lines.slice(0, -1));
+    expect(beforeLast, 'the session went on while under the goal').toBeLessThan(goal);
+    expect(introduced, 'the allowance is the goal').toBeGreaterThanOrEqual(goal);
+    expect(yourKeysAt(TREE, band).size, 'data: New moves remain').toBeGreaterThan(introduced);
+    await expect(learnMoreButton(page)).toHaveText(`Learn ${goal} more ↵`);
+    await expect(keepGoingButton(page)).toHaveCount(0);
+    await expect(reviewAnywayButton(page)).toHaveCount(0);
+    expect(await ringReviews(page, goal), 'a first session reaches the goal').toBeGreaterThanOrEqual(goal);
+    await page.clock.runFor(AUTO_NEXT_MS + 1_000);
+    await expect(lineNo(page), 'nothing follows by itself').toHaveText(`Line ${no - 1}`);
+    for (const id of ['practice-hint', 'practice-skip']) await expect(page.getByTestId(id), id).toHaveCount(0);
+    await page.screenshot({ path: `test-results/practice-cap-${goal}.png` });
+
+    // Learn {goal} more: the next line at once, with room for more New moves.
+    await learnMoreButton(page).click();
+    await expect(lineNo(page)).toHaveText(`Line ${no}`);
+    await expect(learnMoreButton(page)).toHaveCount(0);
+    const more = await playCurrentLine(page, TREE, band);
+    expect(introducedSoFar(L, [...lines, more]), 'the new line introduced New moves').toBeGreaterThan(introduced);
+  });
+}
 
 // ---------------------------------------------------------------------------------------------
 // Progress, ticket 03 (.scratch/progress, spec "Days and streak", "Surfaces"): every review counts toward a
@@ -4314,7 +4351,7 @@ test('session plan: with every line due the session list shows 8 lines by name, 
   const { newSession } = await sessionModule();
   const { planLines } = await planModule();
   const { parseProgress } = await progressModule();
-  const planFor = (seed: number) => planLines(newSession(), TREE, parseProgress(text), day0, mulberry32(seed)).map((e) => lineTo(TREE, band, e.leafId));
+  const planFor = (seed: number) => planLines(newSession(parseProgress(text).goal), TREE, parseProgress(text), day0, mulberry32(seed)).map((e) => lineTo(TREE, band, e.leafId));
   const keysOfLine = (l: SeededLine) => l.steps.map(stepKey);
   const fits = (p: SeededLine[]) => {
     if (p.length !== 8) return false;
@@ -4432,7 +4469,7 @@ async function freshPlan(tree: OpeningTree, seed: number): Promise<SeededLine[]>
   const { newSession } = await sessionModule();
   const { planLines } = await planModule();
   const { emptyProgress } = await progressModule();
-  return planLines(newSession(), tree, emptyProgress(), Date.now(), mulberry32(seed)).map((e) => lineTo(tree, oneTree(tree), e.leafId));
+  return planLines(newSession(emptyProgress().goal), tree, emptyProgress(), Date.now(), mulberry32(seed)).map((e) => lineTo(tree, oneTree(tree), e.leafId));
 }
 
 /**
@@ -4455,7 +4492,7 @@ async function allDuePlan(page: Page, tree: OpeningTree, seed: number): Promise<
   const { newSession } = await sessionModule();
   const { planLines } = await planModule();
   const { parseProgress } = await progressModule();
-  return planLines(newSession(), tree, parseProgress(text), TODAY_DUE, mulberry32(seed)).map((e) => lineTo(tree, band, e.leafId));
+  return planLines(newSession(parseProgress(text).goal), tree, parseProgress(text), TODAY_DUE, mulberry32(seed)).map((e) => lineTo(tree, band, e.leafId));
 }
 
 /** Paused clock, Line complete!: on to Line `no`, which starts on an empty board. */
@@ -4755,7 +4792,7 @@ test('practice replay as Black (the Sicilian): on Line 1 White’s 1.e4 comes at
   const { planLines } = await planModule();
   const { newSession } = await sessionModule();
   const { parseProgress } = await progressModule();
-  const planned = planLines(newSession(), tree, parseProgress(text), TODAY_DUE, mulberry32(42));
+  const planned = planLines(newSession(parseProgress(text).goal), tree, parseProgress(text), TODAY_DUE, mulberry32(42));
   expect(planned, 'data: the plan is the two due lines').toHaveLength(2);
   const [L1, L2] = planned.map((e) => lineTo(tree, oneTree(tree), e.leafId));
   const settled = new Set<string>();
@@ -5134,7 +5171,7 @@ test('practice notes that name the move you are asked for (review of easier-lear
   const { newSession } = await sessionModule();
   const { planLines } = await planModule();
   const { parseProgress } = await progressModule();
-  const [first] = planLines(newSession(), TREE, parseProgress(text), TODAY_DUE, mulberry32(42));
+  const [first] = planLines(newSession(parseProgress(text).goal), TREE, parseProgress(text), TODAY_DUE, mulberry32(42));
   const L = lineTo(TREE, band, first.leafId);
   const at = L.steps.findIndex((step) => stepKey(step) === d4);
   expect(at, 'data: the first line plays 5.d4').toBeGreaterThan(0);
@@ -5666,7 +5703,7 @@ test('progress mastery toast: every move of the Italian Game Known but 1.e4 (two
   // The app's first pick with ?seed=42: due first, and 1.e4 is in every line (the heaviest wins; rng on a tie).
   const { newSession, pickLine } = await sessionModule();
   const { parseProgress } = await progressModule();
-  const first = pickLine(newSession(), TREE, parseProgress(text), DAY0, mulberry32(42));
+  const first = pickLine(newSession(parseProgress(text).goal), TREE, parseProgress(text), DAY0, mulberry32(42));
   if (first.leafId === null) throw new Error('1.e4 is due, so a line is picked');
   const L = lineTo(TREE, band, first.leafId);
   expect(L.steps[0].uci).toBe('e2e4');

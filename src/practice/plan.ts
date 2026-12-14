@@ -57,7 +57,7 @@ export function planLines(
 }
 
 /**
- * A new plan for `session` (the start of Practice, "Keep going", "Learn 10 more", "Review anyway"), started on
+ * A new plan for `session` (the start of Practice, "Keep going", "Learn {goal} more", "Review anyway"), started on
  * its first line. The session itself goes on: its settled moves, allowance and counters stay.
  */
 export function startPlan(

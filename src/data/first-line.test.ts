@@ -32,7 +32,8 @@ describe.each(AVAILABLE)('the first line: %s', (id) => {
   }
 
   it("a fresh record's plan opens on its first chapter's main line", () => {
-    const plan = planLines(newSession(), tree, emptyProgress(), NOW, mulberry32(12))
+    const fresh = emptyProgress()
+    const plan = planLines(newSession(fresh.goal), tree, fresh, NOW, mulberry32(12))
     expect(plan[0]?.leafId).toBe(mainLeaf())
   })
 })

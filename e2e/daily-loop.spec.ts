@@ -116,8 +116,9 @@ test('a "Session done" stop with more to come: Keep going is the primary action 
   await expect(status(page)).toHaveText('Your move', WAIT);
 });
 
-test('the New allowance used up: "Learn 10 more" is the primary action with ↵, and Enter presses it', async ({ page }) => {
+test('the New allowance used up (a goal of 10, so within one plan): "Learn 10 more" is the primary action with ↵, and Enter presses it', async ({ page }) => {
   test.setTimeout(90_000);
+  await storeProgress(page, { version: 1, moves: {}, openingIndex: {}, days: {}, goal: 10 });
   await installFakeSupabase(page);
   await page.goto('/?seed=42#/learn/italian?mode=practice');
   let played = 0;
@@ -126,7 +127,7 @@ test('the New allowance used up: "Learn 10 more" is the primary action with ↵,
     if (await page.getByTestId('practice-learn-more').isVisible()) break;
     await page.getByTestId('practice-next').click();
   }
-  await expect(page.getByTestId('practice-learn-more')).toBeVisible();
+  await expect(page.getByTestId('practice-learn-more')).toHaveText('Learn 10 more ↵');
   await expectPrimary(page, 'practice-learn-more', ['practice-review', 'practice-play-on']);
 
   await blur(page);

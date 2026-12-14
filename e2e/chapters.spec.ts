@@ -147,7 +147,7 @@ test('chapters: due lines in two chapters come first, grouped by chapter, then n
   };
   const text = JSON.stringify(record);
   // The app's plan with ?seed=42 on that record: the fold of the step rule.
-  const plan = planLines(newSession(), ITALIAN, parseProgress(text), now, mulberry32(42)).map((e) => chapterOf(ITALIAN, e.leafId));
+  const plan = planLines(newSession(parseProgress(text).goal), ITALIAN, parseProgress(text), now, mulberry32(42)).map((e) => chapterOf(ITALIAN, e.leafId));
   expect(plan.slice(0, 3).sort()).toEqual(['d7d6', 'f8c5', 'f8c5']);
   expect(plan[0] === plan[1] || plan[1] === plan[2]).toBe(true); // the two Classical lines together
   expect(plan.slice(3).every((c) => c === 'g8f6')).toBe(true);

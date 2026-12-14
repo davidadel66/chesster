@@ -153,10 +153,10 @@ export default function App({
       chosen = startNode
       while (graph.nodes[chosen].children.length > 0) chosen = graph.nodes[chosen].children[0]
     }
-    const session = startPlan(newSession(), tree, progress, now, rng, chosen)
+    const session = startPlan(newSession(progress.goal), tree, progress, now, rng, chosen)
     return { session, drill: lineDrill(tree, session), now }
   })
-  const [session, setSession] = useState<PracticeSession>(() => linked?.session ?? newSession())
+  const [session, setSession] = useState<PracticeSession>(() => linked?.session ?? newSession(progress.goal))
   const [drill, setDrill] = useState<DrillState>(() => linked?.drill ?? startDrill(tree))
   const [completed, setCompleted] = useState<CompletedLine | null>(null)
   const [pickedAt, setPickedAt] = useState(() => linked?.now ?? Date.now()) // when the last line was picked: the plan's end and today's tally are as of then
@@ -283,7 +283,7 @@ export default function App({
   /** A fresh Practice session, from the line to `chosen` if given; writes the opening's index entry first (progress spec). */
   const startSession = (chosen?: string, inKind: PracticeKind = lineKind) => {
     onPractise(config.id, yourMoveKeys(tree, graph), punishKeys(graph))
-    startLine(newSession(), chosen, inKind)
+    startLine(newSession(progress.goal), chosen, inKind)
   }
 
   /** Lines ↔ Punish: a fresh session of the other kind. Masters starts its game in hand again, and records nothing. */
@@ -508,7 +508,7 @@ export default function App({
             onSkip={() => nextLine(kind === 'punish' ? skipPunish(session) : skipPlanned(session))}
             onNextLine={() => nextLine(session)}
             onKeepGoing={() => startLine(session)}
-            onLearnMore={() => startLine(learnMore(session))}
+            onLearnMore={() => startLine(learnMore(session, progress.goal))}
             onReviewAnyway={() => startLine(reviewAnyway(session))}
             onReviewLine={reviewLine}
             onReview={review}
