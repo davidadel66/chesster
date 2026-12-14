@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react'
 import { LoadFailure } from '../loadFailure'
 import { AVAILABLE, openingById } from '../openings'
 import type { OpeningConfig, OpeningId } from '../openings'
-import type { EvalTable, NoteTable, OpeningTree } from '../tree/types'
+import type { EvalTable, MastersFile, NoteTable, OpeningTree } from '../tree/types'
 
 export interface OpeningData {
   config: OpeningConfig
@@ -122,6 +122,49 @@ export function loadOpening(id: OpeningId): Promise<OpeningData> {
 export function __setImporterForTest(fn: ((id: OpeningId) => Promise<JsonModules>) | null): void {
   importer = fn ?? importFiles
   cache.clear()
+}
+
+/**
+ * The openings with model games (ui-ux 25, ADR 0019), one explicit `import()` each, so each file is its own chunk,
+ * apart from the opening's tree. An opening without a `<id>.masters.json` has no entry.
+ */
+const MASTERS: Partial<Record<OpeningId, () => Promise<{ default: MastersFile }>>> = {
+  italian: () => import('./italian.masters.json'),
+  'ruy-lopez': () => import('./ruy-lopez.masters.json'),
+  scotch: () => import('./scotch.masters.json'),
+  london: () => import('./london.masters.json'),
+  'queens-gambit': () => import('./queens-gambit.masters.json'),
+  'kings-pawn': () => import('./kings-pawn.masters.json'),
+  sicilian: () => import('./sicilian.masters.json'),
+  french: () => import('./french.masters.json'),
+  'caro-kann': () => import('./caro-kann.masters.json'),
+  scandinavian: () => import('./scandinavian.masters.json'),
+  'queens-pawn': () => import('./queens-pawn.masters.json'),
+  dutch: () => import('./dutch.masters.json'),
+}
+
+const mastersCache = new Map<OpeningId, Promise<MastersFile | null>>()
+
+/**
+ * An opening's model games, loaded lazily and apart from its tree; null when it has none. The promise is cached
+ * per id (React's `use()` sees the same one on every render); a chunk that doesn't arrive rejects with an
+ * `OpeningLoadError`, as the opening's own files do.
+ */
+export function loadMasters(id: OpeningId): Promise<MastersFile | null> {
+  const cached = mastersCache.get(id)
+  if (cached) return cached
+  const load = MASTERS[id]
+  const promise =
+    load === undefined
+      ? Promise.resolve(null)
+      : load().then(
+          (m) => m.default,
+          (cause: unknown) => {
+            throw new OpeningLoadError(id, cause)
+          },
+        )
+  mastersCache.set(id, promise)
+  return promise
 }
 
 /** The current opening's study data, provided by `LearnRoute`. */

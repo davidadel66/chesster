@@ -11,10 +11,11 @@ interface ArrowProps {
   uci: string
   orientation: Side
   tone: 'now' | 'earlier'
+  testId?: string
 }
 
 /** A straight arrow from the centre of the move's origin square to the centre of its destination. */
-function Arrow({ uci, orientation, tone }: ArrowProps) {
+function Arrow({ uci, orientation, tone, testId = `fork-arrow-${tone}` }: ArrowProps) {
   const from = cellOf(uci.slice(0, 2), orientation)
   const to = cellOf(uci.slice(2, 4), orientation)
   const [x1, y1, x2, y2] = [from.col + 0.5, from.row + 0.5, to.col + 0.5, to.row + 0.5]
@@ -23,7 +24,7 @@ function Arrow({ uci, orientation, tone }: ArrowProps) {
   const [bx, by] = [x2 - ux * HEAD, y2 - uy * HEAD] // the head's base
   const head = `${x2},${y2} ${bx - uy * HALF},${by + ux * HALF} ${bx + uy * HALF},${by - ux * HALF}`
   return (
-    <g className="fork-arrow" data-tone={tone} data-testid={`fork-arrow-${tone}`} data-from={uci.slice(0, 2)} data-to={uci.slice(2, 4)}>
+    <g className="fork-arrow" data-tone={tone} data-testid={testId} data-from={uci.slice(0, 2)} data-to={uci.slice(2, 4)}>
       <line x1={x1} y1={y1} x2={bx} y2={by} />
       <polygon points={head} />
     </g>
@@ -74,6 +75,17 @@ export function ForkOverlay({ fork, orientation, now }: ForkOverlayProps) {
           Now · {fork.now.label}
         </span>
       )}
+    </div>
+  )
+}
+
+/** One move as the fork's accented arrow, over the board (Masters: the master's move after a wrong guess; ui-ux 25). */
+export function MoveArrow({ uci, orientation, testId }: { uci: string; orientation: Side; testId: string }) {
+  return (
+    <div className="fork-overlay">
+      <svg viewBox="0 0 8 8" aria-hidden="true">
+        <Arrow uci={uci} orientation={orientation} tone="now" testId={testId} />
+      </svg>
     </div>
   )
 }

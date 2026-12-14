@@ -14,6 +14,7 @@ const ROWS: { group: string; name: string; licence: string; href: string | null 
   { group: 'Sounds', name: 'Board sounds', licence: 'No recordings', href: null },
   { group: 'Opening data', name: 'Lichess opening explorer', licence: 'CC0', href: 'https://database.lichess.org/' },
   { group: 'Opening data', name: 'Opening names', licence: 'CC0', href: 'https://github.com/lichess-org/chess-openings' },
+  { group: 'Opening data', name: 'Lichess masters database', licence: 'Lichess terms of service', href: 'https://lichess.org/api#tag/Opening-Explorer' },
   { group: 'Libraries', name: 'React', licence: 'MIT', href: 'https://react.dev' },
   { group: 'Libraries', name: 'chess.js', licence: 'BSD-2-Clause', href: 'https://github.com/jhlywa/chess.js' },
   { group: 'Libraries', name: 'react-chessboard', licence: 'MIT', href: 'https://github.com/Clariity/react-chessboard' },
@@ -50,6 +51,8 @@ test('credits: #/credits lists the pieces, fonts, engine, sounds, opening data a
   // The pieces credit their author; the engine's licence links the Copying.txt served beside it.
   await expect(rows.nth(0)).toContainText('Colin M.L. Burnett');
   await expect(rows.nth(3).getByRole('link', { name: 'GPL-3.0', exact: true })).toHaveAttribute('href', '/engine/Copying.txt');
+  // The master games (ui-ux 25) are used under Lichess's terms, which the licence links.
+  await expect(rows.nth(7).getByRole('link', { name: 'Lichess terms of service', exact: true })).toHaveAttribute('href', 'https://lichess.org/terms-of-service');
 });
 
 test("credits: the landing's footer links to it beside Openings", async ({ page }) => {

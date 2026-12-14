@@ -3,16 +3,28 @@ import type { PracticeName } from '../practice/names'
 import type { PracticeKind } from './PracticePanel'
 import { Unbroken } from './Unbroken'
 
-/** Lines / Punish: at the top of the session panel, in the header row when there are no side panels. */
-export function KindToggle({ kind, onChange }: { kind: PracticeKind; onChange: (kind: PracticeKind) => void }) {
+/** What Practice runs: lines, punishes, or a master game to guess the moves of (ui-ux 25). */
+export type PracticeMode = PracticeKind | 'masters'
+
+interface KindToggleProps {
+  kind: PracticeMode
+  /** The opening has master games: Masters is offered. */
+  masters: boolean
+  onChange: (kind: PracticeMode) => void
+}
+
+/** Lines / Punish (/ Masters): at the top of the session panel, in the header row when there are no side panels. */
+export function KindToggle({ kind, masters, onChange }: KindToggleProps) {
+  const option = (value: PracticeMode, label: string) => (
+    <button type="button" data-testid={`practice-kind-${value}`} aria-pressed={kind === value} onClick={() => kind !== value && onChange(value)}>
+      {label}
+    </button>
+  )
   return (
     <div className="button-group practice-kind" role="group" aria-label="What to practise">
-      <button type="button" data-testid="practice-kind-lines" aria-pressed={kind === 'lines'} onClick={() => kind !== 'lines' && onChange('lines')}>
-        Lines
-      </button>
-      <button type="button" data-testid="practice-kind-punish" aria-pressed={kind === 'punish'} onClick={() => kind !== 'punish' && onChange('punish')}>
-        Punish
-      </button>
+      {option('lines', 'Lines')}
+      {option('punish', 'Punish')}
+      {masters && option('masters', 'Masters')}
     </div>
   )
 }
