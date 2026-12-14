@@ -27,7 +27,7 @@ import { formatPercent, moveLabel, playUci } from '../../tree/format'
 import { cardTexture, CARD_FONT, loadPieceImages } from './cards'
 import type { CardSpec } from './cards'
 import * as C from './colors'
-import { CAMERA, CARD_SIZE, FRAME_SIZE, cameraPosition, cardLocalPos, sideYaw, sqPos } from './layout'
+import { CAMERA, CARD_SIZE, FRAME_SIZE, cameraPosition, cardLocalPos, sideYaw, sqPos, stageFov } from './layout'
 import { PieceKit } from './pieces3d'
 import {
   CARD_DELAY_MS,
@@ -214,6 +214,7 @@ export class Stage {
     const h = this.container.clientHeight || 800
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
+    this.camera.fov = stageFov(w / h) // a narrow canvas widens the view, so the board and the cards still fit across
     this.camera.updateProjectionMatrix()
     if (this.reduced) this.renderOnce()
   }
@@ -316,12 +317,12 @@ export class Stage {
       const captured = capturedOn ? onSquare.get(capturedOn) : undefined
       if (capturedOn) onSquare.delete(capturedOn)
       this.tween(start, 1, () => this.setHighlight(move.from, move.to))
-      const mover = slide(move.from, move.to, move.piece === 'n' ? 1.2 : 0.55)
+      const mover = slide(move.from, move.to, move.piece === 'n' ? 0.9 : 0.4) // low arcs: a ply is 200ms
       if (mover) onSquare.set(move.to, mover)
       if (move.isKingsideCastle() || move.isQueensideCastle()) {
         const rank = move.from[1]
         const [rf, rt] = move.isKingsideCastle() ? [`h${rank}`, `f${rank}`] : [`a${rank}`, `d${rank}`]
-        const rook = slide(rf, rt, 0.8)
+        const rook = slide(rf, rt, 0.6)
         if (rook) onSquare.set(rt, rook)
       }
       if (captured) {

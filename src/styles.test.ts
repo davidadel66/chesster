@@ -131,6 +131,11 @@ describe('App.css design tokens', () => {
     expect(bad.map(where)).toEqual([])
   })
 
+  it('has no card rule for Progress (ui-ux 08): its parts are rows and lines on the page', () => {
+    const cards = rules.filter((r) => /\.progress-card\b/.test(r.selector))
+    expect(cards.map((r) => r.selector)).toEqual([])
+  })
+
   it('reads every gap, padding and margin from the spacing scale (or 0, auto, a hairline, a percentage, a formula)', () => {
     const spacing = /^(gap|row-gap|column-gap|padding(-[a-z-]+)?|margin(-[a-z-]+)?)$/
     const bad = styles.filter((d) => spacing.test(d.prop) && !parts(d.value).every(freeSpacing))

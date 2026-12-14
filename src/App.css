@@ -170,7 +170,8 @@
   --focus-faded-opacity: 0.35;
 
   /* Sizes */
-  --header-h: 64px;
+  --header-row-h: 64px; /* the header's one row (two between 721 and 1099px on a page with a centre) */
+  --header-h: var(--header-row-h);
   --tree-w: 380px; /* the tree column's minimum: in Explore it takes all the width the board column doesn't need */
   --side-w: 260px;
   --eval-w: 24px; /* wide enough for a 10px "+0.3" label (the design's 14px clips it) */
@@ -654,11 +655,11 @@ dialog::backdrop {
   background: var(--surface);
 }
 
+/* No min-width: 0: the links never wrap, so their column is never narrower than they are (ui-ux 03). */
 .header-start {
   display: flex;
   align-items: center;
   gap: var(--space-6);
-  min-width: 0;
 }
 
 .header-centre {
@@ -674,6 +675,11 @@ dialog::backdrop {
   align-items: center;
   justify-content: flex-end;
   gap: var(--space-3);
+}
+
+/* The page's own controls in the end slot: laid out with the account chip, except on a two-row header. */
+.header-tools {
+  display: contents;
 }
 
 .app-header h1 {
@@ -2769,6 +2775,7 @@ button.line-move[aria-expanded='true'] {
   color: var(--muted);
   font-size: var(--fs-14);
   font-weight: 500;
+  white-space: nowrap;
 }
 
 .nav-link:hover {
@@ -2782,6 +2789,73 @@ button.line-move[aria-expanded='true'] {
   text-decoration-color: var(--accent-strong);
   text-decoration-thickness: 2px;
   text-underline-offset: 6px;
+}
+
+/* Between phones and desktops (ui-ux 03): the links, the page's centre and its controls don't fit one row, so a
+   page with a centre (the study app, the gallery) moves the centre and its own controls to a second row, the
+   centre at its start and the controls at its end, and keeps the brand, the links and the account chip on the
+   first, the one geometry of every page at a width. A page with an empty centre keeps one row. */
+@media (min-width: 721px) and (max-width: 1099px) {
+  /* Two rows: 64px, then the controls' 36px and 16px under them. The boards' sizes subtract --header-h, and only
+     two-row pages may read it here: a one-row page's header is --header-row-h. */
+  :root {
+    --header-h: calc(var(--header-row-h) + 36px + var(--space-4));
+  }
+
+  .app-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: calc(var(--header-row-h) - 1px); /* the border-bottom ends the first row's 64px */
+    grid-auto-rows: calc(36px + var(--space-4));
+    row-gap: 0;
+    height: auto;
+  }
+
+  .header-start {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: start;
+  }
+
+  .header-end {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: end;
+  }
+
+  .header-centre {
+    grid-area: 2 / 1;
+    align-self: start;
+    justify-self: start;
+    min-width: 0;
+    max-width: 100%;
+    min-height: 36px;
+  }
+
+  .header-centre:empty {
+    display: none;
+  }
+
+  .header-centre:not(:empty) + .header-end {
+    display: contents;
+  }
+
+  .header-centre:not(:empty) + .header-end > .account-chip {
+    grid-area: 1 / 1 / 2 / -1;
+    justify-self: end;
+  }
+
+  .header-centre:not(:empty) + .header-end > .header-tools {
+    display: flex;
+    grid-area: 2 / 2;
+    align-items: center;
+    align-self: start;
+    gap: var(--space-3);
+    min-height: 36px;
+  }
+
+  .app-header h1 {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 /* Narrow screens: the header wraps instead of pushing the page sideways. */
@@ -2892,23 +2966,11 @@ button.line-move[aria-expanded='true'] {
   color: var(--muted);
 }
 
-/* ---- Progress page (#/progress): today and the moves due, then one card per practised opening, by side ---- */
+/* ---- Progress page (#/progress; ui-ux 08, the card-less template): one centred text column; today and the
+   moves due as a band, then each practised opening as a ruled row, by side ---- */
 
 .simple-page-body.progress-body {
-  max-width: var(--page-max);
-}
-
-/* The Progress dashboard: one column. */
-.progress-dashboard {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-6);
-  align-items: start;
   max-width: var(--text-col);
-}
-
-.progress-col {
-  min-width: 0;
 }
 
 /* The Games page (profiles 03): one state at a time (or the connection status line), then the report. Card-less
@@ -3976,37 +4038,14 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-.progress-notice {
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface-2);
-}
-
+/* Progress can't be saved here: one muted line under the title (the page's own p style). */
 .simple-page-body .progress-notice {
-  color: var(--text);
+  font-size: var(--fs-13);
 }
 
-.progress-card {
-  box-sizing: border-box;
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
-}
-
-/* Nothing practised yet: one card, in place of everything else. */
-.progress-empty {
-  padding: var(--space-6);
-  border: 1px dashed var(--border-soft);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-}
-
-.simple-page-body .progress-empty-title {
-  margin: 0 0 var(--space-2);
-  color: var(--text);
+/* Nothing practised yet: a heading and one button on the page, in place of everything else. */
+.progress-empty h2 {
+  margin: 0 0 var(--space-5);
   font-family: var(--font-serif);
   font-size: var(--fs-28);
   font-weight: 400;
@@ -4014,25 +4053,25 @@ button.line-move[aria-expanded='true'] {
   line-height: 1.15;
 }
 
-.simple-page-body .progress-empty p:not(.progress-empty-title) {
-  margin-bottom: var(--space-5);
-}
-
-/* Today beside the moves due; stacked when narrow. */
+/* The summary band: Today (two thirds) beside the moves due (one third), a vertical hairline between them and a
+   hairline under the band; on phones Due goes under Today, the hairline between them horizontal. */
 .progress-summary {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  gap: var(--space-3);
-  margin-bottom: var(--space-6);
+  gap: var(--space-6);
+  margin-bottom: var(--space-7);
+  padding-bottom: var(--space-6);
+  border-bottom: 1px solid var(--border);
 }
 
 @media (max-width: 640px) {
   .progress-summary {
     grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-5);
   }
 }
 
-/* Today: your reviews against your daily goal, your streak and the goal picker. */
+/* Today: your reviews against your daily goal, your streak, today's extras and the goal picker. */
 .progress-today {
   display: flex;
   flex-direction: column;
@@ -4047,7 +4086,9 @@ button.line-move[aria-expanded='true'] {
   gap: var(--space-2) var(--space-4);
 }
 
-.simple-page-body .progress-tally {
+/* "12 of 20 reviews today" and "16 moves due": the headline figure (serif, decisions #8), its words small beside it. */
+.simple-page-body .progress-tally,
+.simple-page-body .progress-due-total {
   margin: 0;
   font-size: var(--fs-14);
 }
@@ -4055,7 +4096,15 @@ button.line-move[aria-expanded='true'] {
 .progress-tally-count,
 .progress-due-count {
   color: var(--text);
-  font-size: var(--fs-34);
+  font-size: var(--fs-44);
+}
+
+/* Never bigger than the page title: 34 where the H1 is 34. */
+@media (max-width: 760px) {
+  .progress-tally-count,
+  .progress-due-count {
+    font-size: var(--fs-34);
+  }
 }
 
 .progress-streak {
@@ -4069,11 +4118,12 @@ button.line-move[aria-expanded='true'] {
   font-weight: 500;
 }
 
+/* The goal bar and the openings' mastery bars sit on the page, so their track is the darker --progress-track. */
 .progress-goal-bar {
   height: 6px;
   overflow: hidden;
   border-radius: var(--radius-mini);
-  background: var(--surface-2);
+  background: var(--progress-track);
 }
 
 .progress-goal-bar span {
@@ -4087,6 +4137,32 @@ button.line-move[aria-expanded='true'] {
   background: var(--success);
 }
 
+/* Today's extras (gamification 05): a punish drill and a game beside the reviews, as one line of small marks;
+   "Full day" joins them once the day is full. */
+.progress-extras {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--fs-13);
+}
+
+.progress-extras li[data-done='true'] {
+  color: var(--text);
+}
+
+.progress-extra-mark {
+  margin-right: var(--space-2);
+}
+
+.progress-extras li.progress-extra-full {
+  color: var(--success);
+  font-weight: 600;
+}
+
 .progress-goal {
   display: flex;
   flex-wrap: wrap;
@@ -4098,34 +4174,43 @@ button.line-move[aria-expanded='true'] {
   font-weight: 500;
 }
 
-/* Due: the moves due across every opening. */
-.progress-due-card {
+/* Due: the moves due across every opening, past a vertical hairline. */
+.progress-summary-due {
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  padding-left: var(--space-6);
+  border-left: 1px solid var(--border);
 }
 
-.simple-page-body .progress-due-total,
 .simple-page-body .progress-due-caption {
   margin: 0;
   font-size: var(--fs-14);
 }
 
-.progress-due-card[data-due='some'] .progress-due-count {
+.progress-summary-due[data-due='some'] .progress-due-count {
   color: var(--accent);
 }
 
-/* The openings, grouped by side. */
+@media (max-width: 640px) {
+  .progress-summary-due {
+    padding-top: var(--space-5);
+    padding-left: 0;
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}
+
+/* The openings, grouped by side: the side's title over an ink rule, then one row per opening, hairlines between. */
 .progress-group {
-  margin-bottom: var(--space-6);
+  margin-bottom: var(--space-7);
 }
 
 .progress-group-title {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 0 0 var(--space-3);
+  margin: 0 0 var(--space-2);
 }
 
 .progress-openings {
@@ -4133,28 +4218,27 @@ button.line-move[aria-expanded='true'] {
   flex-direction: column;
   margin: 0;
   padding: 0;
+  border-top: 1px solid var(--text);
   list-style: none;
-}
-
-.progress-openings {
-  gap: var(--space-3);
 }
 
 .progress-opening {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--border);
 }
 
 .progress-opening-head {
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-3);
 }
 
 .progress-opening-name {
   font-family: var(--font-serif);
-  font-size: var(--fs-24);
+  font-size: var(--fs-28);
   font-weight: 400;
   font-synthesis-weight: none;
   line-height: 1.1;
@@ -4171,99 +4255,24 @@ button.line-move[aria-expanded='true'] {
   font-weight: 600;
 }
 
-.btn-secondary.progress-practice {
+/* Practise: a text link at the row's right. */
+.progress-practice {
   margin-left: auto;
-  padding: var(--space-2) var(--space-4);
-  font-size: var(--fs-13);
-}
-
-/* The opening's mastery: a small bar (Known, then Learning) and the counts. */
-.progress-mastery {
-  display: grid;
-  grid-template-areas: 'bar stats';
-  grid-template-columns: minmax(0, 1fr) 260px;
-  align-items: center;
-  gap: var(--space-4);
-  font-size: var(--fs-13);
-}
-
-.progress-mastery-bar {
-  grid-area: bar;
-  display: flex;
-  height: 6px;
-  overflow: hidden;
-  border-radius: var(--radius-mini);
-  background: var(--surface-2);
-}
-
-.progress-mastery-known {
-  background: var(--success);
-}
-
-.progress-mastery-learning {
-  background: var(--success-border);
-}
-
-.progress-mastery-stats {
-  grid-area: stats;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  gap: 2px var(--space-3);
-  max-width: 340px;
-  color: var(--muted);
+  font-size: var(--fs-14);
+  font-weight: 500;
   white-space: nowrap;
 }
 
-.progress-known {
-  color: var(--text);
-  font-weight: 600;
-}
-
-/* Narrow: the counts, then the bar under them. */
-@media (max-width: 640px) {
-  .progress-mastery {
-    grid-template-areas:
-      'stats'
-      'bar';
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-2) var(--space-3);
-  }
-
-  .progress-mastery-stats {
-    justify-content: flex-start;
-  }
-}
-
-/* Reset progress, behind a confirmation dialog. */
-.progress-reset {
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--border);
-}
-
-/* Today's extras (gamification 05): a punish drill and a game beside the reviews; a full day. */
-.progress-extras {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  list-style: none;
-  color: var(--muted);
+/* The opening's mastery: the bar (Known, then Learning, on a lighter track; Punish and Games as thin bars under
+   it) and the counts at its right. The counts take half the row (more only if they need it), so every row's bar
+   is the same length. */
+.progress-mastery {
+  display: grid;
+  grid-template-areas: 'bar stats';
+  grid-template-columns: minmax(0, 1fr) minmax(max-content, 50%);
+  align-items: center;
+  gap: var(--space-5);
   font-size: var(--fs-13);
-}
-
-.progress-extras li[data-done='true'] {
-  color: var(--text);
-}
-
-.progress-extra-mark {
-  margin-right: var(--space-2);
-}
-
-.progress-extra-full[data-done='true'] {
-  color: var(--success);
-  font-weight: 600;
 }
 
 .progress-mastery-bars {
@@ -4274,8 +4283,24 @@ button.line-move[aria-expanded='true'] {
   min-width: 0;
 }
 
+.progress-mastery-bar {
+  display: flex;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-mini);
+  background: var(--progress-track);
+}
+
 .progress-mastery-bar--sub {
-  height: 4px;
+  height: 3px;
+}
+
+.progress-mastery-known {
+  background: var(--success);
+}
+
+.progress-mastery-learning {
+  background: var(--success-border);
 }
 
 .progress-mastery-punish {
@@ -4292,9 +4317,57 @@ button.line-move[aria-expanded='true'] {
   opacity: 0.7;
 }
 
-.progress-ready {
+.progress-mastery-stats {
+  grid-area: stats;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px var(--space-3);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.progress-ready,
+.progress-known {
   color: var(--text);
   font-weight: 600;
+}
+
+/* Phones: the counts, then the bar under them. */
+@media (max-width: 640px) {
+  .progress-mastery {
+    grid-template-areas:
+      'stats'
+      'bar';
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+
+  .progress-mastery-stats {
+    justify-content: flex-start;
+  }
+}
+
+/* Reset progress: a quiet text button under a hairline at the end, behind a confirmation dialog. */
+.progress-reset {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.progress-reset-button {
+  margin-left: calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  font-size: var(--fs-13);
+  font-weight: 500;
+}
+
+.progress-reset-button:hover {
+  background: var(--hover);
+  color: var(--danger);
 }
 
 .progress-dialog {
@@ -5140,26 +5213,31 @@ button.line-move[aria-expanded='true'] {
   gap: var(--space-2);
 }
 
-/* Icon squares (inventory §1.4): only the glyph colour marks the ends. */
+/* Bare icon buttons (ui-ux 07: no box); a tint on hover, and only the glyph colour marks the ends. */
 .g-nav button {
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 1px solid var(--border);
+  border: none;
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: none;
   color: var(--text);
   font-size: var(--fs-16);
   font-weight: 500;
+}
+
+.g-nav button:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 .g-nav button:disabled {
   color: var(--border-strong);
 }
 
+/* The stage and the stats: a third for the stats, never under 340px (tablets keep a readable column). */
 .gallery-body {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) max(340px, 33.333%);
   flex: 1;
   min-height: 0;
 }
@@ -5205,6 +5283,13 @@ button.line-move[aria-expanded='true'] {
   bottom: 22px;
   color: var(--muted);
   font-size: var(--fs-12);
+}
+
+/* Touch screens have no cursor to move (the stage reads only pointermove; a touch drag scrolls the page). */
+@media (hover: none), (pointer: coarse) {
+  .g-overlay-hint {
+    display: none;
+  }
 }
 
 /* No WebGL: the trunk's end position and the replies, in 2D. */
@@ -5368,24 +5453,57 @@ button.line-move[aria-expanded='true'] {
   white-space: nowrap;
 }
 
+/* Four numbers, no boxes (ui-ux 07): a 2×2 grid split by a hairline cross. The cross is the grid's own two
+   pseudo-elements, placed in a 1px middle column and row, so the cells stay bare. */
 .g-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  grid-template-rows: auto 1px auto;
+  gap: var(--space-4) var(--space-5);
+}
+
+.g-grid::before,
+.g-grid::after {
+  content: '';
+  background: var(--border);
+}
+
+.g-grid::before {
+  grid-row: 1 / -1;
+  grid-column: 2;
+}
+
+.g-grid::after {
+  grid-row: 2;
+  grid-column: 1 / -1;
 }
 
 .g-cell {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
+  min-width: 0;
+}
+
+.g-cell:nth-child(1) {
+  grid-area: 1 / 1;
+}
+
+.g-cell:nth-child(2) {
+  grid-area: 1 / 3;
+}
+
+.g-cell:nth-child(3) {
+  grid-area: 3 / 1;
+}
+
+.g-cell:nth-child(4) {
+  grid-area: 3 / 3;
 }
 
 .g-value {
   font-size: var(--fs-34);
+  white-space: nowrap;
 }
 
 .g-caption {
@@ -5394,22 +5512,11 @@ button.line-move[aria-expanded='true'] {
   line-height: 1.35;
 }
 
-/* Your readiness: "Ready N" with a bar, or "Not started" (no bar, so never a wall of 0%). */
+/* Your readiness, one line: "Ready N" over its bar, or "Not started" (no bar, so never a wall of 0%). */
 .g-mastery {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-}
-
-.g-mastery-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
 }
 
 .g-mastery-value {
@@ -5420,11 +5527,6 @@ button.line-move[aria-expanded='true'] {
 
 .g-mastery[data-started='false'] .g-mastery-value {
   color: var(--text);
-}
-
-.g-mastery-caption {
-  color: var(--muted);
-  font-size: var(--fs-13);
 }
 
 .g-mastery-bar {
@@ -5449,6 +5551,78 @@ button.line-move[aria-expanded='true'] {
   display: block;
   margin-top: auto;
   padding: var(--space-4) var(--space-5);
+}
+
+/* A short window (a 1366×650 laptop): a tighter rhythm, so the CTA sits in view with room under it. */
+@media (max-height: 720px) and (min-width: 761px) {
+  .g-stats {
+    gap: var(--space-4);
+    padding-top: var(--space-6);
+  }
+}
+
+/* Up to 1100px the stats column is narrower: less side padding, so a long name keeps to fewer lines. */
+@media (max-width: 1100px) {
+  .g-stats {
+    padding: var(--space-7) var(--space-6) var(--space-6);
+  }
+}
+
+/* Phones (ui-ux 07, plan 2.4): the stage on top, full width, and the stats under it; the page scrolls. */
+@media (max-width: 760px) {
+  .gallery {
+    height: auto;
+    min-height: 100svh;
+    overflow: visible;
+  }
+
+  .gallery-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .g-stage {
+    height: 50svh;
+    min-height: 320px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .g-overlay {
+    left: var(--space-4);
+  }
+
+  .g-overlay-top {
+    top: var(--space-4);
+  }
+
+  .g-overlay-hint {
+    bottom: var(--space-4);
+  }
+
+  /* Without WebGL the 2D board and the reply list sit in the stage's flow. */
+  .g-stage[data-fallback='true'] {
+    height: auto;
+    padding: var(--space-9) 0 var(--space-5);
+  }
+
+  .g-stage[data-fallback='true'] .g-fallback,
+  .g-stage[data-fallback='true'] .g-replies {
+    position: static;
+    transform: none;
+  }
+
+  .g-stage[data-fallback='true'] .g-replies {
+    margin-top: var(--space-4);
+  }
+
+  .g-stats {
+    padding: var(--space-6) var(--space-4) var(--space-7);
+    overflow: visible;
+  }
+
+  .btn-primary.g-cta {
+    margin-top: var(--space-2);
+  }
 }
 
 /* Middlegame & endgame (game-analysis 07): the stage's numbers, its biggest blunders as board pairs, errors by
@@ -6201,7 +6375,7 @@ button.line-move[aria-expanded='true'] {
   gap: var(--space-7);
   width: calc(100% - 2 * var(--page-gutter));
   max-width: 1080px;
-  min-height: calc(100vh - var(--header-h) - 48px);
+  min-height: calc(100vh - var(--header-row-h) - 48px); /* the profile's header is always one row (ui-ux 03) */
   margin: 0 auto;
 }
 

@@ -28,6 +28,8 @@ import { completePunish, punishDrill, skipPunish, startPunish } from './practice
 import { moveState, setChapter, todayTally } from './progress/progress'
 import type { GameSummary, Progress, ReviewKind } from './progress/progress'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
+import { studyTitle } from './title'
+import type { StudyView } from './title'
 import { oneTree } from './tree/types'
 import type { BandTree, OpeningTree } from './tree/types'
 
@@ -124,6 +126,11 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
   const panelKey = selectedNodeId
   const [hover, setHover] = useState<{ key: string; id: string } | null>(null)
   const hoveredOption = hover !== null && hover.key === panelKey ? hover.id : null
+  // The tab's title names the opening and what you are doing in it (Root leaves the study route to this).
+  const view: StudyView = game !== null ? 'game' : mode
+  useEffect(() => {
+    document.title = studyTitle(config.name, view)
+  }, [config.name, view])
   const hoverOption = (id: string | null) => setHover(id === null ? null : { key: panelKey, id })
 
   /** Moves the tree's view to `ids` (see CanvasFocus: `overview` fits them however small, `reveal` only keeps them in view). */
