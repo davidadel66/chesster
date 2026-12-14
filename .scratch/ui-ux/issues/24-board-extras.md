@@ -1,6 +1,6 @@
 # 24: Board extras: type a move, Analyse, right-click marks
 
-Status: built (feat/ui-ux-24)
+Status: done (merged into feat/ui-ux at 9c30400)
 
 Blocked by: 12 (board marks on the square styles), 17 (the shared key filter and the "?" sheet)
 
