@@ -2,6 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { defaultArrowOptions } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
+import { ignoreKey, isShortcut } from '../keys'
 import { prefersReducedMotion } from '../motion'
 import { useMoveSound } from '../sound/useMoveSound'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
@@ -48,6 +49,8 @@ interface ExplorePanelProps {
   onPlayOn: (moves: string[]) => void // "Play on" at the end of a line: a bot game from the line's last position
   botRating?: number // the rating that game's bot would play at now (on "Play on" as `data-bot-rating`)
   treeToggle?: ReactNode // the "Tree" toggle, above the board, when the tree is a drawer (≤ 1180px)
+  flipped: boolean // the board turned round (F, or the flip button): your opponent's side at the bottom
+  onFlip: () => void
 }
 
 /**
@@ -55,7 +58,19 @@ interface ExplorePanelProps {
  * replays on mount: the parent's position, then Black's move, then White's reply (unless reduced motion).
  * Under the board, the replies at the cursor: picking one selects that child, so its two moves replay the same way.
  */
-export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSelect, onPractise, onPlayOn, botRating, treeToggle }: ExplorePanelProps) {
+export function ExplorePanel({
+  tree,
+  nodeId,
+  hoveredOption,
+  onHoverOption,
+  onSelect,
+  onPractise,
+  onPlayOn,
+  botRating,
+  treeToggle,
+  flipped,
+  onFlip,
+}: ExplorePanelProps) {
   const { config, evals, notes } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const node = graph.nodes[nodeId]
@@ -97,14 +112,16 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
     moveCursor(typeof next === 'function' ? next(cursor) : next)
   }
 
+  // ← → Home End step through the line, F flips the board (ui-ux 4.4), through the one key filter.
   const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+    if (isShortcut(e, 'f')) return onFlip()
     const next: Record<string, (c: number) => number> = {
       ArrowLeft: (c) => Math.max(-1, c - 1),
       ArrowRight: (c) => Math.min(last, c + 1),
       Home: () => -1,
       End: () => last,
     }
-    if (Object.hasOwn(next, e.key)) navigate(next[e.key])
+    if (Object.hasOwn(next, e.key) && !ignoreKey(e)) navigate(next[e.key])
   })
   useEffect(() => {
     const listener = (e: KeyboardEvent) => onKeyDown(e)
@@ -139,9 +156,11 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
   const hovered = at.options.some((o) => o.id === hoveredOption) ? hoveredOption : null
   const view = lineView(moves, cursor, evals, notes)
   const arrows = at.onBoard ? optionArrows(at.options, hovered) : []
-  // The board faces your side: the opponent's material row on top, yours at the bottom.
+  // The board faces your side unless flipped; the material rows follow it: the top side's on top.
   const you = config.learner
   const opponent = you === 'white' ? 'black' : 'white'
+  const bottom = flipped ? opponent : you
+  const top = flipped ? you : opponent
   const noteInPanel = useMediaQuery(SHORT_WINDOW)
   const note = (
     <MoveNote
@@ -160,7 +179,7 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
         <StudyBoard
           fen={view.fen}
           evaluation={view.evaluation}
-          orientation={you}
+          orientation={bottom}
           options={{
             id: 'explore',
             allowDragging: false,
@@ -184,7 +203,7 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
       </section>
 
       <aside className="moves-panel">
-        <MaterialRow fen={view.fen} side={opponent} />
+        <MaterialRow fen={view.fen} side={top} />
 
         <div className="opening-block">
           <h2 data-testid="panel-opening" className="panel-opening">
@@ -250,6 +269,9 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
           >
             <StepIcon kind="replay" />
           </button>
+          <button type="button" data-testid="step-flip" aria-label="Flip board" title="Flip board" aria-pressed={flipped} onClick={onFlip}>
+            <StepIcon kind="flip" />
+          </button>
         </div>
 
         <ol ref={listRef} data-testid="line-moves" className="move-rows">
@@ -270,7 +292,7 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
           />
         </ol>
 
-        <MaterialRow fen={view.fen} side={you} />
+        <MaterialRow fen={view.fen} side={bottom} />
       </aside>
     </>
   )
