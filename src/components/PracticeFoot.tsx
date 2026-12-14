@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react'
 
 /**
- * Under the board (practice-fork spec §8), one quiet row. Left: an open note (easier-learning 04), else the
- * wrong-move line, or the idea cue, or a stop's line (without side panels, else the line so far). Right: Why once
+ * Under the board (practice-fork spec §8), one quiet row that wraps when the left side needs the width. Left: an
+ * open note (easier-learning 04), else the wrong-move line, or the idea cue, else the line's or the session's
+ * result (ADR 0015), or a stop's line, else (without side panels) the line so far. Right: Why once
  * a move played by hand has a note, then Hint and Skip while playing; Review, Play on and Next after a line; the
  * one action of a stop.
  */

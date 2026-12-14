@@ -1,4 +1,5 @@
 import type { Cue } from '../practice/cue'
+import { Unbroken } from './Unbroken'
 
 /** One move of the line as the panels show it. */
 export interface LineCell {
@@ -50,9 +51,11 @@ function Cell({ cell, current, onNote }: { cell: LineCell | undefined; current: 
  * This line (practice-fork spec §8; the left panel): numbered rows of White's and Black's move, filling in as
  * they are played. Your moves are strong, replayed ones muted, the fork reply accented, a slipped move marked;
  * under each move you played by hand, its cue. A click on a move with a note opens it in the foot, or closes
- * it (`onNote`, by the move's index in the line; easier-learning 04).
+ * it (`onNote`, by the move's index in the line; easier-learning 04). Before the first move it shows nothing,
+ * not even its heading (ui-ux 6.7); it keeps its column, so the board stays put.
  */
 export function LinePanel({ cells, onNote }: { cells: LineCell[]; onNote: (i: number) => void }) {
+  if (cells.length === 0) return <aside className="practice-rail practice-rail--line" data-testid="practice-this-line" aria-hidden="true" />
   const rows = Array.from({ length: Math.ceil(cells.length / 2) }, (_, k) => k)
   return (
     <aside className="practice-rail practice-rail--line" data-testid="practice-this-line" aria-labelledby="practice-this-line-h">
@@ -67,7 +70,7 @@ export function LinePanel({ cells, onNote }: { cells: LineCell[]; onNote: (i: nu
               <Cell cell={cells[2 * k + 1]} current={2 * k + 1 === cells.length - 1} onNote={() => onNote(2 * k + 1)} />
               {cue && (
                 <span className="line-cue" data-testid="line-cue">
-                  {cue.text}
+                  <Unbroken text={cue.text} />
                 </span>
               )}
             </li>

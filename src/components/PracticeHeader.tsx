@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import type { PracticeName } from '../practice/names'
 import type { PracticeKind } from './PracticePanel'
+import { Unbroken } from './Unbroken'
 
 /** Lines / Punish: at the top of the session panel, in the header row when there are no side panels. */
 export function KindToggle({ kind, onChange }: { kind: PracticeKind; onChange: (kind: PracticeKind) => void }) {
@@ -46,7 +47,7 @@ export function PracticeHeader({ kind, name, no, again, children }: PracticeHead
             {kind === 'punish' ? 'Punish' : 'Line'} {no}
           </span>
           <h2 className="practice-line-name" data-testid="practice-line-name">
-            {name.display}
+            <Unbroken text={name.display} />
           </h2>
           {again && (
             <small className="practice-line-again" data-testid="practice-line-again">

@@ -1,12 +1,12 @@
 import { memo } from 'react'
 import { defaultPieces } from 'react-chessboard'
 import { materialDiff } from '../tree/material'
-import { SideMark } from './SideMark'
 
 /**
- * One side's row: its king and name on the left; on the right the pieces it has captured and its `+N`
- * lead, or "—" when it has neither. `side="black"` shows the White pieces Black has captured (and Black's
- * `+N`), `side="white"` the Black pieces White has captured. Rendered even when level.
+ * One side's material, lichess-style ("+2 ♞"): its `+N` lead, then the pieces it has captured (net of trades);
+ * empty when level. `side="black"` shows the White pieces Black has captured (and Black's `+N`), `side="white"`
+ * the Black pieces White has captured. Always rendered, so the row keeps its place; the board's orientation
+ * says whose row is whose (the opponent's on top).
  */
 export const MaterialRow = memo(function MaterialRow({ fen, side }: { fen: string; side: 'white' | 'black' }) {
   const { white, black, score } = materialDiff(fen)
@@ -22,15 +22,8 @@ export const MaterialRow = memo(function MaterialRow({ fen, side }: { fen: strin
   )
   return (
     <div className="material-row" data-testid={`material-${side}`} data-score={Math.max(lead, 0)}>
-      <span className="material-side">
-        <SideMark side={side} />
-        {side === 'white' ? 'White' : 'Black'}
-      </span>
-      <span className="material-gain">
-        {icons}
-        {lead > 0 && <span className="material-score">+{lead}</span>}
-        {icons.length === 0 && lead <= 0 && <span className="material-level">—</span>}
-      </span>
+      {lead > 0 && <span className="material-score">+{lead}</span>}
+      {icons}
     </div>
   )
 })

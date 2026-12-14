@@ -3,8 +3,8 @@ import type { Locator, Page } from '@playwright/test';
 import { SCREENS } from './screens';
 
 // ui-ux ticket 01 (chrome-walk R3): your side is a small king of your colour, not a bordered square that reads
-// as an unchecked checkbox: in the study header's side chip, the moves panel's material rows, the bot game's
-// label rows and Progress's side groups.
+// as an unchecked checkbox: in the study header's side chip, the bot game's label rows and Progress's side groups
+// (the moves panel's material rows lost theirs in ticket 05).
 
 const screen = (name: string) => SCREENS.find((s) => s.name === name)!;
 
@@ -33,10 +33,12 @@ test('study header: "as White" with a white king, "as Black" with a black king',
   expect(await marks(page.getByTestId('side-chip'))).toEqual(['black']);
 });
 
-test("the moves panel's material rows carry each side's king", async ({ page }) => {
+// ui-ux 05: the material rows are "+2 ♞" with no side name or mark: the board faces you, the opponent's row is on
+// top, and the captured pieces' colour says whose they are.
+test("the moves panel's material rows carry no side mark", async ({ page }) => {
   await screen('explore').open(page);
-  expect(await marks(page.getByTestId('material-black'))).toEqual(['black']);
-  expect(await marks(page.getByTestId('material-white'))).toEqual(['white']);
+  expect(await marks(page.getByTestId('material-black'))).toEqual([]);
+  expect(await marks(page.getByTestId('material-white'))).toEqual([]);
   await noSwatch(page);
 });
 
