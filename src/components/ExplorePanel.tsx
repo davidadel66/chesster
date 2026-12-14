@@ -1,6 +1,7 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useOpeningData } from '../data/registry'
+import { lichessAnalysisUrl } from '../game/score'
 import { ignoreKey, isShortcut } from '../keys'
 import { prefersReducedMotion } from '../motion'
 import { useMoveSound } from '../sound/useMoveSound'
@@ -267,6 +268,17 @@ export function ExplorePanel({
           <button type="button" data-testid="step-flip" aria-label="Flip board" title="Flip board" aria-pressed={flipped} onClick={onFlip}>
             <StepIcon kind="flip" />
           </button>
+          {/* The board's position on Lichess's analysis board, as the board faces (ui-ux 8.3): the FEN and the side only. */}
+          <a
+            href={lichessAnalysisUrl(view.fen, bottom)}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="step-analyse"
+            aria-label="Analyse on Lichess"
+            title="Analyse on Lichess"
+          >
+            <StepIcon kind="analyse" />
+          </a>
         </div>
 
         <ol ref={listRef} data-testid="line-moves" className="move-rows">

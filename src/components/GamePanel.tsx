@@ -6,7 +6,7 @@ import { useOpeningData } from '../data/registry'
 import type { Rng } from '../drill'
 import { ENGINE_LABEL, ENGINE_SOURCE_URL, EngineLoadError, botRating, createEngine, engineSupported, strengthFor, thinkingDelay } from '../game/engine'
 import type { BotEngine } from '../game/engine'
-import { SCORE_DEPTH, lichessUrl, oobFields, outcomeOf, replay, scoreMove, summarise, yourOobPlies } from '../game/score'
+import { SCORE_DEPTH, lichessAnalysisUrl, lichessUrl, oobFields, outcomeOf, replay, scoreMove, summarise, yourOobPlies } from '../game/score'
 import type { GameScore, MoveScore } from '../game/score'
 import { gameView, scoredText } from '../game/view'
 import type { GameStatus } from '../game/view'
@@ -312,6 +312,12 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
             </button>
           )}
           {lichess}
+          {/* After the game, its last position on Lichess's analysis board (ui-ux 8.3). */}
+          {over && (
+            <a href={lichessAnalysisUrl(fen, side)} target="_blank" rel="noopener noreferrer" data-testid="game-analyse">
+              Analyse
+            </a>
+          )}
           <button type="button" data-testid="game-exit" data-primary={view.exit === 'Back' && view.message === null ? true : undefined} onClick={onExit}>
             {view.exit}
           </button>

@@ -1,12 +1,75 @@
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { Chess } from 'chess.js';
+import { bandLine } from '../src/tree/format';
+import { oneTree } from '../src/tree/types';
+import type { BandTree, OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
+import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
 
 // ui-ux ticket 24 (plan 8.2, 8.3, 8.7): type a move after "/" (Practice and the bot game), an "Analyse" link to
 // Lichess's analysis board (Explore, after a line, after a game), and your own marks: a right-click rings a square,
 // a right-drag draws an arrow, both in Lichess's colours by the key held, cleared by the next position.
 
 const WAIT = { timeout: 15_000 };
+
+const treeOf = (id: string) => JSON.parse(readFileSync(new URL(`../src/data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree;
+const status = (page: Page) => page.getByTestId('drill-status');
+
+/** A bot game (scripted bot) from the end of the Italian's first leaf in Explore; waits for your move. */
+async function openBotGame(page: Page): Promise<void> {
+  const band = oneTree(treeOf('italian'));
+  let leaf = band.nodes[band.rootId].children[0];
+  while (band.nodes[leaf].children.length) leaf = band.nodes[leaf].children[0];
+  await installFakeSupabase(page);
+  await installScriptedBot(page, plainBot());
+  await page.goto(`/?engine=${SCRIPTED_BOT_URL}#/learn/italian?node=${leaf}`);
+  await page.getByTestId('play-on').click(WAIT);
+  await expect(page.getByTestId('game-resign')).toBeVisible(WAIT);
+}
+
+/** Practice on the Italian, seed 42 (its first line is the Fried Liver), fresh: 1.e4 is a New move. */
+async function openPractice(page: Page): Promise<void> {
+  await installFakeSupabase(page);
+  await page.goto('/?seed=42#/learn/italian?mode=practice');
+  await expect(status(page)).toHaveText('Your move', WAIT);
+}
+
+/** The moves played so far in Practice (or the bot game), read back from the SAN `data-line`: UCI and the FEN after. */
+async function linePlayed(page: Page, testId = 'drill-line'): Promise<{ moves: string[]; fen: string }> {
+  const chess = new Chess();
+  const text = (await page.getByTestId(testId).getAttribute('data-line')) ?? '';
+  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
+  return { moves: chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? '')), fen: chess.fen() };
+}
+
+/** Your move after `moves` in the tree: the band line's, then the learner move of the node reached. */
+function yourMoveAfter(tree: OpeningTree, band: BandTree, moves: string[]): string {
+  const line = bandLine(tree, band);
+  if (moves.length < line.length) return line[moves.length];
+  const prefix = moves.slice(line.length).join('.');
+  const node = Object.values(band.nodes).find((n) => n.learnerMove && n.id === `${prefix}.${n.learnerMove.uci}`);
+  if (!node) throw new Error(`no move of yours after ${prefix}`);
+  return node.learnerMove!.uci;
+}
+
+/** Plays the line in hand, cleanly by clicks, until it is complete; before each move, `asked` looks at the page. */
+async function playLineToEnd(page: Page, asked: () => Promise<void> = async () => {}): Promise<void> {
+  const tree = treeOf('italian');
+  const band = oneTree(tree);
+  for (let guard = 0; guard < 40; guard++) {
+    await expect(status(page)).toHaveText(/^\s*(Your move|Line complete!|Session done.*)\s*$/, WAIT);
+    if ((await status(page).textContent())?.trim() !== 'Your move') return;
+    await asked();
+    const { moves } = await linePlayed(page);
+    const uci = yourMoveAfter(tree, band, moves);
+    await page.locator(`.practice-board [data-square="${uci.slice(0, 2)}"]`).click();
+    await page.locator(`.practice-board [data-square="${uci.slice(2, 4)}"]`).click();
+    await expect.poll(async () => (await linePlayed(page)).moves.length).toBeGreaterThan(moves.length);
+  }
+  throw new Error('the line never completed');
+}
 
 /** react-chessboard's inner square div (the one `squareStyles` styles): its images. */
 const squareImage = (board: Locator, square: string) =>
@@ -64,5 +127,60 @@ test.describe('your marks', () => {
     await page.getByTestId('step-prev').click();
     await expect.poll(() => squareImage(board, 'c4')).not.toContain('--mark-');
     await expect(board.locator(`svg path[stroke="${red}"]`)).toHaveCount(0);
+  });
+});
+
+/** The FEN after the Italian's trunk (1.e4 e5 2.Nf3 Nc6 3.Bc4): the root position Explore opens on. */
+function italianRoot(): string {
+  const tree = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
+  const chess = new Chess();
+  for (const uci of tree.trunk) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  return chess.fen();
+}
+
+test.describe('Analyse on Lichess', () => {
+  test('Explore: a link among the step icons to the board\'s position on Lichess\'s analysis board, in a new tab', async ({ page }) => {
+    await installFakeSupabase(page);
+    await page.goto('/#/learn/italian');
+    const link = page.getByRole('link', { name: 'Analyse on Lichess' });
+    await expect(link).toBeVisible(WAIT);
+    const root = italianRoot();
+    await expect(link).toHaveAttribute('href', `https://lichess.org/analysis/${root.replaceAll(' ', '_')}?color=white`);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    expect(await link.evaluate((a) => (a as unknown as { closest(s: string): unknown }).closest('.step-buttons') !== null)).toBe(true);
+    // It follows the board: a step back is the position before 3.Bc4.
+    await page.getByTestId('step-prev').click();
+    await expect(link).toHaveAttribute('href', /^https:\/\/lichess\.org\/analysis\/r1bqkbnr\/pppp1ppp\/2n5\/4p3\/4P3\/5N2\/PPPP1PPP\/RNBQKB1R_w_KQkq_-_2_3\?color=white$/);
+  });
+
+  test('Practice: none while a move is asked; after a line, a quiet "Analyse" on its final position', async ({ page }) => {
+    await openPractice(page);
+    const analyse = page.getByRole('link', { name: 'Analyse' });
+    await playLineToEnd(page, async () => {
+      await expect(analyse).toHaveCount(0);
+    });
+    await expect(page.getByTestId('practice-next')).toBeVisible();
+    const { fen } = await linePlayed(page);
+    await expect(analyse).toHaveAttribute('href', `https://lichess.org/analysis/${fen.replaceAll(' ', '_')}?color=white`);
+    await expect(analyse).toHaveAttribute('target', '_blank');
+    await expect(analyse).toHaveAttribute('rel', 'noopener noreferrer');
+    // In the foot, between Play on and Next.
+    const actions = await page.locator('#practice-actions > *').allTextContents();
+    expect(actions.map((t) => t.replace('↵', '').trim())).toEqual(['Why', 'Review', 'Play on', 'Analyse', 'Next']);
+  });
+
+  test('the bot game: none while it is on; after it, "Analyse" on its last position beside "Play this on Lichess"', async ({ page }) => {
+    await openBotGame(page);
+    const analyse = page.getByRole('link', { name: 'Analyse', exact: true });
+    await expect(page.getByTestId('game-lichess')).toBeVisible();
+    await expect(analyse).toHaveCount(0);
+    await page.getByTestId('game-resign').click();
+    await expect(page.getByTestId('game-status')).toHaveText('You resigned', WAIT);
+    const { fen } = await linePlayed(page, 'game-line');
+    await expect(analyse).toHaveAttribute('href', `https://lichess.org/analysis/${fen.replaceAll(' ', '_')}?color=white`);
+    await expect(analyse).toHaveAttribute('target', '_blank');
+    const actions = await page.locator('#practice-actions > *').allTextContents();
+    expect(actions.map((t) => t.trim())).toEqual(['Play this on Lichess', 'Analyse', 'Back']);
   });
 });

@@ -6,6 +6,7 @@ import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from '
 import { moverAt } from '../analysis/stages'
 import { useOpeningData } from '../data/registry'
 import { expectedMove, submitMove } from '../drill'
+import { lichessAnalysisUrl } from '../game/score'
 import type { DrillState, Rng } from '../drill'
 import { ignoreKey, isShortcut } from '../keys'
 import { BOARD_SLIDE_MS, prefersReducedMotion } from '../motion'
@@ -697,6 +698,11 @@ export function PracticePanel({
               <button type="button" data-testid="practice-play-on" onClick={onPlayOn}>
                 Play on
               </button>
+              {/* The line's last position on Lichess's analysis board (ui-ux 8.3): only once it's played, so it can't
+                  look up a move you are asked for. */}
+              <a href={lichessAnalysisUrl(drill.fen, side)} target="_blank" rel="noopener noreferrer" data-testid="practice-analyse">
+                Analyse
+              </a>
             </>
           )}
           {complete && !stopped && (

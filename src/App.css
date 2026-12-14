@@ -1881,14 +1881,16 @@ button.settings-row:focus-visible .switch {
    the flip last (ui-ux 17), in the accent while the board is turned round. */
 .step-buttons {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   flex-shrink: 0;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 
-.step-buttons button {
+/* The step icons; the last, Analyse, is a link to Lichess (ui-ux 8.3) drawn as they are. */
+.step-buttons button,
+.step-buttons a {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1901,7 +1903,8 @@ button.settings-row:focus-visible .switch {
   cursor: pointer;
 }
 
-.step-buttons button:hover:not(:disabled) {
+.step-buttons button:hover:not(:disabled),
+.step-buttons a:hover {
   color: var(--accent);
 }
 
