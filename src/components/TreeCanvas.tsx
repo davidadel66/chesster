@@ -37,13 +37,14 @@ interface TreeCanvasProps {
   onToggle: (nodeId: string) => void
   onExpandAll: () => void
   onCollapseAll: () => void
+  onClose?: () => void // the tree is a drawer (≤ 1180px): its header gets a close button
 }
 
-/** The study's "Opening tree" panel: a header bar (title, Expand / Collapse, zoom) over the canvas. */
+/** The study's "Opening tree" panel: a header bar (title, Expand / Collapse, zoom, and close in a drawer) over the canvas. */
 export function TreeCanvas(props: TreeCanvasProps) {
   return (
     <ReactFlowProvider>
-      <TreeHeader onExpandAll={props.onExpandAll} onCollapseAll={props.onCollapseAll} />
+      <TreeHeader onExpandAll={props.onExpandAll} onCollapseAll={props.onCollapseAll} onClose={props.onClose} />
       <TreeCanvasInner {...props} />
     </ReactFlowProvider>
   )
@@ -53,7 +54,7 @@ const zoomSelector = (s: { transform: [number, number, number] }) => s.transform
 const widthSelector = (s: { width: number }) => s.width
 const heightSelector = (s: { height: number }) => s.height
 
-function TreeHeader({ onExpandAll, onCollapseAll }: Pick<TreeCanvasProps, 'onExpandAll' | 'onCollapseAll'>) {
+function TreeHeader({ onExpandAll, onCollapseAll, onClose }: Pick<TreeCanvasProps, 'onExpandAll' | 'onCollapseAll' | 'onClose'>) {
   const { zoomIn, zoomOut } = useReactFlow()
   const zoom = useStore(zoomSelector)
   return (
@@ -89,12 +90,25 @@ function TreeHeader({ onExpandAll, onCollapseAll }: Pick<TreeCanvasProps, 'onExp
             +
           </button>
         </div>
+        {onClose && (
+          <button type="button" className="tree-close" data-testid="tree-close" aria-label="Close tree" title="Close tree" onClick={onClose}>
+            {'×'}
+          </button>
+        )}
       </div>
     </div>
   )
 }
 
-function TreeCanvasInner({ tree, activeNodeId, hoveredOption, expanded, focus, onSelect, onToggle }: TreeCanvasProps) {
+/**
+ * A closed drawer isn't drawn, so React Flow finds its container without a size (its error 004, a dev-only
+ * warning) until it opens; every other error is still reported.
+ */
+function quietWhileClosed(code: string, message: string) {
+  if (code !== '004') console.warn(message)
+}
+
+function TreeCanvasInner({ tree, activeNodeId, hoveredOption, expanded, focus, onSelect, onToggle, onClose }: TreeCanvasProps) {
   const { getViewport, setCenter, setViewport } = useReactFlow()
   const width = useStore(widthSelector)
   const height = useStore(heightSelector)
@@ -172,6 +186,7 @@ function TreeCanvasInner({ tree, activeNodeId, hoveredOption, expanded, focus, o
           onMoveStart={onMoveStart}
           onMove={onMove}
           onMoveEnd={onMoveEnd}
+          onError={onClose ? quietWhileClosed : undefined}
         >
           <Background variant={BackgroundVariant.Dots} gap={16} size={1.5} />
         </ReactFlow>

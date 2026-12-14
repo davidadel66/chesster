@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { PracticeName } from '../practice/names'
 import type { PlanRow } from '../practice/plan'
 import type { PlanEntry } from '../practice/session'
+import { Unbroken } from './Unbroken'
 
 /** One row of the session list: a line (or punish) by name, with its latest state (`planRows`). */
 export interface SessionRow extends PlanRow {
@@ -68,8 +69,13 @@ export function SessionPanel({ toggle, today, listHead, rows }: SessionPanelProp
             >
               <Mark state={row.state} />
               <span className="session-line-name">
-                {row.name.title}
-                {row.name.replies.length > 0 && <i> · {row.name.replies.join(' · ')}</i>}
+                <Unbroken text={row.name.title} />
+                {row.name.replies.length > 0 && (
+                  <i>
+                    {' · '}
+                    <Unbroken text={row.name.replies.join(' · ')} />
+                  </i>
+                )}
                 <span className="visually-hidden">, {row.state}</span>
               </span>
               {row.again && (

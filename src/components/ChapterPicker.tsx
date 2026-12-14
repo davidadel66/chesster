@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ChapterStatus } from '../practice/chapters'
+import { Unbroken } from './Unbroken'
 
 interface ChapterPickerProps {
   chapters: ChapterStatus[]
@@ -13,8 +14,8 @@ const progressText = (s: ChapterStatus): string => `${s.learned} of ${s.total} l
 
 /**
  * The chapter (practice-chapters): the session list's heading, or a row of the Practice header where the side
- * panels are not. Its name and lines learned; it opens the list of
- * every chapter, most played first, each with its progress. Picking one makes it where new lines come from.
+ * panels are not. Its name and lines learned; it opens the list of every chapter, most played first: its name,
+ * then its reply and its progress on a row under it. Picking one makes it where new lines come from.
  */
 export function ChapterPicker({ chapters, current, onPick }: ChapterPickerProps) {
   const [open, setOpen] = useState(false)
@@ -55,7 +56,7 @@ export function ChapterPicker({ chapters, current, onPick }: ChapterPickerProps)
       >
         <span className="visually-hidden">Chapter: </span>
         <span className="chapter-name" data-testid="chapter-name">
-          {shown?.chapter.name ?? 'Chapters'}
+          <Unbroken text={shown?.chapter.name ?? 'Chapters'} />
         </span>
         {shown && (
           <>
@@ -89,9 +90,14 @@ export function ChapterPicker({ chapters, current, onPick }: ChapterPickerProps)
                 }}
               >
                 <span className="chapter-option-name">
-                  {s.chapter.name}
-                  {s.chapter.name !== s.chapter.reply && !s.chapter.name.endsWith(s.chapter.reply) && <i> {s.chapter.reply}</i>}
+                  <Unbroken text={s.chapter.name} />
                 </span>
+                {s.chapter.name !== s.chapter.reply && !s.chapter.name.endsWith(s.chapter.reply) && (
+                  <span className="chapter-option-reply">
+                    {' '}
+                    <Unbroken text={s.chapter.reply} />
+                  </span>
+                )}
                 <span className="chapter-option-progress">{progressText(s)}</span>
               </button>
             </li>

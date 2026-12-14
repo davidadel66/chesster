@@ -1,6 +1,6 @@
 # 06: Landing: breakpoints, both sides, card-less
 
-Status: built (feat/ui-ux-06)
+Status: done (merged into feat/ui-ux at ddc1670)
 
 Blocked by: 01 (tokens: the landing's display sizes 52/68, spacing 96; the one segmented control; the one chip)
 

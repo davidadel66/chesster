@@ -23,7 +23,8 @@ interface SiteHeaderProps {
 /**
  * The one header of every page: the brand, then Openings · Progress · My Games in that order everywhere (the
  * current page's link marked), the page's own controls, and the account chip. It looks and sits the same on
- * every page (one geometry in App.css; e2e/header.spec.ts compares the boxes).
+ * every page (one geometry in App.css; e2e/header.spec.ts compares the boxes). Between 721 and 1099px a page with
+ * a centre puts the centre and its own controls (`header-tools`) on a second row.
  */
 export function SiteHeader({ current, testId, end, children }: SiteHeaderProps) {
   return (
@@ -47,7 +48,7 @@ export function SiteHeader({ current, testId, end, children }: SiteHeaderProps) 
       <div className="header-centre">{children}</div>
       <div className="header-end">
         <AccountChip current={current === 'profile'} />
-        {end}
+        {end !== undefined && <div className="header-tools">{end}</div>}
       </div>
     </header>
   )

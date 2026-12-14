@@ -29,9 +29,9 @@ describe('consequence: the evals path', () => {
     expect(consequence({ cp: 20 }, { cp: -79 }, 'white', 'Ng5')?.kind).toBe('edge')
   })
 
-  it('is also playable from 21 cp to under 0.3, without naming the taught move', () => {
+  it('is a little worse from 21 cp to under 0.3, never "also" (it is a slip), without naming the taught move', () => {
     const playable = consequence({ cp: 40 }, { cp: 15 }, 'white', 'Ng5')
-    expect(playable).toEqual({ kind: 'playable', text: 'Ng5 is also playable.' })
+    expect(playable).toEqual({ kind: 'playable', text: 'Ng5 is a little worse.' })
   })
 
   it('reads the evals from your side: the same numbers flip for Black', () => {
@@ -91,7 +91,7 @@ describe('judgeTry: what trying a move instead of the taught one costs, from the
     const at = (cost: MoveCost) => judgeTry(table({}, { f7f6: cost }), FEN, 'b8c6', 'f7f6', 'black')
     expect(at(0)).toEqual({ kind: 'equal', text: 'f6 is also good · this line plays another' })
     expect(at(-60)?.kind).toBe('equal')
-    expect(at(25)).toEqual({ kind: 'playable', text: 'f6 is also playable.' })
+    expect(at(25)).toEqual({ kind: 'playable', text: 'f6 is a little worse.' })
     expect(at(40)).toEqual({ kind: 'edge', text: 'f6 gives up some of your edge.' })
     expect(at(160)).toEqual({ kind: 'pawns', text: 'f6 costs about a pawn.' })
     expect(at(230)?.text).toBe('f6 costs about 2 pawns.')
@@ -100,7 +100,7 @@ describe('judgeTry: what trying a move instead of the taught one costs, from the
     expect(at('misses-mate')).toEqual({ kind: 'misses-mate', text: 'f6 misses a forced mate.' })
   })
 
-  it('is also good from the table at 0 and 20 cp, also playable at 21', () => {
+  it('is also good from the table at 0 and 20 cp, a little worse (playable) at 21', () => {
     const at = (cost: MoveCost) => judgeTry(table({}, { g8f6: cost }), FEN, 'b8c6', 'g8f6', 'black')?.kind
     expect(at(0)).toBe('equal')
     expect(at(20)).toBe('equal')

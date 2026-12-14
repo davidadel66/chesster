@@ -18,6 +18,7 @@ import { ProgressPage } from './components/ProgressPage'
 import { Toast } from './components/Toast'
 import type { ToastMessage } from './components/Toast'
 import { OpeningDataContext, loadOpening } from './data/registry'
+import { LoadFailure } from './loadFailure'
 import { AVAILABLE, openingById } from './openings'
 import type { OpeningId } from './openings'
 import {
@@ -38,11 +39,17 @@ import type { GameSummary, Goal, OpeningIndex, Progress, ReviewKind } from './pr
 import { loadProgress, saveProgress } from './progress/storage'
 import { botRatingFor, yourRating } from './rating/rating'
 import { useRoute } from './route'
+import { pageTitle } from './title'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
 import { oneTree } from './tree/types'
 
-// Its own chunk: the landing and the study app never load the gallery.
-const Gallery = lazy(() => import('./gallery/Gallery'))
+// Its own chunk: the landing and the study app never load the gallery. A chunk that doesn't arrive is a
+// LoadFailure, so the boundary offers Retry rather than its render fallback.
+const Gallery = lazy(() =>
+  import('./gallery/Gallery').catch((cause: unknown) => {
+    throw new LoadFailure("Couldn't load the openings gallery", cause)
+  }),
+)
 
 const isAvailable = (id: string): id is OpeningId => (AVAILABLE as string[]).includes(id)
 
@@ -117,6 +124,11 @@ if (typeof window !== 'undefined') window.addEventListener('pagehide', () => rem
 
 export function Root() {
   const route = useRoute()
+  // The tab's title names the page; the study app names its own (Explore, Practice and a bot game are its state).
+  const title = pageTitle(route)
+  useEffect(() => {
+    if (title !== null) document.title = title
+  }, [title])
   const session = useSession()
   // The account's connections, games and analysis rows, read once per sign-in: every page shows this one copy (fast-sync 02).
   const account = useAccountData(session)

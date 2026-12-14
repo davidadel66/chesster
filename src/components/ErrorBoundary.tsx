@@ -1,5 +1,6 @@
 import { Component } from 'react'
 import type { ReactNode } from 'react'
+import { LoadFailure } from '../loadFailure'
 
 /**
  * A failed opening load. Retry reloads the page: the browser caches a failed chunk import (re-importing the
@@ -16,21 +17,43 @@ export function LoadError() {
   )
 }
 
-interface ErrorBoundaryProps {
-  children: ReactNode
-  fallback?: ReactNode // default: <LoadError/>
+/** Anything else that broke the page while it was drawn: say so, and offer a reload or the way home. */
+export function RenderError() {
+  return (
+    <div className="render-error" data-testid="render-error" role="alert">
+      <p>Something went wrong on this page.</p>
+      <div className="render-error-actions">
+        <button type="button" className="text-button" onClick={() => location.reload()}>
+          Reload
+        </button>
+        <a className="text-button" href="#/">
+          Home
+        </a>
+      </div>
+    </div>
+  )
 }
 
-/** Catches render errors below it (e.g. a rejected `use(loadOpening(id))`) and renders `fallback` instead. */
-export class ErrorBoundary extends Component<ErrorBoundaryProps, { failed: boolean }> {
-  state = { failed: false }
+interface ErrorBoundaryProps {
+  children: ReactNode
+  fallback?: ReactNode // for every error; default: <LoadError/> for a LoadFailure, else <RenderError/>
+}
 
-  static getDerivedStateFromError() {
-    return { failed: true }
+/**
+ * Catches errors below it while rendering: a rejected `use(loadOpening(id))` (a LoadFailure) or a page that
+ * threw while drawing, and renders the fallback that tells which.
+ */
+export class ErrorBoundary extends Component<ErrorBoundaryProps, { failed: 'load' | 'render' | null }> {
+  state = { failed: null as 'load' | 'render' | null }
+
+  static getDerivedStateFromError(error: unknown) {
+    return { failed: error instanceof LoadFailure ? 'load' : 'render' }
   }
 
   render() {
-    if (!this.state.failed) return this.props.children
-    return this.props.fallback === undefined ? <LoadError /> : this.props.fallback
+    const { failed } = this.state
+    if (failed === null) return this.props.children
+    if (this.props.fallback !== undefined) return this.props.fallback
+    return failed === 'load' ? <LoadError /> : <RenderError />
   }
 }
