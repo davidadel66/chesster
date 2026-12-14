@@ -1,9 +1,10 @@
-import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { AVAILABLE, OPENINGS } from '../src/openings';
+import { expectNoSeriousAxe } from './axe';
 import { boxesIn } from './cardless';
 import { installFakeSupabase } from './fakes/account';
+import { storeProgress } from './fakes/storage';
 
 // ui-ux ticket 18: the first run. A visitor with nothing practised presses "Start learning" (the landing's, or
 // Progress's empty state) and gets #/start: "Play as", two boards (White, Black); then that side's openings as
@@ -15,20 +16,8 @@ interface ProbeGlobals {
   document: { documentElement: { scrollWidth: number; clientWidth: number }; title: string };
 }
 
-const PROGRESS_KEY = 'chess-tree:progress';
 const hashOf = (page: Page) => page.evaluate(() => (globalThis as unknown as { location: { hash: string } }).location.hash);
 const sideOpenings = (side: 'white' | 'black') => OPENINGS.filter((o) => o.learner === side && AVAILABLE.includes(o.id));
-
-/** Stores `record` as the progress record before the app first loads. */
-async function storeProgress(page: Page, record: unknown): Promise<void> {
-  await page.addInitScript(
-    ({ key, value }) => {
-      const g = globalThis as unknown as { localStorage: { getItem(k: string): string | null; setItem(k: string, v: string): void } };
-      if (g.localStorage.getItem(key) === null) g.localStorage.setItem(key, value);
-    },
-    { key: PROGRESS_KEY, value: JSON.stringify(record) },
-  );
-}
 
 const title = (page: Page) => page.getByTestId('start-page').locator('h1');
 const sideLinks = (page: Page) => page.getByTestId('start-sides').getByRole('link');
@@ -173,8 +162,7 @@ test('390×844: both steps fit with no sideways scroll, the sides side by side a
   const [white, black] = await Promise.all([sideLinks(page).nth(0).boundingBox(), sideLinks(page).nth(1).boundingBox()]);
   expect(white && black && Math.abs(white.y - black.y) < 1 && white.x < black.x, 'White and Black side by side').toBe(true);
   for (const link of await sideLinks(page).all()) await expect(link, 'each side whole on screen').toBeInViewport({ ratio: 1 });
-  const axeSide = await new AxeBuilder({ page }).analyze();
-  expect(axeSide.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id), 'axe, side step').toEqual([]);
+  await expectNoSeriousAxe(page, { label: 'axe, side step' });
 
   await page.goto('/#/start?side=black');
   await expect(title(page)).toHaveText('Black openings');
@@ -188,6 +176,5 @@ test('390×844: both steps fit with no sideways scroll, the sides side by side a
     xs.add(Math.round(b!.x));
   }
   expect(xs.size, 'two columns').toBe(2);
-  const axeOpenings = await new AxeBuilder({ page }).analyze();
-  expect(axeOpenings.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id), 'axe, opening step').toEqual([]);
+  await expectNoSeriousAxe(page, { label: 'axe, opening step' });
 });

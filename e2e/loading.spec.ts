@@ -1,7 +1,7 @@
-import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import type { Page, Request } from '@playwright/test';
 import { installFakeSupabase } from './fakes/account';
+import { expectNoSeriousAxe } from './axe';
 
 // ui-ux ticket 20: the entry chunk holds the landing; the study app (with React Flow), My Games, Profile and the
 // Supabase library are their own chunks, loaded when a page needs them. The dev server serves each module and
@@ -194,9 +194,7 @@ for (const { hash, module } of [
     const release = await hold(page, module);
     await page.goto(`/${hash}`);
     await expect(page.getByTestId('loading')).toBeVisible();
-    const results = await new AxeBuilder({ page }).analyze();
-    const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`);
-    expect(serious).toEqual([]);
+    await expectNoSeriousAxe(page);
     release();
   });
 }

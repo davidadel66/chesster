@@ -1,30 +1,24 @@
-import { readFileSync } from 'node:fs';
-import AxeBuilder from '@axe-core/playwright';
 import { Chess } from 'chess.js';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { sanToUci } from '../src/games/lichess';
 import { matchGame } from '../src/games/match';
 import type { GameSummary } from '../src/progress/progress';
-import { bandLine, moveLabel } from '../src/tree/format';
-import { oneTree } from '../src/tree/types';
-import type { OpeningTree } from '../src/tree/types';
+import { moveLabel } from '../src/tree/format';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 import type { FakeGame } from './fakes/account';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
+import { expectNoSeriousAxe } from './axe';
+import { clickMove, italianLeaf, movesPlayed, openBotGame, playLine, treeOf } from './practice';
 
 // One-tree ticket 04 (spec "Bots at your rating"): "Play on" starts a bot game at your rating — the account's
 // games when signed in (fake Supabase seeds them), the record's when signed out. A scripted engine worker (through
 // `?engine=`) records the UCI options the game sets and never moves; Resign ends the game, which is summarised
 // with the bot's rating.
 
-const TREE = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
-const band = oneTree(TREE);
-const leaf = (() => {
-  let id = band.nodes.root.children[0];
-  while (band.nodes[id].children.length) id = band.nodes[id].children[0];
-  return id;
-})();
+const TREE = treeOf('italian');
+/** The end of the Italian's main line, where Explore offers Play on. */
+const leaf = italianLeaf();
 
 const BOT_ENGINE_URL = '/e2e-bot-engine.js';
 const BOT_LOG_URL = '/e2e-bot-engine-log';
@@ -132,23 +126,10 @@ const fenAfter = (moves: string[]) => {
 };
 const legal = (fen: string) => new Chess(fen).moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? '')).sort();
 /** The game's moves (UCI), read back from the shell's SAN `data-line`. */
-async function gameMoves(page: Page): Promise<string[]> {
-  const chess = new Chess();
-  const text = (await page.getByTestId('game-line').getAttribute('data-line')) ?? '';
-  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-  return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
-}
-async function clickMove(page: Page, uci: string): Promise<void> {
-  await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
-  await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
-}
+const gameMoves = (page: Page) => movesPlayed(page, 'game-line');
 /** The Italian's first line in Explore, at its end (8.Nc3: the bot is to move), then Play on, until the bot has answered. */
 async function playOnFromExplore(page: Page, answer = plainBot()): Promise<string[]> {
-  await installFakeSupabase(page);
-  await installScriptedBot(page, answer);
-  await page.goto(`/?engine=${SCRIPTED_BOT_URL}#/learn/italian?node=${leaf}`);
-  await page.getByTestId('play-on').click();
-  await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
+  await openBotGame(page, answer);
   return gameMoves(page);
 }
 
@@ -197,32 +178,10 @@ test('at 1440 × 900 the bot game is on Practice’s shell: the header, the 680 
   for (const old of ['.practice-panel', '.practice-counter', '.practice-list', '.app-body--practice']) await expect(page.locator(old), old).toHaveCount(0);
 });
 
-/** Your move after `moves` in the Italian's tree: the band line's, then the learner move of the node reached. */
-function yourMoveAfter(moves: string[]): string {
-  const line = bandLine(TREE, band);
-  if (moves.length < line.length) return line[moves.length];
-  const prefix = moves.slice(line.length).join('.');
-  const node = Object.values(band.nodes).find((n) => n.learnerMove && n.id === `${prefix}.${n.learnerMove.uci}`);
-  if (!node) throw new Error(`no move of yours after ${prefix}`);
-  return node.learnerMove!.uci;
-}
-
 /** Practice on the Italian (seed 42), its first line played cleanly to its end; returns the result in the foot. */
 async function practiseFirstLine(page: Page): Promise<string> {
-  const status = page.getByTestId('drill-status');
-  const drillMoves = async () => {
-    const chess = new Chess();
-    for (const token of ((await page.getByTestId('drill-line').getAttribute('data-line')) ?? '').split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-    return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
-  };
-  for (let k = 0; k < 40; k++) {
-    await expect(status).toHaveText(/^(Your move|Line complete!|Session done.*)$/, WAIT);
-    if ((await status.textContent()) !== 'Your move') return (await page.getByTestId('practice-outcome').textContent()) ?? '';
-    const moves = await drillMoves();
-    await clickMove(page, yourMoveAfter(moves));
-    await expect.poll(async () => (await drillMoves()).length).toBeGreaterThan(moves.length);
-  }
-  throw new Error('the line never completed');
+  await playLine(page, { tree: TREE });
+  return (await page.getByTestId('practice-outcome').textContent()) ?? '';
 }
 
 test('after a game (resigned past the book) the result shows in its tone, then the score’s two numbers and the costliest move with “Better was”; Back returns to Practice with the line’s result as it was', async ({ page }) => {
@@ -457,6 +416,5 @@ test('a long game’s moves rail scrolls, takes focus and passes axe (1100 × 56
     await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
   }
   expect(await overflows(), 'the list scrolls').toBe(true);
-  const results = await new AxeBuilder({ page }).include('[data-testid="game-moves"]').analyze();
-  expect(results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
+  await expectNoSeriousAxe(page, { include: '[data-testid="game-moves"]' });
 });

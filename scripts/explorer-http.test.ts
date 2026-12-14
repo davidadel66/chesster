@@ -3,8 +3,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
-import { createHttpExplorer, explorerUrl } from './explorer-http';
-import type { HttpExplorerOptions } from './explorer-http';
+import { createCachedGet, createHttpExplorer, explorerUrl } from './explorer-http';
+import type { BodyReader, CachedGetOptions, HttpExplorerOptions } from './explorer-http';
 
 // ---------------------------------------------------------------------------
 // Fake contract (spec §4.4)
@@ -479,5 +479,109 @@ describe('createHttpExplorer: malformed 200', () => {
     expect(h.fetches).toHaveLength(1);
     expect(h.requests).toEqual([{ play: PLAY, cached: false }]);
     expect(JSON.parse(fs.readFileSync(file, 'utf8'))).toEqual(BODY);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// createCachedGet: the client under createHttpExplorer, shared with build-masters (ui-ux review, decisions #17)
+// ---------------------------------------------------------------------------
+
+describe('createCachedGet: a cached, throttled GET of any body', () => {
+  const PGN_TEXT = '[Event "Candidates Tournament"]\n\n1. d4 d5 1-0\n';
+  const PGN: BodyReader<string> = {
+    accept: 'application/x-chess-pgn',
+    ext: '.pgn',
+    expected: 'a PGN',
+    parse: (text) => (text.startsWith('[') ? text : undefined),
+  };
+  const JSON_LIST: BodyReader<number[]> = {
+    accept: 'application/json',
+    ext: '.json',
+    expected: 'a list',
+    parse: (text) => {
+      const body: unknown = JSON.parse(text);
+      return Array.isArray(body) ? (body as number[]) : undefined;
+    },
+  };
+
+  function getHarness(replies: FakeReply[], opts: Partial<CachedGetOptions> = {}) {
+    let t = 0;
+    const sleeps: number[] = [];
+    const fetches: { url: string; init: FetchInit }[] = [];
+    const queue = [...replies];
+    const get = createCachedGet({
+      token: TOKEN,
+      now: () => t,
+      sleep: async (ms: number) => {
+        sleeps.push(ms);
+        t += ms;
+      },
+      fetch: async (url: string, init: FetchInit) => {
+        fetches.push({ url, init });
+        const r = queue.shift();
+        if (!r) throw new Error('test fake: unexpected extra fetch');
+        if ('reject' in r) throw r.reject;
+        return new Response(r.body ?? '', { status: r.status });
+      },
+      ...opts,
+    });
+    return { get, sleeps, fetches };
+  }
+
+  it('reads a text body with its own Accept header, and caches it under <sha1(url)><ext> as it came', async () => {
+    const dir = tempCacheDir();
+    const url = 'https://explorer.lichess.org/masters/pgn/uJ9AIo6J';
+    const h = getHarness([{ status: 200, body: PGN_TEXT }], { cacheDir: dir });
+
+    expect(await h.get(url, PGN)).toEqual({ body: PGN_TEXT, cached: false });
+    expect(h.fetches[0].init.headers).toEqual({ Authorization: `Bearer ${TOKEN}`, Accept: 'application/x-chess-pgn' });
+    expect(fs.readFileSync(path.join(dir, `${sha1(url)}.pgn`), 'utf8')).toBe(PGN_TEXT);
+
+    const again = getHarness([], { cacheDir: dir });
+    expect(await again.get(url, PGN)).toEqual({ body: PGN_TEXT, cached: true });
+    expect(again.fetches).toEqual([]);
+  });
+
+  it('one throttle across every URL and reader: 3100 ms from the start of the last request by default', async () => {
+    const h = getHarness([{ status: 200, body: PGN_TEXT }, { status: 200, body: '[1,2]' }, { status: 200, body: PGN_TEXT }]);
+
+    await h.get('https://example.test/a', PGN);
+    await h.get('https://example.test/b', JSON_LIST);
+    await h.get('https://example.test/c', PGN);
+
+    expect(h.sleeps).toEqual([3100, 3100]);
+  });
+
+  it('a cached body the reader rejects is a miss; a 200 it rejects is an error naming the service and what was expected', async () => {
+    const dir = tempCacheDir();
+    const url = 'https://example.test/list';
+    fs.writeFileSync(path.join(dir, `${sha1(url)}.json`), '{"not":"a list"}');
+    const h = getHarness([{ status: 200, body: '[3]' }, { status: 200, body: '{}' }], { cacheDir: dir, service: 'Masters explorer' });
+
+    expect(await h.get(url, JSON_LIST)).toEqual({ body: [3], cached: false });
+    const err = await rejection(h.get('https://example.test/other', JSON_LIST));
+    expect(err.message).toBe('Masters explorer returned a malformed 200 response (expected a list)');
+  });
+
+  it('a 200 that is not even JSON is malformed, not a SyntaxError', async () => {
+    const h = getHarness([{ status: 200, body: '<html>busy</html>' }]);
+
+    const err = await rejection(h.get('https://example.test/list', JSON_LIST));
+
+    expect(err.message).toContain('malformed');
+  });
+
+  it('a 429 waits a minute and tells onRateLimit; a 401 names LICHESS_API_KEY with the service', async () => {
+    const waits: number[] = [];
+    const h = getHarness([{ status: 429 }, { status: 200, body: PGN_TEXT }, { status: 401 }], {
+      service: 'Masters explorer',
+      onRateLimit: (attempt) => waits.push(attempt),
+    });
+
+    expect((await h.get('https://example.test/a', PGN)).body).toBe(PGN_TEXT);
+    expect(h.sleeps).toEqual([61000]);
+    expect(waits).toEqual([1]);
+    const err = await rejection(h.get('https://example.test/b', PGN));
+    expect(err.message).toBe('Masters explorer returned 401 — LICHESS_API_KEY missing or invalid');
   });
 });

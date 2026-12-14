@@ -1,50 +1,42 @@
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import { expect } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { localDate } from '../src/progress/progress';
+import type { MoveMemory } from '../src/progress/progress';
 import { punishKeys, yourMoveKeys } from '../src/tree/annotations';
-import { bandLine } from '../src/tree/format';
 import { materialDiff } from '../src/tree/material';
 import { oneTree } from '../src/tree/types';
-import type { BandTree, MastersFile, OpeningTree } from '../src/tree/types';
+import type { MastersFile } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
+import { NINE_GAMES, analysedFixtures } from './fakes/analysis';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
-import { LONG, SHORT, analysedFixtures } from './fakes/analysis';
-import type { FixtureSpec } from './fakes/analysis';
+import { storePrefs, storeProgress } from './fakes/storage';
+import { clickMove, linePlayed, playLine, sansPlayed, status, treeOf } from './practice';
 
-// Every route and state the app shows, set up the same way for `npm run shots` (e2e/shots/routes.shots.ts) and
-// the axe check (e2e/a11y.spec.ts), so the two cover the same screens. Each `open` seeds what the screen needs
-// (the progress record, the fake Supabase, the scripted engine), loads it and waits until it is drawn.
+// Every route and state the app shows, set up the same way wherever a spec or script walks them all: `npm run shots`
+// (e2e/shots/routes.shots.ts), the axe check (e2e/a11y.spec.ts), the dark theme (e2e/dark.spec.ts), the visual
+// baselines (e2e/visual.spec.ts) and the specs that open one of them. Each `open` seeds what the screen needs (the
+// progress record, the fake Supabase, the scripted engine), loads it and waits until it is drawn.
 
-const PROGRESS_KEY = 'chess-tree:progress';
 const OPPONENT_WAIT = { timeout: 15_000 };
-
-const treeOf = (id: string) => JSON.parse(readFileSync(new URL(`../src/data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree;
-
-/** Stores `record` as the progress record before the app first loads. */
-async function storeProgress(page: Page, record: unknown): Promise<void> {
-  await page.addInitScript(
-    ({ key, value }) => {
-      const g = globalThis as unknown as { localStorage: { getItem(k: string): string | null; setItem(k: string, v: string): void } };
-      if (g.localStorage.getItem(key) === null) g.localStorage.setItem(key, value);
-    },
-    { key: PROGRESS_KEY, value: JSON.stringify(record) },
-  );
-}
-
-/** Stores the device's settings (`chess-tree:prefs`) before the app first loads. */
-async function storePrefs(page: Page, prefs: unknown): Promise<void> {
-  await page.addInitScript((value) => (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:prefs', value), JSON.stringify(prefs));
-}
 
 const mastersOf = (id: string) => JSON.parse(readFileSync(new URL(`../src/data/${id}.masters.json`, import.meta.url), 'utf8')) as MastersFile;
 
+/** The two pictures that move on their own, masked in a shot: the gallery's WebGL stage, the landing's hero loop. */
+export const movingPictures = (page: Page): Locator[] => [page.locator('.g-canvas'), page.getByTestId('landing').locator('.hero-board')];
+
+/** Practice on `opening` (seed 42; the Italian's first line is the Fried Liver), after a full load; waits for "Your move". */
+async function openPractice(page: Page, opening = 'italian'): Promise<void> {
+  await installFakeSupabase(page);
+  await load(page, `/?seed=42#/learn/${opening}?mode=practice`, 'drill-status');
+  await expect(status(page)).toHaveText('Your move', OPPONENT_WAIT);
+}
+
 /** Practice on the Italian, then Masters: its first master game, at your first guess. */
 async function openMasters(page: Page): Promise<void> {
-  await installFakeSupabase(page);
-  await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
+  await openPractice(page);
   // On a phone the toggle is in the sheet the line's name opens (ui-ux 19).
   const sheetName = page.getByTestId('practice-line-name').getByRole('button');
   if ((await sheetName.count()) > 0) await sheetName.click();
@@ -67,7 +59,7 @@ const DAY = 86_400_000;
  * Known, some Learning (a few due today), a tally for today and a three-day streak.
  */
 function practisedRecord(now: number) {
-  const moves: Record<string, { state: 'learning' | 'known'; clean: number; due: string; last: number }> = {};
+  const moves: Record<string, MoveMemory> = {};
   const openingIndex: Record<string, { moves: string[]; punishes: string[] }> = {};
   for (const [id, known, learning] of [
     ['italian', 8, 6],
@@ -85,55 +77,6 @@ function practisedRecord(now: number) {
   for (let d = 0; d < 3; d++) days[localDate(now - d * DAY)] = { reviews: d === 0 ? 12 : 20, goal: 20 };
   return { version: 1, moves, openingIndex, days, goal: 20 };
 }
-
-/** The UCI moves played so far in Practice, read back from drill-line's SAN `data-line`. */
-async function movesPlayed(page: Page): Promise<string[]> {
-  const chess = new Chess();
-  const text = (await page.getByTestId('drill-line').getAttribute('data-line')) ?? '';
-  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-  return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
-}
-
-/** Your move after `moves` in the tree: the band line's, then the learner move of the node reached. */
-function yourMoveAfter(tree: OpeningTree, band: BandTree, moves: string[]): string {
-  const line = bandLine(tree, band);
-  if (moves.length < line.length) return line[moves.length];
-  const prefix = moves.slice(line.length).join('.');
-  const node = Object.values(band.nodes).find((n) => n.learnerMove && n.id === `${prefix}.${n.learnerMove.uci}`);
-  if (!node) throw new Error(`no move of yours after ${prefix}`);
-  return node.learnerMove!.uci;
-}
-
-/** Plays whichever line Practice is on, cleanly by clicks, until it is complete. */
-async function playLineToEnd(page: Page, id: string): Promise<void> {
-  const tree = treeOf(id);
-  const band = oneTree(tree);
-  const status = page.getByTestId('drill-status');
-  for (let guard = 0; guard < 40; guard++) {
-    await expect(status).toHaveText(/^\s*(Your move|Line complete!|Session done.*)\s*$/, OPPONENT_WAIT);
-    if ((await status.textContent())?.trim() !== 'Your move') return;
-    const moves = await movesPlayed(page);
-    const uci = yourMoveAfter(tree, band, moves);
-    await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
-    await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
-    await expect.poll(async () => (await movesPlayed(page)).length).toBeGreaterThan(moves.length);
-  }
-  throw new Error('the line never completed');
-}
-
-/** Nine analysed games on three openings (the shape e2e/games-book.spec.ts seeds): a habit, slips, two Italian games. */
-const base = { site: 'lichess', speed: 'blitz', drift: [0, 0.2, 0] } as const;
-const GAME_SPECS: FixtureSpec[] = [
-  { ...base, id: 'qa', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'loss', daysAgo: 2, book: 8, drift: [-0.6, 0.2, 0], inaccuracy: 'afterBook', nodeId: 'qg-exit-a' },
-  { ...base, id: 'qb', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'draw', daysAgo: 4, book: 8, drift: [-0.4, 0.2, 0], inaccuracy: 'afterBook', nodeId: 'qg-exit-b' },
-  { ...base, id: 'qc', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'win', daysAgo: 6, book: 8, drift: [-0.5, 0.2, 0], blunder: 'afterBook', leftFirst: 'opponent' },
-  { ...base, id: 'qd', moves: LONG.slice(0, 60), side: 'white', openingId: 'queens-gambit', result: 'win', daysAgo: 8, book: 10, drift: [-0.2, 0.2, 0], leftFirst: 'line-ended' },
-  { ...base, id: 'ka', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'loss', daysAgo: 3, book: 6, drift: [0.4, 0, 0], inaccuracy: 'afterBook', nodeId: 'kp-exit' },
-  { ...base, id: 'kb', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'win', daysAgo: 5, book: 6, drift: [0.3, 0, 0] },
-  { ...base, id: 'kc', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'win', daysAgo: 7, book: 8, drift: [0.5, 0, 0], inaccuracy: 'afterBook', leftFirst: 'opponent', nodeId: 'kp-exit-c' },
-  { ...base, id: 'ia', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'draw', daysAgo: 9, book: 8, drift: [-0.1, 0, 0] },
-  { ...base, id: 'ib', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'win', daysAgo: 10, book: 8, drift: [0.1, 0, 0] },
-];
 
 const lichess = (now: number): FakeConnection => ({ platform: 'lichess', username: 'DavidOnLichess', verified: true, last_synced_at: new Date(now).toISOString(), last_error: null });
 const chesscom = (now: number): FakeConnection => ({ platform: 'chesscom', username: 'david_chess', verified: true, last_synced_at: new Date(now).toISOString(), last_error: null });
@@ -197,44 +140,34 @@ export const SCREENS: Screen[] = [
     open: async (page) => {
       await installFakeSupabase(page);
       await load(page, '/#/learn/italian', 'mode-explore');
-      // Attached, not visible: on a phone Explore's board is 0px wide today (ui-ux ticket 05 fixes it).
-      await expect(page.locator('[data-square="e4"]').first()).toBeAttached();
+      await expect(page.locator('[data-square="e4"]').first()).toBeVisible();
     },
   },
   {
     name: 'practice',
     open: async (page) => {
-      await installFakeSupabase(page);
-      await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
-      await expect(page.getByTestId('drill-status')).toHaveText('Your move', OPPONENT_WAIT);
+      await openPractice(page);
     },
   },
   {
     name: 'practice-end',
     open: async (page) => {
-      await installFakeSupabase(page);
-      await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
-      await playLineToEnd(page, 'italian');
+      await openPractice(page);
+      await playLine(page);
     },
   },
   {
     name: 'practice-black',
     open: async (page) => {
-      await installFakeSupabase(page);
-      await load(page, '/?seed=42#/learn/sicilian?mode=practice', 'drill-status');
-      await expect(page.getByTestId('drill-status')).toHaveText('Your move', OPPONENT_WAIT);
+      await openPractice(page, 'sicilian');
     },
   },
   {
     // The settings gear's popover open (ui-ux 14), the green board picked.
     name: 'practice-settings',
     open: async (page) => {
-      await installFakeSupabase(page);
-      await page.addInitScript(() =>
-        (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:prefs', JSON.stringify({ sound: 'off', board: 'green' })),
-      );
-      await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
-      await expect(page.getByTestId('drill-status')).toHaveText('Your move', OPPONENT_WAIT);
+      await storePrefs(page, { sound: 'off', board: 'green' });
+      await openPractice(page);
       await page.getByTestId('settings-gear').click();
       await expect(page.getByTestId('settings-pop')).toBeVisible();
     },
@@ -243,10 +176,8 @@ export const SCREENS: Screen[] = [
     // A downloaded piece set (ui-ux 26): chessnut's pictures on the Practice board, the popover open on its swatch.
     name: 'practice-pieces',
     open: async (page) => {
-      await installFakeSupabase(page);
       await storePrefs(page, { sound: 'off', board: 'wood', pieces: 'chessnut' });
-      await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
-      await expect(page.getByTestId('drill-status')).toHaveText('Your move', OPPONENT_WAIT);
+      await openPractice(page);
       await expect(page.locator('.practice-board [data-piece] img').first()).toBeVisible();
       await page.getByTestId('settings-gear').click();
       await expect(page.getByTestId('settings-pop')).toBeVisible();
@@ -272,9 +203,7 @@ export const SCREENS: Screen[] = [
     // The opening switcher open on the study header (ui-ux 17).
     name: 'practice-switcher',
     open: async (page) => {
-      await installFakeSupabase(page);
-      await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
-      await expect(page.getByTestId('drill-status')).toHaveText('Your move', OPPONENT_WAIT);
+      await openPractice(page);
       await page.getByTestId('opening-switch').click();
       await expect(page.getByTestId('opening-menu')).toBeVisible();
     },
@@ -285,7 +214,7 @@ export const SCREENS: Screen[] = [
     open: async (page) => {
       await installFakeSupabase(page);
       await load(page, '/#/learn/italian', 'mode-explore');
-      await expect(page.locator('[data-square="e4"]').first()).toBeAttached();
+      await expect(page.locator('[data-square="e4"]').first()).toBeVisible();
       await page.keyboard.press('f');
       await page.keyboard.press('?');
       await expect(page.getByTestId('keys-sheet')).toBeVisible();
@@ -295,9 +224,7 @@ export const SCREENS: Screen[] = [
     // The move field "/" opens, with an illegal entry refused, and a ring on e4 (ui-ux 24).
     name: 'practice-typed',
     open: async (page) => {
-      await installFakeSupabase(page);
-      await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
-      await expect(page.getByTestId('drill-status')).toHaveText('Your move', OPPONENT_WAIT);
+      await openPractice(page);
       await page.locator('.practice-board [data-square="e4"]').click({ button: 'right' });
       await page.keyboard.press('/');
       await page.keyboard.type('Nf9');
@@ -349,7 +276,7 @@ export const SCREENS: Screen[] = [
     fullPage: true,
     open: async (page, at) => {
       const now = at?.now ?? Date.now();
-      const fixtures = analysedFixtures(now, GAME_SPECS);
+      const fixtures = analysedFixtures(now, NINE_GAMES);
       const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [lichess(now)], games: fixtures.games, analysis: fixtures.analysis });
       fake.aheadMs = now - Date.now(); // the fake server's clock is the page's
       await presetSignedIn(page, fake);
@@ -368,7 +295,7 @@ export const SCREENS: Screen[] = [
     fullPage: true,
     open: async (page, at) => {
       const now = at?.now ?? Date.now();
-      const fixtures = analysedFixtures(now, GAME_SPECS);
+      const fixtures = analysedFixtures(now, NINE_GAMES);
       const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [lichess(now), chesscom(now)], games: fixtures.games, analysis: fixtures.analysis });
       fake.aheadMs = now - Date.now();
       await presetSignedIn(page, fake);
@@ -421,13 +348,10 @@ export const SCREENS: Screen[] = [
       });
       const status = page.getByTestId('guess-status');
       for (let k = 0; (await status.textContent()) === 'Your move'; k++) {
-        const plies = () => page.getByTestId('guess-line').getAttribute('data-line').then((l) => (l ?? '').split(' ').filter((t) => t && !/^\d+\.$/.test(t)).length);
+        const plies = async () => (await sansPlayed(page, 'guess-line')).length;
         const n = await plies();
         if (k % 3 === 2) await page.getByTestId('guess-skip').click();
-        else {
-          await page.locator(`[data-square="${ucis[n].slice(0, 2)}"]`).click();
-          await page.locator(`[data-square="${ucis[n].slice(2, 4)}"]`).click();
-        }
+        else await clickMove(page, ucis[n]);
         await expect(status).toHaveText(/^(Your move|\d+ of \d+ guessed)$/, OPPONENT_WAIT);
         await expect.poll(plies, OPPONENT_WAIT).toBeGreaterThan(n);
         await expect(status).toHaveText(/^(Your move|\d+ of \d+ guessed)$/, OPPONENT_WAIT);
@@ -442,7 +366,7 @@ export const SCREENS: Screen[] = [
       await installFakeSupabase(page);
       await installScriptedBot(page, plainBot());
       await load(page, `/?seed=42&engine=${SCRIPTED_BOT_URL}#/learn/italian?mode=practice`, 'drill-status');
-      await playLineToEnd(page, 'italian');
+      await playLine(page);
       await page.getByTestId('practice-play-on').click();
       await expect(page.getByTestId('game-turn')).toHaveText('Your move', OPPONENT_WAIT);
     },
@@ -457,19 +381,17 @@ export const SCREENS: Screen[] = [
       await installFakeSupabase(page);
       await installScriptedBot(page, plainBot(evals, best));
       await load(page, `/?seed=42&engine=${SCRIPTED_BOT_URL}#/learn/italian?mode=practice`, 'drill-status');
-      await playLineToEnd(page, 'italian');
+      await playLine(page);
       await page.getByTestId('practice-play-on').click();
       await expect(page.getByTestId('game-turn')).toHaveText('Your move', OPPONENT_WAIT);
-      const chess = new Chess();
-      for (const token of ((await page.getByTestId('game-line').getAttribute('data-line')) ?? '').split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
+      const chess = new Chess((await linePlayed(page, 'game-line')).fen);
       const moves = chess.moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? '')).sort();
       const [better, played] = [moves[0], moves.at(-1)!];
       evals.set(chess.fen(), 30);
       best.set(chess.fen(), better);
       chess.move({ from: played.slice(0, 2), to: played.slice(2, 4), promotion: played[4] });
       evals.set(chess.fen(), -250);
-      await page.locator(`[data-square="${played.slice(0, 2)}"]`).click();
-      await page.locator(`[data-square="${played.slice(2, 4)}"]`).click();
+      await clickMove(page, played);
       await expect(page.getByTestId('game-turn')).toHaveText('Your move', OPPONENT_WAIT);
       await page.getByTestId('game-resign').click();
       await expect(page.getByTestId('game-worst')).toBeVisible(OPPONENT_WAIT);

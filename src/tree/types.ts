@@ -124,8 +124,9 @@ export interface CostTable {
 }
 /**
  * A master game in an opening (ui-ux 25, ADR 0019): picked from the Lichess masters database by `build-masters`,
- * committed as `src/data/<id>.masters.json`. Names and the event as the source gives them ("Carlsen, M."); the
- * moves in SAN from the initial position.
+ * committed as `src/data/<id>.masters.json`. The event as the source gives it; names too ("Carlsen, M."), except
+ * that a surname-first player is written whole ("Ding Liren") by the build's name table (decisions #17); the moves
+ * in SAN from the initial position.
  */
 export interface MasterGame {
   id: string // the masters database's game id

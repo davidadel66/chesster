@@ -1,14 +1,14 @@
-import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import type { SoundName } from '../src/sound/synth';
 import { oneTree } from '../src/tree/types';
-import type { OpeningTree } from '../src/tree/types';
+import type { MasterGame } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
-import { installFakeAudio } from './fakes/audio';
-import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
+import { heardSounds as heard, installFakeAudio } from './fakes/audio';
+import { serveMasters } from './fakes/masters';
 import * as practice from './practice';
-import { movesPlayed, status } from './practice';
+import { clickMove, movesPlayed, openBotGame, status } from './practice';
 import { SCREENS } from './screens';
 
 // ui-ux ticket 13 (ADR 0016): board sound from Practice, Explore and the bot game only (and Masters, ticket 25),
@@ -16,29 +16,17 @@ import { SCREENS } from './screens';
 // Audio; every play that starts tells the window (`chesster:sound`), and the test keeps each in `window.__sounds`.
 
 const WAIT = { timeout: 15_000 };
-const TREE = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
+const TREE = practice.treeOf('italian');
 const BAND = oneTree(TREE);
-const KNOCKS = ['move', 'capture', 'check'];
+const KNOCKS: SoundName[] = ['move', 'capture', 'check'];
 const SLIDE_MS = 350; // the board's 300 ms slide, and a little
 
-interface Heard {
-  name: string;
-  gain: number;
-  delayMs: number;
-}
-
-const heard = (page: Page) => page.evaluate(() => (globalThis as unknown as { __sounds: Heard[] }).__sounds.slice());
 const names = async (page: Page) => (await heard(page)).map((s) => s.name);
 
 /** Practice on the Italian, seed 42, fresh, with the fake audio; waits for the first "Your move". */
 async function openPractice(page: Page): Promise<void> {
   await installFakeAudio(page);
   await practice.openPractice(page);
-}
-
-async function clickMove(page: Page, uci: string): Promise<void> {
-  await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
-  await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
 }
 
 /** Your move after `moves` in the Italian. */
@@ -48,17 +36,7 @@ const yourMoveAfter = (moves: string[]) => practice.yourMoveAfter(TREE, BAND, mo
  * Plays the line in hand to its end by clicks, each once the reply's piece has landed: a move made during the
  * reply's slide would knock within 60 ms of the reply's own, and the two are heard as one (the repeat rule).
  */
-async function playLine(page: Page): Promise<void> {
-  for (let k = 0; k < 40; k++) {
-    await expect(status(page)).toHaveText(/^(Your move|Line complete!|Session done.*)$/, WAIT);
-    if ((await status(page).textContent()) !== 'Your move') return;
-    const moves = await movesPlayed(page);
-    await page.waitForTimeout(SLIDE_MS);
-    await clickMove(page, yourMoveAfter(moves));
-    await expect.poll(async () => (await movesPlayed(page)).length).toBeGreaterThan(moves.length);
-  }
-  throw new Error('the line never completed');
-}
+const playLine = (page: Page) => practice.playLine(page, { tree: TREE, before: () => page.waitForTimeout(SLIDE_MS) });
 
 /** Turns sound off or on through the app's own module (the dev server serves it to the page by its path). */
 const setSoundOn = (page: Page, on: boolean) =>
@@ -189,14 +167,8 @@ const gameMoves = (page: Page) => movesPlayed(page, 'game-line');
 
 test('the bot game: the bot’s move knocks after its slide, yours at once; the game’s end sounds "end" once, 400 ms after', async ({ page }) => {
   // The Italian's first line in Explore, at its end (the bot is to move), then Play on.
-  let leaf = BAND.nodes.root.children[0];
-  while (BAND.nodes[leaf].children.length) leaf = BAND.nodes[leaf].children[0];
   await installFakeAudio(page);
-  await installFakeSupabase(page);
-  await installScriptedBot(page, plainBot());
-  await page.goto(`/?engine=${SCRIPTED_BOT_URL}#/learn/italian?node=${leaf}`);
-  await page.getByTestId('play-on').click();
-  await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
+  await openBotGame(page);
   await expect.poll(() => heard(page)).toHaveLength(1);
   const [bot] = await heard(page);
   expect(KNOCKS).toContain(bot.name);
@@ -236,8 +208,8 @@ const contexts = (page: Page) => page.evaluate(() => (globalThis as unknown as {
 
 test('Masters (ui-ux 25): a correct guess knocks at once, the opponent’s and the master’s moves as they land; a wrong guess sounds "wrong" at half gain; the game’s end "done" 350 ms after its last knock', async ({ page }) => {
   // One short game: 3…Bc5 4.c3 Nf6 5.d4 exd4 6.cxd4 Bb6 7.d5, your guesses from 4.c3 on.
-  const game = { id: 'sound-1', white: 'Kasparov, Garry', black: 'Karpov, Anatoly', year: 1985, result: '1-0', sans: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb6 d5'.split(' ') };
-  await page.route('**/src/data/italian.masters.json*', (route) => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify({ games: [game] })}` }));
+  const game: MasterGame = { id: 'sound-1', white: 'Kasparov, Garry', black: 'Karpov, Anatoly', year: 1985, result: '1-0', sans: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb6 d5'.split(' ') };
+  await serveMasters(page, { games: [game] });
   await openPractice(page);
   const guess = page.getByTestId('guess-status');
   await page.getByTestId('practice-kind-masters').click();

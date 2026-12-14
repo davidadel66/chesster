@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 
 // `npx tsx scripts/make-icons.ts` (ui-ux 21), run once; its output is committed in public/. The mark is the app's
@@ -58,7 +59,8 @@ for (const { name, svg, size } of files) {
   await page.setContent(
     `<html><body style="margin:0;background:transparent">${svg.replace('<svg ', `<svg width="${size}" height="${size}" style="display:block" `)}</body></html>`,
   )
-  await page.screenshot({ path: new URL(name, OUT).pathname, omitBackground: true })
+  // A path, not the URL's percent-encoded pathname, so a checkout under a folder with a space still works.
+  await page.screenshot({ path: fileURLToPath(new URL(name, OUT)), omitBackground: true })
 }
 await browser.close()
 console.log(`favicon.svg, ${files.map((f) => f.name).join(', ')} → public/`)

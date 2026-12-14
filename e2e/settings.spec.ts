@@ -3,12 +3,12 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { materialDiff } from '../src/tree/material';
 import { oneTree } from '../src/tree/types';
-import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
 import { heardSounds, installFakeAudio } from './fakes/audio';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
 import * as practice from './practice';
-import { movesPlayed, status } from './practice';
+import { PREFS_KEY, PROGRESS_KEY } from './fakes/storage';
+import { clickMove, italianLeaf, movesPlayed, status } from './practice';
 
 // ui-ux ticket 14 (decisions #6): the settings gear in the study pages' header (Explore, Practice, the bot game)
 // with Sound on/off and the board's colours, kept on this device under `chess-tree:prefs`, never in the progress
@@ -16,16 +16,10 @@ import { movesPlayed, status } from './practice';
 // ui-ux ticket 26: a third row, Pieces, picks cburnett or one of two sets from lila; every board draws it.
 
 const WAIT = { timeout: 15_000 };
-const PREFS_KEY = 'chess-tree:prefs';
-const PROGRESS_KEY = 'chess-tree:progress';
-const TREE = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
+const TREE = practice.treeOf('italian');
 const BAND = oneTree(TREE);
 /** The end of the Italian's first line: Explore offers Play on there. */
-const LEAF = (() => {
-  let id = BAND.nodes.root.children[0];
-  while (BAND.nodes[id].children.length) id = BAND.nodes[id].children[0];
-  return id;
-})();
+const LEAF = italianLeaf();
 
 const header = (page: Page) => page.locator('header.app-header');
 const gear = (page: Page) => header(page).getByRole('button', { name: 'Settings' });
@@ -42,9 +36,7 @@ const yourMoveAfter = (moves: string[]) => practice.yourMoveAfter(TREE, BAND, mo
 /** Plays your next move by clicks and waits for the reply. */
 async function playYourMove(page: Page): Promise<void> {
   const moves = await movesPlayed(page);
-  const uci = yourMoveAfter(moves);
-  await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
-  await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
+  await clickMove(page, yourMoveAfter(moves));
   await expect.poll(async () => (await movesPlayed(page)).length, WAIT).toBeGreaterThanOrEqual(moves.length + 2);
   await expect(status(page)).toHaveText('Your move', WAIT);
 }

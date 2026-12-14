@@ -1,35 +1,28 @@
-import { readFileSync } from 'node:fs';
-import { Chess } from 'chess.js';
-import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { yourMoveKeys } from '../src/tree/annotations';
-import { bandLine } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
-import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
+import { expectNoSeriousAxe } from './axe';
+import * as practice from './practice';
+import { clickMove, movesPlayed, playLine, status } from './practice';
 
 // ui-ux ticket 19 (ADR 0017): Practice on a phone. Up to 760px wide, Practice (and the bot game) has its own short
 // header: the brand, the opening's name, an icon-only Explore/Practice toggle and the gear, in one row. The line's
 // name opens a sheet with the chapters and Lines/Punish; the foot's actions sit in a bar pinned to the bottom; the
 // board fills the width between the two. Wider windows, and Explore on a phone, keep the one header.
 
-const TREE = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
+const TREE = practice.treeOf('italian');
 const BAND = oneTree(TREE);
 const WAIT = { timeout: 15_000 };
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
 const header = (page: Page) => page.locator('header.app-header');
-const status = (page: Page) => page.getByTestId('drill-status');
 
-/** Practice on the Italian, seed 42, fresh; waits for the first "Your move". */
-async function openPractice(page: Page, query = ''): Promise<void> {
-  await installFakeSupabase(page);
-  await page.goto(`/?seed=42${query}#/learn/italian?mode=practice`);
-  await expect(status(page)).toHaveText('Your move', WAIT);
-}
+/** Practice on the Italian, seed 42, fresh, with `query` added; waits for the first "Your move". */
+const openPractice = (page: Page, query = '') => practice.openPractice(page, { query });
 
 async function boxOf(locator: Locator) {
   const box = await locator.boundingBox();
@@ -37,40 +30,8 @@ async function boxOf(locator: Locator) {
   return box;
 }
 
-/** The UCI moves played so far, read back from drill-line's SAN `data-line`. */
-async function movesPlayed(page: Page): Promise<string[]> {
-  const chess = new Chess();
-  const text = (await page.getByTestId('drill-line').getAttribute('data-line')) ?? '';
-  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-  return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
-}
-
-/** Your move after `moves` in the tree: the band line's, then the learner move of the node reached. */
-function yourMoveAfter(moves: string[]): string {
-  const line = bandLine(TREE, BAND);
-  if (moves.length < line.length) return line[moves.length];
-  const prefix = moves.slice(line.length).join('.');
-  const node = Object.values(BAND.nodes).find((n) => n.learnerMove && n.id === `${prefix}.${n.learnerMove.uci}`);
-  if (!node) throw new Error(`no move of yours after ${prefix}`);
-  return node.learnerMove!.uci;
-}
-
-async function clickMove(page: Page, uci: string): Promise<void> {
-  await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
-  await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
-}
-
-/** Plays the line in hand to its end, cleanly, by clicks. */
-async function playLine(page: Page): Promise<void> {
-  for (let k = 0; k < 40; k++) {
-    await expect(status(page)).toHaveText(/^(Your move|Line complete!|Session done.*)$/, WAIT);
-    if ((await status(page).textContent()) !== 'Your move') return;
-    const moves = await movesPlayed(page);
-    await clickMove(page, yourMoveAfter(moves));
-    await expect.poll(async () => (await movesPlayed(page)).length).toBeGreaterThan(moves.length);
-  }
-  throw new Error('the line never completed');
-}
+/** Your move after `moves` in the Italian. */
+const yourMoveAfter = (moves: string[]) => practice.yourMoveAfter(TREE, BAND, moves);
 
 /** Whether the page scrolls sideways. */
 const scrollsSideways = (page: Page) =>
@@ -379,13 +340,7 @@ test('768 × 1024 (a tablet) keeps the layout above 760px: the one header, the c
 });
 
 /** axe on the page as it is: no serious or critical violation. */
-async function axe(page: Page, what: string): Promise<void> {
-  const results = await new AxeBuilder({ page }).analyze();
-  const serious = results.violations
-    .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-    .map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')}`);
-  expect(serious, what).toEqual([]);
-}
+const axe = (page: Page, what: string) => expectNoSeriousAxe(page, { label: what });
 
 // Reduced motion, as e2e/a11y.spec.ts runs: a cue or result still fading in reads as low contrast.
 test.describe('reduced motion', () => {
