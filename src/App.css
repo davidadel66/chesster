@@ -41,6 +41,9 @@
   --select: rgba(29, 78, 216, 0.34);
   --wrong: rgba(185, 28, 28, 0.5);
   --hint-ring: rgba(29, 78, 216, 0.85);
+  --dest-dot: rgba(28, 25, 23, 0.2); /* a square the picked piece can move to */
+  --dest-capture: rgba(28, 25, 23, 0.2); /* the ring round a piece it can take */
+  --check: rgba(220, 38, 38, 0.85); /* the glow under a king in check */
 
   /* Game analysis: the four stages (categorical, in this order; validated with the dataviz palette checker:
      After book and Endgame fall under 3:1 on white, so every stage always carries its name). */
@@ -189,6 +192,32 @@
   --drill-pad-x: var(--space-5);
   --drill-chrome-h: 156px;
   --drill-board-size: min(680px, calc(100vh - var(--header-h) - var(--drill-chrome-h)), calc(100vw - 2 * var(--drill-pad-x)));
+}
+
+/* Board presets (ui-ux 12), on <html data-board>: wood is :root's (and any other value). Every board reads these
+   tokens: react-chessboard's squares and coordinates (StudyBoard), the mini boards, the landing's boards and the
+   gallery stage (read when it starts). Coordinates stay at least 4.5:1 on their squares; the last move's tint is
+   yellow on green, where the default yellow-green would not stand out. */
+html[data-board='green'] {
+  --square-light: #ebecd0;
+  --square-dark: #779556;
+  --coord-on-light: #4b6130; /* 5.7:1 */
+  --coord-on-dark: #142009; /* 5.0:1 */
+  --last-move: rgba(246, 226, 76, 0.55);
+}
+
+html[data-board='blue'] {
+  --square-light: #dee3e6;
+  --square-dark: #8ca2ad;
+  --coord-on-light: #3b5260; /* 6.3:1 */
+  --coord-on-dark: #13222b; /* 6.1:1 */
+}
+
+html[data-board='grey'] {
+  --square-light: #e6e3dd;
+  --square-dark: #a39e95;
+  --coord-on-light: #4f4a43; /* 6.9:1 */
+  --coord-on-dark: #1f1c18; /* 6.4:1 */
 }
 
 @media (max-height: 800px) {
@@ -1754,6 +1783,7 @@ dialog::backdrop {
 /* ---- Practice (practice-fork spec §8): This line | header, board, foot | the session. No cards, no borders. ---- */
 
 .practice-shell {
+  position: relative; /* for the skip link */
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
@@ -1783,9 +1813,41 @@ dialog::backdrop {
   width: 100%;
 }
 
-.practice-board [data-square]:focus,
-.practice-board [data-square] *:focus {
+/* A piece in focus (only the pieces you can move are Tab stops): a ring for the keyboard, drawn inside the square
+   so .board-wrapper's overflow doesn't clip it; none for a click. */
+.board-wrapper [aria-roledescription='draggable']:focus {
   outline: none;
+}
+
+.board-wrapper [aria-roledescription='draggable']:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+
+/* "Skip to controls": Practice's first stop, out of sight until it has focus; then a small tab at the shell's top
+   left. Absolute, so it takes no column of the shell's grid. */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 5;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--accent);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.skip-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The header: the line's name in the serif face, in full (it wraps rather than cut), "again", the family small

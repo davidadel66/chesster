@@ -1,6 +1,6 @@
 # 12: Board basics: dots, check, colours, focus
 
-Status: ready-for-agent
+Status: built (feat/ui-ux-12)
 
 Blocked by: 05 (Explore's board column and `ExplorePanel` are restyled there; this ticket edits the same files)
 
@@ -59,4 +59,57 @@ E2E port: 5312 (`E2E_PORT=5312 npm run e2e`)
 
 ## As built
 
-(to fill in)
+Branch `feat/ui-ux-12`. Shots: BEFORE `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/12/before/`, AFTER `.../built/12/after/` (script `.../built/12/board.shots.ts`, `SHOTS=before|after npx playwright test -c .../built/12/playwright.config.ts`, reduced motion): Practice with the knight picked after 2…Nc6 at 1440×900, 1366×650, 390×844; the Sicilian as Black; a drag; a piece in focus; the skip link in focus; Explore on 7.Qf3+ at 1440×900 and 1366×650; the bot game; the green, blue and grey presets on Practice, green on Explore and the gallery, blue on the landing; and (after only) the bot's 7…Bxc3+ with the king and the b-pawn picked.
+
+### Dots, rings and the check glow (3.1)
+
+- `src/components/boardMarks.ts` (pure, `boardMarks.test.ts`): `destinations(fen, from)` (chess.js `moves({ square, verbose })`, one entry per square, so a promotion is one square; `capture` for a capture or en passant; none for an empty square or the side not to move), `checkedKing(fen)` (the side to move's king when `inCheck()`, else null), and the board's layers: the tints `LAST_MOVE`, `SELECTED`, `WRONG` as `backgroundColor`; the marks `DEST_DOT` (a 30% dot, `radial-gradient(circle closest-side, …)`), `DEST_CAPTURE` (a ring at 80–95% of the half square, round the piece taken) and `CHECK` (red to 30% of the half-diagonal, fading out by 80%, so it shows round the king and not just under it) as `backgroundImage`. `paintSquares(layers)` merges `[square, style]` layers in order: a later colour or shadow replaces an earlier one, images stack with the later on top (CSS lists it first). `destinationLayers(fen, from)` and `checkLayers(fen)` build the marks.
+- Tokens on `:root`: `--dest-dot` and `--dest-capture` (`rgba(28, 25, 23, 0.2)`, the ink at 20%: dark enough on light and dark squares of every preset, quiet beside the pieces), `--check` (`rgba(220, 38, 38, 0.85)`).
+- **Practice** (`PracticePanel`): the layers are last move < picked piece < wrong flash, then on your move the picked piece's (or the piece held in a drag: `onPieceDrag` sets `dragFrom`, `onPieceDrop` and `onPieceDragCancel` clear it) dots and rings, then the check glow, then the hint's rings (still a `boxShadow`). No dots off your move (the replay, the opponent's reply, a stop): `destinationLayers` is only asked on your move, and dragging and picking are off then anyway.
+- **The bot game** (`GamePanel`, on Practice's shell since ticket 11): the same layers (last move once the game has one, picked piece, dots and rings on your move, the glow). Its foot is `PracticeFoot` too, so it carries the `practice-actions` id; it has no skip link (the ticket asks for Practice's).
+- **Explore** (`lineView`): the last move's squares and the glow when that move gave check (`paintSquares`).
+- The display boards (`GameDialog`, `StageViews`, `EngineShowcase`) keep their own `background` last-move constant: nothing layers there, and their files belong to tickets 09/06 (left alone to keep merges small).
+
+### Board colours from tokens; presets (3.4)
+
+- `Board` passes `lightSquareStyle` / `darkSquareStyle` as `var(--square-light)` / `var(--square-dark)` (react-chessboard's defaults are wood literals). The coordinates already read `--coord-on-light` / `--coord-on-dark` (ticket 01: dark on both squares, ≥ 4.5:1), so a preset only overrides those tokens.
+- `App.css`, beside `:root`: `html[data-board='green']` (`#ebecd0` / `#779556`, coordinates `#4b6130` 5.7:1 and `#142009` 5.0:1, and a yellow `--last-move` `rgba(246, 226, 76, 0.55)`, since the default yellow-green vanishes on green), `html[data-board='blue']` (`#dee3e6` / `#8ca2ad`, coordinates `#3b5260` / `#13222b`, 6.3 / 6.1:1), `html[data-board='grey']` (warm grey `#e6e3dd` / `#a39e95`, coordinates `#4f4a43` / `#1f1c18`, 6.9 / 6.4:1). Wood is `:root`'s, for no attribute, `wood`, or any unknown value. Nothing sets the attribute yet: ticket 14's gear will (`chess-tree:prefs`).
+- `MiniBoard` and `AnimatedBoard` already read the tokens: they follow (e2e checks a mini board in Explore's tree).
+- **The gallery stage**: `readBoardColours(read?)` in `src/gallery/stage/colors.ts` (`colors.test.ts`) reads `--square-light`, `--square-dark` and `--last-move` from `getComputedStyle(document.documentElement)` once per `Stage` (a class field), each falling back to its constant; the 3D board's last-move plane takes the colour and alpha split from `--last-move` (hex or rgb/rgba; anything else, the old constant). The board top (`Stage.ts`) and the reply cards (`drawCard` / `cardTexture` take the colours as a third argument) draw with them. **For ticket 29**: CLAUDE.md's `colors.ts` exception now reads "the stage's own colours, plus the board's square and last-move colours as fallbacks for the tokens it reads when it starts".
+- `src/styles.test.ts`: colour literals only in `:root` and the board presets (`html[data-board='…']` blocks hold tokens only); the presets are exactly green, blue and grey, each setting both squares and both coordinate colours.
+
+### Focus and the Tab order (3.5)
+
+- **The focus ring**: the old `.practice-board [data-square] *:focus { outline: none }` is gone. Every board's pieces: `:focus` no outline (a click), `:focus-visible` a 2px `--accent-strong` outline at `-2px` offset (inside the square, so `.board-wrapper`'s `overflow: hidden` doesn't clip it).
+- The other `outline: none` rules each have a focus style of their own, so they stay: `.win-dot` (its mark's stroke turns `--accent-strong`), `.dumbbell-row` (full opacity and the label underlined; ticket 09 restyles My Games), the Profile inputs (accent border and `--shadow-focus`).
+- **Pieces you can't move leave the Tab order**: `usePieceTabStops` in `StudyBoard.tsx`. Not a layout effect per render, as the ticket sketched, but a `MutationObserver` on the wrapper (set up once in a layout effect, plus one pass at mount): react-chessboard remounts pieces and dnd-kit flips `aria-disabled` in renders of its own (animations, a drop) that never re-render `Board`, which a per-render effect would miss. It watches `childList` and the `aria-disabled` attribute, and sets `tabIndex` -1 on disabled pieces, 0 on the others; the `tabindex` it writes isn't watched, so it can't loop, and React doesn't write the prop again while its value (0) is unchanged. Practice: 16 stops on your move (yours), none during replays and replies. Explore: none (arrows still work: no `inert`). The bot game: yours on your move.
+- **`inert`**: `Board` takes `inert`, set on `.board-wrapper`; used by the game dialog's `BoardPair` (and so BookBody's live pair, though BookBody uses the `still` mini boards), the Middlegame / Endgame blunder pairs (`StageViews`) and the landing's engine board (`EngineShowcase`).
+- **React Flow**: `edgesFocusable={false}`; the positions (nodes) stay stops.
+- **"Skip to controls"**: an `<a class="skip-link" href="#practice-actions">` as `.practice-shell`'s first child, visually hidden until focused, then a small pill at the shell's top left (an overlay: `--surface`, `--shadow-pop`, `--radius-control`); `.practice-shell` is `position: relative` for it (absolute, so it takes no grid column). Its click prevents the default (the hash is the route) and focuses the foot's first enabled button, else the foot's actions (`id="practice-actions"`, `tabIndex={-1}`, exported as `PRACTICE_ACTIONS_ID` from `PracticeFoot`).
+
+### Tests
+
+- `src/components/boardMarks.test.ts` (15): destinations (knight from g1, a pawn's capture, en passant, castling squares, a pinned knight and a pinned bishop, a promotion once, none for an empty square or the side not to move), `checkedKing` (Black and White in check, none), `paintSquares` (a tint under a ring, a later tint over an earlier one with images stacked, a shadow beside an image), the layer builders.
+- `src/gallery/stage/colors.test.ts` (3): a preset's tokens, the fallbacks, the 3D tint's colour and alpha.
+- `src/styles.test.ts` (+2): colour literals only in token blocks; the three presets.
+- `e2e/board.spec.ts` (new, 8): Practice dots and rings (knight on f3 after 2…Nc6; another piece; put down; a drag; nothing on the opponent's turn; 5.exd5's ring over 4…d5's tint); Explore's glow on 7.Qf3+; the bot game with a scripted bot playing 7…Bxc3+ (the glow on e1, the b-pawn's one capture, the king's two squares, picked and in check on one square); the green preset (Practice squares, coordinates, an Explore mini board), blue and grey and an unknown preset; Practice by keyboard (skip link first in the shell, Enter lands in the foot and the route stays, 16 stops on the board, each with the ring); Explore by keyboard (no piece and no edge a stop, nodes are, a right-drag draws an arrow); the inert display boards (Middlegame blunder pair, the game dialog).
+- The "opponent's turn" check reads the status and the squares in one `evaluate` right after a click, inside the 550 ms reply: a timing test; under heavy load it could miss the window.
+- The presets are set in the e2e by an init script that waits for `<html>` (a MutationObserver on `document`): an init script runs before the parser has made the element, so setting `dataset.board` at once does nothing.
+
+### Two-way doors decided here
+
+- **Dot and ring look**: one ink colour at 20% for both (the calm look: no green as on Lichess, no grey-blue); a 30% dot; a ring round the taken piece rather than corner triangles. Tokens, so ticket 22 (dark) and the owner can retune them.
+- **The glow under a picked king**: the selection tint and the glow sit on one square (tint under, glow over), which reads purple-red. Left as is: the selection is momentary.
+- **Preset colours** (green, blue, grey) and their coordinate inks were picked here, checked at ≥ 4.5:1; grey is a warm grey to sit with the app's warm palette. Only green overrides `--last-move` (yellow); `--select` stays blue on every preset (visible on blue's light squares; blue's dark squares darken it).
+- **MutationObserver instead of a per-render layout effect** for the Tab stops (see above). The ticket's fallback ("if unreliable, leave it out") wasn't needed.
+- **The focus ring applies to every board**, not only Practice's (`.board-wrapper` pieces): the bot game's pieces are stops too, and Explore's and the display boards' aren't.
+- **Skip link lands on the first enabled button** in the foot (Hint, else Skip, else Next or a stop's action) rather than on the foot itself, so Enter then presses something; the foot (`tabIndex=-1`) is the fallback. Its click prevents the default because the hash is the route (a middle-click would open `#practice-actions`, the not-found page: accepted).
+- **The display boards keep their own last-move constants** (`background`), and BookBody's `still` pair (mini boards) isn't marked inert: it has nothing to focus.
+- **The 3D board's last-move plane follows `--last-move`** too (colour and alpha split), beyond the ticket's three constants, so green's yellow tint is the same on the stage.
+
+### Checks
+
+- After merging `feat/ui-ux` at ticket 18 (clean merge): `npm run lint` clean; `npm test` 89 files, 3092 passed (3 skipped); `npm run build` clean; `board`, `a11y`, `start` specs 35 passed.
+- After merging `feat/ui-ux` at ticket 15 (tickets 11 and 15 in): `npm run lint` clean; `npm test` 89 files, 3076 passed (3 skipped); `npm run build` clean. `E2E_PORT=5312 CI=1 npx playwright test` on `board`, `a11y`, `bots`, `practice-result`, `side-mark`, `games-stages` (59 passed), `daily-loop`, `credits`, `header` (33 passed) and `app.spec.ts -g "bot|Play on|practice"` (45 passed). The bot-game test now finds the board in `.game-shell` and the turn in `game-turn` (ticket 11 moved both).
+- After merging `feat/ui-ux` at ticket 16: `npm run lint` clean; `npm test` 87 files, 3060 passed (3 skipped); `npm run build` clean.
+- `E2E_PORT=5312 CI=1 npx playwright test e2e/board.spec.ts e2e/a11y.spec.ts e2e/practice-result.spec.ts e2e/games-stages.spec.ts e2e/bots.spec.ts e2e/side-mark.spec.ts`: 51 passed after the merge; `app`, `header`, `landing`, `chapters`, `tally`, `explore-sizes`: 145 passed, 1 failed under load (`reply chips: clicking one selects that child…`, a replay-timing assertion), which passed alone. Before the merge also `gallery`, `gallery-layout`, `games`, `games-book`, `landing` (115 passed) and `app`, `practice-result`, `bots`, `chapters`, `explore-sizes`, `header`, `side-mark`, `tally` (153 passed, 3 failed under load from parallel tickets' suites, all 3 passed alone: `branch replay: cancel and replay`, `zoom control`, `24b another opening`).

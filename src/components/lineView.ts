@@ -3,9 +3,7 @@ import { DEFAULT_POSITION } from 'chess.js'
 import { moveKey, positionKey } from '../tree/annotations'
 import { bandLine, formatPercent, moveLabel } from '../tree/format'
 import type { BandTree, EvalTable, Evaluation, NoteTable, OpeningTree, TreeNode } from '../tree/types'
-
-/** The last move's from/to squares (`--last-move` in App.css). */
-const HIGHLIGHT: CSSProperties = { background: 'var(--last-move)' }
+import { LAST_MOVE, checkLayers, paintSquares } from './boardMarks'
 
 export interface LineView {
   fen: string
@@ -27,7 +25,8 @@ export function lineView(
   return {
     fen,
     evaluation: evals.evals[positionKey(fen)],
-    squareStyles: current ? { [current.uci.slice(0, 2)]: HIGHLIGHT, [current.uci.slice(2, 4)]: HIGHLIGHT } : {},
+    // The last move's two squares, and the glow under a king it put in check.
+    squareStyles: current ? paintSquares([[current.uci.slice(0, 2), LAST_MOVE], [current.uci.slice(2, 4), LAST_MOVE], ...checkLayers(fen)]) : {},
     label: current ? moveLabel(cursor, current.san) : null,
     note: noteFor(notes, moves, cursor),
   }

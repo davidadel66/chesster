@@ -150,7 +150,12 @@ export function BoardPair({ move, orientation, still = false }: { move: DrillMov
                 <MiniBoard fen={chess.fen()} lastMove={[from, to]} orientation={orientation} />
               </div>
             ) : (
-              <Board fen={chess.fen()} orientation={orientation} options={{ id: `game-${b.key}`, allowDragging: false, squareStyles: { [from]: LAST_MOVE, [to]: LAST_MOVE }, showNotation: false }} />
+              <Board
+                fen={chess.fen()}
+                orientation={orientation}
+                inert
+                options={{ id: `game-${b.key}`, allowDragging: false, squareStyles: { [from]: LAST_MOVE, [to]: LAST_MOVE }, showNotation: false }}
+              />
             )}
           </figure>
         )

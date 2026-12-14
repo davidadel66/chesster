@@ -44,6 +44,7 @@ export function EngineShowcase({ config, active }: { config: OpeningConfig; acti
         <div className="engine-board">
           <Board
             fen={fen}
+            inert
             options={{
               id: 'landing-engine',
               allowDragging: false,

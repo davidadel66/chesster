@@ -1,5 +1,8 @@
 import type { ReactNode } from 'react'
 
+/** The foot's actions, where Practice's "Skip to controls" lands. */
+export const PRACTICE_ACTIONS_ID = 'practice-actions'
+
 /**
  * Under the board (practice-fork spec §8), one quiet row that wraps when the left side needs the width. Left: an
  * open note (easier-learning 04), else the wrong-move line, or the idea cue (at a punish's start with the side
@@ -13,7 +16,9 @@ export function PracticeFoot({ left, children, after }: { left: ReactNode; child
   return (
     <div className="practice-foot">
       <div className="practice-foot-left">{left}</div>
-      <div className="practice-foot-actions">{children}</div>
+      <div className="practice-foot-actions" id={PRACTICE_ACTIONS_ID} tabIndex={-1}>
+        {children}
+      </div>
       {after !== undefined && <div className="practice-foot-after">{after}</div>}
     </div>
   )
