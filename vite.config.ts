@@ -4,6 +4,7 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import type { Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { MANIFEST } from './src/pwa/manifest.ts'
 import { precacheFiles } from './src/pwa/precache.ts'
 import type { BuiltChunk } from './src/pwa/precache.ts'
 import { RUNTIME_CACHE } from './src/pwa/warm.ts'
@@ -47,22 +48,7 @@ export default defineConfig({
       injectRegister: false,
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
-      manifest: {
-        id: '/',
-        name: 'chesster',
-        short_name: 'chesster',
-        start_url: '/',
-        scope: '/',
-        display: 'standalone',
-        // The header's white (--surface) for the window's bar, the page's warm white (--bg) behind the splash.
-        theme_color: '#ffffff',
-        background_color: '#faf8f5',
-        icons: [
-          { src: '/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
-          { src: '/icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
-          { src: '/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
-        ],
-      },
+      manifest: { ...MANIFEST, icons: [...MANIFEST.icons] },
       workbox: {
         // A new version takes over at once, without a reload: the next load is the new version.
         skipWaiting: true,
