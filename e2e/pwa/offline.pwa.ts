@@ -114,7 +114,7 @@ test('the build has a manifest Chrome can install from, and a service worker', a
   const { errors } = await cdp.send('Page.getAppManifest');
   expect(errors).toEqual([]);
   const { installabilityErrors } = await cdp.send('Page.getInstallabilityErrors');
-  expect(installabilityErrors.filter((e) => e.errorId !== 'in-incognito')).toEqual([]);
+  expect(installabilityErrors).toEqual([]);
 });
 
 test('the precache holds the shell and the study app, never the engine, the gallery or an opening', async ({ page }) => {
