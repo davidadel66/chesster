@@ -1,6 +1,6 @@
 # 30: New moves per session follow the daily goal
 
-Status: built (feat/ui-ux-30)
+Status: done (merged into feat/ui-ux at 294cdd8)
 
 Blocked by: 16 (the session end's primary action, whose "Learn 10 more" text this changes)
 
