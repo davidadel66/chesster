@@ -1,6 +1,6 @@
 # 10: Profile: card-less around the player card
 
-Status: built (feat/ui-ux-10)
+Status: done (merged into feat/ui-ux at f91a598)
 
 Blocked by: 04 (both touch `ProfileSignIn.tsx`: the offline notice and the short error text)
 
