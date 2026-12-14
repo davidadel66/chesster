@@ -370,15 +370,20 @@ export function lastPractisedOpening(p: Progress, openingIds: readonly string[])
   let best: string | null = null
   let latest = -Infinity
   for (const id of openingIds) {
-    for (const key of entryOf(p, id)?.moves ?? []) {
-      const last = memoryOf(p, key)?.last
-      if (last !== undefined && last > latest) {
-        latest = last
-        best = id
-      }
+    const last = lastReviewIn(p, id)
+    if (last > latest) {
+      latest = last
+      best = id
     }
   }
   return best
+}
+
+/** When the opening's latest review was: the latest `last` of its indexed moves (-Infinity with none reviewed). */
+function lastReviewIn(p: Progress, openingId: string): number {
+  let latest = -Infinity
+  for (const key of entryOf(p, openingId)?.moves ?? []) latest = Math.max(latest, memoryOf(p, key)?.last ?? -Infinity)
+  return latest
 }
 
 /**
@@ -474,6 +479,22 @@ export function dueTotal(p: Progress, now: number, openingId?: string): number {
     for (const k of entry.punishes) keys.add(k)
   }
   return [...keys].filter((k) => isDue(p, k, now)).length
+}
+
+/**
+ * Where "Review · N due" goes (ui-ux 4.1, decisions #10): of `openingIds`, the opening with the most moves due
+ * at `now` (`dueCount`, punishes included), with that count; between equal counts the one practised last (as
+ * `lastPractisedOpening`; a review both share goes to the earlier in `openingIds`). Null when none has a move due.
+ */
+export function reviewTarget(p: Progress, now: number, openingIds: readonly string[]): { openingId: string; due: number } | null {
+  let best: { openingId: string; due: number; last: number } | null = null
+  for (const openingId of openingIds) {
+    const due = dueCount(p, openingId, now)
+    if (due === 0) continue
+    const last = lastReviewIn(p, openingId)
+    if (best === null || due > best.due || (due === best.due && last > best.last)) best = { openingId, due, last }
+  }
+  return best && { openingId: best.openingId, due: best.due }
 }
 
 /**

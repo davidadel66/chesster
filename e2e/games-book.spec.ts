@@ -6,6 +6,7 @@ import type { AnalysedGame } from '../src/analysis/aggregate';
 import { afterBookCurve, bookExits, dumbbell, habitAndMore, habitHeading, hotspotMeta, hotspotTitle, hotspots, openingRows } from '../src/analysis/book';
 import { gameDrill, moveSentence } from '../src/analysis/oneGame';
 import { playUci } from '../src/tree/format';
+import { GAMES_EXEMPT, boxesIn } from './cardless';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
 import { LONG, SHORT, analysedFixtures } from './fakes/analysis';
@@ -181,12 +182,12 @@ test('the costliest slip: an opening where no hotspot repeats shows the same car
   await expect(dialog.getByTestId('game-move-line')).toHaveText(moveSentence(gameDrill(list.find((g) => g.id === next.game)!).moves[next.ply]));
 });
 
-test('390px wide: the openings a row of chips, the habit’s boards stacked, no sideways scroll', async ({ page }) => {
+test('390px wide: the openings a row of tabs, the habit’s boards stacked, no sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seededPage(page);
   expect(await pageOverflow(page), 'sideways overflow').toBeLessThanOrEqual(0);
   const chips = await Promise.all([0, 1].map(async (i) => (await page.getByTestId('book-opening').nth(i).boundingBox())!));
-  expect(Math.abs(chips[0].y - chips[1].y), 'the chips in one row').toBeLessThan(2);
+  expect(Math.abs(chips[0].y - chips[1].y), 'the openings in one row').toBeLessThan(2);
   const card = page.getByTestId('book-habit');
   const played = (await card.getByTestId('game-board-played').boundingBox())!;
   const best = (await card.getByTestId('game-board-best').boundingBox())!;
@@ -196,4 +197,84 @@ test('390px wide: the openings a row of chips, the habit’s boards stacked, no 
     expect(box.x + box.width, `${id} fits`).toBeLessThanOrEqual(390);
   }
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/book-390.png`, fullPage: true });
+});
+
+// ---- Card-less (ui-ux 09, plan 6.2): lines, spacing and type; the costliest habit the page's one tinted band. ----
+
+/** A colour token as the browser computes it (`rgb(…)`). */
+const tokenRgb = (page: Page, token: string) =>
+  page.evaluate((t) => {
+    const d = (globalThis as unknown as { document: { createElement(t: string): { style: Record<string, string> }; body: { append(e: unknown): void } } }).document;
+    const probe = d.createElement('i');
+    probe.style.color = `var(${t})`;
+    d.body.append(probe);
+    const rgb = (globalThis as unknown as { getComputedStyle(e: unknown): { color: string } }).getComputedStyle(probe).color;
+    (probe as unknown as { remove(): void }).remove();
+    return rgb;
+  }, token);
+const css = (l: Locator, prop: string) => l.evaluate((e, p) => (globalThis as unknown as { getComputedStyle(e: unknown): Record<string, string> }).getComputedStyle(e)[p], prop);
+
+test('card-less at 1440×900: only the costliest habit is tinted; no section, tile, opening row, chart or list draws a border or a shadow; one filled button', async ({ page }) => {
+  await seededPage(page);
+  const main = page.getByTestId('games-page').locator('main');
+  const habit = page.getByTestId('book-habit');
+  expect(await css(habit, 'backgroundColor'), 'the habit: the one tinted band').toBe(await tokenRgb(page, '--surface-2'));
+  expect(await css(habit, 'borderRadius'), 'edge to edge, no radius').toBe('0px');
+  const fills = ['[data-testid="book-habit"]', '.btn-primary', '[role="tab"][aria-selected="true"]'].join(', ');
+  expect(await boxesIn(main, { exempt: GAMES_EXEMPT, fills })).toEqual([]);
+  await expect(main.locator('.btn-primary'), 'one filled button: Practise this line').toHaveCount(1);
+  await expect(main.locator('.btn-primary')).toHaveText('Practise this line');
+  // The habit spans its column: as wide as the numbers above it.
+  const tiles = (await page.getByTestId('book-tiles').boundingBox())!;
+  const band = (await habit.boundingBox())!;
+  expect(Math.abs(band.x - tiles.x) + Math.abs(band.width - tiles.width), 'edge to edge of its column').toBeLessThan(2);
+
+  // The King's Pawn Game has one more hotspot: a hairline row, its actions text.
+  await page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]').click();
+  await expect(page.getByTestId('book-hotspot')).toHaveCount(1);
+  expect(await boxesIn(main, { exempt: GAMES_EXEMPT, fills })).toEqual([]);
+  await expect(main.locator('.btn-primary'), 'still one filled button').toHaveCount(1);
+});
+
+test('card-less: the chosen opening has a 2px accent left rule; the stage strip has no frame, hairlines above and below, and each tab is topped by its stage colour', async ({ page }) => {
+  await seededPage(page);
+  const accent = await tokenRgb(page, '--accent');
+  const chosen = page.locator('[data-testid="book-opening"][aria-pressed="true"]');
+  expect(await css(chosen, 'borderLeftWidth')).toBe('2px');
+  expect(await css(chosen, 'borderLeftStyle')).toBe('solid');
+  expect(await css(chosen, 'borderLeftColor')).toBe(accent);
+  const other = page.locator('[data-testid="book-opening"][aria-pressed="false"]').first();
+  expect(await css(other, 'borderLeftColor'), 'only the chosen one is marked').not.toBe(accent);
+  await page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]').click();
+  expect(await css(page.locator('[data-testid="book-opening"][data-opening="kings-pawn"]'), 'borderLeftColor'), 'the mark follows the pick').toBe(accent);
+
+  const strip = page.getByTestId('stage-strip');
+  expect(await boxesIn(strip, { exempt: '.stage-seg-bar', fills: '[role="tab"][aria-selected="true"]' }).then((b) => b.filter((x) => !x.startsWith('div.stage-strip'))), 'no tab draws a box').toEqual([]);
+  for (const [prop, want] of [
+    ['boxShadow', 'none'],
+    ['backgroundColor', 'rgba(0, 0, 0, 0)'],
+    ['borderRadius', '0px'],
+    ['borderLeftStyle', 'none'],
+    ['borderRightStyle', 'none'],
+    ['borderTopWidth', '1px'],
+    ['borderBottomWidth', '1px'],
+  ] as const)
+    expect(await css(strip, prop), `the strip's ${prop}`).toBe(want);
+  for (const [stage, token] of [
+    ['book', '--stage-book'],
+    ['afterBook', '--stage-after-book'],
+    ['middlegame', '--stage-middlegame'],
+    ['endgame', '--stage-endgame'],
+  ] as const) {
+    const tab = page.getByTestId(`stage-${stage}`);
+    const rule = tab.locator('.stage-seg-bar');
+    const [t, r] = [(await tab.boundingBox())!, (await rule.boundingBox())!];
+    expect(Math.abs(r.y - t.y), `${stage}: the rule tops the tab`).toBeLessThan(1);
+    expect(Math.abs(r.width - t.width), `${stage}: the rule spans the tab`).toBeLessThan(1);
+    expect(r.height, `${stage}: a rule, not a bar`).toBeLessThanOrEqual(4);
+    expect(await css(rule, 'backgroundColor')).toBe(await tokenRgb(page, token));
+    expect(await css(tab, 'borderRadius'), `${stage}: square`).toBe('0px');
+  }
+  expect(await css(page.getByTestId('stage-book'), 'backgroundColor'), 'the focused tab: a light tint').toBe(await tokenRgb(page, '--surface-2'));
+  expect(await css(page.getByTestId('stage-middlegame'), 'backgroundColor'), 'the others: on the page').toBe('rgba(0, 0, 0, 0)');
 });
