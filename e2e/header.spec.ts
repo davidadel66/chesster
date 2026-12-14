@@ -61,6 +61,11 @@ const SICILIAN_LAST = {
   days: {},
   goal: 20,
 };
+/** The same two openings, the Sicilian practised last, but nothing due before 2099. */
+const NOTHING_DUE = {
+  ...SICILIAN_LAST,
+  moves: { 'it|1': { ...learning(DAY), due: '2099-01-01' }, 'sic|1': { ...learning(DAY + 60_000), due: '2099-01-01' } },
+};
 
 test('every page has the one header: brand, Openings, Progress, My Games in that order, its own link marked as the current page, then the account chip', async ({ page }) => {
   // Seven full loads, two of them the gallery's three.js stage under SwiftShader, which is slow.
@@ -120,15 +125,35 @@ test('landing: "Start learning" is the one button; a fresh visitor goes straight
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
 });
 
-test('landing: with progress, "Start learning" opens the opening practised last', async ({ page }) => {
+test('landing: with progress and nothing due, "Start learning" opens the opening practised last, in Explore', async ({ page }) => {
   await installFakeSupabase(page);
-  await storeProgress(page, SICILIAN_LAST);
+  await storeProgress(page, NOTHING_DUE);
   await open(page, '#/', 'landing');
+  await expect(page.getByTestId('nav-start')).toHaveText('Start learning');
   await expect(page.getByTestId('nav-start')).toHaveAttribute('href', '#/learn/sicilian');
+  await expect(page.getByTestId('cta-start')).toHaveText('Start learning');
   await expect(page.getByTestId('cta-start')).toHaveAttribute('href', '#/learn/sicilian');
   await page.getByTestId('cta-start').click();
   await expect.poll(() => hashOf(page)).toBe('#/learn/sicilian');
   await expect(page.locator('.app-header h1')).toContainText('Sicilian Defense');
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('landing: with moves due, the one button reads "Review · N due" (N across your openings) and opens Practice on the opening with the most due, ties to the one practised last', async ({ page }) => {
+  await installFakeSupabase(page);
+  // One move due in the Italian, one in the Sicilian: a tie, and the Sicilian was practised last.
+  await storeProgress(page, SICILIAN_LAST);
+  await open(page, '#/', 'landing');
+  for (const id of ['nav-start', 'cta-start']) {
+    await expect(page.getByTestId(id), id).toHaveText('Review · 2 due');
+    await expect(page.getByTestId(id), id).toHaveAttribute('href', '#/learn/sicilian?mode=practice');
+  }
+  // Still the one button: every button-styled link on the landing reads the same.
+  await expect(page.locator('.landing a.btn-primary, .landing a.btn-secondary')).toHaveText(['Review · 2 due', 'Review · 2 due']);
+  await page.getByTestId('cta-start').click();
+  await expect.poll(() => hashOf(page)).toBe('#/learn/sicilian?mode=practice');
+  await expect(page.locator('.app-header h1')).toContainText('Sicilian Defense');
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('a Practise link opens Practice; the same opening without ?mode=practice opens Explore as before', async ({ page }) => {
@@ -148,6 +173,34 @@ test('a Practise link opens Practice; the same opening without ?mode=practice op
   await open(page, '#/learn/sicilian', 'mode-explore');
   await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.tree-panel')).toHaveCount(1);
+});
+
+test('progress: "N moves due" opens Practice on the opening with the most due, not the one practised last', async ({ page }) => {
+  await installFakeSupabase(page);
+  // Two due in the Italian, one in the Sicilian, which was practised last.
+  await storeProgress(page, {
+    ...SICILIAN_LAST,
+    moves: { ...SICILIAN_LAST.moves, 'it|2': learning(DAY) },
+    openingIndex: { ...SICILIAN_LAST.openingIndex, italian: { moves: ['it|1', 'it|2'], punishes: [] } },
+  });
+  await open(page, '#/progress', 'progress-page');
+  await expect(page.getByTestId('progress-due-total')).toHaveText('3 moves due');
+  const link = page.getByTestId('progress-due-link');
+  await expect(link).toHaveText('3 moves due');
+  await expect(link).toHaveAttribute('href', '#/learn/italian?mode=practice');
+  await link.click();
+  await expect.poll(() => hashOf(page)).toBe('#/learn/italian?mode=practice');
+  await expect(page.locator('.app-header h1')).toContainText('Italian Game');
+  await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('progress: with nothing due, "0 moves due" is plain text', async ({ page }) => {
+  await installFakeSupabase(page);
+  await storeProgress(page, NOTHING_DUE);
+  await open(page, '#/progress', 'progress-page');
+  await expect(page.getByTestId('progress-due-total')).toHaveText('0 moves due');
+  await expect(page.getByTestId('progress-due-link')).toHaveCount(0);
+  await expect(page.getByTestId('progress-summary').locator('.progress-summary-due a')).toHaveCount(0);
 });
 
 test('a node link opens Explore on that node; with ?mode=practice it opens Practice on the line through it', async ({ page }) => {

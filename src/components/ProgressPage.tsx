@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { OPENINGS } from '../openings'
+import { AVAILABLE, OPENINGS } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import {
   GOALS,
@@ -10,6 +10,7 @@ import {
   isStarted,
   mastery,
   punishMastery,
+  reviewTarget,
   stateCounts,
   streak,
   todayTally,
@@ -70,7 +71,7 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
           <>
             <div className="progress-summary" data-testid="progress-summary">
               <Today progress={progress} now={now} onGoalChange={onGoalChange} />
-              <DueTotal due={dueTotal(progress, now)} />
+              <DueTotal due={dueTotal(progress, now)} target={reviewTarget(progress, now, AVAILABLE)?.openingId ?? null} />
             </div>
             {groups.map(({ side, label, openings }) => (
               <section
@@ -218,12 +219,27 @@ function Today({ progress, now, onGoalChange }: TodayProps) {
   )
 }
 
-/** Your moves due now, across every opening (a move shared by several counts once). */
-function DueTotal({ due }: { due: number }) {
+/**
+ * Your moves due now, across every opening (a move shared by several counts once). With some due, the count is
+ * the link to them (ui-ux 4.1): Practice on `target`, the opening with the most due.
+ */
+function DueTotal({ due, target }: { due: number; target: string | null }) {
+  const words = `${due === 1 ? 'move' : 'moves'} due`
+  const count = (
+    <>
+      <span className="progress-due-count">{due}</span> <span className="progress-due-words">{words}</span>
+    </>
+  )
   return (
     <section className="progress-summary-due" aria-label="Due" data-due={due > 0 ? 'some' : 'none'}>
       <p className="progress-due-total" data-testid="progress-due-total">
-        <span className="progress-due-count">{due}</span> {due === 1 ? 'move' : 'moves'} due
+        {target === null ? (
+          count
+        ) : (
+          <a href={learnHash(target, undefined, 'practice')} className="progress-due-link" data-testid="progress-due-link" aria-label={`Review ${due} ${words}`}>
+            {count}
+          </a>
+        )}
       </p>
       <p className="progress-due-caption">{due > 0 ? 'across your openings' : 'You’re all caught up'}</p>
     </section>
