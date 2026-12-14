@@ -134,13 +134,28 @@ test('a line with no clean move reads in the danger tone', async ({ page }) => {
   await expect(outcome(page)).toHaveAttribute('data-tone', 'danger');
 });
 
-test('at 1366 × 650 a line’s result shares one row with Review · Play on · Next', async ({ page }) => {
-  await page.setViewportSize({ width: 1366, height: 650 });
+test('at 1366 × 768 a line’s result shares one row with Review · Play on · Analyse · Next', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
   await openPractice(page);
   await playLine(page);
   const result = await boxOf(outcome(page));
   const next = await boxOf(page.getByTestId('practice-next'));
   expect(Math.abs(result.y + result.height / 2 - (next.y + next.height / 2)), 'the result and Next on one row').toBeLessThan(8);
+});
+
+// With Analyse (ui-ux 24) the five actions and the result don't fit a 406px foot: the foot wraps, as it does when
+// its row is too narrow (a phone, a long "Session done"), the actions flush right under the result, all in view.
+test('at 1366 × 650 a line’s result has its row and the actions the next, flush right, both under the board and in view', async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 650 });
+  await openPractice(page);
+  await playLine(page);
+  const board = await boxOf(page.locator('.practice-board'));
+  const result = await boxOf(outcome(page));
+  const next = await boxOf(page.getByTestId('practice-next'));
+  expect(result.y, 'the result under the board').toBeGreaterThanOrEqual(board.y + board.height);
+  expect(next.y, 'the actions under the result').toBeGreaterThanOrEqual(result.y + result.height - 1);
+  expect(Math.abs(next.x + next.width - (board.x + board.width)), 'Next flush with the board’s right edge').toBeLessThan(12);
+  expect(next.y + next.height, 'in view').toBeLessThanOrEqual(650);
 });
 
 test('below 1100px (1000 × 800) the result takes the place of the line strip at a line’s end', async ({ page }) => {
