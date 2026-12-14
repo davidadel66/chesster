@@ -1,10 +1,10 @@
-import { Suspense, lazy } from 'react'
+import { Suspense, lazy, useState } from 'react'
 import { loadOpening } from '../data/registry'
 import { HeroBoard } from '../landing/HeroBoard'
 import { StorySection } from '../landing/StorySection'
 import { AVAILABLE, OPENINGS } from '../openings'
 import type { OpeningConfig } from '../openings'
-import { lastPractisedOpening } from '../progress/progress'
+import { dueTotal, lastPractisedOpening, reviewTarget } from '../progress/progress'
 import type { Progress } from '../progress/progress'
 import { learnHash } from '../route'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -16,11 +16,23 @@ const StoryBelowFold = lazy(() => import('../landing/StoryBelowFold'))
 const ITALIAN = OPENINGS.find((o) => o.id === 'italian') as OpeningConfig
 
 /**
+ * The landing's one call to action (ui-ux 4.1): with moves due, "Review · N due" (N across your openings, as on
+ * Progress) to Practice on the opening with the most due; else "Start learning" to the study app on the opening
+ * you practised last, else the Italian.
+ */
+function startAction(progress: Progress, now: number): { href: string; label: string } {
+  const target = reviewTarget(progress, now, AVAILABLE)
+  if (target !== null) return { href: learnHash(target.openingId, undefined, 'practice'), label: `Review · ${dueTotal(progress, now)} due` }
+  return { href: learnHash(lastPractisedOpening(progress, AVAILABLE) ?? 'italian'), label: 'Start learning' }
+}
+
+/**
  * Landing page (`#/`): the sticky nav, the hero with its looping board, then the story sections. Its one
- * call to action, "Start learning", opens the study app on the opening you practised last, else the Italian.
+ * call to action (`startAction`) is in the nav and the hero.
  */
 export function Landing({ progress }: { progress: Progress }) {
-  const startHref = learnHash(lastPractisedOpening(progress, AVAILABLE) ?? 'italian')
+  const [now] = useState(Date.now) // fixed per visit: the page remounts on every route change
+  const start = startAction(progress, now)
   void loadOpening('italian') // start the §02/§03 data load now (cached, so re-renders reuse it)
   return (
     <div className="landing" data-testid="landing">
@@ -28,8 +40,8 @@ export function Landing({ progress }: { progress: Progress }) {
         current={null}
         testId="landing-nav"
         end={
-          <a href={startHref} className="btn-primary" data-testid="nav-start">
-            Start learning
+          <a href={start.href} className="btn-primary" data-testid="nav-start">
+            {start.label}
           </a>
         }
       />
@@ -48,8 +60,8 @@ export function Landing({ progress }: { progress: Progress }) {
                   until it’s automatic.
                 </p>
                 <div className="hero-ctas">
-                  <a href={startHref} className="btn-primary btn-large btn-hero" data-testid="cta-start">
-                    Start learning
+                  <a href={start.href} className="btn-primary btn-large btn-hero" data-testid="cta-start">
+                    {start.label}
                   </a>
                 </div>
               </div>

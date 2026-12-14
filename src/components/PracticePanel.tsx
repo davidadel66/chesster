@@ -65,6 +65,9 @@ const RING: CSSProperties = { boxShadow: 'inset 0 0 0 4px var(--hint-ring)' }
 
 const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
 
+/** The key a primary foot action answers to (Next, a stop's one action): shown, not read (the button is). */
+const ENTER_KEY = <kbd aria-hidden="true">↵</kbd>
+
 /** One of your moves played by hand on a line: its ply and whether its review was clean. */
 export interface HandMove {
   ply: number
@@ -313,14 +316,17 @@ export function PracticePanel({
     return () => clearTimeout(timer)
   }, [drill.status, stopped, noteOpen])
 
-  // Enter is Next (a button or link in focus keeps the key).
+  // A stop's one action (ui-ux 4.2): Keep going, Learn 10 more, Next chapter, or Review anyway when caught up.
+  const stopAction = stop === 'more' ? onKeepGoing : stop === 'cap' ? onLearnMore : stop === 'chapter-done' ? onNextChapter : stop === 'caught-up' ? onReviewAnyway : null
+  // Enter is the next step: Next after a line, else a stop's one action (a button or link in focus keeps the key).
   const complete = drill.status === 'complete'
+  const enter = useEffectEvent(() => (stopAction !== null ? stopAction() : nextLine()))
   useEffect(() => {
-    if (!complete || stopped) return
+    if (!complete && !stopped) return
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Enter' || (e.target instanceof Element && e.target.closest('button, a, input, select, textarea'))) return
       e.preventDefault()
-      nextLine()
+      enter()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -464,6 +470,9 @@ export function PracticePanel({
   else if (opponentToMove) status = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
   else if (wrong) status = alsoGoodNow ? 'Also good' : 'Not quite'
   else status = kind === 'punish' ? 'Punish it' : 'Your move'
+  // A punish at desktop width, before your first try (ui-ux 4.5): the status title in the foot, in the cue's place
+  // (Punish has no cues). Below 1100px the line so far is there instead.
+  const punishIt = wide && kind === 'punish' && status === 'Punish it' && !attemptedWrong
   // After the plan's last line the session's result is the status; the line's own follows, named. A line with no
   // move played by hand has no count to say ("Line complete!" alone, never "0 of 0").
   const lineSaid = !complete || counted === null ? null : sessionDone ? `This line: ${counted}` : counted
@@ -576,6 +585,10 @@ export function PracticePanel({
                   <Unbroken text={cue.text} />
                 </span>
               </p>
+            ) : punishIt ? (
+              <p className="practice-cue" data-testid="practice-punish-it">
+                {status}
+              </p>
             ) : outcome !== null ? (
               <p className="practice-outcome" data-testid="practice-outcome" data-tone={outcome.tone}>
                 {outcome.tone === 'success' && (
@@ -625,17 +638,18 @@ export function PracticePanel({
           )}
           {complete && !stopped && (
             <button type="button" data-primary data-testid="practice-next" onClick={onNextLine}>
-              Next <kbd aria-hidden="true">↵</kbd>
+              Next {ENTER_KEY}
             </button>
           )}
+          {/* A stop's one action is the primary one, with ↵ as Next has; Review anyway beside Next chapter stays plain. */}
           {stop === 'more' && (
             <button type="button" data-primary data-testid="practice-keep-going" onClick={onKeepGoing}>
-              Keep going
+              Keep going {ENTER_KEY}
             </button>
           )}
           {stop === 'cap' && (
             <button type="button" data-primary data-testid="practice-learn-more" onClick={onLearnMore}>
-              Learn {NEW_PER_SESSION} more
+              Learn {NEW_PER_SESSION} more {ENTER_KEY}
             </button>
           )}
           {stop === 'chapter-done' && (
@@ -645,12 +659,12 @@ export function PracticePanel({
           )}
           {stop === 'chapter-done' && (
             <button type="button" data-primary data-testid="practice-next-chapter" onClick={onNextChapter}>
-              Next chapter
+              Next chapter {ENTER_KEY}
             </button>
           )}
           {stop === 'caught-up' && (
             <button type="button" data-primary data-testid="practice-review-anyway" onClick={onReviewAnyway}>
-              Review anyway
+              Review anyway {ENTER_KEY}
             </button>
           )}
         </PracticeFoot>
