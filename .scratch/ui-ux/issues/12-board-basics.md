@@ -1,6 +1,6 @@
 # 12: Board basics: dots, check, colours, focus
 
-Status: built (feat/ui-ux-12)
+Status: done (merged into feat/ui-ux at baf1b32)
 
 Blocked by: 05 (Explore's board column and `ExplorePanel` are restyled there; this ticket edits the same files)
 
