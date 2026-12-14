@@ -14,8 +14,9 @@ interface GalleryStatsProps {
 }
 
 /**
- * The right column: identity (with your first move as Black), W/D/L, four numbers, your readiness
- * ("Ready N", or "Not started") and the study CTA.
+ * The right column (under the stage on a phone): identity (with your first move as Black), W/D/L, four numbers
+ * split by a hairline cross, your readiness as one line ("Ready N" over its bar, or "Not started") and the
+ * study CTA, the screen's one filled button.
  */
 export function GalleryStats({ config, stats, index, count, known }: GalleryStatsProps) {
   const { opening, white, draws, black } = stats
@@ -65,14 +66,9 @@ export function GalleryStats({ config, stats, index, count, known }: GalleryStat
         ))}
       </div>
       <div className="g-mastery" data-started={known !== null}>
-        <div className="g-mastery-text">
-          <span className="g-mastery-value" data-testid="gallery-mastery">
-            {known === null ? 'Not started' : `Ready ${known}`}
-          </span>
-          <span className="g-mastery-caption">
-            {known === null ? 'You haven’t practised it' : 'of 100: your moves, punishes and games'}
-          </span>
-        </div>
+        <span className="g-mastery-value" data-testid="gallery-mastery">
+          {known === null ? 'Not started' : `Ready ${known}`}
+        </span>
         <div className="g-mastery-bar" aria-hidden="true">
           <span style={{ width: `${known ?? 0}%` }} />
         </div>

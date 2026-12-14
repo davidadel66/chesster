@@ -56,94 +56,88 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
         <h1>Progress</h1>
         {!persisted && (
           <p className="progress-notice" role="status" data-testid="progress-storage-notice">
-            Progress can’t be saved in this browser (a private window or blocked site data), so it only lasts until
-            you close this tab.
+            Progress can’t be saved in this browser, so it lasts until you close this tab.
           </p>
         )}
-        <div className="progress-dashboard">
-          <div className="progress-col">
-            {!hasPractised(progress) ? (
-              <div className="progress-empty" data-testid="progress-empty">
-                <p className="progress-empty-title">Practise any opening to start your streak.</p>
-                <p>Every move you play in Practice is remembered here, with what you know and what’s due.</p>
-                <a href="#/openings" className="btn-primary" data-testid="progress-openings">
-                  Browse openings
-                </a>
-              </div>
-            ) : (
-              <>
-                <div className="progress-summary">
-                  <Today progress={progress} now={now} onGoalChange={onGoalChange} />
-                  <DueTotal due={dueTotal(progress, now)} />
-                </div>
-                {groups.map(({ side, label, openings }) => (
-                  <section
-                    key={side}
-                    className="progress-group"
-                    data-testid="progress-group"
-                    data-side={side}
-                    aria-labelledby={`progress-group-${side}`}
-                  >
-                    <h2 id={`progress-group-${side}`} className="progress-group-title">
-                      <SideMark side={side} />
-                      As {label}
-                    </h2>
-                    <ul className="progress-openings">
-                      {openings.map((opening) => (
-                        <OpeningProgress key={opening.id} opening={opening} progress={progress} now={now} />
-                      ))}
-                    </ul>
-                  </section>
-                ))}
-                <div className="progress-reset">
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    data-testid="progress-reset"
-                    onClick={() => confirmRef.current?.showModal()}
-                  >
-                    Reset progress
-                  </button>
-                </div>
-                <dialog
-                  ref={confirmRef}
-                  className="progress-dialog"
-                  data-testid="progress-reset-dialog"
-                  aria-labelledby="progress-reset-title"
-                  aria-describedby="progress-reset-text"
+        {!hasPractised(progress) ? (
+          <section className="progress-empty" data-testid="progress-empty" aria-labelledby="progress-empty-title">
+            <h2 id="progress-empty-title">Practise any opening to start your streak.</h2>
+            <a href="#/openings" className="btn-primary" data-testid="progress-openings">
+              Browse openings
+            </a>
+          </section>
+        ) : (
+          <>
+            <div className="progress-summary" data-testid="progress-summary">
+              <Today progress={progress} now={now} onGoalChange={onGoalChange} />
+              <DueTotal due={dueTotal(progress, now)} />
+            </div>
+            {groups.map(({ side, label, openings }) => (
+              <section
+                key={side}
+                className="progress-group"
+                data-testid="progress-group"
+                data-side={side}
+                aria-labelledby={`progress-group-${side}`}
+              >
+                <h2 id={`progress-group-${side}`} className="progress-group-title">
+                  <SideMark side={side} />
+                  As {label}
+                </h2>
+                <ul className="progress-openings">
+                  {openings.map((opening) => (
+                    <OpeningProgress key={opening.id} opening={opening} progress={progress} now={now} />
+                  ))}
+                </ul>
+              </section>
+            ))}
+            <div className="progress-reset">
+              <button
+                type="button"
+                className="progress-reset-button"
+                data-testid="progress-reset"
+                onClick={() => confirmRef.current?.showModal()}
+              >
+                Reset progress
+              </button>
+            </div>
+            <dialog
+              ref={confirmRef}
+              className="progress-dialog"
+              data-testid="progress-reset-dialog"
+              aria-labelledby="progress-reset-title"
+              aria-describedby="progress-reset-text"
+            >
+              <h2 id="progress-reset-title">Reset progress?</h2>
+              <p id="progress-reset-text">
+                This forgets every move you’ve practised, your daily tallies and your streak, and sets your daily
+                goal back to 20. It can’t be undone.
+              </p>
+              <div className="progress-dialog-actions">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  data-testid="progress-reset-cancel"
+                  autoFocus
+                  onClick={() => confirmRef.current?.close()}
                 >
-                  <h2 id="progress-reset-title">Reset progress?</h2>
-                  <p id="progress-reset-text">
-                    This forgets every move you’ve practised, your daily tallies and your streak, and sets your daily
-                    goal back to 20. It can’t be undone.
-                  </p>
-                  <div className="progress-dialog-actions">
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      data-testid="progress-reset-cancel"
-                      autoFocus
-                      onClick={() => confirmRef.current?.close()}
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-danger"
-                      data-testid="progress-reset-confirm"
-                      onClick={() => {
-                        confirmRef.current?.close()
-                        onReset()
-                      }}
-                    >
-                      Reset progress
-                    </button>
-                  </div>
-                </dialog>
-              </>
-            )}
-          </div>
-        </div>
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="btn-danger"
+                  data-testid="progress-reset-confirm"
+                  onClick={() => {
+                    confirmRef.current?.close()
+                    onReset()
+                  }}
+                >
+                  Reset progress
+                </button>
+              </div>
+            </dialog>
+          </>
+        )}
       </main>
     </div>
   )
@@ -163,7 +157,7 @@ function Today({ progress, now, onGoalChange }: TodayProps) {
   const full = isFullDay(progress, now)
   return (
     <section
-      className="progress-today progress-card"
+      className="progress-today"
       data-testid="progress-today"
       data-met={met}
       data-full={full}
@@ -196,9 +190,11 @@ function Today({ progress, now, onGoalChange }: TodayProps) {
           </span>
           {extras.games >= 1 ? `${extras.games} ${extras.games === 1 ? 'game' : 'games'} played` : 'A bot game'}
         </li>
-        <li data-testid="today-full" data-done={full} className="progress-extra-full">
-          {full ? 'Full day' : 'Goal, a punish and a game make a full day'}
-        </li>
+        {full && (
+          <li data-testid="today-full" data-done="true" className="progress-extra-full">
+            Full day
+          </li>
+        )}
       </ul>
       <div className="progress-goal">
         <span id="progress-goal-label">Daily goal</span>
@@ -225,7 +221,7 @@ function Today({ progress, now, onGoalChange }: TodayProps) {
 /** Your moves due now, across every opening (a move shared by several counts once). */
 function DueTotal({ due }: { due: number }) {
   return (
-    <section className="progress-due-card progress-card" aria-label="Due" data-due={due > 0 ? 'some' : 'none'}>
+    <section className="progress-summary-due" aria-label="Due" data-due={due > 0 ? 'some' : 'none'}>
       <p className="progress-due-total" data-testid="progress-due-total">
         <span className="progress-due-count">{due}</span> {due === 1 ? 'move' : 'moves'} due
       </p>
@@ -250,7 +246,7 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
   const ready = readiness(progress, opening.id)
   const share = (n: number) => (total === 0 ? 0 : (100 * n) / total)
   return (
-    <li className="progress-opening progress-card" data-testid="progress-opening" data-opening={opening.id}>
+    <li className="progress-opening" data-testid="progress-opening" data-opening={opening.id}>
       <div className="progress-opening-head">
         <span className="progress-opening-name" data-testid="progress-opening-name">
           {opening.name}
@@ -258,7 +254,7 @@ function OpeningProgress({ opening, progress, now }: OpeningProgressProps) {
         <span className="progress-due" data-testid="progress-opening-due" data-due={due > 0 ? 'some' : 'none'}>
           {due} due
         </span>
-        <a href={learnHash(opening.id, undefined, 'practice')} className="btn-secondary progress-practice" data-testid="progress-practice">
+        <a href={learnHash(opening.id, undefined, 'practice')} className="progress-practice" data-testid="progress-practice">
           Practise
         </a>
       </div>

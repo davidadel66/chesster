@@ -1,6 +1,6 @@
 # 03: The header fits, and every tab has a title
 
-Status: built (feat/ui-ux-03)
+Status: done (merged into feat/ui-ux at d9ca082)
 
 Blocked by: 01 (tokens)
 
