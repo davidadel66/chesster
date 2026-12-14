@@ -1,6 +1,6 @@
 # 25: Model games: Guess the move
 
-Status: built (feat/ui-ux-25)
+Status: done (merged into feat/ui-ux at 514ab44)
 
 Blocked by: 02 (Practice's foot and result), 11 (the shell reused by a second mode: the bot game shows how)
 
