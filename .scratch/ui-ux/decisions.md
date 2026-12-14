@@ -1,0 +1,32 @@
+# UI/UX pass: decisions
+
+The plan is `plan.md` (synthesis of five research reports, a critic and a verifier; its "verifier's corrections" section overrides the items above it). `chrome-walk.md` holds the walk in the owner's Chrome. Research files and screenshots: `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/`.
+
+## Owner's answers
+
+- 2026-12-13: "yes go. do all of them" — after reading the eight-batch summary. Taken as approval of every batch and of the owner calls the plan lists as approvals (1.3 result off the board, 6.1 the Progress template, 6.2 My Games' phone rows, 7.1 the phone Practice header, 7.4 the PWA dependency, 4.6 the first-run picker now, 8.1, 8.6, 8.9). Product calls that need a real choice were asked separately (see Open below).
+
+## Calls made for the owner (two-way doors unless marked)
+
+1. **Order.** The design foundation (plan batch 5) goes first, alone, because it rewrites values across all of `src/App.css`; every later ticket builds on its tokens. Layout fixes and the card-less pass for a page are one ticket per page, so two tickets never restyle the same section.
+2. **Result off the board (1.3).** The line's result ("7 of 8 clean", "Session done · …", "All caught up …") sits in PracticeFoot's left slot. It replaces the LineStrip below 1100px and gives way to an open Why note. Tone: every move clean → success; any slip → neutral (no '!'); 0 clean of m > 0 → danger. A line with no move played by hand (m = 0, e.g. Review anyway on settled lines) shows "Line complete" with no count. The fork labels stay where practice-fork put them (no evidence they cover pieces).
+3. **The result survives a bot game (1.1).** `CompletedLine` in App carries the hand list, so Leave game shows the same result, cues and slip marks.
+4. **"Playable" copy (1.4).** `consequence.ts`'s playable verdict stops saying "also": the head stays "not quite", the slip stays (ADR 0014).
+5. **Landing strip (1.9).** The strip gets the White/Black toggle; this supersedes black-side story 42 and black-openings story 27 (the owner's "do all of them").
+6. **Settings gear (3.3).** At 390px a gear doesn't fit in every page's one-row header, so it lives in the study pages' end slot (Explore, Practice, the bot game), where sound and board matter. The board colour applies to every board in the app; settings are one guarded localStorage key, `chess-tree:prefs` = `{ sound: 'on' | 'off', board: 'wood' | 'green' | 'blue' | 'grey' }`, never in the progress record. M toggles sound on study pages.
+7. **Sound source (3.2).** Synthesised with Web Audio for now (a knock = a short band-passed noise burst plus a low sine; cues = soft sines): no files, no licence, no download. The six names (move, capture, check, wrong, done, end) are the seam, so recorded CC0 files or the owner's own recordings can replace them later. On by default; replay plies at about 0.4 gain.
+8. **Number style (5.3).** Headline numbers stay in the serif face (design-v2 and the prototype the owner saw: "12 of 20", "16 moves due"); numbers in rows, tables and inline stats are Inter with `tabular-nums`. One rule each.
+9. **Visual baselines (5.1).** No asserted screenshot baselines while the look changes (every ticket would rewrite binary baselines and conflict). Ticket 01 adds an axe check per route and a `npm run shots` capture script (git-ignored output) for before/after images; asserted baselines come in the last ticket once the look settles.
+10. **Review across openings (8.1).** A session still runs inside one opening (ADR 0011/0012). When it ends with nothing left due here and another opening has moves due, the session end's one action is "Next: {opening} · N due". The "Review · N due" link (4.1) opens the opening with the most due (ties: the one practised last).
+11. **First run (4.6).** No rating question; side, then opening, then straight into Practice.
+12. **Gallery knight (7.3).** A better procedural knight, no downloaded model.
+13. **Dark theme (8.9).** Follows the system setting (`prefers-color-scheme`), no in-app toggle; light stays the default look.
+14. **Docs.** Tickets don't edit `CLAUDE.md`, `CONTEXT.md` or `docs/BACKLOG.md` (they would conflict); each records its As built in its own ticket file, and the last ticket brings the docs up to date. New ADRs use the numbers their ticket names.
+15. **E2E in parallel.** `playwright.config.ts` reads `E2E_PORT` (default 5199) so ticket worktrees run their own dev servers.
+
+## Open (asked 2026-12-13)
+
+- The New allowance (10) vs the daily goal (20): a first session ends at "10 of 20 today".
+- Review reminders: need something to send them while the app is closed (ADR 0004 has no scheduled job).
+- Choosing your own repertoire move: the trees only hold lines after the taught move (ADR 0009).
+- More piece sets: needs files downloaded from lichess's repository.
