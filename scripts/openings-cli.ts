@@ -2,7 +2,7 @@ import { existsSync } from 'node:fs'
 import { OPENINGS, openingById } from '../src/openings'
 import type { OpeningConfig } from '../src/openings'
 
-export type DataKind = 'tree' | 'evals' | 'notes'
+export type DataKind = 'tree' | 'evals' | 'notes' | 'masters'
 
 /** `src/data/<id>.<kind>.json` — every opening's data path is derived from its id. */
 export const dataPath = (id: string, kind: DataKind): string => `src/data/${id}.${kind}.json`

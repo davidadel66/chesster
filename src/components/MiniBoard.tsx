@@ -1,9 +1,9 @@
 import { memo } from 'react'
-import { defaultPieces } from 'react-chessboard'
 import type { Side } from '../openings'
+import { usePieces } from '../pieces/pieceSets'
 import { boardCells } from './boardCells'
 
-/** The wood square colours: the `--square-light` / `--square-dark` tokens (also used by AnimatedBoard). */
+/** The square colours: the `--square-light` / `--square-dark` tokens, a board preset's or wood (also used by AnimatedBoard). */
 export const LIGHT = 'var(--square-light)'
 export const DARK = 'var(--square-dark)'
 
@@ -19,6 +19,7 @@ interface MiniBoardProps {
 
 /** Static board from the FEN's board field only (no chess.js); `orientation` at the bottom. Without a `size` it fills its container's width. */
 export const MiniBoard = memo(function MiniBoard({ fen, size, lastMove, orientation = 'white' }: MiniBoardProps) {
+  const pieces = usePieces() // the chosen set (ui-ux 26)
   const cell = size === undefined ? undefined : size / 8
   // Fluid: eight equal columns of square cells, as wide as the container.
   const fluid = cell === undefined ? ({ aspectRatio: '1' } as const) : undefined
@@ -41,7 +42,7 @@ export const MiniBoard = memo(function MiniBoard({ fen, size, lastMove, orientat
               backgroundImage: tinted ? LAST_MOVE_TINT : undefined,
             }}
           >
-            {piece && defaultPieces[(piece === piece.toUpperCase() ? 'w' : 'b') + piece.toUpperCase()]()}
+            {piece && pieces[(piece === piece.toUpperCase() ? 'w' : 'b') + piece.toUpperCase()]()}
           </div>
         )
       })}

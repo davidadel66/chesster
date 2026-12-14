@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { afterEach, describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { __setImporterForTest, loadOpening } from './registry';
+import { OpeningLoadError, __setImporterForTest, loadOpening } from './registry';
 import type { OpeningData } from './registry';
 import { AVAILABLE, OPENINGS, openingById } from '../openings';
 import type { OpeningId } from '../openings';
@@ -96,14 +96,30 @@ describe('loadOpening after a failed load', () => {
       return Promise.reject(new Error('chunk fetch failed'));
     });
     const failed = loadOpening('italian');
-    await expect(failed).rejects.toThrow('chunk fetch failed');
+    await expect(failed).rejects.toBeInstanceOf(OpeningLoadError);
     expect(loadOpening('italian')).toBe(failed);
     expect(calls).toBe(1);
   });
 
+  // ui-ux 05: the error boundary tells a failed load ("Couldn't load this opening.", Retry) from a render error.
+  it("a failed chunk import rejects with an OpeningLoadError naming the opening, the import's error as its cause", async () => {
+    const chunk = new TypeError('Failed to fetch dynamically imported module');
+    __setImporterForTest(() => Promise.reject(chunk));
+    const error = await loadOpening('italian').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(OpeningLoadError);
+    expect((error as OpeningLoadError).openingId).toBe('italian');
+    expect((error as OpeningLoadError).cause).toBe(chunk);
+  });
+
+  it('an id that is not available is not a load error (nothing was fetched)', async () => {
+    const error = await loadOpening('nope' as OpeningId).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect(error).not.toBeInstanceOf(OpeningLoadError);
+  });
+
   it('after the seam is restored (a reload, in the app), the opening loads again', async () => {
     __setImporterForTest(() => Promise.reject(new Error('offline')));
-    await expect(loadOpening('london')).rejects.toThrow('offline');
+    await expect(loadOpening('london')).rejects.toBeInstanceOf(OpeningLoadError);
     __setImporterForTest(null);
     expect((await loadOpening('london')).tree.openingId).toBe('london');
   });

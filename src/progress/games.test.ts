@@ -90,7 +90,7 @@ describe('games in the record', () => {
 })
 
 describe('the punish index', () => {
-  it('is written with the index, counts separately as punish mastery, and joins the due counts', async () => {
+  it('is written with the index, counts separately as punish mastery, and never joins the due counts (decisions #16)', async () => {
     const { setOpeningIndex, punishMastery, mastery, dueCount, dueTotal } = await import('./progress')
     let p = setOpeningIndex(emptyProgress(), 'italian', ['a|1', 'b|2'], ['c|3', 'd|4'])
     expect(p.openingIndex.italian).toEqual({ moves: ['a|1', 'b|2'], punishes: ['c|3', 'd|4'] })
@@ -98,8 +98,8 @@ describe('the punish index', () => {
     expect(punishMastery(p, 'italian')).toEqual({ known: 0, total: 2 })
     const now = new Date(2026, 9, 6, 12).getTime()
     p = { ...p, ...(await import('./progress')).recordReview(p, 'c|3', false, now) }
-    expect(dueCount(p, 'italian', now)).toBe(1)
-    expect(dueTotal(p, now)).toBe(1)
+    expect(dueCount(p, 'italian', now)).toBe(0)
+    expect(dueTotal(p, now)).toBe(0)
     // Without punish keys the punish index is left alone.
     p = setOpeningIndex(p, 'italian', ['a|1'])
     expect(p.openingIndex.italian.punishes).toEqual(['c|3', 'd|4'])

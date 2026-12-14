@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { gamesHash, learnHash, openingsHash, parseRoute } from './route';
+import { gamesHash, learnHash, openingsHash, parseRoute, startHash } from './route';
 import type { Route } from './route';
 
 // multi-opening spec §4.3: strip one leading '#', then one leading '/', then lowercase. Rules in order,
@@ -83,9 +83,42 @@ describe('parseRoute', () => {
     });
   });
 
+  // ui-ux ticket 18: the first run, one step at a time, keyed by the query so Back goes between the steps.
+  describe("'start' → the first run", () => {
+    it.each(['#/start', '#start', '/start', '#/Start', '#/start?', '#/start?side=', '#/start?side=red'])('parseRoute(%j) is its side step', (hash) => {
+      expect(parseRoute(hash)).toStrictEqual({ name: 'start' });
+    });
+
+    it.each(['white', 'black'] as const)("'start?side=%s' is that side's openings, and startHash writes it", (side) => {
+      expect(parseRoute(`#/start?side=${side}`)).toStrictEqual({ name: 'start', side });
+      expect(parseRoute(`#/Start?Side=${side.toUpperCase()}`)).toStrictEqual({ name: 'start', side });
+      expect(parseRoute(startHash(side))).toStrictEqual({ name: 'start', side });
+    });
+
+    it('startHash without a side is the side step', () => {
+      expect(startHash()).toBe('#/start');
+      expect(startHash('black')).toBe('#/start?side=black');
+      expect(parseRoute(startHash())).toStrictEqual({ name: 'start' });
+    });
+
+    it.each(['#/start/', '#/start/black', '#/starts'])('parseRoute(%j) → landing (exact segments only)', (hash) => {
+      expect(parseRoute(hash)).toStrictEqual(LANDING);
+    });
+  });
+
   describe("'profile' → the profile page", () => {
     it.each(['#/profile', '#profile', '/profile', '#/Profile'])('parseRoute(%j)', (hash) => {
       expect(parseRoute(hash)).toStrictEqual({ name: 'profile' });
+    });
+  });
+
+  describe("'credits' → the credits page (ui-ux 3.7)", () => {
+    it.each(['#/credits', '#credits', '/credits', '#/Credits'])('parseRoute(%j)', (hash) => {
+      expect(parseRoute(hash)).toStrictEqual({ name: 'credits' });
+    });
+
+    it.each(['#/credits/', '#/credit', '#/credits/pieces'])('parseRoute(%j) → landing (exact segment only)', (hash) => {
+      expect(parseRoute(hash)).toStrictEqual(LANDING);
     });
   });
 

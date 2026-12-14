@@ -1,6 +1,7 @@
 import type { Arrow } from 'react-chessboard'
 import { moveLabel } from '../tree/format'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
+import { cssToken, parseColour } from '../cssToken'
 import { nodeAtPly } from './lineView'
 
 /** One reply at the cursor's position (a child of the node there): picking it selects that child. */
@@ -44,24 +45,42 @@ export function optionsAt(tree: OpeningTree, band: BandTree, nodeId: string, cur
 
 /*
  * Arrow colours: react-chessboard draws each arrow with SVG `stroke`/`fill` attributes, which can't read CSS
- * variables, so (like src/gallery/stage/colors.ts) these mirror the App.css tokens named beside them. Its
+ * variables, so the ink (--text) and the accent (--accent) are read from the page's tokens when the arrows are
+ * built (ui-ux 22: a dark system's light ink draws light arrows), with the light theme's values as fallbacks. Its
  * arrow width is one setting for every arrow, so a reply's popularity shows as its arrow's alpha instead.
  */
-const INK = '28, 25, 23' // --text #1c1917
-const ACCENT = '29, 78, 216' // --accent #1d4ed8
+const INK = '28, 25, 23' // --text #1c1917 (light)
+const ACCENT = '29, 78, 216' // --accent #1d4ed8 (light)
 const MIN_ALPHA = 0.25 // the least popular reply
 const MAX_ALPHA = 0.7 // the most popular reply
 const HOT_ALPHA = 0.9 // the hovered option
 
+/** The arrows' two colours as `r, g, b` channels, for `rgba(…, alpha)`. */
+export interface ArrowColours {
+  ink: string
+  accent: string
+}
+
+/** A hex (#rgb, #rrggbb) or rgb()/rgba() colour as `r, g, b` (its alpha dropped); null for anything else. */
+function channels(css: string): string | null {
+  const c = parseColour(css)
+  return c === null ? null : `${c.r}, ${c.g}, ${c.b}`
+}
+
+/** The ink and the accent from the page's tokens (`read`: getComputedStyle on <html>), each falling back to light's. */
+export function arrowColours(read: (token: string) => string = cssToken): ArrowColours {
+  return { ink: channels(read('--text')) ?? INK, accent: channels(read('--accent')) ?? ACCENT }
+}
+
 /**
  * One arrow per option, opacity by share (relative to the most popular), and the `hoveredId` option's arrow
- * in the accent colour, last so it is drawn on top.
+ * in the accent colour, last so it is drawn on top. `colours`: read from the page's tokens unless given.
  */
-export function optionArrows(options: ReplyOption[], hoveredId: string | null): Arrow[] {
+export function optionArrows(options: ReplyOption[], hoveredId: string | null, colours: ArrowColours = arrowColours()): Arrow[] {
   const top = Math.max(...options.map((o) => o.share))
   const arrow = (o: ReplyOption): Arrow => {
     const alpha = MIN_ALPHA + (MAX_ALPHA - MIN_ALPHA) * (o.share / top)
-    const color = o.id === hoveredId ? `rgba(${ACCENT}, ${HOT_ALPHA})` : `rgba(${INK}, ${alpha.toFixed(2)})`
+    const color = o.id === hoveredId ? `rgba(${colours.accent}, ${HOT_ALPHA})` : `rgba(${colours.ink}, ${alpha.toFixed(2)})`
     return { startSquare: o.from, endSquare: o.to, color }
   }
   const hovered = options.filter((o) => o.id === hoveredId)

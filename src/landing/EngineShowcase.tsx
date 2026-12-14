@@ -1,16 +1,15 @@
 import { use, useEffect, useState } from 'react'
-import type { CSSProperties } from 'react'
 import { DEFAULT_POSITION } from 'chess.js'
 import { loadOpening } from '../data/registry'
 import { EvalBar } from '../components/EvalBar'
 import { MoveNote } from '../components/MoveNote'
 import { Board } from '../components/StudyBoard'
+import { LAST_MOVE } from '../components/boardMarks'
 import type { OpeningConfig } from '../openings'
 import { formatEval, moveKey, positionKey } from '../tree/annotations'
 import { moveLabel, replayUcis } from '../tree/format'
 
 export const ARROW_DELAY_MS = 400
-const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
 
 /** "Stockfish 19 (npm …)" → "Stockfish 19". */
 const engineName = (engine: string) => engine.split(' (')[0]
@@ -41,9 +40,10 @@ export function EngineShowcase({ config, active }: { config: OpeningConfig; acti
     <div className="engine-visual">
       <div className="engine-board-row">
         <EvalBar evaluation={evaluation} />
-        <div className="board-card engine-board">
+        <div className="engine-board">
           <Board
             fen={fen}
+            inert
             options={{
               id: 'landing-engine',
               allowDragging: false,

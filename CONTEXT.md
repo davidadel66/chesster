@@ -67,6 +67,14 @@ The three states of one of your moves. New: never reviewed. Learning: seen, or s
 **Due**:
 One of your moves whose next review has come.
 
+**Review · N due**:
+The one step to what is due: Practice on the opening with the most moves due (between equals, the one you practised last); N counts your moves due across your openings, never punishes (it opens Lines, which drills only your moves; Punish picks its due punishes by itself). It takes "Start learning"'s place on the landing, and "N moves due" on Progress leads to the same opening, once anything is due.
+_Avoid_: review queue, inbox
+
+**First run**:
+What "Start learning" opens while you have practised nothing: your side, then that side's openings as boards, then straight into Practice on the one you pick.
+_Avoid_: onboarding, tutorial
+
 **Mastery**:
 The share of an opening's moves for you that are Known.
 _Avoid_: completion, score
@@ -110,6 +118,13 @@ _Avoid_: branch, section, unit
 The lines a session will drill, in order, chosen from your progress when it starts and revised when you slip, skip a line or ask for more.
 _Avoid_: queue, playlist
 
+**New allowance**:
+How many New moves one session may introduce: the daily goal as the session starts (10, 20, 30 or 50), and the goal again each time you ask for more ("Learn {goal} more"), so a first session can reach the goal. A goal changed during a session counts from the next session or the next Learn more. Due moves don't count against it.
+
+**Line's result**:
+What the end of a line says: how many of the moves you played by hand were clean ("7 of 8 clean"). All clean reads as a success, any slip as neutral, none clean as a miss; a line where every move played itself says only "Line complete". A session's end says "Session done · n of m clean" over its lines. When nothing is left due in this opening and another has moves due, the session's end offers it: "Next: {opening} · N due".
+_Avoid_: score (that is your result over games), chip
+
 **Replay**:
 The moves at the start of a line that play by themselves because you already played them in this session.
 _Avoid_: intro, recap
@@ -129,6 +144,36 @@ _Avoid_: hint (that is the ladder), note (that is the full explanation), tip
 **Hint**:
 Help with the move you are on, as a ladder of rungs. On a New move: the idea cue (shown by itself), then the move shown, which you play yourself. On a Learning or Known move: the idea cue, then the piece highlighted, then the move shown. A wrong attempt climbs it too: straight to the move on a New move, one rung each otherwise. Any rung you ask for makes the review a slip.
 _Avoid_: show move (it is the last rung, not a separate thing)
+
+**Master game**:
+A game between strong players that follows an opening's trunk, from the Lichess masters database: up to three per opening, won (else drawn) by your side, at least 25 moves long. Practice's Masters replays one past the book.
+_Avoid_: model game, example game
+
+**Also good (Masters)**:
+At a position still in the opening's tree, the move Lines teaches when the master played another. It is a good guess, shown in the neutral tone, and the master's move then plays.
+_Avoid_: right, correct
+
+**Guess**:
+In Masters, your try at the master's next move on your side: guessed (the master's move), missed (another legal move; the master's move then plays) or skipped. A guess records nothing: it is not a review, and it doesn't count toward the daily goal.
+_Avoid_: review (that is a recall of your own move)
+
+## The board and settings
+
+**Settings**:
+What you choose for this device alone: sound on or off, the board preset and the piece set. Never part of your progress or your account.
+_Avoid_: preferences (in the UI), profile
+
+**Board preset**:
+One of four board colours, wood (the default), green, blue or grey; every board in the app uses the one chosen.
+_Avoid_: theme (the app's light or dark theme follows your system), skin
+
+**Piece set**:
+The pictures every board draws its pieces with: cburnett (the default), chessnut or celtic; every board in the app uses the one chosen.
+_Avoid_: theme, skin, style
+
+**Mark**:
+A ring or an arrow you draw on a board with the right mouse button (green; red with Shift or Ctrl; blue with Alt or Meta). Marks belong to the position: the next move clears them.
+_Avoid_: annotation, highlight (the last move's and the picked piece's squares are highlights the app draws)
 
 ## Your games
 

@@ -9,6 +9,7 @@ import { PLATFORMS, PLATFORM_LABEL, connectChesscom, connectLichess, disconnect,
 import type { Connection } from '../account/connections'
 import { countSiteGames } from '../account/games'
 import { useNow } from '../account/now'
+import { problemLine } from '../account/problems'
 import { callbackError, finishLichessConnect, forgetLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
 import {
   DELETE_WORD,
@@ -58,11 +59,12 @@ interface ProfilePageProps {
 
 /**
  * `#/profile`, the account hub: one state at a time (accounts off, checking the session, signed out with
- * Sign in, signed in). Signed in: the player card (name, ratings, the numbers and the last 28 days), the
- * connected sites as tiles (connecting starts a sync), then Sign out and a quiet Delete account. A new account
- * (nothing connected) gets the same page, inviting. Every notice sits beside the action that caused it. Keyed
- * by the account, so signing in as someone else starts the page over. `visitSync` (Root): the connected tiles
- * say Syncing while the sync on visit runs; its answer lands in the store.
+ * Sign in, signed in). Signed in: the player card (name, ratings, the numbers and the last 28 days; the page's
+ * one object), the sites as open columns under ink rules (connecting starts a sync), then Sign out and a quiet
+ * Delete account. A new account (nothing connected) gets the same page under "Bring your games". Every notice
+ * sits beside the action that caused it. Keyed by the account, so signing in as someone else starts the page
+ * over. `visitSync` (Root): the connected sites say Syncing while the sync on visit runs; its answer lands in
+ * the store.
  */
 export function ProfilePage({ visitSync, analysis, progress, now, account }: ProfilePageProps) {
   const session = useSession()
@@ -126,8 +128,6 @@ function AccountHub({ user, visitSync, analysis, progress, now: changedAt, accou
   )
 }
 
-const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${Math.abs(n)}` : '±0')
-
 interface CardProps {
   user: SessionUser
   games: Record<string, GameSummary> | null
@@ -170,7 +170,7 @@ function PlayerCard({ user, games, analysis, progress, now, fresh }: CardProps) 
         {chips.length > 0 && (
           <ul className="pf-ratings" aria-label="Ratings">
             {chips.map((c) => (
-              <RatingChipView key={c.site} chip={c} />
+              <RatingRow key={c.site} chip={c} />
             ))}
           </ul>
         )}
@@ -218,16 +218,26 @@ function PlayerCard({ user, games, analysis, progress, now, fresh }: CardProps) 
   )
 }
 
-function RatingChipView({ chip }: { chip: RatingChip }) {
+/** A site's rating as a text row on the card: site · speed, the rating, then its 30-day trend (an arrow in its colour). */
+function RatingRow({ chip }: { chip: RatingChip }) {
+  const trend = chip.change === null ? null : chip.change > 0 ? 'up' : chip.change < 0 ? 'down' : 'flat'
   return (
     <li className="pf-rating" data-testid={`profile-rating-${chip.site}`}>
-      <SiteMark site={chip.site} size={22} />
-      <span className="visually-hidden">{PLATFORM_LABEL[chip.site]} </span>
+      <span className="pf-rating-name">
+        {PLATFORM_LABEL[chip.site]} · {SPEED_LABEL[chip.speed]}
+      </span>
       <strong>{chip.rating}</strong>
-      <span className="pf-rating-speed">{SPEED_LABEL[chip.speed]}</span>
-      {chip.change !== null && (
-        <em data-trend={chip.change > 0 ? 'up' : chip.change < 0 ? 'down' : 'flat'} title="Over 30 days">
-          {signed(chip.change)}
+      {trend !== null && chip.change !== null && (
+        <em data-trend={trend} title="Over 30 days">
+          {trend === 'flat' ? (
+            '±0'
+          ) : (
+            <>
+              <span aria-hidden="true">{trend === 'up' ? '↑' : '↓'}</span>
+              <span className="visually-hidden">{trend} </span>
+              {Math.abs(chip.change)}
+            </>
+          )}
         </em>
       )}
     </li>
@@ -423,7 +433,7 @@ function Connections({ userId, account, games, analysis, visitSync, fresh }: Con
           />
           <button
             type="submit"
-            className="btn-primary pf-cc-connect"
+            className="pf-submit pf-cc-connect"
             data-testid="connect-chesscom"
             disabled={!canConnect(chesscom) || chesscomName.trim() === '' || chesscomProblem !== null}
           >
@@ -460,7 +470,6 @@ function Connections({ userId, account, games, analysis, visitSync, fresh }: Con
             figures={figures?.[p] ?? null}
             analysing={analysis.status !== 'idle'}
             visitSync={visitSync}
-            invite={fresh}
             delay={i * 0.08}
             connect={connectFor[p]}
             onReload={retryReads}
@@ -498,7 +507,6 @@ interface SiteTileProps {
   /** The analysis queue has started (its rows are read), so the bar means something. */
   analysing: boolean
   visitSync: VisitSync
-  invite: boolean
   delay: number
   /** The site's own way to connect (Lichess's sign-in button, Chess.com's username form). */
   connect: ReactNode
@@ -508,7 +516,7 @@ interface SiteTileProps {
 }
 
 /** One site: loading, a failed read with Retry, not connected with its Connect, or connected with its figures. */
-function SiteTile({ platform, view, status, figures, analysing, visitSync, invite, delay, connect, onReload, onSync, onDisconnect }: SiteTileProps) {
+function SiteTile({ platform, view, status, figures, analysing, visitSync, delay, connect, onReload, onSync, onDisconnect }: SiteTileProps) {
   const id = `connection-${platform}`
   const now = useNow() // "synced 3 min ago" keeps counting while the page is open
   // The sync on visit shows on every connected tile the tile's own work isn't already speaking for; the menu
@@ -524,7 +532,6 @@ function SiteTile({ platform, view, status, figures, analysing, visitSync, invit
       data-testid={id}
       data-state={view.state}
       data-connected={view.state === 'connected'}
-      data-invite={(invite && view.state === 'not-connected') || undefined}
       aria-busy={view.state === 'loading' || busy || undefined}
       style={{ animationDelay: `${delay}s` }}
     >
@@ -556,9 +563,9 @@ function SiteTile({ platform, view, status, figures, analysing, visitSync, invit
       {view.state === 'error' && (
         <div className="pf-tile-error">
           <span className="pf-status-text" data-error="true" data-testid={`${id}-error`}>
-            Didn’t load: {view.message}
+            {problemLine('Didn’t load', view.message)}
           </span>
-          <button type="button" className="btn-secondary pf-small" data-testid={`${id}-retry`} onClick={onReload}>
+          <button type="button" className="pf-link" data-testid={`${id}-retry`} onClick={onReload}>
             Retry
           </button>
         </div>
@@ -594,7 +601,7 @@ function SiteTile({ platform, view, status, figures, analysing, visitSync, invit
         <div className="pf-tile-notice">
           <NoticeLine testId={`${id}-notice`} notice={status.notice} />
           {status.notice.retry && (
-            <button type="button" className="btn-secondary pf-small" data-testid={`${id}-sync-retry`} disabled={busy} onClick={onSync}>
+            <button type="button" className="pf-link" data-testid={`${id}-sync-retry`} disabled={busy} onClick={onSync}>
               Retry
             </button>
           )}
@@ -698,7 +705,7 @@ function AccountFoot({ onDeleted }: { onDeleted: (n: Notice) => void }) {
 
   return (
     <footer className="pf-foot" data-testid="profile-foot">
-      <button type="button" className="btn-secondary" data-testid="signout" onClick={() => void signOut()}>
+      <button type="button" className="text-button pf-text-btn" data-testid="signout" onClick={() => void signOut()}>
         Sign out
       </button>
       <button type="button" className="pf-quiet-danger" data-testid="delete-account" disabled={busy} onClick={() => dialogRef.current?.showModal()}>

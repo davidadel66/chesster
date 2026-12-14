@@ -9,6 +9,7 @@ import type { AnalysisQueue } from '../account/analysisQueue'
 import { PLATFORM_LABEL, syncNow } from '../account/connections'
 import type { Connection } from '../account/connections'
 import { useNow } from '../account/now'
+import { accountProblem, problemLine } from '../account/problems'
 import { useSession } from '../account/session'
 import type { Session } from '../account/session'
 import { syncedText, visitFailure } from '../account/synced'
@@ -65,6 +66,11 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
     if (rowsLoad.status === 'error') reload('analysis')
   }
 
+  // A failed read says it in short text (ui-ux 04): "Accounts are offline right now" when no answer came, else
+  // nothing beyond the title; never the raw error.
+  const failedRead = connectionsLoad.status === 'error' ? connectionsLoad.message : gamesLoad.status === 'error' ? gamesLoad.message : null
+  const loadProblem = accountProblem('load', failedRead === null ? null : { message: failedRead })
+
   const syncing = refreshing || visitSync.status === 'syncing'
   const refresh = useCallback(async () => {
     if (userId === null || syncing) return
@@ -81,8 +87,9 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
   }, [userId, syncing, applySync, reload])
   // A reload that failed after games had landed keeps them on screen and says so; a failed sync on visit shows
   // beside Refresh until a later sync (a Refresh) lands.
-  const shownNotice =
-    (account.gamesReloadError !== null ? `Your games didn’t reload: ${account.gamesReloadError}` : null) ?? notice ?? visitFailure(visitSync, connections.map((c) => c.last_synced_at))
+  // Its error in short text, as a failed load's.
+  const reloadNotice = account.gamesReloadError === null ? null : problemLine('Your games didn’t reload', account.gamesReloadError)
+  const shownNotice = reloadNotice ?? notice ?? visitFailure(visitSync, connections.map((c) => c.last_synced_at))
 
   // The page's rows: the store's (the ones read, then each the queue writes), folded in a few at a time; the count
   // is live. Until the store's rows have landed there are none to show, and no count.
@@ -96,7 +103,7 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
   })
   const refreshRow = (
     <div className="games-status-actions">
-      <button type="button" className="btn-secondary" data-testid="games-refresh" disabled={syncing} onClick={() => void refresh()}>
+      <button type="button" className="text-button games-refresh" data-testid="games-refresh" disabled={syncing} onClick={() => void refresh()}>
         {syncing ? syncingText(connections.find((c) => c.next !== undefined)?.next) : 'Refresh'}
       </button>
       {shownNotice && (
@@ -119,7 +126,6 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
         )}
         {state === 'out' && (
           <StateBlock testId="games-signed-out" title="Connect Lichess or Chess.com to see your games here.">
-            <p>That needs an account: your games are synced to it whenever you visit.</p>
             <a href="#/profile" className="btn-primary" data-testid="games-signin">
               Sign in
             </a>
@@ -128,7 +134,11 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
         {state === 'loading' && <StateBlock testId="games-loading" title="Loading your games…" busy />}
         {state === 'error' && (
           <StateBlock testId="games-error" title="Your games didn’t load.">
-            <p className="games-state-detail">{connectionsLoad.status === 'error' ? connectionsLoad.message : gamesLoad.status === 'error' ? gamesLoad.message : ''}</p>
+            {loadProblem !== null && (
+              <p className="games-state-detail" data-testid="games-error-detail">
+                {loadProblem}
+              </p>
+            )}
             <button type="button" className="btn-primary" data-testid="games-retry" onClick={retry}>
               Retry
             </button>
@@ -136,7 +146,7 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
         )}
         {state === 'no-site' && (
           <StateBlock testId="games-no-site" title="No site connected yet.">
-            <p>Connect Lichess or Chess.com on your profile, and your rated blitz, rapid and classical games in your openings show here.</p>
+            <p>Your rated blitz, rapid and classical games in your openings show here.</p>
             <a href="#/profile" className="btn-primary" data-testid="games-connect">
               Connect a site
             </a>
@@ -145,12 +155,14 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
         {state === 'empty' && (
           <StateBlock testId="games-empty" title="No games yet.">
             <p>Your rated blitz, rapid and classical games in your openings show here once they’re synced.</p>
-            <StatusList connections={connections} />
-            {refreshRow}
+            <div className="games-status">
+              <StatusList connections={connections} />
+              {refreshRow}
+            </div>
           </StateBlock>
         )}
         {state === 'populated' && (
-          <section className="games-card games-status" data-testid="games-status" data-games-state="" aria-label="Connected sites">
+          <section className="games-status" data-testid="games-status" data-games-state="" aria-label="Connected sites">
             <StatusList connections={connections} />
             {refreshRow}
           </section>
@@ -168,10 +180,10 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
   )
 }
 
-/** The page's one state: a title, a line or two and its one action. */
+/** The page's one state, on the page with no box (ui-ux 09, card-less rule 9): a title, at most one line and its one action. */
 function StateBlock({ testId, title, busy, children }: { testId: string; title: string; busy?: boolean; children?: ReactNode }) {
   return (
-    <section className="games-card games-state" data-testid={testId} data-games-state="" aria-busy={busy || undefined}>
+    <section className="games-state" data-testid={testId} data-games-state="" aria-busy={busy || undefined}>
       <p className="games-state-title" role={busy ? 'status' : undefined}>
         {title}
       </p>

@@ -1,7 +1,10 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import { defaultArrowOptions } from 'react-chessboard'
+import type { ReactNode } from 'react'
 import { useOpeningData } from '../data/registry'
+import { lichessAnalysisUrl } from '../game/score'
+import { isShortcut, useWindowKey } from '../keys'
 import { prefersReducedMotion } from '../motion'
+import { useMoveSound } from '../sound/useMoveSound'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
 import { oneTree } from '../tree/types'
 import type { OpeningTree, TreeNode } from '../tree/types'
@@ -13,13 +16,18 @@ import { ReplyChips } from './ReplyChips'
 import { optionArrows, optionsAt } from './replyOptions'
 import { StepIcon } from './StepIcon'
 import { StudyBoard } from './StudyBoard'
+import { useMediaQuery } from './useMediaQuery'
 
 export const REPLAY_START_DELAY_MS = 500
 export const REPLAY_STEP_MS = 900
 export const BOARD_ANIMATION_MS = 300
 
-/** The replies' arrows: opaque paths (each arrow's colour carries its alpha), a little slimmer than the default. */
-const ARROW_OPTIONS = { ...defaultArrowOptions, opacity: 1, arrowWidthDenominator: 6 }
+/**
+ * A short window (laptops, ui-ux 05): the board is limited by height, so the note leaves the board column for
+ * the moves panel, under the opening. Not on phones, where everything is one column. The same breakpoints as
+ * `--board-h` in App.css.
+ */
+export const SHORT_WINDOW = '(max-height: 820px) and (min-width: 761px)'
 
 /** Cursor of the parent's position (the move before the node's opponent move); null for root (no replay). */
 function replayStart(node: TreeNode, lineLength: number): number | null {
@@ -31,12 +39,15 @@ function replayStart(node: TreeNode, lineLength: number): number | null {
 interface ExplorePanelProps {
   tree: OpeningTree
   nodeId: string
-  hoveredOption: string | null // the reply chip under the pointer (or focused): its arrow is highlighted
+  hoveredOption: string | null // the reply cell under the pointer (or focused): its arrow is highlighted
   onHoverOption: (id: string | null) => void
-  onSelect: (id: string) => void // a reply chip picks that child node
+  onSelect: (id: string) => void // a reply cell picks that child node
   onPractise: (leafId: string) => void // "Practise this line" at the end of a line
   onPlayOn: (moves: string[]) => void // "Play on" at the end of a line: a bot game from the line's last position
   botRating?: number // the rating that game's bot would play at now (on "Play on" as `data-bot-rating`)
+  treeToggle?: ReactNode // the "Tree" toggle, above the board, when the tree is a drawer (≤ 1180px)
+  flipped: boolean // the board turned round (F, or the flip button): your opponent's side at the bottom
+  onFlip: () => void
 }
 
 /**
@@ -44,7 +55,19 @@ interface ExplorePanelProps {
  * replays on mount: the parent's position, then Black's move, then White's reply (unless reduced motion).
  * Under the board, the replies at the cursor: picking one selects that child, so its two moves replay the same way.
  */
-export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSelect, onPractise, onPlayOn, botRating }: ExplorePanelProps) {
+export function ExplorePanel({
+  tree,
+  nodeId,
+  hoveredOption,
+  onHoverOption,
+  onSelect,
+  onPractise,
+  onPlayOn,
+  botRating,
+  treeToggle,
+  flipped,
+  onFlip,
+}: ExplorePanelProps) {
   const { config, evals, notes } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const node = graph.nodes[nodeId]
@@ -55,10 +78,13 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
   const canReplay = start !== null && !reducedMotion
   const [cursor, setCursor] = useState(() => (canReplay ? start : last))
   const [autoplay, setAutoplay] = useState(canReplay)
+  // Board sound (ADR 0016): a step forward by one ply (→, a step icon, the branch replay) knocks as the piece lands.
+  const shown = useMemo(() => moves.slice(0, cursor + 1).map((m) => m.uci), [moves, cursor])
+  useMoveSound(shown, { landMs: BOARD_ANIMATION_MS })
 
   /**
-   * Every cursor move. One that changes the chip row also drops the hovered chip: it is gone from under the
-   * pointer, and no pointer event says so (the tree would keep ringing its card).
+   * Every cursor move. One that changes the row of replies also drops the hovered cell: it is gone from under the
+   * pointer, and no pointer event says so (the tree would keep marking its node).
    */
   const moveCursor = (next: number) => {
     const rowOf = (c: number) => optionsAt(tree, graph, nodeId, c).node.id
@@ -83,7 +109,9 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
     moveCursor(typeof next === 'function' ? next(cursor) : next)
   }
 
-  const onKeyDown = useEffectEvent((e: KeyboardEvent) => {
+  // ← → Home End step through the line, F flips the board (ui-ux 4.4), through the one key filter.
+  useWindowKey((e) => {
+    if (isShortcut(e, 'f')) return onFlip()
     const next: Record<string, (c: number) => number> = {
       ArrowLeft: (c) => Math.max(-1, c - 1),
       ArrowRight: (c) => Math.min(last, c + 1),
@@ -92,11 +120,6 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
     }
     if (Object.hasOwn(next, e.key)) navigate(next[e.key])
   })
-  useEffect(() => {
-    const listener = (e: KeyboardEvent) => onKeyDown(e)
-    window.addEventListener('keydown', listener)
-    return () => window.removeEventListener('keydown', listener)
-  }, [])
 
   // Keep the current move visible in the scrollable move list (a DOM side effect, not state). Only the list
   // scrolls: scrollIntoView would also scroll the window sideways on a narrow screen, shifting the header.
@@ -118,32 +141,44 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
   }
 
   const openingName = node.opening ? node.opening.name : 'Unnamed line'
-  // The note card names the opening reached at the cursor, and badges the most-played reply.
+  // The note names the opening reached at the cursor, and badges the most-played reply.
   const atCursor = nodeAtPly(tree, graph, nodeId, cursor)
-  // The replies at the cursor: chips under the board, and arrows when the board shows their position.
+  // The replies at the cursor: cells under the board, and arrows when the board shows their position.
   const at = optionsAt(tree, graph, nodeId, cursor)
   const hovered = at.options.some((o) => o.id === hoveredOption) ? hoveredOption : null
   const view = lineView(moves, cursor, evals, notes)
   const arrows = at.onBoard ? optionArrows(at.options, hovered) : []
-  // The board faces your side: the opponent's material row on top, yours at the bottom.
+  // The board faces your side unless flipped; the material rows follow it: the top side's on top.
   const you = config.learner
   const opponent = you === 'white' ? 'black' : 'white'
+  const bottom = flipped ? opponent : you
+  const top = flipped ? you : opponent
+  const noteInPanel = useMediaQuery(SHORT_WINDOW)
+  const note = (
+    <MoveNote
+      className={noteInPanel ? 'study-note note-side' : 'study-note note-below'}
+      label={view.label}
+      note={view.note}
+      name={atCursor ? openingNameAt(graph, atCursor, config.name) : undefined}
+      mainLine={atCursor !== null && isMainLine(graph, atCursor)}
+    />
+  )
 
   return (
     <>
       <section className="study">
+        {treeToggle && <div className="study-bar">{treeToggle}</div>}
         <StudyBoard
           fen={view.fen}
           evaluation={view.evaluation}
-          orientation={you}
+          orientation={bottom}
           options={{
             id: 'explore',
             allowDragging: false,
             squareStyles: view.squareStyles,
             showAnimations: true,
             animationDurationInMs: BOARD_ANIMATION_MS,
-            arrows,
-            arrowOptions: ARROW_OPTIONS,
+            arrows, // the replies' (Board draws every arrow opaque, its colour carrying its alpha)
           }}
         />
         <ReplyChips
@@ -155,17 +190,11 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
           onPlayOn={() => onPlayOn(moves.map((m) => m.uci))}
           botRating={botRating}
         />
-        <MoveNote
-          className="note-below"
-          label={view.label}
-          note={view.note}
-          name={atCursor ? openingNameAt(graph, atCursor, config.name) : undefined}
-          mainLine={atCursor !== null && isMainLine(graph, atCursor)}
-        />
+        {!noteInPanel && note}
       </section>
 
       <aside className="moves-panel">
-        <MaterialRow fen={view.fen} side={opponent} />
+        <MaterialRow fen={view.fen} side={top} />
 
         <div className="opening-block">
           <h2 data-testid="panel-opening" className="panel-opening">
@@ -175,6 +204,8 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
             {formatPercent(node.pathShare)} of games · {node.games.toLocaleString('en-US')} games
           </p>
         </div>
+
+        {noteInPanel && note}
 
         <div className="step-buttons">
           <button
@@ -229,6 +260,20 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
           >
             <StepIcon kind="replay" />
           </button>
+          <button type="button" data-testid="step-flip" aria-label="Flip board" title="Flip board" aria-pressed={flipped} onClick={onFlip}>
+            <StepIcon kind="flip" />
+          </button>
+          {/* The board's position on Lichess's analysis board, as the board faces (ui-ux 8.3): the FEN and the side only. */}
+          <a
+            href={lichessAnalysisUrl(view.fen, bottom)}
+            target="_blank"
+            rel="noopener noreferrer"
+            data-testid="step-analyse"
+            aria-label="Analyse on Lichess"
+            title="Analyse on Lichess"
+          >
+            <StepIcon kind="analyse" />
+          </a>
         </div>
 
         <ol ref={listRef} data-testid="line-moves" className="move-rows">
@@ -249,7 +294,7 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
           />
         </ol>
 
-        <MaterialRow fen={view.fen} side={you} />
+        <MaterialRow fen={view.fen} side={bottom} />
       </aside>
     </>
   )

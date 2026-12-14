@@ -17,7 +17,7 @@ export interface PracticeSession {
   done: number
   clean: number
   introduced: string[] // keys of your moves first reviewed this session while New ("New this session")
-  newAllowance: number // how many New moves this session may introduce: 10, then + 10 per "Learn 10 more"
+  newAllowance: number // how many New moves this session may introduce: the daily goal, then + the goal per "Learn {goal} more"
   retry: string[] // Punish only: punish ids queued to come back (a slipped line comes back through `plan`)
   sinceRetry: number // drills started since the last retry was queued (retry served after ≥ 2)
   skipped: string[] // leaf ids skipped this session, oldest first: they go to the back of the line-up
@@ -50,16 +50,17 @@ export type Stop = 'cap' | 'chapter-done' | 'caught-up'
 /** A slipped line (or punish) comes back once this many others have come since. */
 export const RETRY_AFTER = 2
 
-/** How many New moves a session introduces, and how many more each "Learn 10 more" allows (CONTEXT.md "New"). */
-export const NEW_PER_SESSION = 10
-
-export function newSession(): PracticeSession {
+/**
+ * A fresh session that may introduce `allowance` New moves: the daily goal (10/20/30/50) as the session starts,
+ * so a first session can reach the goal (CONTEXT.md "New allowance"; ADR 0012 addendum).
+ */
+export function newSession(allowance: number): PracticeSession {
   return {
     lineNo: 0,
     done: 0,
     clean: 0,
     introduced: [],
-    newAllowance: NEW_PER_SESSION,
+    newAllowance: allowance,
     retry: [],
     sinceRetry: 0,
     skipped: [],
@@ -191,9 +192,12 @@ export function chooseLine(s: PracticeSession, leafId: string): PracticeSession 
   return { ...s, lineNo: s.lineNo + 1, sinceRetry: s.sinceRetry + 1, stop: null, current: { leafId, slips: 0 }, lastLine: leafId }
 }
 
-/** "Learn 10 more": this session may introduce NEW_PER_SESSION more New moves. */
-export function learnMore(s: PracticeSession): PracticeSession {
-  return { ...s, newAllowance: s.newAllowance + NEW_PER_SESSION }
+/**
+ * "Learn {goal} more": this session may introduce `goal` more New moves, the daily goal as it is now (a goal
+ * changed since the session started counts from here; what the session already allowed stays).
+ */
+export function learnMore(s: PracticeSession, goal: number): PracticeSession {
+  return { ...s, newAllowance: s.newAllowance + goal }
 }
 
 /**

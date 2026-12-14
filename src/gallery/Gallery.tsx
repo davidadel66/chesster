@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { SiteHeader } from '../components/SiteHeader'
 import { StreakChip } from '../components/StreakChip'
 import stats from '../data/openings.stats.json'
+import { SIDES, SIDE_LABEL } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import { readiness } from '../progress/readiness'
 import type { Progress } from '../progress/progress'
@@ -16,11 +17,9 @@ const LISTS: Record<Side, OpeningConfig[]> = {
   white: galleryList('white', stats.openings),
   black: galleryList('black', stats.openings),
 }
-const SIDES: { side: Side; label: string }[] = [
-  { side: 'white', label: 'White' },
-  { side: 'black', label: 'Black' },
-]
 const WHEEL_STEP = 60 // accumulated |deltaY| px per opening
+/** At this width and under, the stage sits over the stats and the page scrolls (App.css), so the wheel is the page's. */
+const STACKED = '(max-width: 760px)'
 const WHEEL_LOCK_MS = 900
 const LINE_PX = 40 // deltaMode !== 0 (lines/pages) → px
 
@@ -58,11 +57,13 @@ function GalleryScreens({ side, progress, streak }: GalleryProps) {
       else if (e.key === 'ArrowLeft') step(-1)
     }
     // Every wheel event is prevented; one step per |60| accumulated, then a 900ms lock (from the step) ignores events.
-    // Ctrl+wheel (and trackpad pinch, which Chrome reports as one) stays the browser's zoom.
+    // Ctrl+wheel (and trackpad pinch, which Chrome reports as one) stays the browser's zoom, and a narrow window's
+    // wheel scrolls the stacked page (a touch scroll sends no wheel events at all).
+    const stacked = window.matchMedia(STACKED)
     let acc = 0
     let lockedUntil = -Infinity
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey) return
+      if (e.ctrlKey || stacked.matches) return
       e.preventDefault()
       if (e.timeStamp < lockedUntil) return
       acc += e.deltaMode === 0 ? e.deltaY : e.deltaY * LINE_PX
@@ -130,15 +131,15 @@ function GalleryScreens({ side, progress, streak }: GalleryProps) {
         <div className="button-group" role="group" aria-label="Side" data-testid="gallery-side">
           {SIDES.map((s) => (
             <button
-              key={s.side}
+              key={s}
               type="button"
-              data-testid={`gallery-side-${s.side}`}
-              aria-pressed={s.side === side}
+              data-testid={`gallery-side-${s}`}
+              aria-pressed={s === side}
               onClick={() => {
-                if (s.side !== side) window.location.hash = openingsHash(s.side)
+                if (s !== side) window.location.hash = openingsHash(s)
               }}
             >
-              {s.label}
+              {SIDE_LABEL[s]}
             </button>
           ))}
         </div>

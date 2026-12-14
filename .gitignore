@@ -28,6 +28,8 @@ dist-ssr
 scripts/.cache
 test-results
 playwright-report
+# `npm run shots` output
+/shots/
 design/
 public/engine/
 # A local export of real games for `npm run bench-sync -- --games <file>`

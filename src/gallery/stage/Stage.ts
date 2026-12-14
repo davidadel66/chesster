@@ -22,12 +22,13 @@ import {
 } from 'three'
 import type { BufferGeometry, Material, Object3D, Texture } from 'three'
 import { Chess } from 'chess.js'
+import type { PieceRenderObject } from 'react-chessboard'
 import type { Side } from '../../openings'
 import { formatPercent, moveLabel, playUci } from '../../tree/format'
 import { cardTexture, CARD_FONT, loadPieceImages } from './cards'
 import type { CardSpec } from './cards'
 import * as C from './colors'
-import { CAMERA, CARD_SIZE, FRAME_SIZE, cameraPosition, cardLocalPos, sideYaw, sqPos } from './layout'
+import { CAMERA, CARD_SIZE, FRAME_SIZE, cameraPosition, cardLocalPos, sideYaw, sqPos, stageFov } from './layout'
 import { PieceKit } from './pieces3d'
 import {
   CARD_DELAY_MS,
@@ -84,7 +85,9 @@ export class Stage {
   private readonly sun: DirectionalLight
   private readonly board = new Group()
   private readonly highlights: Mesh[]
-  private readonly pieces = new PieceKit()
+  private readonly colours = C.readBoardColours() // the board's colours from the tokens (a preset's), once per stage
+  private readonly palette = C.stagePalette() // everything else, light or dark by the system's setting, once per stage
+  private readonly pieces = new PieceKit(this.palette)
   private readonly owned: { geometries: BufferGeometry[]; materials: Material[]; textures: Texture[] } = {
     geometries: [],
     materials: [],
@@ -105,9 +108,12 @@ export class Stage {
   private readonly intersectionObserver: IntersectionObserver | null
 
   private readonly container: HTMLElement
+  /** The chosen piece set's pieces (ui-ux 26), drawn on the reply cards' boards; the 3D pieces are the stage's own. */
+  private readonly cardPieces: PieceRenderObject
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, cardPieces: PieceRenderObject) {
     this.container = container
+    this.cardPieces = cardPieces
     try {
       this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false })
     } catch (e) {
@@ -120,8 +126,8 @@ export class Stage {
     r.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'
     container.appendChild(r.domElement)
 
-    this.scene.add(new HemisphereLight(C.HEMI_SKY, C.HEMI_GROUND, 1.5))
-    const sun = (this.sun = new DirectionalLight(C.SUN, 2.2))
+    this.scene.add(new HemisphereLight(this.palette.hemiSky, this.palette.hemiGround, 1.5))
+    const sun = (this.sun = new DirectionalLight(this.palette.sun, 2.2))
     sun.position.set(-5, 16, 9)
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
@@ -130,7 +136,7 @@ export class Stage {
     sun.shadow.bias = -0.0005
     this.scene.add(sun)
 
-    const ground = this.own(new Mesh(new PlaneGeometry(80, 80), new ShadowMaterial({ opacity: 0.13 })))
+    const ground = this.own(new Mesh(new PlaneGeometry(80, 80), new ShadowMaterial({ opacity: this.palette.shadowOpacity })))
     ground.rotation.x = -Math.PI / 2
     ground.position.y = -0.42
     ground.receiveShadow = true
@@ -138,7 +144,7 @@ export class Stage {
     this.scene.add(this.board)
 
     const frame = this.own(
-      new Mesh(new BoxGeometry(FRAME_SIZE, 0.4, FRAME_SIZE), new MeshStandardMaterial({ color: C.FRAME, roughness: 0.6 })),
+      new Mesh(new BoxGeometry(FRAME_SIZE, 0.4, FRAME_SIZE), new MeshStandardMaterial({ color: this.palette.frame, roughness: 0.6 })),
     )
     frame.position.y = -0.2
     frame.castShadow = true
@@ -149,7 +155,7 @@ export class Stage {
     squares.width = squares.height = 512
     const sx = squares.getContext('2d')
     for (let i = 0; i < 64 && sx; i++) {
-      sx.fillStyle = ((i % 8) + Math.floor(i / 8)) % 2 ? C.SQUARE_DARK : C.SQUARE_LIGHT
+      sx.fillStyle = ((i % 8) + Math.floor(i / 8)) % 2 ? this.colours.dark : this.colours.light
       sx.fillRect((i % 8) * 64, Math.floor(i / 8) * 64, 64, 64)
     }
     const map = new CanvasTexture(squares)
@@ -166,7 +172,7 @@ export class Stage {
       const m = this.own(
         new Mesh(
           new PlaneGeometry(1, 1),
-          new MeshBasicMaterial({ color: C.LAST_MOVE, transparent: true, opacity: C.LAST_MOVE_OPACITY, depthWrite: false }),
+          new MeshBasicMaterial({ color: this.colours.lastMove3d.color, transparent: true, opacity: this.colours.lastMove3d.opacity, depthWrite: false }),
         ),
       )
       m.rotation.x = -Math.PI / 2
@@ -214,6 +220,7 @@ export class Stage {
     const h = this.container.clientHeight || 800
     this.renderer.setSize(w, h, false)
     this.camera.aspect = w / h
+    this.camera.fov = stageFov(w / h) // a narrow canvas widens the view, so the board and the cards still fit across
     this.camera.updateProjectionMatrix()
     if (this.reduced) this.renderOnce()
   }
@@ -316,12 +323,12 @@ export class Stage {
       const captured = capturedOn ? onSquare.get(capturedOn) : undefined
       if (capturedOn) onSquare.delete(capturedOn)
       this.tween(start, 1, () => this.setHighlight(move.from, move.to))
-      const mover = slide(move.from, move.to, move.piece === 'n' ? 1.2 : 0.55)
+      const mover = slide(move.from, move.to, move.piece === 'n' ? 0.9 : 0.4) // low arcs: a ply is 200ms
       if (mover) onSquare.set(move.to, mover)
       if (move.isKingsideCastle() || move.isQueensideCastle()) {
         const rank = move.from[1]
         const [rf, rt] = move.isKingsideCastle() ? [`h${rank}`, `f${rank}`] : [`a${rank}`, `d${rank}`]
-        const rook = slide(rf, rt, 0.8)
+        const rook = slide(rf, rt, 0.6)
         if (rook) onSquare.set(rt, rook)
       }
       if (captured) {
@@ -351,7 +358,7 @@ export class Stage {
       const tp = sqPos(reply.to)
       const start = new Vector3(tp.x, 0.12, tp.z)
       const end = cardAt.clone().add(new Vector3(0, -1.82, 0))
-      const colour = hot ? C.CURVE_HOT : C.CURVE
+      const colour = hot ? this.palette.curveHot : this.palette.curve
       const curve = new CubicBezierCurve3(start, start.clone().add(new Vector3(0, 2.4, 0)), end.clone().add(new Vector3(0, -1.6, 0)), end)
       const tube = this.own(new Mesh(new TubeGeometry(curve, 80, hot ? 0.045 : 0.022, 8, false), new MeshBasicMaterial({ color: colour })))
       const total = tube.geometry.index?.count ?? 0
@@ -395,10 +402,10 @@ export class Stage {
       typeof document.fonts === 'undefined'
         ? Promise.resolve()
         : Promise.all([document.fonts.load(`600 36px ${CARD_FONT}`), document.fonts.load(`500 36px ${CARD_FONT}`)]).catch(() => undefined)
-    void Promise.all([fonts, loadPieceImages()]).then(([, images]) => {
+    void Promise.all([fonts, loadPieceImages(this.cardPieces)]).then(([, images]) => {
       if (this.disposed || this.branchGroup !== group) return
       for (const c of cards) {
-        const map = cardTexture(c.spec, images)
+        const map = cardTexture(c.spec, images, this.colours, this.palette.card)
         this.owned.textures.push(map)
         const card = this.own(
           new Mesh(

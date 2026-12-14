@@ -3,7 +3,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import {
-  NEW_PER_SESSION,
   chooseLine,
   completeLine,
   finishLine,
@@ -235,8 +234,8 @@ function deepFreeze<T>(o: T): T {
 // ---------------------------------------------------------------------------
 
 describe('newSession', () => {
-  it('zero counters, nothing introduced of an allowance of 10, empty retry queue and skips, not stopped, no current line', () => {
-    const s = newSession();
+  it('zero counters, nothing introduced of the allowance given (the goal), empty retry queue and skips, not stopped, no current line', () => {
+    const s = newSession(10);
     expect(s.lineNo).toBe(0);
     expect(s.done).toBe(0);
     expect(s.clean).toBe(0);
@@ -253,8 +252,8 @@ describe('newSession', () => {
   });
 
   it('returns independent objects (no shared arrays between sessions)', () => {
-    const a = newSession();
-    const b = newSession();
+    const a = newSession(10);
+    const b = newSession(10);
     expect(a).not.toBe(b);
     expect(a.introduced).not.toBe(b.introduced);
     expect(a.retry).not.toBe(b.retry);
@@ -338,7 +337,7 @@ const pick = (s: PracticeSession, p: Progress, rng: Rng) => pickLine(s, TREE, p,
 describe('pickLine: New moves when nothing is due', () => {
   it('a fresh record: the line with the most New moves (R1b and R1a have 5; R1b weighs more), without calling rng', () => {
     const rng = noRng();
-    const { session: s, leafId } = pick(newSession(), emptyProgress(), rng);
+    const { session: s, leafId } = pick(newSession(10), emptyProgress(), rng);
     expect(leafId).toBe(R1b);
     expect(rng).not.toHaveBeenCalled();
     expect(s.current).toEqual({ leafId: R1b, slips: 0 });
@@ -373,7 +372,7 @@ describe('pickLine: the main line first (easier-learning 01; ADR 0012 addendum)'
     expect(keysOf(C2)).toHaveLength(6);
     expect(keysOf(M)).toHaveLength(5);
     const rng = noRng();
-    expect(pickLine(newSession(), MAIN, emptyProgress(), NOW, rng).leafId).toBe(M);
+    expect(pickLine(newSession(10), MAIN, emptyProgress(), NOW, rng).leafId).toBe(M);
     expect(rng).not.toHaveBeenCalled();
   });
 
@@ -406,7 +405,7 @@ describe('pickLine: what a pick changes', () => {
 
   it('the returned leafId is always session.current.leafId', () => {
     for (const p of [emptyProgress(), allKnown(C3_R2), afterR1b()]) {
-      const { session: s, leafId } = pick(newSession(), p, fixed(0.5));
+      const { session: s, leafId } = pick(newSession(10), p, fixed(0.5));
       expect(s.current?.leafId).toBe(leafId);
     }
   });
@@ -414,8 +413,8 @@ describe('pickLine: what a pick changes', () => {
 
 describe('chooseLine (Explore\'s "Practise this line")', () => {
   it('starts the given line as a pick would: line 1 of a fresh session, no slips, whatever the progress says', () => {
-    const s = chooseLine(newSession(), R3);
-    expect(s).toEqual({ ...newSession(), lineNo: 1, sinceRetry: 1, current: { leafId: R3, slips: 0 }, lastLine: R3 });
+    const s = chooseLine(newSession(10), R3);
+    expect(s).toEqual({ ...newSession(10), lineNo: 1, sinceRetry: 1, current: { leafId: R3, slips: 0 }, lastLine: R3 });
   });
 
   it('lineNo + 1 and sinceRetry + 1, clears a stop and replaces the current line; everything else unchanged', () => {
@@ -424,7 +423,25 @@ describe('chooseLine (Explore\'s "Practise this line")', () => {
   });
 });
 
-describe('pickLine: New moves within the allowance (NEW_PER_SESSION = 10)', () => {
+describe('newSession(goal): the New allowance is the daily goal (ADR 0012 addendum)', () => {
+  it.each([10, 20, 30, 50])('goal %s: New lines until %s New moves are introduced, then the cap', (goal) => {
+    const start = newSession(goal);
+    expect(start.newAllowance).toBe(goal);
+    const oneLeft = pick({ ...start, introduced: introducedElsewhere(goal - 1) }, emptyProgress(), noRng());
+    expect(oneLeft.leafId).not.toBeNull();
+    const reached = pick({ ...start, introduced: introducedElsewhere(goal) }, emptyProgress(), noRng());
+    expect(reached.leafId).toBeNull();
+    expect(reached.session.stop).toBe('cap');
+  });
+
+  it('a first session at the default goal (20) is not capped after 10 New moves', () => {
+    const { leafId, session: s } = pick({ ...newSession(20), introduced: introducedElsewhere(10) }, emptyProgress(), noRng());
+    expect(leafId).toBe(R1b);
+    expect(s.stop).toBeNull();
+  });
+});
+
+describe('pickLine: New moves within the allowance (a session of goal 10)', () => {
   /** Only 5.c3 of R1a remembered: R1a has 4 New moves, R1b 5 (both in the current chapter, R1). */
   const c3Seen = () => progressWith({ [C3_R1A]: { due: LATER, state: 'learning' } });
 
@@ -464,19 +481,19 @@ describe('pickLine: due moves first', () => {
   it('the line with the most due moves: 4.d3 due today and 5.Nc3 overdue → R1b (2), not R1a (1)', () => {
     const p = progressWith({ ...Object.fromEntries(ALL_KEYS.map((k) => [k, { due: LATER }])), [D3]: { due: TODAY }, [NC3]: { due: YESTERDAY } });
     const rng = noRng();
-    const { session: s, leafId } = pick(newSession(), p, rng);
+    const { session: s, leafId } = pick(newSession(10), p, rng);
     expect(leafId).toBe(R1b);
     expect(rng).not.toHaveBeenCalled();
     expect(s.current).toEqual({ leafId: R1b, slips: 0 });
   });
 
   it('more due moves beat a heavier line: 1.e4 and 4.c3 due → R2a (2), not R1b (1)', () => {
-    expect(pick(newSession(), allKnown(E4, C3_R2), noRng()).leafId).toBe(R2a);
+    expect(pick(newSession(10), allKnown(E4, C3_R2), noRng()).leafId).toBe(R2a);
   });
 
   it('equal due moves → the heavier line: 5.Nc3 and 4.c3 due → R1b (.25), not R2a (.125), without rng', () => {
     const rng = noRng();
-    expect(pick(newSession(), allKnown(NC3, C3_R2), rng).leafId).toBe(R1b);
+    expect(pick(newSession(10), allKnown(NC3, C3_R2), rng).leafId).toBe(R1b);
     expect(rng).not.toHaveBeenCalled();
   });
 
@@ -485,12 +502,12 @@ describe('pickLine: due moves first', () => {
     [0.999, R2a],
   ] as const)('equal due moves and weight (5.c3 in R1a, 4.c3 in R2a) → one rng call: rng %s → %s', (v, leaf) => {
     const rng = fixed(v);
-    expect(pick(newSession(), allKnown(C3_R1A, C3_R2), rng).leafId).toBe(leaf);
+    expect(pick(newSession(10), allKnown(C3_R1A, C3_R2), rng).leafId).toBe(leaf);
     expect(rng).toHaveBeenCalledTimes(1);
   });
 
   it('a due move comes before New moves: only 4.c3 remembered (due), the rest New → R2a, not R1b (5 New)', () => {
-    expect(pick(newSession(), progressWith({ [C3_R2]: { due: TODAY } }), noRng()).leafId).toBe(R2a);
+    expect(pick(newSession(10), progressWith({ [C3_R2]: { due: TODAY } }), noRng()).leafId).toBe(R2a);
   });
 
   it('due moves are served whatever the New allowance: 10 introduced, 4.c3 due → R2a', () => {
@@ -499,7 +516,7 @@ describe('pickLine: due moves first', () => {
   });
 
   it('a move due tomorrow is not due: only 4.c3 due tomorrow, the rest New → a New pick (R1b)', () => {
-    expect(pick(newSession(), progressWith({ [C3_R2]: { due: TOMORROW } }), noRng()).leafId).toBe(R1b);
+    expect(pick(newSession(10), progressWith({ [C3_R2]: { due: TOMORROW } }), noRng()).leafId).toBe(R1b);
   });
 });
 
@@ -613,18 +630,27 @@ describe('pickLine: chapters (practice-chapters; the chapters are 3…Nf6 = R1, 
   });
 });
 
-describe('learnMore: "Learn 10 more" raises this session\'s New allowance by 10', () => {
-  it('newAllowance + 10 each time; nothing else changes', () => {
+describe('learnMore(s, goal): "Learn {goal} more" raises this session\'s New allowance by the goal', () => {
+  it('newAllowance + the goal given each time; nothing else changes', () => {
     const before = session({ lineNo: 2, done: 2, clean: 2, introduced: introducedElsewhere(10), stop: 'cap' });
-    const once = learnMore(before);
+    const once = learnMore(before, 10);
     expect(once).toEqual({ ...before, newAllowance: 20 });
-    expect(learnMore(once).newAllowance).toBe(30);
+    expect(learnMore(once, 10).newAllowance).toBe(30);
+  });
+
+  it('a goal of 30: + 30 (an allowance of 20 becomes 50)', () => {
+    expect(learnMore(session({ newAllowance: 20 }), 30).newAllowance).toBe(50);
+  });
+
+  it('a goal changed mid-session counts from the next Learn more: 20, then the goal set to 10 → 30, never less', () => {
+    const started = session({ newAllowance: 20, introduced: introducedElsewhere(20), stop: 'cap' });
+    expect(learnMore(started, 10).newAllowance).toBe(30);
   });
 
   it('after the cap, the next pick introduces New moves again: 10 introduced of 20 → room 10 → R1b (5 New)', () => {
     const rng = noRng();
     const capped = session({ introduced: introducedElsewhere(10), stop: 'cap' });
-    const { session: s, leafId } = pick(learnMore(capped), emptyProgress(), rng);
+    const { session: s, leafId } = pick(learnMore(capped, 10), emptyProgress(), rng);
     expect(leafId).toBe(R1b);
     expect(s.stop).toBeNull();
     expect(s.newAllowance).toBe(20);
@@ -632,7 +658,7 @@ describe('learnMore: "Learn 10 more" raises this session\'s New allowance by 10'
   });
 
   it('the room left counts against the raised allowance: 16 of 20 → room 4 → R1a (4 New), not R1b (5)', () => {
-    const s = learnMore(session({ introduced: introducedElsewhere(16) }));
+    const s = learnMore(session({ introduced: introducedElsewhere(16) }), 10);
     expect(pick(s, progressWith({ [C3_R1A]: { due: LATER, state: 'learning' } }), noRng()).leafId).toBe(R1a);
   });
 });
@@ -671,7 +697,7 @@ describe("reviewAnyway: once caught up, today's weighted pick (one rng() call, c
     const rng = mulberry32(1234);
     const counts: Record<string, number> = { [R1b]: 0, [R1a]: 0, [R2a]: 0, [R3]: 0 };
     const N = 20000;
-    const anyway = reviewAnyway(newSession());
+    const anyway = reviewAnyway(newSession(10));
     const p = allKnown();
     for (let i = 0; i < N; i++) counts[pick(anyway, p, rng).leafId!]++;
     expect(counts[R1b] / N).toBeCloseTo(0.4, 1);
@@ -755,7 +781,7 @@ describe('skipLine: a skipped line goes to the back of the line-up', () => {
   });
 
   it('the next pick passes over it: a fresh record, R1b skipped → R1a (also 5 New)', () => {
-    const first = pick(newSession(), emptyProgress(), noRng());
+    const first = pick(newSession(10), emptyProgress(), noRng());
     expect(first.leafId).toBe(R1b);
     const again = pick(skipLine(first.session), emptyProgress(), noRng());
     expect(again.leafId).toBe(R1a);
@@ -764,7 +790,7 @@ describe('skipLine: a skipped line goes to the back of the line-up', () => {
 
   it('skipping every line of the chapter cycles through them, the oldest skip first', () => {
     const p = emptyProgress();
-    let s = newSession();
+    let s = newSession(10);
     const seen: (string | null)[] = [];
     for (let i = 0; i < 6; i++) {
       const next = pick(s, p, noRng());
@@ -785,10 +811,6 @@ describe('skipLine: a skipped line goes to the back of the line-up', () => {
 // ---------------------------------------------------------------------------
 
 describe('noteReview: a review of a New move counts toward "New this session"; a clean review settles the move', () => {
-  it('NEW_PER_SESSION is 10', () => {
-    expect(NEW_PER_SESSION).toBe(10);
-  });
-
   it('a New move (absent from the record before the review) is added to introduced, once, clean or not', () => {
     const s0 = session({ introduced: [E4] });
     const s1 = noteReview(s0, emptyProgress(), NF3, false);
@@ -833,7 +855,7 @@ describe('recordSlip', () => {
   it('recordSlip with no current line returns the same state', () => {
     const s = deepFreeze(session({ lineNo: 2, done: 1, clean: 1, retry: [R2a] }));
     expect(recordSlip(s)).toBe(s);
-    const fresh = newSession();
+    const fresh = newSession(10);
     expect(recordSlip(fresh)).toBe(fresh);
   });
 });
@@ -970,7 +992,7 @@ describe('session flow: a planned session, a slipped line back after 2 others, t
 
     // The plan: the first chapter (3…Nf6, R1) only: R1b (5 New), then R1a (its 5.c3), then R1 has no New
     // move left in the plan, so it ends there. No tie, no rng.
-    let s = startPlan(newSession(), TREE, p, NOW, rng);
+    let s = startPlan(newSession(10), TREE, p, NOW, rng);
     expect(states(s)).toEqual(['R1b now', 'R1a next']);
     expect(rng).not.toHaveBeenCalled();
 
@@ -1016,8 +1038,8 @@ describe('session flow: a planned session, a slipped line back after 2 others, t
 
     // The next day every move of yours is due: R1b first (most due), then R1a (its 5.c3), then R2a (4.c3).
     const tomorrow = NOW + 86_400_000;
-    expect(planLines(newSession(), TREE, p, tomorrow, rng).map((e) => e.leafId)).toEqual([R1b, R1a, R2a]);
-    let step = newSession();
+    expect(planLines(newSession(10), TREE, p, tomorrow, rng).map((e) => e.leafId)).toEqual([R1b, R1a, R2a]);
+    let step = newSession(10);
     const order: (string | null)[] = [];
     for (let i = 0; i < 4; i++) {
       const next = pickLine(step, TREE, p, tomorrow, rng);
@@ -1066,7 +1088,7 @@ describe('immutability: deep-frozen inputs are never mutated', () => {
         expect(skipLine(s)).not.toBe(s);
       }
       reviewAnyway(s);
-      learnMore(s);
+      learnMore(s, 20);
     }
 
     expect(band).toEqual(bandSnap);
@@ -1126,7 +1148,7 @@ describe("smoke: the real Italian's one tree", () => {
     }
   });
 
-  it('a fresh session introduces New moves (the first line is the main line) until the cap; Learn 10 more goes on to /20', () => {
+  it('a fresh session at the default goal (20) introduces New moves (the first line is the main line) until the cap at 20; Learn 20 more goes on to /40', () => {
     /** The most played reply at every node, from the root to a leaf: by share, then games (as src/data/first-line.test.ts). */
     const playedMore = (a: string, b: string) => {
       const [x, y] = [band.nodes[a].opponentMove!, band.nodes[b].opponentMove!];
@@ -1135,7 +1157,7 @@ describe("smoke: the real Italian's one tree", () => {
     let mainLeaf = 'root';
     while (band.nodes[mainLeaf].children.length > 0) mainLeaf = band.nodes[mainLeaf].children.reduce(playedMore);
     const rng = mulberry32(2026);
-    let s = newSession();
+    let s = newSession(20);
     let p = emptyProgress();
     const picked: string[] = [];
     /** Picks and plays lines cleanly until the session stops. */
@@ -1158,15 +1180,15 @@ describe("smoke: the real Italian's one tree", () => {
     playUntilStop();
     expect(picked[0]).toBe(mainLeaf);
     expect(s.stop, 'New moves remain at this level').toBe('cap');
-    expect(s.introduced.length).toBeGreaterThanOrEqual(10);
+    expect(s.introduced.length).toBeGreaterThanOrEqual(20);
     const firstStop = picked.length;
-    expect(firstStop, 'a beginner is stopped after a few lines').toBeLessThan(5);
+    expect(firstStop, 'a first session stops well before every line is learned').toBeLessThan(linesOf(tree).length / 2);
 
-    s = learnMore(s);
+    s = learnMore(s, 20);
     playUntilStop();
     expect(picked.length).toBeGreaterThan(firstStop);
     expect(s.stop).toBe('cap');
-    expect(s.introduced.length).toBeGreaterThanOrEqual(20);
+    expect(s.introduced.length).toBeGreaterThanOrEqual(40);
     expect(s.done).toBe(picked.length);
   });
 

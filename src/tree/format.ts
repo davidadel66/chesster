@@ -1,9 +1,25 @@
 import { Chess } from 'chess.js'
+import type { Move } from 'chess.js'
 import type { BandTree, OpeningTree, TreeNode } from './types'
 
 /** Plays a standard-UCI move on `chess`; chess.js throws if it's illegal. */
 export function playUci(chess: Chess, uci: string) {
   return chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+}
+
+/** A chess.js move as standard UCI (castling is the king's two squares: `e1g1`). */
+export function uciOf(move: Pick<Move, 'from' | 'to' | 'promotion'>): string {
+  return move.from + move.to + (move.promotion ?? '')
+}
+
+/** Whether the standard-UCI move is legal on `fen`. */
+export function isLegalUci(fen: string, uci: string): boolean {
+  try {
+    playUci(new Chess(fen), uci)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** FEN after playing a standard-UCI move on `fen`; chess.js throws if it's illegal. */
@@ -84,6 +100,13 @@ export function lineMoves(
 export function replayUcis(uciMoves: string[]): { san: string; uci: string; fen: string }[] {
   const chess = new Chess()
   return uciMoves.map((uci) => ({ san: playUci(chess, uci).san, uci, fen: chess.fen() }))
+}
+
+/** Where a trunk ends, for an opening's mini board: the position after it and its last move's squares. */
+export function trunkEnd(trunk: string[]): { fen: string; lastMove: [string, string] } {
+  const line = replayUcis(trunk)
+  const last = trunk[trunk.length - 1]
+  return { fen: line[line.length - 1].fen, lastMove: [last.slice(0, 2), last.slice(2, 4)] }
 }
 
 /** The leaf reached from root by always taking the first child (the main line); 'root' if root has no children. */

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { PointerEvent } from 'react'
-import { SIDE_LABEL, formatPawns, formatPercent } from '../analysis/aggregate'
+import { formatPawns, formatPercent } from '../analysis/aggregate'
 import { CURVE_MOVES, EXIT_MOVES, openingName } from '../analysis/book'
 import type { BookExitBin, CurveSeries, DumbbellRow } from '../analysis/book'
+import { SIDE_LABEL } from '../openings'
 import { useWidth } from './useWidth'
 
 /** The three ways a book ends, stacked from the bottom (spec "Who leaves the book, when"). */
@@ -188,7 +189,7 @@ export function Dumbbell({ rows, focus, onPick }: { rows: DumbbellRow[]; focus: 
   const hovered = rows.find((r) => r.openingId === hover) ?? null
   return (
     <div className="book-chart" ref={frame} data-testid="dumbbell">
-      <svg width={width} height={height} role="img" aria-label="Eval just after the book and when the middlegame starts, per opening">
+      <svg width={width} height={height} role="group" aria-label="Eval just after the book and when the middlegame starts, per opening">
         {ticks.map((t) => (
           <g key={t}>
             <line className={t === 0 ? 'win-mid' : 'win-grid'} x1={x(t)} x2={x(t)} y1={0} y2={height - 20} />
@@ -211,7 +212,7 @@ export function Dumbbell({ rows, focus, onPick }: { rows: DumbbellRow[]; focus: 
               role="button"
               tabIndex={0}
               aria-pressed={on}
-              aria-label={`${openingName(r.openingId)}: ${formatPawns(r.exitEval)} after the book, ${formatPawns(r.middlegameEval)} at the middlegame`}
+              aria-label={`${openingName(r.openingId)} as ${SIDE_LABEL[r.side]} · ${r.games} games: ${formatPawns(r.exitEval)} after the book, ${formatPawns(r.middlegameEval)} at the middlegame`}
               onClick={() => onPick(r.openingId)}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter' && e.key !== ' ') return
@@ -225,6 +226,8 @@ export function Dumbbell({ rows, focus, onPick }: { rows: DumbbellRow[]; focus: 
               <text className="book-label" x={0} y={cy - 1}>
                 {openingName(r.openingId)}
               </text>
+              {/* A space between the two lines: the row's text then reads as the start of its name (axe: label-content-name-mismatch). */}
+              {' '}
               <text className="win-axis" x={0} y={cy + 13}>
                 as {SIDE_LABEL[r.side]} · {r.games} games
               </text>

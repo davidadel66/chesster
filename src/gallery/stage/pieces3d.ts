@@ -1,6 +1,7 @@
-import { BoxGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshPhysicalMaterial, Shape, Vector2 } from 'three'
+import { BoxGeometry, ConeGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshPhysicalMaterial, Shape, Vector2 } from 'three'
 import type { BufferGeometry } from 'three'
-import { PIECE_BLACK, PIECE_WHITE } from './colors'
+import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
+import type { StagePalette } from './colors'
 
 /** Procedural pieces (inventory §4.4): lathe profiles, x = radius, y = height; 1 unit = 1 square. */
 type Profile = [number, number][]
@@ -25,19 +26,75 @@ function arc(cy: number, rad: number, from = -75): Profile {
 
 const lathe = (p: Profile) => new LatheGeometry(p.map(([x, y]) => new Vector2(x, y)), 40)
 
-const KNIGHT_HEAD: Profile = [
-  [-0.17, 0.28],
-  [0.19, 0.28],
-  [0.13, 0.5],
-  [0.27, 0.64],
-  [0.31, 0.76],
-  [0.24, 0.86],
-  [0.08, 0.93],
-  [-0.02, 1.02],
-  [-0.07, 0.9],
-  [-0.18, 0.74],
-  [-0.22, 0.52],
-]
+const smoothstep = (a: number, b: number, v: number) => {
+  const k = Math.max(0, Math.min(1, (v - a) / (b - a)))
+  return k * k * (3 - 2 * k)
+}
+
+/**
+ * Extrudes a side profile (x forward, y up) `depth` wide about z = 0 with a round bevel, then narrows it where
+ * `width(x, y)` says (1 = as extruded) and smooths its normals below a crease, so it reads as carved, not cut.
+ */
+function carve(shape: Shape, depth: number, bevel: number, width: (x: number, y: number) => number): BufferGeometry {
+  const g = new ExtrudeGeometry(shape, {
+    depth,
+    bevelEnabled: true,
+    bevelThickness: bevel,
+    bevelSize: bevel * 0.8,
+    bevelSegments: 5,
+    curveSegments: 18,
+  }).translate(0, 0, -depth / 2)
+  const pos = g.getAttribute('position')
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) * width(pos.getX(i), pos.getY(i)))
+  g.deleteAttribute('normal')
+  return toCreasedNormals(g, Math.PI / 4)
+}
+
+/**
+ * The knight (ui-ux 07, decisions #12: procedural, no model): a horse's head and neck in side profile (muzzle,
+ * jaw, throat, the crest of the neck) carved from an extrusion that is broad at the neck and narrows to the
+ * muzzle and the poll, a mane standing up along the crest, and two ears; on the same base as the other pieces.
+ * It faces +x; `PieceKit.make` turns it towards the opponent.
+ */
+function knight(): BufferGeometry[] {
+  const head = new Shape()
+  head.moveTo(-0.2, 0.3)
+  head.bezierCurveTo(-0.26, 0.5, -0.24, 0.72, -0.14, 0.9) // the crest of the neck
+  head.bezierCurveTo(-0.1, 0.97, -0.04, 1.01, 0.02, 1.0) // the poll, between the ears
+  head.bezierCurveTo(0.12, 0.96, 0.3, 0.83, 0.41, 0.72) // the forehead and the bridge of the nose
+  head.bezierCurveTo(0.46, 0.67, 0.46, 0.61, 0.41, 0.59) // the nose and the muzzle
+  head.lineTo(0.35, 0.59) // the mouth
+  head.bezierCurveTo(0.33, 0.57, 0.3, 0.55, 0.25, 0.56) // the chin
+  head.bezierCurveTo(0.17, 0.58, 0.08, 0.63, 0.02, 0.66) // the jaw, up to its round corner
+  head.bezierCurveTo(-0.04, 0.6, 0.02, 0.5, 0.12, 0.44) // the throat
+  head.bezierCurveTo(0.19, 0.4, 0.22, 0.34, 0.21, 0.3) // the chest
+  head.lineTo(-0.2, 0.3)
+  const headGeo = carve(head, 0.2, 0.07, (x, y) => {
+    const muzzle = smoothstep(0.12, 0.42, x) * 0.5
+    const cheeks = smoothstep(0.62, 0.72, y) * (1 - smoothstep(0.86, 0.96, y)) * (1 - smoothstep(0.1, 0.3, x)) * 0.12
+    const poll = smoothstep(0.88, 1.02, y) * 0.3
+    const neck = (1 - smoothstep(0.32, 0.6, y)) * 0.1
+    return 1 - muzzle - poll + cheeks + neck
+  })
+
+  // The mane: a crest along the back of the neck, from the poll down to the base, in soft locks.
+  const mane = new Shape()
+  mane.moveTo(-0.07, 0.96)
+  mane.quadraticCurveTo(-0.2, 0.95, -0.2, 0.86)
+  mane.quadraticCurveTo(-0.27, 0.8, -0.25, 0.72)
+  mane.quadraticCurveTo(-0.31, 0.64, -0.29, 0.55)
+  mane.quadraticCurveTo(-0.33, 0.46, -0.3, 0.37)
+  mane.quadraticCurveTo(-0.3, 0.32, -0.26, 0.31)
+  mane.lineTo(-0.17, 0.31)
+  mane.bezierCurveTo(-0.21, 0.55, -0.16, 0.78, -0.05, 0.92)
+  mane.lineTo(-0.07, 0.96)
+  const maneGeo = carve(mane, 0.05, 0.035, (_x, y) => 1 - smoothstep(0.86, 1, y) * 0.4)
+
+  const ear = (z: number) =>
+    new ConeGeometry(0.055, 0.17, 12).rotateZ(-0.35).rotateX(z > 0 ? 0.2 : -0.2).translate(0.0, 1.07, z)
+
+  return [lathe([...base(0.36), [0.25, 0.2], [0.22, 0.25], [0.25, 0.29], [0.2, 0.33], [0, 0.34]]), headGeo, maneGeo, ear(0.075), ear(-0.075)]
+}
 
 function build(t: PieceType): BufferGeometry[] {
   switch (t) {
@@ -82,27 +139,21 @@ function build(t: PieceType): BufferGeometry[] {
         new BoxGeometry(0.07, 0.26, 0.07).translate(0, 1.28, 0),
         new BoxGeometry(0.2, 0.07, 0.07).translate(0, 1.3, 0),
       ]
-    case 'N': {
-      const shape = new Shape()
-      KNIGHT_HEAD.forEach(([x, y], i) => (i === 0 ? shape.moveTo(x, y) : shape.lineTo(x, y)))
-      const head = new ExtrudeGeometry(shape, {
-        depth: 0.2,
-        bevelEnabled: true,
-        bevelThickness: 0.04,
-        bevelSize: 0.035,
-        bevelSegments: 3,
-      }).translate(0, 0, -0.1)
-      return [lathe([...base(0.36), [0.24, 0.22], [0.21, 0.34], [0, 0.36]]), head]
-    }
+    case 'N':
+      return knight()
   }
 }
 
-/** One stage's pieces: geometries built once per type and two shared materials; `dispose` frees them all. */
+/** One stage's pieces: geometries built once per type and two shared materials (the stage's palette's); `dispose` frees them all. */
 export class PieceKit {
   private readonly geometries = new Map<PieceType, BufferGeometry[]>()
-  private readonly materials = {
-    w: new MeshPhysicalMaterial({ color: PIECE_WHITE, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.4 }),
-    b: new MeshPhysicalMaterial({ color: PIECE_BLACK, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.3 }),
+  private readonly materials: { w: MeshPhysicalMaterial; b: MeshPhysicalMaterial }
+
+  constructor(palette: Pick<StagePalette, 'pieceWhite' | 'pieceBlack'>) {
+    this.materials = {
+      w: new MeshPhysicalMaterial({ color: palette.pieceWhite, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.4 }),
+      b: new MeshPhysicalMaterial({ color: palette.pieceBlack, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.3 }),
+    }
   }
 
   /** A piece from its FEN letter (uppercase = White), standing at the origin. */
@@ -115,11 +166,11 @@ export class PieceKit {
       this.geometries.set(t, geos)
     }
     const group = new Group()
-    geos.forEach((g, i) => {
+    geos.forEach((g) => {
       const mesh = new Mesh(g, this.materials[c])
       mesh.castShadow = true
       mesh.receiveShadow = true
-      if (t === 'N' && i === 1) mesh.rotation.y = c === 'w' ? Math.PI / 2 : -Math.PI / 2 // knights face the opponent
+      if (t === 'N') mesh.rotation.y = c === 'w' ? Math.PI / 2 : -Math.PI / 2 // knights face the opponent
       group.add(mesh)
     })
     group.userData = { t, c }

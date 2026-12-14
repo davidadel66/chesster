@@ -127,3 +127,61 @@ onmessage = (e) => {
   }
   return log;
 }
+
+/**
+ * A bot engine the test answers (ui-ux 11): the worker hands each search (its position and `go` command) to a
+ * route, and `answer` gives the UCI lines to send back, so a test plays the bot's moves and scores the game with
+ * chess.js in Node. `null` sends nothing: the bot keeps thinking; a promise holds the answer until it settles.
+ * Loaded through `?engine=SCRIPTED_BOT_URL`.
+ */
+export const SCRIPTED_BOT_URL = '/e2e-scripted-bot.js';
+const ASK_URL = '/e2e-scripted-bot-ask';
+
+export type BotAnswer = (fen: string, go: string) => string[] | null | Promise<string[] | null>;
+
+export async function installScriptedBot(page: Page, answer: BotAnswer): Promise<void> {
+  const script = `
+let fen = null;
+onmessage = (e) => {
+  const cmd = String(e.data);
+  if (cmd === 'uci') postMessage('uciok');
+  else if (cmd === 'isready') postMessage('readyok');
+  else if (cmd.startsWith('position fen ')) fen = cmd.slice('position fen '.length);
+  else if (cmd.startsWith('go ')) {
+    fetch(${JSON.stringify(ASK_URL)}, { method: 'POST', body: JSON.stringify({ fen, go: cmd }) })
+      .then((r) => r.json())
+      .then((lines) => lines.forEach((line) => postMessage(line)));
+  }
+};`;
+  await page.route(
+    (url) => url.pathname === SCRIPTED_BOT_URL,
+    (route) => route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'cache-control': 'no-store' }, body: script }),
+  );
+  await page.route(
+    (url) => url.pathname === ASK_URL,
+    async (route) => {
+      const { fen, go } = JSON.parse(route.request().postData() ?? '{}') as { fen: string; go: string };
+      const lines = await answer(fen, go);
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(lines ?? []) });
+    },
+  );
+}
+
+/**
+ * A bot that plays the first legal move (by UCI, sorted) after `go movetime`, and scores with `go depth` from
+ * `evals` (White's view, by FEN; 30 cp elsewhere), its best move `best.get(fen)` or the first legal one.
+ */
+export function plainBot(evals: Map<string, number> = new Map(), best: Map<string, string> = new Map()): (fen: string, go: string) => string[] {
+  const firstLegal = (fen: string) =>
+    new Chess(fen)
+      .moves({ verbose: true })
+      .map((m) => m.from + m.to + (m.promotion ?? ''))
+      .sort()[0];
+  return (fen, go) => {
+    const move = best.get(fen) ?? firstLegal(fen);
+    if (go.startsWith('go movetime')) return [`bestmove ${move}`];
+    const white = evals.get(fen) ?? 30;
+    const cp = fen.split(' ')[1] === 'b' ? -white : white; // UCI scores are the side to move's
+    return [`info depth 12 score cp ${cp} pv ${move}`, `bestmove ${move}`];
+  };
+}

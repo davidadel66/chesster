@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lichessUrl, lossOf, oobFields, outcomeOf, replay, scoreMove, summarise, yourOobPlies } from './score'
+import { lichessAnalysisUrl, lichessUrl, lossOf, oobFields, outcomeOf, replay, scoreMove, summarise, yourOobPlies } from './score'
 import type { MoveScore } from './score'
 import { parseBestMove, parseScore } from './uci'
 import { DEFAULT_BOT_RATING } from '../rating/rating'
@@ -68,6 +68,17 @@ describe('scoring', () => {
   it('builds the Lichess link', () => {
     expect(lichessUrl('rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1', 'white')).toBe(
       'https://lichess.org/?fen=rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR_b_KQkq_-_0_1&color=white#ai',
+    )
+  })
+
+  it('builds the Lichess analysis link: the position (spaces as _) and the side, nothing else', () => {
+    const italian = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3'
+    expect(lichessAnalysisUrl(italian, 'white')).toBe(
+      'https://lichess.org/analysis/r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R_b_KQkq_-_3_3?color=white',
+    )
+    const sicilian = 'rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR w KQkq c6 0 2'
+    expect(lichessAnalysisUrl(sicilian, 'black')).toBe(
+      'https://lichess.org/analysis/rnbqkbnr/pp1ppppp/8/2p5/4P3/8/PPPP1PPP/RNBQKBNR_w_KQkq_c6_0_2?color=black',
     )
   })
 })

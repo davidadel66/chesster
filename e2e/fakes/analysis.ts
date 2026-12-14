@@ -121,6 +121,25 @@ function scripted(spec: FixtureSpec, summary: GameSummary): { evals: Evaluation[
   return { evals, best };
 }
 
+const lichessBlitz = { site: 'lichess', speed: 'blitz', drift: [0, 0.2, 0] } as const;
+/**
+ * Nine analysed games on three openings, for My Games' Book & after book body (e2e/games-book.spec.ts) and the
+ * `games` and `profile` screens (e2e/screens.ts): a Queen's Gambit habit (5.d5 graded inaccuracy or worse after the
+ * book in three games), a King's Pawn Game with two inaccuracies, each seen once (a slip and one more hotspot, no
+ * habit), and two Italian games (no hotspot; under 3: no dumbbell row).
+ */
+export const NINE_GAMES: FixtureSpec[] = [
+  { ...lichessBlitz, id: 'qa', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'loss', daysAgo: 2, book: 8, drift: [-0.6, 0.2, 0], inaccuracy: 'afterBook', nodeId: 'qg-exit-a' },
+  { ...lichessBlitz, id: 'qb', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'draw', daysAgo: 4, book: 8, drift: [-0.4, 0.2, 0], inaccuracy: 'afterBook', nodeId: 'qg-exit-b' },
+  { ...lichessBlitz, id: 'qc', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'win', daysAgo: 6, book: 8, drift: [-0.5, 0.2, 0], blunder: 'afterBook', leftFirst: 'opponent' },
+  { ...lichessBlitz, id: 'qd', moves: LONG.slice(0, 60), side: 'white', openingId: 'queens-gambit', result: 'win', daysAgo: 8, book: 10, drift: [-0.2, 0.2, 0], leftFirst: 'line-ended' },
+  { ...lichessBlitz, id: 'ka', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'loss', daysAgo: 3, book: 6, drift: [0.4, 0, 0], inaccuracy: 'afterBook', nodeId: 'kp-exit' },
+  { ...lichessBlitz, id: 'kb', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'win', daysAgo: 5, book: 6, drift: [0.3, 0, 0] },
+  { ...lichessBlitz, id: 'kc', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'win', daysAgo: 7, book: 8, drift: [0.5, 0, 0], inaccuracy: 'afterBook', leftFirst: 'opponent', nodeId: 'kp-exit-c' },
+  { ...lichessBlitz, id: 'ia', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'draw', daysAgo: 9, book: 8, drift: [-0.1, 0, 0] },
+  { ...lichessBlitz, id: 'ib', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'win', daysAgo: 10, book: 8, drift: [0.1, 0, 0] },
+];
+
 /** The fixtures as the fake Supabase stores them: the games and their analysis rows. */
 export function analysedFixtures(now = Date.now(), specs: FixtureSpec[] = FIXTURES): { games: FakeGame[]; analysis: AnalysisRow[]; summaries: Record<string, GameSummary>; rows: Record<string, AnalysisRow> } {
   const games: FakeGame[] = [];

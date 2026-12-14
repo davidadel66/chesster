@@ -1,32 +1,47 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import './App.css'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import { ExplorePanel } from './components/ExplorePanel'
 import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
 import { GamePanel } from './components/GamePanel'
+import { GuessPanel } from './components/GuessPanel'
+import { KeysSheet } from './components/KeysSheet'
+import { OpeningSwitcher } from './components/OpeningSwitcher'
+import { KindToggle } from './components/PracticeHeader'
+import type { PracticeMode } from './components/PracticeHeader'
 import { PracticePanel } from './components/PracticePanel'
-import type { CompletedLine, PracticeKind } from './components/PracticePanel'
+import type { CompletedLine, LineSoFar, PracticeKind } from './components/PracticePanel'
+import { SettingsGear } from './components/SettingsGear'
+import { SideChip } from './components/SideMark'
 import { SiteHeader } from './components/SiteHeader'
 import { StreakChip } from './components/StreakChip'
 import { TreeCanvas } from './components/TreeCanvas'
 import type { CanvasFocus } from './components/TreeCanvas'
-import { useOpeningData } from './data/registry'
+import { TreeToggle } from './components/TreeToggle'
+import { useMediaQuery } from './components/useMediaQuery'
+import { usePhone } from './components/useWide'
+import { loadMasters, useOpeningData } from './data/registry'
+import { ignoreKey } from './keys'
+import type { KeysScreen } from './keys'
 import { mulberry32, startDrill } from './drill'
 import type { DrillState, Rng } from './drill'
 import { engineUrlParam } from './game/engine'
 import { expandAll, expandPath } from './layout'
 import { prefersReducedMotion } from './motion'
+import { AVAILABLE, openingById } from './openings'
+import type { Prefs } from './prefs/prefs'
 import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from './practice/plan'
 import { replayEnd, takeOver } from './practice/ply'
 import { autoChapter, chapterStatus, currentChapter, nextChapter } from './practice/chapters'
 import { learnMore, newSession, noteReview, recordSlip, reviewAnyway } from './practice/session'
 import type { PracticeSession } from './practice/session'
 import { completePunish, punishDrill, skipPunish, startPunish } from './practice/punish'
-import { moveState, setChapter, todayTally } from './progress/progress'
+import { moveState, nextDueOpening, setChapter, todayTally } from './progress/progress'
 import type { GameSummary, Progress, ReviewKind } from './progress/progress'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
+import { studyTitle } from './title'
+import type { StudyView } from './title'
 import { oneTree } from './tree/types'
-import type { BandTree, OpeningTree } from './tree/types'
+import type { BandTree, MastersFile, OpeningTree } from './tree/types'
 
 /** `?seed=<int>` makes practice deterministic (e2e); otherwise Math.random. */
 function createRng(): Rng {
@@ -45,6 +60,9 @@ function lineDrill(tree: OpeningTree, session: PracticeSession): DrillState {
 }
 
 const rootAndChildren = (graph: BandTree) => ['root', ...graph.nodes.root.children]
+
+/** At this width and below Explore's tree is a drawer over the board column, behind a "Tree" toggle (ui-ux 05). */
+const TREE_AS_DRAWER = '(max-width: 1180px)'
 
 /** True iff `ancestorId` is a strict ancestor of `nodeId`. */
 function isStrictDescendant(graph: BandTree, nodeId: string, ancestorId: string): boolean {
@@ -75,17 +93,53 @@ interface AppProps {
   initialNode?: string
   /** Start in Practice (a Practise link, `?mode=practice`): on the line through `initialNode` if there is one. */
   initialMode?: Mode
+  /** The device's settings, for the header's gear (ui-ux 14). */
+  prefs: Prefs
+  onPrefs: (next: Prefs) => void
 }
 
-export default function App({ progress, onReview, onPractise, onChapter, onGamePlayed, onBotGameBusy, botRating, streak, initialNode, initialMode }: AppProps) {
+export default function App({
+  progress,
+  onReview,
+  onPractise,
+  onChapter,
+  onGamePlayed,
+  onBotGameBusy,
+  botRating,
+  streak,
+  initialNode,
+  initialMode,
+  prefs,
+  onPrefs,
+}: AppProps) {
   const { config, tree } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const startNode = initialNode !== undefined && Object.hasOwn(graph.nodes, initialNode) ? initialNode : 'root'
   const [mode, setMode] = useState<Mode>(initialMode ?? 'explore')
-  const [kind, setKind] = useState<PracticeKind>('lines') // Lines or Punish (gamification "Deviation drills")
+  // Lines or Punish (gamification "Deviation drills"), or Masters: a master game to guess the moves of (ui-ux 25).
+  const [kind, setKind] = useState<PracticeMode>('lines')
+  const lineKind: PracticeKind = kind === 'masters' ? 'lines' : kind
+  // The opening's master games, loaded with the app (their own small chunk): Masters is offered once they hold a
+  // game; one that doesn't arrive leaves Masters out. The game in hand, and its number (a new key per game).
+  const [masters, setMasters] = useState<MastersFile | null>(null)
+  useEffect(() => {
+    let live = true
+    void loadMasters(config.id).then((file) => live && setMasters(file))
+    return () => {
+      live = false
+    }
+  }, [config.id])
+  const masterGames = masters?.games ?? []
+  const [guess, setGuess] = useState({ index: 0, seq: 0 })
+  const pickGame = (index: number) => setGuess((g) => ({ index, seq: g.seq + 1 }))
   // A bot game from the end of a line (gamification "Bot games"): the moves it starts from, and its number (a new key per game).
   const [game, setGame] = useState<{ startMoves: string[]; seq: number } | null>(null)
+  // The screen showing, decided once: a bot game over everything, else Explore, else Practice's Masters (once the
+  // opening has master games) or its lines and punishes. The body, the header, the title and the "?" sheet read it.
+  const screen: KeysScreen = game !== null ? 'game' : mode === 'explore' ? 'explore' : kind === 'masters' && masterGames.length > 0 ? 'masters' : 'practice'
   const [selectedNodeId, setSelectedNodeId] = useState(startNode)
+  // Explore's board turned round (F or the flip button, ui-ux 4.4): kept while you move through the tree, never saved.
+  const [flipped, setFlipped] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['root']))
   const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(graph), seq: 0 }))
   const [rng] = useState<Rng>(createRng) // created once per mount; mode changes keep it
@@ -100,10 +154,10 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
       chosen = startNode
       while (graph.nodes[chosen].children.length > 0) chosen = graph.nodes[chosen].children[0]
     }
-    const session = startPlan(newSession(), tree, progress, now, rng, chosen)
+    const session = startPlan(newSession(progress.goal), tree, progress, now, rng, chosen)
     return { session, drill: lineDrill(tree, session), now }
   })
-  const [session, setSession] = useState<PracticeSession>(() => linked?.session ?? newSession())
+  const [session, setSession] = useState<PracticeSession>(() => linked?.session ?? newSession(progress.goal))
   const [drill, setDrill] = useState<DrillState>(() => linked?.drill ?? startDrill(tree))
   const [completed, setCompleted] = useState<CompletedLine | null>(null)
   const [pickedAt, setPickedAt] = useState(() => linked?.now ?? Date.now()) // when the last line was picked: the plan's end and today's tally are as of then
@@ -113,16 +167,72 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
     if (initialMode !== 'practice') return
     reportPractice.current(config.id, yourMoveKeys(tree, graph), punishKeys(graph))
   }, [initialMode, config.id, tree, graph])
-  // The reply chip hovered under the Explore board, for the panel it was hovered in: a new selection (a new
+  // The reply cell hovered under the Explore board, for the panel it was hovered in: a new selection (a new
   // panel key) drops it without an effect.
   const panelKey = selectedNodeId
   const [hover, setHover] = useState<{ key: string; id: string } | null>(null)
   const hoveredOption = hover !== null && hover.key === panelKey ? hover.id : null
+  // The tab's title names the opening and what you are doing in it (Root names only the opening, before this runs).
+  const view: StudyView = screen === 'masters' ? 'practice' : screen
+  useEffect(() => {
+    document.title = studyTitle(config.name, view)
+  }, [config.name, view])
   const hoverOption = (id: string | null) => setHover(id === null ? null : { key: panelKey, id })
 
   /** Moves the tree's view to `ids` (see CanvasFocus: `overview` fits them however small, `reveal` only keeps them in view). */
   const focusOn = (ids: string[], how: Pick<CanvasFocus, 'overview' | 'reveal'> = {}) =>
     setFocus((f) => ({ ids, seq: f.seq + 1, ...how }))
+
+  // The tree as a drawer (≤ 1180px): open or not, the toggle that opens it and the drawer itself. It is open only
+  // in Explore (Practice and a bot game have no tree; leaving Explore closes it, so it comes back closed). Opening it
+  // refits the view to the current focus and moves focus to its ×; Escape, the ×, a click outside or focus moving
+  // out closes it, and the keys give focus back to the toggle.
+  const exploring = screen === 'explore'
+  const treeAsDrawer = useMediaQuery(TREE_AS_DRAWER)
+  const [treeOpen, setTreeOpen] = useState(false)
+  const drawerOpen = treeAsDrawer && treeOpen && exploring
+  const treeToggle = useRef<HTMLButtonElement>(null)
+  const treeDrawer = useRef<HTMLDivElement>(null)
+  const treeClose = useRef<HTMLButtonElement>(null)
+  const openTree = () => {
+    setTreeOpen(true)
+    setFocus((f) => ({ ...f, seq: f.seq + 1 }))
+  }
+  const closeTree = (refocus: boolean) => {
+    setTreeOpen(false)
+    if (refocus) treeToggle.current?.focus()
+  }
+  // Escape closes it from inside it too (on a phone it is a dialog of its own), but not while another dialog or a
+  // menu over the page takes the key.
+  const onDrawerKey = useEffectEvent((e: KeyboardEvent) => {
+    const inDrawer = treeDrawer.current?.contains(e.target as Node) ?? false
+    if (e.key === 'Escape' && (inDrawer || !ignoreKey(e))) closeTree(true)
+  })
+  const onDrawerPointer = useEffectEvent((e: PointerEvent) => {
+    const target = e.target as Node
+    if (treeDrawer.current?.contains(target) || treeToggle.current?.contains(target)) return
+    closeTree(false)
+  })
+  // Focus that leaves the drawer (Tab past its last stop, Shift+Tab into the header, a menu opening) closes it, so
+  // focus never lands on a control the drawer covers. The toggle is no exception: the open drawer covers it too.
+  const onDrawerFocus = useEffectEvent((e: FocusEvent) => {
+    if (!treeDrawer.current?.contains(e.target as Node)) closeTree(false)
+  })
+  useEffect(() => {
+    if (!drawerOpen) return
+    const key = (e: KeyboardEvent) => onDrawerKey(e)
+    const pointer = (e: PointerEvent) => onDrawerPointer(e)
+    const focus = (e: FocusEvent) => onDrawerFocus(e)
+    document.addEventListener('keydown', key)
+    document.addEventListener('pointerdown', pointer)
+    treeClose.current?.focus()
+    document.addEventListener('focusin', focus)
+    return () => {
+      document.removeEventListener('keydown', key)
+      document.removeEventListener('pointerdown', pointer)
+      document.removeEventListener('focusin', focus)
+    }
+  }, [drawerOpen])
 
   // Derived, never written back: the selected node is always visible.
   const visibleExpanded = useMemo(() => expandPath(graph, expanded, selectedNodeId), [graph, expanded, selectedNodeId])
@@ -133,7 +243,7 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
    * up, or caught up) and the board rests at the start. The only place `rng` is read, and only from event
    * handlers and timer callbacks (§8.4), so StrictMode's double renders never consume it.
    */
-  const startLine = (from: PracticeSession, chosen?: string, inKind: PracticeKind = kind, record: Progress = progress) => {
+  const startLine = (from: PracticeSession, chosen?: string, inKind: PracticeKind = lineKind, record: Progress = progress) => {
     const now = Date.now()
     setPickedAt(now)
     setCompleted(null)
@@ -186,23 +296,26 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
   }
 
   /** A fresh Practice session, from the line to `chosen` if given; writes the opening's index entry first (progress spec). */
-  const startSession = (chosen?: string, inKind: PracticeKind = kind) => {
+  const startSession = (chosen?: string, inKind: PracticeKind = lineKind) => {
     onPractise(config.id, yourMoveKeys(tree, graph), punishKeys(graph))
-    startLine(newSession(), chosen, inKind)
+    startLine(newSession(progress.goal), chosen, inKind)
   }
 
-  /** Lines ↔ Punish: a fresh session of the other kind. */
-  const changeKind = (next: PracticeKind) => {
+  /** Lines ↔ Punish: a fresh session of the other kind. Masters starts its game in hand again, and records nothing. */
+  const changeKind = (next: PracticeMode) => {
     if (next === kind) return
     setKind(next)
-    startSession(undefined, next)
+    if (next === 'masters') pickGame(guess.index)
+    else startSession(undefined, next)
   }
 
   const changeMode = (next: Mode) => {
     if (next === mode) return
     setGame(null)
+    setTreeOpen(false)
     setMode(next)
-    if (next === 'practice') startSession() // every visit is a fresh session
+    if (next === 'practice' && kind === 'masters') pickGame(guess.index)
+    else if (next === 'practice') startSession() // every visit is a fresh session
     else focusOn(rootAndChildren(graph))
   }
 
@@ -213,7 +326,7 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
       setExpanded((prev) => new Set(prev).add(id))
       focusOn([id, ...children])
     } else {
-      focusOn([id], { reveal: true }) // the end of a line: pan only if it's out of view (picked by a chip)
+      focusOn([id], { reveal: true }) // the end of a line: pan only if it's out of view (picked by a reply cell)
     }
   }
 
@@ -244,11 +357,14 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
     focusOn(rootAndChildren(graph))
   }
 
-  /** A new drill state; reaching 'complete' completes the session's line (once). */
-  const updateDrill = (next: DrillState) => {
+  /**
+   * A new drill state; reaching 'complete' completes the session's line (once), keeping what Practice showed of it
+   * (your moves played by hand, its replay and fork), so it shows the same after a bot game (ui-ux 1.1).
+   */
+  const updateDrill = (next: DrillState, line: LineSoFar) => {
     setDrill(next)
     if (next.status === 'complete' && session.current !== null) {
-      setCompleted({ leafId: session.current.leafId, slips: session.current.slips })
+      setCompleted({ leafId: session.current.leafId, slips: session.current.slips, ...line })
       // An updater, so it never depends on running before the review or slip of the same event.
       setSession(kind === 'punish' ? completePunish : completePlanned)
     }
@@ -257,50 +373,70 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
   // Why Practice has no line in hand or to come, if so. For lines it is derived from the session and the record
   // as they are after the last review (`planEnd`); a punish session carries the stop of its last pick.
   const stop = useMemo(
-    () => (mode !== 'practice' ? null : kind === 'punish' ? session.stop : planEnd(session, tree, progress, pickedAt)),
-    [mode, kind, session, tree, progress, pickedAt],
+    () => (screen !== 'practice' ? null : kind === 'punish' ? session.stop : planEnd(session, tree, progress, pickedAt)),
+    [screen, kind, session, tree, progress, pickedAt],
   )
 
-  /** "Review": Explore on the completed leaf, its ancestors expanded, where the why-notes are. */
-  const reviewLine = () => {
-    if (completed === null) return
-    const { leafId } = completed
+  // A Lines stop with nothing left due here ('more' means more is) and moves due in another opening: the stop's
+  // one action is "Next: {opening} · N due" (ui-ux 8.1, decisions #10). The session itself stays in this opening.
+  const nextOpening = useMemo(() => {
+    if (kind !== 'lines' || stop === null || stop === 'more') return null
+    const next = nextDueOpening(progress, pickedAt, config.id, AVAILABLE)
+    const opening = next === null ? undefined : openingById(next.openingId)
+    return next === null || opening === undefined ? null : { openingId: next.openingId, name: opening.name, due: next.due }
+  }, [kind, stop, progress, pickedAt, config.id])
+
+  /** Explore on a node of the tree, its ancestors expanded, where the why-notes are. */
+  const reviewNode = (id: string) => {
     setMode('explore')
-    setSelectedNodeId(leafId)
-    setExpanded((prev) => expandPath(graph, prev, leafId))
-    const parentId = graph.nodes[leafId].parentId
-    focusOn(parentId === null ? [leafId] : [parentId, leafId])
+    setSelectedNodeId(id)
+    setExpanded((prev) => expandPath(graph, prev, id))
+    const parentId = graph.nodes[id].parentId
+    focusOn(parentId === null ? [id] : [parentId, id])
+  }
+  /** "Review": Explore on the completed leaf. */
+  const reviewLine = () => {
+    if (completed !== null) reviewNode(completed.leafId)
   }
 
   /** "Play on": a bot game from the position after `moves` (the end of a line in Practice or Explore). */
-  const playOn = (moves: string[]) => setGame((g) => ({ startMoves: moves, seq: (g?.seq ?? 0) + 1 }))
+  const playOn = (moves: string[]) => {
+    setTreeOpen(false)
+    setGame((g) => ({ startMoves: moves, seq: (g?.seq ?? 0) + 1 }))
+  }
+
+  // On a phone, Practice and the bot game have the short header (ui-ux 19, ADR 0017): the board needs the height.
+  // Explore keeps the one header.
+  const phone = usePhone()
+  const compact = phone && screen !== 'explore'
 
   /** "Practise this line" (Explore, at the end of a line): a fresh Practice session that starts on that line. */
   const practiseLine = (leafId: string) => {
+    setTreeOpen(false)
     setMode('practice')
     setKind('lines')
     startSession(leafId, 'lines')
   }
 
   return (
-    <div className="app">
+    <div className={compact ? 'app app--compact' : 'app'}>
       <SiteHeader
         current="openings"
+        compact={compact}
         end={
           <>
-            <StreakChip streak={streak} />
-            <ModeToggle mode={mode} onChange={changeMode} />
+            {!compact && <StreakChip streak={streak} />}
+            <ModeToggle mode={mode} onChange={changeMode} icons={compact} />
+            <SettingsGear prefs={prefs} onChange={onPrefs} />
           </>
         }
       >
-        <h1>{config.name}</h1>
-        <span className="side-chip" data-testid="side-chip">
-          <span className="side-swatch" data-side={config.learner} aria-hidden="true" />
-          as {config.learner === 'white' ? 'White' : 'Black'}
-        </span>
+        <OpeningSwitcher current={config} mode={screen === 'explore' ? 'explore' : 'practice'} progress={progress} />
+        {!compact && <SideChip side={config.learner} testId="side-chip" />}
       </SiteHeader>
-      {game !== null ? (
-        <main className="app-body app-body--practice">
+      {screen === 'game' && game !== null ? (
+        // The bot game on Practice's shell (ui-ux 11): its moves | the board | the material and the score.
+        <main className="app-body app-body--drill">
           <GamePanel
             key={game.seq}
             startMoves={game.startMoves}
@@ -312,10 +448,21 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
             onExit={() => setGame(null)}
           />
         </main>
-      ) : mode === 'explore' ? (
+      ) : screen === 'explore' ? (
         // tree | study | moves panel; ExplorePanel renders the last two (design-v2 §8.5).
         <main className="app-body app-body--explore">
-          <aside className="tree-panel">
+          <div
+            ref={treeDrawer}
+            id="opening-tree"
+            className="tree-panel"
+            // A complementary region beside the board, or a drawer over it; on a phone the open drawer covers the
+            // whole screen, header included: a modal dialog, so a screen reader stays in it until it closes. (A div,
+            // since an aside may not be a dialog; the role changes without remounting the tree.)
+            role={phone && drawerOpen ? 'dialog' : 'complementary'}
+            aria-modal={phone && drawerOpen ? true : undefined}
+            aria-label="Opening tree"
+            data-drawer={treeAsDrawer ? (drawerOpen ? 'open' : 'closed') : undefined}
+          >
             <TreeCanvas
               tree={graph}
               activeNodeId={selectedNodeId}
@@ -326,10 +473,15 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
               onToggle={toggle}
               onExpandAll={expandAllNodes}
               onCollapseAll={collapseAll}
+              onClose={treeAsDrawer ? () => closeTree(true) : undefined}
+              closeRef={treeClose}
             />
-          </aside>
+          </div>
           <ExplorePanel
             key={panelKey}
+            treeToggle={
+              treeAsDrawer ? <TreeToggle ref={treeToggle} open={drawerOpen} onClick={() => (drawerOpen ? closeTree(false) : openTree())} /> : undefined
+            }
             tree={tree}
             nodeId={selectedNodeId}
             hoveredOption={hoveredOption}
@@ -338,6 +490,20 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
             onPractise={practiseLine}
             onPlayOn={playOn}
             botRating={botRating}
+            flipped={flipped}
+            onFlip={() => setFlipped((f) => !f)}
+          />
+        </main>
+      ) : screen === 'masters' ? (
+        // Masters (ui-ux 25): the game's moves | the players, the board | the toggle and the games; remounted per game.
+        <main className="app-body app-body--drill">
+          <GuessPanel
+            key={guess.seq}
+            games={masterGames}
+            index={guess.index}
+            onPick={pickGame}
+            toggle={<KindToggle kind="masters" masters onChange={changeKind} />}
+            onReview={reviewNode}
           />
         </main>
       ) : (
@@ -346,11 +512,13 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
           <PracticePanel
             // A stop that arrives with the plan's last move keeps the panel: the board stays mounted for that move.
             key={`${kind}:${session.lineNo}:${drill.status === 'complete' ? null : stop}`}
-            kind={kind}
+            kind={lineKind}
             onKindChange={changeKind}
+            masters={masterGames.length > 0}
             drill={drill}
             session={session}
             stop={stop}
+            nextOpening={nextOpening}
             today={todayTally(progress, pickedAt)}
             completed={completed}
             rng={rng}
@@ -359,7 +527,7 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
             onSkip={() => nextLine(kind === 'punish' ? skipPunish(session) : skipPlanned(session))}
             onNextLine={() => nextLine(session)}
             onKeepGoing={() => startLine(session)}
-            onLearnMore={() => startLine(learnMore(session))}
+            onLearnMore={() => startLine(learnMore(session, progress.goal))}
             onReviewAnyway={() => startLine(reviewAnyway(session))}
             onReviewLine={reviewLine}
             onReview={review}
@@ -371,6 +539,7 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
           />
         </main>
       )}
+      <KeysSheet screen={screen} />
     </div>
   )
 }

@@ -1,4 +1,6 @@
+import { useEffect, useRef } from 'react'
 import type { Cue } from '../practice/cue'
+import { Unbroken } from './Unbroken'
 
 /** One move of the line as the panels show it. */
 export interface LineCell {
@@ -11,6 +13,8 @@ export interface LineCell {
   accent: boolean
   /** Your move, played by hand with a slip. */
   slipped: boolean
+  /** Masters (ui-ux 25): your move, guessed first time; a ✓ after it. */
+  guessed?: boolean
   /** Its idea cue, once you played it by hand. */
   cue: Cue | null
   /**
@@ -21,7 +25,19 @@ export interface LineCell {
   note: 'open' | 'closed' | null
 }
 
-function Cell({ cell, current, onNote }: { cell: LineCell | undefined; current: boolean; onNote: () => void }) {
+/** The ✓ after a move guessed first time, read as "(guessed)". */
+function Guessed() {
+  return (
+    <>
+      <span className="line-guessed" aria-hidden="true">
+        ✓
+      </span>
+      <span className="visually-hidden"> (guessed)</span>
+    </>
+  )
+}
+
+function Cell({ cell, current, onNote }: { cell: LineCell | undefined; current: boolean; onNote?: () => void }) {
   if (cell === undefined) return <span />
   const props = {
     className: 'line-move',
@@ -30,15 +46,17 @@ function Cell({ cell, current, onNote }: { cell: LineCell | undefined; current: 
     'data-replayed': cell.replayed || undefined,
     'data-accent': cell.accent || undefined,
     'data-slip': cell.slipped || undefined,
+    'data-guessed': cell.guessed || undefined,
     'aria-current': current ? ('step' as const) : undefined,
   }
   const text = (
     <>
       {cell.san}
       {cell.slipped && <span className="visually-hidden"> (slipped)</span>}
+      {cell.guessed && <Guessed />}
     </>
   )
-  if (cell.note === null) return <span {...props}>{text}</span>
+  if (cell.note === null || onNote === undefined) return <span {...props}>{text}</span>
   return (
     <button type="button" {...props} aria-expanded={cell.note === 'open'} onClick={onNote}>
       {text}
@@ -50,24 +68,44 @@ function Cell({ cell, current, onNote }: { cell: LineCell | undefined; current: 
  * This line (practice-fork spec §8; the left panel): numbered rows of White's and Black's move, filling in as
  * they are played. Your moves are strong, replayed ones muted, the fork reply accented, a slipped move marked;
  * under each move you played by hand, its cue. A click on a move with a note opens it in the foot, or closes
- * it (`onNote`, by the move's index in the line; easier-learning 04).
+ * it (`onNote`, by the move's index in the line; easier-learning 04). Before the first move it shows nothing,
+ * not even its heading (ui-ux 6.7); it keeps its column, so the board stays put.
  */
-export function LinePanel({ cells, onNote }: { cells: LineCell[]; onNote: (i: number) => void }) {
+interface LinePanelProps {
+  cells: LineCell[]
+  /** A move's note opened or closed; none for a panel whose moves have no notes (a master game's, the bot game's). */
+  onNote?: (i: number) => void
+  /** Its heading: "This line"; a master game's is "Moves" (ui-ux 25), the bot game's "Game". */
+  title?: string
+  /** A whole game: the rows are held to the board's height and kept scrolled to the last move. */
+  follow?: boolean
+  /** The rail's test id ("practice-this-line"; the bot game's "game-moves"). */
+  testId?: string
+}
+
+export function LinePanel({ cells, onNote, title = 'This line', follow = false, testId = 'practice-this-line' }: LinePanelProps) {
+  const list = useRef<HTMLOListElement>(null)
+  useEffect(() => {
+    const el = list.current
+    if (follow && el) el.scrollTop = el.scrollHeight
+  }, [follow, cells.length])
+  if (cells.length === 0) return <aside className="practice-rail practice-rail--line" data-testid={testId} aria-hidden="true" />
   const rows = Array.from({ length: Math.ceil(cells.length / 2) }, (_, k) => k)
   return (
-    <aside className="practice-rail practice-rail--line" data-testid="practice-this-line" aria-labelledby="practice-this-line-h">
-      <h3 id="practice-this-line-h">This line</h3>
-      <ol className="line-rows">
+    <aside className="practice-rail practice-rail--line" data-testid={testId} data-follow={follow || undefined} aria-labelledby="practice-this-line-h">
+      <h3 id="practice-this-line-h">{title}</h3>
+      {/* A whole game scrolls: the list takes focus, so the keys scroll it too. */}
+      <ol ref={list} className="line-rows" tabIndex={follow ? 0 : undefined} aria-labelledby={follow ? 'practice-this-line-h' : undefined}>
         {rows.map((k) => {
           const cue = cells[2 * k].cue ?? cells[2 * k + 1]?.cue ?? null
           return (
             <li key={k} className="line-row">
               <span className="line-no">{k + 1}</span>
-              <Cell cell={cells[2 * k]} current={2 * k === cells.length - 1} onNote={() => onNote(2 * k)} />
-              <Cell cell={cells[2 * k + 1]} current={2 * k + 1 === cells.length - 1} onNote={() => onNote(2 * k + 1)} />
+              <Cell cell={cells[2 * k]} current={2 * k === cells.length - 1} onNote={onNote && (() => onNote(2 * k))} />
+              <Cell cell={cells[2 * k + 1]} current={2 * k + 1 === cells.length - 1} onNote={onNote && (() => onNote(2 * k + 1))} />
               {cue && (
                 <span className="line-cue" data-testid="line-cue">
-                  {cue.text}
+                  <Unbroken text={cue.text} />
                 </span>
               )}
             </li>
@@ -78,10 +116,28 @@ export function LinePanel({ cells, onNote }: { cells: LineCell[]; onNote: (i: nu
   )
 }
 
+interface LineStripProps {
+  cells: LineCell[]
+  /** A whole game: one row that scrolls sideways, kept at the last move (it takes focus, so the keys scroll it too). */
+  follow?: boolean
+  testId?: string
+}
+
 /** The line so far as one row of moves: under the board when there are no side panels and nothing else to say. */
-export function LineStrip({ cells }: { cells: LineCell[] }) {
+export function LineStrip({ cells, follow = false, testId = 'line-strip' }: LineStripProps) {
+  const row = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = row.current
+    if (follow && el) el.scrollLeft = el.scrollWidth
+  }, [follow, cells.length])
   return (
-    <div className="line-strip" data-testid="line-strip">
+    <div
+      ref={row}
+      className="line-strip"
+      data-testid={testId}
+      data-follow={follow || undefined}
+      {...(follow ? { role: 'group', 'aria-label': 'Moves', tabIndex: 0 } : {})}
+    >
       {cells.map((cell, i) => (
         <span
           key={i}
@@ -89,9 +145,11 @@ export function LineStrip({ cells }: { cells: LineCell[] }) {
           data-replayed={cell.replayed || undefined}
           data-accent={cell.accent || undefined}
           data-slip={cell.slipped || undefined}
+          data-guessed={cell.guessed || undefined}
         >
           {i % 2 === 0 ? `${i / 2 + 1}.` : ''}
           {cell.san}
+          {cell.guessed && <Guessed />}
         </span>
       ))}
     </div>

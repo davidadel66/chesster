@@ -1,5 +1,4 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
 import { STAGE_LABEL, formatPawns } from '../analysis/aggregate'
 import type { AnalysedGame, StageRow } from '../analysis/aggregate'
 import { blunderMeta, blunders, errorsByMove, evalScale, stageNumbers } from '../analysis/laterStages'
@@ -7,8 +6,7 @@ import type { BlunderCard, MoveBin } from '../analysis/laterStages'
 import { GRADE_LABEL } from '../analysis/oneGame'
 import { STAGES } from '../analysis/stages'
 import { Board } from './StudyBoard'
-
-const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
+import { LAST_MOVE } from './boardMarks'
 
 interface LaterStageProps {
   stage: 'middlegame' | 'endgame'
@@ -51,7 +49,7 @@ export function LaterStage({ stage, rows, games, now, onShow }: LaterStageProps)
           <dd data-testid="later-games">{numbers.games}</dd>
         </div>
       </dl>
-      <section className="games-card later-section" aria-labelledby="later-blunders-title" data-testid="later-blunders">
+      <section className="later-section" aria-labelledby="later-blunders-title" data-testid="later-blunders">
         <h3 id="later-blunders-title">Biggest blunders</h3>
         {worst.length === 0 ? (
           <div className="later-none" data-testid="later-blunders-none">
@@ -65,7 +63,7 @@ export function LaterStage({ stage, rows, games, now, onShow }: LaterStageProps)
                   {blunderMeta(c, now)}
                 </div>
                 <BlunderBoards card={c} />
-                <button type="button" className="btn-secondary later-show" data-testid="blunder-show" onClick={() => onShow(c.id, c.move.ply)}>
+                <button type="button" className="text-button later-show" data-testid="blunder-show" onClick={() => onShow(c.id, c.move.ply)}>
                   Show game
                 </button>
               </li>
@@ -74,11 +72,11 @@ export function LaterStage({ stage, rows, games, now, onShow }: LaterStageProps)
         )}
       </section>
       <div className="later-charts">
-        <section className="games-card later-section" aria-labelledby="later-moves-title" data-testid="later-errors-by-move">
+        <section className="later-section" aria-labelledby="later-moves-title" data-testid="later-errors-by-move">
           <h3 id="later-moves-title">Errors by move</h3>
           <ErrorsByMove bins={bins} />
         </section>
-        <section className="games-card later-section" aria-labelledby="later-evals-title" data-testid="later-eval-by-stage">
+        <section className="later-section" aria-labelledby="later-evals-title" data-testid="later-eval-by-stage">
           <h3 id="later-evals-title">Eval by stage</h3>
           <EvalByStage rows={rows} focus={stage} />
         </section>
@@ -102,6 +100,7 @@ function BlunderBoards({ card }: { card: BlunderCard }) {
           <Board
             fen={b.fen}
             orientation={card.game.game.side}
+            inert
             options={{
               id: `blunder-${card.id}-${move.ply}-${b.key}`,
               allowDragging: false,

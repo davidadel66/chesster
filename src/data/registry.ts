@@ -1,7 +1,8 @@
 import { createContext, useContext } from 'react'
+import { LoadFailure } from '../loadFailure'
 import { AVAILABLE, openingById } from '../openings'
 import type { OpeningConfig, OpeningId } from '../openings'
-import type { EvalTable, NoteTable, OpeningTree } from '../tree/types'
+import type { EvalTable, MastersFile, NoteTable, OpeningTree } from '../tree/types'
 
 export interface OpeningData {
   config: OpeningConfig
@@ -78,10 +79,26 @@ function importFiles(id: OpeningId): Promise<JsonModules> {
 
 let importer = importFiles
 
+/**
+ * An opening's files didn't arrive (a chunk that failed to load, or a stale one after a redeploy): the error
+ * boundary shows "Couldn't load this opening." with Retry for this one, and its render fallback for anything else.
+ */
+export class OpeningLoadError extends LoadFailure {
+  readonly openingId: OpeningId
+
+  constructor(openingId: OpeningId, cause: unknown) {
+    super(`Couldn't load the data of opening "${openingId}"`, cause)
+    this.name = 'OpeningLoadError'
+    this.openingId = openingId
+  }
+}
+
 async function load(id: OpeningId): Promise<OpeningData> {
   const config = openingById(id)
   if (!config || !AVAILABLE.includes(id)) throw new Error(`Opening "${id}" is not available`)
-  const [tree, evals, notes] = await importer(id)
+  const [tree, evals, notes] = await importer(id).catch((cause: unknown) => {
+    throw new OpeningLoadError(id, cause)
+  })
   return { config, tree: tree.default, evals: evals.default, notes: notes.default }
 }
 
@@ -105,6 +122,51 @@ export function loadOpening(id: OpeningId): Promise<OpeningData> {
 export function __setImporterForTest(fn: ((id: OpeningId) => Promise<JsonModules>) | null): void {
   importer = fn ?? importFiles
   cache.clear()
+}
+
+type MastersModule = { default: MastersFile }
+type MastersLoader = () => Promise<MastersModule>
+
+/**
+ * The openings with master games (ui-ux 25, ADR 0019), by id, out of a glob of `./<id>.masters.json`: a path that
+ * names no available opening is left out.
+ */
+export function mastersByOpening(modules: Record<string, MastersLoader>): Partial<Record<OpeningId, MastersLoader>> {
+  const found: Partial<Record<OpeningId, MastersLoader>> = {}
+  for (const [path, load] of Object.entries(modules)) {
+    const id = AVAILABLE.find((a) => path === `./${a}.masters.json`)
+    if (id !== undefined) found[id] = load
+  }
+  return found
+}
+
+/**
+ * Found by glob (decisions #18), each file its own lazy chunk apart from the opening's tree: an opening whose
+ * `build-masters` picked no game has no file, and so no entry, with nothing else to change.
+ */
+const MASTERS = mastersByOpening(import.meta.glob<MastersModule>('./*.masters.json'))
+
+const mastersCache = new Map<OpeningId, Promise<MastersFile | null>>()
+
+/**
+ * An opening's master games, loaded lazily and apart from its tree, for App's effect; null when it has none or its
+ * chunk doesn't arrive (Masters is then left out: nothing to show for it). A file that arrived is kept per id; a
+ * failure isn't, so the next opening of it asks again.
+ */
+export function loadMasters(id: OpeningId): Promise<MastersFile | null> {
+  const cached = mastersCache.get(id)
+  if (cached) return cached
+  const load = MASTERS[id]
+  if (load === undefined) return Promise.resolve(null)
+  const promise = load().then(
+    (m) => m.default,
+    () => {
+      mastersCache.delete(id)
+      return null
+    },
+  )
+  mastersCache.set(id, promise)
+  return promise
 }
 
 /** The current opening's study data, provided by `LearnRoute`. */

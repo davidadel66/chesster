@@ -3,6 +3,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import {
+  trunkEnd,
   bandLine,
   bandLineSan,
   formatLine,
@@ -156,6 +157,16 @@ function expectedLine(ucis: string[], sans: string[]) {
 // ---------------------------------------------------------------------------
 // moveLabel
 // ---------------------------------------------------------------------------
+
+describe('trunkEnd (the mini board of an opening: the strip, the first run)', () => {
+  it('is the position after the trunk and its last move\'s squares', () => {
+    expect(trunkEnd(['e2e4', 'e7e5', 'g1f3'])).toEqual({
+      fen: 'rnbqkbnr/pppp1ppp/8/4p3/4P3/5N2/PPPP1PPP/RNBQKB1R b KQkq - 1 2',
+      lastMove: ['g1', 'f3'],
+    });
+    expect(trunkEnd(['e2e4', 'c7c5']).lastMove).toEqual(['c7', 'c5']);
+  });
+});
 
 describe('moveLabel', () => {
   it('spec examples: (0,e4) → 1.e4, (4,Bc4) → 3.Bc4, (5,Nf6) → 3…Nf6', () => {

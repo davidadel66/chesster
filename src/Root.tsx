@@ -1,5 +1,6 @@
-import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { PieceRenderObject } from 'react-chessboard'
 import { useAccountData, valueOr } from './account/accountData'
 import { useAnalysisQueue } from './account/analysisQueue'
 import { saveBotGame } from './account/games'
@@ -8,18 +9,25 @@ import { afterRemoteRead, retryDelayMs } from './account/remoteRead'
 import { useSession } from './account/session'
 import type { Session } from './account/session'
 import { useVisitSync } from './account/visitSync'
-import App from './App'
+import { CreditsPage } from './components/CreditsPage'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Landing } from './components/Landing'
+import { GalleryShell, PageShell, StudyShell } from './components/LoadingShell'
 import { NotFound } from './components/NotFound'
-import { GamesPage } from './components/GamesPage'
-import { ProfilePage } from './components/ProfilePage'
 import { ProgressPage } from './components/ProgressPage'
+import type { SiteSection } from './components/SiteHeader'
+import { StartPage } from './components/StartPage'
 import { Toast } from './components/Toast'
 import type { ToastMessage } from './components/Toast'
 import { OpeningDataContext, loadOpening } from './data/registry'
-import { AVAILABLE, openingById } from './openings'
+import { pageChunk } from './loadFailure'
+import { isAvailable, openingById } from './openings'
 import type { OpeningId } from './openings'
+import { PieceSetContext, loadPieceSet } from './pieces/pieceSets'
+import type { PieceSetName } from './pieces/pieceSets'
+import { applyPrefs } from './prefs/apply'
+import type { Prefs } from './prefs/prefs'
+import { savePrefs } from './prefs/storage'
 import {
   addGames,
   celebrateFullDay,
@@ -38,13 +46,32 @@ import type { GameSummary, Goal, OpeningIndex, Progress, ReviewKind } from './pr
 import { loadProgress, saveProgress } from './progress/storage'
 import { botRatingFor, yourRating } from './rating/rating'
 import { useRoute } from './route'
+import { pageTitle } from './title'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
 import { oneTree } from './tree/types'
 
-// Its own chunk: the landing and the study app never load the gallery.
-const Gallery = lazy(() => import('./gallery/Gallery'))
+// Its own chunk: the landing and the study app never load the gallery. A chunk that doesn't arrive is a
+// LoadFailure, so the boundary offers Retry rather than its render fallback.
+const Gallery = lazy(pageChunk(() => import('./gallery/Gallery'), 'the openings gallery'))
 
-const isAvailable = (id: string): id is OpeningId => (AVAILABLE as string[]).includes(id)
+// The study app (with React Flow), My Games and Profile are their own chunks too (ui-ux 20), so the landing's entry
+// chunk holds none of them. The study app's chunk is asked for with the opening's data (LearnRoute), not after it.
+const importApp = pageChunk(() => import('./App'), 'the study app')
+const App = lazy(importApp)
+const GamesPage = lazy(pageChunk(() => import('./components/GamesPage').then((m) => ({ default: m.GamesPage })), 'My Games'))
+const ProfilePage = lazy(pageChunk(() => import('./components/ProfilePage').then((m) => ({ default: m.ProfilePage })), 'the profile'))
+
+/**
+ * A lazy page's route: its own error boundary, so a failed load on one page never sticks to the next (a key per
+ * section), under the site header with its section marked; and its loading shell while the chunk comes.
+ */
+function LazyRoute({ section, shell, children }: { section: SiteSection; shell: ReactNode; children: ReactNode }) {
+  return (
+    <ErrorBoundary key={section} loads="this page" section={section}>
+      <Suspense fallback={shell}>{children}</Suspense>
+    </ErrorBoundary>
+  )
+}
 
 interface ProgressReports {
   onReview: (key: string, clean: boolean, kind?: ReviewKind) => void
@@ -66,10 +93,14 @@ interface LearnRouteProps extends ProgressReports {
   /** The bot's rating for a game started now (yours, rounded; one-tree spec "Bots at your rating"). */
   botRating: number
   onBotGameBusy: (busy: boolean) => void
+  /** The device's settings (sound, the board's colours), for the study header's gear. */
+  prefs: Prefs
+  onPrefs: (next: Prefs) => void
 }
 
 /** Suspends until the opening's data has loaded, then provides it to the study app. */
 function LearnRoute({ id, ...app }: LearnRouteProps) {
+  void importApp().catch(() => undefined) // the code and the data at once; `App` reports a failure
   const data = use(loadOpening(id))
   return (
     <OpeningDataContext.Provider value={data}>
@@ -77,8 +108,6 @@ function LearnRoute({ id, ...app }: LearnRouteProps) {
     </OpeningDataContext.Provider>
   )
 }
-
-const loading = <div data-testid="loading">Loading…</div>
 
 /** The mastery toast's text, "{Opening}: every move Known"; null for an opening the app no longer has. */
 function masteredText(openingId: string): string | null {
@@ -103,7 +132,7 @@ function indexFromTree(id: string): Promise<OpeningIndex | null | undefined> {
 
 /**
  * Hash routing: `#/learn/<id>` (or `#/italian`) is the study app, `#/openings` (White) or `#/openings/black`
- * the gallery, `#/progress` the progress page, else the landing. Progress lives here, above every route: read once at startup, saved on every change.
+ * the gallery, `#/progress` the progress page, `#/credits` the credits, `#/start` the first run, else the landing. Progress lives here, above every route: read once at startup, saved on every change.
  * The toasts sit beside every route, so a route change never cuts one short.
  */
 // Back from Lichess's sign-in (profiles 02): the callback lands on the root with `?connect=lichess`; the profile finishes it.
@@ -115,8 +144,21 @@ if (typeof window !== 'undefined' && new URLSearchParams(location.search).get('c
 const remoteSaver = createRemoteSaver()
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => remoteSaver.flush())
 
-export function Root() {
+interface RootProps {
+  initialPrefs: Prefs
+  /** The chosen piece set's pieces, already in (main.tsx loads them before the first render). */
+  initialPieces: PieceRenderObject
+}
+
+export function Root({ initialPrefs, initialPieces }: RootProps) {
   const route = useRoute()
+  // The tab's title names the page; on the study route the opening, which the study app refines (Explore, Practice
+  // and a bot game are its state). A layout effect: it runs before the study app's passive one in the commit that
+  // shows both, so the app's title is the one that stays.
+  const title = pageTitle(route)
+  useLayoutEffect(() => {
+    document.title = title
+  }, [title])
   const session = useSession()
   // The account's connections, games and analysis rows, read once per sign-in: every page shows this one copy (fast-sync 02).
   const account = useAccountData(session)
@@ -174,6 +216,36 @@ export function Root() {
       window.removeEventListener('online', read)
     }
   }, [session, mergedSession])
+  // The device's settings (ui-ux 14): read and put into effect before the first render (main.tsx); a change is
+  // saved (in memory only if storage refuses it) and put into effect at once. Never in the progress record.
+  const [prefs, setPrefs] = useState(initialPrefs)
+  const changePrefs = (next: Prefs) => {
+    setPrefs(next)
+    savePrefs(next)
+    applyPrefs(next)
+  }
+  // The piece set every board draws (ui-ux 26): the chosen one once its chunk is in, the one before until then. A
+  // set that can't be fetched puts the choice back to the set shown.
+  const [shownPieces, setShownPieces] = useState({ name: initialPrefs.pieces, pieces: initialPieces })
+  const piecesFailed = useEffectEvent((name: PieceSetName) => {
+    if (prefs.pieces === name) changePrefs({ ...prefs, pieces: shownPieces.name })
+  })
+  useEffect(() => {
+    if (prefs.pieces === shownPieces.name) return
+    const name = prefs.pieces
+    let live = true
+    loadPieceSet(name).then(
+      (pieces) => {
+        if (live) setShownPieces({ name, pieces })
+      },
+      () => {
+        if (live) piecesFailed(name)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [prefs.pieces, shownPieces.name])
   // The toasts waiting to show, the first one showing; each goes once it has shown for about 4 s.
   const [toasts, setToasts] = useState<ToastMessage[]>([])
   const lastToastId = useRef(0) // ids never repeat, so each toast gets its own timer
@@ -261,26 +333,35 @@ export function Root() {
   const streakNow = streak(progress, at)
 
   let page: ReactNode
+  // Each lazy page has its own boundary (a key per route), so a failed load on one page never sticks to the next.
   if (route.name === 'openings')
     page = (
-      <ErrorBoundary>
-        <Suspense fallback={loading}>
-          <Gallery side={route.side} progress={progress} streak={streakNow} />
-        </Suspense>
-      </ErrorBoundary>
+      <LazyRoute section="openings" shell={<GalleryShell side={route.side} />}>
+        <Gallery side={route.side} progress={progress} streak={streakNow} />
+      </LazyRoute>
     )
   else if (route.name === 'landing') page = <Landing progress={progress} />
-  else if (route.name === 'profile') page = (
-      <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} account={account} />
+  else if (route.name === 'profile')
+    page = (
+      <LazyRoute section="profile" shell={<PageShell section="profile" />}>
+        <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} account={account} />
+      </LazyRoute>
     )
-  else if (route.name === 'games') page = <GamesPage query={route.query} account={account} visitSync={visitSync} analysis={analysis} />
+  else if (route.name === 'games')
+    page = (
+      <LazyRoute section="games" shell={<PageShell section="games" />}>
+        <GamesPage query={route.query} account={account} visitSync={visitSync} analysis={analysis} />
+      </LazyRoute>
+    )
+  else if (route.name === 'start') page = <StartPage side={route.side} />
   else if (route.name === 'progress')
     page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
+  else if (route.name === 'credits') page = <CreditsPage />
   else if (!isAvailable(route.openingId)) page = <NotFound />
   else
     page = (
-      <ErrorBoundary key={route.openingId}>
-        <Suspense fallback={loading}>
+      <ErrorBoundary key={route.openingId} section="openings">
+        <Suspense fallback={<StudyShell opening={openingById(route.openingId)!} practice={route.mode === 'practice'} />}>
           <LearnRoute
             key={`${route.openingId}:${route.node ?? ''}:${route.mode ?? ''}`}
             id={route.openingId}
@@ -290,15 +371,17 @@ export function Root() {
             initialMode={route.mode}
             botRating={botRating}
             onBotGameBusy={setBotGameBusy}
+            prefs={prefs}
+            onPrefs={changePrefs}
             {...reports}
           />
         </Suspense>
       </ErrorBoundary>
     )
   return (
-    <>
+    <PieceSetContext value={shownPieces.pieces}>
       {page}
       <Toast toast={toasts[0] ?? null} onDone={dismissToast} />
-    </>
+    </PieceSetContext>
   )
 }

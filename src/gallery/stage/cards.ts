@@ -1,19 +1,7 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
-import { defaultPieces } from 'react-chessboard'
+import type { PieceRenderObject } from 'react-chessboard'
 import type { Side } from '../../openings'
-import {
-  CARD_BAR,
-  CARD_BAR_HOT,
-  CARD_BG,
-  CARD_BORDER,
-  CARD_BORDER_HOT,
-  CARD_LAST_MOVE,
-  CARD_MUTED,
-  CARD_TEXT,
-  CARD_TRACK,
-  SQUARE_DARK,
-  SQUARE_LIGHT,
-} from './colors'
+import type { BoardColours, StagePalette } from './colors'
 import { cardCell } from './layout'
 
 /** Piece SVGs are drawn into the card canvas at this size (and declared with it, so they load at 90×90). */
@@ -61,23 +49,33 @@ export function serializeSvg(node: unknown, size?: number): string {
   return `<${node.type as string}${attrs}>${serializeSvg(children)}</${node.type as string}>`
 }
 
-/** react-chessboard's cburnett pieces (the app's set) as standalone 90×90 SVG markup, keyed `wP`…`bK`. */
-export function pieceSvgs(): Record<string, string> {
+/**
+ * Each piece of the chosen set (ui-ux 26) as an image source, keyed `wP`…`bK`: a downloaded set's piece is already
+ * an `<img>` of its file, so its own source; react-chessboard's cburnett pieces are inline SVG, serialized to
+ * standalone 90×90 markup in a data URL.
+ */
+export function pieceSources(pieces: PieceRenderObject): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const [key, render] of Object.entries(defaultPieces)) out[key] = serializeSvg(render(), PIECE_PX)
+  for (const [key, render] of Object.entries(pieces)) {
+    const el = render() as { type: unknown; props: { src?: unknown } }
+    out[key] =
+      el.type === 'img' && typeof el.props.src === 'string'
+        ? el.props.src
+        : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serializeSvg(el, PIECE_PX))
+  }
   return out
 }
 
 /** The 12 piece images; resolves once every one has loaded or failed (a failed one is just not drawn). */
-export function loadPieceImages(): Promise<Record<string, HTMLImageElement>> {
+export function loadPieceImages(pieces: PieceRenderObject): Promise<Record<string, HTMLImageElement>> {
   const images: Record<string, HTMLImageElement> = {}
-  const loads = Object.entries(pieceSvgs()).map(
-    ([key, svg]) =>
+  const loads = Object.entries(pieceSources(pieces)).map(
+    ([key, src]) =>
       new Promise<void>((resolve) => {
         const img = new Image(PIECE_PX, PIECE_PX)
         img.onload = () => resolve()
         img.onerror = () => resolve()
-        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+        img.src = src
         images[key] = img
       }),
   )
@@ -101,7 +99,11 @@ const W = 360
 const H = 468
 const SCALE = 2
 
-export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement>): HTMLCanvasElement {
+/**
+ * `board`: the squares and the last move's tint, as the stage read them when it started (`readBoardColours`);
+ * `card`: the card's own colours, from the palette it picked then (`stagePalette`).
+ */
+export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement>, board: BoardColours, card: StagePalette['card']): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = W * SCALE
   canvas.height = H * SCALE
@@ -114,10 +116,10 @@ export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement
   }
 
   roundRect(3, 3, W - 6, H - 6, 22)
-  x.fillStyle = CARD_BG
+  x.fillStyle = card.bg
   x.fill()
   x.lineWidth = spec.hot ? 5 : 2
-  x.strokeStyle = spec.hot ? CARD_BORDER_HOT : CARD_BORDER
+  x.strokeStyle = spec.hot ? card.borderHot : card.border
   x.stroke()
 
   // The board after the reply, its move tinted, from your side (the square colours are the same either way up).
@@ -129,10 +131,10 @@ export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement
   roundRect(bx, by, 312, 312, 8)
   x.clip()
   for (let i = 0; i < 64; i++) {
-    x.fillStyle = ((i % 8) + Math.floor(i / 8)) % 2 ? SQUARE_DARK : SQUARE_LIGHT
+    x.fillStyle = ((i % 8) + Math.floor(i / 8)) % 2 ? board.dark : board.light
     x.fillRect(bx + (i % 8) * q, by + Math.floor(i / 8) * q, q, q)
   }
-  x.fillStyle = CARD_LAST_MOVE
+  x.fillStyle = board.lastMove
   for (const sq of spec.lastMove) {
     const { col, row } = at(sq)
     x.fillRect(bx + col * q, by + row * q, q, q)
@@ -147,29 +149,29 @@ export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement
 
   // "3…Bc5 · 33%", "→ 4.c3", then the share bar.
   x.textBaseline = 'alphabetic'
-  x.fillStyle = CARD_TEXT
+  x.fillStyle = card.text
   x.font = `600 36px ${CARD_FONT}`
   x.fillText(spec.label, 24, 384)
   const w = x.measureText(spec.label).width
-  x.fillStyle = CARD_MUTED
+  x.fillStyle = card.muted
   x.font = `500 36px ${CARD_FONT}`
   x.fillText(` · ${spec.pct}`, 24 + w, 384)
   if (spec.reply) {
-    x.fillStyle = spec.hot ? CARD_BAR_HOT : CARD_TEXT
+    x.fillStyle = spec.hot ? card.barHot : card.text
     x.font = `600 30px ${CARD_FONT}`
     x.fillText(`→ ${spec.reply}`, 24, 424)
   }
   roundRect(24, 444, 312, 8, 4)
-  x.fillStyle = CARD_TRACK
+  x.fillStyle = card.track
   x.fill()
   roundRect(24, 444, Math.max(8, 312 * spec.share), 8, 4)
-  x.fillStyle = spec.hot ? CARD_BAR_HOT : CARD_BAR
+  x.fillStyle = spec.hot ? card.barHot : card.bar
   x.fill()
   return canvas
 }
 
-export function cardTexture(spec: CardSpec, images: Record<string, HTMLImageElement>): CanvasTexture {
-  const texture = new CanvasTexture(drawCard(spec, images))
+export function cardTexture(spec: CardSpec, images: Record<string, HTMLImageElement>, board: BoardColours, card: StagePalette['card']): CanvasTexture {
+  const texture = new CanvasTexture(drawCard(spec, images, board, card))
   texture.colorSpace = SRGBColorSpace
   texture.anisotropy = 8
   return texture

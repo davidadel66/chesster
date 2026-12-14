@@ -1,6 +1,9 @@
 import { useEffect, useEffectEvent, useMemo, useRef } from 'react'
+import type { Ref } from 'react'
 import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from '@xyflow/react'
 import type { OnMove, Viewport } from '@xyflow/react'
+// React Flow's own styles, once, with the study app's chunk (ui-ux 20: the landing never loads them).
+import '@xyflow/react/dist/style.css'
 import { layoutBand } from '../layout'
 import { prefersReducedMotion } from '../motion'
 import type { BandTree } from '../tree/types'
@@ -10,7 +13,7 @@ import { TreeActionsContext } from './treeActions'
 
 const nodeTypes = { position: PositionNode }
 
-/** Focus zoom (design-v2 §8.2): cards stay ≥ 82px wide; a wider row overflows the panel and the user pans. */
+/** Focus zoom (design-v2 §8.2): nodes stay ≥ 82px wide; a wider row overflows the panel and the user pans. */
 const FOCUS_MIN_ZOOM = 0.85
 const FOCUS_MAX_ZOOM = 1
 const MIN_ZOOM = 0.02
@@ -30,20 +33,22 @@ export interface CanvasFocus {
 interface TreeCanvasProps {
   tree: BandTree // the opening's one tree
   activeNodeId: string
-  hoveredOption: string | null // the reply chip under the pointer: its card is highlighted
+  hoveredOption: string | null // the reply cell under the pointer: its node is marked
   expanded: ReadonlySet<string>
   focus: CanvasFocus
   onSelect?: (nodeId: string) => void // passed only in Explore mode
   onToggle: (nodeId: string) => void
   onExpandAll: () => void
   onCollapseAll: () => void
+  onClose?: () => void // the tree is a drawer (≤ 1180px): its header gets a close button
+  closeRef?: Ref<HTMLButtonElement> // that close button, which the drawer focuses when it opens
 }
 
-/** The study's "Opening tree" panel: a header bar (title, Expand / Collapse, zoom) over the canvas. */
+/** The study's "Opening tree" panel: a header bar (title, Expand / Collapse, zoom, and close in a drawer) over the canvas. */
 export function TreeCanvas(props: TreeCanvasProps) {
   return (
     <ReactFlowProvider>
-      <TreeHeader onExpandAll={props.onExpandAll} onCollapseAll={props.onCollapseAll} />
+      <TreeHeader onExpandAll={props.onExpandAll} onCollapseAll={props.onCollapseAll} onClose={props.onClose} closeRef={props.closeRef} />
       <TreeCanvasInner {...props} />
     </ReactFlowProvider>
   )
@@ -53,7 +58,7 @@ const zoomSelector = (s: { transform: [number, number, number] }) => s.transform
 const widthSelector = (s: { width: number }) => s.width
 const heightSelector = (s: { height: number }) => s.height
 
-function TreeHeader({ onExpandAll, onCollapseAll }: Pick<TreeCanvasProps, 'onExpandAll' | 'onCollapseAll'>) {
+function TreeHeader({ onExpandAll, onCollapseAll, onClose, closeRef }: Pick<TreeCanvasProps, 'onExpandAll' | 'onCollapseAll' | 'onClose' | 'closeRef'>) {
   const { zoomIn, zoomOut } = useReactFlow()
   const zoom = useStore(zoomSelector)
   return (
@@ -89,12 +94,25 @@ function TreeHeader({ onExpandAll, onCollapseAll }: Pick<TreeCanvasProps, 'onExp
             +
           </button>
         </div>
+        {onClose && (
+          <button ref={closeRef} type="button" className="tree-close" data-testid="tree-close" aria-label="Close tree" title="Close tree" onClick={onClose}>
+            {'×'}
+          </button>
+        )}
       </div>
     </div>
   )
 }
 
-function TreeCanvasInner({ tree, activeNodeId, hoveredOption, expanded, focus, onSelect, onToggle }: TreeCanvasProps) {
+/**
+ * A closed drawer isn't drawn, so React Flow finds its container without a size (its error 004, a dev-only
+ * warning) until it opens; every other error is still reported.
+ */
+function quietWhileClosed(code: string, message: string) {
+  if (code !== '004') console.warn(message)
+}
+
+function TreeCanvasInner({ tree, activeNodeId, hoveredOption, expanded, focus, onSelect, onToggle, onClose }: TreeCanvasProps) {
   const { getViewport, setCenter, setViewport } = useReactFlow()
   const width = useStore(widthSelector)
   const height = useStore(heightSelector)
@@ -106,7 +124,7 @@ function TreeCanvasInner({ tree, activeNodeId, hoveredOption, expanded, focus, o
   )
 
   // The user's pan or zoom in progress (React Flow passes no event for programmatic moves). It only counts once
-  // the view has moved: a click on a card also starts one, and must still focus.
+  // the view has moved: a click on a node also starts one, and must still focus.
   const gesture = useRef<{ from: Viewport; moved: boolean } | null>(null)
   const onMoveStart: OnMove = (event, from) => {
     if (event) gesture.current = { from, moved: false }
@@ -167,11 +185,13 @@ function TreeCanvasInner({ tree, activeNodeId, hoveredOption, expanded, focus, o
           maxZoom={MAX_ZOOM}
           nodesDraggable={false}
           nodesConnectable={false}
+          edgesFocusable={false} // an edge is no place to stop: Tab goes from position to position
           elementsSelectable={false}
           onNodeClick={onSelect ? (_, node) => onSelect(node.id) : undefined}
           onMoveStart={onMoveStart}
           onMove={onMove}
           onMoveEnd={onMoveEnd}
+          onError={onClose ? quietWhileClosed : undefined}
         >
           <Background variant={BackgroundVariant.Dots} gap={16} size={1.5} />
         </ReactFlow>

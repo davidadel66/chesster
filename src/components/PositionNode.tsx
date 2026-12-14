@@ -14,8 +14,8 @@ const BOARD_SIZE = 80
 const squaresOf = (uci: string) => [uci.slice(0, 2), uci.slice(2, 4)] as const
 
 /**
- * One study-tree card (top-to-bottom layout): mini board, `{move} {share}`, then `→ {reply}`. `data-focus` says
- * how it stands to your line (focusLayout); `data-hovered` marks the reply whose chip is under the pointer.
+ * One study-tree node (top-to-bottom layout): mini board, `{move} {share}`, then `→ {reply}`. `data-focus` says
+ * how it stands to your line (focusLayout); `data-hovered` marks the reply whose cell is under the pointer.
  */
 export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
   const { treeNode: n, expanded, focus, hovered } = data
