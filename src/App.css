@@ -13,6 +13,7 @@
   --border-soft: #b5ada2; /* the same edge where it is decoration only: chart midlines, a quiet underline, disabled text */
   --dot-inactive: #d6cfc3; /* the design's inactive gallery dot; dots use --edge instead (3:1 contrast) */
   --grid-dot: #ddd6cb; /* tree canvas dot grid */
+  --segment-on: var(--surface); /* the pressed segment of a segmented control: raised above its --surface-2 track */
   --text: #1c1917;
   --muted: #6b645b;
   --accent: #1d4ed8;
@@ -26,8 +27,13 @@
   --danger: #b91c1c;
   --backdrop: rgba(28, 25, 23, 0.36); /* behind a modal dialog (Reset progress) */
   --edge: #8a8174;
-  --eval-white: #fff;
-  --eval-black: #1c1917;
+  /* The sides (ui-ux 22): White and Black where a colour means a side, not ink: the eval bar's halves and labels,
+     the material chips, the W/D/L bar. Black's pictures (the side mark's king, the captured pieces) are
+     react-chessboard's black pieces; in dark they take --piece-black-outline, a 1px edge of --piece-black-edge. */
+  --piece-white: #fff;
+  --piece-black: #1c1917;
+  --piece-black-edge: transparent;
+  --piece-black-outline: none; /* dark: a 1px edge of --piece-black-edge, four unblurred drop shadows */
   --on-accent: #fff;
   /* The board presets' squares (ui-ux 12; named so the settings' swatches show each one whatever is on). */
   --board-wood-light: #f0d9b5;
@@ -228,6 +234,110 @@ html[data-board='grey'] {
   --square-dark: var(--board-grey-dark);
   --coord-on-light: #4f4a43; /* 6.9:1 */
   --coord-on-dark: #1f1c18; /* 6.4:1 */
+}
+
+/* ---- Dark theme (ui-ux 22, ADR 0018): the system's setting, no toggle; light above stays the default look ----
+   Colour tokens only, the same names: a warm near-black page, surfaces a step lighter each (what is raised is
+   lighter), ink and muted at 14:1 and 6:1, the accents lighter. The sides keep their meaning: --piece-black stays
+   a dark grey but a step above the page (so the eval bar's black half shows) and Black's pictures get a light halo.
+   The boards are a darker wood (and darker presets) so they don't glare; charts and grades were re-stepped with
+   the dataviz palette checker against the dark surface; Google's button takes Google's own dark theme. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --bg: #161412;
+    --surface: #1e1b18;
+    --surface-2: #26221e;
+    --hover: #302b26;
+    --border: #36312b;
+    --border-strong: #7a7369; /* 3.7:1 on --surface */
+    --border-soft: #554f47;
+    --dot-inactive: #4a453e;
+    --grid-dot: #2e2a25;
+    --segment-on: #3a352f; /* lighter than its track, as a raised segment is in dark */
+    --text: #ece7df; /* 13.9:1 on --surface */
+    --muted: #a39b8f; /* 6.2:1 on --surface, 5.2:1 on --hover */
+    --accent: #7aa2ff;
+    --accent-strong: #93b4ff;
+    --link-hover: #a9c1ff;
+    --success: #6fcf8f;
+    --success-bg: #1c2a20;
+    --success-border: #2f4a37;
+    --danger: #f87171;
+    --backdrop: rgba(0, 0, 0, 0.6);
+    --piece-white: #e8e3da;
+    --piece-black: #3a3530; /* 1.5:1 above the page: the eval bar's black half is a shape of its own */
+    --piece-black-edge: #a39b8f; /* the edge round Black's pictures, 6.7:1 on the page */
+    --piece-black-outline: drop-shadow(1px 0 0 var(--piece-black-edge)) drop-shadow(-1px 0 0 var(--piece-black-edge))
+      drop-shadow(0 1px 0 var(--piece-black-edge)) drop-shadow(0 -1px 0 var(--piece-black-edge));
+    --on-accent: #0b1020;
+    /* The boards a step darker (each preset's squares, so the settings' swatches show what you'd get): wood keeps
+       black pieces at 5.1:1 on its dark square, the presets at 5:1 or more; the coordinates are wood's here and each
+       preset's below, every one at least 4.5:1 on its square. */
+    --board-wood-light: #cdb08a;
+    --board-wood-dark: #9c7553;
+    --board-green-light: #cfd1b0;
+    --board-green-dark: #6a8a4c;
+    --board-blue-light: #c9d0d4;
+    --board-blue-dark: #7f95a1;
+    --board-grey-light: #d0ccc4;
+    --board-grey-dark: #958f86;
+    --coord-on-light: #3f2a19; /* 6.5:1 */
+    --coord-on-dark: #120a03; /* 4.8:1 */
+    --frame-wood: #7d5b3d;
+    --frame-wood-edge: #654a31;
+
+    --dest-dot: rgba(28, 25, 23, 0.28);
+    --dest-capture: rgba(28, 25, 23, 0.28);
+
+    /* Re-stepped for the dark surface (dataviz checker: in band, CVD-separated, 3:1 on --surface). */
+    --stage-book: #3d87e0;
+    --stage-middlegame: #8574ec;
+    --stage-endgame: #c08a00;
+    --grade-inaccuracy: #c29400;
+    --grade-error: #de4f1d;
+    --grade-blunder: #c94fb0;
+    --progress-shine: rgba(255, 255, 255, 0.12);
+    --skeleton: #26221e;
+    --skeleton-shine: rgba(255, 255, 255, 0.06);
+
+    /* Profile: the player card a step above the page (it stays its own object), the streak, the sites. */
+    --card-ink: #25211d;
+    --card-ink-2: #3a332c;
+    --flame: #fb923c;
+    --flame-bg: #2c1c10;
+    --site-lichess: #3d3a36;
+    --bar-sheen: rgba(255, 255, 255, 0.18);
+    --focus-ring-soft: rgba(122, 162, 255, 0.25);
+    /* Google's sign-in button, dark theme (developers.google.com/identity/branding-guidelines). */
+    --google-fill: #131314;
+    --google-stroke: #8e918f;
+    --google-text: #e3e3e3;
+    --google-hover: rgba(227, 227, 227, 0.08);
+
+    /* Shadows hardly show on a dark page: the board's and a float's go deeper, a hover lift goes. */
+    --shadow-sm: 0 0 0 0 transparent;
+    --shadow-board: 0 12px 32px rgba(0, 0, 0, 0.5);
+    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
+    --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.5);
+    --hero-shadow: rgba(0, 0, 0, 0.55);
+  }
+
+  html[data-board='green'] {
+    --coord-on-light: #3f5426; /* 5.7:1 */
+    --coord-on-dark: #0e1806; /* 4.7:1 */
+  }
+
+  html[data-board='blue'] {
+    --coord-on-light: #33495a; /* 6.0:1 */
+    --coord-on-dark: #0c1a22; /* 5.7:1 */
+  }
+
+  html[data-board='grey'] {
+    --coord-on-light: #45403a; /* 6.4:1 */
+    --coord-on-dark: #171512; /* 5.7:1 */
+  }
 }
 
 @media (max-height: 800px) {
@@ -1226,7 +1336,7 @@ button.settings-row:focus-visible .switch {
   box-sizing: border-box;
   border: 1px solid var(--border);
   border-radius: var(--radius-mini);
-  background: var(--eval-black);
+  background: var(--piece-black);
 }
 
 .eval-bar-white {
@@ -1234,7 +1344,7 @@ button.settings-row:focus-visible .switch {
   bottom: 0;
   left: 0;
   right: 0;
-  background: var(--eval-white);
+  background: var(--piece-white);
   transition: height 200ms var(--ease-out);
 }
 
@@ -1265,11 +1375,11 @@ button.settings-row:focus-visible .switch {
 }
 
 .eval-text-on-white {
-  color: var(--eval-black);
+  color: var(--piece-black);
 }
 
 .eval-text-on-black {
-  color: var(--eval-white);
+  color: var(--piece-white);
 }
 
 /* ---- Move note: text on the page under a hairline, no card (Explore, ui-ux 05; the landing's §02, ui-ux 06) ---- */
@@ -1342,7 +1452,7 @@ button.settings-row:focus-visible .switch {
   font-size: var(--fs-14);
 }
 
-/* ---- One segmented control (ui-ux 01): borderless, on --surface-2; the pressed segment on --surface with
+/* ---- One segmented control (ui-ux 01): borderless, on --surface-2; the pressed segment on --segment-on with
    --shadow-segment and 600. `.button-group` (gallery side, mode toggle, Lines/Punish, the goal) and
    `.games-segmented` (My Games' filters) are the same part. ---- */
 
@@ -1374,7 +1484,7 @@ button.settings-row:focus-visible .switch {
 }
 
 :is(.button-group, .games-segmented) button[aria-pressed='true'] {
-  background: var(--surface);
+  background: var(--segment-on);
   box-shadow: var(--shadow-segment);
   color: var(--text);
   font-weight: 600;
@@ -1655,14 +1765,14 @@ button.settings-row:focus-visible .switch {
 }
 
 .material-chip[data-side='white'] {
-  background: var(--eval-white);
-  color: var(--eval-black);
+  background: var(--piece-white);
+  color: var(--piece-black);
   outline: 1px solid var(--border);
 }
 
 .material-chip[data-side='black'] {
-  background: var(--eval-black);
-  color: var(--eval-white);
+  background: var(--piece-black);
+  color: var(--piece-white);
 }
 
 /* ---- Moves panel (Explore's right column) ---- */
@@ -1731,6 +1841,13 @@ button.settings-row:focus-visible .switch {
   display: block;
   width: 100%;
   height: 100%;
+}
+
+/* Black's pictures on the page (the side mark's king, the pieces White has taken): react-chessboard's black pieces,
+   outlined in black, get --piece-black-outline so they read on a dark page (none in light). */
+.side-mark[data-side='black'] svg,
+.material-icon[data-side='black'] svg {
+  filter: var(--piece-black-outline);
 }
 
 .opening-block {
@@ -3297,17 +3414,9 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-/* A failed opening load (ErrorBoundary's fallback for a LoadFailure). */
-.load-error {
-  padding: var(--space-6);
-  color: var(--muted);
-}
-
-.load-error button {
-  margin-left: var(--space-2);
-}
-
-/* Any other error while drawing (ErrorBoundary's render fallback): one line on the page, two text actions. */
+/* A route that failed (ErrorBoundary's fallbacks under the site header): a failed load says so with Retry, any other
+   error offers a reload or the way home. One line on the page, its text actions. */
+.load-error,
 .render-error {
   display: flex;
   flex-direction: column;
@@ -3317,19 +3426,20 @@ button.line-move[aria-expanded='true'] {
   padding: var(--space-7) var(--page-gutter);
 }
 
+.load-error p,
 .render-error p {
   margin: 0;
   font-size: var(--fs-16);
   font-weight: 600;
 }
 
-.render-error-actions {
+.error-actions {
   display: flex;
   gap: var(--space-2);
   margin-left: calc(-1 * var(--space-2));
 }
 
-.render-error-actions .text-button {
+.error-actions .text-button {
   font-size: var(--fs-14);
   text-decoration: none;
   cursor: pointer;
@@ -6258,7 +6368,7 @@ button.line-move[aria-expanded='true'] {
 }
 
 .g-wdl-white {
-  background: var(--eval-white);
+  background: var(--piece-white);
 }
 
 .g-wdl-draw {
@@ -6266,7 +6376,7 @@ button.line-move[aria-expanded='true'] {
 }
 
 .g-wdl-black {
-  background: var(--eval-black);
+  background: var(--piece-black);
 }
 
 .g-wdl-text {

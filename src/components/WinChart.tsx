@@ -36,7 +36,8 @@ export function WinChart({ drill, picked, onPick }: { drill: GameDrill; picked: 
 
   return (
     <div className="win-chart" ref={frame} data-testid="win-chart">
-      <svg width={width} height={HEIGHT} role="img" aria-label="Your winning chances" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
+      {/* A group, not an img: it holds the focusable dots (axe's nested-interactive, as BookCharts' dumbbell). */}
+      <svg width={width} height={HEIGHT} role="group" aria-label="Your winning chances" onPointerMove={onMove} onPointerLeave={() => setHover(null)}>
         {drill.bands.map((b) => (
           <g key={b.stage} data-stage={b.stage} className="win-band" data-testid="win-band">
             <rect className="win-band-fill" x={x(b.start)} y={PAD.top} width={x(b.end) - x(b.start)} height={plotH} />

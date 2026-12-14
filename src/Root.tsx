@@ -313,7 +313,7 @@ export function Root({ initialPrefs }: { initialPrefs: Prefs }) {
   // Each lazy page has its own boundary (a key per route), so a failed load on one page never sticks to the next.
   if (route.name === 'openings')
     page = (
-      <ErrorBoundary key="openings">
+      <ErrorBoundary key="openings" loads="this page" section="openings">
         <Suspense fallback={<GalleryShell side={route.side} />}>
           <Gallery side={route.side} progress={progress} streak={streakNow} />
         </Suspense>
@@ -322,7 +322,7 @@ export function Root({ initialPrefs }: { initialPrefs: Prefs }) {
   else if (route.name === 'landing') page = <Landing progress={progress} />
   else if (route.name === 'profile')
     page = (
-      <ErrorBoundary key="profile" loads="this page">
+      <ErrorBoundary key="profile" loads="this page" section="profile">
         <Suspense fallback={<PageShell section="profile" />}>
           <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} account={account} />
         </Suspense>
@@ -330,7 +330,7 @@ export function Root({ initialPrefs }: { initialPrefs: Prefs }) {
     )
   else if (route.name === 'games')
     page = (
-      <ErrorBoundary key="games" loads="this page">
+      <ErrorBoundary key="games" loads="this page" section="games">
         <Suspense fallback={<PageShell section="games" />}>
           <GamesPage query={route.query} account={account} visitSync={visitSync} analysis={analysis} />
         </Suspense>
@@ -343,7 +343,7 @@ export function Root({ initialPrefs }: { initialPrefs: Prefs }) {
   else if (!isAvailable(route.openingId)) page = <NotFound />
   else
     page = (
-      <ErrorBoundary key={route.openingId}>
+      <ErrorBoundary key={route.openingId} section="openings">
         <Suspense fallback={<StudyShell opening={openingById(route.openingId)!} practice={route.mode === 'practice'} />}>
           <LearnRoute
             key={`${route.openingId}:${route.node ?? ''}:${route.mode ?? ''}`}

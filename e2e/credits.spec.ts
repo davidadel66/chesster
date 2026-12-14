@@ -21,6 +21,7 @@ const ROWS: { group: string; name: string; licence: string; href: string | null 
   { group: 'Libraries', name: 'React Flow', licence: 'MIT', href: 'https://reactflow.dev' },
   { group: 'Libraries', name: 'three.js', licence: 'MIT', href: 'https://threejs.org' },
   { group: 'Libraries', name: 'Supabase JS', licence: 'MIT', href: 'https://github.com/supabase/supabase-js' },
+  { group: 'Libraries', name: 'Workbox', licence: 'MIT', href: 'https://github.com/GoogleChrome/workbox' },
 ];
 
 test('credits: #/credits lists the pieces, fonts, engine, sounds, opening data and libraries, each row with its licence and link; the engine links its source and its licence text; the tab reads "Credits · chesster"', async ({ page }) => {

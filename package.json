@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",
+    "e2e:pwa": "playwright test --config playwright.pwa.config.ts",
     "shots": "playwright test --config playwright.shots.config.ts",
     "build-tree": "tsx scripts/build-tree.ts",
     "build-mistakes": "tsx scripts/build-mistakes.ts",
@@ -51,6 +52,7 @@
     "tsx": "^4.23.15",
     "typescript": "~6.0.2",
     "vite": "^8.3.0",
+    "vite-plugin-pwa": "^2.0.0",
     "vitest": "^5.0.3"
   }
 }
