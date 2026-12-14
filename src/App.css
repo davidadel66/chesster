@@ -2550,8 +2550,7 @@ button.line-move[aria-expanded='true'] {
    first, the one geometry of every page at a width. A page with an empty centre keeps one row. */
 @media (min-width: 721px) and (max-width: 1099px) {
   /* Two rows: 64px, then the controls' 36px and 16px under them. The boards' sizes subtract --header-h, and only
-     two-row pages may read it here: a one-row page's header is --header-row-h. (A per-page value by
-     :root:has(.header-centre:not(:empty)) broke Explore's zoom test at 1440, outside this range.) */
+     two-row pages may read it here: a one-row page's header is --header-row-h. */
   :root {
     --header-h: calc(var(--header-row-h) + 36px + var(--space-4));
   }
