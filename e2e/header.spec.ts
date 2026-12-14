@@ -25,6 +25,7 @@ const SURFACES: { name: string; hash: string; ready: string; current: string | n
   { name: 'progress', hash: '#/progress', ready: 'progress-page', current: 'Progress' },
   { name: 'games', hash: '#/games', ready: 'games-page', current: 'My Games' },
   { name: 'profile', hash: '#/profile', ready: 'profile-page', current: null },
+  { name: 'first run', hash: '#/start', ready: 'start-page', current: null },
 ];
 
 const header = (page: Page) => page.locator('header.app-header');
@@ -107,22 +108,23 @@ test('signed in, the account chip reads "Profile" on every page and is the curre
   }
 });
 
-test('landing: "Start learning" is the one button; a fresh visitor goes straight into the Italian, in Explore', async ({ page }) => {
+test('landing: "Start learning" is the one button; a fresh visitor gets the first run (ui-ux 18: side, then opening)', async ({ page }) => {
   await installFakeSupabase(page);
   await open(page, '#/', 'landing');
   await expect(page.getByTestId('nav-start')).toHaveText('Start learning');
-  await expect(page.getByTestId('nav-start')).toHaveAttribute('href', '#/learn/italian');
+  await expect(page.getByTestId('nav-start')).toHaveAttribute('href', '#/start');
   await expect(page.getByTestId('cta-start')).toHaveText('Start learning');
-  await expect(page.getByTestId('cta-start')).toHaveAttribute('href', '#/learn/italian');
+  await expect(page.getByTestId('cta-start')).toHaveAttribute('href', '#/start');
   await expect(page.getByTestId('cta-italian')).toHaveCount(0);
   // Every button-styled link on the landing is "Start learning"; the links to the gallery are plain text.
   await page.getByTestId('cta-openings').scrollIntoViewIfNeeded();
   await expect(page.getByTestId('cta-openings')).toHaveAttribute('href', '#/openings');
   await expect(page.locator('.landing a.btn-primary, .landing a.btn-secondary')).toHaveText(['Start learning', 'Start learning']);
   await page.getByTestId('nav-start').click();
-  await expect.poll(() => hashOf(page)).toBe('#/learn/italian');
-  await expect(page.locator('.app-header h1')).toContainText('Italian Game');
-  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true');
+  await expect.poll(() => hashOf(page)).toBe('#/start');
+  await expect(page.getByTestId('start-page').locator('h1')).toHaveText('Play as');
+  // The first run is in no section: the header marks no link as the current page.
+  await expect(header(page).locator('nav a[aria-current="page"]')).toHaveCount(0);
 });
 
 test('landing: with progress and nothing due, "Start learning" opens the opening practised last, in Explore', async ({ page }) => {

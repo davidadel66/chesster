@@ -2910,6 +2910,133 @@ button.line-move[aria-expanded='true'] {
   color: var(--muted);
 }
 
+/* ---- The first run (#/start; ui-ux 18): a centred title, then boards with their names under them, each a link.
+   No boxes: the boards in the one board frame, the names in type. The side step's two boards stay side by side down
+   to a phone; the openings wrap in centred rows (at most five; seven as four and three), two columns on a phone. ---- */
+
+.simple-page-body.start-body {
+  --start-side-size: min(360px, calc((100vw - 2 * var(--page-gutter) - var(--space-8)) / 2), calc(100vh - 280px));
+  --start-opening-size: 168px;
+  --start-gap: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: var(--page-max);
+}
+
+.simple-page-body.start-body h1 {
+  margin-bottom: var(--space-6);
+  text-align: center;
+}
+
+.start-sides,
+.start-openings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.start-sides {
+  gap: var(--space-8);
+}
+
+.start-openings {
+  /* Whole rows of --per-row (set from the count), centred; fewer when the window is narrower. Each name has the
+     board's width and a little more (--start-name-room), so "Scandinavian Defense" stays one line. */
+  --start-name-room: var(--space-4);
+  max-width: calc(var(--per-row, 5) * (var(--start-opening-size) + var(--start-name-room)) + (var(--per-row, 5) - 1) * var(--space-4));
+  gap: var(--space-6) var(--space-4);
+}
+
+.start-sides > li {
+  width: max(160px, var(--start-side-size));
+}
+
+.start-openings > li {
+  width: calc(var(--start-opening-size) + var(--start-name-room));
+}
+
+.start-openings .start-board {
+  width: var(--start-opening-size);
+}
+
+.start-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text);
+}
+
+.start-pick:hover {
+  color: var(--text);
+}
+
+/* The one board frame. */
+.start-board {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-board);
+  box-shadow: var(--shadow-board);
+}
+
+.start-name {
+  font-size: var(--fs-16);
+  font-weight: 600;
+  /* A name, not a number: proportional figures, so "Caro-Kann" keeps a narrow hyphen. */
+  font-variant-numeric: normal;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.start-sides .start-name {
+  font-family: var(--font-serif);
+  font-size: var(--fs-28);
+  font-weight: 400;
+  font-synthesis-weight: none;
+  line-height: 1.1;
+}
+
+.start-pick:hover .start-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+/* Phones: two equal columns on either step. */
+@media (max-width: 480px) {
+  .simple-page-body.start-body {
+    --start-side-size: calc((100vw - 2 * var(--page-gutter) - var(--space-4)) / 2);
+  }
+
+  .start-sides {
+    gap: var(--space-4);
+  }
+
+  .start-openings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-4);
+  }
+
+  .start-openings > li {
+    width: auto;
+  }
+
+  .start-openings .start-board {
+    width: 100%;
+  }
+
+  .start-sides > li {
+    width: var(--start-side-size);
+  }
+}
+
 /* ---- Credits (#/credits; ui-ux 3.7): Progress's column. Each group's eyebrow over an ink rule, then one ruled
    row per credit: the name (its link) over who made it | what it is for | its licence, in columns that line up
    from group to group. On phones the licence moves beside the name. ---- */

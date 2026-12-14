@@ -158,6 +158,11 @@ export const AVAILABLE: OpeningId[] = [
   'dutch',
 ]
 
+/** One side's openings that are available (of `available`, `AVAILABLE` by default), in catalogue order. */
+export function sideOpenings(side: Side, available: readonly string[] = AVAILABLE): OpeningConfig[] {
+  return OPENINGS.filter((o) => o.learner === side && available.includes(o.id))
+}
+
 export const SPEEDS = ['blitz', 'rapid', 'classical']
 /** Every Lichess explorer rating group: each opening's one tree pools them all (ADR 0008). */
 export const TREE_RATINGS = [0, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500]
