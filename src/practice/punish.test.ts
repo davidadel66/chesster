@@ -38,7 +38,7 @@ describe('pickPunish', () => {
   it('a fresh record: the heaviest New punish, counted against the allowance', () => {
     const all = punishesOf(band)
     const top = all.reduce((a, b) => (b.weight > a.weight ? b : a))
-    const { session, punish } = pickPunish(newSession(), italian, emptyProgress(), NOW, never)
+    const { session, punish } = pickPunish(newSession(10), italian, emptyProgress(), NOW, never)
     expect(punish?.id).toBe(top.id)
     expect(session.current).toEqual({ leafId: top.id, slips: 0 })
     expect(session.lineNo).toBe(1)
@@ -48,11 +48,11 @@ describe('pickPunish', () => {
     const all = punishesOf(band)
     const light = all.reduce((a, b) => (b.weight < a.weight ? b : a))
     const p = recordReview(emptyProgress(), light.key, false, NOW)
-    expect(pickPunish(newSession(), italian, p, NOW, never).punish?.id).toBe(light.id)
+    expect(pickPunish(newSession(10), italian, p, NOW, never).punish?.id).toBe(light.id)
   })
 
   it('stops at the allowance with cap while New punishes remain, then goes on after Learn more', () => {
-    let s = newSession()
+    let s = newSession(10)
     const all = punishesOf(band)
     const n = Math.min(all.length, 10)
     s = { ...s, introduced: all.slice(0, n).map((p) => p.key) }
@@ -62,7 +62,7 @@ describe('pickPunish', () => {
     if (all.length > n) {
       expect(r.punish).toBeNull()
       expect(r.session.stop).toBe('cap')
-      expect(pickPunish(learnMore(s), italian, p, NOW, never).punish).not.toBeNull()
+      expect(pickPunish(learnMore(s, 10), italian, p, NOW, never).punish).not.toBeNull()
     } else {
       expect(r.session.stop).toBe('caught-up')
     }
@@ -71,16 +71,16 @@ describe('pickPunish', () => {
   it('caught up when nothing is due or New; Review anyway picks by weight; a level without mistakes is caught up at once', () => {
     let p = emptyProgress()
     for (const x of punishesOf(band)) p = recordReview(p, x.key, true, NOW)
-    const r = pickPunish(newSession(), italian, p, NOW, never)
+    const r = pickPunish(newSession(10), italian, p, NOW, never)
     expect(r.punish).toBeNull()
     expect(r.session.stop).toBe('caught-up')
-    expect(pickPunish(reviewAnyway(newSession()), italian, p, NOW, () => 0).punish).not.toBeNull()
+    expect(pickPunish(reviewAnyway(newSession(10)), italian, p, NOW, () => 0).punish).not.toBeNull()
     const bare = { ...band, nodes: { root: { ...band.nodes.root, mistakes: [], children: [] } } }
-    expect(pickPunish(newSession(), { ...italian, bands: [bare] }, emptyProgress(), NOW, never).session.stop).toBe('caught-up')
+    expect(pickPunish(newSession(10), { ...italian, bands: [bare] }, emptyProgress(), NOW, never).session.stop).toBe('caught-up')
   })
 
   it('a slipped punish comes back through the retry queue after two others', () => {
-    const { session: s1, punish: first } = pickPunish(newSession(), italian, emptyProgress(), NOW, never)
+    const { session: s1, punish: first } = pickPunish(newSession(10), italian, emptyProgress(), NOW, never)
     const slipped = completeLine({ ...s1, current: { leafId: first!.id, slips: 1 } })
     expect(slipped.retry).toEqual([first!.id])
     let s = slipped
@@ -119,7 +119,7 @@ describe('punishDrill', () => {
 })
 
 describe('the session list in Punish (practice-fork 08)', () => {
-  const start = () => startPunish(newSession(), italian, emptyProgress(), NOW, never)
+  const start = () => startPunish(newSession(10), italian, emptyProgress(), NOW, never)
 
   it('each punish started joins the plan as the one in hand; nothing is planned ahead', () => {
     const { session, punish } = start()
@@ -149,7 +149,7 @@ describe('the session list in Punish (practice-fork 08)', () => {
   it('a punish picked again after a skip or a clean go is not a retry', () => {
     const id = start().punish!.id // a fresh session picks it again
     for (const state of ['skipped', 'clean'] as const) {
-      const before = { ...newSession(), plan: [{ leafId: id, state, retryOf: null }] }
+      const before = { ...newSession(10), plan: [{ leafId: id, state, retryOf: null }] }
       const back = startPunish(before, italian, emptyProgress(), NOW, never)
       expect(back.punish!.id).toBe(id)
       expect(back.session.plan.at(-1)).toEqual({ leafId: id, state: 'now', retryOf: null })
@@ -159,7 +159,7 @@ describe('the session list in Punish (practice-fork 08)', () => {
   it('a pick that finds nothing leaves the plan as it was', () => {
     const nodes = Object.fromEntries(Object.entries(band.nodes).map(([id, n]) => [id, { ...n, mistakes: [] }]))
     const noMistakes: OpeningTree = { ...italian, bands: [{ ...band, nodes }] }
-    const { session, punish } = startPunish(newSession(), noMistakes, emptyProgress(), NOW, never)
+    const { session, punish } = startPunish(newSession(10), noMistakes, emptyProgress(), NOW, never)
     expect(punish).toBeNull()
     expect(session.plan).toEqual([])
     expect(session.stop).toBe('caught-up')

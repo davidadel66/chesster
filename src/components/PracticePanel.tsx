@@ -26,7 +26,6 @@ import { planRows, planScore } from '../practice/plan'
 import type { PlanEnd } from '../practice/plan'
 import { playItself, replayEnd, takeOver, whoPlays } from '../practice/ply'
 import { lineResult, sessionResult } from '../practice/result'
-import { NEW_PER_SESSION } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
 import { learnHash } from '../route'
 import { play } from '../sound/player'
@@ -132,7 +131,7 @@ interface PracticePanelProps {
   onNextLine: () => void
   /** "Keep going": the plan is done and more is due; the next lines are planned. */
   onKeepGoing: () => void
-  /** "Learn 10 more": the session's New allowance is used up; it grows by 10 and a line follows. */
+  /** "Learn {goal} more": the session's New allowance is used up; it grows by today's goal and a line follows. */
   onLearnMore: () => void
   /** "Review anyway": the session is caught up, but you go on by weight. */
   onReviewAnyway: () => void
@@ -343,7 +342,7 @@ export function PracticePanel({
     return () => clearTimeout(timer)
   }, [drill.status, stopped, noteOpen, sheetOpen])
 
-  // A stop's one action (ui-ux 4.2): Keep going, Learn 10 more, Next chapter, or Review anyway when caught up; or,
+  // A stop's one action (ui-ux 4.2): Keep going, Learn {goal} more, Next chapter, or Review anyway when caught up; or,
   // with nothing left due here and moves due in another opening, Practice there (ui-ux 8.1).
   const next = nextOpening === null ? null : { ...nextOpening, href: learnHash(nextOpening.openingId, undefined, 'practice') }
   const ownAction = stop === null ? null : { more: onKeepGoing, cap: onLearnMore, 'chapter-done': onNextChapter, 'caught-up': onReviewAnyway }[stop]
@@ -783,7 +782,7 @@ export function PracticePanel({
           )}
           {stop === 'cap' && (
             <button type="button" data-primary={ownPrimary || undefined} data-testid="practice-learn-more" onClick={onLearnMore}>
-              Learn {NEW_PER_SESSION} more{ownPrimary && <> {ENTER_KEY}</>}
+              Learn {today.goal} more{ownPrimary && <> {ENTER_KEY}</>}
             </button>
           )}
           {stop === 'chapter-done' && (

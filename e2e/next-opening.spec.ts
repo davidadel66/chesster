@@ -11,7 +11,7 @@ import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
 
 // ui-ux ticket 23, review across openings (plan 8.1, decisions #10): a session runs inside one opening; when it
-// stops with nothing left due here (Learn 10 more, Next chapter, Review anyway) and another opening has moves due,
+// stops with nothing left due here (Learn {goal} more, Next chapter, Review anyway) and another opening has moves due,
 // the stop's one action is "Next: {opening} · N due", a link to Practice there that Enter follows. The stop's own
 // actions stay beside it as plain text buttons. Keep going (more due here) and Punish are as before.
 
@@ -133,9 +133,9 @@ async function expectRuyLopezPractice(page: Page): Promise<void> {
   await expect(status(page)).toHaveText(/^(Your move|Replaying…|Black replies…)$/, WAIT);
 }
 
-test('the New allowance used up with the Ruy Lopez due: "Next: Ruy Lopez · 3 due" is the one action, Learn 10 more beside it plain, and Enter opens Practice there', async ({ page }) => {
+test('the New allowance used up with the Ruy Lopez due (a goal of 10, so within one plan): "Next: Ruy Lopez · 3 due" is the one action, Learn 10 more beside it plain, and Enter opens Practice there', async ({ page }) => {
   test.setTimeout(90_000);
-  await storeProgress(page, withRuyLopez(fresh(), Date.now()));
+  await storeProgress(page, withRuyLopez({ ...fresh(), goal: 10 }, Date.now()));
   await installFakeSupabase(page);
   await page.goto('/?seed=42#/learn/italian?mode=practice');
   for (let played = 0; played < 8; played++) {
