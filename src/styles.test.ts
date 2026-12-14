@@ -61,6 +61,9 @@ const { decls, rules } = parse(css)
 /** A board preset's override block (ui-ux 12): `html[data-board='green'] { --square-light: …; … }`. */
 const BOARD_PRESET = /^html\[data-board='([a-z]+)'\]$/
 
+/** The dark theme's one override block (ui-ux 22): tokens only, for a system set to dark. */
+const DARK = '@media (prefers-color-scheme: dark)'
+
 /** Inside a `:root` block (the tokens), a board preset's overrides, or a `@font-face` (the font's own metrics). */
 const inTokens = (d: Decl) => d.selector.startsWith(':root') || BOARD_PRESET.test(d.selector) || d.selector.startsWith('@font-face')
 const styles = decls.filter((d) => !inTokens(d))
@@ -134,9 +137,11 @@ describe('App.css design tokens', () => {
     expect(bad.map(where)).toEqual([])
   })
 
-  it('keeps colour literals in the token blocks: :root and the board presets', () => {
+  it('keeps colour literals in the token blocks: :root, the board presets and the dark override', () => {
     const literal = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i
-    const bad = styles.filter((d) => literal.test(d.value))
+    const topOrDark = (d: Decl) => d.at.length === 0 || (d.at.length === 1 && d.at[0] === DARK)
+    const tokenBlock = (d: Decl) => (d.selector === ':root' || BOARD_PRESET.test(d.selector)) && topOrDark(d)
+    const bad = decls.filter((d) => !tokenBlock(d) && !d.selector.startsWith('@font-face') && literal.test(d.value))
     expect(bad.map(where)).toEqual([])
   })
 
@@ -168,6 +173,56 @@ describe('App.css design tokens', () => {
     const spacing = /^(gap|row-gap|column-gap|padding(-[a-z-]+)?|margin(-[a-z-]+)?)$/
     const bad = styles.filter((d) => spacing.test(d.prop) && !parts(d.value).every(freeSpacing))
     expect(bad.map(where)).toEqual([])
+  })
+})
+
+describe('App.css dark theme (ui-ux 22)', () => {
+  const darkDecls = decls.filter((d) => d.at.length === 1 && d.at[0] === DARK)
+  const lightTokens = new Set(decls.filter((d) => d.selector === ':root' && d.at.length === 0).map((d) => d.prop))
+
+  it('has one `@media (prefers-color-scheme: dark)` block, right after the light tokens and the board presets', () => {
+    const blocks = [...css.matchAll(/@media \(prefers-color-scheme: dark\)/g)]
+    expect(blocks).toHaveLength(1)
+    const firstOtherMedia = css.search(/@media (?!\(prefers-color-scheme: dark\))/)
+    expect(blocks[0].index, 'before any other media query').toBeLessThan(firstOtherMedia)
+    expect(blocks[0].index, 'after the board presets').toBeGreaterThan(css.indexOf("html[data-board='grey']"))
+  })
+
+  it('sets color-scheme: dark and overrides only tokens the light :root defines', () => {
+    const root = darkDecls.filter((d) => d.selector === ':root')
+    expect(root.find((d) => d.prop === 'color-scheme')?.value).toBe('dark')
+    const strays = darkDecls.filter((d) => d.prop !== 'color-scheme' && !(d.prop.startsWith('--') && lightTokens.has(d.prop)))
+    expect(strays.map(where)).toEqual([])
+    expect([...new Set(darkDecls.map((d) => d.selector))].every((s) => s === ':root' || BOARD_PRESET.test(s))).toBe(true)
+  })
+
+  it('overrides the page, the ink, the accents, the sides, the board and the shadows', () => {
+    const set = new Set(darkDecls.filter((d) => d.selector === ':root').map((d) => d.prop))
+    const wanted = [
+      '--bg', '--surface', '--surface-2', '--hover', '--border', '--border-strong', '--border-soft',
+      '--text', '--muted', '--accent', '--accent-strong', '--link-hover', '--on-accent',
+      '--success', '--success-bg', '--success-border', '--danger', '--backdrop',
+      '--piece-white', '--piece-black', '--piece-black-edge', '--piece-black-outline',
+      '--square-light', '--square-dark', '--coord-on-light', '--coord-on-dark',
+      '--skeleton', '--skeleton-shine', '--shadow-board', '--shadow-pop', '--shadow-sm',
+    ]
+    expect(wanted.filter((t) => !set.has(t))).toEqual([])
+  })
+
+  it('gives each board preset a dark variant (squares and coordinates) inside the dark block', () => {
+    const presets = new Map<string, string[]>()
+    for (const d of darkDecls) {
+      const m = BOARD_PRESET.exec(d.selector)
+      if (m) presets.set(m[1], [...(presets.get(m[1]) ?? []), d.prop])
+    }
+    expect([...presets.keys()].sort()).toEqual(['blue', 'green', 'grey'])
+    for (const [name, props] of presets) {
+      expect(props, name).toEqual(expect.arrayContaining(['--square-light', '--square-dark', '--coord-on-light', '--coord-on-dark']))
+    }
+  })
+
+  it('names the sides with --piece-white / --piece-black, never the old eval tokens', () => {
+    expect(decls.filter((d) => /--eval-(white|black)\b/.test(d.prop) || /--eval-(white|black)\b/.test(d.value)).map(where)).toEqual([])
   })
 })
 
