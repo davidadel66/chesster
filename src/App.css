@@ -3565,8 +3565,10 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-/* The narrowest phones: closer buttons, so the bot game's three ("Play this on Lichess" among them) keep one row. */
-@media (max-width: 380px) {
+/* The narrowest phones: closer buttons, so the bot game's three ("Play this on Lichess" among them) keep one row. So
+   too a window as narrow with a mouse, where Next carries its ↵: a line's five (Why, Review, Play on, Analyse, Next)
+   keep one row at 390px. */
+@media (max-width: 380px), (max-width: 400px) and (pointer: fine) {
   .practice-foot-actions :is(button, a) {
     padding-inline: var(--space-2);
   }
