@@ -3,6 +3,7 @@ import { DEFAULT_POSITION } from 'chess.js'
 import { MiniBoard } from '../../components/MiniBoard'
 import { prefersReducedMotion } from '../../motion'
 import type { OpeningConfig } from '../../openings'
+import { usePieces } from '../../pieces/pieceSets'
 import { formatLine, formatPercent, moveLabel, replayUcis, sanLine } from '../../tree/format'
 import type { OpeningBandStats } from '../../tree/stats'
 import { statsBandLine } from '../screens'
@@ -35,6 +36,7 @@ interface GalleryStage3DProps {
  */
 export function GalleryStage3D({ config, stats }: GalleryStage3DProps) {
   const [reduced] = useState(prefersReducedMotion)
+  const cardPieces = usePieces() // the reply cards' boards draw the chosen set (ui-ux 26)
   const [noWebGL] = useState(() => !hasWebGL2())
   const [rendererFailed, setRendererFailed] = useState(false) // WebGL2 exists, but this renderer couldn't get a context
   const fallback = noWebGL || rendererFailed
@@ -58,7 +60,7 @@ export function GalleryStage3D({ config, stats }: GalleryStage3DProps) {
       if (!el) return
       let stage: Stage
       try {
-        stage = new Stage(el)
+        stage = new Stage(el, cardPieces)
       } catch (e) {
         if (!(e instanceof WebGLUnavailableError)) throw e
         setRendererFailed(true)
@@ -68,7 +70,7 @@ export function GalleryStage3D({ config, stats }: GalleryStage3DProps) {
       stage.play({ side, trunk: line, branches: branches.map(({ san, share, reply }) => ({ san, share, reply })) })
       return () => stage.dispose()
     },
-    [reduced, side, line, branches],
+    [reduced, side, line, branches, cardPieces],
   )
 
   // data-phase / data-played, on the stage's schedule.

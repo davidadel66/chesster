@@ -1,5 +1,5 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
-import { defaultPieces } from 'react-chessboard'
+import type { PieceRenderObject } from 'react-chessboard'
 import type { Side } from '../../openings'
 import type { BoardColours, StagePalette } from './colors'
 import { cardCell } from './layout'
@@ -49,23 +49,33 @@ export function serializeSvg(node: unknown, size?: number): string {
   return `<${node.type as string}${attrs}>${serializeSvg(children)}</${node.type as string}>`
 }
 
-/** react-chessboard's cburnett pieces (the app's set) as standalone 90×90 SVG markup, keyed `wP`…`bK`. */
-export function pieceSvgs(): Record<string, string> {
+/**
+ * Each piece of the chosen set (ui-ux 26) as an image source, keyed `wP`…`bK`: a downloaded set's piece is already
+ * an `<img>` of its file, so its own source; react-chessboard's cburnett pieces are inline SVG, serialized to
+ * standalone 90×90 markup in a data URL.
+ */
+export function pieceSources(pieces: PieceRenderObject): Record<string, string> {
   const out: Record<string, string> = {}
-  for (const [key, render] of Object.entries(defaultPieces)) out[key] = serializeSvg(render(), PIECE_PX)
+  for (const [key, render] of Object.entries(pieces)) {
+    const el = render() as { type: unknown; props: { src?: unknown } }
+    out[key] =
+      el.type === 'img' && typeof el.props.src === 'string'
+        ? el.props.src
+        : 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(serializeSvg(el, PIECE_PX))
+  }
   return out
 }
 
 /** The 12 piece images; resolves once every one has loaded or failed (a failed one is just not drawn). */
-export function loadPieceImages(): Promise<Record<string, HTMLImageElement>> {
+export function loadPieceImages(pieces: PieceRenderObject): Promise<Record<string, HTMLImageElement>> {
   const images: Record<string, HTMLImageElement> = {}
-  const loads = Object.entries(pieceSvgs()).map(
-    ([key, svg]) =>
+  const loads = Object.entries(pieceSources(pieces)).map(
+    ([key, src]) =>
       new Promise<void>((resolve) => {
         const img = new Image(PIECE_PX, PIECE_PX)
         img.onload = () => resolve()
         img.onerror = () => resolve()
-        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
+        img.src = src
         images[key] = img
       }),
   )

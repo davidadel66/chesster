@@ -163,3 +163,27 @@ test('Practice keeps working offline on an opening opened once; one never opened
   await page.getByTestId('nav-progress').click();
   await expect(page.getByTestId('progress-page')).toBeVisible();
 });
+
+test('a piece set chosen online is drawn offline too (ui-ux 26): its chunk is cached when first used', async ({ page, context }) => {
+  await installFakeSupabase(page);
+  await page.addInitScript(() =>
+    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem(
+      'chess-tree:prefs',
+      JSON.stringify({ sound: 'off', board: 'wood', pieces: 'celtic' }),
+    ),
+  );
+  await page.goto('/?seed=42#/learn/italian?mode=practice');
+  await controlled(page);
+  await expect(status(page)).toHaveText('Your move', WAIT);
+  // A downloaded set's pieces are pictures; cburnett's are inline SVG.
+  await expect(page.locator('.practice-board [data-piece] img').first()).toBeVisible();
+  // Never precached: the set's chunk joins the runtime cache once it was used.
+  expect((await cachedPaths(page, /precache/)).filter((p) => /\/celtic-/.test(p))).toEqual([]);
+  await expect.poll(async () => (await cachedPaths(page, /^chesster-/)).filter((p) => /\/assets\/celtic-[\w-]+\.js$/.test(p)).length, WAIT).toBe(1);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(status(page)).toHaveText('Your move', WAIT);
+  await expect(page.locator('.practice-board [data-piece] img').first()).toBeVisible();
+  await expect(page.locator('.practice-board [data-piece] svg')).toHaveCount(0);
+});

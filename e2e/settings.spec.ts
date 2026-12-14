@@ -3,6 +3,7 @@ import { Chess } from 'chess.js';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { bandLine } from '../src/tree/format';
+import { materialDiff } from '../src/tree/material';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
@@ -12,6 +13,7 @@ import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
 // ui-ux ticket 14 (decisions #6): the settings gear in the study pages' header (Explore, Practice, the bot game)
 // with Sound on/off and the board's colours, kept on this device under `chess-tree:prefs`, never in the progress
 // record; M turns the sound on and off on the study pages; every board in the app takes the board's colours.
+// ui-ux ticket 26: a third row, Pieces, picks cburnett or one of two sets from lila; every board draws it.
 
 const WAIT = { timeout: 15_000 };
 const PREFS_KEY = 'chess-tree:prefs';
@@ -79,8 +81,9 @@ test('Practice: the gear opens Sound and Board; Sound off silences a move and st
   await gear(page).click();
   await expect(settings(page)).toBeVisible();
   await expect(gear(page)).toHaveAttribute('aria-expanded', 'true');
-  // Two rows and no other text: Sound (a switch, focused on opening) and Board (four swatches, wood pressed).
-  await expect(settings(page)).toHaveText(/^\s*Sound\s*Board\s*$/);
+  // Three rows and no other text: Sound (a switch, focused on opening), Board (four swatches, wood pressed) and
+  // Pieces (three knights, cburnett pressed).
+  await expect(settings(page)).toHaveText(/^\s*Sound\s*Board\s*Pieces\s*$/);
   await expect(soundSwitch(page)).toBeFocused();
   await expect(soundSwitch(page)).toHaveAttribute('aria-checked', 'true');
   for (const [name, pressed] of [['Wood', 'true'], ['Green', 'false'], ['Blue', 'false'], ['Grey', 'false']])
@@ -97,7 +100,7 @@ test('Practice: the gear opens Sound and Board; Sound off silences a move and st
   await playYourMove(page);
   await page.waitForTimeout(400);
   expect(await heardSounds(page), 'sound off: your move and the reply are silent').toEqual([]);
-  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'off', board: 'wood' });
+  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'off', board: 'wood', pieces: 'cburnett' });
 
   // A reload keeps it off; the switch shows it.
   await page.reload();
@@ -110,7 +113,7 @@ test('Practice: the gear opens Sound and Board; Sound off silences a move and st
   // M turns it back on (also with the gear in focus: M means nothing to a button), and says so to a screen reader.
   await page.keyboard.press('m');
   await expect(page.getByTestId('sound-said')).toHaveText('Sound on');
-  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'on', board: 'wood' });
+  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'on', board: 'wood', pieces: 'cburnett' });
   await playYourMove(page);
   await expect.poll(async () => (await heardSounds(page)).map((s) => s.name)).toEqual(['move', 'move']);
   await gear(page).click();
@@ -119,7 +122,7 @@ test('Practice: the gear opens Sound and Board; Sound off silences a move and st
   // M again: off.
   await page.keyboard.press('m');
   await expect(page.getByTestId('sound-said')).toHaveText('Sound off');
-  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'off', board: 'wood' });
+  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'off', board: 'wood', pieces: 'cburnett' });
 });
 
 /** Makes WebGL unavailable, so the gallery draws its 2D board (as in gallery.spec's G9). */
@@ -164,7 +167,7 @@ test('Board: Green turns the Practice board green and stays after a reload; Expl
   await expect(settings(page)).toBeVisible();
   await page.locator('.practice-board [data-square="d4"]').click();
   await expect(settings(page)).toBeHidden();
-  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'on', board: 'green' });
+  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'on', board: 'green', pieces: 'cburnett' });
 
   await page.reload();
   await expect(status(page)).toHaveText('Your move', WAIT);
@@ -271,7 +274,156 @@ test('the progress record never holds the settings', async ({ page }) => {
   const record = (await stored(page, PROGRESS_KEY)) ?? '';
   expect(record, 'the record was written').toContain('"version":1');
   expect(record).not.toMatch(/"(sound|board|prefs)"/);
-  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'off', board: 'green' });
+  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'off', board: 'green', pieces: 'cburnett' });
+});
+
+/** The piece sets' swatches, by the set's name. */
+const pieceSwatch = (page: Page, name: string) => settings(page).getByRole('group', { name: 'Pieces' }).getByRole('button', { name, exact: true });
+
+/** An SVG's markup with its quotes and the space between tags made alike (Vite inlines a small file that way). */
+const alike = (svg: string) => svg.replace(/"/g, "'").replace(/>\s+</g, '><').trim();
+/** Each downloaded piece's markup → its set. */
+const PIECE_FILES = new Map(
+  ['chessnut', 'celtic'].flatMap((set) =>
+    ['wK', 'wQ', 'wR', 'wB', 'wN', 'wP', 'bK', 'bQ', 'bR', 'bB', 'bN', 'bP'].map((code) => [
+      alike(readFileSync(new URL(`../src/assets/pieces/${set}/${code}.svg`, import.meta.url), 'utf8')),
+      set,
+    ]),
+  ),
+);
+
+/** The set a picture's source is from: its file's path (`…/pieces/<set>/wN.svg`), or its file inlined as a data URL. */
+function setOf(src: string): string {
+  const path = /\/pieces\/([a-z]+)\/[wb][KQRBNP]\.svg$/.exec(src);
+  if (path) return path[1];
+  const data = /^data:image\/svg\+xml(;base64)?,(.*)$/s.exec(src);
+  const svg = data === null ? '' : data[1] ? Buffer.from(data[2], 'base64').toString('utf8') : decodeURIComponent(data[2]);
+  return PIECE_FILES.get(alike(svg)) ?? `? ${src.slice(0, 80)}`;
+}
+
+/**
+ * Which sets the pieces under `selector` are drawn from, each once: a picture's file names its set, react-chessboard's
+ * inline SVG is cburnett. Squares without a piece count for nothing.
+ */
+async function setsIn(page: Page, selector: string): Promise<string[]> {
+  const pictures = await page.locator(selector).evaluateAll((els) =>
+    (els as unknown as { querySelector(s: string): { tagName: string; getAttribute(a: string): string | null } | null }[]).flatMap((el) => {
+      const picture = el.querySelector('img, svg');
+      if (picture === null) return [];
+      return [picture.tagName.toLowerCase() === 'svg' ? null : (picture.getAttribute('src') ?? '')];
+    }),
+  );
+  return [...new Set(pictures.map((src) => (src === null ? 'cburnett' : setOf(src))))].sort();
+}
+
+/** A node of the Italian where one side is up material, so Explore's material rows show captured pieces. */
+const IMBALANCED = Object.values(BAND.nodes).find((n) => {
+  const d = materialDiff(n.fen);
+  return d.white.length + d.black.length > 0;
+})!;
+
+test('Pieces: chessnut redraws the Practice board, Explore’s board, tree and material row, and the landing’s hero; a reload keeps it; celtic, then cburnett again', async ({ page }) => {
+  test.setTimeout(90_000);
+  await installFakeSupabase(page);
+  await openPractice(page);
+  expect(await setsIn(page, '.practice-board [data-piece]')).toEqual(['cburnett']);
+
+  await gear(page).click();
+  const pieces = settings(page).getByRole('group', { name: 'Pieces' });
+  await expect(pieces.getByRole('button')).toHaveCount(3);
+  for (const [name, pressed] of [['cburnett', 'true'], ['chessnut', 'false'], ['celtic', 'false']]) {
+    await expect(pieceSwatch(page, name), name).toHaveAttribute('aria-pressed', pressed);
+    // Each swatch shows its set's knight.
+    expect(await setsIn(page, `.settings-pop [aria-label="${name}"]`), name).toEqual([name]);
+  }
+
+  await pieceSwatch(page, 'chessnut').click();
+  await expect(pieceSwatch(page, 'chessnut')).toHaveAttribute('aria-pressed', 'true');
+  await expect(pieceSwatch(page, 'cburnett')).toHaveAttribute('aria-pressed', 'false');
+  await expect.poll(() => setsIn(page, '.practice-board [data-piece]'), WAIT).toEqual(['chessnut']);
+  // Each piece is still named for screen readers, and the popover stays open for another change.
+  await expect(page.locator('.practice-board').getByRole('img', { name: 'White knight' }).first()).toBeVisible();
+  await expect(settings(page)).toBeVisible();
+  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'on', board: 'wood', pieces: 'chessnut' });
+  await page.keyboard.press('Escape');
+  // A move still plays by a drag of the new pieces (a picture the browser doesn't drag itself), then by clicks.
+  const before = await movesPlayed(page);
+  const uci = yourMoveAfter(before);
+  const centre = async (sq: string) => {
+    const r = (await page.locator(`.practice-board [data-square="${sq}"]`).boundingBox())!;
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  };
+  const [from, to] = [await centre(uci.slice(0, 2)), await centre(uci.slice(2, 4))];
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(to.x, to.y, { steps: 10 });
+  await page.mouse.up();
+  await expect.poll(async () => (await movesPlayed(page)).length, WAIT).toBeGreaterThanOrEqual(before.length + 2);
+  await expect(status(page)).toHaveText('Your move', WAIT);
+  await playYourMove(page);
+
+  await page.reload();
+  await expect(status(page)).toHaveText('Your move', WAIT);
+  expect(await setsIn(page, '.practice-board [data-piece]'), 'kept after a reload').toEqual(['chessnut']);
+
+  // Explore at a node with a material lead: its board, the tree's mini boards and the material row.
+  await page.goto(`/#/learn/italian?node=${IMBALANCED.id}`);
+  await expect(page.getByTestId('mode-explore')).toHaveAttribute('aria-pressed', 'true', WAIT);
+  await expect(page.locator('.position-node .mini-board').first()).toBeVisible(WAIT);
+  expect(await setsIn(page, '.board-wrapper [data-piece]'), 'Explore’s board').toEqual(['chessnut']);
+  expect(await setsIn(page, '.position-node .mini-board > *'), 'the tree’s mini boards').toEqual(['chessnut']);
+  await expect(page.getByTestId('material-icon').first(), 'the material row shows pieces here').toBeVisible(WAIT);
+  expect(await setsIn(page, '[data-testid="material-icon"]'), 'the material row').toEqual(['chessnut']);
+
+  // The landing's hero board.
+  await page.goto('/#/');
+  await expect(page.getByTestId('animated-board').first()).toBeVisible(WAIT);
+  expect(await setsIn(page, '.hero-board .ab-piece')).toEqual(['chessnut']);
+
+  // Celtic, then back to cburnett.
+  await page.goto('/?seed=42#/learn/italian?mode=practice');
+  await expect(status(page)).toHaveText('Your move', WAIT);
+  await gear(page).click();
+  await pieceSwatch(page, 'celtic').click();
+  await expect.poll(() => setsIn(page, '.practice-board [data-piece]'), WAIT).toEqual(['celtic']);
+  await pieceSwatch(page, 'cburnett').click();
+  await expect.poll(() => setsIn(page, '.practice-board [data-piece]'), WAIT).toEqual(['cburnett']);
+  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'on', board: 'wood', pieces: 'cburnett' });
+});
+
+/** A request for a downloaded set: its chunk (`src/pieces/sets/<set>`) or any of its files (`assets/pieces/<set>/`). */
+const PIECE_SET_REQUEST = /\/pieces\/sets\/|\/assets\/pieces\//;
+
+test('with the default set no piece set is fetched; opening the gear fetches no set either (at most the knights its swatches show)', async ({ page }) => {
+  await installFakeSupabase(page);
+  const asked: string[] = [];
+  page.on('request', (r) => asked.push(r.url()));
+  await page.goto('/#/');
+  await expect(page.getByTestId('animated-board').first()).toBeVisible(WAIT);
+  await openPractice(page);
+  await playYourMove(page);
+  await page.getByTestId('mode-explore').click();
+  await expect(page.locator('.position-node .mini-board').first()).toBeVisible(WAIT);
+  expect(asked.filter((u) => PIECE_SET_REQUEST.test(u))).toEqual([]);
+
+  await gear(page).click();
+  await expect(pieceSwatch(page, 'celtic').locator('img')).toHaveJSProperty('complete', true);
+  await expect(pieceSwatch(page, 'chessnut').locator('img')).toHaveJSProperty('complete', true);
+  // The knights are small enough to come inlined in the app's code; were one a file, it alone would be fetched.
+  const files = asked.filter((u) => PIECE_SET_REQUEST.test(u)).map((u) => new URL(u).pathname.replace(/^.*\/pieces\//, ''));
+  expect(files.filter((f) => !/^(chessnut|celtic)\/wN\.svg$/.test(f))).toEqual([]);
+});
+
+test('a set that can’t be fetched leaves the pieces and the choice as they were', async ({ page }) => {
+  await installFakeSupabase(page);
+  await openPractice(page);
+  await page.route(/\/src\/pieces\/sets\/chessnut/, (route) => route.abort());
+  await gear(page).click();
+  await pieceSwatch(page, 'chessnut').click();
+  await expect(pieceSwatch(page, 'cburnett'), 'the choice goes back').toHaveAttribute('aria-pressed', 'true', WAIT);
+  await expect(pieceSwatch(page, 'chessnut')).toHaveAttribute('aria-pressed', 'false');
+  expect(await setsIn(page, '.practice-board [data-piece]')).toEqual(['cburnett']);
+  expect(JSON.parse((await stored(page, PREFS_KEY)) ?? 'null')).toEqual({ sound: 'on', board: 'wood', pieces: 'cburnett' });
 });
 
 /**

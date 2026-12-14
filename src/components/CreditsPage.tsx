@@ -7,7 +7,7 @@ interface Credit {
   by?: string
   use: string
   licence: string
-  /** The licence's own text, when the app serves it (the engine's Copying.txt). */
+  /** The licence's own text: the engine's Copying.txt the app serves, or the licence in its author's repository. */
   licenceHref?: string
   /** None for what the app makes itself. */
   href?: string
@@ -15,7 +15,9 @@ interface Credit {
 
 /**
  * The credits (ui-ux 3.7), checked against each package's `license` and the sources' own pages: the cburnett set
- * is offered by its author under any of four licences (Wikimedia Commons); the Lichess database and the opening
+ * is offered by its author under any of four licences (Wikimedia Commons); the chessnut and celtic sets (ui-ux 26)
+ * are lila's copies (`public/piece/<set>`, Apache 2.0 and MIT by lila's COPYING.md), their licences committed
+ * beside them in `src/assets/pieces/<set>/`; the Lichess database and the opening
  * names are CC0. The masters database states no licence: its games (ui-ux 25) are used under Lichess's terms, which
  * let its API and game databases serve your own applications. The sounds are made in the app (decisions #7): recorded files that replace them get their authors here.
  */
@@ -26,9 +28,25 @@ const GROUPS: { title: string; credits: Credit[] }[] = [
       {
         name: 'cburnett',
         by: 'Colin M.L. Burnett',
-        use: 'Every board and the app’s icon',
+        use: 'The default pieces and the app’s icon',
         licence: 'BSD, GPL-2.0+, GFDL-1.2+ or CC BY-SA 3.0',
         href: 'https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces',
+      },
+      {
+        name: 'chessnut',
+        by: 'Alexis Luengas',
+        use: 'Pieces to pick in the settings',
+        licence: 'Apache 2.0',
+        licenceHref: 'https://github.com/LexLuengas/chessnut-pieces/blob/master/LICENSE.txt',
+        href: 'https://github.com/LexLuengas/chessnut-pieces',
+      },
+      {
+        name: 'celtic',
+        by: 'Maurizio Monge',
+        use: 'Pieces to pick in the settings',
+        licence: 'MIT',
+        licenceHref: 'https://github.com/maurimo/chess-art/blob/main/LICENSE',
+        href: 'https://github.com/maurimo/chess-art',
       },
     ],
   },
