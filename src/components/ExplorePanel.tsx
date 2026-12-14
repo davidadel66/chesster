@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { defaultArrowOptions } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
 import { prefersReducedMotion } from '../motion'
@@ -45,6 +46,7 @@ interface ExplorePanelProps {
   onPractise: (leafId: string) => void // "Practise this line" at the end of a line
   onPlayOn: (moves: string[]) => void // "Play on" at the end of a line: a bot game from the line's last position
   botRating?: number // the rating that game's bot would play at now (on "Play on" as `data-bot-rating`)
+  treeToggle?: ReactNode // the "Tree" toggle, above the board, when the tree is a drawer (≤ 1180px)
 }
 
 /**
@@ -52,7 +54,7 @@ interface ExplorePanelProps {
  * replays on mount: the parent's position, then Black's move, then White's reply (unless reduced motion).
  * Under the board, the replies at the cursor: picking one selects that child, so its two moves replay the same way.
  */
-export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSelect, onPractise, onPlayOn, botRating }: ExplorePanelProps) {
+export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSelect, onPractise, onPlayOn, botRating, treeToggle }: ExplorePanelProps) {
   const { config, evals, notes } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const node = graph.nodes[nodeId]
@@ -150,6 +152,7 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
   return (
     <>
       <section className="study">
+        {treeToggle && <div className="study-bar">{treeToggle}</div>}
         <StudyBoard
           fen={view.fen}
           evaluation={view.evaluation}

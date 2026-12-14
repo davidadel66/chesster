@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import './App.css'
 import { ExplorePanel } from './components/ExplorePanel'
 import { ModeToggle } from './components/ModeToggle'
@@ -11,6 +11,7 @@ import { SiteHeader } from './components/SiteHeader'
 import { StreakChip } from './components/StreakChip'
 import { TreeCanvas } from './components/TreeCanvas'
 import type { CanvasFocus } from './components/TreeCanvas'
+import { useMediaQuery } from './components/useMediaQuery'
 import { useOpeningData } from './data/registry'
 import { mulberry32, startDrill } from './drill'
 import type { DrillState, Rng } from './drill'
@@ -46,6 +47,9 @@ function lineDrill(tree: OpeningTree, session: PracticeSession): DrillState {
 }
 
 const rootAndChildren = (graph: BandTree) => ['root', ...graph.nodes.root.children]
+
+/** At this width and below Explore's tree is a drawer over the board column, behind a "Tree" toggle (ui-ux 05). */
+const TREE_AS_DRAWER = '(max-width: 1180px)'
 
 /** True iff `ancestorId` is a strict ancestor of `nodeId`. */
 function isStrictDescendant(graph: BandTree, nodeId: string, ancestorId: string): boolean {
@@ -124,6 +128,43 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
   /** Moves the tree's view to `ids` (see CanvasFocus: `overview` fits them however small, `reveal` only keeps them in view). */
   const focusOn = (ids: string[], how: Pick<CanvasFocus, 'overview' | 'reveal'> = {}) =>
     setFocus((f) => ({ ids, seq: f.seq + 1, ...how }))
+
+  // The tree as a drawer (≤ 1180px): open or not, the toggle that opens it and the drawer itself. Opening it
+  // refits the view to the current focus; Escape, the close button or a click outside closes it, and the keys
+  // give focus back to the toggle.
+  const treeAsDrawer = useMediaQuery(TREE_AS_DRAWER)
+  const [treeOpen, setTreeOpen] = useState(false)
+  const drawerOpen = treeAsDrawer && treeOpen
+  const treeToggle = useRef<HTMLButtonElement>(null)
+  const treeDrawer = useRef<HTMLElement>(null)
+  const openTree = () => {
+    setTreeOpen(true)
+    setFocus((f) => ({ ...f, seq: f.seq + 1 }))
+  }
+  const closeTree = (refocus: boolean) => {
+    setTreeOpen(false)
+    if (refocus) treeToggle.current?.focus()
+  }
+  const onDrawerKey = useEffectEvent((e: KeyboardEvent) => {
+    if (e.key === 'Escape') closeTree(true)
+  })
+  const onDrawerPointer = useEffectEvent((e: PointerEvent) => {
+    const target = e.target as Node
+    if (treeDrawer.current?.contains(target) || treeToggle.current?.contains(target)) return
+    closeTree(false)
+  })
+  useEffect(() => {
+    if (!drawerOpen) return
+    const key = (e: KeyboardEvent) => onDrawerKey(e)
+    const pointer = (e: PointerEvent) => onDrawerPointer(e)
+    document.addEventListener('keydown', key)
+    document.addEventListener('pointerdown', pointer)
+    treeDrawer.current?.querySelector<HTMLElement>('[data-testid="tree-close"]')?.focus()
+    return () => {
+      document.removeEventListener('keydown', key)
+      document.removeEventListener('pointerdown', pointer)
+    }
+  }, [drawerOpen])
 
   // Derived, never written back: the selected node is always visible.
   const visibleExpanded = useMemo(() => expandPath(graph, expanded, selectedNodeId), [graph, expanded, selectedNodeId])
@@ -316,7 +357,13 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
       ) : mode === 'explore' ? (
         // tree | study | moves panel; ExplorePanel renders the last two (design-v2 §8.5).
         <main className="app-body app-body--explore">
-          <aside className="tree-panel">
+          <aside
+            ref={treeDrawer}
+            id="opening-tree"
+            className="tree-panel"
+            aria-label="Opening tree"
+            data-drawer={treeAsDrawer ? (treeOpen ? 'open' : 'closed') : undefined}
+          >
             <TreeCanvas
               tree={graph}
               activeNodeId={selectedNodeId}
@@ -327,10 +374,32 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
               onToggle={toggle}
               onExpandAll={expandAllNodes}
               onCollapseAll={collapseAll}
+              onClose={treeAsDrawer ? () => closeTree(true) : undefined}
             />
           </aside>
           <ExplorePanel
             key={panelKey}
+            treeToggle={
+              treeAsDrawer ? (
+                <button
+                  ref={treeToggle}
+                  type="button"
+                  className="text-button tree-toggle"
+                  data-testid="tree-toggle"
+                  aria-expanded={treeOpen}
+                  aria-controls="opening-tree"
+                  onClick={() => (treeOpen ? closeTree(false) : openTree())}
+                >
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
+                    <path d="M7 3.5v3M7 6.5H3v4M7 6.5h4v4" strokeLinejoin="round" />
+                    <circle cx="7" cy="2.5" r="1.5" fill="currentColor" stroke="none" />
+                    <circle cx="3" cy="11.5" r="1.5" fill="currentColor" stroke="none" />
+                    <circle cx="11" cy="11.5" r="1.5" fill="currentColor" stroke="none" />
+                  </svg>
+                  Tree
+                </button>
+              ) : undefined
+            }
             tree={tree}
             nodeId={selectedNodeId}
             hoveredOption={hoveredOption}

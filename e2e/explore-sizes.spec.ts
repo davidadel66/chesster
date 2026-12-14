@@ -141,3 +141,184 @@ for (const size of LAPTOPS) {
     expect(await noteOutOfView(page, size.height), `the longest note (${long.note.length} chars)`).toEqual([]);
   });
 }
+
+test('at 1440×900 the layout is as before: tree | board, replies and note | moves panel, the board 620', async ({ page }) => {
+  await openAt(page);
+  const tree = await box(page, '.tree-panel');
+  const board = await box(page, '.board-wrapper');
+  const replies = await box(page, '[data-testid="reply-options"]');
+  const note = await box(page, '[data-testid="move-note"]');
+  const panel = await box(page, '.moves-panel');
+  expect(Math.abs(board.width - 620), `board ${board.width}`).toBeLessThanOrEqual(2);
+  expect(board.x).toBeGreaterThanOrEqual(tree.x + tree.width - 0.5);
+  expect(panel.x).toBeGreaterThanOrEqual(board.x + board.width - 0.5);
+  expect(replies.y).toBeGreaterThanOrEqual(board.y + board.height - 0.5);
+  expect(note.y).toBeGreaterThanOrEqual(replies.y + replies.height - 0.5);
+  await expect(page.locator('.study [data-testid="move-note"]')).toHaveCount(1);
+  await expect(page.getByTestId('move-note')).toHaveCount(1);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Card-less (plan 6.3): lines, spacing and type in place of boxes.
+// ---------------------------------------------------------------------------------------------
+
+/** Each of `selector`'s elements that draws a box: a shadow, a fill, or a border on more than one side (one hairline is a rule). */
+async function boxed(page: Page, selector: string): Promise<string[]> {
+  return page.locator(selector).evaluateAll((els, sel) => {
+    const g = globalThis as unknown as { getComputedStyle(el: unknown): Record<string, string> };
+    return els.flatMap((el, i) => {
+      const cs = g.getComputedStyle(el);
+      const out: string[] = [];
+      if (cs.boxShadow !== 'none') out.push(`shadow ${cs.boxShadow}`);
+      if (cs.backgroundColor !== 'rgba(0, 0, 0, 0)' && cs.backgroundColor !== 'transparent') out.push(`fill ${cs.backgroundColor}`);
+      const sides = ['Top', 'Right', 'Bottom', 'Left'].filter((s) => cs[`border${s}Style`] !== 'none' && parseFloat(cs[`border${s}Width`]) > 0);
+      if (sides.length > 1) out.push(`border on ${sides.join(', ')}`);
+      for (const s of sides) if (parseFloat(cs[`border${s}Width`]) > 1) out.push(`a ${cs[`border${s}Width`]} border (not a hairline)`);
+      return out.map((o) => `${sel}[${i}]: ${o}`);
+    });
+  }, selector);
+}
+
+test('card-less at 1440×900: the note, the replies, the step icons and the material rows are text on the page (hairlines only); tree nodes are bare boards', async ({ page }) => {
+  await openAt(page);
+  const parts = [
+    '[data-testid="move-note"]',
+    '[data-testid="reply-options"]',
+    '[data-testid="reply-option"]',
+    '.step-buttons',
+    '.step-buttons button',
+    '[data-testid="material-white"]',
+    '[data-testid="material-black"]',
+    '[data-testid="tree-node"]',
+  ];
+  for (const part of parts) expect(await boxed(page, part), part).toEqual([]);
+
+  // Hovering a reply or a node draws no box either.
+  await page.getByTestId('reply-option').first().hover();
+  expect(await boxed(page, '[data-testid="reply-option"]'), 'a hovered reply').toEqual([]);
+  await page.getByTestId('tree-node').last().hover();
+  expect(await boxed(page, '[data-testid="tree-node"]'), 'a hovered node').toEqual([]);
+
+  // The end of a line: words and buttons on the page, no dashed box.
+  const leaf = Object.keys(BAND.nodes).find((id) => BAND.nodes[id].children.length === 0)!;
+  await openAt(page, leaf);
+  await expect(page.getByTestId('end-of-line')).toBeVisible();
+  expect(await boxed(page, '[data-testid="end-of-line"]')).toEqual([]);
+});
+
+// ---------------------------------------------------------------------------------------------
+// Tablets (plan 2.2): at 1180px and below the tree is a drawer over the board column, behind a "Tree" toggle.
+// ---------------------------------------------------------------------------------------------
+
+/** The rendered tree nodes that are not wholly inside the window (or not shown at all). */
+async function nodesOutOfView(page: Page, ids: string[], size: { width: number; height: number }): Promise<string[]> {
+  const out: string[] = [];
+  for (const id of ids) {
+    const node = page.locator(`[data-testid="tree-node"][data-node-id="${id}"]`);
+    if (!(await node.isVisible())) {
+      out.push(`${id} hidden`);
+      continue;
+    }
+    const b = (await node.boundingBox())!;
+    if (b.x < -0.5 || b.y < -0.5 || b.x + b.width > size.width + 0.5 || b.y + b.height > size.height + 0.5) out.push(`${id} off screen`);
+  }
+  return out;
+}
+
+test('at 1000×800 the tree is behind a "Tree" toggle: it opens as a drawer fitted to the line, and Escape or a click outside closes it', async ({ page }) => {
+  const size = { width: 1000, height: 800 };
+  await page.setViewportSize(size);
+  await openAt(page);
+  const toggle = page.getByTestId('tree-toggle');
+  const root = page.locator('[data-testid="tree-node"][data-node-id="root"]');
+  await expect(toggle).toHaveText('Tree');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(root).toBeHidden();
+  const board = await box(page, '.board-wrapper');
+  expect(board.width, 'the board takes the room the tree left').toBeGreaterThanOrEqual(480);
+
+  await toggle.click();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(root).toBeVisible();
+  await expect.poll(() => nodesOutOfView(page, ['root', ...BAND.nodes.root.children], size), { message: 'the root and its replies are in view' }).toEqual([]);
+  const drawer = await box(page, '.tree-panel');
+  expect(drawer.x, 'the drawer opens from the left').toBeLessThanOrEqual(0.5);
+
+  await page.keyboard.press('Escape');
+  await expect(root).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+  // Picking a reply in the drawer keeps it open, refitted to the pick; a click outside closes it.
+  await toggle.click();
+  const reply = BAND.nodes.root.children[0];
+  await page.locator(`[data-testid="tree-node"][data-node-id="${reply}"]`).click();
+  await expect(page.getByTestId(`rf__node-${reply}`)).toHaveClass(/is-selected/);
+  await expect.poll(() => nodesOutOfView(page, [reply, ...BAND.nodes[reply].children], size), { message: 'the pick and its replies are in view' }).toEqual([]);
+  await page.mouse.click(size.width - 140, size.height - 60); // the moves panel, outside the drawer
+  await expect(root).toBeHidden();
+
+  // The close button in the drawer's header closes it too, and gives focus back to the toggle.
+  await toggle.click();
+  await page.getByTestId('tree-close').click();
+  await expect(root).toBeHidden();
+  await expect(toggle).toBeFocused();
+});
+
+// ---------------------------------------------------------------------------------------------
+// Phones (plan 2.2): one column, never a 0px board, never the error boundary.
+// ---------------------------------------------------------------------------------------------
+
+/** How far anything reaches past the window's right edge (0 when nothing scrolls sideways). */
+async function sidewaysOverflow(page: Page): Promise<number> {
+  return page.evaluate(() => {
+    type El = { scrollWidth: number; clientWidth: number };
+    const g = globalThis as unknown as { innerWidth: number; document: { scrollingElement: El; querySelectorAll(s: string): ArrayLike<El> } };
+    let worst = g.document.scrollingElement.scrollWidth - g.innerWidth;
+    for (const el of Array.from(g.document.querySelectorAll('main, .study, .moves-panel'))) worst = Math.max(worst, el.scrollWidth - el.clientWidth);
+    return worst;
+  });
+}
+
+test('at 390×844 Explore is one column: the board (≥ 300px) with its eval bar, the replies, the note, then the moves panel; no sideways scroll; stepping works', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openAt(page);
+  await expect(page.getByTestId('render-error')).toHaveCount(0);
+  await expect(page.getByTestId('load-error')).toHaveCount(0);
+
+  const bar = await box(page, '[data-testid="eval-bar"]');
+  const board = await box(page, '.board-wrapper');
+  const replies = await box(page, '[data-testid="reply-options"]');
+  const note = await box(page, '[data-testid="move-note"]');
+  const panel = await box(page, '.moves-panel');
+  expect(board.width, 'board width').toBeGreaterThanOrEqual(300);
+  expect(board.x + board.width, 'board right edge').toBeLessThanOrEqual(390);
+  expect(Math.abs(bar.y - board.y), 'the eval bar beside the board').toBeLessThanOrEqual(1);
+  expect(bar.x + bar.width, 'the eval bar left of the board').toBeLessThanOrEqual(board.x);
+  expect(replies.y, 'replies under the board').toBeGreaterThanOrEqual(board.y + board.height - 0.5);
+  expect(note.y, 'note under the replies').toBeGreaterThanOrEqual(replies.y + replies.height - 0.5);
+  expect(panel.y, 'moves panel under the note').toBeGreaterThanOrEqual(note.y + note.height - 0.5);
+  expect(panel.width, 'moves panel full width').toBeGreaterThanOrEqual(389);
+  expect(await sidewaysOverflow(page), 'nothing scrolls sideways').toBeLessThanOrEqual(0);
+  expect(await clippedReplies(page)).toEqual([]);
+
+  // Stepping: back to the start and forward again.
+  const items = page.getByTestId('line-move');
+  await page.getByTestId('step-start').click();
+  await expect(page.getByTestId('move-note-title')).toHaveText('Starting position');
+  await page.getByTestId('step-next').click();
+  await expect(items.first()).toHaveAttribute('aria-current', 'step');
+  await page.getByTestId('step-end').click();
+  await expect(items.last()).toHaveAttribute('aria-current', 'step');
+
+  // A deep line with five replies still fits, and the tree opens over the whole screen.
+  await openAt(page, widestRow);
+  expect(await sidewaysOverflow(page)).toBeLessThanOrEqual(0);
+  expect(await clippedReplies(page)).toEqual([]);
+  await page.getByTestId('tree-toggle').click();
+  await expect(page.locator(`[data-testid="tree-node"][data-node-id="${widestRow}"]`)).toBeVisible();
+  const drawer = await box(page, '.tree-panel');
+  expect(drawer.width).toBeGreaterThanOrEqual(389);
+  await page.getByTestId('tree-close').click();
+  await expect(page.getByTestId('tree-toggle')).toBeFocused();
+});
