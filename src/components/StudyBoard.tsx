@@ -19,9 +19,13 @@ interface StudyBoardProps {
 // Coordinates per design-v2 inventory §1.8: 600 11px, 3–4px insets (react-chessboard merges these over its defaults).
 const ALPHA_NOTATION: CSSProperties = { fontSize: 11, fontWeight: 600, bottom: 3, right: 4, pointerEvents: 'none' }
 const NUMERIC_NOTATION: CSSProperties = { fontSize: 11, fontWeight: 600, top: 3, left: 4, pointerEvents: 'none' }
-// Their colours: a dark brown on both squares, at least 4.5:1 (react-chessboard's own are each square's colour, 2.3:1).
+// Their colours: dark on both squares, at least 4.5:1 (react-chessboard's own are each square's colour, 2.3:1).
 const ON_LIGHT_NOTATION: CSSProperties = { color: 'var(--coord-on-light)' }
 const ON_DARK_NOTATION: CSSProperties = { color: 'var(--coord-on-dark)' }
+// The squares from the tokens, so a board preset (<html data-board>, App.css) recolours them; react-chessboard's
+// own defaults are wood literals.
+const LIGHT_SQUARE: CSSProperties = { backgroundColor: 'var(--square-light)' }
+const DARK_SQUARE: CSSProperties = { backgroundColor: 'var(--square-dark)' }
 
 const PIECE_NAMES: Record<string, string> = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' }
 
@@ -53,6 +57,8 @@ export function Board({ fen, orientation = 'white', options, children }: BoardPr
           numericNotationStyle: NUMERIC_NOTATION,
           lightSquareNotationStyle: ON_LIGHT_NOTATION,
           darkSquareNotationStyle: ON_DARK_NOTATION,
+          lightSquareStyle: LIGHT_SQUARE,
+          darkSquareStyle: DARK_SQUARE,
           pieces: NAMED_PIECES,
           ...options,
           boardOrientation: orientation,
