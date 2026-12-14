@@ -1,6 +1,6 @@
 # 17: Opening switcher and shortcuts
 
-Status: built (feat/ui-ux-17)
+Status: done (merged into feat/ui-ux at 66246e4)
 
 Blocked by: 14 (the study header's end slot with the gear, and M)
 
