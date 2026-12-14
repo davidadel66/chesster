@@ -85,6 +85,10 @@ Branch `feat/ui-ux-14`. Shots: BEFORE `/private/tmp/claude-501/s/352680249200/sc
 - **No sync between tabs** (`storage` event): a change shows in another open tab on its next load.
 - **The fit at 1100–1112** (above): the centre borrows up to 8px of each gap, then ellipsizes; the alternatives were raising ticket 03's two-row breakpoint (a two-row header and a smaller board at 1100–1119, iPad Pro 10.5's 1112 among them) or narrowing the gap everywhere.
 
+### Checks
+
+After merging `feat/ui-ux` (ticket 25 in; a clean merge): `npm run lint` clean; `npm test` 96 files, 3257 passed (3 skipped); `npm run build` green. `E2E_PORT=5314 CI=1 npx playwright test` on `settings`, `header`, `board`, `sound`, `a11y` (74 passed) and `bots`, `explore-sizes`, `gallery-layout`, `practice-result` (39 passed). Before the merge the same first five ran 70 of 70.
+
 ### Owner questions
 
 - M also works with focus on a button (see above). If you want the one filter for every shortcut key, ticket 17 can add buttons back.
