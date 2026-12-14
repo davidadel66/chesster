@@ -1,6 +1,6 @@
 # 08: Progress: the card-less template
 
-Status: built (feat/ui-ux-08)
+Status: done (merged into feat/ui-ux at 91d531a)
 
 Blocked by: 01 (tokens, the number roles, the side marker)
 
