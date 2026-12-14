@@ -1,6 +1,6 @@
 # 04: Accounts offline
 
-Status: ready-for-agent
+Status: done (merged into feat/ui-ux at b0175a3)
 
 Blocked by: 01 (tokens; the notice line's style)
 
@@ -40,4 +40,32 @@ E2E port: 5304 (`E2E_PORT=5304 npm run e2e`)
 
 ## As built
 
-(to fill in)
+Branch `feat/ui-ux-04`.
+
+### What exists now
+
+- **The probe** (`authReachable` in `src/account/session.ts`, module-private): a `fetch` of `authHealth.url` (`${VITE_SUPABASE_URL}/auth/v1/health`, trailing slashes trimmed; exported from `src/account/supabase.ts` beside the client, null with accounts off) with the anon key as `apikey` and `AbortSignal.timeout(4000)`; false on a network error, the timeout or any non-2xx. It runs only inside `signInWithGoogle` and `signInWithEmail`, so only on a press of Continue with Google, a Send link or a Resend; never on a page load (pinned by e2e), never with accounts off (both return before it).
+- **Google** (`signInWithGoogle(): Promise<string | null>`): unreachable → resolves to "Accounts are offline right now" and doesn't call `signInWithOAuth` (no redirect); else redirects as before and resolves to null. `GoogleButton` takes one `onProblem(text | null)` callback that sets the page's `NoticeLine` (`kind: 'error'`, `profile-notice`); its busy state ends in `finally` either way.
+- **Email** (`signInWithEmail`): unreachable → the same line, no OTP asked for; otherwise Supabase's error goes through `accountProblem('link', error)`, so the page never shows `error.message`.
+- **`accountProblem(kind, raw)`** (`src/account/problems.ts`, pure, `problems.test.ts`): `kind` is `'link'` (the email link) or `'load'` (a read of the account's connections or games); `raw` is `{ message, status? } | null`. Null → null. No answer (status 0, or the fetch's own words in Chrome / Safari / Firefox / Node: "Failed to fetch", "Load failed", "NetworkError", "fetch failed") or a gateway answering for a service that is down (502–504, Cloudflare's 520–530) → "Accounts are offline right now". A rate limit (429, "only request this after", "rate limit") → "Wait a minute, then try again". Anything else → "Couldn’t send the link. Try again." for `link`, **null for `load`**. `OFFLINE` is exported for the probe's callers.
+- **My Games** (`GamesPage.tsx`): the `games-error` state's detail line (`games-error-detail`) is `accountProblem('load', …)` of the failed read and is left out when that is null, so a database error shows the title and Retry only; no answer shows "Accounts are offline right now". The reload notice beside Refresh is "Your games didn’t reload", plus " · {short text}" when the mapping has one, instead of the raw message. CSS: `.games-state .games-state-title + .btn-primary` gets `--space-2` on top so Retry keeps the gap the missing line would leave.
+- **The fake** (`e2e/fakes/account.ts`): `FakeState.authDown` (default false); while on, `/auth/v1/health`, `/auth/v1/authorize` and `/auth/v1/otp` answer 503 (nothing recorded in `otpSentTo`); while off, `/auth/v1/health` answers 200.
+- **Tests**: Vitest `src/account/problems.test.ts` (no answer in each browser's words, gateway statuses, rate limit by status and by words, other for both kinds, null). Playwright `e2e/profile.spec.ts`: Google with `authDown` (stays on `#/profile`, the line, the button enabled again, no `/auth/v1/authorize` request, one health check; back up, the same button signs in); email with `authDown` (the line, no OTP request, `otpSentTo` empty, the field kept; back up, the link is sent and the line goes); a 429 from the OTP endpoint shows "Wait a minute, then try again"; loading `#/profile` and `#/games` signed out and signed in makes no health request. `e2e/games.spec.ts`: a failed load shows no raw text (a 500 is the title alone; an aborted read says "Accounts are offline right now" after supabase-js's three retries, 1 + 2 + 4 s), the connections-read test no longer expects the raw message, and the reload notice is "Your games didn’t reload" with no raw text.
+
+### Two-way doors decided
+
+- **`load` errors other than offline / rate limit say nothing beyond the title** (no detail line), rather than a generic "Try again": the title already says the games didn't load and Retry sits under it (minimal text).
+- **Gateway statuses count as offline** (502–504, 520–530), as well as no answer; a plain 500 doesn't (it is the service answering with an error).
+- **The reload notice is mapped too** (not named in the ticket, same page and same raw-error problem): "Your games didn’t reload" alone, or " · Accounts are offline right now" / " · Wait a minute, then try again".
+- **The line sits where the page's notice already was** (under the email form, for Google too), not beside the button: one notice place per page.
+- **The probe lives in `session.ts`** (the ticket's first choice) and isn't exported; the health URL and key are exported from `supabase.ts` as `authHealth`, so the env is read in one place.
+- **Resend also probes** (it goes through the same `signInWithEmail`).
+
+### Not done here (deferred)
+
+- Other raw texts on the account pages: "The sync failed: {message}" and "last sync failed: {last_error}" (My Games' status, the Profile tiles; the API's and the sites' words, pinned by `synced.test.ts`), the Profile tiles' failed connections read (`connectionRow`'s `message`) and Delete account's error. They belong with My Games (09) and Profile (10), or a later pass over sync errors.
+- The error state is still a bordered `games-card`: ticket 09 owns My Games' card-less pass.
+
+### Shots
+
+Before/after at 1440×900 and 390×844 in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/04/{before,after}/` (script `accounts-offline.shots.ts`, config `shots.config.ts` there): Google pressed while down (before: the browser on the service's 503 page; after: the sign-in page with the line), the email link while down and rate-limited (before: the service's words; after: the short line), My Games' error from a database error (before: "the database is unavailable"; after: the title and Retry) and from no answer (before: "TypeError: Failed to fetch"; after: "Accounts are offline right now").

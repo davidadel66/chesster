@@ -17,7 +17,7 @@ import { DEFAULT_FILTERS, RESULT_LABEL, SIDE_LABEL, SPEED_LABEL, analysedGames, 
 import type { AnalysedGame, GamesFilters, StageRow } from '../src/analysis/aggregate';
 import { GRADE_LABEL, SITE_LABEL, gameDate, gameDrill, gameRow, moveNumberAt, moveSentence, openPly } from '../src/analysis/oneGame';
 import { openingById } from '../src/openings';
-import { DEFAULT_USER, installFakeSupabase, presetSignedIn, syncedAgo } from './fakes/account';
+import { DEFAULT_USER, FAKE_URL, installFakeSupabase, presetSignedIn, syncedAgo } from './fakes/account';
 import { FIXTURES, analysedFixtures } from './fakes/analysis';
 import type { FakeConnection } from './fakes/account';
 import { FAKE_ENGINE_URL, fakeEvals, installFakeEngine, mostAtOnce } from './fakes/engine';
@@ -619,7 +619,8 @@ test('a failed read of the connections: the error state with Retry, never “No 
   await page.goto('/#/games');
   const error = page.getByTestId('games-error');
   await expect(error).toBeVisible();
-  await expect(error).toContainText('the database is unavailable');
+  await expect(error).toContainText('Your games didn’t load');
+  await expect(error, 'never the raw error').not.toContainText('the database is unavailable');
   await expect(page.getByTestId('games-no-site')).toHaveCount(0);
   await expect(states(page), 'one state block').toHaveCount(1);
   fake.connectionsDown = false;
@@ -627,6 +628,25 @@ test('a failed read of the connections: the error state with Retry, never “No 
   await expect(page.getByTestId('games-status')).toBeVisible();
   await expect(page.getByTestId('status-lichess')).toContainText('synced just now');
   await expect(page.getByTestId('games-error')).toHaveCount(0);
+});
+
+test('a failed load says it in short text, never the raw error: a database error is the title alone; no answer at all says accounts are offline', async ({ page }) => {
+  test.setTimeout(60_000);
+  const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fourGames(), analysis: allRows() });
+  fake.gamesDown = true;
+  await presetSignedIn(page, fake);
+  await page.goto('/#/games');
+  const error = page.getByTestId('games-error');
+  await expect(error).toBeVisible();
+  await expect(error.getByTestId('games-error-detail')).toHaveCount(0);
+  await expect(error).not.toContainText('the database is unavailable');
+  // No answer (a paused project's host doesn't resolve): the read's TypeError becomes one line. supabase-js
+  // retries a failed GET three times (1 + 2 + 4 s) before it gives up.
+  fake.gamesDown = false;
+  await page.route(`${FAKE_URL}/rest/v1/games**`, (route) => route.abort('failed'));
+  await page.reload();
+  await expect(error.getByTestId('games-error-detail')).toHaveText('Accounts are offline right now', { timeout: 20_000 });
+  await expect(error).not.toContainText('Failed to fetch');
 });
 
 test('signed in with no site connected: one message pointing to the profile, no Refresh, no empty report', async ({ page }) => {
@@ -685,7 +705,8 @@ test('a reload that fails after a Refresh keeps the games on screen and says so'
   fake.syncCarries = 'reload';
   fake.gamesDown = true;
   await page.getByTestId('games-refresh').click();
-  await expect(page.getByTestId('games-notice')).toContainText('Your games didn’t reload');
+  await expect(page.getByTestId('games-notice')).toHaveText('Your games didn’t reload', { useInnerText: true });
+  await expect(page.getByTestId('games-notice'), 'never the raw error').not.toContainText('the database is unavailable');
   await expect(gameCount(page)).toHaveText('4');
   await expect(page.getByTestId('games-error')).toHaveCount(0);
   // The next Refresh adds nothing, but the games on show are behind: they are read again, and the note goes.
