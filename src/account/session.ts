@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Session as SupabaseSession } from '@supabase/supabase-js'
 import { OFFLINE, accountProblem } from './problems'
-import { authHealth, profileReturnUrl, supabase } from './supabase'
+import { accountsConfigured, authHealth, getSupabase, profileReturnUrl } from './supabase'
 
 /**
  * The account session as the app sees it: 'off' with no Supabase configured, 'loading' until the stored
@@ -27,7 +27,7 @@ const metaName = (meta: Record<string, unknown> | undefined): string | null => {
   return typeof name === 'string' && name.trim() !== '' ? name.trim() : null
 }
 
-let current: Session = supabase ? { status: 'loading' } : { status: 'off' }
+let current: Session = accountsConfigured ? { status: 'loading' } : { status: 'off' }
 const listeners = new Set<() => void>()
 let started = false
 
@@ -45,11 +45,23 @@ function set(next: Session): void {
   for (const l of listeners) l()
 }
 
+/**
+ * Reads the stored session once the client's chunk is in (ui-ux 20: 'loading' until then, as until the session is
+ * read). A chunk that doesn't arrive leaves 'loading', and the next subscriber (the next page's header) tries again.
+ */
 function start(): void {
-  if (started || !supabase) return
+  if (started || !accountsConfigured) return
   started = true
-  void supabase.auth.getSession().then(({ data }) => set(fromSupabase(data.session)))
-  supabase.auth.onAuthStateChange((_event, s) => set(fromSupabase(s)))
+  getSupabase().then(
+    (supabase) => {
+      if (!supabase) return
+      void supabase.auth.getSession().then(({ data }) => set(fromSupabase(data.session)))
+      supabase.auth.onAuthStateChange((_event, s) => set(fromSupabase(s)))
+    },
+    () => {
+      started = false
+    },
+  )
 }
 
 export function useSession(): Session {
@@ -86,27 +98,34 @@ async function authReachable(): Promise<boolean> {
 
 /** Leaves for Google's sign-in once the account service answers; resolves to the page's line when it doesn't (no redirect). */
 export async function signInWithGoogle(): Promise<string | null> {
-  if (!supabase) return null
+  if (!accountsConfigured) return null
   if (!(await authReachable())) return OFFLINE
+  const supabase = await getSupabase().catch(() => null)
+  if (!supabase) return OFFLINE
   await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: profileReturnUrl() } })
   return null
 }
 
 /** Sends the magic link once the account service answers; resolves to the page's short line for a failure, or null. */
 export async function signInWithEmail(email: string): Promise<string | null> {
-  if (!supabase) return 'Accounts are not set up here.'
+  if (!accountsConfigured) return 'Accounts are not set up here.'
   if (!(await authReachable())) return OFFLINE
+  const supabase = await getSupabase().catch(() => null)
+  if (!supabase) return OFFLINE
   const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: profileReturnUrl() } })
   return accountProblem('link', error)
 }
 
 export async function signOut(): Promise<void> {
+  const supabase = await getSupabase().catch(() => null)
   await supabase?.auth.signOut()
 }
 
 /** Deletes the account and everything under it (the database function), then signs out locally. */
 export async function deleteAccount(): Promise<string | null> {
-  if (!supabase) return 'Accounts are not set up here.'
+  if (!accountsConfigured) return 'Accounts are not set up here.'
+  const supabase = await getSupabase().catch(() => null)
+  if (!supabase) return OFFLINE
   const { error } = await supabase.rpc('delete_account')
   if (error) return error.message
   await supabase.auth.signOut({ scope: 'local' })
@@ -115,6 +134,7 @@ export async function deleteAccount(): Promise<string | null> {
 
 /** The user's access token for the API functions (tickets 02–03); null when signed out. */
 export async function accessToken(): Promise<string | null> {
+  const supabase = await getSupabase().catch(() => null)
   if (!supabase) return null
   const { data } = await supabase.auth.getSession()
   return data.session?.access_token ?? null

@@ -1016,8 +1016,9 @@ test('lazy route: #/openings shows the loading fallback while the Gallery chunk 
     await route.continue();
   });
   await page.goto('/#/openings');
+  // ui-ux 20: the fallback is the gallery's shell (its header, the stage's backdrop, placeholder stats), not "Loading…".
   await expect(page.getByTestId('loading')).toBeVisible();
-  await expect(page.getByTestId('loading')).toHaveText('Loading…');
+  await expect(page.getByTestId('loading').getByTestId('loading-stage')).toBeVisible();
   await expect(galleryEl(page)).toBeVisible({ timeout: 10_000 });
   await expect(stageEl(page)).toBeVisible();
   await expect(page.getByTestId('loading')).toHaveCount(0);

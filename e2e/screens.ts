@@ -208,6 +208,20 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    // The settings gear's popover open (ui-ux 14), the green board picked.
+    name: 'practice-settings',
+    open: async (page) => {
+      await installFakeSupabase(page);
+      await page.addInitScript(() =>
+        (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:prefs', JSON.stringify({ sound: 'off', board: 'green' })),
+      );
+      await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
+      await expect(page.getByTestId('drill-status')).toHaveText('Your move', OPPONENT_WAIT);
+      await page.getByTestId('settings-gear').click();
+      await expect(page.getByTestId('settings-pop')).toBeVisible();
+    },
+  },
+  {
     name: 'progress-empty',
     open: async (page) => {
       await installFakeSupabase(page);

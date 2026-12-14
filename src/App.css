@@ -35,8 +35,17 @@
   --piece-black-edge: transparent;
   --piece-black-outline: none; /* dark: a 1px edge of --piece-black-edge, four unblurred drop shadows */
   --on-accent: #fff;
-  --square-light: #f0d9b5;
-  --square-dark: #b58863;
+  /* The board presets' squares (ui-ux 12; named so the settings' swatches show each one whatever is on). */
+  --board-wood-light: #f0d9b5;
+  --board-wood-dark: #b58863;
+  --board-green-light: #ebecd0;
+  --board-green-dark: #779556;
+  --board-blue-light: #dee3e6;
+  --board-blue-dark: #8ca2ad;
+  --board-grey-light: #e6e3dd;
+  --board-grey-dark: #a39e95;
+  --square-light: var(--board-wood-light);
+  --square-dark: var(--board-wood-dark);
   --coord-on-light: #5c3f26; /* board coordinates on a light square, 7:1 */
   --coord-on-dark: #2b1b0e; /* on a dark square, 5.3:1 */
   --frame-wood: #a07650; /* landing hero board frame */
@@ -119,6 +128,7 @@
   --shadow-pop: 0 8px 24px rgba(28, 25, 23, 0.08), 0 2px 6px rgba(28, 25, 23, 0.05);
   --shadow-segment: 0 1px 3px rgba(28, 25, 23, 0.12); /* active segment */
   --shadow-focus: 0 0 0 3px var(--focus-ring-soft); /* a focused input */
+  --shadow-chosen: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); /* the board swatch in use (settings) */
   --shadow-frame: 0 0 0 10px var(--frame-wood), 0 0 0 11px var(--frame-wood-edge); /* the landing hero board's wood frame */
   --shadow-avatar: 0 0 0 3px var(--card-ink), 0 0 0 5px var(--card-gold); /* the player card's avatar ring */
   --shadow-pulse-live: 0 0 0 0 var(--live-ring); /* the "synced" dot's pulse, from */
@@ -205,23 +215,23 @@
    gallery stage (read when it starts). Coordinates stay at least 4.5:1 on their squares; the last move's tint is
    yellow on green, where the default yellow-green would not stand out. */
 html[data-board='green'] {
-  --square-light: #ebecd0;
-  --square-dark: #779556;
+  --square-light: var(--board-green-light);
+  --square-dark: var(--board-green-dark);
   --coord-on-light: #4b6130; /* 5.7:1 */
   --coord-on-dark: #142009; /* 5.0:1 */
   --last-move: rgba(246, 226, 76, 0.55);
 }
 
 html[data-board='blue'] {
-  --square-light: #dee3e6;
-  --square-dark: #8ca2ad;
+  --square-light: var(--board-blue-light);
+  --square-dark: var(--board-blue-dark);
   --coord-on-light: #3b5260; /* 6.3:1 */
   --coord-on-dark: #13222b; /* 6.1:1 */
 }
 
 html[data-board='grey'] {
-  --square-light: #e6e3dd;
-  --square-dark: #a39e95;
+  --square-light: var(--board-grey-light);
+  --square-dark: var(--board-grey-dark);
   --coord-on-light: #4f4a43; /* 6.9:1 */
   --coord-on-dark: #1f1c18; /* 6.4:1 */
 }
@@ -452,6 +462,7 @@ h3 {
 .progress-dialog,
 .game-dialog,
 .chapter-list,
+.settings-pop,
 .pf-menu-list,
 .win-tip {
   border: 0;
@@ -613,6 +624,7 @@ dialog::backdrop {
 .serif,
 .brand,
 .app-header h1,
+.app-header .loading-title,
 .panel-opening,
 .hero-title,
 .story-h2,
@@ -787,11 +799,15 @@ dialog::backdrop {
   gap: var(--space-6);
 }
 
+/* The centre may take up to 8px of each gap beside it (the Scandinavian Defense with a streak and the gear, 1100 to
+   1112px wide) before its name gives way at its end; it never pushes the controls past the gutter. */
 .header-centre {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   justify-self: center;
+  min-width: 0;
+  max-width: calc(100% + 2 * var(--space-2));
   white-space: nowrap;
 }
 
@@ -807,10 +823,158 @@ dialog::backdrop {
   display: contents;
 }
 
-.app-header h1 {
+/* A name too long for its row gives way at its end (one row: see .header-centre; two rows: the second row). */
+.app-header h1,
+.app-header .loading-title {
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
   font-size: var(--fs-24);
   line-height: 1;
+  text-overflow: ellipsis;
+}
+
+/* ---- The settings gear (ui-ux 14): last in the study pages' end slot. Its popover is the one overlay, under the
+   gear's right edge: two rows (Sound, Board), a label at the left and its control at the right, no other text. ---- */
+.settings-gear {
+  position: relative;
+  display: inline-flex;
+}
+
+.settings-toggle svg {
+  display: block;
+}
+
+.settings-toggle[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.settings-pop {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  width: max-content;
+  padding: var(--space-2) var(--space-4);
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  min-height: 36px;
+}
+
+button.settings-row {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+
+/* The row is the switch's hit area; the keyboard's ring goes round the switch. */
+button.settings-row:focus-visible {
+  outline: none;
+}
+
+button.settings-row:focus-visible .switch {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
+.settings-label {
+  color: var(--text);
+  font-size: var(--fs-13);
+  font-weight: 500;
+}
+
+/* Sound: a switch, the accent when on. */
+.switch {
+  position: relative;
+  flex-shrink: 0;
+  width: 32px;
+  height: 18px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+
+.switch::after {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.settings-sound[aria-checked='true'] .switch {
+  background: var(--accent);
+}
+
+.settings-sound[aria-checked='true'] .switch::after {
+  transform: translateX(14px);
+}
+
+/* Board: a light and a dark square of each preset, whatever the board is now; the one in use ringed. */
+.board-swatches {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.board-swatch {
+  width: 40px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-mini);
+  background: linear-gradient(90deg, var(--swatch-light) 50%, var(--swatch-dark) 50%);
+}
+
+.board-swatch[data-preset='wood'] {
+  --swatch-light: var(--board-wood-light);
+  --swatch-dark: var(--board-wood-dark);
+}
+
+.board-swatch[data-preset='green'] {
+  --swatch-light: var(--board-green-light);
+  --swatch-dark: var(--board-green-dark);
+}
+
+.board-swatch[data-preset='blue'] {
+  --swatch-light: var(--board-blue-light);
+  --swatch-dark: var(--board-blue-dark);
+}
+
+.board-swatch[data-preset='grey'] {
+  --swatch-light: var(--board-grey-light);
+  --swatch-dark: var(--board-grey-dark);
+}
+
+.board-swatch[aria-pressed='true'] {
+  box-shadow: var(--shadow-chosen);
+}
+
+/* The keyboard's ring sits outside the chosen one, so a focused swatch never looks chosen. */
+.board-swatch:focus-visible {
+  outline-offset: 6px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .switch,
+  .switch::after {
+    transition:
+      background-color 150ms var(--ease-out),
+      transform 150ms var(--ease-out);
+  }
 }
 
 /* Explore: tree | study | moves (design-v2 §4.2). Practice keeps tree | study until V3. */
@@ -3055,12 +3219,6 @@ button.line-move[aria-expanded='true'] {
     gap: var(--space-3);
     min-height: 36px;
   }
-
-  .app-header h1 {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
 }
 
 /* Narrow screens: the header wraps instead of pushing the page sideways. */
@@ -3104,6 +3262,12 @@ button.line-move[aria-expanded='true'] {
 
   .header-start {
     column-gap: var(--space-3);
+  }
+
+  /* The study header's controls (the account chip, a streak of up to three digits, the mode toggle and the
+     settings gear) share one row. */
+  .app-header:has(.settings-gear) .header-end {
+    column-gap: var(--space-2);
   }
 }
 
@@ -3687,6 +3851,126 @@ button.line-move[aria-expanded='true'] {
 .skeleton-panel {
   height: 320px;
   border-radius: var(--radius-pop);
+}
+
+/* ---- Loading shells (ui-ux 20): a lazy page's header, then its layout as placeholders, the board where the board
+   will land (Explore's column and Practice's are drawn with their own rules, so the sizes follow them) ---- */
+
+.loading-board {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  border-radius: var(--radius-board);
+}
+
+/* Its squares, faintly: the light ones (a8, h1) a little lighter, so the block reads as a board. */
+.loading-board::after {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-board);
+  background: conic-gradient(transparent 25%, var(--skeleton-shine) 0 50%, transparent 0 75%, var(--skeleton-shine) 0) 0 0 / 25% 25%;
+  opacity: 0.25;
+  content: '';
+}
+
+/* Practice: the shell's padding and the header row over the board, as PracticePanel's at 1100px and wider. */
+.loading-drill {
+  display: grid;
+  justify-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  padding: var(--space-4) var(--drill-pad-x);
+  overflow: hidden;
+  background: var(--surface-2);
+}
+
+.loading-drill-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: var(--drill-board-size);
+}
+
+.loading-drill-head {
+  min-height: 36px;
+}
+
+/* Explore: the tree's column and the moves panel's, empty, around the eval bar and the board. */
+.loading-tree {
+  border-right: 1px solid var(--border);
+  background: var(--surface-2);
+}
+
+.loading-side {
+  border-left: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.board-area .loading-board {
+  width: var(--board-size);
+}
+
+.loading-eval {
+  width: var(--eval-w);
+  height: var(--board-size);
+  border-radius: var(--radius-mini);
+}
+
+.study-bar.loading-study-bar {
+  display: none;
+}
+
+@media (max-width: 1180px) {
+  .loading-tree {
+    display: none;
+  }
+
+  .study-bar.loading-study-bar {
+    display: flex;
+  }
+}
+
+@media (max-width: 760px) {
+  .loading-side {
+    display: none;
+  }
+
+  .loading-drill {
+    padding-block: var(--space-3);
+  }
+}
+
+/* The gallery: the stage's backdrop, and the stats column's first lines (the name, then the description). */
+.loading-lines {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.loading-lines--text {
+  gap: var(--space-2);
+}
+
+.loading-line {
+  width: 100%;
+  max-width: 360px;
+  height: 14px;
+}
+
+.loading-line--eyebrow {
+  width: 72px;
+  height: 10px;
+}
+
+.loading-line--title {
+  width: 70%;
+  height: 40px;
+}
+
+.loading-line--short {
+  width: 55%;
 }
 
 @media (prefers-reduced-motion: no-preference) {

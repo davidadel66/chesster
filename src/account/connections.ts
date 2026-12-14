@@ -2,7 +2,7 @@ import type { GameSummary } from '../progress/progress'
 import { api } from './api'
 import { syncLoop } from './syncLoop'
 import type { SyncTotal } from './syncLoop'
-import { supabase } from './supabase'
+import { getSupabase } from './supabase'
 
 /** A connected chess site as the account has it (the `connections` table, readable by its owner). */
 export interface Connection {
@@ -22,6 +22,7 @@ export const PLATFORMS: readonly Connection['platform'][] = ['lichess', 'chessco
 
 /** The account's connections; rejects when the read fails (the page shows it, with Retry). */
 export async function loadConnections(userId: string): Promise<Connection[]> {
+  const supabase = await getSupabase()
   if (!supabase) return []
   const columns = 'platform, username, verified, last_synced_at, last_error'
   const read = await supabase.from('connections').select(`${columns}, last_attempt_at`).eq('user_id', userId)

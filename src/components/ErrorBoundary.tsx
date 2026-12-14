@@ -3,13 +3,14 @@ import type { ReactNode } from 'react'
 import { LoadFailure } from '../loadFailure'
 
 /**
- * A failed opening load. Retry reloads the page: the browser caches a failed chunk import (re-importing the
- * same URL fails without a request), and after a redeploy only a fresh index.html knows the new chunk names.
+ * A failed load (an opening's data or code, or a page's chunk). Retry reloads the page: the browser caches a
+ * failed chunk import (re-importing the same URL fails without a request), and after a redeploy only a fresh
+ * index.html knows the new chunk names.
  */
-export function LoadError() {
+export function LoadError({ what = 'this opening' }: { what?: string }) {
   return (
     <div className="load-error" data-testid="load-error">
-      Couldn't load this opening.{' '}
+      Couldn't load {what}.{' '}
       <button type="button" data-testid="load-retry" onClick={() => location.reload()}>
         Retry
       </button>
@@ -37,6 +38,8 @@ export function RenderError() {
 interface ErrorBoundaryProps {
   children: ReactNode
   fallback?: ReactNode // for every error; default: <LoadError/> for a LoadFailure, else <RenderError/>
+  /** What a LoadFailure failed to load, in LoadError's line ("Couldn't load {loads}."); default "this opening". */
+  loads?: string
 }
 
 /**
@@ -54,6 +57,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, { failed: 'load
     const { failed } = this.state
     if (failed === null) return this.props.children
     if (this.props.fallback !== undefined) return this.props.fallback
-    return failed === 'load' ? <LoadError /> : <RenderError />
+    return failed === 'load' ? <LoadError what={this.props.loads} /> : <RenderError />
   }
 }

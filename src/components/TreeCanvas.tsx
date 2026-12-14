@@ -1,6 +1,8 @@
 import { useEffect, useEffectEvent, useMemo, useRef } from 'react'
 import { Background, BackgroundVariant, ReactFlow, ReactFlowProvider, useReactFlow, useStore } from '@xyflow/react'
 import type { OnMove, Viewport } from '@xyflow/react'
+// React Flow's own styles, once, with the study app's chunk (ui-ux 20: the landing never loads them).
+import '@xyflow/react/dist/style.css'
 import { layoutBand } from '../layout'
 import { prefersReducedMotion } from '../motion'
 import type { BandTree } from '../tree/types'
