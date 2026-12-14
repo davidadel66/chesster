@@ -1,6 +1,6 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import type { OpeningTree } from '../src/tree/types'
+import type { MastersFile, OpeningTree } from '../src/tree/types'
 import {
   PGN,
   TOP_GAMES,
@@ -165,6 +165,10 @@ describe('the build’s smaller rules', () => {
       ['Candidates Tournament', 'Ekaterinburg'],
       ['12th Norway Chess 2024', 'Stavanger NOR'],
       ['FIDE World Cup 2023', undefined],
+      ['FIDE Grand Prix Tbilisi 2015', 'Tbilisi GEO'],
+      ['Botvinnik Memorial m 2001', 'Moscow RUS'],
+      ['Croatia GCT 2019', 'Zagreb CRO'],
+      ['Grand Slam Final 5th', 'Bilbao ESP'],
     ]
     const no: [string | undefined, string | undefined][] = [
       ['Chessable Masters Winners', 'chess.com INT'],
@@ -174,10 +178,25 @@ describe('the build’s smaller rules', () => {
       ['WCh Rapid TB 2018', 'London ENG'],
       ['12th Norway Armageddon 2024', 'Stavanger NOR'],
       ['chess.com Speed 1m+1spm 2017', undefined],
+      ['SpeedChess Final 2024', 'Paris FRA'],
+      ['Tata Steel India Rapid', 'Kolkata IND'],
+      ['Norway Chess Blitz', 'Stavanger NOR'],
       ['Global Chess League 2023', 'Dubai UAE'],
       ['TechM GCL 2024', 'London ENG'],
       ['Clutch Chess: Champions', 'Saint Louis USA'],
       ['Titled Tuesday', 'lichess.org'],
+      ["Botvinnik Memorial m 5' 2001", 'Moscow RUS'],
+      ["Botvinnik Memorial m 25'", 'Moscow RUS'],
+      ['Casino Bern 15+10', 'Bern SUI'],
+      ['Zurich CC 60min', 'Zurich SUI'],
+      ['Oslo Esports Cup 2022', 'Oslo NOR'],
+      ['FTX Crypto Cup 2022', 'Miami USA'],
+      ['CCT Final RR 2024', 'Oslo NOR'],
+      ['Carlsen-Ding Showdown G20', 'Saint Louis USA'],
+      ['Keres Memorial rap', 'Tallinn EST'],
+      ['5th Asian Indoor 2017', 'Ashgabat TKM'],
+      ['WC44/ct/2', 'ICCF'],
+      ['FICGS__CHESS__WCH_CANDIDATES_FINAL__000', 'FICGS'],
       [undefined, 'Wijk aan Zee NED'],
     ]
     for (const [event, site] of yes) expect(classicalOverTheBoard(event, site), event).toBe(true)
@@ -243,5 +262,15 @@ describe('what the build asks, and when it stops', () => {
     expect(enoughModelGames([...spread.slice(0, 2), online('c', '1-0', 2020, H6)], italian), 'an online game').toBe(false)
     const twoChapters = { ...italian, chapters: [BC5, NF6] }
     expect(enoughModelGames([game('a', '1-0', 2020, BC5), game('b', '1-0', 2020, NF6), game('c', '1-0', 2019, BC5)], twoChapters), 'every chapter covered').toBe(true)
+  })
+})
+
+describe('the committed masters files', () => {
+  const DATA = new URL('../src/data/', import.meta.url)
+  const files = readdirSync(DATA).filter((f) => f.endsWith('.masters.json'))
+
+  it.each(files)('%s: every player written as the name table writes them', (file) => {
+    const { games } = JSON.parse(readFileSync(new URL(file, DATA), 'utf8')) as MastersFile
+    for (const g of games) for (const name of [g.white, g.black]) expect(normalName(name), `${g.id}: ${name}`).toBe(name)
   })
 })

@@ -64,10 +64,21 @@ export const wonResult = (side: Side): GameResult => (side === 'white' ? '1-0' :
 /** A tag the source knows: not absent, empty or "?". */
 const known = (value: string | undefined): string | undefined => (value === undefined || value === '' || value.includes('?') ? undefined : value)
 
-/** An event that names a faster format than classical, or play away from the board. */
-const FASTER = /\b(blitz|rapid|bullet|speed|armageddon|blindfold|tie-?breaks?|tb|960|chess960|fischer|freestyle|online|titled|clutch|gcl|global chess league)\b/i
-/** A site that is a server, not a hall: the masters database writes online games' sites "<server> INT". */
-const ONLINE = /(\bINT$|chess\.com|chess24|lichess|playchess|\bicc\b)/i
+/**
+ * An event that names a faster format than classical, or play away from the board: a word that starts so
+ * ("SpeedChess", "Rapidplay"), or one of the short names whole ("TB", not "Tbilisi"; "rap"). The rapid series held
+ * in a hall are named too, since their names say nothing of the speed: the Champions Chess Tour's (Esports Cup,
+ * Crypto Cup, CCT), Saint Louis's Showdowns, the Asian Indoor Games.
+ */
+const FASTER =
+  /\b(blitz|rapid|bullet|speed|armageddon|blindfold|tie-?break|online|titled|simul|esports|showdown)|\b(tb|rap|960|chess960|fischer|freestyle|clutch|gcl|global chess league|crypto cup|cct|asian indoor)\b/i
+/** An event that gives a time control, which classical events don't: "m 5'", "15+10", "60min". */
+const TIME_CONTROL = /\d\s*['′]|\d\s*\+\s*\d|\d\s*min\b/i
+/**
+ * A site that is a server or the post, not a hall: the masters database writes online games' sites "<server> INT",
+ * and correspondence games' "ICCF" or "FICGS".
+ */
+const ONLINE = /(\bINT$|chess\.com|chess24|lichess|playchess|\bicc\b|\biccf\b|ficgs)/i
 
 /**
  * Whether a game was classical over the board, as far as its tags say (decisions #17): an event to read, neither
@@ -75,7 +86,7 @@ const ONLINE = /(\bINT$|chess\.com|chess24|lichess|playchess|\bicc\b)/i
  */
 export function classicalOverTheBoard(event: string | undefined, site: string | undefined): boolean {
   if (event === undefined) return false
-  return !FASTER.test(event) && !ONLINE.test(event) && !(site !== undefined && ONLINE.test(site))
+  return !FASTER.test(event) && !TIME_CONTROL.test(event) && !ONLINE.test(event) && !(site !== undefined && ONLINE.test(site))
 }
 
 /**
