@@ -191,14 +191,22 @@
     calc(100vw - 340px - 48px)
   );
   /* Practice: 680px at 1440×900, under its header (36px) and over its foot (56px), 12px gaps, 16px above and
-     below (the 156px). Narrower windows have no side panels; with them the board leaves each at least 180px. */
+     below (the 156px). Short windows keep room for a four-line foot (80px: a note of up to about 170 characters,
+     ui-ux 1.6). Narrower windows have no side panels; with them the board leaves each at least 180px. */
   --drill-pad-x: var(--space-5);
-  --drill-board-size: min(680px, calc(100vh - var(--header-h) - 156px), calc(100vw - 2 * var(--drill-pad-x)));
+  --drill-chrome-h: 156px;
+  --drill-board-size: min(680px, calc(100vh - var(--header-h) - var(--drill-chrome-h)), calc(100vw - 2 * var(--drill-pad-x)));
+}
+
+@media (max-height: 800px) {
+  :root {
+    --drill-chrome-h: 180px;
+  }
 }
 
 @media (min-width: 1100px) {
   :root {
-    --drill-board-size: min(680px, calc(100vh - var(--header-h) - 156px), calc(100vw - 2 * var(--drill-pad-x) - 2 * (180px + var(--space-7))));
+    --drill-board-size: min(680px, calc(100vh - var(--header-h) - var(--drill-chrome-h)), calc(100vw - 2 * var(--drill-pad-x) - 2 * (180px + var(--space-7))));
   }
 }
 
@@ -1479,22 +1487,6 @@ dialog::backdrop {
   stroke-linejoin: round;
 }
 
-.practice-done-chip {
-  position: absolute;
-  top: 18px;
-  left: 50%;
-  z-index: 12; /* over the fork overlay */
-  transform: translateX(-50%);
-  box-shadow: var(--shadow-pop);
-  pointer-events: none;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .practice-done-chip {
-    animation: chip-in 220ms var(--ease-out);
-  }
-}
-
 @keyframes chip-in {
   from {
     opacity: 0;
@@ -1844,7 +1836,6 @@ dialog::backdrop {
 
 .practice-shell[data-wide] {
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  overflow: hidden;
 }
 
 .practice-main {
@@ -1981,9 +1972,14 @@ dialog::backdrop {
 }
 
 .chapter-list button {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    'name name'
+    'reply progress';
+  column-gap: var(--space-3);
+  row-gap: 1px;
+  align-items: baseline;
   width: 100%;
   padding: var(--space-2) var(--space-3);
   border: none;
@@ -2006,34 +2002,50 @@ dialog::backdrop {
   font-weight: 600;
 }
 
-.chapter-option-name i {
-  color: var(--muted);
-  font-style: normal;
-  font-weight: 400;
+.chapter-option-name {
+  grid-area: name;
 }
 
+.chapter-option-reply,
 .chapter-option-progress {
   color: var(--muted);
   font-size: var(--fs-12);
   font-weight: 400;
 }
 
+.chapter-option-reply {
+  grid-area: reply;
+}
+
+.chapter-option-progress {
+  grid-area: progress;
+  text-align: right;
+}
+
 .chapter-list button[data-done] .chapter-option-progress {
   color: var(--success);
 }
 
-/* The foot: one quiet line at the left, text buttons at the right. */
+/* The foot: one quiet line at the left, text buttons at the right. When the buttons would leave the left slot
+   narrower than 200px (a line's four actions under a short window's board), the buttons go to a row of their own
+   under it, so a note reads across the board's width instead of a sliver (ui-ux 1.6). */
 .practice-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-4);
+  gap: var(--space-2) var(--space-4);
   min-height: 56px;
 }
 
 .practice-foot-left {
-  flex: 1;
+  flex: 1 1 200px;
   min-width: 0;
+}
+
+/* A line's result is one short phrase: as wide as it is, so it stays beside the buttons when it fits. */
+.practice-foot-left:has(> .practice-outcome) {
+  flex-basis: auto;
 }
 
 .practice-foot-left p {
@@ -2044,6 +2056,7 @@ dialog::backdrop {
   display: flex;
   flex-shrink: 0;
   gap: var(--space-1);
+  margin-left: auto;
 }
 
 .practice-foot-actions button {
@@ -2172,18 +2185,52 @@ dialog::backdrop {
   opacity: 0.5;
 }
 
-/* The result on the board: "4 of 4 clean" in the success tone, a slipped line in the danger tone. */
-.practice-done-chip[data-tone='danger'] {
-  background: var(--surface-2);
+/* A line's result in the foot (ADR 0015): every move clean in the success tone with a small check; a slip
+   neutral; no clean move in the danger tone. "Session done · …" the same way, by lines. */
+.practice-outcome {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--text);
+  font-size: var(--fs-16);
+  line-height: 24px;
+}
+
+.practice-outcome[data-tone='success'] {
+  color: var(--success);
+}
+
+.practice-outcome[data-tone='danger'] {
   color: var(--danger);
 }
 
-.practice-done-chip[data-tone='danger'] circle {
-  fill: var(--danger);
+.practice-outcome svg {
+  flex-shrink: 0;
+  align-self: center;
 }
 
-.practice-done-chip[data-tone='danger'] path {
-  stroke-width: 2;
+.practice-outcome circle {
+  fill: var(--success);
+}
+
+.practice-outcome path {
+  fill: none;
+  stroke: var(--on-accent);
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .practice-outcome {
+    animation: cue-in 240ms var(--ease-out);
+  }
+}
+
+/* A move ("7…Ke6") or a hyphenated word ("c-file") never breaks across two lines (ui-ux 1.8). */
+.move-token,
+.word-token {
+  white-space: nowrap;
 }
 
 /* The side panels: plain text on the page. */
@@ -2221,12 +2268,36 @@ dialog::backdrop {
   white-space: normal;
 }
 
+/* There it is a plain list under the heading (ui-ux 6.7): no surface, border, shadow or radius; each chapter a
+   row of text, its progress muted at the right; the current one marked by an accent rule and weight. */
 .practice-rail .chapter-list {
   position: static;
   width: auto;
   min-width: 0;
   max-width: none;
-  margin-top: var(--space-2);
+  margin: var(--space-2) 0 0 var(--space-2);
+  padding: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.practice-rail .chapter-list button {
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+}
+
+.practice-rail .chapter-list button:hover,
+.practice-rail .chapter-list button:focus-visible {
+  background: none;
+  color: var(--accent);
+}
+
+.practice-rail .chapter-list button[aria-current='true'] {
+  border-left-color: var(--accent);
+  background: none;
 }
 
 .practice-rail h3 {
@@ -3918,12 +3989,13 @@ button.line-move[aria-expanded='true'] {
   flex-shrink: 0;
 }
 
-/* ---- Toast: a quiet message at the bottom centre; it never takes a click ---- */
+/* ---- Toast: a quiet message at the top centre, under the header (ui-ux 1.7), clear of Practice's foot; it
+   never takes a click ---- */
 
 .toast-region {
   position: fixed;
+  top: calc(var(--header-h) + var(--space-3));
   right: 0;
-  bottom: 24px;
   left: 0;
   z-index: 50;
   display: flex;
@@ -3941,7 +4013,7 @@ button.line-move[aria-expanded='true'] {
 @keyframes toast-in {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(-8px);
   }
 }
 

@@ -5,7 +5,7 @@ import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
 import { GamePanel } from './components/GamePanel'
 import { PracticePanel } from './components/PracticePanel'
-import type { CompletedLine, PracticeKind } from './components/PracticePanel'
+import type { CompletedLine, LineSoFar, PracticeKind } from './components/PracticePanel'
 import { SideMark } from './components/SideMark'
 import { SiteHeader } from './components/SiteHeader'
 import { StreakChip } from './components/StreakChip'
@@ -245,11 +245,14 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
     focusOn(rootAndChildren(graph))
   }
 
-  /** A new drill state; reaching 'complete' completes the session's line (once). */
-  const updateDrill = (next: DrillState) => {
+  /**
+   * A new drill state; reaching 'complete' completes the session's line (once), keeping what Practice showed of it
+   * (your moves played by hand, its replay and fork), so it shows the same after a bot game (ui-ux 1.1).
+   */
+  const updateDrill = (next: DrillState, line: LineSoFar) => {
     setDrill(next)
     if (next.status === 'complete' && session.current !== null) {
-      setCompleted({ leafId: session.current.leafId, slips: session.current.slips })
+      setCompleted({ leafId: session.current.leafId, slips: session.current.slips, ...line })
       // An updater, so it never depends on running before the review or slip of the same event.
       setSession(kind === 'punish' ? completePunish : completePlanned)
     }
