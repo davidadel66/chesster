@@ -6,6 +6,7 @@ import type { AnalysedGame, GamesFilters } from '../src/analysis/aggregate';
 import { blunderMeta, blunders, errorsByMove, stageNumbers } from '../src/analysis/laterStages';
 import type { BlunderCard } from '../src/analysis/laterStages';
 import { GRADE_LABEL, gameDrill, moveSentence } from '../src/analysis/oneGame';
+import { GAMES_EXEMPT, boxesIn } from './cardless';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
 import { analysedFixtures } from './fakes/analysis';
@@ -168,4 +169,23 @@ test('390px: the Middlegame view in one column, the numbers 2×2, the board pair
   expect(evals.y, 'the charts in one column').toBeGreaterThan(moves.y + moves.height - 1);
   for (const b of [moves, evals]) expect(b.x + b.width).toBeLessThanOrEqual(390);
   await page.getByTestId('stage-panel').screenshot({ path: 'test-results/games-390-middlegame.png' });
+});
+
+test('card-less (ui-ux 09): the Middlegame view on the page: the numbers split by hairlines, the blunders hairline rows with their boards, the charts under hairlines; nothing draws a box', async ({ page }) => {
+  await seededPage(page);
+  await page.getByTestId('stage-middlegame').click();
+  const view = page.getByTestId('later-stage');
+  await expect(view.getByTestId('blunder')).toHaveCount(2);
+  expect(await boxesIn(view, { exempt: GAMES_EXEMPT })).toEqual([]);
+  const style = (l: Locator, prop: string) => l.evaluate((e, p) => (globalThis as unknown as { getComputedStyle(e: unknown): Record<string, string> }).getComputedStyle(e)[p], prop);
+  const kpis = view.getByTestId('later-kpis').locator('> div');
+  expect(await style(kpis.nth(0), 'borderLeftStyle'), 'the first number: no rule before it').toBe('none');
+  for (const i of [1, 2, 3]) expect(await style(kpis.nth(i), 'borderLeftWidth'), `number ${i + 1}: a vertical hairline`).toBe('1px');
+  expect(await style(view.getByTestId('blunder').nth(1), 'borderTopWidth'), 'a hairline between blunders').toBe('1px');
+  for (const id of ['later-blunders', 'later-errors-by-move', 'later-eval-by-stage']) expect(await style(view.getByTestId(id), 'borderTopWidth'), `${id}: under a hairline`).toBe('1px');
+  // A row: the two boards side by side, the words beside them.
+  const row = view.getByTestId('blunder').first();
+  const [played, best, meta] = await Promise.all(['blunder-board-played', 'blunder-board-best', 'blunder-meta'].map(async (id) => (await row.getByTestId(id).boundingBox())!));
+  expect(Math.abs(played.y - best.y), 'the boards side by side').toBeLessThan(1);
+  expect(meta.x, 'the words beside the boards').toBeGreaterThan(best.x + best.width);
 });

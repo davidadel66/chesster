@@ -137,3 +137,9 @@ describe('App.css design tokens', () => {
     expect(bad.map(where)).toEqual([])
   })
 })
+
+describe('App.css card-less pages', () => {
+  it('has no shared card rule for My Games (ui-ux 09): its sections are open content', () => {
+    expect(rules.filter((r) => /\.games-card\b/.test(r.selector)).map((r) => r.selector)).toEqual([])
+  })
+})
