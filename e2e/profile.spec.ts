@@ -359,6 +359,34 @@ test('Delete account is a quiet link at the bottom, beside Sign out and apart fr
   expect(fake.deleted).toBe(true);
 });
 
+test('Delete account that fails says so in a short line, never the service’s words (review pages-standards-1)', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  await presetSignedIn(page, fake);
+  let answer: 'refuse' | 'no answer' = 'refuse';
+  // After the fake's own routes, so it answers first.
+  await page.route('https://fake.supabase.co/rest/v1/rpc/delete_account', (route) =>
+    answer === 'refuse'
+      ? route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: '42501', message: 'permission denied for function delete_account' }) })
+      : route.abort(),
+  );
+  await page.goto('/#/profile');
+  const foot = page.getByTestId('profile-foot');
+  const deleteOnce = async () => {
+    await foot.getByTestId('delete-account').click();
+    await page.getByTestId('delete-account-type').fill('delete');
+    await page.getByTestId('delete-account-confirm').click();
+  };
+
+  await deleteOnce();
+  await expect(foot.getByTestId('danger-notice')).toHaveText('Couldn’t delete the account. Try again.');
+  answer = 'no answer';
+  await deleteOnce();
+  await expect(foot.getByTestId('danger-notice')).toHaveText('Accounts are offline right now');
+  await expect(foot.getByTestId('danger-notice')).not.toContainText(/fetch|permission/i);
+  await expect(page.getByTestId('profile-signed-in')).toBeVisible();
+  expect(fake.deleted).toBe(false);
+});
+
 test('signed out: one block with Sign in, and no account sections', async ({ page }) => {
   await installFakeSupabase(page);
   await page.goto('/#/profile');

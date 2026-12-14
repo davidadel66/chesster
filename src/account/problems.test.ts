@@ -30,6 +30,15 @@ describe('accountProblem', () => {
     expect(accountProblem('load', { message: 'permission denied for table games', status: 403 })).toBeNull()
   })
 
+  it('Delete account: offline, a minute, or that it wasn’t deleted, never the service’s words (review pages-standards-1)', () => {
+    // postgrest-js with no answer: status 0 and the fetch's TypeError in its own words.
+    expect(accountProblem('delete', { message: 'TypeError: Failed to fetch', status: 0 })).toBe('Accounts are offline right now')
+    expect(accountProblem('delete', { message: 'Service Unavailable', status: 503 })).toBe('Accounts are offline right now')
+    expect(accountProblem('delete', { message: 'Too Many Requests', status: 429 })).toBe('Wait a minute, then try again')
+    expect(accountProblem('delete', { message: 'permission denied for function delete_account', status: 403 })).toBe('Couldn’t delete the account. Try again.')
+    expect(accountProblem('delete', { message: 'Internal Server Error', status: 500 })).toBe('Couldn’t delete the account. Try again.')
+  })
+
   it('no failure, no line', () => {
     expect(accountProblem('link', null)).toBeNull()
     expect(accountProblem('load', null)).toBeNull()
