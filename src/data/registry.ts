@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import { LoadFailure } from '../loadFailure'
 import { AVAILABLE, openingById } from '../openings'
 import type { OpeningConfig, OpeningId } from '../openings'
 import type { EvalTable, NoteTable, OpeningTree } from '../tree/types'
@@ -78,10 +79,26 @@ function importFiles(id: OpeningId): Promise<JsonModules> {
 
 let importer = importFiles
 
+/**
+ * An opening's files didn't arrive (a chunk that failed to load, or a stale one after a redeploy): the error
+ * boundary shows "Couldn't load this opening." with Retry for this one, and its render fallback for anything else.
+ */
+export class OpeningLoadError extends LoadFailure {
+  readonly openingId: OpeningId
+
+  constructor(openingId: OpeningId, cause: unknown) {
+    super(`Couldn't load the data of opening "${openingId}"`, cause)
+    this.name = 'OpeningLoadError'
+    this.openingId = openingId
+  }
+}
+
 async function load(id: OpeningId): Promise<OpeningData> {
   const config = openingById(id)
   if (!config || !AVAILABLE.includes(id)) throw new Error(`Opening "${id}" is not available`)
-  const [tree, evals, notes] = await importer(id)
+  const [tree, evals, notes] = await importer(id).catch((cause: unknown) => {
+    throw new OpeningLoadError(id, cause)
+  })
   return { config, tree: tree.default, evals: evals.default, notes: notes.default }
 }
 
