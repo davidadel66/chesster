@@ -47,7 +47,9 @@ export default defineConfig({
     VitePWA({
       injectRegister: false,
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      // The tab's icon works offline; the install icons are fetched once, when the app is installed.
+      includeAssets: ['favicon.svg'],
+      includeManifestIcons: false,
       manifest: { ...MANIFEST, icons: [...MANIFEST.icons] },
       workbox: {
         // A new version takes over at once, without a reload: the next load is the new version.

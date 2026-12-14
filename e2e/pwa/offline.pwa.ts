@@ -125,7 +125,8 @@ test('the precache holds the shell and the study app, never the engine, the gall
   const html = readFileSync(dist('index.html'), 'utf8');
   const entry = /<script type="module" crossorigin src="([^"]+)"/.exec(html)?.[1];
   expect(entry).toBeTruthy();
-  expect(precached).toEqual(expect.arrayContaining(['/index.html', entry!, '/manifest.webmanifest', '/icon-192.png']));
+  expect(precached).toEqual(expect.arrayContaining(['/index.html', entry!, '/manifest.webmanifest', '/favicon.svg']));
+  expect(precached.filter((p) => p.endsWith('.png')), 'the install icons are fetched when installing').toEqual([]);
   expect(precached.some((p) => /^\/assets\/App-[\w-]+\.js$/.test(p)), 'the study app').toBe(true);
   expect(precached.some((p) => /^\/assets\/inter-latin-wght-normal-[\w-]+\.woff2$/.test(p)), 'the Latin font').toBe(true);
 
