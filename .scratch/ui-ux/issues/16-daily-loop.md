@@ -1,6 +1,6 @@
 # 16: The daily loop: Review · N due, one action, Punish it
 
-Status: built (feat/ui-ux-16)
+Status: done (merged into feat/ui-ux at 26f0ffc)
 
 Blocked by: 02 (Practice's foot), 06 (the landing's CTAs), 08 (Progress's due band and empty state)
 
