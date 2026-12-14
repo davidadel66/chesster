@@ -88,3 +88,7 @@ Branch `feat/ui-ux-15`. Shots (`npm run shots` screens at 1440×900, 1366×650, 
 9. **The Sounds row** describes the synthesised sounds of decisions #7, which ticket 13 builds; at this commit the app plays no sound yet. The pass ships as a whole, so the row is there now; ticket 13 (or 29) checks it still holds, and ticket 26 adds its two piece sets under Pieces.
 10. **Not linked from Profile** (the critic's other suggestion): the ticket names the footer only, and Profile is ticket 10's page.
 11. **e2e hardcodes the engine's source URL**: `tsconfig.tools.json` has no DOM lib, so `e2e/` can't import `src/game/engine.ts`.
+
+### Checks
+
+After merging `feat/ui-ux` (tickets 09, 10 and 16 in): `npm run lint` clean, `npm test` 86 files / 3050 passed, `npm run build` green. Playwright on port 5315: `e2e/app.spec.ts`, `practice-result`, `bots`, `credits`, `landing`, `header` and `a11y` before the merge, 165 of 166 passed; the one failure, "branch replay: cancel and replay" (Explore, untouched here, a 300 ms `IMMEDIATE` assertion), failed under a load average of 25 to 35 from the other tickets' suites and passed alone three times running (load). After the merge: `credits`, `bots`, `practice-result`, `daily-loop` and `a11y` 47 passed; the Practice, Punish, replay, header, landing and navigation tests of `app.spec.ts` with `header` and `landing` 59 passed. The merge's one conflict was `e2e/screens.ts` (ticket 10's `profile-new` and this ticket's `credits` screen side by side): both kept.
