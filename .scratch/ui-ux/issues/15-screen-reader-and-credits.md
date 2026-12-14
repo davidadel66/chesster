@@ -1,6 +1,6 @@
 # 15: Screen readers hear the moves; a Credits page
 
-Status: built (feat/ui-ux-15)
+Status: done (merged into feat/ui-ux at a59968b)
 
 Blocked by: 02 (Practice's live region and foot), 03 (Root's title effect: the new route needs its title)
 
@@ -92,3 +92,7 @@ Branch `feat/ui-ux-15`. Shots (`npm run shots` screens at 1440×900, 1366×650, 
 ### Checks
 
 After merging `feat/ui-ux` (tickets 09, 10 and 16 in): `npm run lint` clean, `npm test` 86 files / 3050 passed, `npm run build` green. Playwright on port 5315: `e2e/app.spec.ts`, `practice-result`, `bots`, `credits`, `landing`, `header` and `a11y` before the merge, 165 of 166 passed; the one failure, "branch replay: cancel and replay" (Explore, untouched here, a 300 ms `IMMEDIATE` assertion), failed under a load average of 25 to 35 from the other tickets' suites and passed alone three times running (load). After the merge: `credits`, `bots`, `practice-result`, `daily-loop` and `a11y` 47 passed; the Practice, Punish, replay, header, landing and navigation tests of `app.spec.ts` with `header` and `landing` 59 passed. The merge's one conflict was `e2e/screens.ts` (ticket 10's `profile-new` and this ticket's `credits` screen side by side): both kept.
+
+### Merge into feat/ui-ux
+
+Ticket 11 landed first, so the merge (a59968b) moved the heard span into 11's hidden region: `game-live` (role status, visually hidden, at the shell's end) now holds `game-heard`, a space when it has text, then the turn in its own `<span data-testid="game-turn">` (as `drill-status` sits in `practice-live`), and this branch's separate paragraph is gone. Ticket 11's "Your move" assertions (`e2e/bots.spec.ts`, `e2e/screens.ts`) read `game-turn`; its turn test also checks the region reads "Black played … Your move". This ticket's bot test was rewritten on 11's scripted bot (the visible "Your move" status it waited for no longer exists). After the merge: lint, `npm test` (87 files, 3056 passed) and build green; Playwright `bots`, `credits`, `side-mark` (16), axe on the bot-game, credits and Practice screens (6), and `app.spec.ts`'s screen-reader, Play on and Punish tests (8) pass.
