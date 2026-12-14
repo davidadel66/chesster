@@ -85,17 +85,17 @@ export function BookBody({ games, onShowGame }: BookBodyProps) {
         </dl>
         {habit && <Habit habit={habit} game={byId.get(habit.game)!} total={row.games} onShow={show} practise={practise(habit)} />}
         <div className="book-grid">
-          <section className="games-card book-card" aria-labelledby="book-exits-title">
+          <section className="book-card" aria-labelledby="book-exits-title">
             <h3 id="book-exits-title">Who leaves the book</h3>
             <BookExitsChart bins={exits} />
           </section>
-          <section className="games-card book-card" aria-labelledby="book-curve-title">
+          <section className="book-card" aria-labelledby="book-curve-title">
             <h3 id="book-curve-title">Your first moves on your own</h3>
             <AfterBookCurve series={curve} focus={row.openingId} />
           </section>
         </div>
         {more.length > 0 && (
-          <section className="games-card book-card" aria-labelledby="book-more-title" data-testid="book-more">
+          <section className="book-card" aria-labelledby="book-more-title" data-testid="book-more">
             <h3 id="book-more-title">More hotspots</h3>
             <div className="book-hotspots">
               {more.map((h) => (
@@ -105,7 +105,7 @@ export function BookBody({ games, onShowGame }: BookBodyProps) {
           </section>
         )}
         {bells.length > 0 && (
-          <section className="games-card book-card" aria-labelledby="book-dumbbell-title">
+          <section className="book-card" aria-labelledby="book-dumbbell-title">
             <h3 id="book-dumbbell-title">After the book → middlegame</h3>
             <Dumbbell rows={bells} focus={row.openingId} onPick={setPicked} />
           </section>
@@ -123,11 +123,14 @@ interface HotspotProps {
   practise: string
 }
 
-/** The costliest habit, or the costliest slip: what you play and what was best, how often and what it costs, and the two boards. */
+/**
+ * The costliest habit, or the costliest slip: what you play and what was best, how often and what it costs, and the
+ * two boards. The page's one tinted band (ui-ux 09, card-less rule 5), with its one filled button.
+ */
 function Habit({ habit, game, total, onShow, practise }: HotspotProps & { habit: Hotspot }) {
   const move = useMemo(() => drillMove(game, habit.ply), [game, habit.ply])
   return (
-    <section className="games-card book-habit" aria-labelledby="book-habit-title" data-testid="book-habit">
+    <section className="book-habit" aria-labelledby="book-habit-title" data-testid="book-habit">
       <div className="book-habit-text">
         <h3 id="book-habit-title">{habitHeading(habit)}</h3>
         <p className="book-habit-move" data-testid="book-habit-move">
@@ -137,7 +140,7 @@ function Habit({ habit, game, total, onShow, practise }: HotspotProps & { habit:
           {hotspotMeta(habit, total)}
         </p>
         <div className="book-actions">
-          <button type="button" className="btn-secondary" data-testid="book-habit-show" onClick={() => onShow(habit)}>
+          <button type="button" className="text-button" data-testid="book-habit-show" onClick={() => onShow(habit)}>
             Show game
           </button>
           <a className="btn-primary" href={practise} data-testid="book-habit-practise">
@@ -150,7 +153,7 @@ function Habit({ habit, game, total, onShow, practise }: HotspotProps & { habit:
   )
 }
 
-/** One of the next hotspots: the position after the move (a static board), its words, Show game and Practise. */
+/** One of the next hotspots, a hairline row: the position after the move (a static board), its words, Show game and Practise as text. */
 function HotspotCard({ hotspot: h, game, total, onShow, practise }: HotspotProps & { hotspot: Hotspot }) {
   const board = useMemo(() => {
     const moves = game.game.moves ?? []
@@ -168,10 +171,10 @@ function HotspotCard({ hotspot: h, game, total, onShow, practise }: HotspotProps
         <p className="book-hotspot-move">{hotspotTitle(h)}</p>
         <p className="book-hotspot-meta">{hotspotMeta(h, total)}</p>
         <div className="book-actions">
-          <button type="button" className="btn-secondary" onClick={() => onShow(h)}>
+          <button type="button" className="text-button" onClick={() => onShow(h)}>
             Show game
           </button>
-          <a className="btn-primary" href={practise}>
+          <a className="text-button text-link" href={practise}>
             Practise
           </a>
         </div>

@@ -51,7 +51,7 @@ export function LaterStage({ stage, rows, games, now, onShow }: LaterStageProps)
           <dd data-testid="later-games">{numbers.games}</dd>
         </div>
       </dl>
-      <section className="games-card later-section" aria-labelledby="later-blunders-title" data-testid="later-blunders">
+      <section className="later-section" aria-labelledby="later-blunders-title" data-testid="later-blunders">
         <h3 id="later-blunders-title">Biggest blunders</h3>
         {worst.length === 0 ? (
           <div className="later-none" data-testid="later-blunders-none">
@@ -65,7 +65,7 @@ export function LaterStage({ stage, rows, games, now, onShow }: LaterStageProps)
                   {blunderMeta(c, now)}
                 </div>
                 <BlunderBoards card={c} />
-                <button type="button" className="btn-secondary later-show" data-testid="blunder-show" onClick={() => onShow(c.id, c.move.ply)}>
+                <button type="button" className="text-button later-show" data-testid="blunder-show" onClick={() => onShow(c.id, c.move.ply)}>
                   Show game
                 </button>
               </li>
@@ -74,11 +74,11 @@ export function LaterStage({ stage, rows, games, now, onShow }: LaterStageProps)
         )}
       </section>
       <div className="later-charts">
-        <section className="games-card later-section" aria-labelledby="later-moves-title" data-testid="later-errors-by-move">
+        <section className="later-section" aria-labelledby="later-moves-title" data-testid="later-errors-by-move">
           <h3 id="later-moves-title">Errors by move</h3>
           <ErrorsByMove bins={bins} />
         </section>
-        <section className="games-card later-section" aria-labelledby="later-evals-title" data-testid="later-eval-by-stage">
+        <section className="later-section" aria-labelledby="later-evals-title" data-testid="later-eval-by-stage">
           <h3 id="later-evals-title">Eval by stage</h3>
           <EvalByStage rows={rows} focus={stage} />
         </section>

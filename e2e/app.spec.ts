@@ -4117,7 +4117,7 @@ test('progress caught up: with every move of the tree Known and none due, Practi
   // Caught up: the message, Review anyway, the counters; nothing to play (no line card, buttons disabled).
   await expect(drillStatus(page)).toHaveText('All caught up');
   await expect(page.getByTestId('practice-stop')).toHaveText('All caught up');
-  await expect(reviewAnywayButton(page)).toHaveText('Review anyway');
+  await expect(reviewAnywayButton(page)).toHaveText('Review anyway ↵'); // the stop's one action, on Enter too (ui-ux 16)
   await expect(learnMoreButton(page), 'no New move is left to learn').toHaveCount(0);
   await expect(page.getByTestId('session-line'), 'nothing is planned').toHaveCount(0);
   await expect(drillLine(page), 'no move on the board').toHaveAttribute('data-line', '');
@@ -4163,7 +4163,7 @@ test('progress New allowance: a fresh seeded session stops at its 10 New moves w
   expect(yourKeysAt(TREE, band).size, 'data: New moves remain at this level').toBeGreaterThan(introduced);
 
   // The cap, not caught up: its message, Learn 10 more, the counters; nothing to play.
-  await expect(learnMoreButton(page)).toHaveText('Learn 10 more');
+  await expect(learnMoreButton(page)).toHaveText('Learn 10 more ↵');
   await expect(reviewAnywayButton(page)).toHaveCount(0);
   // (practice-fork 02: the session was planned, so the stop comes as the end of its plan.)
   await expect(drillStatus(page)).toHaveText(`Session done · ${no - 1} of ${no - 1} clean`);
@@ -4345,7 +4345,7 @@ test('session plan: with every line due the session list shows 8 lines by name, 
   await expectGoalRing(page);
   // The end of the session: the result in the foot, beside its one action. It stays.
   await expect(doneChip(page)).toHaveText('Session done · 4 of 4 clean');
-  await expect(page.locator('.practice-foot-actions button')).toHaveText(['Keep going']);
+  await expect(page.locator('.practice-foot-actions button')).toHaveText(['Keep going ↵']);
   await expect(learnMoreButton(page).or(reviewAnywayButton(page))).toHaveCount(0);
   await page.waitForTimeout(AUTO_NEXT_MS + 500);
   await expect(doneChip(page), 'no auto-advance after the session').toHaveText('Session done · 4 of 4 clean');
@@ -5239,7 +5239,7 @@ test('Punish stops read as before, in the shell: with every punish Known and non
   await expect(drillStatus(page)).toHaveText('All caught up');
   await expect(page.getByRole('status').filter({ has: drillStatus(page) })).toHaveText('All caught up');
   await expect(page.getByTestId('practice-stop')).toHaveText('All caught up');
-  await expect(page.locator('.practice-foot-actions button')).toHaveText(['Review anyway']);
+  await expect(page.locator('.practice-foot-actions button')).toHaveText(['Review anyway ↵']);
   await expect(sessionLines(page)).toHaveCount(0);
   await expect(page.getByTestId('practice-kind-punish'), 'the toggle stays').toHaveAttribute('aria-pressed', 'true');
 
