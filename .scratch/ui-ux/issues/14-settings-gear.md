@@ -1,6 +1,6 @@
 # 14: The settings gear
 
-Status: built (feat/ui-ux-14)
+Status: done (merged into feat/ui-ux at 40c9abb)
 
 Blocked by: 03 (the header fits at every width), 12 (the board presets), 13 (the mute flag)
 
