@@ -5,6 +5,7 @@ import type { Page } from '@playwright/test';
 import { localDate } from '../src/progress/progress';
 import { punishKeys, yourMoveKeys } from '../src/tree/annotations';
 import { bandLine } from '../src/tree/format';
+import { materialDiff } from '../src/tree/material';
 import { oneTree } from '../src/tree/types';
 import type { BandTree, MastersFile, OpeningTree } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
@@ -31,6 +32,11 @@ async function storeProgress(page: Page, record: unknown): Promise<void> {
     },
     { key: PROGRESS_KEY, value: JSON.stringify(record) },
   );
+}
+
+/** Stores the device's settings (`chess-tree:prefs`) before the app first loads. */
+async function storePrefs(page: Page, prefs: unknown): Promise<void> {
+  await page.addInitScript((value) => (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:prefs', value), JSON.stringify(prefs));
 }
 
 const mastersOf = (id: string) => JSON.parse(readFileSync(new URL(`../src/data/${id}.masters.json`, import.meta.url), 'utf8')) as MastersFile;
@@ -231,6 +237,35 @@ export const SCREENS: Screen[] = [
       await expect(page.getByTestId('drill-status')).toHaveText('Your move', OPPONENT_WAIT);
       await page.getByTestId('settings-gear').click();
       await expect(page.getByTestId('settings-pop')).toBeVisible();
+    },
+  },
+  {
+    // A downloaded piece set (ui-ux 26): chessnut's pictures on the Practice board, the popover open on its swatch.
+    name: 'practice-pieces',
+    open: async (page) => {
+      await installFakeSupabase(page);
+      await storePrefs(page, { sound: 'off', board: 'wood', pieces: 'chessnut' });
+      await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
+      await expect(page.getByTestId('drill-status')).toHaveText('Your move', OPPONENT_WAIT);
+      await expect(page.locator('.practice-board [data-piece] img').first()).toBeVisible();
+      await page.getByTestId('settings-gear').click();
+      await expect(page.getByTestId('settings-pop')).toBeVisible();
+    },
+  },
+  {
+    // celtic's pictures in Explore (ui-ux 26): the board, the tree's mini boards and the material row, at a node
+    // where one side is up material.
+    name: 'explore-pieces',
+    open: async (page) => {
+      await installFakeSupabase(page);
+      await storePrefs(page, { sound: 'off', board: 'wood', pieces: 'celtic' });
+      const tree = oneTree(treeOf('italian'));
+      const node = Object.values(tree.nodes).find((n) => {
+        const d = materialDiff(n.fen);
+        return d.white.length + d.black.length > 0;
+      })!;
+      await load(page, `/#/learn/italian?node=${node.id}`, 'mode-explore');
+      await expect(page.getByTestId('material-icon').first()).toBeVisible(OPPONENT_WAIT);
     },
   },
   {

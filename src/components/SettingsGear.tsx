@@ -1,5 +1,9 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { defaultPieces } from 'react-chessboard'
 import { isShortcut } from '../keys'
+import { PIECE_SETS } from '../pieces/pieceSets'
+import type { PieceSetName } from '../pieces/pieceSets'
 import { BOARDS } from '../prefs/prefs'
 import type { BoardPreset, Prefs } from '../prefs/prefs'
 
@@ -12,6 +16,16 @@ const COG =
 
 const BOARD_NAMES: Record<BoardPreset, string> = { wood: 'Wood', green: 'Green', blue: 'Blue', grey: 'Grey' }
 
+/**
+ * Each set's white knight, for its swatch (ui-ux 26). The downloaded sets' knights are their own two files, never
+ * their set's chunk: Vite inlines both (under its 4 KB limit) into this code, so opening the popover fetches nothing.
+ */
+const KNIGHTS: Record<PieceSetName, () => ReactNode> = {
+  cburnett: () => defaultPieces.wN(),
+  chessnut: () => <img src={new URL('../assets/pieces/chessnut/wN.svg', import.meta.url).href} alt="" draggable={false} />,
+  celtic: () => <img src={new URL('../assets/pieces/celtic/wN.svg', import.meta.url).href} alt="" draggable={false} />,
+}
+
 interface SettingsGearProps {
   prefs: Prefs
   onChange: (next: Prefs) => void
@@ -19,7 +33,8 @@ interface SettingsGearProps {
 
 /**
  * The study pages' settings (ui-ux 14, decisions #6): an icon-only gear in the header's end slot that opens a small
- * popover with two rows and no other text: Sound (a switch) and Board (four two-square swatches). Escape closes it
+ * popover with three rows and no other text: Sound (a switch), Board (four two-square swatches) and (ui-ux 26)
+ * Pieces (three knights, one per set, on the board's light square). Escape closes it
  * and gives focus back to the gear; a click outside closes it. M turns the sound on and off wherever the gear is
  * (Explore, Practice and the bot game), and a screen reader hears which.
  */
@@ -105,6 +120,25 @@ export function SettingsGear({ prefs, onChange }: SettingsGearProps) {
                   aria-pressed={prefs.board === b}
                   onClick={() => onChange({ ...prefs, board: b })}
                 />
+              ))}
+            </span>
+          </div>
+          <div className="settings-row" role="group" aria-labelledby={`${id}-pieces`}>
+            <span className="settings-label" id={`${id}-pieces`}>
+              Pieces
+            </span>
+            <span className="piece-swatches">
+              {PIECE_SETS.map((set) => (
+                <button
+                  key={set}
+                  type="button"
+                  className="piece-swatch"
+                  aria-label={set}
+                  aria-pressed={prefs.pieces === set}
+                  onClick={() => onChange({ ...prefs, pieces: set })}
+                >
+                  {KNIGHTS[set]()}
+                </button>
               ))}
             </span>
           </div>

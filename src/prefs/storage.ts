@@ -16,7 +16,7 @@ export function loadPrefs(): Prefs {
 /** Saves the settings; false if storage refused them (they then last for the session, in the app's state). */
 export function savePrefs(prefs: Prefs): boolean {
   try {
-    window.localStorage.setItem(KEY, JSON.stringify({ sound: prefs.sound, board: prefs.board }))
+    window.localStorage.setItem(KEY, JSON.stringify({ sound: prefs.sound, board: prefs.board, pieces: prefs.pieces }))
     return true
   } catch {
     return false

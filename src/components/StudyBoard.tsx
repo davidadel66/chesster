@@ -1,8 +1,9 @@
 import { cloneElement, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
-import { Chessboard, defaultArrowOptions, defaultPieces } from 'react-chessboard'
+import { Chessboard, defaultArrowOptions } from 'react-chessboard'
 import type { ChessboardOptions, PieceRenderObject, SquareHandlerArgs } from 'react-chessboard'
 import type { Side } from '../openings'
+import { usePieces } from '../pieces/pieceSets'
 import type { Evaluation } from '../tree/types'
 import { EvalBar } from './EvalBar'
 import { markArrowColours, markColour, paintSquares, ringLayers, toggleRing } from './boardMarks'
@@ -41,16 +42,33 @@ const NO_RINGS: Rings = {}
 
 const PIECE_NAMES: Record<string, string> = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' }
 
+const named = new WeakMap<PieceRenderObject, PieceRenderObject>()
+
 /**
- * The cburnett pieces, each named ("White knight"): react-chessboard wraps every piece in a draggable
- * role="button" with no name of its own, so the piece's picture gives it one (axe: aria-command-name).
+ * The chosen set's pieces (ui-ux 26), each named ("White knight"): react-chessboard wraps every piece in a draggable
+ * role="button" with no name of its own, so the piece's picture gives it one (axe: aria-command-name). An inline
+ * SVG (cburnett) becomes role="img" with a label; a downloaded set's `<img>` takes the name as its alt text. Made
+ * once per set, so the board's options keep their identity.
  */
-const NAMED_PIECES: PieceRenderObject = Object.fromEntries(
-  Object.entries(defaultPieces).map(([code, render]) => {
-    const name = `${code[0] === 'w' ? 'White' : 'Black'} ${PIECE_NAMES[code[1]]}`
-    return [code, (props?: Parameters<typeof render>[0]) => cloneElement(render(props), { role: 'img', 'aria-label': name })]
-  }),
-)
+function namedPieces(pieces: PieceRenderObject): PieceRenderObject {
+  let out = named.get(pieces)
+  if (out === undefined) {
+    out = Object.fromEntries(
+      Object.entries(pieces).map(([code, render]) => {
+        const name = `${code[0] === 'w' ? 'White' : 'Black'} ${PIECE_NAMES[code[1]]}`
+        return [
+          code,
+          (props?: Parameters<typeof render>[0]) => {
+            const picture = render(props)
+            return cloneElement(picture, picture.type === 'img' ? { alt: name } : { role: 'img', 'aria-label': name })
+          },
+        ]
+      }),
+    )
+    named.set(pieces, out)
+  }
+  return out
+}
 
 interface BoardProps {
   fen: string
@@ -119,6 +137,7 @@ function useRings(fen: string, enabled: boolean, clearOnClick: boolean, down?: S
 /** The big board on its own (Practice has no eval bar); the only place a `Chessboard` is rendered. */
 export function Board({ fen, orientation = 'white', options, inert = false, children }: BoardProps) {
   const ref = usePieceTabStops()
+  const pieces = namedPieces(usePieces())
   // Your marks: rings by right-click, arrows by right-drag, on every board you can point at (not the inert ones).
   const marks = !inert && options.allowDrawingArrows !== false
   const { rings, onSquareMouseDown, onSquareMouseUp } = useRings(fen, marks, options.clearArrowsOnClick !== false, options.onSquareMouseDown, options.onSquareMouseUp)
@@ -133,7 +152,7 @@ export function Board({ fen, orientation = 'white', options, inert = false, chil
           darkSquareNotationStyle: ON_DARK_NOTATION,
           lightSquareStyle: LIGHT_SQUARE,
           darkSquareStyle: DARK_SQUARE,
-          pieces: NAMED_PIECES,
+          pieces,
           ...options,
           squareStyles,
           arrowOptions: { ...ARROWS, colors: marks ? markArrowColours() : defaultArrowOptions.colors, ...options.arrowOptions },
