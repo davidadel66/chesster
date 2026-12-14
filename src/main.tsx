@@ -7,10 +7,16 @@ import '@fontsource/instrument-serif/400-italic.css'
 // (ui-ux 20): App.css themes it through the `--xy-*` variables it reads (it defines only the `-default` ones) and
 // otherwise outranks it, so the later load changes nothing.
 import './App.css'
+import { applyPrefs } from './prefs/apply'
+import { loadPrefs } from './prefs/storage'
 import { Root } from './Root'
+
+// The device's settings take effect before the first render, so no board paints in the wrong colours.
+const prefs = loadPrefs()
+applyPrefs(prefs)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Root />
+    <Root initialPrefs={prefs} />
   </StrictMode>,
 )
