@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import { Chess } from 'chess.js';
 import { sanToUci } from '../src/games/lichess';
 import { matchGame } from '../src/games/match';
 import type { GameSummary } from '../src/progress/progress';
+import { lineMoves, moveLabel } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
@@ -109,4 +111,29 @@ test('bots at your rating: signed out with no games, the bot plays at Skill 0, "
   await expect(page.getByTestId('end-of-line')).toBeVisible();
   const game = await playOnAndResign(page, commands, 1100, 'about 1300', ['setoption name Skill Level value 0']);
   expect(game.ratings).toEqual({ white: null, black: 1300 });
+});
+
+test("screen readers hear the bot's move (ui-ux 3.6): after the bot's reply a hidden live region names it, \"Black played {n}…{move}.\"", async ({ page }) => {
+  // A scripted engine that answers the bot's search with the first legal move from the leaf's position.
+  const fen = band.nodes[leaf].fen;
+  const reply = new Chess(fen).moves({ verbose: true })[0];
+  const ply = lineMoves(TREE, band, leaf).length;
+  expect(ply % 2, 'data: the line ends on your move, so the bot replies first').toBe(1);
+  const script = `onmessage = (e) => { const c = String(e.data); if (c === 'uci') postMessage('uciok'); else if (c === 'isready') postMessage('readyok'); else if (c.startsWith('go movetime')) postMessage('bestmove ${reply.lan}'); else if (c.startsWith('go')) postMessage('bestmove (none)'); };`;
+  await page.route(
+    (url) => url.pathname === BOT_ENGINE_URL,
+    (route) => route.fulfill({ status: 200, contentType: 'text/javascript', headers: { 'cache-control': 'no-store' }, body: script }),
+  );
+  await installFakeSupabase(page);
+  await page.goto(`/?engine=${BOT_ENGINE_URL}#/learn/italian?node=${leaf}`);
+  await expect(page.getByTestId('end-of-line')).toBeVisible();
+  await page.getByTestId('play-on').click();
+  await expect(page.getByTestId('game-resign')).toBeVisible();
+
+  const live = page.getByRole('status').filter({ has: page.getByTestId('game-heard') });
+  await expect(page.getByTestId('game-heard'), 'nothing before the bot moves').toHaveText('');
+  await expect(page.getByTestId('game-status')).toHaveText('Your move', { timeout: 10_000 });
+  await expect(live).toHaveText(`Black played ${moveLabel(ply, reply.san)}.`);
+  expect((await live.boundingBox())!.width, 'the live region is visually hidden').toBeLessThanOrEqual(1);
+  await expect(page.getByTestId('game-status'), 'the visible status stays as it is').toBeVisible();
 });

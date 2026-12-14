@@ -11,6 +11,7 @@ import { SCORE_DEPTH, lichessUrl, oobFields, outcomeOf, replay, scoreMove, summa
 import type { GameScore, MoveScore } from '../game/score'
 import { matchGame } from '../games/match'
 import type { Side } from '../openings'
+import { heardMove } from '../practice/heard'
 import type { GameRatings, GameSummary } from '../progress/progress'
 import { formatEval } from '../tree/annotations'
 import { formatLine, moveLabel } from '../tree/format'
@@ -216,6 +217,9 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
   }
   if (selected) squareStyles[selected] = { ...squareStyles[selected], ...SELECTED }
 
+  // The bot's last move, for screen readers (ui-ux 3.6): "Black played 12…Nf6." until you answer it.
+  const heard = moves.length > startMoves.length ? heardMove(sans, side) : ''
+
   let title: string
   let sub: string
   let tone: 'ink' | 'danger' | 'success' = 'ink'
@@ -359,6 +363,9 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
           <MaterialRow fen={fen} side={opponent} />
           <MaterialRow fen={fen} side={side} />
         </div>
+        <p className="visually-hidden" role="status" data-testid="game-live">
+          <span data-testid="game-heard">{heard}</span>
+        </p>
       </aside>
     </>
   )
