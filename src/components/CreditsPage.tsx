@@ -26,7 +26,7 @@ const GROUPS: { title: string; credits: Credit[] }[] = [
       {
         name: 'cburnett',
         by: 'Colin M.L. Burnett',
-        use: 'Every board',
+        use: 'Every board and the app’s icon',
         licence: 'BSD, GPL-2.0+, GFDL-1.2+ or CC BY-SA 3.0',
         href: 'https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces',
       },
@@ -86,6 +86,7 @@ const GROUPS: { title: string; credits: Credit[] }[] = [
       { name: 'React Flow', by: 'webkid GmbH', use: 'Explore’s tree', licence: 'MIT', href: 'https://reactflow.dev' },
       { name: 'three.js', by: 'three.js authors', use: 'The gallery’s stage', licence: 'MIT', href: 'https://threejs.org' },
       { name: 'Supabase JS', by: 'Supabase', use: 'Accounts and your games', licence: 'MIT', href: 'https://github.com/supabase/supabase-js' },
+      { name: 'Workbox', by: 'Google LLC', use: 'Offline Practice', licence: 'MIT', href: 'https://github.com/GoogleChrome/workbox' },
     ],
   },
 ]

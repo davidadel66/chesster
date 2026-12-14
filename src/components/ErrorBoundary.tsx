@@ -1,6 +1,8 @@
 import { Component } from 'react'
 import type { ReactNode } from 'react'
 import { LoadFailure } from '../loadFailure'
+import { SiteHeader } from './SiteHeader'
+import type { SiteSection } from './SiteHeader'
 
 /**
  * A failed load (an opening's data or code, or a page's chunk). Retry reloads the page: the browser caches a
@@ -10,10 +12,12 @@ import { LoadFailure } from '../loadFailure'
 export function LoadError({ what = 'this opening' }: { what?: string }) {
   return (
     <div className="load-error" data-testid="load-error">
-      Couldn't load {what}.{' '}
-      <button type="button" data-testid="load-retry" onClick={() => location.reload()}>
-        Retry
-      </button>
+      <p>Couldn't load {what}.</p>
+      <div className="error-actions">
+        <button type="button" className="text-button" data-testid="load-retry" onClick={() => location.reload()}>
+          Retry
+        </button>
+      </div>
     </div>
   )
 }
@@ -23,7 +27,7 @@ export function RenderError() {
   return (
     <div className="render-error" data-testid="render-error" role="alert">
       <p>Something went wrong on this page.</p>
-      <div className="render-error-actions">
+      <div className="error-actions">
         <button type="button" className="text-button" onClick={() => location.reload()}>
           Reload
         </button>
@@ -40,6 +44,11 @@ interface ErrorBoundaryProps {
   fallback?: ReactNode // for every error; default: <LoadError/> for a LoadFailure, else <RenderError/>
   /** What a LoadFailure failed to load, in LoadError's line ("Couldn't load {loads}."); default "this opening". */
   loads?: string
+  /**
+   * A route's boundary: the default fallback sits under the site header, this section marked, so a failed page is
+   * never a dead end (an installed app offline has no browser bar to leave it by).
+   */
+  section?: SiteSection
 }
 
 /**
@@ -57,6 +66,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, { failed: 'load
     const { failed } = this.state
     if (failed === null) return this.props.children
     if (this.props.fallback !== undefined) return this.props.fallback
-    return failed === 'load' ? <LoadError what={this.props.loads} /> : <RenderError />
+    const fallback = failed === 'load' ? <LoadError what={this.props.loads} /> : <RenderError />
+    if (this.props.section === undefined) return fallback
+    return (
+      <div className="error-page">
+        <SiteHeader current={this.props.section} />
+        <main>{fallback}</main>
+      </div>
+    )
   }
 }

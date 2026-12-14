@@ -225,6 +225,29 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    // The opening switcher open on the study header (ui-ux 17).
+    name: 'practice-switcher',
+    open: async (page) => {
+      await installFakeSupabase(page);
+      await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
+      await expect(page.getByTestId('drill-status')).toHaveText('Your move', OPPONENT_WAIT);
+      await page.getByTestId('opening-switch').click();
+      await expect(page.getByTestId('opening-menu')).toBeVisible();
+    },
+  },
+  {
+    // Explore's "?" sheet open, the board flipped (ui-ux 17).
+    name: 'explore-keys',
+    open: async (page) => {
+      await installFakeSupabase(page);
+      await load(page, '/#/learn/italian', 'mode-explore');
+      await expect(page.locator('[data-square="e4"]').first()).toBeAttached();
+      await page.keyboard.press('f');
+      await page.keyboard.press('?');
+      await expect(page.getByTestId('keys-sheet')).toBeVisible();
+    },
+  },
+  {
     name: 'progress-empty',
     open: async (page) => {
       await installFakeSupabase(page);

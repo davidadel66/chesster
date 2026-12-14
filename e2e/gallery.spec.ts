@@ -1038,7 +1038,10 @@ test('review: a failed Gallery chunk load shows load-error (ErrorBoundary), not 
   await page.route(/\/src\/gallery\/Gallery\.tsx(\?.*)?$/, (route) => route.abort());
   await page.goto('/#/openings');
   await expect(page.getByTestId('load-error')).toBeVisible();
+  await expect(page.getByTestId('load-error')).toContainText("Couldn't load this page.");
   await expect(page.getByTestId('load-retry')).toBeVisible();
+  // ui-ux 21: under the site header, so a failed page (an installed app offline) is never a dead end.
+  await expect(page.getByTestId('nav-openings')).toHaveAttribute('aria-current', 'page');
 });
 
 test('review: with no openings, the arrows and keys keep data-index at 0', async ({ page }) => {

@@ -4,6 +4,7 @@ import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
+import { ignoreKey, isShortcut } from '../keys'
 import { BOARD_SLIDE_MS, prefersReducedMotion } from '../motion'
 import type { Side } from '../openings'
 import { gameResult, gameTitle, guessMove, guessResult, guessScore, guessTurn, lastTreeNode, playOpponent, skipGuess, startGuess } from '../practice/guess'
@@ -103,19 +104,30 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
     return () => clearTimeout(timer)
   }, [flash])
 
-  // At the end, Enter is Next game (a button or link in focus keeps the key).
+  // At the end, Enter is Next game (a button or link in focus keeps the key); before it, S is Skip while Skip can
+  // be pressed (ui-ux 4.4), both through the shortcuts' key filter.
   const next = () => onPick((index + 1) % games.length)
   const nextGame = useEffectEvent(next)
   useEffect(() => {
     if (!done) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || (e.target instanceof Element && e.target.closest('button, a, input, select, textarea'))) return
+      if (e.key !== 'Enter' || ignoreKey(e)) return
       e.preventDefault()
       nextGame()
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [done])
+  const onSkipKey = useEffectEvent((e: KeyboardEvent) => {
+    if (done || !yourMove || !isShortcut(e, 's')) return
+    e.preventDefault()
+    setState(skipGuess)
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => onSkipKey(e)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const pieceAt = (square: string) => new Chess(fen).get(square as Square)
 

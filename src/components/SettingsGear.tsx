@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
+import { isShortcut } from '../keys'
 import { BOARDS } from '../prefs/prefs'
 import type { BoardPreset, Prefs } from '../prefs/prefs'
 
@@ -10,12 +11,6 @@ const COG =
   'L1.48 11.2L1.48 8.8L3.79 8.45A6.4 6.4 0 0 1 4.51 6.7L3.13 4.82L4.82 3.13L6.7 4.51A6.4 6.4 0 0 1 8.45 3.79Z'
 
 const BOARD_NAMES: Record<BoardPreset, string> = { wood: 'Wood', green: 'Green', blue: 'Blue', grey: 'Grey' }
-
-/** Where M means a letter typed, not the sound: a field, or with a modifier (the browser's and the system's keys). */
-function typing(e: KeyboardEvent): boolean {
-  if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return true
-  return e.target instanceof Element && e.target.closest('input, select, textarea, [contenteditable]:not([contenteditable="false"])') !== null
-}
 
 interface SettingsGearProps {
   prefs: Prefs
@@ -39,8 +34,9 @@ export function SettingsGear({ prefs, onChange }: SettingsGearProps) {
   const soundOn = prefs.sound === 'on'
   const setSound = (on: boolean) => onChange({ ...prefs, sound: on ? 'on' : 'off' })
 
+  // M, through the shortcuts' one key filter (ui-ux 4.4): a letter, so a focused button doesn't keep it.
   const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if ((e.key !== 'm' && e.key !== 'M') || typing(e)) return
+    if (!isShortcut(e, 'm')) return
     e.preventDefault()
     setSound(!soundOn)
     setSaid(soundOn ? 'Sound off' : 'Sound on')

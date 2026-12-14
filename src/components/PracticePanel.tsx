@@ -7,6 +7,7 @@ import { moverAt } from '../analysis/stages'
 import { useOpeningData } from '../data/registry'
 import { expectedMove, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
+import { ignoreKey, isShortcut } from '../keys'
 import { BOARD_SLIDE_MS, prefersReducedMotion } from '../motion'
 import type { Side } from '../openings'
 import type { ChapterStatus } from '../practice/chapters'
@@ -306,8 +307,7 @@ export function PracticePanel({
   useEffect(() => {
     if (!skippable) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== ' ' && e.key !== 'Enter' && e.key !== 'ArrowRight') return
-      if (e.target instanceof Element && e.target.closest('button, a, input, select, textarea')) return
+      if ((e.key !== ' ' && e.key !== 'Enter' && e.key !== 'ArrowRight') || ignoreKey(e)) return
       e.preventDefault()
       skipReplay()
     }
@@ -358,7 +358,7 @@ export function PracticePanel({
   useEffect(() => {
     if (!complete && !stopped) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Enter' || (e.target instanceof Element && e.target.closest('button, a, input, select, textarea'))) return
+      if (e.key !== 'Enter' || ignoreKey(e)) return
       e.preventDefault()
       enter()
     }
@@ -366,11 +366,11 @@ export function PracticePanel({
     return () => window.removeEventListener('keydown', onKey)
   }, [complete, stopped])
 
-  // Escape closes the note.
+  // Escape closes the note (not while a dialog or menu over the page takes it).
   useEffect(() => {
     if (!noteOpen) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setNoteAt(null)
+      if (e.key === 'Escape' && !ignoreKey(e)) setNoteAt(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -455,6 +455,24 @@ export function PracticePanel({
     setNoteAt(null)
     setPressed({ ply, asked })
   }
+
+  // H and S (ui-ux 4.4): Hint and Skip, while their buttons are shown (and Hint's enabled), through the key filter.
+  const playing = !stopped && !complete
+  const canHint = playing && rungs.next !== null && yourMove && expected !== null
+  const onShortcut = useEffectEvent((e: KeyboardEvent) => {
+    if (canHint && isShortcut(e, 'h')) {
+      e.preventDefault()
+      hint()
+    } else if (playing && isShortcut(e, 's')) {
+      e.preventDefault()
+      onSkip()
+    }
+  })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => onShortcut(e)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // The board's square layers, bottom first: the last move, the piece picked, a wrong try's flash; on your move the
   // picked (or held) piece's legal moves, every one alike (a dot is no hint); the glow under a king in check; the
@@ -693,7 +711,7 @@ export function PracticePanel({
               Why
             </button>
           )}
-          {!stopped && !complete && (
+          {playing && (
             <>
               {/* Gone once the ladder has nothing left to give; between your moves it waits, naming no rung. */}
               {rungs.next !== null && (

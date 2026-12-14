@@ -13,6 +13,7 @@
   --border-soft: #b5ada2; /* the same edge where it is decoration only: chart midlines, a quiet underline, disabled text */
   --dot-inactive: #d6cfc3; /* the design's inactive gallery dot; dots use --edge instead (3:1 contrast) */
   --grid-dot: #ddd6cb; /* tree canvas dot grid */
+  --segment-on: var(--surface); /* the pressed segment of a segmented control: raised above its --surface-2 track */
   --text: #1c1917;
   --muted: #6b645b;
   --accent: #1d4ed8;
@@ -26,8 +27,13 @@
   --danger: #b91c1c;
   --backdrop: rgba(28, 25, 23, 0.36); /* behind a modal dialog (Reset progress) */
   --edge: #8a8174;
-  --eval-white: #fff;
-  --eval-black: #1c1917;
+  /* The sides (ui-ux 22): White and Black where a colour means a side, not ink: the eval bar's halves and labels,
+     the material chips, the W/D/L bar. Black's pictures (the side mark's king, the captured pieces) are
+     react-chessboard's black pieces; in dark they take --piece-black-outline, a 1px edge of --piece-black-edge. */
+  --piece-white: #fff;
+  --piece-black: #1c1917;
+  --piece-black-edge: transparent;
+  --piece-black-outline: none; /* dark: a 1px edge of --piece-black-edge, four unblurred drop shadows */
   --on-accent: #fff;
   /* The board presets' squares (ui-ux 12; named so the settings' swatches show each one whatever is on). */
   --board-wood-light: #f0d9b5;
@@ -231,6 +237,110 @@ html[data-board='grey'] {
   --coord-on-dark: #1f1c18; /* 6.4:1 */
 }
 
+/* ---- Dark theme (ui-ux 22, ADR 0018): the system's setting, no toggle; light above stays the default look ----
+   Colour tokens only, the same names: a warm near-black page, surfaces a step lighter each (what is raised is
+   lighter), ink and muted at 14:1 and 6:1, the accents lighter. The sides keep their meaning: --piece-black stays
+   a dark grey but a step above the page (so the eval bar's black half shows) and Black's pictures get a light halo.
+   The boards are a darker wood (and darker presets) so they don't glare; charts and grades were re-stepped with
+   the dataviz palette checker against the dark surface; Google's button takes Google's own dark theme. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+
+    --bg: #161412;
+    --surface: #1e1b18;
+    --surface-2: #26221e;
+    --hover: #302b26;
+    --border: #36312b;
+    --border-strong: #7a7369; /* 3.7:1 on --surface */
+    --border-soft: #554f47;
+    --dot-inactive: #4a453e;
+    --grid-dot: #2e2a25;
+    --segment-on: #3a352f; /* lighter than its track, as a raised segment is in dark */
+    --text: #ece7df; /* 13.9:1 on --surface */
+    --muted: #a39b8f; /* 6.2:1 on --surface, 5.2:1 on --hover */
+    --accent: #7aa2ff;
+    --accent-strong: #93b4ff;
+    --link-hover: #a9c1ff;
+    --success: #6fcf8f;
+    --success-bg: #1c2a20;
+    --success-border: #2f4a37;
+    --danger: #f87171;
+    --backdrop: rgba(0, 0, 0, 0.6);
+    --piece-white: #e8e3da;
+    --piece-black: #3a3530; /* 1.5:1 above the page: the eval bar's black half is a shape of its own */
+    --piece-black-edge: #a39b8f; /* the edge round Black's pictures, 6.7:1 on the page */
+    --piece-black-outline: drop-shadow(1px 0 0 var(--piece-black-edge)) drop-shadow(-1px 0 0 var(--piece-black-edge))
+      drop-shadow(0 1px 0 var(--piece-black-edge)) drop-shadow(0 -1px 0 var(--piece-black-edge));
+    --on-accent: #0b1020;
+    /* The boards a step darker (each preset's squares, so the settings' swatches show what you'd get): wood keeps
+       black pieces at 5.1:1 on its dark square, the presets at 5:1 or more; the coordinates are wood's here and each
+       preset's below, every one at least 4.5:1 on its square. */
+    --board-wood-light: #cdb08a;
+    --board-wood-dark: #9c7553;
+    --board-green-light: #cfd1b0;
+    --board-green-dark: #6a8a4c;
+    --board-blue-light: #c9d0d4;
+    --board-blue-dark: #7f95a1;
+    --board-grey-light: #d0ccc4;
+    --board-grey-dark: #958f86;
+    --coord-on-light: #3f2a19; /* 6.5:1 */
+    --coord-on-dark: #120a03; /* 4.8:1 */
+    --frame-wood: #7d5b3d;
+    --frame-wood-edge: #654a31;
+
+    --dest-dot: rgba(28, 25, 23, 0.28);
+    --dest-capture: rgba(28, 25, 23, 0.28);
+
+    /* Re-stepped for the dark surface (dataviz checker: in band, CVD-separated, 3:1 on --surface). */
+    --stage-book: #3d87e0;
+    --stage-middlegame: #8574ec;
+    --stage-endgame: #c08a00;
+    --grade-inaccuracy: #c29400;
+    --grade-error: #de4f1d;
+    --grade-blunder: #c94fb0;
+    --progress-shine: rgba(255, 255, 255, 0.12);
+    --skeleton: #26221e;
+    --skeleton-shine: rgba(255, 255, 255, 0.06);
+
+    /* Profile: the player card a step above the page (it stays its own object), the streak, the sites. */
+    --card-ink: #25211d;
+    --card-ink-2: #3a332c;
+    --flame: #fb923c;
+    --flame-bg: #2c1c10;
+    --site-lichess: #3d3a36;
+    --bar-sheen: rgba(255, 255, 255, 0.18);
+    --focus-ring-soft: rgba(122, 162, 255, 0.25);
+    /* Google's sign-in button, dark theme (developers.google.com/identity/branding-guidelines). */
+    --google-fill: #131314;
+    --google-stroke: #8e918f;
+    --google-text: #e3e3e3;
+    --google-hover: rgba(227, 227, 227, 0.08);
+
+    /* Shadows hardly show on a dark page: the board's and a float's go deeper, a hover lift goes. */
+    --shadow-sm: 0 0 0 0 transparent;
+    --shadow-board: 0 12px 32px rgba(0, 0, 0, 0.5);
+    --shadow-pop: 0 8px 24px rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.4);
+    --shadow-segment: 0 1px 3px rgba(0, 0, 0, 0.5);
+    --hero-shadow: rgba(0, 0, 0, 0.55);
+  }
+
+  html[data-board='green'] {
+    --coord-on-light: #3f5426; /* 5.7:1 */
+    --coord-on-dark: #0e1806; /* 4.7:1 */
+  }
+
+  html[data-board='blue'] {
+    --coord-on-light: #33495a; /* 6.0:1 */
+    --coord-on-dark: #0c1a22; /* 5.7:1 */
+  }
+
+  html[data-board='grey'] {
+    --coord-on-light: #45403a; /* 6.4:1 */
+    --coord-on-dark: #171512; /* 5.7:1 */
+  }
+}
+
 @media (max-height: 800px) {
   :root {
     --drill-chrome-h: 180px;
@@ -361,6 +471,8 @@ h3 {
 .session-sheet,
 .chapter-list,
 .settings-pop,
+.keys-sheet,
+.opening-menu,
 .pf-menu-list,
 .win-tip {
   border: 0;
@@ -697,6 +809,15 @@ dialog::backdrop {
   gap: var(--space-6);
 }
 
+/* Just above the two-row header (ui-ux 17): the brand and the links a little closer, so the study header's opening
+   name and its switcher's chevron stay whole beside the end slot's controls (the Scandinavian Defense with a streak
+   at 1100px). Every page's header alike at a width. */
+@media (min-width: 1100px) and (max-width: 1199px) {
+  .header-start {
+    gap: var(--space-5);
+  }
+}
+
 /* The centre may take up to 8px of each gap beside it (the Scandinavian Defense with a streak and the gear, 1100 to
    1112px wide) before its name gives way at its end; it never pushes the controls past the gutter. */
 .header-centre {
@@ -730,6 +851,133 @@ dialog::backdrop {
   font-size: var(--fs-24);
   line-height: 1;
   text-overflow: ellipsis;
+}
+
+/* ---- The opening switcher (ui-ux 17): the study h1 is a menu button, its name and a quiet chevron; hovered or
+   open, a pill of --hover behind it (drawn outside its box, so the header's measures don't move). Its name gives
+   way at its end, never the chevron. The menu is the one overlay under it, at its left: two groups under small
+   labels, a row per opening with its moves due at the right, the current one in the chapter list's way. ---- */
+.opening-switcher {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.app-header .opening-switcher h1 {
+  display: flex;
+  overflow: visible;
+}
+
+.opening-switch {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: inherit;
+  font: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.opening-switch::before {
+  position: absolute;
+  z-index: -1;
+  inset: calc(-1 * var(--space-1)) calc(-1 * var(--space-2));
+  border-radius: var(--radius-control);
+  content: '';
+}
+
+.opening-switch:hover::before,
+.opening-switch[aria-expanded='true']::before {
+  background: var(--hover);
+}
+
+.opening-switch-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.opening-switch svg {
+  flex-shrink: 0;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+
+.opening-switch:hover svg,
+.opening-switch[aria-expanded='true'] svg {
+  stroke: var(--text);
+}
+
+.opening-menu {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-3));
+  left: calc(-1 * var(--space-2));
+  box-sizing: border-box;
+  width: 264px;
+  max-width: calc(100vw - 2 * var(--space-3));
+  max-height: calc(100vh - var(--header-row-h) - var(--space-5));
+  padding: var(--space-2);
+  overflow-y: auto;
+  font-family: var(--font-sans);
+  white-space: normal;
+}
+
+.opening-menu-side + .opening-menu-side {
+  margin-top: var(--space-2);
+}
+
+.opening-menu-label {
+  padding: var(--space-2) var(--space-3) var(--space-1);
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.opening-menu [role='menuitem'] {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  font-size: var(--fs-14);
+  text-decoration: none;
+}
+
+.opening-menu [role='menuitem']:hover,
+.opening-menu [role='menuitem']:focus-visible,
+.opening-menu [role='menuitem'][aria-current='page'] {
+  background: var(--surface-2);
+}
+
+.opening-menu [role='menuitem']:focus-visible {
+  outline-offset: -2px;
+}
+
+.opening-menu [role='menuitem'][aria-current='page'] {
+  font-weight: 600;
+}
+
+.opening-menu-due {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- The settings gear (ui-ux 14): last in the study pages' end slot. Its popover is the one overlay, under the
@@ -1093,7 +1341,7 @@ button.settings-row:focus-visible .switch {
   box-sizing: border-box;
   border: 1px solid var(--border);
   border-radius: var(--radius-mini);
-  background: var(--eval-black);
+  background: var(--piece-black);
 }
 
 .eval-bar-white {
@@ -1101,7 +1349,7 @@ button.settings-row:focus-visible .switch {
   bottom: 0;
   left: 0;
   right: 0;
-  background: var(--eval-white);
+  background: var(--piece-white);
   transition: height 200ms var(--ease-out);
 }
 
@@ -1132,11 +1380,11 @@ button.settings-row:focus-visible .switch {
 }
 
 .eval-text-on-white {
-  color: var(--eval-black);
+  color: var(--piece-black);
 }
 
 .eval-text-on-black {
-  color: var(--eval-white);
+  color: var(--piece-white);
 }
 
 /* ---- Move note: text on the page under a hairline, no card (Explore, ui-ux 05; the landing's §02, ui-ux 06) ---- */
@@ -1209,7 +1457,7 @@ button.settings-row:focus-visible .switch {
   font-size: var(--fs-14);
 }
 
-/* ---- One segmented control (ui-ux 01): borderless, on --surface-2; the pressed segment on --surface with
+/* ---- One segmented control (ui-ux 01): borderless, on --surface-2; the pressed segment on --segment-on with
    --shadow-segment and 600. `.button-group` (gallery side, mode toggle, Lines/Punish, the goal) and
    `.games-segmented` (My Games' filters) are the same part. ---- */
 
@@ -1241,7 +1489,7 @@ button.settings-row:focus-visible .switch {
 }
 
 :is(.button-group, .games-segmented) button[aria-pressed='true'] {
-  background: var(--surface);
+  background: var(--segment-on);
   box-shadow: var(--shadow-segment);
   color: var(--text);
   font-weight: 600;
@@ -1522,14 +1770,14 @@ button.settings-row:focus-visible .switch {
 }
 
 .material-chip[data-side='white'] {
-  background: var(--eval-white);
-  color: var(--eval-black);
+  background: var(--piece-white);
+  color: var(--piece-black);
   outline: 1px solid var(--border);
 }
 
 .material-chip[data-side='black'] {
-  background: var(--eval-black);
-  color: var(--eval-white);
+  background: var(--piece-black);
+  color: var(--piece-white);
 }
 
 /* ---- Moves panel (Explore's right column) ---- */
@@ -1600,6 +1848,13 @@ button.settings-row:focus-visible .switch {
   height: 100%;
 }
 
+/* Black's pictures on the page (the side mark's king, the pieces White has taken): react-chessboard's black pieces,
+   outlined in black, get --piece-black-outline so they read on a dark page (none in light). */
+.side-mark[data-side='black'] svg,
+.material-icon[data-side='black'] svg {
+  filter: var(--piece-black-outline);
+}
+
 .opening-block {
   display: flex;
   flex-direction: column;
@@ -1623,10 +1878,11 @@ button.settings-row:focus-visible .switch {
   font-size: var(--fs-12);
 }
 
-/* The step icons (ui-ux 05): bare icons in 32px hit areas, the next one in the accent, the disabled ones muted. */
+/* The step icons (ui-ux 05): bare icons in 32px hit areas, the next one in the accent, the disabled ones muted;
+   the flip last (ui-ux 17), in the accent while the board is turned round. */
 .step-buttons {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   flex-shrink: 0;
   gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
@@ -1650,7 +1906,8 @@ button.settings-row:focus-visible .switch {
   color: var(--accent);
 }
 
-.step-buttons .step-primary {
+.step-buttons .step-primary,
+.step-buttons button[aria-pressed='true'] {
   color: var(--accent);
 }
 
@@ -3426,6 +3683,25 @@ button.line-move[aria-expanded='true'] {
   white-space: nowrap;
 }
 
+/* The opening switcher (ui-ux 17) as the name: a 44px target, its pill inside it; its menu under the header, as
+   wide as the screen less the gutters (anchored to the sticky header, not to the name). */
+.app-header--compact .opening-switcher {
+  position: static;
+}
+
+.app-header--compact .opening-switch::before {
+  inset: var(--space-1) calc(-1 * var(--space-2));
+}
+
+.app-header--compact .opening-menu {
+  top: calc(100% + var(--space-2));
+  right: var(--space-3);
+  left: var(--space-3);
+  width: auto;
+  max-width: none;
+  max-height: calc(100svh - var(--compact-header-h) - var(--space-5));
+}
+
 .compact-end {
   display: flex;
   align-items: center;
@@ -3471,17 +3747,9 @@ button.line-move[aria-expanded='true'] {
   background: var(--surface-2);
 }
 
-/* A failed opening load (ErrorBoundary's fallback for a LoadFailure). */
-.load-error {
-  padding: var(--space-6);
-  color: var(--muted);
-}
-
-.load-error button {
-  margin-left: var(--space-2);
-}
-
-/* Any other error while drawing (ErrorBoundary's render fallback): one line on the page, two text actions. */
+/* A route that failed (ErrorBoundary's fallbacks under the site header): a failed load says so with Retry, any other
+   error offers a reload or the way home. One line on the page, its text actions. */
+.load-error,
 .render-error {
   display: flex;
   flex-direction: column;
@@ -3491,19 +3759,20 @@ button.line-move[aria-expanded='true'] {
   padding: var(--space-7) var(--page-gutter);
 }
 
+.load-error p,
 .render-error p {
   margin: 0;
   font-size: var(--fs-16);
   font-weight: 600;
 }
 
-.render-error-actions {
+.error-actions {
   display: flex;
   gap: var(--space-2);
   margin-left: calc(-1 * var(--space-2));
 }
 
-.render-error-actions .text-button {
+.error-actions .text-button {
   font-size: var(--fs-14);
   text-decoration: none;
   cursor: pointer;
@@ -5318,6 +5587,83 @@ button.line-move[aria-expanded='true'] {
   gap: var(--space-2);
 }
 
+/* ---- The "?" sheet (ui-ux 17): the one overlay, a title and two columns, the keys right-aligned against their
+   two-word actions; no lines, no other text. The dialog's own box is its backdrop's hit area: the body fills it. ---- */
+.keys-sheet {
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 2 * var(--space-4)));
+  padding: 0;
+}
+
+.keys-sheet:focus {
+  outline: none;
+}
+
+.keys-sheet-body {
+  padding: var(--space-4) var(--space-5) var(--space-5);
+}
+
+.keys-sheet-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 calc(-1 * var(--space-2)) var(--space-4) 0;
+}
+
+.keys-sheet h2 {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-24);
+  font-weight: 400;
+  font-synthesis-weight: none;
+}
+
+.keys-list {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-3) var(--space-5);
+  margin: 0;
+}
+
+.keys-row {
+  display: contents;
+}
+
+.keys-row dt {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
+.keys-row dd {
+  align-self: center;
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-14);
+}
+
+/* A key: a small cap on the quiet surface, a hairline ring. */
+.keys-row kbd {
+  box-sizing: border-box;
+  min-width: 24px;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-mini);
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-12);
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+
+.keys-mouse {
+  color: var(--muted);
+  font-size: var(--fs-13);
+}
+
 /* ---- Streak chip (study and gallery headers): "N-day streak" from 1 day ---- */
 
 .streak-chip {
@@ -6360,7 +6706,7 @@ body:has(.app--compact) .toast-region {
 }
 
 .g-wdl-white {
-  background: var(--eval-white);
+  background: var(--piece-white);
 }
 
 .g-wdl-draw {
@@ -6368,7 +6714,7 @@ body:has(.app--compact) .toast-region {
 }
 
 .g-wdl-black {
-  background: var(--eval-black);
+  background: var(--piece-black);
 }
 
 .g-wdl-text {

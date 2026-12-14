@@ -4,6 +4,8 @@ import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
 import { GamePanel } from './components/GamePanel'
 import { GuessPanel } from './components/GuessPanel'
+import { KeysSheet } from './components/KeysSheet'
+import { OpeningSwitcher } from './components/OpeningSwitcher'
 import { KindToggle } from './components/PracticeHeader'
 import type { PracticeMode } from './components/PracticeHeader'
 import { PracticePanel } from './components/PracticePanel'
@@ -18,6 +20,7 @@ import { TreeToggle } from './components/TreeToggle'
 import { useMediaQuery } from './components/useMediaQuery'
 import { usePhone } from './components/useWide'
 import { loadMasters, useOpeningData } from './data/registry'
+import type { KeysScreen } from './keys'
 import { mulberry32, startDrill } from './drill'
 import type { DrillState, Rng } from './drill'
 import { engineUrlParam } from './game/engine'
@@ -134,6 +137,8 @@ export default function App({
   // A bot game from the end of a line (gamification "Bot games"): the moves it starts from, and its number (a new key per game).
   const [game, setGame] = useState<{ startMoves: string[]; seq: number } | null>(null)
   const [selectedNodeId, setSelectedNodeId] = useState(startNode)
+  // Explore's board turned round (F or the flip button, ui-ux 4.4): kept while you move through the tree, never saved.
+  const [flipped, setFlipped] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['root']))
   const [focus, setFocus] = useState<CanvasFocus>(() => ({ ids: rootAndChildren(graph), seq: 0 }))
   const [rng] = useState<Rng>(createRng) // created once per mount; mode changes keep it
@@ -385,6 +390,8 @@ export default function App({
   // Explore keeps the one header.
   const phone = usePhone()
   const compact = phone && (mode === 'practice' || game !== null)
+  // The screen the "?" sheet lists the keys of (ui-ux 4.4).
+  const keysScreen: KeysScreen = game !== null ? 'game' : mode === 'explore' ? 'explore' : kind === 'masters' && masterGames.length > 0 ? 'masters' : 'practice'
 
   /** "Practise this line" (Explore, at the end of a line): a fresh Practice session that starts on that line. */
   const practiseLine = (leafId: string) => {
@@ -406,7 +413,7 @@ export default function App({
           </>
         }
       >
-        <h1>{config.name}</h1>
+        <OpeningSwitcher current={config} mode={game !== null ? 'practice' : mode} progress={progress} />
         {!compact && (
           <span className="side-chip" data-testid="side-chip">
             <SideMark side={config.learner} />
@@ -464,6 +471,8 @@ export default function App({
             onPractise={practiseLine}
             onPlayOn={playOn}
             botRating={botRating}
+            flipped={flipped}
+            onFlip={() => setFlipped((f) => !f)}
           />
         </main>
       ) : kind === 'masters' && masterGames.length > 0 ? (
@@ -511,6 +520,7 @@ export default function App({
           />
         </main>
       )}
+      <KeysSheet screen={keysScreen} />
     </div>
   )
 }

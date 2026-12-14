@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { optionArrows, optionsAt } from './replyOptions';
+import { arrowColours, optionArrows, optionsAt } from './replyOptions';
 import type { ReplyOption } from './replyOptions';
 import { oneTree } from '../tree/types';
 import type { BandTree, OpeningTree } from '../tree/types';
@@ -168,5 +168,33 @@ describe('optionArrows', () => {
 
   it('no options, no arrows', () => {
     expect(optionArrows([], null)).toEqual([]);
+  });
+});
+
+// ui-ux 22: the arrows read the ink and the accent from the page's tokens when they are built, so a dark system's
+// light ink draws light arrows; no page (or an unreadable token) keeps the light theme's colours.
+
+describe('arrowColours', () => {
+  const tokens = (values: Record<string, string>) => (token: string) => values[token] ?? '';
+
+  it("the dark theme's tokens: its ink and accent, as the arrows' rgb channels", () => {
+    expect(arrowColours(tokens({ '--text': '#ece7df', '--accent': '#7aa2ff' }))).toEqual({ ink: '236, 231, 223', accent: '122, 162, 255' });
+  });
+
+  it('a short hex, an rgb() and surrounding spaces read too', () => {
+    expect(arrowColours(tokens({ '--text': ' #fff ', '--accent': 'rgb(1, 2, 3)' }))).toEqual({ ink: '255, 255, 255', accent: '1, 2, 3' });
+  });
+
+  it("no page, an empty or an unreadable token: the light theme's --text #1c1917 and --accent #1d4ed8", () => {
+    const light = { ink: '28, 25, 23', accent: '29, 78, 216' };
+    expect(arrowColours(tokens({}))).toEqual(light);
+    expect(arrowColours(tokens({ '--text': 'var(--x)', '--accent': 'blue' }))).toEqual(light);
+    expect(arrowColours()).toEqual(light); // Vitest's node environment has no document
+  });
+
+  it('optionArrows draws with the colours it is given: the ink for the others, the accent for the hovered one', () => {
+    const arrows = optionArrows(OPTIONS, 'Nf6', { ink: '236, 231, 223', accent: '122, 162, 255' });
+    expect(rgba(arrows[0].color).slice(0, 3)).toEqual([236, 231, 223]);
+    expect(rgba(arrows[2].color).slice(0, 3)).toEqual([122, 162, 255]);
   });
 });
