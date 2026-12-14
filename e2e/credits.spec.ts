@@ -1,13 +1,15 @@
 import { test, expect } from '@playwright/test';
 import { installFakeSupabase } from './fakes/account';
 
-// ui-ux 3.7: `#/credits` names whose pieces, fonts, engine, sounds and data the app uses, one short row each
+// ui-ux 3.7: `#/credits` names whose pieces (with ui-ux 26's two sets), fonts, engine, sounds and data the app uses, one short row each
 // (name, what it is for, its licence, a link), reached from the landing's footer. The game screen keeps its own
 // licence line (gamification story 30; e2e/app.spec.ts covers it).
 
 /** Each row: its name, its licence and where its name links (none for the sounds made in the app). */
 const ROWS: { group: string; name: string; licence: string; href: string | null }[] = [
   { group: 'Pieces', name: 'cburnett', licence: 'BSD, GPL-2.0+, GFDL-1.2+ or CC BY-SA 3.0', href: 'https://commons.wikimedia.org/wiki/Category:SVG_chess_pieces' },
+  { group: 'Pieces', name: 'chessnut', licence: 'Apache 2.0', href: 'https://github.com/LexLuengas/chessnut-pieces' },
+  { group: 'Pieces', name: 'celtic', licence: 'MIT', href: 'https://github.com/maurimo/chess-art' },
   { group: 'Fonts', name: 'Inter', licence: 'SIL OFL 1.1', href: 'https://fontsource.org/fonts/inter' },
   { group: 'Fonts', name: 'Instrument Serif', licence: 'SIL OFL 1.1', href: 'https://fontsource.org/fonts/instrument-serif' },
   { group: 'Engine', name: 'Stockfish 19', licence: 'GPL-3.0', href: 'https://github.com/nmrugg/stockfish.js/tree/v19.0.0' },
@@ -49,11 +51,16 @@ test('credits: #/credits lists the pieces, fonts, engine, sounds, opening data a
       await expect(link, 'opens in a new tab').toHaveAttribute('target', '_blank');
     }
   }
-  // The pieces credit their author; the engine's licence links the Copying.txt served beside it.
+  // The pieces credit their authors; the two sets from lila (ui-ux 26) link their licences in their authors'
+  // repositories; the engine's licence links the Copying.txt served beside it.
   await expect(rows.nth(0)).toContainText('Colin M.L. Burnett');
-  await expect(rows.nth(3).getByRole('link', { name: 'GPL-3.0', exact: true })).toHaveAttribute('href', '/engine/Copying.txt');
+  await expect(rows.nth(1)).toContainText('Alexis Luengas');
+  await expect(rows.nth(1).getByRole('link', { name: 'Apache 2.0', exact: true })).toHaveAttribute('href', 'https://github.com/LexLuengas/chessnut-pieces/blob/master/LICENSE.txt');
+  await expect(rows.nth(2)).toContainText('Maurizio Monge');
+  await expect(rows.nth(2).getByRole('link', { name: 'MIT', exact: true })).toHaveAttribute('href', 'https://github.com/maurimo/chess-art/blob/main/LICENSE');
+  await expect(rows.nth(5).getByRole('link', { name: 'GPL-3.0', exact: true })).toHaveAttribute('href', '/engine/Copying.txt');
   // The master games (ui-ux 25) are used under Lichess's terms, which the licence links.
-  await expect(rows.nth(7).getByRole('link', { name: 'Lichess terms of service', exact: true })).toHaveAttribute('href', 'https://lichess.org/terms-of-service');
+  await expect(rows.nth(9).getByRole('link', { name: 'Lichess terms of service', exact: true })).toHaveAttribute('href', 'https://lichess.org/terms-of-service');
 });
 
 test("credits: the landing's footer links to it beside Openings", async ({ page }) => {
