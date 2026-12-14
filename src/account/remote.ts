@@ -2,7 +2,7 @@ import { serializeProgress } from '../progress/progress'
 import type { Progress } from '../progress/progress'
 import { readRecord } from './remoteRead'
 import type { RemoteRead } from './remoteRead'
-import { supabase } from './supabase'
+import { getSupabase } from './supabase'
 
 /**
  * The progress record under the account (profiles spec): read on sign-in (retried until a read succeeds),
@@ -14,8 +14,9 @@ import { supabase } from './supabase'
 const READ_TIMEOUT_MS = 15_000
 
 export async function loadRemote(userId: string): Promise<RemoteRead> {
-  if (!supabase) return { status: 'failed' }
   try {
+    const supabase = await getSupabase()
+    if (!supabase) return { status: 'failed' }
     const { data, error } = await supabase
       .from('progress')
       .select('record, updated_at')
@@ -31,6 +32,7 @@ export async function loadRemote(userId: string): Promise<RemoteRead> {
 }
 
 export async function saveRemote(userId: string, record: Progress): Promise<boolean> {
+  const supabase = await getSupabase().catch(() => null)
   if (!supabase) return false
   const { error } = await supabase
     .from('progress')

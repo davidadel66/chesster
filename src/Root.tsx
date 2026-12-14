@@ -8,13 +8,11 @@ import { afterRemoteRead, retryDelayMs } from './account/remoteRead'
 import { useSession } from './account/session'
 import type { Session } from './account/session'
 import { useVisitSync } from './account/visitSync'
-import App from './App'
 import { CreditsPage } from './components/CreditsPage'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Landing } from './components/Landing'
+import { GalleryShell, PageShell, StudyShell } from './components/LoadingShell'
 import { NotFound } from './components/NotFound'
-import { GamesPage } from './components/GamesPage'
-import { ProfilePage } from './components/ProfilePage'
 import { ProgressPage } from './components/ProgressPage'
 import { StartPage } from './components/StartPage'
 import { Toast } from './components/Toast'
@@ -53,6 +51,30 @@ const Gallery = lazy(() =>
   }),
 )
 
+// The study app (with React Flow), My Games and Profile are their own chunks too (ui-ux 20), so the landing's entry
+// chunk holds none of them. The study app's chunk is asked for with the opening's data (LearnRoute), not after it.
+const importApp = () =>
+  import('./App').catch((cause: unknown) => {
+    throw new LoadFailure("Couldn't load the study app", cause)
+  })
+const App = lazy(importApp)
+const GamesPage = lazy(() =>
+  import('./components/GamesPage').then(
+    (m) => ({ default: m.GamesPage }),
+    (cause: unknown) => {
+      throw new LoadFailure("Couldn't load My Games", cause)
+    },
+  ),
+)
+const ProfilePage = lazy(() =>
+  import('./components/ProfilePage').then(
+    (m) => ({ default: m.ProfilePage }),
+    (cause: unknown) => {
+      throw new LoadFailure("Couldn't load the profile", cause)
+    },
+  ),
+)
+
 const isAvailable = (id: string): id is OpeningId => (AVAILABLE as string[]).includes(id)
 
 interface ProgressReports {
@@ -79,6 +101,7 @@ interface LearnRouteProps extends ProgressReports {
 
 /** Suspends until the opening's data has loaded, then provides it to the study app. */
 function LearnRoute({ id, ...app }: LearnRouteProps) {
+  void importApp().catch(() => undefined) // the code and the data at once; `App` reports a failure
   const data = use(loadOpening(id))
   return (
     <OpeningDataContext.Provider value={data}>
@@ -86,8 +109,6 @@ function LearnRoute({ id, ...app }: LearnRouteProps) {
     </OpeningDataContext.Provider>
   )
 }
-
-const loading = <div data-testid="loading">Loading…</div>
 
 /** The mastery toast's text, "{Opening}: every move Known"; null for an opening the app no longer has. */
 function masteredText(openingId: string): string | null {
@@ -275,19 +296,32 @@ export function Root() {
   const streakNow = streak(progress, at)
 
   let page: ReactNode
+  // Each lazy page has its own boundary (a key per route), so a failed load on one page never sticks to the next.
   if (route.name === 'openings')
     page = (
-      <ErrorBoundary>
-        <Suspense fallback={loading}>
+      <ErrorBoundary key="openings">
+        <Suspense fallback={<GalleryShell side={route.side} />}>
           <Gallery side={route.side} progress={progress} streak={streakNow} />
         </Suspense>
       </ErrorBoundary>
     )
   else if (route.name === 'landing') page = <Landing progress={progress} />
-  else if (route.name === 'profile') page = (
-      <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} account={account} />
+  else if (route.name === 'profile')
+    page = (
+      <ErrorBoundary key="profile" loads="this page">
+        <Suspense fallback={<PageShell section="profile" />}>
+          <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} account={account} />
+        </Suspense>
+      </ErrorBoundary>
     )
-  else if (route.name === 'games') page = <GamesPage query={route.query} account={account} visitSync={visitSync} analysis={analysis} />
+  else if (route.name === 'games')
+    page = (
+      <ErrorBoundary key="games" loads="this page">
+        <Suspense fallback={<PageShell section="games" />}>
+          <GamesPage query={route.query} account={account} visitSync={visitSync} analysis={analysis} />
+        </Suspense>
+      </ErrorBoundary>
+    )
   else if (route.name === 'start') page = <StartPage side={route.side} />
   else if (route.name === 'progress')
     page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
@@ -296,7 +330,7 @@ export function Root() {
   else
     page = (
       <ErrorBoundary key={route.openingId}>
-        <Suspense fallback={loading}>
+        <Suspense fallback={<StudyShell opening={openingById(route.openingId)!} practice={route.mode === 'practice'} />}>
           <LearnRoute
             key={`${route.openingId}:${route.node ?? ''}:${route.mode ?? ''}`}
             id={route.openingId}

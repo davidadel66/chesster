@@ -1,5 +1,4 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import './App.css'
 import { ExplorePanel } from './components/ExplorePanel'
 import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
