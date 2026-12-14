@@ -91,8 +91,6 @@
   --site-lichess: #2b2a28;
   --site-chesscom: #5d9948;
   --bar-sheen: rgba(255, 255, 255, 0.55);
-  --invite-ring: rgba(29, 78, 216, 0.28);
-  --invite-ring-0: rgba(29, 78, 216, 0);
   --focus-ring-soft: rgba(29, 78, 216, 0.15);
   /* Google's sign-in button, light theme (developers.google.com/identity/branding-guidelines). */
   --google-fill: #fff;
@@ -116,8 +114,6 @@
   --shadow-avatar: 0 0 0 3px var(--card-ink), 0 0 0 5px var(--card-gold); /* the player card's avatar ring */
   --shadow-pulse-live: 0 0 0 0 var(--live-ring); /* the "synced" dot's pulse, from */
   --shadow-pulse-live-out: 0 0 0 8px var(--live-ring-0); /* to */
-  --shadow-pulse-invite: 0 0 0 0 var(--invite-ring); /* the first-run invite's pulse */
-  --shadow-pulse-invite-out: 0 0 0 8px var(--invite-ring-0);
   --hero-shadow: rgba(28, 25, 23, 0.22); /* the hero board's shadow blob */
 
   /* Type and motion */
@@ -443,6 +439,7 @@ dialog::backdrop {
 .later-kpis dd,
 .book-tiles dd,
 .pf-stat-value,
+.pf-rating strong,
 .pf-tile-count strong {
   font-family: var(--font-sans);
   font-weight: 600;
@@ -6287,7 +6284,8 @@ button.line-move[aria-expanded='true'] {
 }
 
 /* Profile (redesign) — `#/profile`: the signed-out Sign in (Google, an email link, the tilted board beside),
-   the signed-in player card (dark), the sites as tiles, and Sign out with a quiet Delete account. */
+   the signed-in player card (dark; the page's one object), the sites as open columns under ink rules, and Sign
+   out with a quiet Delete account (ui-ux 10: card-less around the card). */
 
 .pf-page {
   gap: 0;
@@ -6384,43 +6382,6 @@ button.line-move[aria-expanded='true'] {
   flex-direction: column;
   gap: var(--space-5);
   min-width: 0;
-}
-
-.pf-perks {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.pf-perks li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  background: var(--surface);
-  font-size: var(--fs-13);
-  font-weight: 500;
-}
-
-.pf-perk-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--success-bg);
-  color: var(--success);
-}
-
-.pf-perk-icon.pf-perk-flame {
-  background: var(--flame-bg);
-  color: var(--flame);
 }
 
 /* Google's button: white, a 1px stroke inside the edge, 12px | G | 10px | text | 12px, 14/20 medium. */
@@ -6532,73 +6493,82 @@ button.line-move[aria-expanded='true'] {
   border-color: var(--danger);
 }
 
-.pf-send,
-.pf-cc-connect {
+/* A field's submit (Send link, Connect): a text button in the accent beside its input, tinted on hover; muted
+   until the field has something to send. */
+.pf-submit {
   display: inline-flex;
   flex: none;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-width: 104px;
   height: 42px;
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--accent);
+  font-size: var(--fs-14);
+  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
+}
+
+.pf-submit:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.pf-submit:disabled {
+  color: var(--border-soft);
+  cursor: default;
 }
 
 .pf-cc-connect {
   height: 40px;
-  min-width: 96px;
 }
 
-.pf-send:disabled,
-.pf-cc-connect:disabled {
-  cursor: default;
-  opacity: 0.55;
-}
-
+/* The link is on its way: one line on the page (ui-ux 10), the address muted, then Resend and Change as links
+   (on a phone they wrap together onto a second line). */
 .pf-sent {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-3) var(--space-4);
-  padding: var(--space-4);
-  border: 1px solid var(--success-border);
-  border-radius: var(--radius-pop);
-  background: var(--success-bg);
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  font-size: var(--fs-14);
+}
+
+.pf-sent-head,
+.pf-sent-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.pf-sent-actions {
+  column-gap: var(--space-3);
 }
 
 .pf-sent-icon {
   display: inline-flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  background: var(--surface);
   color: var(--success);
 }
 
-.pf-sent-text {
-  display: flex;
-  flex: 1 1 160px;
-  flex-direction: column;
-  min-width: 0;
-  font-size: var(--fs-14);
+.pf-sent-icon svg {
+  width: 16px;
+  height: 16px;
 }
 
-.pf-sent-text span {
+.pf-sent-to {
+  min-width: 0;
   color: var(--muted);
   font-size: var(--fs-13);
   overflow-wrap: anywhere;
 }
 
-.pf-sent-actions {
-  display: flex;
-  gap: var(--space-4);
-}
-
-/* The decorative board: smaller than the landing's. (Not faded: its muted labels must keep 4.5:1.) */
+/* The decorative board: smaller than the landing's, alone (no made-up figures beside it, ui-ux 10). */
 .pf-signin-visual {
   position: relative;
   min-width: 0;
@@ -6606,92 +6576,6 @@ button.line-move[aria-expanded='true'] {
 
 .pf-hero {
   height: 460px;
-}
-
-.pf-float {
-  position: absolute;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
-  font-size: var(--fs-13);
-  font-weight: 600;
-}
-
-.pf-float-sync {
-  top: 10%;
-  left: 6%;
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.pf-float-games {
-  right: 0;
-  bottom: 8%;
-  width: 240px;
-}
-
-.pf-float-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  margin-bottom: var(--space-2);
-  color: var(--muted);
-  font-weight: 500;
-}
-
-.pf-float-head strong {
-  color: var(--text);
-  font-family: var(--font-serif);
-  font-size: var(--fs-28);
-  font-weight: 400;
-}
-
-.pf-teaser {
-  display: flex;
-  gap: 3px;
-  height: 44px;
-}
-
-.pf-teaser-seg {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  min-width: 0;
-  padding: 0 var(--space-2);
-  overflow: hidden;
-  border-top: 3px solid var(--seg);
-  background: var(--surface-2);
-  font-size: var(--fs-11);
-  line-height: 1.2;
-  white-space: nowrap;
-  transform-origin: left;
-}
-
-.pf-teaser-seg strong {
-  font-size: var(--fs-13);
-}
-
-.pf-teaser-seg span {
-  color: var(--muted);
-}
-
-.pf-seg-book {
-  --seg: var(--stage-book);
-}
-
-.pf-seg-after-book {
-  --seg: var(--stage-after-book);
-}
-
-.pf-seg-middlegame {
-  --seg: var(--stage-middlegame);
-}
-
-.pf-seg-endgame {
-  --seg: var(--stage-endgame);
 }
 
 .pf-live-dot {
@@ -6709,10 +6593,11 @@ button.line-move[aria-expanded='true'] {
 
 /* ---- Signed in ---- */
 
+/* Signed in: the card, the sites and the foot, 48px apart (a section's gap). */
 .pf-hub {
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
+  gap: var(--space-7);
   width: calc(100% - 2 * var(--page-gutter));
   max-width: 880px;
   margin: var(--space-7) auto 0;
@@ -6809,36 +6694,41 @@ button.line-move[aria-expanded='true'] {
   color: var(--card-ink-muted);
 }
 
+/* The ratings: text rows on the card (ui-ux 10), site · speed, the rating, the trend; the columns line up. */
 .pf-ratings {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: auto auto auto;
+  align-items: baseline;
+  row-gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .pf-rating {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3) var(--space-2) var(--space-2);
-  border: 1px solid var(--card-ink-line);
-  border-radius: var(--radius-control);
-  background: var(--card-ink-fill);
-  font-size: var(--fs-12);
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: baseline;
 }
 
-.pf-rating strong {
-  font-size: var(--fs-20);
-}
-
-.pf-rating-speed {
+.pf-rating-name {
   color: var(--card-ink-muted);
+  font-size: var(--fs-13);
+}
+
+/* The gaps are paddings, so a column no row fills (no trend anywhere) takes no room. */
+.pf-rating strong {
+  padding-left: var(--space-3);
+  font-size: var(--fs-20);
+  letter-spacing: -0.01em;
+  text-align: right;
 }
 
 .pf-rating em {
+  padding-left: var(--space-2);
   color: var(--card-ink-muted);
+  font-size: var(--fs-12);
   font-style: normal;
   font-weight: 600;
 }
@@ -6939,13 +6829,14 @@ button.line-move[aria-expanded='true'] {
 }
 
 .pf-section {
-  margin: var(--space-4) 0 0;
+  margin: 0 0 var(--space-4);
 }
 
+/* The sites: two open columns, each under a 2px ink rule (ui-ux 10); stacked on phones. */
 .pf-tiles {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-6);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -6956,21 +6847,8 @@ button.line-move[aria-expanded='true'] {
   flex-direction: column;
   gap: var(--space-4);
   min-width: 0;
-  padding: var(--space-5);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-  box-shadow: var(--shadow-pop);
-}
-
-.pf-tile[data-state='not-connected'] {
-  border-style: dashed;
-  background: var(--bg);
-}
-
-.pf-tile[data-invite] {
-  border: 1px solid var(--invite-ring);
-  background: var(--surface);
+  padding-top: var(--space-4);
+  border-top: 2px solid var(--text);
 }
 
 .pf-tile-head {
@@ -7038,18 +6916,19 @@ button.line-move[aria-expanded='true'] {
   height: 10px;
 }
 
+/* "170 games" (the inline number role) and the sync state, on one baseline. */
 .pf-tile-figures {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: baseline;
   justify-content: space-between;
   gap: var(--space-2) var(--space-5);
 }
 
 .pf-tile-count {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  gap: var(--space-2);
 }
 
 .pf-tile-count strong {
@@ -7060,15 +6939,18 @@ button.line-move[aria-expanded='true'] {
 
 .pf-tile-count span {
   color: var(--muted);
-  font-size: var(--fs-12);
+  font-size: var(--fs-13);
 }
 
 .pf-tile-synced {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--space-2);
   min-width: 0;
-  padding-bottom: var(--space-1);
+}
+
+.pf-tile-synced > :not(.pf-status-text) {
+  align-self: center;
 }
 
 .pf-status-text {
@@ -7095,6 +6977,7 @@ button.line-move[aria-expanded='true'] {
   flex: 1 1 180px;
 }
 
+/* A small secondary button (My Games' analysis Retry). */
 .btn-secondary.pf-small {
   padding: var(--space-2) var(--space-3);
   font-size: var(--fs-13);
@@ -7134,8 +7017,10 @@ button.line-move[aria-expanded='true'] {
   font-weight: 500;
 }
 
+/* Lichess's sign-in: its own dark button, as wide as its words (full width on phones). */
 .pf-connect-lichess {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
@@ -7156,20 +7041,23 @@ button.line-move[aria-expanded='true'] {
   opacity: 0.6;
 }
 
+/* The ··· menu's toggle: a bare icon, tinted on hover. */
 .pf-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   width: 32px;
   height: 32px;
-  border: 1px solid var(--border);
+  margin-right: calc(-1 * var(--space-2));
+  border: 0;
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: none;
   color: var(--muted);
   cursor: pointer;
 }
 
-.pf-icon-btn:hover:not(:disabled) {
+.pf-icon-btn:hover:not(:disabled),
+.pf-icon-btn[aria-expanded='true'] {
   background: var(--hover);
   color: var(--text);
 }
@@ -7225,13 +7113,28 @@ button.line-move[aria-expanded='true'] {
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  margin-top: var(--space-5);
-  padding-top: var(--space-5);
+  padding-top: var(--space-4);
   border-top: 1px solid var(--border);
 }
 
 .pf-foot .pf-notice {
   flex-basis: 100%;
+}
+
+/* Sign out: a text button, its text on the column's edge; tinted on hover. */
+.pf-text-btn {
+  margin-left: calc(-1 * var(--space-2));
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: 500;
+}
+
+.pf-text-btn:hover {
+  background: var(--hover);
 }
 
 .pf-quiet-danger {
@@ -7275,22 +7178,8 @@ button.line-move[aria-expanded='true'] {
   .pf-signin-panel > *,
   .pf-card,
   .pf-tile,
-  .pf-float,
   .pf-sent {
     animation: pf-rise 0.5s var(--ease-out) backwards;
-  }
-
-  .pf-perks,
-  .pf-float-sync {
-    animation-delay: 0.1s;
-  }
-
-  .pf-float-games {
-    animation-delay: 0.3s;
-  }
-
-  .pf-teaser-seg {
-    animation: pf-grow-x 0.7s var(--ease-out) 0.4s backwards;
   }
 
   .pf-days span {
@@ -7303,12 +7192,6 @@ button.line-move[aria-expanded='true'] {
 
   .pf-live-dot:not([data-error]) {
     animation: pf-live 2s infinite;
-  }
-
-  .pf-tile[data-invite] {
-    animation:
-      pf-rise 0.5s var(--ease-out) backwards,
-      pf-invite 2.4s ease-in-out 1s infinite;
   }
 
   .pf-bar-fill {
@@ -7333,12 +7216,6 @@ button.line-move[aria-expanded='true'] {
   from {
     opacity: 0;
     transform: translateY(12px);
-  }
-}
-
-@keyframes pf-grow-x {
-  from {
-    transform: scaleX(0);
   }
 }
 
@@ -7373,16 +7250,6 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-@keyframes pf-invite {
-  0%,
-  100% {
-    box-shadow: var(--shadow-pulse-invite);
-  }
-  50% {
-    box-shadow: var(--shadow-pulse-invite-out);
-  }
-}
-
 @media (max-width: 760px) {
   .pf-title {
     font-size: var(--fs-34);
@@ -7395,23 +7262,19 @@ button.line-move[aria-expanded='true'] {
     margin-top: var(--space-2);
   }
 
+  /* The board's shadow is wider than a phone: the page clips it at the screen's edges (clipping the board's own
+     box would cut the shadow off flat under the board). */
+  .pf-page {
+    overflow-x: clip;
+  }
+
   .pf-signin-visual {
     order: -1;
-    overflow-x: clip;
   }
 
   .pf-signin .pf-hero {
     margin: calc(-1 * var(--space-7)) 0 calc(-1 * var(--space-8));
     transform: scale(0.75);
-  }
-
-  .pf-float-sync {
-    top: 2%;
-  }
-
-  .pf-float-games {
-    bottom: 0;
-    width: 196px;
   }
 
   .pf-state,
@@ -7434,9 +7297,8 @@ button.line-move[aria-expanded='true'] {
   }
 
   .pf-ratings {
-    flex-direction: row;
-    flex-wrap: wrap;
     width: 100%;
+    grid-template-columns: max-content max-content 1fr;
   }
 
   .pf-stats {
@@ -7462,5 +7324,9 @@ button.line-move[aria-expanded='true'] {
 
   .pf-tiles {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pf-connect-lichess {
+    align-self: stretch;
   }
 }
