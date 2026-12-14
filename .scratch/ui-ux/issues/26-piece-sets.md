@@ -1,6 +1,6 @@
 # 26: More piece sets
 
-Status: built (feat/ui-ux-26)
+Status: done (merged into feat/ui-ux at 53d3242)
 
 Blocked by: 14 (the settings popover and `chess-tree:prefs`), 15 (the Credits page that names the sets)
 
