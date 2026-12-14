@@ -1,4 +1,4 @@
-import { OPENINGS, openingById } from '../openings'
+import { OPENINGS, SIDE_LABEL, openingById } from '../openings'
 import type { Side } from '../openings'
 import { isGameSpeed } from '../progress/progress'
 import type { GameSpeed, GameSummary } from '../progress/progress'
@@ -240,7 +240,6 @@ export const focusOf = (stage: StageName): StageFocus => (stage === 'book' || st
 export const STAGE_LABEL: Record<StageName, string> = { book: 'Book', afterBook: 'After book', middlegame: 'Middlegame', endgame: 'Endgame' }
 export const SPEED_LABEL: Record<GameSpeed, string> = { blitz: 'Blitz', rapid: 'Rapid', classical: 'Classical' }
 export const RESULT_LABEL: Record<GameSummary['result'], string> = { win: 'Won', draw: 'Drew', loss: 'Lost' }
-export const SIDE_LABEL: Record<Side, string> = { white: 'White', black: 'Black' }
 
 /** "{Opening} as {Side}" for an opening id. */
 export function openingLabel(id: string): string {

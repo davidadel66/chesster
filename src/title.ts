@@ -1,4 +1,4 @@
-import { AVAILABLE, openingById } from './openings'
+import { isAvailable, openingById } from './openings'
 import type { Route } from './route'
 
 // The tab's title (ui-ux ticket 03): the page, then the app. Root sets the routes' titles; the study app refines its
@@ -32,7 +32,7 @@ export function pageTitle(route: Route): string {
     case 'start':
       return `Start · ${APP}`
     case 'learn': {
-      const opening = (AVAILABLE as string[]).includes(route.openingId) ? openingById(route.openingId) : undefined
+      const opening = isAvailable(route.openingId) ? openingById(route.openingId) : undefined
       return opening === undefined ? `Not found · ${APP}` : `${opening.name} · ${APP}`
     }
   }

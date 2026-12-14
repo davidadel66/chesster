@@ -1,4 +1,5 @@
 import { defaultPieces } from 'react-chessboard'
+import { SIDE_LABEL } from '../openings'
 import type { Side } from '../openings'
 
 /**
@@ -18,7 +19,7 @@ export function SideChip({ side, testId }: { side: Side; testId?: string }) {
   return (
     <span className="side-chip" data-testid={testId}>
       <SideMark side={side} />
-      as {side === 'white' ? 'White' : 'Black'}
+      as {SIDE_LABEL[side]}
     </span>
   )
 }

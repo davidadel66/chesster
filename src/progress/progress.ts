@@ -462,28 +462,28 @@ export function stateCounts(p: Progress, openingId: string): Record<MoveState, n
   return counts
 }
 
-/** How many of the opening's moves, punishes included, are due at `now` (from its index). */
+/** How many of the opening's moves are due at `now` (from its index; punishes never: see `dueTotal`). */
 export function dueCount(p: Progress, openingId: string, now: number): number {
   return dueTotal(p, now, openingId)
 }
 
 /**
- * How many of your moves (punishes included) are due at `now` across the index: every opening, or only
- * `openingId`. A move in several openings counts once.
+ * How many of your moves are due at `now` across the index: every opening, or only `openingId`. A move in several
+ * openings counts once. Punishes never count (decisions #16): every due count leads to Lines, which plans only your
+ * moves, and Punish picks its due punishes first by itself.
  */
 export function dueTotal(p: Progress, now: number, openingId?: string): number {
   const keys = new Set<string>()
   for (const [id, entry] of Object.entries(p.openingIndex)) {
     if (openingId !== undefined && id !== openingId) continue
     for (const k of entry.moves) keys.add(k)
-    for (const k of entry.punishes) keys.add(k)
   }
   return [...keys].filter((k) => isDue(p, k, now)).length
 }
 
 /**
- * Where "Review · N due" goes (ui-ux 4.1, decisions #10): of `openingIds`, the opening with the most moves due
- * at `now` (`dueCount`, punishes included), with that count; between equal counts the one practised last (as
+ * Where "Review · N due" goes (ui-ux 4.1, decisions #10, #16): of `openingIds`, the opening with the most moves of
+ * yours due at `now` (`dueCount`), with that count; between equal counts the one practised last (as
  * `lastPractisedOpening`; a review both share goes to the earlier in `openingIds`). Null when none has a move due.
  */
 export function reviewTarget(p: Progress, now: number, openingIds: readonly string[]): { openingId: string; due: number } | null {

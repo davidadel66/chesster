@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { PointerEvent } from 'react'
-import { SIDE_LABEL, formatPawns, formatPercent } from '../analysis/aggregate'
+import { formatPawns, formatPercent } from '../analysis/aggregate'
 import { CURVE_MOVES, EXIT_MOVES, openingName } from '../analysis/book'
 import type { BookExitBin, CurveSeries, DumbbellRow } from '../analysis/book'
+import { SIDE_LABEL } from '../openings'
 import { useWidth } from './useWidth'
 
 /** The three ways a book ends, stacked from the bottom (spec "Who leaves the book, when"). */

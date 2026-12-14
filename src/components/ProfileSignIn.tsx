@@ -104,7 +104,7 @@ export function SignIn({ farewell }: { farewell: Notice | null }) {
             <span className="pf-sent-head">
               <span className="pf-sent-icon">{Icon.mail}</span>
               <strong>Check your inbox</strong>
-              <span className="pf-sent-to" data-testid="signin-sent-to">
+              <span className="pf-sent-to" data-testid="signin-sent-to" title={sent.to}>
                 {sent.to}
               </span>
             </span>

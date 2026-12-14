@@ -1,6 +1,7 @@
 import { Component } from 'react'
 import type { ReactNode } from 'react'
 import { LoadFailure } from '../loadFailure'
+import { reloadingForUpdate } from '../pwa/register'
 import { SiteHeader } from './SiteHeader'
 import type { SiteSection } from './SiteHeader'
 
@@ -66,7 +67,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, { failed: 'load
     const { failed } = this.state
     if (failed === null) return this.props.children
     if (this.props.fallback !== undefined) return this.props.fallback
-    const fallback = failed === 'load' ? <LoadError what={this.props.loads} /> : <RenderError />
+    // A file a newer version took away: the page is already loading again in that version (decisions #19).
+    const fallback = failed === 'render' ? <RenderError /> : reloadingForUpdate() ? null : <LoadError what={this.props.loads} />
     if (this.props.section === undefined) return fallback
     return (
       <div className="error-page">

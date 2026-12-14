@@ -3,6 +3,9 @@
  * gallery, My Games, Profile, Supabase, the other font subsets) is cached the first time it is used, cache-first.
  * The files are content-hashed, so a cached one never goes stale; the version in the name is bumped only if what
  * this cache holds changes, and the page then deletes the old one (`staleCaches`).
+ *
+ * `vite.config.ts` imports this file, so `tsconfig.node.json` (nodenext) compiles it too: keep it free of relative
+ * imports (an extensionless one fails there) and of DOM types.
  */
 export const RUNTIME_CACHE = 'chesster-assets-v1'
 

@@ -3864,6 +3864,12 @@ button.line-move[aria-expanded='true'] {
   height: 44px;
 }
 
+/* The settings gear's place in the study header's end slot (the gear is an .icon-button there). */
+.header-tools > .loading-gear {
+  width: 32px;
+  height: 32px;
+}
+
 /* The icon toggle: two bare 44px targets; the mode you're in is drawn on a tint smaller than its target. */
 .button-group--icons {
   gap: 0;
@@ -4515,6 +4521,27 @@ button.line-move[aria-expanded='true'] {
 
 .loading-drill-head {
   min-height: 36px;
+}
+
+/* Between 761 and 1099px: the places of Practice's header rows (the line's name, the chapter, the plan's dots and
+   the toggle), at their sizes so they wrap as the real ones do, and unseen: the shell is the board's block alone. */
+.loading-drill-head.practice-head {
+  visibility: hidden;
+}
+
+.loading-head-name {
+  height: 36px;
+}
+
+.loading-chapter {
+  width: 224px;
+  height: 24px;
+  margin-right: auto;
+}
+
+.loading-dots {
+  width: 148px;
+  height: 10px;
 }
 
 /* Explore: the tree's column and the moves panel's, empty, around the eval bar and the board. */
@@ -5689,24 +5716,19 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-/* Reset progress: a quiet text button under a hairline at the end, behind a confirmation dialog. */
+/* Reset progress: a quiet text button (.text-button) under a hairline at the end, behind a confirmation dialog;
+   its text on the column's edge, a little larger, tinted on hover. */
 .progress-reset {
   padding-top: var(--space-4);
   border-top: 1px solid var(--border);
 }
 
-.progress-reset-button {
+.text-button.progress-reset-button {
   margin-left: calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--muted);
   font-size: var(--fs-13);
-  font-weight: 500;
 }
 
-.progress-reset-button:hover {
+.text-button.progress-reset-button:hover {
   background: var(--hover);
   color: var(--danger);
 }
@@ -7952,8 +7974,9 @@ body:has(.app--compact) .toast-region {
   height: 40px;
 }
 
-/* The link is on its way: one line on the page (ui-ux 10), the address muted, then Resend and Change as links
-   (on a phone they wrap together onto a second line). */
+/* The link is on its way: one line on the page (ui-ux 10), the address muted, then Resend and Change as links.
+   A long address gives way (cut short, whole on hover) so the links keep the line; only when the line can't hold
+   the heading, some of the address and the links (a phone) do the links wrap together onto a second line. */
 .pf-sent {
   display: flex;
   flex-wrap: wrap;
@@ -7966,13 +7989,22 @@ body:has(.app--compact) .toast-region {
 .pf-sent-head,
 .pf-sent-actions {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
 
+.pf-sent-head {
+  flex: 1 1 0;
+  min-width: 15rem;
+}
+
+.pf-sent-head strong {
+  flex: none;
+}
+
 .pf-sent-actions {
+  flex: none;
   column-gap: var(--space-3);
 }
 
@@ -7989,9 +8021,11 @@ body:has(.app--compact) .toast-region {
 
 .pf-sent-to {
   min-width: 0;
+  overflow: hidden;
   color: var(--muted);
   font-size: var(--fs-13);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The decorative board: smaller than the landing's, alone (no made-up figures beside it, ui-ux 10). */
@@ -8403,12 +8437,6 @@ body:has(.app--compact) .toast-region {
   flex: 1 1 180px;
 }
 
-/* A small secondary button (My Games' analysis Retry). */
-.btn-secondary.pf-small {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-13);
-}
-
 .pf-analysis-label {
   margin-bottom: var(--space-2);
   color: var(--muted);
@@ -8547,19 +8575,15 @@ body:has(.app--compact) .toast-region {
   flex-basis: 100%;
 }
 
-/* Sign out: a text button, its text on the column's edge; tinted on hover. */
-.pf-text-btn {
+/* Sign out: a text button (.text-button) in the text colour and the page's size, its text on the column's edge;
+   tinted on hover. */
+.text-button.pf-text-btn {
   margin-left: calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
   color: var(--text);
   font-size: var(--fs-14);
-  font-weight: 500;
 }
 
-.pf-text-btn:hover {
+.text-button.pf-text-btn:hover {
   background: var(--hover);
 }
 

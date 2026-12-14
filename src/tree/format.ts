@@ -86,6 +86,13 @@ export function replayUcis(uciMoves: string[]): { san: string; uci: string; fen:
   return uciMoves.map((uci) => ({ san: playUci(chess, uci).san, uci, fen: chess.fen() }))
 }
 
+/** Where a trunk ends, for an opening's mini board: the position after it and its last move's squares. */
+export function trunkEnd(trunk: string[]): { fen: string; lastMove: [string, string] } {
+  const line = replayUcis(trunk)
+  const last = trunk[trunk.length - 1]
+  return { fen: line[line.length - 1].fen, lastMove: [last.slice(0, 2), last.slice(2, 4)] }
+}
+
 /** The leaf reached from root by always taking the first child (the main line); 'root' if root has no children. */
 export function mainLineLeaf(band: BandTree): string {
   let id = 'root'

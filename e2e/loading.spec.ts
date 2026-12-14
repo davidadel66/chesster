@@ -107,6 +107,31 @@ test('390×844: the study shell fits the phone (no sideways scroll), its block a
   expect(await box(page.locator('header.app-header')), 'the same header height').toEqual(heldHead);
 });
 
+for (const [width, height] of [
+  [1000, 800],
+  [820, 800],
+  [1000, 1200],
+]) {
+  test(`${width}×${height}: Practice's shell holds the header's rows of controls too (no side panels), so the board lands where the block was (review pages-spec-3)`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const release = await hold(page, STUDY_APP);
+    await page.goto('/#/learn/italian?mode=practice');
+    const shell = page.getByTestId('loading');
+    await expect(shell).toBeVisible();
+    const held = await box(shell.getByTestId('loading-board'));
+    expect(held.height).toBe(held.width);
+    release();
+    await expect(page.getByTestId('drill-status')).toHaveText('Your move');
+    // One line of name, as the Italian's first line has here.
+    await expect(page.getByTestId('practice-line-name')).toBeVisible();
+    expect((await page.getByTestId('practice-line-name').boundingBox())!.height).toBeLessThan(40);
+    const board = await box(page.locator('.practice-board .board-wrapper'));
+    expect(board.width).toBe(held.width);
+    expect(board.x).toBe(held.x);
+    expect(Math.abs(board.y - held.y), 'the board lands where the block was').toBeLessThanOrEqual(1);
+  });
+}
+
 /** The running animation's name on `el` ('none' when there is none). */
 const animationOf = (el: unknown) =>
   (globalThis as unknown as { getComputedStyle(e: unknown): { animationName: string } }).getComputedStyle(el).animationName;
@@ -184,4 +209,27 @@ test('a failed My Games chunk does not stick: going on to Profile loads Profile'
   await page.evaluate(() => ((globalThis as unknown as { location: { hash: string } }).location.hash = '#/profile'));
   await expect(page.getByTestId('profile-page')).toBeVisible();
   await expect(page.getByTestId('load-error')).toHaveCount(0);
+});
+
+test('the study route names its tab while it loads and when it fails, never the page before (review pages-correctness-2)', async ({ page }) => {
+  await installFakeSupabase(page);
+  await page.goto('/#/progress');
+  await expect(page).toHaveTitle('Progress · chesster');
+  const release = await hold(page, STUDY_APP);
+  await page.evaluate(() => ((globalThis as unknown as { location: { hash: string } }).location.hash = '#/learn/italian?mode=practice'));
+  await expect(page.getByTestId('loading')).toBeVisible();
+  await expect(page).toHaveTitle('Italian Game · chesster');
+  release();
+  await expect(page.getByTestId('drill-status')).toHaveText('Your move');
+  await expect(page).toHaveTitle('Italian Game · Practice · chesster'); // the study app refines it
+
+  // A fresh load (a hash-only goto keeps the app, its study chunk already in), with the study chunk failing.
+  await page.unrouteAll();
+  await page.route(STUDY_APP, (route) => route.abort());
+  await page.goto('about:blank');
+  await page.goto('/#/games');
+  await expect(page).toHaveTitle('My Games · chesster');
+  await page.evaluate(() => ((globalThis as unknown as { location: { hash: string } }).location.hash = '#/learn/sicilian'));
+  await expect(page.getByTestId('load-error')).toBeVisible();
+  await expect(page).toHaveTitle('Sicilian Defense · chesster');
 });

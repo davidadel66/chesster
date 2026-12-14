@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { SiteHeader } from '../components/SiteHeader'
 import { StreakChip } from '../components/StreakChip'
 import stats from '../data/openings.stats.json'
+import { SIDES, SIDE_LABEL } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import { readiness } from '../progress/readiness'
 import type { Progress } from '../progress/progress'
@@ -16,10 +17,6 @@ const LISTS: Record<Side, OpeningConfig[]> = {
   white: galleryList('white', stats.openings),
   black: galleryList('black', stats.openings),
 }
-const SIDES: { side: Side; label: string }[] = [
-  { side: 'white', label: 'White' },
-  { side: 'black', label: 'Black' },
-]
 const WHEEL_STEP = 60 // accumulated |deltaY| px per opening
 /** At this width and under, the stage sits over the stats and the page scrolls (App.css), so the wheel is the page's. */
 const STACKED = '(max-width: 760px)'
@@ -134,15 +131,15 @@ function GalleryScreens({ side, progress, streak }: GalleryProps) {
         <div className="button-group" role="group" aria-label="Side" data-testid="gallery-side">
           {SIDES.map((s) => (
             <button
-              key={s.side}
+              key={s}
               type="button"
-              data-testid={`gallery-side-${s.side}`}
-              aria-pressed={s.side === side}
+              data-testid={`gallery-side-${s}`}
+              aria-pressed={s === side}
               onClick={() => {
-                if (s.side !== side) window.location.hash = openingsHash(s.side)
+                if (s !== side) window.location.hash = openingsHash(s)
               }}
             >
-              {s.label}
+              {SIDE_LABEL[s]}
             </button>
           ))}
         </div>
