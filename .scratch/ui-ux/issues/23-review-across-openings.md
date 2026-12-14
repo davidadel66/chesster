@@ -1,6 +1,6 @@
 # 23: Review across openings
 
-Status: built (feat/ui-ux-23)
+Status: done (merged into feat/ui-ux at 938c47e)
 
 Blocked by: 16 (the review target helper and the stop's primary action on Enter)
 
