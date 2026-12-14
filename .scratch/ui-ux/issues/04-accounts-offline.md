@@ -1,6 +1,6 @@
 # 04: Accounts offline
 
-Status: built (feat/ui-ux-04)
+Status: done (merged into feat/ui-ux at b0175a3)
 
 Blocked by: 01 (tokens; the notice line's style)
 
