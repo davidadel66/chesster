@@ -1,6 +1,6 @@
 # 20: Split the entry chunk; a board-shaped loading shell
 
-Status: built (feat/ui-ux-20)
+Status: done (merged into feat/ui-ux at 84ae4a8)
 
 Blocked by: 03, 15, 18 (each adds to `Root.tsx`'s routes and title effect; this ticket restructures Root's imports)
 
