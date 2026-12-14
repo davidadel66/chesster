@@ -13,10 +13,18 @@ import { ReplyChips } from './ReplyChips'
 import { optionArrows, optionsAt } from './replyOptions'
 import { StepIcon } from './StepIcon'
 import { StudyBoard } from './StudyBoard'
+import { useMediaQuery } from './useMediaQuery'
 
 export const REPLAY_START_DELAY_MS = 500
 export const REPLAY_STEP_MS = 900
 export const BOARD_ANIMATION_MS = 300
+
+/**
+ * A short window (laptops, ui-ux 05): the board is limited by height, so the note leaves the board column for
+ * the moves panel, under the opening. Not on phones, where everything is one column. The same breakpoints as
+ * `--board-h` in App.css.
+ */
+export const SHORT_WINDOW = '(max-height: 820px) and (min-width: 761px)'
 
 /** The replies' arrows: opaque paths (each arrow's colour carries its alpha), a little slimmer than the default. */
 const ARROW_OPTIONS = { ...defaultArrowOptions, opacity: 1, arrowWidthDenominator: 6 }
@@ -128,6 +136,16 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
   // The board faces your side: the opponent's material row on top, yours at the bottom.
   const you = config.learner
   const opponent = you === 'white' ? 'black' : 'white'
+  const noteInPanel = useMediaQuery(SHORT_WINDOW)
+  const note = (
+    <MoveNote
+      className={noteInPanel ? 'study-note note-side' : 'study-note note-below'}
+      label={view.label}
+      note={view.note}
+      name={atCursor ? openingNameAt(graph, atCursor, config.name) : undefined}
+      mainLine={atCursor !== null && isMainLine(graph, atCursor)}
+    />
+  )
 
   return (
     <>
@@ -155,13 +173,7 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
           onPlayOn={() => onPlayOn(moves.map((m) => m.uci))}
           botRating={botRating}
         />
-        <MoveNote
-          className="note-below"
-          label={view.label}
-          note={view.note}
-          name={atCursor ? openingNameAt(graph, atCursor, config.name) : undefined}
-          mainLine={atCursor !== null && isMainLine(graph, atCursor)}
-        />
+        {!noteInPanel && note}
       </section>
 
       <aside className="moves-panel">
@@ -175,6 +187,8 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
             {formatPercent(node.pathShare)} of games · {node.games.toLocaleString('en-US')} games
           </p>
         </div>
+
+        {noteInPanel && note}
 
         <div className="step-buttons">
           <button

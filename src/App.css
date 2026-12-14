@@ -177,13 +177,14 @@
   --board-gap: var(--space-3);
   --study-pad-x: var(--space-4); /* the Explore board column hugs the board: just this much on each side */
   --note-min-h: 104px;
-  --options-h: 40px; /* the reply chips under the Explore board */
-  /* 620px at 1440×900; smaller windows shrink it so the reply chips and the note still fit under it. */
-  --board-size: min(
-    620px,
-    calc(100vh - var(--header-h) - var(--space-5) - var(--space-3) - var(--options-h) - var(--space-3) - var(--note-min-h) - var(--space-4)),
-    calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 2 * var(--study-pad-x))
-  );
+  --options-h: 48px; /* the replies under the Explore board: two text lines and the share bar */
+  /* Explore's board: 620px at 1440×900; smaller windows shrink it so the replies and the note still fit under it
+     (the height term) beside the tree and the moves panel (the width term), never below 240px. The terms change
+     with the layout (ui-ux 05): a short window moves the note to the moves panel, a tablet puts the tree in a
+     drawer, a phone is one column that scrolls. */
+  --board-h: calc(100vh - var(--header-h) - var(--space-5) - var(--space-3) - var(--options-h) - var(--space-3) - var(--note-min-h) - var(--space-4));
+  --board-w: calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 2 * var(--study-pad-x));
+  --board-size: max(240px, min(620px, var(--board-h), var(--board-w)));
   /* A bot game: 680px at 1440×900, between its two label rows (20px + 12px gap each). */
   --practice-board-size: min(
     680px,
@@ -199,6 +200,13 @@
 @media (min-width: 1100px) {
   :root {
     --drill-board-size: min(680px, calc(100vh - var(--header-h) - 156px), calc(100vw - 2 * var(--drill-pad-x) - 2 * (180px + var(--space-7))));
+  }
+}
+
+/* Explore on a short window: the note sits in the moves panel (ExplorePanel's SHORT_WINDOW), not under the board. */
+@media (max-height: 820px) and (min-width: 761px) {
+  :root {
+    --board-h: calc(100vh - var(--header-h) - var(--space-5) - var(--space-3) - var(--options-h) - var(--space-4));
   }
 }
 
@@ -558,8 +566,7 @@ dialog::backdrop {
       .step-buttons button,
       .g-nav button,
       .practice-actions button,
-      .tree-header button,
-      .reply-option
+      .tree-header button
     ) {
     transition:
       transform 150ms var(--ease-out),
@@ -575,8 +582,7 @@ dialog::backdrop {
       .step-buttons button,
       .g-nav button,
       .practice-actions button,
-      .tree-header button,
-      .reply-option
+      .tree-header button
     ):hover:not(:disabled) {
     transform: translateY(-1px);
     box-shadow: var(--shadow-sm);
@@ -589,8 +595,7 @@ dialog::backdrop {
       .step-buttons button,
       .g-nav button,
       .practice-actions button,
-      .tree-header button,
-      .reply-option
+      .tree-header button
     ):active:not(:disabled) {
     transform: scale(0.98);
   }
@@ -727,87 +732,115 @@ dialog::backdrop {
   min-height: var(--note-min-h);
 }
 
-/* ---- Reply chips: the replies at the cursor, under the board (or the end of the line) ---- */
+/* ---- Replies: the replies at the cursor under the board, one ruled row of text cells (or the end of the line) ---- */
 
 .reply-options {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr)); /* the tree keeps up to five replies */
+  display: flex;
+  flex-wrap: wrap; /* the last resort: a row too narrow for its replies' moves takes a second line */
   flex-shrink: 0;
-  gap: var(--space-2);
   box-sizing: border-box;
-  width: calc(var(--eval-w) + var(--board-gap) + var(--board-size)); /* as wide as the note */
-  height: var(--options-h);
+  width: calc(var(--eval-w) + var(--board-gap) + var(--board-size)); /* as wide as the eval bar + board */
+  min-height: var(--options-h);
 }
 
+/* One cell: the reply and its share, your move under it, then the share as a bar. Hairlines between cells. */
 .reply-option {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
-  justify-content: center;
-  gap: 1px;
-  min-width: 0;
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
-  box-shadow: var(--shadow-sm);
+  gap: 2px;
+  min-width: min-content; /* never narrower than its reply: the row wraps instead */
+  box-sizing: border-box;
+  padding: var(--space-1) var(--space-3) 0;
+  border: 0;
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
   text-align: left;
+  cursor: pointer;
 }
 
-.reply-option:hover,
-.reply-option[data-hovered='true'] {
-  border-color: var(--accent);
+.reply-option:first-child {
+  padding-left: 0;
+  border-left: 0;
 }
 
+/* The reply, then its share on the same line when the cell has room for both; else the share wraps onto a
+   second line that the fixed height hides (the bar still shows it). */
 .reply-option-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-2);
+  column-gap: var(--space-2);
+  height: 16px;
+  overflow: hidden;
 }
 
-.reply-option-move,
+.reply-option-move {
+  flex: none;
+  font-size: var(--fs-13);
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.reply-option-share {
+  flex: none;
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 16px;
+}
+
+/* Your move under the reply: cut before the reply ever is (it adds nothing to the cell's minimum width). */
 .reply-option-yours {
+  width: 0;
+  min-width: 100%;
+  min-height: 15px;
   overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: 15px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.reply-option-move {
-  font-size: var(--fs-13);
-  font-weight: 600;
-  line-height: 16px;
+.reply-option-bar {
+  display: block;
+  height: 2px;
+  margin-top: var(--space-1);
 }
 
-.reply-option-share {
-  flex-shrink: 0;
-  color: var(--muted);
-  font-size: var(--fs-11);
-  font-weight: 500;
+.reply-option-bar span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
 }
 
-.reply-option-yours {
-  color: var(--muted);
-  font-size: var(--fs-12);
-  line-height: 15px;
-}
-
+.reply-option:hover .reply-option-move,
+.reply-option[data-hovered='true'] .reply-option-move,
 .reply-option:hover .reply-option-yours,
 .reply-option[data-hovered='true'] .reply-option-yours {
   color: var(--accent);
 }
 
+.reply-option:hover .reply-option-bar span,
+.reply-option[data-hovered='true'] .reply-option-bar span {
+  background: var(--accent);
+}
+
+/* The end of a line: words on the page, the one filled button, then Play on as text. */
 .reply-options--end {
-  display: flex;
+  flex-wrap: nowrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
-  padding: 0 var(--space-1) 0 var(--space-4);
-  border: 1px dashed var(--border-strong);
-  border-radius: var(--radius-control);
 }
 
 .end-of-line-text {
+  flex: 1;
   min-width: 0;
   overflow: hidden; /* a narrow row gives up the label before the buttons */
   text-overflow: ellipsis;
@@ -825,6 +858,11 @@ dialog::backdrop {
   padding: var(--space-2) var(--space-4);
   border-radius: var(--radius-control);
   font-size: var(--fs-13);
+}
+
+.text-button.practise-line {
+  font-size: var(--fs-13);
+  cursor: pointer;
 }
 
 /* ---- Eval bar ---- */
