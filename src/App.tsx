@@ -11,6 +11,7 @@ import { SiteHeader } from './components/SiteHeader'
 import { StreakChip } from './components/StreakChip'
 import { TreeCanvas } from './components/TreeCanvas'
 import type { CanvasFocus } from './components/TreeCanvas'
+import { TreeToggle } from './components/TreeToggle'
 import { useMediaQuery } from './components/useMediaQuery'
 import { useOpeningData } from './data/registry'
 import { mulberry32, startDrill } from './drill'
@@ -380,25 +381,7 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
           <ExplorePanel
             key={panelKey}
             treeToggle={
-              treeAsDrawer ? (
-                <button
-                  ref={treeToggle}
-                  type="button"
-                  className="text-button tree-toggle"
-                  data-testid="tree-toggle"
-                  aria-expanded={treeOpen}
-                  aria-controls="opening-tree"
-                  onClick={() => (treeOpen ? closeTree(false) : openTree())}
-                >
-                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-                    <path d="M7 3.5v3M7 6.5H3v4M7 6.5h4v4" strokeLinejoin="round" />
-                    <circle cx="7" cy="2.5" r="1.5" fill="currentColor" stroke="none" />
-                    <circle cx="3" cy="11.5" r="1.5" fill="currentColor" stroke="none" />
-                    <circle cx="11" cy="11.5" r="1.5" fill="currentColor" stroke="none" />
-                  </svg>
-                  Tree
-                </button>
-              ) : undefined
+              treeAsDrawer ? <TreeToggle ref={treeToggle} open={treeOpen} onClick={() => (treeOpen ? closeTree(false) : openTree())} /> : undefined
             }
             tree={tree}
             nodeId={selectedNodeId}
