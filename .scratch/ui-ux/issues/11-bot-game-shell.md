@@ -1,6 +1,6 @@
 # 11: The bot game on Practice's shell
 
-Status: built (feat/ui-ux-11)
+Status: done (merged into feat/ui-ux at f43261b)
 
 Blocked by: 02 (the shell's foot and the result in it; both change `App.tsx` and the shell CSS)
 
