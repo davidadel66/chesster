@@ -10,15 +10,18 @@ export type Route =
   | { name: 'progress' }
   | { name: 'profile' }
   | { name: 'games'; query: string }
+  /** The first run (ui-ux 18): pick a side, then (`side` set) one of its openings. */
+  | { name: 'start'; side?: Side }
 
 const LEARN = /^learn\/([a-z-]+)(?:\?(.*))?$/
 const GAMES = /^games(?:\?(.*))?$/
+const START = /^start(?:\?(.*))?$/
 
 /**
  * Strips one leading `#`, then one leading `/`, then lowercases; exact segments only (a trailing slash is
  * the landing). `#/openings` is the gallery as White and `#/openings/black` as Black; `#/learn/<id>` is the
- * study app (`#/italian` is an alias); `#/progress` is the progress page. Ids aren't validated here — Root
- * renders NotFound for unknown ones.
+ * study app (`#/italian` is an alias); `#/progress` is the progress page; `#/start` is the first run (its side step,
+ * or with `?side=white|black` that side's openings). Ids aren't validated here — Root renders NotFound for unknown ones.
  */
 export function parseRoute(hash: string): Route {
   let rest = hash
@@ -32,6 +35,12 @@ export function parseRoute(hash: string): Route {
   // `#/games?range=1y&side=black…`: the Games page's filters (parsed by the page, `parseFilters`).
   const games = GAMES.exec(rest)
   if (games) return { name: 'games', query: games[1] ?? '' }
+  // `#/start` asks your side, `#/start?side=black` shows that side's openings (the first run; Back goes between them).
+  const start = START.exec(rest)
+  if (start) {
+    const side = new URLSearchParams(start[1] ?? '').get('side')
+    return side === 'white' || side === 'black' ? { name: 'start', side } : { name: 'start' }
+  }
   if (rest === 'italian') return { name: 'learn', openingId: 'italian' }
   const learn = LEARN.exec(rest)
   if (learn) {
@@ -59,6 +68,11 @@ export function gamesHash(query: string): string {
   return query ? `#/games?${query}` : '#/games'
 }
 
+/** The first run's hash: the side step, or with a side that side's openings. */
+export function startHash(side?: Side): string {
+  return side ? `#/start?side=${side}` : '#/start'
+}
+
 /** The gallery's hash for a side: `#/openings` (White) or `#/openings/black`. */
 export function openingsHash(side: Side): string {
   return side === 'black' ? '#/openings/black' : '#/openings'
@@ -82,6 +96,7 @@ const sameRoute = (a: Route, b: Route): boolean => {
   if (a.name === 'learn') return b.name === 'learn' && a.openingId === b.openingId && a.node === b.node && a.mode === b.mode
   if (a.name === 'openings') return b.name === 'openings' && a.side === b.side
   if (a.name === 'games') return b.name === 'games' && a.query === b.query
+  if (a.name === 'start') return b.name === 'start' && a.side === b.side
   return a.name === b.name
 }
 

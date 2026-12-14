@@ -205,6 +205,22 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    // The first run (ui-ux 18): the side, then Black's seven openings.
+    name: 'start',
+    open: async (page) => {
+      await installFakeSupabase(page);
+      await load(page, '/#/start', 'start-sides');
+    },
+  },
+  {
+    name: 'start-black',
+    fullPage: true,
+    open: async (page) => {
+      await installFakeSupabase(page);
+      await load(page, '/#/start?side=black', 'start-openings');
+    },
+  },
+  {
     name: 'progress',
     fullPage: true,
     open: async (page) => {
