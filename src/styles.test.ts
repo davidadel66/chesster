@@ -136,6 +136,12 @@ describe('App.css design tokens', () => {
     expect(cards.map((r) => r.selector)).toEqual([])
   })
 
+  it('has no rule of the bot game’s old board-and-panel layout (ui-ux 11): it sits on Practice’s shell', () => {
+    const old = /app-body--practice|practice-counter|practice-panel|practice-list|practice-actions|practice-label-row|game-material\b/
+    expect(rules.filter((r) => old.test(r.selector)).map((r) => r.selector)).toEqual([])
+    expect(decls.filter((d) => d.prop === '--practice-board-size' || d.value.includes('--practice-board-size')).map(where)).toEqual([])
+  })
+
   it('reads every gap, padding and margin from the spacing scale (or 0, auto, a hairline, a percentage, a formula)', () => {
     const spacing = /^(gap|row-gap|column-gap|padding(-[a-z-]+)?|margin(-[a-z-]+)?)$/
     const bad = styles.filter((d) => spacing.test(d.prop) && !parts(d.value).every(freeSpacing))
