@@ -1588,7 +1588,8 @@ const drillLine = (page: Page) => page.getByTestId('drill-line');
 const lineNo = (page: Page) => page.getByTestId('practice-line-no');
 const lineName = (page: Page) => page.getByTestId('practice-line-name');
 const lineContext = (page: Page) => page.getByTestId('practice-line-context');
-const doneChip = (page: Page) => page.getByTestId('practice-done-chip');
+/** The line's result in the foot (ADR 0015; it was a chip on the board): "{n} of {m} clean", or the session's. */
+const doneChip = (page: Page) => page.getByTestId('practice-outcome');
 const reviewButton = (page: Page) => page.getByTestId('practice-review');
 const reviewAnywayButton = (page: Page) => page.getByTestId('practice-review-anyway');
 const learnMoreButton = (page: Page) => page.getByTestId('practice-learn-more');
@@ -1612,7 +1613,7 @@ const squareFill = (page: Page, square: string) => page.locator(`[data-square="$
 
 const NOT_HINT_RING = /^(?!.*rgba\(29, 78, 216, 0\.85\) 0px 0px 0px 4px inset).*$/;
 
-/** The line's result: "{n} of {m} clean" over your moves played by hand (`slips` of them slipped). On the board's chip, and in the live region. */
+/** The line's result: "{n} of {m} clean" over your moves played by hand (`slips` of them slipped). In the foot, and in the live region. */
 function doneSub(line: SeededLine, slips: number, byHand = line.steps.length): string {
   return `${byHand - slips} of ${byHand} clean`;
 }
@@ -1714,12 +1715,12 @@ async function playLine(
     }
   }
   await expect(drillStatus(page)).toHaveText(last ? /^Session done · \d+ of \d+ clean$/ : 'Line complete!', OPPONENT_WAIT);
-  // The result on the board: the line's, or the session's after the plan's last line.
-  await expect(doneChip(page)).toHaveText(last ? /^Session done · \d+ of \d+ clean$/ : /^\d+ of \d+ clean$/);
+  // The result in the foot: the line's, or the session's after the plan's last line (then its stop's line, if any).
+  await expect(doneChip(page)).toHaveText(last ? /^Session done · \d+ of \d+ clean( · All caught up.*)?$/ : /^\d+ of \d+ clean$/);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(line.finalMoves));
 }
 
-test('practice happy path: the seed-42 line (newSession + pickLine + startDrill to its leaf: the Two Knights main line) played by clicks → "{m} of {m} clean" on the board, the line named throughout, Review and Play on offered; Line 2 starts 2.2s later', async ({ page }) => {
+test('practice happy path: the seed-42 line (newSession + pickLine + startDrill to its leaf: the Two Knights main line) played by clicks → "{m} of {m} clean" in the foot, the line named throughout, Review and Play on offered; Line 2 starts 2.2s later', async ({ page }) => {
   test.setTimeout(60_000);
   const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
@@ -1753,7 +1754,7 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   // The rest of the line.
   await playLine(page, L, { from: 1, clocked: true });
 
-  // Done: the chip in the success tone, the same name, and Review, Play on and Next under the board.
+  // Done: the result in the success tone, the same name, and Review, Play on and Next under the board.
   await expect(doneChip(page)).toHaveText(doneSub(L, 0));
   await expect(doneChip(page)).toHaveAttribute('data-tone', 'success');
   await expect(lineName(page)).toHaveText('Fried Liver Attack · 7…Ke6');
@@ -1823,7 +1824,7 @@ test('practice wrong move: a wrong target says Not quite, flashes red and keeps 
   await playLine(page, L, { from: 1 });
 
   await expect(doneChip(page)).toHaveText(doneSub(L, 1));
-  await expect(doneChip(page)).toHaveAttribute('data-tone', 'danger');
+  await expect(doneChip(page), 'one slip is no alarm (ADR 0015)').toHaveAttribute('data-tone', 'neutral');
   await expect(live, 'the result is announced').toHaveText(`Line complete! ${doneSub(L, 1)}`);
   await expect(lineName(page)).toHaveText(L.name);
 });
@@ -2387,8 +2388,8 @@ test('practice shell at 1440 × 900: This line | the 680 board under its one-lin
   await expect(page.getByTestId('plan-dots'), 'no dots beside the session list').toHaveCount(0);
   await expect(page.getByTestId('practice-session').getByTestId('chapter-toggle')).toBeVisible();
 
-  // The panels: This line is empty before a move; the session has the toggle, the ring and the plan by name.
-  await expect(page.getByTestId('practice-this-line')).toHaveText('This line');
+  // The panels: This line shows nothing before a move (ui-ux 6.7); the session has the toggle, the ring and the plan by name.
+  await expect(page.getByTestId('practice-this-line')).toHaveText('');
   await expect(page.getByTestId('practice-session').getByTestId('practice-kind-lines')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByTestId('practice-goal')).toHaveText('0 of 20 today');
   const states = await rowStates(page);
@@ -2431,10 +2432,10 @@ test('fits one screen, Practice: at the start, after a wrong move, and at the en
   const shown = bottoms.filter((id) => id !== 'practice-hint');
   await softly.poll(() => oneScreenViolations(page, [...shown, 'practice-slip'], panels), { ...LAYOUT_POLL, message: 'Practice fits one screen at Not quite' }).toEqual([]);
 
-  // The seed-42 line to its end: the whole line in the panel, the chip, Review, Play on and Next.
+  // The seed-42 line to its end: the whole line in the panel, the result, Review, Play on and Next.
   await playLine(page, L, { afterWrong: true });
   await expect(reviewButton(page)).toBeVisible();
-  softly(await oneScreenViolations(page, ['practice-this-line', 'practice-session', 'practice-review', 'practice-play-on', 'practice-next', 'practice-done-chip'], panels), 'Practice fits one screen at the end of a line').toEqual([]);
+  softly(await oneScreenViolations(page, ['practice-this-line', 'practice-session', 'practice-review', 'practice-play-on', 'practice-next', 'practice-outcome'], panels), 'Practice fits one screen at the end of a line').toEqual([]);
   softly(await page.getByTestId('practice-this-line').evaluate((el) => el.scrollHeight <= el.clientHeight), 'the whole line shows without scrolling').toBe(true);
 
   // Why's note in the foot (easier-learning 04): still one screen.
@@ -4342,7 +4343,7 @@ test('session plan: with every line due the session list shows 8 lines by name, 
   await expect(drillStatus(page)).toHaveText('Session done · 4 of 4 clean');
   expect(await rowStates(page)).toEqual(['clean', 'clean', 'clean', 'clean', ...Array(4).fill('skipped')]);
   await expectGoalRing(page);
-  // The end of the session: the result on the board, and one action under it. It stays.
+  // The end of the session: the result in the foot, beside its one action. It stays.
   await expect(doneChip(page)).toHaveText('Session done · 4 of 4 clean');
   await expect(page.locator('.practice-foot-actions button')).toHaveText(['Keep going']);
   await expect(learnMoreButton(page).or(reviewAnywayButton(page))).toHaveCount(0);
@@ -4984,10 +4985,11 @@ test('practice Why (easier-learning 04): after 1.e4 by hand, Why shows its note 
   await page.clock.runFor(AUTO_NEXT_MS + 500);
   await page.waitForTimeout(COMMIT_MS);
   await expect(lineNo(page), 'the next line waits while the note is open').toHaveText('Line 1');
-  await expect(doneChip(page)).toHaveText(doneSub(L, 0));
-  // Closed, the next line goes on.
+  await expect(doneChip(page), 'the open note takes the result’s place').toHaveCount(0);
+  // Closed, the result is back and the next line goes on.
   await page.keyboard.press('Escape');
   await expect(practiceNote(page)).toHaveCount(0);
+  await expect(doneChip(page)).toHaveText(doneSub(L, 0));
   await clockedNextLine(page, 2);
   await expect(whyButton(page), 'a new line: nothing played by hand yet').toHaveCount(0);
 });
@@ -5189,7 +5191,7 @@ test('practice at 390 × 844: no side panels and no sideways scroll; the board f
   await clockedPlies(page, L1, L1.steps[1].before.length + 1, L1.steps[2].before.length);
   if (SHELL_SHOTS) await page.screenshot({ path: `${SHELL_SHOTS}/mid-line-390.png` });
   await playLine(page, L1, { from: 2, clocked: true, settled });
-  await onScreen('practice-done-chip');
+  await onScreen('practice-outcome');
   for (const id of ['practice-review', 'practice-play-on', 'practice-next']) await onScreen(id);
   softly(await scrollsSideways(page), 'sideways scroll at the end of a line').toBe(false);
 
@@ -5609,7 +5611,7 @@ test('progress mastery toast: every move of the Italian Game Known but 1.e4 (two
 
   // Caught up (the plan was that one line); another line anyway, the same day: no toast.
   await expect(drillStatus(page)).toHaveText('Session done · 1 of 1 clean');
-  await expect(page.getByTestId('practice-stop')).toHaveText('All caught up');
+  await expect(doneChip(page), 'the stop’s line follows the session’s result').toHaveText('Session done · 1 of 1 clean · All caught up');
   await reviewAnywayButton(page).click();
   await playCurrentLine(page, TREE, band);
   expect(await toastsSeen(page), 'once per opening').toEqual([MASTERED, GOAL]);
@@ -5937,7 +5939,7 @@ test('Punish mode still drills a leaf mistake: with the Fried Liver punish due, 
   await expect(page.getByTestId('practice-note')).toHaveText(await noteOf(afterMistake, mistake.punish.uci));
   await mistakeCell.click();
   await expect(page.getByTestId('practice-note')).toHaveText(await noteOf(fenAfterMoves(line), mistake.uci));
-  await expect(doneChip(page), 'reading costs nothing').toHaveText('1 of 1 clean');
+  await expect(page.getByTestId('practice-result'), 'reading costs nothing').toHaveText(' 1 of 1 clean');
 });
 
 test('Punish mode hint ladder: two presses (piece, then move) solve the punish, recorded as a slip', async ({ page }) => {

@@ -14,6 +14,7 @@ import { judgeTry } from '../practice/consequence'
 import type { Consequence } from '../practice/consequence'
 import { parseCue } from '../practice/cue'
 import { lineFork } from '../practice/fork'
+import type { LineFork } from '../practice/fork'
 import { givesAway } from '../practice/giveAway'
 import { cleanReview, ladder, press } from '../practice/hint'
 import type { WrongAttempts } from '../practice/hint'
@@ -21,6 +22,7 @@ import { practiceName } from '../practice/names'
 import { planRows, planScore } from '../practice/plan'
 import type { PlanEnd } from '../practice/plan'
 import { playItself, replayEnd, takeOver, whoPlays } from '../practice/ply'
+import { lineResult, sessionResult } from '../practice/result'
 import { NEW_PER_SESSION } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
 import { moveKey } from '../tree/annotations'
@@ -36,6 +38,7 @@ import { KindToggle, PracticeHeader } from './PracticeHeader'
 import { SessionPanel } from './SessionPanel'
 import type { SessionRow } from './SessionPanel'
 import { Board } from './StudyBoard'
+import { Unbroken } from './Unbroken'
 import { noteFor } from './lineView'
 
 /** design-v2 §4.3 / inventory §1.10 timings. */
@@ -61,8 +64,25 @@ const RING: CSSProperties = { boxShadow: 'inset 0 0 0 4px var(--hint-ring)' }
 
 const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
 
-/** The line just completed: its leaf and how many slips it took (the session has already cleared it). */
-export interface CompletedLine {
+/** One of your moves played by hand on a line: its ply and whether its review was clean. */
+export interface HandMove {
+  ply: number
+  clean: boolean
+}
+
+/**
+ * What This line and the result are drawn from, beyond the moves: your moves played by hand, where the line's
+ * replay ended and its fork. Handed up with each drill update and kept with the completed line, so a panel mounted
+ * again on it (after a bot game) shows the same result, cues, slip marks and muted replies (ui-ux 1.1).
+ */
+export interface LineSoFar {
+  hand: HandMove[]
+  replayTo: number
+  fork: LineFork | null
+}
+
+/** The line just completed: its leaf, how many slips it took (the session has already cleared it), and what it showed. */
+export interface CompletedLine extends LineSoFar {
   leafId: string
   slips: number
 }
@@ -85,7 +105,8 @@ interface PracticePanelProps {
   today: { reviews: number; goal: number }
   completed: CompletedLine | null
   rng: Rng
-  onDrill: (next: DrillState) => void
+  /** A new drill state, with the line so far (your moves played by hand: the one just played included). */
+  onDrill: (next: DrillState, line: LineSoFar) => void
   onSlip: () => void
   onSkip: () => void
   onNextLine: () => void
@@ -178,8 +199,10 @@ export function PracticePanel({
   const [tried, setTried] = useState<Tried | null>(null)
 
   const [reduced] = useState(prefersReducedMotion)
+  // Mounted again on a completed line (back from a bot game): what it showed, kept with it.
+  const resumed = drill.status === 'complete' ? completed : null
   // Your moves played by hand on this line: the ply of each and whether its review was clean.
-  const [hand, setHand] = useState<{ ply: number; clean: boolean }[]>([])
+  const [hand, setHand] = useState<HandMove[]>(() => resumed?.hand ?? [])
   const handClean = hand.filter((h) => h.clean).length
   const lastHand = hand.at(-1)?.ply ?? -1
   const line = useMemo(() => replayUcis(drill.moves), [drill.moves])
@@ -194,9 +217,14 @@ export function PracticePanel({
   // This line's fork and where its replay ends, as they were when the line started (the panel is mounted once
   // per line): the replay goes no further than the fork.
   const [fork] = useState(() =>
-    stopped || kind !== 'lines' || session.current === null ? null : lineFork(tree, session.played, session.current.leafId),
+    resumed !== null
+      ? resumed.fork
+      : stopped || kind !== 'lines' || session.current === null
+        ? null
+        : lineFork(tree, session.played, session.current.leafId),
   )
-  const [replayTo] = useState(() => (stopped ? 0 : Math.min(replayEnd(drill, settled), fork?.ply ?? Infinity)))
+  const [replayTo] = useState(() => (resumed !== null ? resumed.replayTo : stopped ? 0 : Math.min(replayEnd(drill, settled), fork?.ply ?? Infinity)))
+  const soFar = (played: HandMove[]): LineSoFar => ({ hand: played, replayTo, fork })
   // The end of a plan that had lines ("Session done"), as against a session with nothing to start on.
   const sessionDone = stopped && kind === 'lines' && session.plan.length > 0
   const ply = drill.moves.length
@@ -251,7 +279,7 @@ export function PracticePanel({
   // A ply that plays itself (the opponent's, or yours when settled) is no review.
   const selfDelay = replaying ? (ply === 0 ? REPLAY_START_MS : REPLAY_PLY_MS) : forkPause ? FORK_PAUSE_MS : OPPONENT_MS
   // An open note holds the ply at the normal pace (the reply); the replay and the fork pause go on.
-  const selfPlay = useEffectEvent(() => onDrill(playItself(drill, rng)))
+  const selfPlay = useEffectEvent(() => onDrill(playItself(drill, rng), soFar(hand)))
   const held = noteOpen && !replaying && !forkPause
   useEffect(() => {
     if (!playsItself || held) return
@@ -260,7 +288,7 @@ export function PracticePanel({
   }, [drill, playsItself, selfDelay, held])
 
   // Skip the replay: Space, Enter, → or a click on the board goes to the first ply that waits for you.
-  const skipReplay = useEffectEvent(() => onDrill(takeOver(drill, settled, rng)))
+  const skipReplay = useEffectEvent(() => onDrill(takeOver(drill, settled, rng), soFar(hand)))
   useEffect(() => {
     if (!skippable) return
     const onKey = (e: KeyboardEvent) => {
@@ -277,9 +305,10 @@ export function PracticePanel({
     if (expected === null) return
     setSelected(null)
     setNoteAt(null)
-    onDrill(submitMove(drill, expected))
-    onReview(moveKey(drill.fen, expected), false) // the move rung is a slip
-    setHand((h) => [...h, { ply, clean: false }])
+    const played = [...hand, { ply, clean: false }] // the move rung is a slip
+    onDrill(submitMove(drill, expected), soFar(played))
+    onReview(moveKey(drill.fen, expected), false)
+    setHand(played)
   })
   // The move rung plays the move by itself, but not a New move's: that one you play (ADR 0013). Whether the move
   // is New doesn't change while it waits: its review is written only once it's played.
@@ -333,16 +362,18 @@ export function PracticePanel({
     const promotes = pieceAt(from)?.type === 'p' && (to[1] === '8' || to[1] === '1')
     const uci = from + to + (promotes ? 'q' : '')
     const next = submitMove(drill, uci)
-    onDrill(next)
     setNoteAt(null)
     if (next.lastResult === 'correct') {
       setSelected(null)
       // Exactly one review per move, once it's played.
       const clean = cleanSoFar
+      const played = [...hand, { ply, clean }]
+      onDrill(next, soFar(played))
       onReview(moveKey(drill.fen, uci), clean)
-      setHand((h) => [...h, { ply, clean }])
+      setHand(played)
       return true
     }
+    onDrill(next, soFar(hand))
     // Wrong or illegal: keep the selection and say what a legal one costs against the taught move (`judgeTry`). A
     // move as good as the taught one is said in a neutral tone; any other flashes the target, and it is the move's
     // slip if none came before.
@@ -370,7 +401,7 @@ export function PracticePanel({
   // wiring onPieceClick would run this twice per click. Only your pieces can be selected; an opponent
   // piece is only ever a target (a capture).
   const onSquareClick = ({ square }: SquareHandlerArgs) => {
-    if (skippable) return onDrill(takeOver(drill, settled, rng))
+    if (skippable) return onDrill(takeOver(drill, settled, rng), soFar(hand))
     if (!yourMove) return
     const isYourPiece = pieceAt(square)?.color === yours
     if (square === selected) setSelected(null)
@@ -419,18 +450,19 @@ export function PracticePanel({
   const alsoGoodNow = slipCost?.kind === 'equal'
 
   // The status, announced by a visually hidden live region: the turn, a wrong attempt, the result, the stop.
-  // What shows instead is the board, the cue and the chip.
+  // What shows instead is the board, the cue and the foot's result (ADR 0015).
   const what = kind === 'punish' ? 'punishes' : 'moves'
   const noMistakes = kind === 'punish' && Object.values(graph.nodes).every((n) => !n.mistakes?.length)
-  const result = `${handClean} of ${hand.length} clean`
+  // The line's result (no count when no move was played by hand: "Line complete"), and the plan's at its end.
+  const lineOutcome = lineResult(handClean, hand.length)
+  const counted = hand.length === 0 ? null : lineOutcome.text
   const score = planScore(session.plan)
-  const sessionResult = score.lines === 0 ? 'Session done' : `Session done · ${score.clean} of ${score.lines} clean`
   let status: string
-  let stopText: string | null = null // a stop's one visible line, beside its action
+  let stopText: string | null = null // a stop's one line, beside its action; after a plan's lines, in its result
   const chapterName = chapters.list.find((c) => c.chapter.id === chapters.current)?.chapter.name
   const chapterDone = chapterName === undefined ? 'All caught up' : `All caught up in ${chapterName}`
   if (sessionDone) {
-    status = sessionResult
+    status = sessionResult(score, null).text
     if (stop === 'caught-up') stopText = 'All caught up'
     if (stop === 'chapter-done') stopText = chapterDone
   } else if (stop === 'chapter-done') {
@@ -445,9 +477,12 @@ export function PracticePanel({
   else if (opponentToMove) status = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
   else if (wrong) status = alsoGoodNow ? 'Also good' : 'Not quite'
   else status = kind === 'punish' ? 'Punish it' : 'Your move'
-  // After the plan's last line the session's result is the status; the line's own follows, named.
-  const lineResult = !complete ? null : sessionDone ? `This line: ${result}` : result
-  const detail = [lineResult, stopText === status ? null : stopText].filter((part) => part !== null).join('. ')
+  // After the plan's last line the session's result is the status; the line's own follows, named. A line with no
+  // move played by hand has no count to say ("Line complete!" alone, never "0 of 0").
+  const lineSaid = !complete || counted === null ? null : sessionDone ? `This line: ${counted}` : counted
+  const detail = [lineSaid, stopText === status ? null : stopText].filter((part) => part !== null).join('. ')
+  // What the foot shows once a line is done (ADR 0015): the plan's result with its stop's line, else the line's.
+  const outcome = sessionDone ? sessionResult(score, stopText) : complete ? lineOutcome : null
 
   // The moves so far, as the line panel shows them. A punish drill opens on its position: the moves to it are
   // muted like a replay, and the mistake takes the fork reply's accent.
@@ -483,9 +518,6 @@ export function PracticePanel({
   const chapter = chapters.list.find((c) => c.chapter.id === chapters.current)?.chapter
   const chapterFamily = chapter?.name.replace(` · ${chapter.reply}`, '')
   const nameWithoutChapter = named !== null && kind === 'lines' && named.context === chapterFamily ? { ...named, context: null } : named
-  const chip = sessionDone ? sessionResult : complete ? result : null
-  const chipTone = sessionDone || handClean === hand.length ? 'success' : 'danger'
-
   return (
     <div className="practice-shell" data-wide={wide || undefined} data-testid="drill-line" data-line={formatLine(line.map((m) => m.san))}>
       {wide && <LinePanel cells={cells} onNote={toggleNote} />}
@@ -515,22 +547,6 @@ export function PracticePanel({
             }}
           >
             {fork && forkShown && <ForkOverlay fork={fork} orientation={side} now={ply > fork.ply} />}
-            {chip !== null && (
-              <div className="success-chip practice-done-chip" data-tone={chipTone} data-testid="practice-done-chip">
-                {chipTone === 'success' ? (
-                  <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                    <circle cx="10" cy="10" r="10" />
-                    <path d="M2.5 6.2l2.3 2.3 4.7-5" transform="translate(4 4)" />
-                  </svg>
-                ) : (
-                  <svg className="practice-bang" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                    <circle cx="10" cy="10" r="10" />
-                    <path d="M10 5.5v5.5M10 14.2v.3" />
-                  </svg>
-                )}
-                {chip}
-              </div>
-            )}
           </Board>
         </div>
         <PracticeFoot
@@ -552,7 +568,7 @@ export function PracticePanel({
                 )}
                 {cue && (
                   <span className="practice-cue" data-testid="practice-cue">
-                    {cue.piece && <b>{cue.piece}</b>} {cue.text}
+                    {cue.piece && <b>{cue.piece}</b>} <Unbroken text={cue.text} />
                   </span>
                 )}
                 {slipCost && !alsoGoodNow && (
@@ -568,7 +584,20 @@ export function PracticePanel({
                     New
                   </span>
                 )}
-                {cue.piece && <b>{cue.piece}</b>} <span className="cue-text">{cue.text}</span>
+                {cue.piece && <b>{cue.piece}</b>}{' '}
+                <span className="cue-text">
+                  <Unbroken text={cue.text} />
+                </span>
+              </p>
+            ) : outcome !== null ? (
+              <p className="practice-outcome" data-testid="practice-outcome" data-tone={outcome.tone}>
+                {outcome.tone === 'success' && (
+                  <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                    <circle cx="8" cy="8" r="8" />
+                    <path d="M4.5 8.3l2.3 2.3 4.7-5" />
+                  </svg>
+                )}
+                {outcome.text}
               </p>
             ) : stopText !== null ? (
               <p className="practice-stop" data-testid="practice-stop">
