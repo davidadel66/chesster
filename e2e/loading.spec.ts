@@ -87,7 +87,7 @@ test('#/learn/italian: Explore gets the same shell with the block where its boar
   expect(await box(page.locator('.study .board-wrapper')), 'the board lands where the block was').toEqual(held);
 });
 
-test('390×844: the study shell fits the phone (no sideways scroll), its block as wide as Practice board', async ({ page }) => {
+test('390×844: the study shell fits the phone (no sideways scroll), its block as wide as Practice board, under Practice’s short header (ui-ux 19), where the board lands', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const release = await hold(page, STUDY_APP);
   await page.goto('/#/learn/italian?mode=practice');
@@ -96,11 +96,15 @@ test('390×844: the study shell fits the phone (no sideways scroll), its block a
   const held = await box(shell.getByTestId('loading-board'));
   expect(held.height).toBe(held.width);
   expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBe(390);
+  await expect(shell.getByTestId('nav-openings'), 'the short header: no links').toHaveCount(0);
+  const heldHead = await box(shell.locator('header.app-header'));
   release();
   await expect(page.getByTestId('drill-status')).toHaveText('Your move');
   const board = await box(page.locator('.practice-board .board-wrapper'));
   expect(board.width).toBe(held.width);
   expect(board.x).toBe(held.x);
+  expect(Math.abs(board.y - held.y), 'the board lands where the block was').toBeLessThanOrEqual(1);
+  expect(await box(page.locator('header.app-header')), 'the same header height').toEqual(heldHead);
 });
 
 /** The running animation's name on `el` ('none' when there is none). */

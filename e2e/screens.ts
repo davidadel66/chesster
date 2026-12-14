@@ -39,6 +39,9 @@ const mastersOf = (id: string) => JSON.parse(readFileSync(new URL(`../src/data/$
 async function openMasters(page: Page): Promise<void> {
   await installFakeSupabase(page);
   await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
+  // On a phone the toggle is in the sheet the line's name opens (ui-ux 19).
+  const sheetName = page.getByTestId('practice-line-name').getByRole('button');
+  if ((await sheetName.count()) > 0) await sheetName.click();
   await page.getByTestId('practice-kind-masters').first().click();
   await expect(page.getByTestId('guess-status')).toHaveText('Your move', OPPONENT_WAIT);
 }

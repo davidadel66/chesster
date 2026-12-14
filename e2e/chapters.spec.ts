@@ -180,14 +180,14 @@ test('chapters as Black (the Sicilian): new lines from 2.Nf3, the most played of
   await expect(page.getByTestId('chapter-option').nth(1)).toContainText('2.Bc4');
 });
 
-test('chapters at 390 × 844: under the line name, the chapter has a row of its own and the dots one after it; the list opens on screen, and a pick works; no sideways scroll', async ({ page }) => {
+test('chapters at 390 × 844 (ui-ux 19): under the line name only the dots; the name opens the sheet, whose list has every chapter on screen, and a pick works; no sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?seed=42#/italian');
   await enterPractice(page);
   await expect(page.getByTestId('practice-session')).toHaveCount(0);
-  const [name, picker, dots] = await Promise.all(['practice-line-name', 'chapter-toggle', 'plan-dots'].map((id) => page.getByTestId(id).boundingBox()));
-  expect(picker!.y, 'the chapter under the name').toBeGreaterThanOrEqual(name!.y + name!.height - 1);
-  expect(dots!.y, 'the dots under the chapter').toBeGreaterThanOrEqual(picker!.y + picker!.height - 1);
+  await expect(page.getByTestId('chapter-toggle'), 'the chapter is in the sheet').toHaveCount(0);
+  const [name, dots] = await Promise.all(['practice-line-name', 'plan-dots'].map((id) => page.getByTestId(id).boundingBox()));
+  expect(dots!.y, 'the dots under the name').toBeGreaterThanOrEqual(name!.y + name!.height - 1);
   if (process.env.HEADER_SHOTS) await page.screenshot({ path: `${process.env.HEADER_SHOTS}/phone-390.png` });
   const within = async (testId: string) => {
     const box = await page.getByTestId(testId).boundingBox();
@@ -195,9 +195,9 @@ test('chapters at 390 × 844: under the line name, the chapter has a row of its 
     expect(box.x, `${testId} left`).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width, `${testId} right`).toBeLessThanOrEqual(390);
   };
-  for (const id of ['chapter-toggle', 'practice-kind-lines', 'practice-kind-punish']) await within(id);
-  await page.getByTestId('chapter-toggle').click();
-  await within('chapter-list');
+  await page.getByTestId('practice-line-name').getByRole('button').click();
+  for (const id of ['chapter-list', 'practice-kind-lines', 'practice-kind-punish']) await within(id);
+  await expect(page.getByTestId('chapter-option')).toHaveCount(chaptersOf(ITALIAN).length);
   if (process.env.HEADER_SHOTS) await page.screenshot({ path: `${process.env.HEADER_SHOTS}/phone-390-picker-open.png` });
   const sideways = () =>
     page.evaluate(() => {
@@ -206,7 +206,10 @@ test('chapters at 390 × 844: under the line name, the chapter has a row of its 
     });
   expect(await sideways()).toBe(false);
   await page.getByTestId('chapter-option').nth(2).click();
-  await expect(page.getByTestId('chapter-name')).toHaveText('Anti-Fried Liver Defense');
+  await expect(page.getByTestId('session-sheet')).toHaveCount(0);
   await expect.poll(async () => new Set(await planChapters(page, ITALIAN))).toEqual(new Set(['h7h6']));
+  await page.getByTestId('practice-line-name').getByRole('button').click();
+  await expect(page.getByTestId('chapter-option').nth(2)).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByTestId('chapter-option').nth(2)).toContainText('Anti-Fried Liver Defense');
   expect(await sideways()).toBe(false);
 });

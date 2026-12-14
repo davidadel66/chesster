@@ -1,8 +1,10 @@
 import type { ReactNode } from 'react'
 import type { OpeningConfig, Side } from '../openings'
+import { ModeToggle } from './ModeToggle'
 import { SideMark } from './SideMark'
 import { SiteHeader } from './SiteHeader'
 import type { SiteSection } from './SiteHeader'
+import { usePhone } from './useWide'
 
 // The loading shells (ui-ux 20): what a lazy page shows while its chunk (and, for the study app, the opening's
 // data) arrives, in place of "Loading…". The page's own header, then its layout drawn as placeholders that shimmer
@@ -14,13 +16,15 @@ interface ShellProps {
   className: string
   centre?: ReactNode
   end?: ReactNode
+  /** Practice's short header on a phone (ui-ux 19). */
+  compact?: boolean
   children?: ReactNode
 }
 
-function Shell({ section, className, centre, end, children }: ShellProps) {
+function Shell({ section, className, centre, end, compact, children }: ShellProps) {
   return (
     <div className={className} data-testid="loading" aria-busy="true">
-      <SiteHeader current={section} end={end}>
+      <SiteHeader current={section} end={end} compact={compact}>
         {centre}
       </SiteHeader>
       <p className="visually-hidden" role="status">
@@ -48,19 +52,30 @@ const sideName = (side: Side) => (side === 'white' ? 'White' : 'Black')
 
 /** The study app's shell: the opening in the header, and Explore's or Practice's board where it will be. */
 export function StudyShell({ opening, practice }: { opening: OpeningConfig; practice: boolean }) {
+  // Practice on a phone has its short header (ui-ux 19): the name alone, the icon toggle and the gear's place.
+  const compact = usePhone() && practice
   const centre = (
     <>
       <span className="loading-title">{opening.name}</span>
-      <span className="side-chip">
-        <SideMark side={opening.learner} />
-        as {sideName(opening.learner)}
-      </span>
+      {!compact && (
+        <span className="side-chip">
+          <SideMark side={opening.learner} />
+          as {sideName(opening.learner)}
+        </span>
+      )}
     </>
   )
-  const end = <InertToggle labels={['Explore', 'Practice']} pressed={practice ? 1 : 0} mode />
+  const end = compact ? (
+    <div className="compact-end" inert>
+      <ModeToggle mode="practice" onChange={() => {}} icons />
+      <span className="loading-gear" />
+    </div>
+  ) : (
+    <InertToggle labels={['Explore', 'Practice']} pressed={practice ? 1 : 0} mode />
+  )
   const board = <span className="skeleton loading-board" data-testid="loading-board" />
   return (
-    <Shell section="openings" className="app loading-shell" centre={centre} end={end}>
+    <Shell section="openings" className={compact ? 'app app--compact loading-shell' : 'app loading-shell'} centre={centre} end={end} compact={compact}>
       {practice ? (
         <main className="app-body app-body--drill">
           <div className="loading-drill">

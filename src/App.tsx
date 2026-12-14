@@ -18,6 +18,7 @@ import { TreeCanvas } from './components/TreeCanvas'
 import type { CanvasFocus } from './components/TreeCanvas'
 import { TreeToggle } from './components/TreeToggle'
 import { useMediaQuery } from './components/useMediaQuery'
+import { usePhone } from './components/useWide'
 import { loadMasters, useOpeningData } from './data/registry'
 import type { KeysScreen } from './keys'
 import { mulberry32, startDrill } from './drill'
@@ -385,6 +386,10 @@ export default function App({
   /** "Play on": a bot game from the position after `moves` (the end of a line in Practice or Explore). */
   const playOn = (moves: string[]) => setGame((g) => ({ startMoves: moves, seq: (g?.seq ?? 0) + 1 }))
 
+  // On a phone, Practice and the bot game have the short header (ui-ux 19, ADR 0017): the board needs the height.
+  // Explore keeps the one header.
+  const phone = usePhone()
+  const compact = phone && (mode === 'practice' || game !== null)
   // The screen the "?" sheet lists the keys of (ui-ux 4.4).
   const keysScreen: KeysScreen = game !== null ? 'game' : mode === 'explore' ? 'explore' : kind === 'masters' && masterGames.length > 0 ? 'masters' : 'practice'
 
@@ -396,22 +401,25 @@ export default function App({
   }
 
   return (
-    <div className="app">
+    <div className={compact ? 'app app--compact' : 'app'}>
       <SiteHeader
         current="openings"
+        compact={compact}
         end={
           <>
-            <StreakChip streak={streak} />
-            <ModeToggle mode={mode} onChange={changeMode} />
+            {!compact && <StreakChip streak={streak} />}
+            <ModeToggle mode={mode} onChange={changeMode} icons={compact} />
             <SettingsGear prefs={prefs} onChange={onPrefs} />
           </>
         }
       >
         <OpeningSwitcher current={config} mode={game !== null ? 'practice' : mode} progress={progress} />
-        <span className="side-chip" data-testid="side-chip">
-          <SideMark side={config.learner} />
-          as {config.learner === 'white' ? 'White' : 'Black'}
-        </span>
+        {!compact && (
+          <span className="side-chip" data-testid="side-chip">
+            <SideMark side={config.learner} />
+            as {config.learner === 'white' ? 'White' : 'Black'}
+          </span>
+        )}
       </SiteHeader>
       {game !== null ? (
         // The bot game on Practice's shell (ui-ux 11): its moves | the board | the material and the score.

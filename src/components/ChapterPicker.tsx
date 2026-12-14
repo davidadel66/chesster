@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import type { Ref } from 'react'
 import type { ChapterStatus } from '../practice/chapters'
 import { Unbroken } from './Unbroken'
 
@@ -74,36 +75,59 @@ export function ChapterPicker({ chapters, current, onPick }: ChapterPickerProps)
         </svg>
       </button>
       {open && (
-        <ul className="chapter-list" ref={listRef} data-testid="chapter-list" aria-label="Chapters">
-          {chapters.map((s) => (
-            <li key={s.chapter.id}>
-              <button
-                type="button"
-                data-testid="chapter-option"
-                data-chapter={s.chapter.id}
-                data-done={s.done || undefined}
-                aria-current={s.chapter.id === current ? 'true' : undefined}
-                onClick={() => {
-                  setOpen(false)
-                  toggle.current?.focus()
-                  if (s.chapter.id !== current) onPick(s.chapter.id)
-                }}
-              >
-                <span className="chapter-option-name">
-                  <Unbroken text={s.chapter.name} />
-                </span>
-                {s.chapter.name !== s.chapter.reply && !s.chapter.name.endsWith(s.chapter.reply) && (
-                  <span className="chapter-option-reply">
-                    {' '}
-                    <Unbroken text={s.chapter.reply} />
-                  </span>
-                )}
-                <span className="chapter-option-progress">{progressText(s)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <ChapterList
+          ref={listRef}
+          chapters={chapters}
+          current={current}
+          onPick={(id) => {
+            setOpen(false)
+            toggle.current?.focus()
+            if (id !== current) onPick(id)
+          }}
+        />
       )}
     </div>
+  )
+}
+
+interface ChapterListProps {
+  chapters: ChapterStatus[]
+  current: string | null
+  /** A chapter tapped (the current one too: the caller decides whether that changes anything). */
+  onPick: (id: string) => void
+  ref?: Ref<HTMLUListElement>
+}
+
+/**
+ * Every chapter, most played first: its name, then its reply and its progress on a row under it, the current one
+ * marked. The chapter picker's popover, and the session sheet on a phone (ui-ux 19), where it is always open.
+ */
+export function ChapterList({ chapters, current, onPick, ref }: ChapterListProps) {
+  return (
+    <ul className="chapter-list" ref={ref} data-testid="chapter-list" aria-label="Chapters">
+      {chapters.map((s) => (
+        <li key={s.chapter.id}>
+          <button
+            type="button"
+            data-testid="chapter-option"
+            data-chapter={s.chapter.id}
+            data-done={s.done || undefined}
+            aria-current={s.chapter.id === current ? 'true' : undefined}
+            onClick={() => onPick(s.chapter.id)}
+          >
+            <span className="chapter-option-name">
+              <Unbroken text={s.chapter.name} />
+            </span>
+            {s.chapter.name !== s.chapter.reply && !s.chapter.name.endsWith(s.chapter.reply) && (
+              <span className="chapter-option-reply">
+                {' '}
+                <Unbroken text={s.chapter.reply} />
+              </span>
+            )}
+            <span className="chapter-option-progress">{progressText(s)}</span>
+          </button>
+        </li>
+      ))}
+    </ul>
   )
 }

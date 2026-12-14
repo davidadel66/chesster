@@ -18,15 +18,31 @@ interface SiteHeaderProps {
   end?: ReactNode
   /** Page controls in the centre (the opening's name and side, the gallery's side). */
   children?: ReactNode
+  /**
+   * The short header of Practice and the bot game on a phone (ui-ux 19, ADR 0017): one row of the brand, the
+   * centre and the end slot; no links and no account chip (the brand and Explore lead out).
+   */
+  compact?: boolean
 }
 
 /**
  * The one header of every page: the brand, then Openings · Progress · My Games in that order everywhere (the
  * current page's link marked), the page's own controls, and the account chip. It looks and sits the same on
  * every page (one geometry in App.css; e2e/header.spec.ts compares the boxes). Between 721 and 1099px a page with
- * a centre puts the centre and its own controls (`header-tools`) on a second row.
+ * a centre puts the centre and its own controls (`header-tools`) on a second row. `compact` is the one exception:
+ * Practice on a phone, where the board needs the height.
  */
-export function SiteHeader({ current, testId, end, children }: SiteHeaderProps) {
+export function SiteHeader({ current, testId, end, children, compact = false }: SiteHeaderProps) {
+  if (compact)
+    return (
+      <header className="app-header app-header--compact" data-testid={testId}>
+        <a href="#/" className="brand" data-testid="brand-link">
+          chess<em>ter</em>
+        </a>
+        <div className="compact-centre">{children}</div>
+        <div className="compact-end">{end}</div>
+      </header>
+    )
   return (
     <header className="app-header" data-testid={testId}>
       <nav className="header-start" aria-label="Site">

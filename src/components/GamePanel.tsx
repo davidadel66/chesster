@@ -428,7 +428,8 @@ function GameStrip({ sans, book, side }: { sans: string[]; book: number; side: S
     if (el) el.scrollLeft = el.scrollWidth
   }, [sans.length])
   return (
-    <div ref={row} className="line-strip game-strip" data-testid="game-strip">
+    // It scrolls sideways, so it takes focus and the arrow keys can scroll it (axe: scrollable-region-focusable).
+    <div ref={row} className="line-strip game-strip" data-testid="game-strip" role="group" aria-label="Moves" tabIndex={0}>
       {sans.map((san, i) => (
         <span key={i} data-mine={moverOf(i) === side || undefined} data-book={i < book || undefined}>
           {i % 2 === 0 ? `${i / 2 + 1}.` : ''}
