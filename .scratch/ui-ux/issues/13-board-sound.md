@@ -1,6 +1,6 @@
 # 13: Board sound
 
-Status: built (feat/ui-ux-13)
+Status: done (merged into feat/ui-ux at e04b530)
 
 Blocked by: 02 (Practice's result and foot), 05 (Explore), 11 (the bot game on the shell): the three panels this wires sound into
 
