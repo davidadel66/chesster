@@ -1,6 +1,6 @@
 # 13: Board sound
 
-Status: ready-for-agent
+Status: built (feat/ui-ux-13)
 
 Blocked by: 02 (Practice's result and foot), 05 (Explore), 11 (the bot game on the shell): the three panels this wires sound into
 
@@ -60,4 +60,38 @@ Gains and delays are first guesses, tuned by ear. If the replay sounds busy on t
 
 ## As built
 
-(to fill in)
+### What exists
+
+- **`src/sound/moveSound.ts`** (pure, `moveSound.test.ts`): `SoundName` (the six), `moveSound({ san, flags })` (check > promote > castle > capture > move), `plySound(move)` (how a move plays as the six: a castle `move` twice, 90 ms apart, `CASTLE_GAP_MS`; a promotion as its `capture` or `move`), and `stepSound(prev, next)` → the added ply's `PlySound` only when `next` is `prev` plus one ply on the same line (replayed with chess.js through `playUci`), else `null` (also for a ply that can't be played).
+- **`src/sound/synth.ts`** (pure, `synth.test.ts`): `renderSound(name, rate)` → `Float32Array` of plain samples; `loudness(samples, rate)`; `SOUND_NAMES`. move 110 ms (a 4 ms noise burst band-passed at 2.6 kHz, a 150 Hz body, 720 Hz and 1240 Hz wooden modes), capture 170 ms (the same lower and longer, a burst at 1.7 kHz, a 125 Hz body, and a half-level move knock 45 ms later), check 190 ms (the move knock and a 2093 Hz tick at 35 ms, 0.16), wrong 260 ms (a 150→95 Hz falling sine with its octave and a 320 Hz noise puff, 6 ms attack), done 660 ms (E5 then A5 120 ms later, soft sines with a touch of octave), end 800 ms (a bell on 392 Hz: partials 0.5, 1, 1.2, 1.5, 2, 2.67). Each is scaled to loudness 0.11 and faded over its last 10 ms; peaks 0.23 (done) to 0.91 (move).
+- **`src/sound/player.ts`**: pure `shouldPlay({ state, hidden, muted, lastAt, now })` and `needsRebuild(state)` (tested in `player.test.ts`), then the runtime: `armSound()` (the capture-phase primer), `play(name, { gain, delayMs })`, `MASTER_GAIN` 0.6, `REPEAT_MS` 60, and the `chesster:sound` event (`SoundEventDetail`).
+- **`src/sound/mute.ts`**: `soundOn()` / `setSoundOn(on)`, on by default (tested). Ticket 14 wires it to the gear and `chess-tree:prefs`.
+- **`src/sound/useMoveSound.ts`**: `useMoveSound(moves, { quiet, landMs })` and `useSoundWhen(on, name, { landMs, afterMs, gain })`, both arming the primer on mount; the event map's numbers: `QUIET_GAIN` 0.4, `WRONG_GAIN` 0.5, `DONE_AFTER_MS` 350, `END_AFTER_MS` 400. `landMs` is zeroed under reduced motion.
+- **Wiring**: `PracticePanel` (`useMoveSound(drill.moves)`, quiet for a ply inside the replay (`replayed = replayTo > 0 && ply <= replayTo`, now also what picks the board's 180 ms slide); `landMs` 0 for your move dropped or clicked (`dropped`, the ply `submit` played), 180 for a replay ply, else 300; `play('wrong', 0.5)` where the flash is set; `useSoundWhen(complete, 'done', …)`), `ExplorePanel` (`useMoveSound` over the moves up to the cursor, `landMs` `BOARD_ANIMATION_MS`), `GamePanel` (`useMoveSound(moves)`, `landMs` 0 after your move, 300 after the bot's; `useSoundWhen(over, 'end', …)`). `BOARD_SLIDE_MS` (300, react-chessboard's default slide) is in `src/motion.ts`. `Board` is untouched.
+- **`e2e/sound.spec.ts`** (10 tests): a fake `AudioContext` / `OfflineAudioContext` by `addInitScript` that counts contexts made, every `chesster:sound` kept in `window.__sounds`. Your move → `move` at 0 and the reply → `move` at 300, nothing and no context before the first touch; a wrong try → `wrong` at 0.5, an also-good one → nothing; a line's end → `done` once, its last knock's delay + 350; the next line's replay → knocks at 0.4 after 180 ms, and Space mid-replay jumps more than one ply with no sound after it; muted → silence, back on → the next move knocks; Explore → one knock at 300, Home, ← and End silent; a reply chip's branch → a knock per ply; the bot game → the bot's knock at 300, yours at 0, the bot's answer at 300, Resign → `end` once at 400; the landing (clicked, scrolled), both gallery routes (stepped), the signed-out profile and a game's dialog (stepped) → no sound and no context; reduced motion → the reply at 0.
+- **`docs/adr/0016-board-sound.md`**.
+
+### Two-way doors decided
+
+- **The synthesis renders plain samples in TypeScript** rather than an `OfflineAudioContext` or a node graph per play (the ticket left it open): the same sounds with no audio API, so Vitest checks each one's length, start, end, peak and the six's equal loudness; the player copies the samples into one `AudioBuffer` each, at the context's own sample rate (built on the first touch, so nothing is resampled). A recorded file can replace one by filling the same buffer.
+- **"Same loudness" is measured** as the RMS of the loudest 50 ms through a 200 Hz high-pass (`loudness`), so a low thud is not counted loud for sound a laptop or phone speaker barely plays. The test checks the measure on known sines first (a 1 kHz sine of 0.5 reads 0.354; a 50 Hz sine under a tenth), then the six within 1 dB.
+- **Delays are scheduled on the audio clock** (`source.start(currentTime + delay)`), not timers: exact, never cancelled by a re-render or a remount. The 60 ms repeat rule compares scheduled start times, either side: a castle's two knocks (90 ms apart) both play, a duplicate doesn't, and a move made during the opponent's 300 ms slide lands within 60 ms of the reply's knock and the two are heard as one (the e2e plays at a human pace for this reason).
+- **The primer is armed when a sounding panel mounts**, not when the module loads: the landing, gallery and profile never make a context. The click that opened Practice came before the panel, so its first replay plies are dropped until the next touch (the verifier's "acceptable").
+- **Your own move knocks at once in the bot game too** (the ticket's table said "after the slide" for both there): one rule with Practice's "drop or click, at once"; a dropped piece has no slide.
+- **The event's detail is `{ name, gain, delayMs }`**, not the bare name: the e2e checks the replay's 0.4 and each delay with it.
+- **`useSoundWhen` plays on the rise of a flag within one mount**: Practice mounted again on a completed line (back from a bot game) does not sound "done" again, and a stop that arrives with the last move keeps the panel (App's key), so "Session done" sounds once. After Resign, `end` comes 400 ms after the press.
+- **The replay stays at 0.4 on every ply** (not only the stop ply): if it sounds busy by ear, the fallback is a small change to PracticePanel's call (no knock for a replay ply but the last, `ply === replayTo`).
+- **The six buffers are built inside the first touch** (as the ticket says), about 20 ms once per page on this machine under load (`time-render.ts`); building each on its first play instead would spread that, if it is ever felt.
+- **The e2e mutes through the app's own module** (`import('/src/sound/mute.ts')` from the page, which the dev server serves as the instance the app uses): no test-only global in the app.
+
+### By ear
+
+Not listened to here (no audio output in this environment). What was checked instead, with real Web Audio in Chromium under Chrome's own autoplay policy (`--autoplay-policy=user-gesture-required`; scripts `real-audio.mjs` and `real-audio-explore.mjs` in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/13/`): a direct load of Practice makes no context, plays nothing and logs nothing; the first click makes a running 48 kHz context and both knocks (yours at 0, the reply at 300) play; in Explore a first gesture that is itself → plays its own knock. macOS Safari and an iPhone (silent switch both ways) were not available (no WebKit build here; the suite is Chromium only): for the owner. The six sounds are rendered at the master gain as WAV files in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/13/wav/` (`afplay move.wav`), by `render-wavs.ts` beside them.
+
+### Look
+
+Sound draws nothing: the shots of Explore, Practice (start, end, as Black) and the bot game (playing, over) at 1440×900, 1366×650, 1100×800 and 390×844, through the repo's shots set (`shots.sh` in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/13/`), are byte-identical before and after (`before/`, `after/` there).
+
+### Checks
+
+After merging `feat/ui-ux` (tickets 12, 15 and 18 in; one conflict, PracticePanel's imports, both kept): `npm run lint` clean, `npm test` 92 files / 3136 passed, `npm run build` green. Playwright on port 5313: `e2e/sound.spec.ts` 10 of 10. Before the merge, `sound`, `practice-result`, `bots`, `chapters`, `daily-loop`, `explore-sizes` and `app` ran 156 of 157 (the tree's zoom-control test failed once and passed alone). After the merge, the same plus `board` ran 153 of 155: `app.spec.ts:211` (the moves panel at load) passed alone; `app.spec.ts:779` (branch replay: cancel and replay, whose `IMMEDIATE` cursor checks are timing-bound) fails under load either way, 4 of 4 with `--repeat-each=4` with the Explore sound hook and 2 of 4 with it taken out, at a load average of about 39 from other tickets' suites, and passed alone: load, not sound.
