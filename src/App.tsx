@@ -4,6 +4,9 @@ import { ExplorePanel } from './components/ExplorePanel'
 import { ModeToggle } from './components/ModeToggle'
 import type { Mode } from './components/ModeToggle'
 import { GamePanel } from './components/GamePanel'
+import { GuessPanel } from './components/GuessPanel'
+import { KindToggle } from './components/PracticeHeader'
+import type { PracticeMode } from './components/PracticeHeader'
 import { PracticePanel } from './components/PracticePanel'
 import type { CompletedLine, LineSoFar, PracticeKind } from './components/PracticePanel'
 import { SideMark } from './components/SideMark'
@@ -13,7 +16,7 @@ import { TreeCanvas } from './components/TreeCanvas'
 import type { CanvasFocus } from './components/TreeCanvas'
 import { TreeToggle } from './components/TreeToggle'
 import { useMediaQuery } from './components/useMediaQuery'
-import { useOpeningData } from './data/registry'
+import { loadMasters, useOpeningData } from './data/registry'
 import { mulberry32, startDrill } from './drill'
 import type { DrillState, Rng } from './drill'
 import { engineUrlParam } from './game/engine'
@@ -31,7 +34,7 @@ import { punishKeys, yourMoveKeys } from './tree/annotations'
 import { studyTitle } from './title'
 import type { StudyView } from './title'
 import { oneTree } from './tree/types'
-import type { BandTree, OpeningTree } from './tree/types'
+import type { BandTree, MastersFile, OpeningTree } from './tree/types'
 
 /** `?seed=<int>` makes practice deterministic (e2e); otherwise Math.random. */
 function createRng(): Rng {
@@ -90,7 +93,25 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
   const graph = useMemo(() => oneTree(tree), [tree])
   const startNode = initialNode !== undefined && Object.hasOwn(graph.nodes, initialNode) ? initialNode : 'root'
   const [mode, setMode] = useState<Mode>(initialMode ?? 'explore')
-  const [kind, setKind] = useState<PracticeKind>('lines') // Lines or Punish (gamification "Deviation drills")
+  // Lines or Punish (gamification "Deviation drills"), or Masters: a master game to guess the moves of (ui-ux 25).
+  const [kind, setKind] = useState<PracticeMode>('lines')
+  const lineKind: PracticeKind = kind === 'masters' ? 'lines' : kind
+  // The opening's master games, loaded with the app (their own small chunk): Masters is offered once they hold a
+  // game; one that doesn't arrive leaves Masters out. The game in hand, and its number (a new key per game).
+  const [masters, setMasters] = useState<MastersFile | null>(null)
+  useEffect(() => {
+    let live = true
+    loadMasters(config.id).then(
+      (file) => live && setMasters(file),
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [config.id])
+  const masterGames = masters?.games ?? []
+  const [guess, setGuess] = useState({ index: 0, seq: 0 })
+  const pickGame = (index: number) => setGuess((g) => ({ index, seq: g.seq + 1 }))
   // A bot game from the end of a line (gamification "Bot games"): the moves it starts from, and its number (a new key per game).
   const [game, setGame] = useState<{ startMoves: string[]; seq: number } | null>(null)
   const [selectedNodeId, setSelectedNodeId] = useState(startNode)
@@ -183,7 +204,7 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
    * up, or caught up) and the board rests at the start. The only place `rng` is read, and only from event
    * handlers and timer callbacks (§8.4), so StrictMode's double renders never consume it.
    */
-  const startLine = (from: PracticeSession, chosen?: string, inKind: PracticeKind = kind, record: Progress = progress) => {
+  const startLine = (from: PracticeSession, chosen?: string, inKind: PracticeKind = lineKind, record: Progress = progress) => {
     const now = Date.now()
     setPickedAt(now)
     setCompleted(null)
@@ -236,23 +257,25 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
   }
 
   /** A fresh Practice session, from the line to `chosen` if given; writes the opening's index entry first (progress spec). */
-  const startSession = (chosen?: string, inKind: PracticeKind = kind) => {
+  const startSession = (chosen?: string, inKind: PracticeKind = lineKind) => {
     onPractise(config.id, yourMoveKeys(tree, graph), punishKeys(graph))
     startLine(newSession(), chosen, inKind)
   }
 
-  /** Lines ↔ Punish: a fresh session of the other kind. */
-  const changeKind = (next: PracticeKind) => {
+  /** Lines ↔ Punish: a fresh session of the other kind. Masters starts its game in hand again, and records nothing. */
+  const changeKind = (next: PracticeMode) => {
     if (next === kind) return
     setKind(next)
-    startSession(undefined, next)
+    if (next === 'masters') pickGame(guess.index)
+    else startSession(undefined, next)
   }
 
   const changeMode = (next: Mode) => {
     if (next === mode) return
     setGame(null)
     setMode(next)
-    if (next === 'practice') startSession() // every visit is a fresh session
+    if (next === 'practice' && kind === 'masters') pickGame(guess.index)
+    else if (next === 'practice') startSession() // every visit is a fresh session
     else focusOn(rootAndChildren(graph))
   }
 
@@ -310,19 +333,21 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
   // Why Practice has no line in hand or to come, if so. For lines it is derived from the session and the record
   // as they are after the last review (`planEnd`); a punish session carries the stop of its last pick.
   const stop = useMemo(
-    () => (mode !== 'practice' ? null : kind === 'punish' ? session.stop : planEnd(session, tree, progress, pickedAt)),
+    () => (mode !== 'practice' || kind === 'masters' ? null : kind === 'punish' ? session.stop : planEnd(session, tree, progress, pickedAt)),
     [mode, kind, session, tree, progress, pickedAt],
   )
 
-  /** "Review": Explore on the completed leaf, its ancestors expanded, where the why-notes are. */
-  const reviewLine = () => {
-    if (completed === null) return
-    const { leafId } = completed
+  /** Explore on a node of the tree, its ancestors expanded, where the why-notes are. */
+  const reviewNode = (id: string) => {
     setMode('explore')
-    setSelectedNodeId(leafId)
-    setExpanded((prev) => expandPath(graph, prev, leafId))
-    const parentId = graph.nodes[leafId].parentId
-    focusOn(parentId === null ? [leafId] : [parentId, leafId])
+    setSelectedNodeId(id)
+    setExpanded((prev) => expandPath(graph, prev, id))
+    const parentId = graph.nodes[id].parentId
+    focusOn(parentId === null ? [id] : [parentId, id])
+  }
+  /** "Review": Explore on the completed leaf. */
+  const reviewLine = () => {
+    if (completed !== null) reviewNode(completed.leafId)
   }
 
   /** "Play on": a bot game from the position after `moves` (the end of a line in Practice or Explore). */
@@ -404,14 +429,27 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
             botRating={botRating}
           />
         </main>
+      ) : kind === 'masters' && masterGames.length > 0 ? (
+        // Masters (ui-ux 25): the game's moves | the players, the board | the toggle and the games; remounted per game.
+        <main className="app-body app-body--drill">
+          <GuessPanel
+            key={guess.seq}
+            games={masterGames}
+            index={guess.index}
+            onPick={pickGame}
+            toggle={<KindToggle kind="masters" masters onChange={changeKind} />}
+            onReview={reviewNode}
+          />
+        </main>
       ) : (
         // This line | the board | the session, all rendered by PracticePanel; remounted for every line.
         <main className="app-body app-body--drill">
           <PracticePanel
             // A stop that arrives with the plan's last move keeps the panel: the board stays mounted for that move.
             key={`${kind}:${session.lineNo}:${drill.status === 'complete' ? null : stop}`}
-            kind={kind}
+            kind={lineKind}
             onKindChange={changeKind}
+            masters={masterGames.length > 0}
             drill={drill}
             session={session}
             stop={stop}

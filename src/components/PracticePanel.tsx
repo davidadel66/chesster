@@ -36,6 +36,7 @@ import type { LineCell } from './LinePanel'
 import { PlanDots } from './PlanDots'
 import { PracticeFoot } from './PracticeFoot'
 import { KindToggle, PracticeHeader } from './PracticeHeader'
+import type { PracticeMode } from './PracticeHeader'
 import { SessionPanel } from './SessionPanel'
 import type { SessionRow } from './SessionPanel'
 import { Board } from './StudyBoard'
@@ -96,9 +97,11 @@ export interface CompletedLine extends LineSoFar {
 export type PracticeKind = 'lines' | 'punish'
 
 interface PracticePanelProps {
-  /** Lines or Punish; the toggle in the panel switches, which starts a fresh session. */
+  /** Lines or Punish; the toggle in the panel switches, which starts a fresh session (or Masters, a master game). */
   kind: PracticeKind
-  onKindChange: (kind: PracticeKind) => void
+  onKindChange: (kind: PracticeMode) => void
+  /** The opening has master games: the toggle offers Masters (ui-ux 25). */
+  masters: boolean
   drill: DrillState
   session: PracticeSession
   /**
@@ -156,6 +159,7 @@ const NO_WRONG_ATTEMPTS: WrongAttempts = { notAlsoGood: false, alsoGood: false }
 export function PracticePanel({
   kind,
   onKindChange,
+  masters,
   drill,
   session,
   stop,
@@ -512,7 +516,7 @@ export function PracticePanel({
     [session.plan, tree, kind],
   )
 
-  const toggle = <KindToggle kind={kind} onChange={onKindChange} />
+  const toggle = <KindToggle kind={kind} masters={masters} onChange={onKindChange} />
   const picker = kind === 'lines' && chapters.list.length > 0 ? <ChapterPicker chapters={chapters.list} current={chapters.current} onPick={onPickChapter} /> : null
   // The family only when it says something the chapter does not (a chapter sharing its family adds " · {reply}").
   const chapter = chapters.list.find((c) => c.chapter.id === chapters.current)?.chapter
