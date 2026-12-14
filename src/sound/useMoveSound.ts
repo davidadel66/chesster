@@ -4,8 +4,15 @@ import { stepSound } from './moveSound'
 import type { SoundName } from './moveSound'
 import { armSound, play } from './player'
 
-/** A replay's plies, under the moves you play and answer (ADR 0016). */
+// The event map's gains and pauses (ADR 0016): first guesses, tuned by ear.
+/** A replay's plies, under the moves you play and answer. */
 export const QUIET_GAIN = 0.4
+/** A wrong try (not also good), with its flash. */
+export const WRONG_GAIN = 0.5
+/** A line's end ("done"), after its last knock. */
+export const DONE_AFTER_MS = 350
+/** A bot game's end ("end"), after its final move. */
+export const END_AFTER_MS = 400
 
 /** When a sound waits for the piece's slide: its length, or none under reduced motion (there is no slide). */
 const landed = (landMs: number) => (prefersReducedMotion() ? 0 : landMs)

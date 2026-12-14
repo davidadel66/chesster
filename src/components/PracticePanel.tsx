@@ -7,7 +7,7 @@ import { moverAt } from '../analysis/stages'
 import { useOpeningData } from '../data/registry'
 import { expectedMove, submitMove } from '../drill'
 import type { DrillState, Rng } from '../drill'
-import { prefersReducedMotion } from '../motion'
+import { BOARD_SLIDE_MS, prefersReducedMotion } from '../motion'
 import type { Side } from '../openings'
 import type { ChapterStatus } from '../practice/chapters'
 import { judgeTry } from '../practice/consequence'
@@ -26,6 +26,8 @@ import { playItself, replayEnd, takeOver, whoPlays } from '../practice/ply'
 import { lineResult, sessionResult } from '../practice/result'
 import { NEW_PER_SESSION } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
+import { play } from '../sound/player'
+import { DONE_AFTER_MS, WRONG_GAIN, useMoveSound, useSoundWhen } from '../sound/useMoveSound'
 import { moveKey } from '../tree/annotations'
 import { formatLine, replayUcis, uciToSan } from '../tree/format'
 import { oneTree } from '../tree/types'
@@ -188,6 +190,7 @@ export function PracticePanel({
   const [pressed, setPressed] = useState({ ply: 0, asked: 0 }) // the rungs Hint presses asked for at a ply
   const [attempts, setAttempts] = useState<WrongAttempts & { ply: number }>({ ply: -1, ...NO_WRONG_ATTEMPTS }) // the wrong attempts at a ply
   const [tried, setTried] = useState<Tried | null>(null)
+  const [dropped, setDropped] = useState(-1) // the ply of your last move dropped or clicked on the board: no slide
 
   const [reduced] = useState(prefersReducedMotion)
   // Mounted again on a completed line (back from a bot game): what it showed, kept with it.
@@ -222,6 +225,8 @@ export function PracticePanel({
   const yourMove = who === 'you'
   const playsItself = who === 'self'
   const replaying = playsItself && ply < replayTo
+  // The ply just played was the replay's: a quicker slide, and a quieter knock.
+  const replayed = replayTo > 0 && ply <= replayTo
   // The fork: a pause before its reply when every ply so far played itself; shown from then until your next
   // move by hand, or the end of the line.
   const forkPause = fork !== null && playsItself && ply === fork.ply && hand.length === 0
@@ -349,6 +354,12 @@ export function PracticePanel({
     return () => clearTimeout(timer)
   }, [flash])
 
+  // Board sound (ADR 0016): each ply as it lands (your move dropped or clicked at once, anything else after its
+  // slide; a replay's quieter), and "done" once the line is complete. A mount or a jump is silent.
+  const landMs = dropped === ply - 1 ? 0 : replayed ? REPLAY_ANIMATION_MS : BOARD_SLIDE_MS
+  useMoveSound(drill.moves, { quiet: replayed, landMs })
+  useSoundWhen(drill.status === 'complete', 'done', { landMs, afterMs: DONE_AFTER_MS })
+
   const pieceAt = (square: string) => new Chess(drill.fen).get(square as Square)
 
   /** Submits from→to (auto-queening a pawn on the last rank); true if it was the book move. */
@@ -365,6 +376,7 @@ export function PracticePanel({
       onDrill(next, soFar(played))
       onReview(moveKey(drill.fen, uci), clean)
       setHand(played)
+      setDropped(ply)
       return true
     }
     onDrill(next, soFar(hand))
@@ -375,7 +387,10 @@ export function PracticePanel({
       next.lastResult === 'wrong' && expected !== null ? { san: uciToSan(drill.fen, uci), consequence: judgeTry(evals, drill.fen, expected, uci, side) } : null
     const alsoGood = attempt?.consequence?.kind === 'equal'
     const after = alsoGood ? { ...attemptsHere, alsoGood } : { ...attemptsHere, notAlsoGood: true }
-    if (!alsoGood) setFlash((f) => ({ square: to, seq: (f?.seq ?? 0) + 1 }))
+    if (!alsoGood) {
+      setFlash((f) => ({ square: to, seq: (f?.seq ?? 0) + 1 }))
+      play('wrong', { gain: WRONG_GAIN })
+    }
     slipIfNow(after, presses)
     setAttempts({ ply, ...after })
     setTried(attempt ? { ply, ...attempt } : null)
@@ -543,7 +558,7 @@ export function PracticePanel({
               onPieceDrop,
               onSquareClick,
               squareStyles,
-              ...(reduced ? { showAnimations: false } : replayTo > 0 && ply <= replayTo ? { animationDurationInMs: REPLAY_ANIMATION_MS } : {}),
+              ...(reduced ? { showAnimations: false } : replayed ? { animationDurationInMs: REPLAY_ANIMATION_MS } : {}),
             }}
           >
             {fork && forkShown && <ForkOverlay fork={fork} orientation={side} now={ply > fork.ply} />}
