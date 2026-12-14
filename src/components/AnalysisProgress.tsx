@@ -63,7 +63,7 @@ export function AnalysisProgress({ status, pace, done, total, onRetry }: Analysi
           </span>
         )}
         {status === 'failed' && (
-          <button type="button" className="btn-secondary pf-small" data-testid="games-analysis-retry" onClick={onRetry}>
+          <button type="button" className="text-button" data-testid="games-analysis-retry" onClick={onRetry}>
             Retry
           </button>
         )}

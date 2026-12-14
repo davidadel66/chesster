@@ -17,6 +17,7 @@ import { DEFAULT_FILTERS, RESULT_LABEL, SIDE_LABEL, SPEED_LABEL, analysedGames, 
 import type { AnalysedGame, GamesFilters, StageRow } from '../src/analysis/aggregate';
 import { GRADE_LABEL, SITE_LABEL, gameDate, gameDrill, gameRow, moveNumberAt, moveSentence, openPly } from '../src/analysis/oneGame';
 import { openingById } from '../src/openings';
+import { GAMES_EXEMPT, boxesIn } from './cardless';
 import { DEFAULT_USER, FAKE_URL, installFakeSupabase, presetSignedIn, syncedAgo } from './fakes/account';
 import { FIXTURES, analysedFixtures } from './fakes/analysis';
 import type { FakeConnection } from './fakes/account';
@@ -789,6 +790,43 @@ test('390px wide: no state of the page scrolls sideways', async ({ page }) => {
   }
 });
 
+test('each state on the page with no box: a title, at most one line and one button (ui-ux 09)', async ({ page }) => {
+  const cases: { name: string; ready: string; setup: () => Promise<void> }[] = [
+    { name: 'signed out', ready: 'games-signed-out', setup: async () => void (await installFakeSupabase(page)) },
+    { name: 'no site', ready: 'games-no-site', setup: async () => presetSignedIn(page, await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [] })) },
+    {
+      name: 'loading',
+      ready: 'games-loading',
+      setup: async () => {
+        const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()] });
+        fake.gamesHold = new Promise<void>(() => {});
+        await presetSignedIn(page, fake);
+      },
+    },
+    {
+      name: 'error',
+      ready: 'games-error',
+      setup: async () => {
+        const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()] });
+        fake.gamesDown = true;
+        await presetSignedIn(page, fake);
+      },
+    },
+    { name: 'empty', ready: 'games-empty', setup: async () => presetSignedIn(page, await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()] })) },
+  ];
+  for (const c of cases) {
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+    await c.setup();
+    await page.goto('/#/games');
+    await page.reload();
+    const state = page.getByTestId(c.ready);
+    await expect(state, c.name).toBeVisible();
+    expect(await boxesIn(state, { fills: '.btn-primary' }), `${c.name}: no box`).toEqual([]);
+    expect(await state.locator('p:not(.games-state-title)').count(), `${c.name}: at most one line`).toBeLessThanOrEqual(1);
+    expect(await state.locator('a, button').count(), `${c.name}: at most one action`).toBeLessThanOrEqual(1);
+  }
+});
+
 // ---- The analysis queue (game-analysis 03): the fake engine worker (e2e/fakes/engine.ts) through `?engine=`.
 
 const movesOf = (g: { summary: unknown }) => (g.summary as GameSummary).moves!;
@@ -1438,13 +1476,20 @@ test('one game: a row opens it at your first graded move in the focused stage; a
   await dialog.getByTestId('game-prev').click();
   await expectPicked(page, fb, inacc);
 
+  // Its chrome is text (ui-ux 09): the site a link with no border, Close a bare × named "Close", the steps bare icons.
+  expect(await boxesIn(dialog.locator('.game-dialog-head'))).toEqual([]);
+  expect(await boxesIn(dialog.getByTestId('game-dialog-acc'), { exempt: '.game-key' }), 'the accuracies: hairlines, no boxes').toEqual([]);
+  expect(await boxesIn(dialog.locator('.game-move-nav'))).toEqual([]);
+  await expect(dialog.getByTestId('game-dialog-site')).toHaveText('Chess.com ↗');
+  await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toHaveText('×');
+
   // Escape closes it; Close does too.
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await page.getByTestId('stage-middlegame').click();
   await page.locator('[data-testid="game-row"][data-id="fb"]').click();
   await expectPicked(page, fb, blunder); // the middlegame focused: it opens at the blunder
-  await dialog.getByTestId('game-dialog-close').click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 
   // A Lichess game links to Lichess.
@@ -1453,14 +1498,25 @@ test('one game: a row opens it at your first graded move in the focused stage; a
   await expect(dialog.getByTestId('game-move'), 'no graded move: nothing picked').toHaveCount(0);
 });
 
-test('390px wide: the games as cards, the game full screen, no sideways scroll', async ({ page }) => {
+test('390px wide: the games as hairline rows (no card per game, no frame), the game full screen, no sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await seededPage(page);
   const rows = page.getByTestId('game-row');
   await expect(rows).toHaveCount(8);
   await expect(page.locator('.games-list-head')).toBeHidden();
-  const row = (await rows.first().boundingBox())!;
-  expect(row.height, 'a card, its parts on several lines').toBeGreaterThan(80);
+  // ui-ux 09: rows on the page, split by hairlines; no fill, frame or shadow for the list or any game.
+  expect(await boxesIn(page.getByTestId('games-list'), { exempt: GAMES_EXEMPT })).toEqual([]);
+  // Two lines (date · site and the result; the opening and the accuracy) over the stage bar.
+  const first = rows.first();
+  const [date, result, opening, accuracy, bar] = await Promise.all(
+    ['game-row-date', 'game-row-result', 'game-row-opening', 'game-row-accuracy', 'game-row-stages'].map(async (id) => (await first.getByTestId(id).boundingBox())!),
+  );
+  expect(Math.abs(date.y - result.y), 'the date and the result on the first line').toBeLessThan(4);
+  expect(Math.abs(opening.y - accuracy.y), 'the opening and the accuracy on the second').toBeLessThan(4);
+  expect(opening.y).toBeGreaterThan(date.y + date.height - 1);
+  expect(bar.y, 'the stage bar under them').toBeGreaterThan(opening.y + opening.height - 1);
+  expect(result.x + result.width, 'the result at the right').toBeGreaterThan(330);
+  await expect(first.getByTestId('game-row-turn'), 'the turning point is the dialog’s on a phone').toBeHidden();
   expect(await pageOverflow(page), 'sideways overflow').toBeLessThanOrEqual(0);
   await page.getByTestId('games-list').scrollIntoViewIfNeeded();
   await page.screenshot({ path: 'test-results/games-390-list.png', fullPage: true });
@@ -1498,9 +1554,12 @@ test('Refresh pressed twice within 10 seconds: “No new games.”, then nothing
   await expect(gameCount(page)).toHaveText('4');
 });
 
-test('My Games signed out: the line says games sync when you visit, and no longer “once a day”', async ({ page }) => {
+test('My Games signed out: the title and Sign in, no description line (ui-ux 09), and never “once a day”', async ({ page }) => {
   await installFakeSupabase(page);
   await page.goto('/#/games');
-  await expect(page.getByText('your games are synced to it whenever you visit.')).toBeVisible();
+  const state = page.getByTestId('games-signed-out');
+  await expect(state.locator('.games-state-title')).toHaveText('Connect Lichess or Chess.com to see your games here.');
+  await expect(state.getByTestId('games-signin')).toHaveText('Sign in');
+  await expect(state.locator('p:not(.games-state-title)')).toHaveCount(0);
   await expect(page.getByText(/once a day/)).toHaveCount(0);
 });
