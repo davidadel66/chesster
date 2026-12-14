@@ -691,11 +691,15 @@ dialog::backdrop {
   gap: var(--space-6);
 }
 
+/* The centre may take up to 8px of each gap beside it (the Scandinavian Defense with a streak and the gear, 1100 to
+   1112px wide) before its name gives way at its end; it never pushes the controls past the gutter. */
 .header-centre {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   justify-self: center;
+  min-width: 0;
+  max-width: calc(100% + 2 * var(--space-2));
   white-space: nowrap;
 }
 
@@ -711,10 +715,14 @@ dialog::backdrop {
   display: contents;
 }
 
+/* A name too long for its row gives way at its end (one row: see .header-centre; two rows: the second row). */
 .app-header h1 {
+  min-width: 0;
   margin: 0;
+  overflow: hidden;
   font-size: var(--fs-24);
   line-height: 1;
+  text-overflow: ellipsis;
 }
 
 /* ---- The settings gear (ui-ux 14): last in the study pages' end slot. Its popover is the one overlay, under the
@@ -761,6 +769,16 @@ button.settings-row {
   text-align: left;
 }
 
+/* The row is the switch's hit area; the keyboard's ring goes round the switch. */
+button.settings-row:focus-visible {
+  outline: none;
+}
+
+button.settings-row:focus-visible .switch {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+
 .settings-label {
   color: var(--text);
   font-size: var(--fs-13);
@@ -774,7 +792,7 @@ button.settings-row {
   width: 32px;
   height: 18px;
   border-radius: var(--radius-pill);
-  background: var(--border-soft);
+  background: var(--border-strong);
 }
 
 .switch::after {
@@ -834,6 +852,11 @@ button.settings-row {
 
 .board-swatch[aria-pressed='true'] {
   box-shadow: var(--shadow-chosen);
+}
+
+/* The keyboard's ring sits outside the chosen one, so a focused swatch never looks chosen. */
+.board-swatch:focus-visible {
+  outline-offset: 6px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -3000,12 +3023,6 @@ button.line-move[aria-expanded='true'] {
     gap: var(--space-3);
     min-height: 36px;
   }
-
-  .app-header h1 {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
 }
 
 /* Narrow screens: the header wraps instead of pushing the page sideways. */
@@ -3049,6 +3066,12 @@ button.line-move[aria-expanded='true'] {
 
   .header-start {
     column-gap: var(--space-3);
+  }
+
+  /* The study header's controls (the account chip, a streak of up to three digits, the mode toggle and the
+     settings gear) share one row. */
+  .app-header:has(.settings-gear) .header-end {
+    column-gap: var(--space-2);
   }
 }
 

@@ -160,24 +160,13 @@ test('bot game: the bot’s check glows under your king, and a picked piece show
 });
 
 /**
- * Sets <html data-board> as the page loads, before the app runs, as the settings will (ui-ux 14). An init script runs
- * before the parser has made <html>, so it waits for the element.
+ * Picks a board preset before the app runs, the way the settings gear saves it (ui-ux 14): the app reads
+ * `chess-tree:prefs` at startup and sets <html data-board> (an unknown preset is wood).
  */
 async function boardPreset(page: Page, preset: string): Promise<void> {
   await page.addInitScript((p) => {
-    type Doc = { documentElement: { dataset: Record<string, string> } | null };
-    const doc = (globalThis as unknown as { document: Doc }).document;
-    const Observer = (globalThis as unknown as { MutationObserver: new (cb: () => void) => { observe(n: unknown, o: unknown): void; disconnect(): void } }).MutationObserver;
-    const set = () => {
-      if (doc.documentElement === null) return false;
-      doc.documentElement.dataset.board = p;
-      return true;
-    };
-    if (set()) return;
-    const watch = new Observer(() => {
-      if (set()) watch.disconnect();
-    });
-    watch.observe(doc, { childList: true });
+    const g = globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } };
+    g.localStorage.setItem('chess-tree:prefs', JSON.stringify({ sound: 'on', board: p }));
   }, preset);
 }
 
@@ -206,7 +195,7 @@ const drawn = (board: Locator) =>
 
 const WOOD = { light: 'rgb(240, 217, 181)', dark: 'rgb(181, 136, 99)' };
 
-test('board colours: wood without a preset; with data-board="green" the Practice board, its coordinates and Explore’s mini boards take the green values', async ({ page }) => {
+test('board colours: wood without a preset; with the green preset the Practice board, its coordinates and Explore’s mini boards take the green values', async ({ page }) => {
   await openPractice(page);
   const wood = await drawn(page.locator('.practice-board'));
   expect({ light: wood.light, dark: wood.dark }).toEqual(WOOD);
