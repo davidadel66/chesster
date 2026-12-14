@@ -96,3 +96,9 @@ Branch `feat/ui-ux-10`.
 ### Shots
 
 Before/after in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/10/{before,after}/` (script `profile.shots.ts`, config `shots.config.ts` there): `profile-out`, `profile` and `profile-new` at 1440×900, 1366×650, 1100×800 and 390×844; `profile-sent`, `profile-rich` (ratings with trends, one site failed) and `profile-failed` (a sync notice with Retry) at 1440 and 390; `profile-menu` (the ··· menu open) at 1440. `npm run shots -- -g profile` after: `.../built/10/after-npm-shots/`.
+
+### After the review
+
+- **The inbox line with a long address** (review pages-spec-2): one line held only up to about 17 characters. The address now gives way (`.pf-sent-to`: one line, cut with an ellipsis, the whole address in its `title`) and the heading's part keeps at least 15rem, so Resend and Change stay on the line at 1440 and 1100 with a 30-character address; on a phone the links still wrap together under it. `e2e/profile.spec.ts` (firstname.lastname@company.com at 1440, 1100 and 390), red before.
+- **Delete account's failure** (review pages-standards-1, ticket 04's hand-off): `deleteAccount` sends the RPC's error through `accountProblem('delete', …)`: "Accounts are offline right now", "Wait a minute, then try again", or "Couldn’t delete the account. Try again.", never the service's words. `problems.test.ts`, and `e2e/profile.spec.ts` (a refused and an unanswered RPC), red before.
+- `problemLine(title, message)` (`src/account/problems.ts`) builds the failed-read lines of Profile's tiles ("Didn’t load · …") and My Games ("Your games didn’t reload · …"). Sign out is a `.text-button` with a modifier (`pf-text-btn`), as Progress's Reset is; the dead `.btn-secondary.pf-small` rule is gone. Look unchanged (`e2e/visual.spec.ts` passes as it was).

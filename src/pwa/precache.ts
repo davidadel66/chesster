@@ -2,6 +2,9 @@
  * What the service worker downloads ahead of use (ui-ux 21). Build-time and pure: `vite.config.ts` hands it the
  * bundle's chunks and the list Workbox globbed, and precaches what it returns. Everything else under `/assets/`
  * is cached the first time it is used (the runtime cache), and `engine/` never is.
+ *
+ * `vite.config.ts` imports this file, so `tsconfig.node.json` (nodenext) compiles it too: keep it free of relative
+ * imports (an extensionless one fails there) and of DOM types.
  */
 
 /** One JavaScript chunk of the build, as the bundle describes it. */

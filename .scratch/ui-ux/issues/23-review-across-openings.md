@@ -68,3 +68,7 @@ Before the merge: `npm run lint` (clean), `npm test` (85 files, 3044 passed, 3 s
 The merge of `feat/ui-ux` (tickets 11, 12, 15 and 18) had two conflicts, both comments: `PracticeFoot`'s doc comment (kept both: the next opening's link and ticket 11's `after` row) and the comment over `.practice-foot-actions :is(button, a)`, a rule both sides had written alike (ticket 11 puts the bot game's Lichess link in the foot), now naming both links. The wrap on `.practice-foot-actions` also covers the bot game's foot, which shares it; it changes nothing where the actions fit.
 
 After the merge: `npm run lint` (clean), `npm test` (89 files, 3096 passed, 3 skipped), `npm run build` (ok). With `E2E_PORT=5323 CI=1`: `e2e/next-opening.spec.ts`, `e2e/daily-loop.spec.ts`, `e2e/practice-result.spec.ts`, `e2e/chapters.spec.ts`, `e2e/a11y.spec.ts`, `e2e/bots.spec.ts`, `e2e/tally.spec.ts` (68/68); `e2e/app.spec.ts` in full and `e2e/header.spec.ts` (123/123). The AFTER shots were taken again on the merged tree. The full suite was not run here (other tickets run theirs at the same time).
+
+### After the review (decisions #16)
+
+`nextDueOpening` ranks the other openings by your moves due only (`dueCount` no longer counts punishes, ticket 16's note), so "Next: {opening} · N due" never sends you to an opening whose only due items are punishes, which Lines would show as "All caught up" (the review found two such openings sending you back and forth). Vitest: "never is an opening with only punishes due".
