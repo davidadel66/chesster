@@ -20,7 +20,7 @@ import { Toast } from './components/Toast'
 import type { ToastMessage } from './components/Toast'
 import { OpeningDataContext, loadOpening } from './data/registry'
 import { LoadFailure } from './loadFailure'
-import { AVAILABLE, openingById } from './openings'
+import { isAvailable, openingById } from './openings'
 import type { OpeningId } from './openings'
 import { PieceSetContext, loadPieceSet } from './pieces/pieceSets'
 import type { PieceSetName } from './pieces/pieceSets'
@@ -80,8 +80,6 @@ const ProfilePage = lazy(() =>
     },
   ),
 )
-
-const isAvailable = (id: string): id is OpeningId => (AVAILABLE as string[]).includes(id)
 
 interface ProgressReports {
   onReview: (key: string, clean: boolean, kind?: ReviewKind) => void
@@ -162,10 +160,10 @@ interface RootProps {
 
 export function Root({ initialPrefs, initialPieces }: RootProps) {
   const route = useRoute()
-  // The tab's title names the page; the study app names its own (Explore, Practice and a bot game are its state).
+  // The tab's title names the page; the study app then names its own (Explore, Practice and a bot game are its state).
   const title = pageTitle(route)
   useEffect(() => {
-    if (title !== null) document.title = title
+    document.title = title
   }, [title])
   const session = useSession()
   // The account's connections, games and analysis rows, read once per sign-in: every page shows this one copy (fast-sync 02).

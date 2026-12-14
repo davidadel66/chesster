@@ -158,6 +158,11 @@ export const AVAILABLE: OpeningId[] = [
   'dutch',
 ]
 
+/** Whether the app has this opening (it is in `AVAILABLE`). */
+export function isAvailable(id: string): id is OpeningId {
+  return (AVAILABLE as string[]).includes(id)
+}
+
 /** One side's openings that are available (of `available`, `AVAILABLE` by default), in catalogue order. */
 export function sideOpenings(side: Side, available: readonly string[] = AVAILABLE): OpeningConfig[] {
   return OPENINGS.filter((o) => o.learner === side && available.includes(o.id))

@@ -185,3 +185,26 @@ test('a failed My Games chunk does not stick: going on to Profile loads Profile'
   await expect(page.getByTestId('profile-page')).toBeVisible();
   await expect(page.getByTestId('load-error')).toHaveCount(0);
 });
+
+test('the study route names its tab while it loads and when it fails, never the page before (review pages-correctness-2)', async ({ page }) => {
+  await installFakeSupabase(page);
+  await page.goto('/#/progress');
+  await expect(page).toHaveTitle('Progress · chesster');
+  const release = await hold(page, STUDY_APP);
+  await page.evaluate(() => ((globalThis as unknown as { location: { hash: string } }).location.hash = '#/learn/italian?mode=practice'));
+  await expect(page.getByTestId('loading')).toBeVisible();
+  await expect(page).toHaveTitle('Italian Game · Practice · chesster');
+  release();
+  await expect(page.getByTestId('drill-status')).toHaveText('Your move');
+  await expect(page).toHaveTitle('Italian Game · Practice · chesster');
+
+  // A fresh load (a hash-only goto keeps the app, its study chunk already in), with the study chunk failing.
+  await page.unrouteAll();
+  await page.route(STUDY_APP, (route) => route.abort());
+  await page.goto('about:blank');
+  await page.goto('/#/games');
+  await expect(page).toHaveTitle('My Games · chesster');
+  await page.evaluate(() => ((globalThis as unknown as { location: { hash: string } }).location.hash = '#/learn/sicilian'));
+  await expect(page.getByTestId('load-error')).toBeVisible();
+  await expect(page).toHaveTitle('Sicilian Defense · Explore · chesster');
+});
