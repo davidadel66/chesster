@@ -13,6 +13,7 @@ import { gameView, scoredText } from '../game/view'
 import type { GameStatus } from '../game/view'
 import { matchGame } from '../games/match'
 import type { Side } from '../openings'
+import { heardMove } from '../practice/heard'
 import type { GameRatings, GameSummary } from '../progress/progress'
 import { formatEval } from '../tree/annotations'
 import { formatLine, moveLabel } from '../tree/format'
@@ -222,6 +223,8 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
     </a>
   )
   const scoreView = score !== null && <GameScoreView score={score} side={side} />
+  // The bot's last move, for screen readers (ui-ux 3.6): "Black played 12…Nf6." until you answer it.
+  const heard = moves.length > book ? heardMove(sans, side) : ''
   return (
     <div className="practice-shell game-shell" data-wide={wide || undefined} data-testid="game-line" data-line={formatLine(sans)}>
       {wide && <GameMoves sans={sans} book={book} side={side} />}
@@ -305,7 +308,9 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
         </aside>
       )}
       <p className="visually-hidden" role="status" data-testid="game-live">
-        {view.live}
+        <span data-testid="game-heard">{heard}</span>
+        {heard !== '' && ' '}
+        <span data-testid="game-turn">{view.live}</span>
       </p>
     </div>
   )

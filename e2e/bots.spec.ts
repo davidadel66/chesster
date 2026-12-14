@@ -5,7 +5,7 @@ import type { Locator, Page } from '@playwright/test';
 import { sanToUci } from '../src/games/lichess';
 import { matchGame } from '../src/games/match';
 import type { GameSummary } from '../src/progress/progress';
-import { bandLine } from '../src/tree/format';
+import { bandLine, moveLabel } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
@@ -147,7 +147,7 @@ async function playOnFromExplore(page: Page, answer = plainBot()): Promise<strin
   await installScriptedBot(page, answer);
   await page.goto(`/?engine=${SCRIPTED_BOT_URL}#/learn/italian?node=${leaf}`);
   await page.getByTestId('play-on').click();
-  await expect(page.getByTestId('game-live')).toHaveText('Your move', WAIT);
+  await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
   return gameMoves(page);
 }
 
@@ -231,7 +231,7 @@ test('after a game (resigned past the book) the result shows in its tone, then t
   expect(result).toMatch(/^\d+ of \d+ clean$/);
 
   await page.getByTestId('practice-play-on').click();
-  await expect(page.getByTestId('game-live')).toHaveText('Your move', WAIT);
+  await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
   // Your one move past the book drops the engine's score from +0.30 to -2.50 (a 280 cp blunder); better was its first legal move.
   const start = await gameMoves(page);
   const before = fenAfter(start);
@@ -241,7 +241,7 @@ test('after a game (resigned past the book) the result shows in its tone, then t
   evals.set(fenAfter([...start, blunder]), -250);
   best.set(before, better);
   await clickMove(page, blunder);
-  await expect(page.getByTestId('game-live')).toHaveText('Your move', WAIT);
+  await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
   await page.getByTestId('game-resign').click();
 
   await expect(page.getByTestId('game-status')).toHaveText('You resigned');
@@ -301,7 +301,8 @@ test('the turn is announced in a hidden live region and never shown: “Thinking
   await expect(page.getByTestId('game-thinking')).toBeVisible();
 
   release();
-  await expect(live).toHaveText('Your move', WAIT);
+  await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
+  await expect(live, 'the bot’s move first, then the turn').toHaveText(/^Black played .+\. Your move$/);
   await expect(page.getByTestId('game-thinking')).toHaveCount(0);
   await expect(page.getByText('Your move', { exact: true }), 'only the live region says it').toHaveCount(1);
   await expect(page.getByTestId('game-status'), 'no visible status during play').toHaveCount(0);
@@ -335,4 +336,32 @@ test('at 390 × 844 the game is one column: a board at least 340px wide, no side
   await expect(page.getByTestId('game-status')).toHaveText('You resigned');
   await expect(page.getByTestId('game-exit')).toHaveText('Back');
   expect(await scrolls(), 'no sideways scroll after the game').toBe(false);
+});
+
+test("screen readers hear the bot's move (ui-ux 3.6): once the bot has replied, the live region names its move before the turn, \"Black played {n}…{move}. Your move\"", async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  const plain = plainBot();
+  // The bot's first move waits until the test lets it go.
+  await installFakeSupabase(page);
+  await installScriptedBot(page, async (fen, go) => {
+    if (go.startsWith('go movetime')) await held;
+    return plain(fen, go);
+  });
+  await page.goto(`/?engine=${SCRIPTED_BOT_URL}#/learn/italian?node=${leaf}`);
+  await page.getByTestId('play-on').click();
+
+  const live = page.getByTestId('game-live');
+  await expect(page.getByTestId('game-turn')).toHaveText('Black thinks…');
+  await expect(page.getByTestId('game-heard'), 'nothing before the bot moves (the book’s last move is yours)').toHaveText('');
+
+  release();
+  await expect(page.getByTestId('game-turn'), 'the turn keeps its own text').toHaveText('Your move', WAIT);
+  const moves = await gameMoves(page);
+  const chess = new Chess();
+  for (const m of moves) chess.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
+  const heard = `Black played ${moveLabel(moves.length - 1, chess.history().at(-1)!)}.`;
+  await expect(page.getByTestId('game-heard')).toHaveText(heard);
+  await expect(live, 'the heard move first, then the turn').toHaveText(`${heard} Your move`);
+  expect((await live.boundingBox())!.width, 'the live region is visually hidden').toBeLessThanOrEqual(1);
 });

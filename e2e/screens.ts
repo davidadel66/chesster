@@ -260,6 +260,14 @@ export const SCREENS: Screen[] = [
     },
   },
   {
+    name: 'credits',
+    fullPage: true,
+    open: async (page) => {
+      await installFakeSupabase(page);
+      await load(page, '/#/credits', 'credits-page');
+    },
+  },
+  {
     name: 'not-found',
     open: async (page) => {
       await installFakeSupabase(page);
@@ -275,7 +283,7 @@ export const SCREENS: Screen[] = [
       await load(page, `/?seed=42&engine=${SCRIPTED_BOT_URL}#/learn/italian?mode=practice`, 'drill-status');
       await playLineToEnd(page, 'italian');
       await page.getByTestId('practice-play-on').click();
-      await expect(page.getByTestId('game-live')).toHaveText('Your move', OPPONENT_WAIT);
+      await expect(page.getByTestId('game-turn')).toHaveText('Your move', OPPONENT_WAIT);
     },
   },
   {
@@ -290,7 +298,7 @@ export const SCREENS: Screen[] = [
       await load(page, `/?seed=42&engine=${SCRIPTED_BOT_URL}#/learn/italian?mode=practice`, 'drill-status');
       await playLineToEnd(page, 'italian');
       await page.getByTestId('practice-play-on').click();
-      await expect(page.getByTestId('game-live')).toHaveText('Your move', OPPONENT_WAIT);
+      await expect(page.getByTestId('game-turn')).toHaveText('Your move', OPPONENT_WAIT);
       const chess = new Chess();
       for (const token of ((await page.getByTestId('game-line').getAttribute('data-line')) ?? '').split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
       const moves = chess.moves({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? '')).sort();
@@ -301,7 +309,7 @@ export const SCREENS: Screen[] = [
       evals.set(chess.fen(), -250);
       await page.locator(`[data-square="${played.slice(0, 2)}"]`).click();
       await page.locator(`[data-square="${played.slice(2, 4)}"]`).click();
-      await expect(page.getByTestId('game-live')).toHaveText('Your move', OPPONENT_WAIT);
+      await expect(page.getByTestId('game-turn')).toHaveText('Your move', OPPONENT_WAIT);
       await page.getByTestId('game-resign').click();
       await expect(page.getByTestId('game-worst')).toBeVisible(OPPONENT_WAIT);
     },

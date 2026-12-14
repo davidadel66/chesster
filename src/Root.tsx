@@ -9,6 +9,7 @@ import { useSession } from './account/session'
 import type { Session } from './account/session'
 import { useVisitSync } from './account/visitSync'
 import App from './App'
+import { CreditsPage } from './components/CreditsPage'
 import { ErrorBoundary } from './components/ErrorBoundary'
 import { Landing } from './components/Landing'
 import { NotFound } from './components/NotFound'
@@ -110,7 +111,7 @@ function indexFromTree(id: string): Promise<OpeningIndex | null | undefined> {
 
 /**
  * Hash routing: `#/learn/<id>` (or `#/italian`) is the study app, `#/openings` (White) or `#/openings/black`
- * the gallery, `#/progress` the progress page, else the landing. Progress lives here, above every route: read once at startup, saved on every change.
+ * the gallery, `#/progress` the progress page, `#/credits` the credits, else the landing. Progress lives here, above every route: read once at startup, saved on every change.
  * The toasts sit beside every route, so a route change never cuts one short.
  */
 // Back from Lichess's sign-in (profiles 02): the callback lands on the root with `?connect=lichess`; the profile finishes it.
@@ -288,6 +289,7 @@ export function Root() {
   else if (route.name === 'games') page = <GamesPage query={route.query} account={account} visitSync={visitSync} analysis={analysis} />
   else if (route.name === 'progress')
     page = <ProgressPage progress={progress} persisted={persisted} onGoalChange={onGoalChange} onReset={onReset} />
+  else if (route.name === 'credits') page = <CreditsPage />
   else if (!isAvailable(route.openingId)) page = <NotFound />
   else
     page = (

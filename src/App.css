@@ -2910,6 +2910,93 @@ button.line-move[aria-expanded='true'] {
   color: var(--muted);
 }
 
+/* ---- Credits (#/credits; ui-ux 3.7): Progress's column. Each group's eyebrow over an ink rule, then one ruled
+   row per credit: the name (its link) over who made it | what it is for | its licence, in columns that line up
+   from group to group. On phones the licence moves beside the name. ---- */
+
+.simple-page-body.credits-body {
+  max-width: var(--text-col);
+}
+
+.credits-group {
+  margin-bottom: var(--space-6);
+}
+
+.credits-group-title {
+  margin: 0 0 var(--space-2);
+}
+
+.credits-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--text);
+  list-style: none;
+}
+
+.credits-row {
+  display: grid;
+  grid-template-areas:
+    'name use licence'
+    'by use licence';
+  grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 3fr);
+  align-items: baseline;
+  column-gap: var(--space-5);
+  row-gap: 2px;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-14);
+}
+
+.credits-name {
+  grid-area: name;
+  font-weight: 500;
+}
+
+.credits-by {
+  grid-area: by;
+  color: var(--muted);
+  font-size: var(--fs-13);
+}
+
+.credits-use {
+  grid-area: use;
+}
+
+.credits-licence {
+  grid-area: licence;
+  color: var(--muted);
+  font-size: var(--fs-13);
+  text-align: right;
+}
+
+.credits-licence-id {
+  white-space: nowrap;
+}
+
+/* Links in ink with a quiet underline: a page of names shouldn't read as a column of blue. */
+.credits-row a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.credits-row a:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 760px) {
+  .credits-row {
+    grid-template-areas:
+      'name licence'
+      'use use'
+      'by by';
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  }
+}
+
 /* ---- Progress page (#/progress; ui-ux 08, the card-less template): one centred text column; today and the
    moves due as a band, then each practised opening as a ruled row, by side ---- */
 
