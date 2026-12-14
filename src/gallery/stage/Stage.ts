@@ -84,6 +84,7 @@ export class Stage {
   private readonly sun: DirectionalLight
   private readonly board = new Group()
   private readonly highlights: Mesh[]
+  private readonly colours = C.readBoardColours() // the board's colours from the tokens (a preset's), once per stage
   private readonly pieces = new PieceKit()
   private readonly owned: { geometries: BufferGeometry[]; materials: Material[]; textures: Texture[] } = {
     geometries: [],
@@ -149,7 +150,7 @@ export class Stage {
     squares.width = squares.height = 512
     const sx = squares.getContext('2d')
     for (let i = 0; i < 64 && sx; i++) {
-      sx.fillStyle = ((i % 8) + Math.floor(i / 8)) % 2 ? C.SQUARE_DARK : C.SQUARE_LIGHT
+      sx.fillStyle = ((i % 8) + Math.floor(i / 8)) % 2 ? this.colours.dark : this.colours.light
       sx.fillRect((i % 8) * 64, Math.floor(i / 8) * 64, 64, 64)
     }
     const map = new CanvasTexture(squares)
@@ -166,7 +167,7 @@ export class Stage {
       const m = this.own(
         new Mesh(
           new PlaneGeometry(1, 1),
-          new MeshBasicMaterial({ color: C.LAST_MOVE, transparent: true, opacity: C.LAST_MOVE_OPACITY, depthWrite: false }),
+          new MeshBasicMaterial({ color: this.colours.lastMove3d.color, transparent: true, opacity: this.colours.lastMove3d.opacity, depthWrite: false }),
         ),
       )
       m.rotation.x = -Math.PI / 2
@@ -399,7 +400,7 @@ export class Stage {
     void Promise.all([fonts, loadPieceImages()]).then(([, images]) => {
       if (this.disposed || this.branchGroup !== group) return
       for (const c of cards) {
-        const map = cardTexture(c.spec, images)
+        const map = cardTexture(c.spec, images, this.colours)
         this.owned.textures.push(map)
         const card = this.own(
           new Mesh(

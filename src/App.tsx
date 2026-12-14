@@ -15,11 +15,11 @@ import { TreeToggle } from './components/TreeToggle'
 import { useMediaQuery } from './components/useMediaQuery'
 import { useOpeningData } from './data/registry'
 import { mulberry32, startDrill } from './drill'
-import { AVAILABLE, openingById } from './openings'
 import type { DrillState, Rng } from './drill'
 import { engineUrlParam } from './game/engine'
 import { expandAll, expandPath } from './layout'
 import { prefersReducedMotion } from './motion'
+import { AVAILABLE, openingById } from './openings'
 import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from './practice/plan'
 import { replayEnd, takeOver } from './practice/ply'
 import { autoChapter, chapterStatus, currentChapter, nextChapter } from './practice/chapters'
@@ -363,7 +363,8 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
         </span>
       </SiteHeader>
       {game !== null ? (
-        <main className="app-body app-body--practice">
+        // The bot game on Practice's shell (ui-ux 11): its moves | the board | the material and the score.
+        <main className="app-body app-body--drill">
           <GamePanel
             key={game.seq}
             startMoves={game.startMoves}

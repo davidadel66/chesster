@@ -58,8 +58,11 @@ function parse(css: string): { decls: Decl[]; rules: { selector: string; at: str
 const css = readFileSync(new URL('./App.css', import.meta.url), 'utf8')
 const { decls, rules } = parse(css)
 
-/** Inside a `:root` block (the tokens) or a `@font-face` (the font's own metrics). */
-const inTokens = (d: Decl) => d.selector.startsWith(':root') || d.selector.startsWith('@font-face')
+/** A board preset's override block (ui-ux 12): `html[data-board='green'] { --square-light: …; … }`. */
+const BOARD_PRESET = /^html\[data-board='([a-z]+)'\]$/
+
+/** Inside a `:root` block (the tokens), a board preset's overrides, or a `@font-face` (the font's own metrics). */
+const inTokens = (d: Decl) => d.selector.startsWith(':root') || BOARD_PRESET.test(d.selector) || d.selector.startsWith('@font-face')
 const styles = decls.filter((d) => !inTokens(d))
 
 /** Layout tokens that stand for a spacing step (`--board-gap: var(--space-3)`), in every :root block. */
@@ -131,9 +134,34 @@ describe('App.css design tokens', () => {
     expect(bad.map(where)).toEqual([])
   })
 
+  it('keeps colour literals in the token blocks: :root and the board presets', () => {
+    const literal = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i
+    const bad = styles.filter((d) => literal.test(d.value))
+    expect(bad.map(where)).toEqual([])
+  })
+
+  it('has the board presets green, blue and grey (wood is :root), each setting both square colours and the coordinates', () => {
+    const presets = new Map<string, string[]>()
+    for (const d of decls) {
+      const m = BOARD_PRESET.exec(d.selector)
+      if (m && d.at.length === 0) presets.set(m[1], [...(presets.get(m[1]) ?? []), d.prop])
+    }
+    expect([...presets.keys()].sort()).toEqual(['blue', 'green', 'grey'])
+    for (const [name, props] of presets) {
+      expect(props, name).toEqual(expect.arrayContaining(['--square-light', '--square-dark', '--coord-on-light', '--coord-on-dark']))
+      expect(props.every((p) => p.startsWith('--')), `${name} sets tokens only`).toBe(true)
+    }
+  })
+
   it('has no card rule for Progress (ui-ux 08): its parts are rows and lines on the page', () => {
     const cards = rules.filter((r) => /\.progress-card\b/.test(r.selector))
     expect(cards.map((r) => r.selector)).toEqual([])
+  })
+
+  it('has no rule of the bot game’s old board-and-panel layout (ui-ux 11): it sits on Practice’s shell', () => {
+    const old = /app-body--practice|practice-counter|practice-panel|practice-list|practice-actions|practice-label-row|game-material\b/
+    expect(rules.filter((r) => old.test(r.selector)).map((r) => r.selector)).toEqual([])
+    expect(decls.filter((d) => d.prop === '--practice-board-size' || d.value.includes('--practice-board-size')).map(where)).toEqual([])
   })
 
   it('reads every gap, padding and margin from the spacing scale (or 0, auto, a hairline, a percentage, a formula)', () => {

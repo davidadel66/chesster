@@ -63,4 +63,8 @@ Branch `feat/ui-ux-23`. Before/after shots (shot by `/private/tmp/claude-501/s/3
 
 ### Checks (from the worktree)
 
-CHECKS_PLACEHOLDER
+Before the merge: `npm run lint` (clean), `npm test` (85 files, 3044 passed, 3 skipped), `npm run build` (ok; the existing chunk-size warning). With `E2E_PORT=5323 CI=1`: `e2e/next-opening.spec.ts`, `e2e/daily-loop.spec.ts`, `e2e/practice-result.spec.ts`, `e2e/chapters.spec.ts`, `e2e/tally.spec.ts`, `e2e/a11y.spec.ts`, `e2e/header.spec.ts` (77/77); `e2e/app.spec.ts` in full (99/99).
+
+The merge of `feat/ui-ux` (tickets 11, 12, 15 and 18) had two conflicts, both comments: `PracticeFoot`'s doc comment (kept both: the next opening's link and ticket 11's `after` row) and the comment over `.practice-foot-actions :is(button, a)`, a rule both sides had written alike (ticket 11 puts the bot game's Lichess link in the foot), now naming both links. The wrap on `.practice-foot-actions` also covers the bot game's foot, which shares it; it changes nothing where the actions fit.
+
+After the merge: `npm run lint` (clean), `npm test` (89 files, 3096 passed, 3 skipped), `npm run build` (ok). With `E2E_PORT=5323 CI=1`: `e2e/next-opening.spec.ts`, `e2e/daily-loop.spec.ts`, `e2e/practice-result.spec.ts`, `e2e/chapters.spec.ts`, `e2e/a11y.spec.ts`, `e2e/bots.spec.ts`, `e2e/tally.spec.ts` (68/68); `e2e/app.spec.ts` in full and `e2e/header.spec.ts` (123/123). The AFTER shots were taken again on the merged tree. The full suite was not run here (other tickets run theirs at the same time).

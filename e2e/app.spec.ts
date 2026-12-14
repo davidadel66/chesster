@@ -859,10 +859,9 @@ test('branch replay: reduced motion — cursor at the end at once, no autoplay, 
 
 const hashOf = (page: Page): string => new URL(page.url()).hash;
 
-// Site header: the nav's Openings is the one link to the gallery; cta-start and nav-start ("Start learning") go
-// straight into study, the Italian for a fresh visitor (e2e/header.spec.ts covers the rest).
-test('navigation: nav-openings opens the gallery, back returns to the landing, nav-start and cta-start open the Italian study, brand-link goes home', async ({ page }) => {
-  const band = oneTree(TREE);
+// Site header: the nav's Openings is the one link to the gallery; cta-start and nav-start ("Start learning") open the
+// first run for a fresh visitor (ui-ux 18; e2e/start.spec.ts and e2e/header.spec.ts cover the rest).
+test('navigation: nav-openings opens the gallery, back returns to the landing, nav-start and cta-start open the first run, brand-link goes home', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('landing')).toBeVisible();
 
@@ -874,19 +873,17 @@ test('navigation: nav-openings opens the gallery, back returns to the landing, n
   await page.goBack();
   await expect(page.getByTestId('landing')).toBeVisible();
 
-  // The nav's "Start learning" → the Italian study; back again.
+  // The nav's "Start learning" → the first run; back again.
   await page.getByTestId('nav-start').click();
-  await expect.poll(() => hashOf(page)).toBe('#/learn/italian');
-  await expect(studyH1(page)).toHaveText('Italian Game');
+  await expect.poll(() => hashOf(page)).toBe('#/start');
+  await expect(page.getByTestId('start-page')).toBeVisible();
   await page.goBack();
   await expect(page.getByTestId('landing')).toBeVisible();
 
-  // The hero's "Start learning" → the Italian study, then the study header's brand link → landing.
+  // The hero's "Start learning" → the first run, then its header's brand link → landing.
   await page.getByTestId('cta-start').click();
-  await expect.poll(() => hashOf(page)).toBe('#/learn/italian');
-  await expect(studyH1(page)).toHaveText('Italian Game');
-  await expect(page.getByTestId('tree-node').first()).toBeVisible();
-  await expectRendered(page, rootAndChildren(band));
+  await expect.poll(() => hashOf(page)).toBe('#/start');
+  await expect(page.getByTestId('start-page')).toBeVisible();
   await page.getByTestId('brand-link').click();
   await expect(page.getByTestId('landing')).toBeVisible();
   await expect(page.getByTestId('landing-title')).toBeVisible();
@@ -1584,6 +1581,10 @@ const shownText = (page: Page): Promise<string> =>
     return (copy.textContent ?? '').replace(/\s+/g, ' ');
   });
 const drillStatus = (page: Page) => page.getByTestId('drill-status');
+/** The hidden live region (practice-fork §8): what a screen reader hears, the heard move first, then drill-status. */
+const liveRegion = (page: Page) => page.getByTestId('practice-live');
+/** The opponent's move, heard before "Your move" (ui-ux 3.6); empty otherwise. */
+const heard = (page: Page) => page.getByTestId('practice-heard');
 const drillLine = (page: Page) => page.getByTestId('drill-line');
 const lineNo = (page: Page) => page.getByTestId('practice-line-no');
 const lineName = (page: Page) => page.getByTestId('practice-line-name');
@@ -1827,6 +1828,62 @@ test('practice wrong move: a wrong target says Not quite, flashes red and keeps 
   await expect(doneChip(page), 'one slip is no alarm (ADR 0015)').toHaveAttribute('data-tone', 'neutral');
   await expect(live, 'the result is announced').toHaveText(`Line complete! ${doneSub(L, 1)}`);
   await expect(lineName(page)).toHaveText(L.name);
+});
+
+test("screen readers hear the opponent's move (ui-ux 3.6): after 1.e4 by hand and Black's reply the live region reads \"Black played 1…e5. Your move\" while drill-status still reads \"Your move\"; nothing is heard before it or while Black replies; as Black, White's 1.e4 is heard", async ({ page }) => {
+  test.setTimeout(60_000);
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await expect(heard(page), 'no move yet').toHaveText('');
+  await expect(liveRegion(page)).toHaveText('Your move');
+
+  await clickMove(page, 'e2e4');
+  await expect(drillStatus(page)).toHaveText('Black replies…');
+  await expect(heard(page), 'your own move is not heard').toHaveText('');
+  await page.clock.runFor(OPPONENT_MS + 50);
+  await expect(drillStatus(page)).toHaveText('Your move');
+  await expect(heard(page)).toHaveText('Black played 1…e5.');
+  await expect(liveRegion(page)).toHaveText('Black played 1…e5. Your move');
+  expect(
+    await liveRegion(page).evaluate((el) => [...el.children].map((c) => c.getAttribute('data-testid'))),
+    'the heard move first, then the status',
+  ).toEqual(['practice-heard', 'drill-status']);
+
+  // A wrong try: the reply is still the move you answer.
+  await clickMove(page, 'a2a3');
+  await expect(drillStatus(page)).toHaveText('Not quite');
+  await expect(liveRegion(page)).toHaveText('Black played 1…e5. Not quite');
+
+  // As Black, White moves first.
+  await page.clock.resume();
+  await page.goto('about:blank');
+  await page.goto('/?seed=42#/learn/sicilian?mode=practice');
+  await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+  await expect(heard(page)).toHaveText('White played 1.e4.');
+  await expect(liveRegion(page)).toHaveText('White played 1.e4. Your move');
+});
+
+test('screen readers hear the take-over (ui-ux 3.6): Line 2 opens on a replay; once it hands over, the heard move is the last one Black played', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // the replay jumps to the take-over
+  const [L1, L2] = await freshPlan(TREE, 42);
+  const settled = new Set<string>();
+
+  await gotoClocked(page, '/?seed=42#/italian');
+  await enterPractice(page);
+  await playLine(page, L1, { clocked: true, settled });
+  await expect(heard(page), 'nothing at the end of a line').toHaveText('');
+
+  await page.clock.runFor(AUTO_NEXT_MS + 50);
+  await expect(lineNo(page)).toHaveText('Line 2');
+  const before = L2.steps[handOver(L2, settled)].before;
+  expect(before.length, 'data: Line 2 replays more than the trunk').toBeGreaterThan(5);
+  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(before));
+  await expect(drillStatus(page)).toHaveText('Your move');
+  const ply = before.length - 1;
+  const said = `Black played ${moveLabel(ply, sanLine(before)[ply])}.`;
+  await expect(heard(page)).toHaveText(said);
+  await expect(liveRegion(page)).toHaveText(`${said} Your move`);
 });
 
 test('practice illegal move: an illegal attempt also says Not quite; it and a legal wrong move at the same move count one slip', async ({ page }) => {
@@ -2723,7 +2780,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   const landing = page.getByTestId('landing');
   await runClockUntil(page, () => heroBoard(page).isVisible(), 'the hero board renders (eager)', { maxMs: 30_000 });
 
-  // Sticky 64px nav: brand, Openings, Progress, My Games, Start learning (→ study: the Italian for a fresh visitor).
+  // Sticky 64px nav: brand, Openings, Progress, My Games, Start learning (→ the first run for a fresh visitor, ui-ux 18).
   const nav = page.getByTestId('landing-nav');
   await expect(nav).toBeVisible();
   await expect(nav).toHaveCSS('position', 'sticky');
@@ -2735,7 +2792,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   await expect(nav.getByTestId('nav-openings')).toHaveText('Openings');
   await expect(nav.getByTestId('nav-openings')).toHaveAttribute('href', '#/openings');
   await expect(nav.getByTestId('nav-start')).toHaveText('Start learning');
-  await expect(nav.getByTestId('nav-start')).toHaveAttribute('href', '#/learn/italian');
+  await expect(nav.getByTestId('nav-start')).toHaveAttribute('href', '#/start');
 
   // Hero copy (inventory §2.1, typographic apostrophes per §1) and CTAs.
   const hero = landingSection(page, 'hero');
@@ -2750,7 +2807,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
     }),
   ).toBeVisible();
   await expect(page.getByTestId('cta-start')).toHaveText('Start learning');
-  await expect(page.getByTestId('cta-start')).toHaveAttribute('href', '#/learn/italian');
+  await expect(page.getByTestId('cta-start')).toHaveAttribute('href', '#/start');
   await expect(page.getByTestId('cta-italian'), 'folded into Start learning').toHaveCount(0);
   // The chip "{moveLabel(last)} · Italian Game" (inventory §1.6: a "3.Bc4" badge, then the name).
   const lastLabel = moveLabel(n - 1, trunkSan[n - 1]);
@@ -3848,7 +3905,7 @@ async function expectLevelCard(
   await expect(progressOpening(page, want.openingId).getByTestId('progress-opening-due'), label).toHaveText(`${want.due} due`);
 }
 
-test('progress empty state: browsing in Explore records nothing; #/progress says "Practise any opening to start your streak" and its button opens the openings', async ({ page }) => {
+test('progress empty state: browsing in Explore records nothing; #/progress says "Practise any opening to start your streak" and its button opens the first run', async ({ page }) => {
   const band = oneTree(TREE);
   await page.goto('/#/italian');
   await treeNode(page, band.nodes.root.children[0]).click();
@@ -3867,9 +3924,9 @@ test('progress empty state: browsing in Explore records nothing; #/progress says
   await page.reload();
   await expect(page.getByTestId('progress-empty'), 'nothing stored either').toBeVisible();
   const button = page.getByTestId('progress-openings');
-  await expect(button).toHaveAttribute('href', '#/openings');
+  await expect(button).toHaveAttribute('href', '#/start');
   await button.click();
-  await expect.poll(() => hashOf(page)).toBe('#/openings');
+  await expect.poll(() => hashOf(page)).toBe('#/start');
 });
 
 test("progress survives a reload: after a clean seeded Practice line, #/progress lists the Italian Game as White — Known 0 of its moves, the line's moves Learning, none due until tomorrow", async ({ page }) => {
@@ -5146,7 +5203,9 @@ test('practice end of a line: Enter starts the next line at once; Play on starts
   await expect(page.getByTestId('practice-next')).toHaveCount(0);
   await page.getByTestId('practice-play-on').click();
   await expect(page.getByTestId('game-line')).toHaveAttribute('data-line', lineAttr(L2.finalMoves));
-  await expect(practicePanel(page), 'the game takes the place of Practice').toHaveCount(0);
+  // The game sits on Practice's shell (ui-ux 11), in place of Practice's line.
+  await expect(page.getByTestId('drill-line'), 'the game takes the place of Practice').toHaveCount(0);
+  await expect(page.getByTestId('game-moves')).toBeVisible();
 });
 
 test('practice at 390 × 844: no side panels and no sideways scroll; the board fits the width with the cue (wrapped under its piece), Hint and Skip below it; both toggles are reachable; the fork labels fit; Punish fits too and shows no fork', async ({ page }) => {
@@ -5906,6 +5965,9 @@ test('Punish mode still drills a leaf mistake: with the Fried Liver punish due, 
   await expect(lineContext(page)).toHaveText('Two Knights Defense');
   await expect(drillStatus(page)).toHaveText('Punish it', OPPONENT_WAIT);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr([...line, mistake.uci]));
+  // ui-ux 3.6: a screen reader hears the mistake before "Punish it".
+  await expect(heard(page)).toHaveText('Black played 8…Nb4?');
+  await expect(liveRegion(page)).toHaveText('Black played 8…Nb4? Punish it');
   // The shell (practice-fork 08): no fork; This line has the moves to the position muted and the mistake
   // accented; the dots and the session list hold this one punish.
   await expect(page.getByTestId('fork-overlay'), 'Punish has no fork').toHaveCount(0);

@@ -41,6 +41,9 @@
   --select: rgba(29, 78, 216, 0.34);
   --wrong: rgba(185, 28, 28, 0.5);
   --hint-ring: rgba(29, 78, 216, 0.85);
+  --dest-dot: rgba(28, 25, 23, 0.2); /* a square the picked piece can move to */
+  --dest-capture: rgba(28, 25, 23, 0.2); /* the ring round a piece it can take */
+  --check: rgba(220, 38, 38, 0.85); /* the glow under a king in check */
 
   /* Game analysis: the four stages (categorical, in this order; validated with the dataviz palette checker:
      After book and Endgame fall under 3:1 on white, so every stage always carries its name). */
@@ -183,18 +186,38 @@
   --board-h: calc(100vh - var(--header-h) - var(--space-5) - var(--study-bar-space) - var(--space-3) - var(--options-h) - var(--space-3) - var(--note-min-h) - var(--space-4));
   --board-w: calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 2 * var(--study-pad-x));
   --board-size: max(240px, min(620px, var(--board-h), var(--board-w)));
-  /* A bot game: 680px at 1440×900, between its two label rows (20px + 12px gap each). */
-  --practice-board-size: min(
-    680px,
-    calc(100vh - var(--header-h) - 2 * (20px + 12px) - 48px),
-    calc(100vw - 340px - 48px)
-  );
   /* Practice: 680px at 1440×900, under its header (36px) and over its foot (56px), 12px gaps, 16px above and
      below (the 156px). Short windows keep room for a four-line foot (80px: a note of up to about 170 characters,
      ui-ux 1.6). Narrower windows have no side panels; with them the board leaves each at least 180px. */
   --drill-pad-x: var(--space-5);
   --drill-chrome-h: 156px;
   --drill-board-size: min(680px, calc(100vh - var(--header-h) - var(--drill-chrome-h)), calc(100vw - 2 * var(--drill-pad-x)));
+}
+
+/* Board presets (ui-ux 12), on <html data-board>: wood is :root's (and any other value). Every board reads these
+   tokens: react-chessboard's squares and coordinates (StudyBoard), the mini boards, the landing's boards and the
+   gallery stage (read when it starts). Coordinates stay at least 4.5:1 on their squares; the last move's tint is
+   yellow on green, where the default yellow-green would not stand out. */
+html[data-board='green'] {
+  --square-light: #ebecd0;
+  --square-dark: #779556;
+  --coord-on-light: #4b6130; /* 5.7:1 */
+  --coord-on-dark: #142009; /* 5.0:1 */
+  --last-move: rgba(246, 226, 76, 0.55);
+}
+
+html[data-board='blue'] {
+  --square-light: #dee3e6;
+  --square-dark: #8ca2ad;
+  --coord-on-light: #3b5260; /* 6.3:1 */
+  --coord-on-dark: #13222b; /* 6.1:1 */
+}
+
+html[data-board='grey'] {
+  --square-light: #e6e3dd;
+  --square-dark: #a39e95;
+  --coord-on-light: #4f4a43; /* 6.9:1 */
+  --coord-on-dark: #1f1c18; /* 6.4:1 */
 }
 
 @media (max-height: 800px) {
@@ -378,6 +401,7 @@ dialog::backdrop {
 .practice-rail h3,
 .progress-group-title,
 .games-kpis-row dt,
+.game-numbers dt,
 .game-dialog-meta,
 .game-board-caption,
 .book-habit h3,
@@ -424,7 +448,6 @@ dialog::backdrop {
 .progress-tally-count,
 .progress-due-count,
 .g-value,
-.practice-counter-value,
 .games-kpis-row dd {
   font-family: var(--font-serif);
   font-weight: 400;
@@ -434,6 +457,7 @@ dialog::backdrop {
 
 .num,
 .goal-ring b,
+.game-numbers dd,
 .stage-seg-value,
 .game-dialog-acc dd,
 .later-kpis dd,
@@ -584,7 +608,6 @@ dialog::backdrop {
       .btn-secondary,
       .btn-danger,
       .g-nav button,
-      .practice-actions button,
       .tree-header button
     ) {
     transition:
@@ -599,7 +622,6 @@ dialog::backdrop {
       .btn-secondary,
       .btn-danger,
       .g-nav button,
-      .practice-actions button,
       .tree-header button
     ):hover:not(:disabled) {
     transform: translateY(-1px);
@@ -611,7 +633,6 @@ dialog::backdrop {
       .btn-secondary,
       .btn-danger,
       .g-nav button,
-      .practice-actions button,
       .tree-header button
     ):active:not(:disabled) {
     transform: scale(0.98);
@@ -695,10 +716,6 @@ dialog::backdrop {
 
 .app-body--explore {
   grid-template-columns: minmax(var(--tree-w), 1fr) auto var(--side-w);
-}
-
-.app-body--practice {
-  grid-template-columns: minmax(0, 1fr) 340px;
 }
 
 .app-body--drill {
@@ -1602,54 +1619,6 @@ dialog::backdrop {
   }
 }
 
-/* ---- The board-and-panel layout (design-v2 §4.3, inventory §6), now the bot game's: board area | 340px panel ---- */
-
-.practice-area {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 0;
-  min-height: 0;
-  padding: var(--space-5);
-  overflow: hidden;
-  background: var(--surface-2);
-}
-
-.practice-column {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  width: var(--practice-board-size);
-}
-
-.practice-column .board-wrapper {
-  position: relative;
-  width: 100%;
-}
-
-/* Fixed height, so "Thinking…" never moves the board. */
-.practice-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  height: 20px;
-  font-size: var(--fs-13);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.practice-side {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
-
-.practice-thinking,
-.practice-how {
-  color: var(--muted);
-}
-
 .success-chip {
   padding-left: var(--space-1);
 }
@@ -1759,108 +1728,6 @@ dialog::backdrop {
   }
 }
 
-.practice-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-5);
-  box-sizing: border-box;
-  min-width: 0;
-  min-height: 0;
-  padding: var(--space-6) var(--space-5) var(--space-5);
-  overflow-y: auto;
-  border-left: 1px solid var(--border);
-  background: var(--surface);
-}
-
-.practice-status {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-
-.practice-title {
-  margin: 0;
-  font-family: var(--font-serif);
-  font-size: var(--fs-34);
-  font-weight: 400;
-  line-height: 1.05;
-  font-synthesis-weight: none;
-}
-
-.practice-title[data-tone='danger'] {
-  color: var(--danger);
-}
-
-.practice-title[data-tone='success'] {
-  color: var(--success);
-}
-
-.practice-sub {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--fs-14);
-  line-height: 1.5;
-}
-
-/* Bot games (gamification 04): the board-and-panel layout, plus the score card. */
-.game-actions .btn-link {
-  align-self: center;
-  justify-self: center;
-  color: var(--accent);
-  font-size: var(--fs-12);
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.game-actions .btn-link:hover {
-  text-decoration: underline;
-}
-
-.game-licence a {
-  color: inherit;
-}
-
-.game-score {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  flex-shrink: 0;
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface-2);
-}
-
-.game-score-caption {
-  margin: 0;
-  color: var(--muted);
-  font-size: var(--fs-13);
-}
-
-.game-worst {
-  display: flex;
-  gap: var(--space-3);
-  align-items: center;
-}
-
-.game-worst-text {
-  font-size: var(--fs-13);
-  line-height: 1.5;
-}
-
-.game-material {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  flex-shrink: 0;
-}
-
-.game-move[data-book='true'] {
-  color: var(--muted);
-}
-
 .practice-kind button {
   padding: var(--space-1) var(--space-3);
   font-size: var(--fs-12);
@@ -1913,94 +1780,10 @@ dialog::backdrop {
   background: var(--accent);
 }
 
-.practice-actions {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  flex-shrink: 0;
-  gap: var(--space-2);
-}
-
-.practice-actions button {
-  height: 36px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: transparent;
-  font-size: var(--fs-13);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-.practice-actions button:hover:not(:disabled) {
-  background: var(--surface-2);
-}
-
-.practice-actions button:disabled {
-  opacity: 0.4;
-}
-
-.practice-actions .practice-skip {
-  color: var(--muted);
-}
-
-/* The played moves: a card that takes the panel's spare height and scrolls. */
-.practice-list {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-}
-
-.practice-list-head {
-  display: flex;
-  flex-shrink: 0;
-  align-items: baseline;
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
-  background: var(--surface-2);
-  font-size: var(--fs-12);
-  font-weight: 600;
-}
-
-.practice-list .move-no {
-  background: var(--bg);
-}
-
-.practice-list .move-row [aria-current='step'] {
-  font-weight: 500;
-}
-
-.practice-counter-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-2);
-}
-
-.practice-counter {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--bg);
-}
-
-.practice-counter-value {
-  font-size: var(--fs-28);
-}
-
-.practice-counter-caption {
-  color: var(--muted);
-  font-size: var(--fs-12);
-}
-
 /* ---- Practice (practice-fork spec §8): This line | header, board, foot | the session. No cards, no borders. ---- */
 
 .practice-shell {
+  position: relative; /* for the skip link */
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
@@ -2030,9 +1813,41 @@ dialog::backdrop {
   width: 100%;
 }
 
-.practice-board [data-square]:focus,
-.practice-board [data-square] *:focus {
+/* A piece in focus (only the pieces you can move are Tab stops): a ring for the keyboard, drawn inside the square
+   so .board-wrapper's overflow doesn't clip it; none for a click. */
+.board-wrapper [aria-roledescription='draggable']:focus {
   outline: none;
+}
+
+.board-wrapper [aria-roledescription='draggable']:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: -2px;
+}
+
+/* "Skip to controls": Practice's first stop, out of sight until it has focus; then a small tab at the shell's top
+   left. Absolute, so it takes no column of the shell's grid. */
+.skip-link {
+  position: absolute;
+  top: var(--space-2);
+  left: var(--space-2);
+  z-index: 5;
+  padding: var(--space-1) var(--space-3);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
+  color: var(--accent);
+  font-size: var(--fs-13);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.skip-link:not(:focus) {
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 /* The header: the line's name in the serif face, in full (it wraps rather than cut), "again", the family small
@@ -2242,7 +2057,7 @@ dialog::backdrop {
   margin-left: auto;
 }
 
-/* Text buttons, and the one link a stop may carry (the next opening due, ui-ux 8.1), alike. */
+/* Text buttons, and the links among them (a stop's next opening due, ui-ux 8.1; the bot game's Lichess link), alike. */
 .practice-foot-actions :is(button, a) {
   padding: var(--space-1) var(--space-2);
   border: none;
@@ -2251,6 +2066,7 @@ dialog::backdrop {
   color: var(--muted);
   font-size: var(--fs-13);
   font-weight: 500;
+  text-decoration: none;
   white-space: nowrap;
 }
 
@@ -2692,6 +2508,199 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
+/* ---- The bot game on Practice's shell (ui-ux 11): the game's moves | the bot (then the result), the board, the
+   foot and the engine's licence | the material and the score. No cards: rows, rules and type. ---- */
+
+/* The bot in the line name's place, its king before it; once the game is over, the result in its tone. */
+.game-opponent {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.game-opponent .side-mark {
+  width: 20px;
+  height: 20px;
+}
+
+.game-result[data-tone='success'] {
+  color: var(--success);
+}
+
+.game-result[data-tone='danger'] {
+  color: var(--danger);
+}
+
+/* The foot's one line: no engine to play (danger), or what the score covers (muted). */
+.game-message,
+.game-scored {
+  font-size: var(--fs-14);
+  line-height: 24px;
+}
+
+.game-message[data-tone='danger'] {
+  color: var(--danger);
+}
+
+.game-scored {
+  color: var(--muted);
+}
+
+/* Under the foot's row: your material (below 1100px), and the engine's licence at the right, small and muted
+   (gamification story 30: always on the game screen). */
+.practice-foot-after {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.game-licence {
+  margin: 0 0 0 auto;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  white-space: nowrap;
+}
+
+.game-licence a {
+  color: inherit;
+}
+
+/* The game's moves at the left: This line's rows, held to the board's height and scrolled to the last move. */
+.game-moves {
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--space-7) + var(--drill-board-size));
+  overflow: hidden;
+}
+
+.game-moves .line-rows {
+  min-height: 0;
+  padding-bottom: var(--space-1); /* room for the current move's underline in the last row */
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* The game's moves, here and in the strip: the book's muted, the game's in ink, yours strong. */
+.game-moves .line-move:not([data-book]),
+.game-strip span:not([data-book]) {
+  color: var(--text);
+}
+
+.game-moves .line-move[data-book],
+.game-strip span[data-book] {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.game-moves .line-move[aria-current='step'] {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+/* Below 1100px, in the foot: the moves as one row, scrolled to the last. */
+.game-strip {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  white-space: nowrap;
+}
+
+/* The material and the score at the right: the opponent's row level with the board's top edge, yours with its
+   bottom edge, the score between them. */
+.game-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  align-self: start;
+  height: calc(var(--space-7) + var(--drill-board-size));
+}
+
+.game-side > .material-row:last-child {
+  margin-top: auto;
+}
+
+.game-score {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+/* Two numbers, labels above, a hairline between them. */
+.game-numbers {
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: start;
+  align-items: end;
+  margin: 0;
+}
+
+.game-numbers > div + div {
+  padding-left: var(--space-4);
+  border-left: 1px solid var(--border);
+}
+
+.game-numbers > div:first-child {
+  padding-right: var(--space-4);
+}
+
+.game-numbers dt {
+  text-wrap: balance;
+}
+
+.game-numbers dd {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-24);
+  line-height: 1.1;
+}
+
+.game-worst {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+/* As wide as the rail, but no taller than leaves the caption and your material room beside a short board. */
+.game-worst-board {
+  width: min(100%, calc(var(--drill-board-size) - 240px));
+}
+
+.game-worst figcaption {
+  font-size: var(--fs-13);
+  line-height: 20px;
+}
+
+.game-worst strong {
+  font-weight: 600;
+}
+
+/* Below 1100px one column: the opponent's material at the header row's end, the score under the foot with the
+   costliest move's board beside its line. */
+@media (max-width: 1099px) {
+  .game-head .practice-head-end {
+    flex: 0 1 auto;
+  }
+
+  .game-score {
+    padding-top: var(--space-3);
+  }
+
+  .game-worst {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-4);
+  }
+
+  .game-worst-board {
+    flex: none;
+    width: 144px;
+  }
+}
+
 /* Without the side panels the header wraps: the line's name, then the chapter, the dots and the toggle. */
 @media (max-width: 1099px) {
   .practice-head {
@@ -2966,6 +2975,220 @@ button.line-move[aria-expanded='true'] {
 .simple-page-body p {
   margin: 0 0 var(--space-5);
   color: var(--muted);
+}
+
+/* ---- The first run (#/start; ui-ux 18): a centred title, then boards with their names under them, each a link.
+   No boxes: the boards in the one board frame, the names in type. The side step's two boards stay side by side down
+   to a phone; the openings wrap in centred rows (at most five; seven as four and three), two columns on a phone. ---- */
+
+.simple-page-body.start-body {
+  --start-side-size: min(360px, calc((100vw - 2 * var(--page-gutter) - var(--space-8)) / 2), calc(100vh - 280px));
+  --start-opening-size: 168px;
+  --start-gap: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: var(--page-max);
+}
+
+.simple-page-body.start-body h1 {
+  margin-bottom: var(--space-6);
+  text-align: center;
+}
+
+.start-sides,
+.start-openings {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.start-sides {
+  gap: var(--space-8);
+}
+
+.start-openings {
+  /* Whole rows of --per-row (set from the count), centred; fewer when the window is narrower. Each name has the
+     board's width and a little more (--start-name-room), so "Scandinavian Defense" stays one line. */
+  --start-name-room: var(--space-4);
+  max-width: calc(var(--per-row, 5) * (var(--start-opening-size) + var(--start-name-room)) + (var(--per-row, 5) - 1) * var(--space-4));
+  gap: var(--space-6) var(--space-4);
+}
+
+.start-sides > li {
+  width: max(160px, var(--start-side-size));
+}
+
+.start-openings > li {
+  width: calc(var(--start-opening-size) + var(--start-name-room));
+}
+
+.start-openings .start-board {
+  width: var(--start-opening-size);
+}
+
+.start-pick {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--text);
+}
+
+.start-pick:hover {
+  color: var(--text);
+}
+
+/* The one board frame. */
+.start-board {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-board);
+  box-shadow: var(--shadow-board);
+}
+
+.start-name {
+  font-size: var(--fs-16);
+  font-weight: 600;
+  /* A name, not a number: proportional figures, so "Caro-Kann" keeps a narrow hyphen. */
+  font-variant-numeric: normal;
+  line-height: 1.3;
+  text-align: center;
+  text-wrap: balance;
+}
+
+.start-sides .start-name {
+  font-family: var(--font-serif);
+  font-size: var(--fs-28);
+  font-weight: 400;
+  font-synthesis-weight: none;
+  line-height: 1.1;
+}
+
+.start-pick:hover .start-name {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+/* Phones: two equal columns on either step. */
+@media (max-width: 480px) {
+  .simple-page-body.start-body {
+    --start-side-size: calc((100vw - 2 * var(--page-gutter) - var(--space-4)) / 2);
+  }
+
+  .start-sides {
+    gap: var(--space-4);
+  }
+
+  .start-openings {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-5) var(--space-4);
+  }
+
+  .start-openings > li {
+    width: auto;
+  }
+
+  .start-openings .start-board {
+    width: 100%;
+  }
+
+  .start-sides > li {
+    width: var(--start-side-size);
+  }
+}
+
+/* ---- Credits (#/credits; ui-ux 3.7): Progress's column. Each group's eyebrow over an ink rule, then one ruled
+   row per credit: the name (its link) over who made it | what it is for | its licence, in columns that line up
+   from group to group. On phones the licence moves beside the name. ---- */
+
+.simple-page-body.credits-body {
+  max-width: var(--text-col);
+}
+
+.credits-group {
+  margin-bottom: var(--space-6);
+}
+
+.credits-group-title {
+  margin: 0 0 var(--space-2);
+}
+
+.credits-list {
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--text);
+  list-style: none;
+}
+
+.credits-row {
+  display: grid;
+  grid-template-areas:
+    'name use licence'
+    'by use licence';
+  grid-template-columns: minmax(0, 4fr) minmax(0, 4fr) minmax(0, 3fr);
+  align-items: baseline;
+  column-gap: var(--space-5);
+  row-gap: 2px;
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-14);
+}
+
+.credits-name {
+  grid-area: name;
+  font-weight: 500;
+}
+
+.credits-by {
+  grid-area: by;
+  color: var(--muted);
+  font-size: var(--fs-13);
+}
+
+.credits-use {
+  grid-area: use;
+}
+
+.credits-licence {
+  grid-area: licence;
+  color: var(--muted);
+  font-size: var(--fs-13);
+  text-align: right;
+}
+
+.credits-licence-id {
+  white-space: nowrap;
+}
+
+/* Links in ink with a quiet underline: a page of names shouldn't read as a column of blue. */
+.credits-row a {
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.credits-row a:hover {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+}
+
+@media (max-width: 760px) {
+  .credits-row {
+    grid-template-areas:
+      'name licence'
+      'use use'
+      'by by';
+    grid-template-columns: minmax(0, 1fr) minmax(0, max-content);
+  }
 }
 
 /* ---- Progress page (#/progress; ui-ux 08, the card-less template): one centred text column; today and the
