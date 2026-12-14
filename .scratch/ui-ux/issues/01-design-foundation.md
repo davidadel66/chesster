@@ -1,6 +1,6 @@
 # 01: Design foundation
 
-Status: done (merged into feat/ui-ux at ef2875f)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: none (goes first and alone: it rewrites values across `src/App.css`; decisions #1)
 
@@ -175,3 +175,7 @@ Two rules beside the type roles: **headline** (`.num-headline`: serif 400, line-
 
 - Explore's moves panel (and its loading twin) lost its `--surface` fill (spec-2), so "`--bg` everywhere except Practice's tint and Explore's canvas" now holds.
 - The guard grew: a colour literal now also means `hwb`/`lab`/`lch`/`oklab`/`oklch`/`color-mix`/`color()` and a named colour in a value (outside `var()` and quotes); and every token the light `:root` defines must be read somewhere in `App.css` or `src/` (a name built in code, `var(--mark-${colour})`, counts for each token it can make), except `--fs-64`, kept for new text. It still doesn't check the one chip, one segmented control or one overlay: those are one shared rule each, by review.
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

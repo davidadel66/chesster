@@ -1,6 +1,6 @@
 # 24: Board extras: type a move, Analyse, right-click marks
 
-Status: done (merged into feat/ui-ux at 9c30400)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 12 (board marks on the square styles), 17 (the shared key filter and the "?" sheet)
 
@@ -114,3 +114,7 @@ Branch `feat/ui-ux-24`. Shots: BEFORE `/private/tmp/claude-501/s/352680249200/sc
 
 - Before the merge: `npm run lint` clean; `npm test` 102 files, 3310 passed (3 skipped); `npm run build` green. `E2E_PORT=5324 CI=1 npx playwright test` on `board-extras`, `keys`, `board`, `a11y`, `dark`, `practice-result`, `bots`, `masters`, `sound`, `settings`, `explore-sizes`: 147 passed, 1 failed (the one-row test at 1366×650, see above; fixed and passing since); `app`, `header`, `daily-loop`, `next-opening`, `chapters`, `side-mark`, `tally`: 151 passed.
 - After merging `feat/ui-ux` (ticket 19, phone Practice: the foot's actions became a bottom bar on phones, hence the closer buttons at ≤ 400px with a mouse): `npm run lint` clean; `npm test` 102 files, 3310 passed (3 skipped); `npm run build` green; `E2E_PORT=5324 CI=1 npx playwright test` on `board-extras`, `phone-practice`, `keys`, `practice-result`, `a11y`, `dark`, `bots`, `masters`, `board`, `sound`, `settings`, `loading`, `explore-sizes`: 174 passed. The full suite was not run (the workflow runs the touched specs only).
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

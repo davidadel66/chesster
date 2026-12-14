@@ -1,6 +1,6 @@
 # 14: The settings gear
 
-Status: done (merged into feat/ui-ux at 40c9abb)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 03 (the header fits at every width), 12 (the board presets), 13 (the mute flag)
 
@@ -93,3 +93,6 @@ After merging `feat/ui-ux` (ticket 25 in; a clean merge): `npm run lint` clean; 
 
 - M also works with focus on a button (see above). If you want the one filter for every shortcut key, ticket 17 can add buttons back.
 
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

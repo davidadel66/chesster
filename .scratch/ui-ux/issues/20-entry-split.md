@@ -1,6 +1,6 @@
 # 20: Split the entry chunk; a board-shaped loading shell
 
-Status: done (merged into feat/ui-ux at 84ae4a8)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 03, 15, 18 (each adds to `Root.tsx`'s routes and title effect; this ticket restructures Root's imports)
 
@@ -98,3 +98,7 @@ After merging `feat/ui-ux` (tickets 12, 13 and 25; no conflicts): `npm run lint`
 - **One page loader** (review pages-standards-2): `pageChunk(load, what)` (`src/loadFailure.ts`) turns a page chunk's failure into a LoadFailure; `LazyRoute` in Root is the boundary (keyed by section) and Suspense of the gallery, My Games and Profile.
 - **The tab's title while the study route loads or fails** (review pages-correctness-2): see ticket 03.
 - **A new version over an open page**: see ticket 21 (decisions #19).
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

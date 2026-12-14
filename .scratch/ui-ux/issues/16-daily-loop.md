@@ -1,6 +1,6 @@
 # 16: The daily loop: Review · N due, one action, Punish it
 
-Status: done (merged into feat/ui-ux at 26f0ffc)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 02 (Practice's foot), 06 (the landing's CTAs), 08 (Progress's due band and empty state)
 
@@ -84,3 +84,7 @@ Branch `feat/ui-ux-16`. Before/after shots (shot by `/private/tmp/claude-501/s/3
 ### After the review (decisions #16)
 
 Review practice-spec-1: "Review · N due" counted due punishes and ranked by them, but it opens Lines, which never drills punishes, so an opening with only punishes due opened on New moves. `dueTotal` / `dueCount` (`src/progress/progress.ts`) now count only your moves (`entry.moves`), and `reviewTarget` ranks by them: the landing's N and target, Progress's "N moves due" link and each opening's "N due" row (whose Practise opens Lines too, so the rows still add up to the total), the switcher's counts and ticket 23's "Next: {opening} · N due" all follow. Due punishes stay with Punish, which picks them first. Tests: `progress.test.ts` (an opening with only punishes due is never the target; the due count never counts a punish), `games.test.ts`, and `e2e/header.spec.ts` (two punishes due in the Italian, one move in the Sicilian: "1 move due", the Italian's row "0 due", "Review · 1 due" to the Sicilian, which opens on the due move with no New cue); red before.
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

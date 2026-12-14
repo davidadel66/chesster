@@ -1,6 +1,6 @@
 # 07: Gallery: phones, card-less stats, a quicker stage
 
-Status: done (merged into feat/ui-ux at e6c8797)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 01 (tokens, the one segmented control, the number roles)
 
@@ -105,3 +105,7 @@ Branch `feat/ui-ux-07`, merged with `feat/ui-ux` at tickets 02, 03 and 05 (clean
 ### Checks
 
 From the worktree after the merge: `npm run lint` (clean), `npm test` (85 files, 3033 passed, 3 skipped), `npm run build` (ok), and `E2E_PORT=5307 CI=1 npx playwright test e2e/gallery.spec.ts e2e/gallery-layout.spec.ts e2e/header.spec.ts e2e/a11y.spec.ts` with the a11y run limited to the two gallery screens (60 passed), plus `e2e/app.spec.ts --grep "nav-openings|view transition|gallery"` (8 passed).
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

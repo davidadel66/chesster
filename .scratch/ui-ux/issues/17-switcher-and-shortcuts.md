@@ -1,6 +1,6 @@
 # 17: Opening switcher and shortcuts
 
-Status: done (merged into feat/ui-ux at 66246e4)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 14 (the study header's end slot with the gear, and M)
 
@@ -90,3 +90,7 @@ After merging `feat/ui-ux` (tickets 21 PWA and 22 dark theme; no conflicts; `npm
 ### Owner questions
 
 - Shortcuts with focus on a button: letters (H, S, F, M, ?) work, the arrows don't while the button has keyboard focus, Space and Enter press the button. If you want every shortcut off on any focused button, it is one line in `ignoreKey`.
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

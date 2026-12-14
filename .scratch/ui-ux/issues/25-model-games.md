@@ -1,6 +1,6 @@
 # 25: Model games: Guess the move
 
-Status: done (merged into feat/ui-ux at 514ab44)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 02 (Practice's foot and result), 11 (the shell reused by a second mode: the bot game shows how)
 
@@ -111,3 +111,7 @@ Before the merge: `npm run lint` (clean), `npm test` (90 files, 3187 passed, 3 s
 The merge of `feat/ui-ux` (tickets 12, 18 and 23) had one conflict, in `App.tsx`: ticket 23's `nextOpening` memo and this ticket's `reviewNode` sat at the same place; both kept (`PracticePanel` gets `masters` and `nextOpening`). Ticket 12 moved Practice and the bot game onto `boardMarks` and gave Practice "Skip to controls"; `GuessPanel` now does the same (above), with a test for it. After the merge: `npm run lint` (clean), `npm test` (92 files, 3211 passed, 3 skipped), `npm run build` (ok). With `E2E_PORT=5325 CI=1`: `e2e/masters.spec.ts`, `e2e/board.spec.ts`, `e2e/next-opening.spec.ts`, `e2e/credits.spec.ts`, `e2e/practice-result.spec.ts`, `e2e/chapters.spec.ts`, `e2e/daily-loop.spec.ts` (54/54); `e2e/app.spec.ts -g "practice|credits"` and `e2e/a11y.spec.ts -g "practice|credits"` (50/50). The AFTER shots were taken again on the merged tree.
 
 A second merge of `feat/ui-ux` (ticket 13, board sound) was clean. Its sounds come from the panels that play moves, so `GuessPanel` now sounds as Practice does (above; `useMoveSound`'s comment and ADR 0019 name Masters beside ADR 0016's three panels). After it: `npm run lint` (clean), `npm test` (95 files, 3251 passed, 3 skipped), `npm run build` (ok). With `E2E_PORT=5325 CI=1`: `e2e/sound.spec.ts`, `e2e/masters.spec.ts`, `e2e/board.spec.ts`, `e2e/credits.spec.ts`, `e2e/practice-result.spec.ts`, `e2e/next-opening.spec.ts` (50/50); `e2e/chapters.spec.ts`, `e2e/daily-loop.spec.ts`, `e2e/a11y.spec.ts` and `e2e/app.spec.ts` filtered to Practice, Credits, chapters, the daily loop and Masters (65/65).
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

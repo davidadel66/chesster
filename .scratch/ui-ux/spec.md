@@ -1,6 +1,6 @@
 # UI/UX pass: one calm look, a board that feels alive, layouts that hold
 
-Status: ready-for-agent (tickets 01–26, 29 and 30; 27 and 28 wontfix for this pass, by the owner's answers)
+Status: done (merged into master at 2a03eaa)
 
 Source: the UI/UX review of 2026-12-13 (five research reports: cards, sound, card-less, competitors, a sweep of every screen at three sizes; a critic; a verifier who measured every item on master) and a walk in the owner's Chrome. The plan is `plan.md` beside this file: its items are numbered (1.1 … 8.9) and its last two sections, "The verifier's corrections" and "Missing from the plan (verifier)", override the items above them. The owner's answer and the calls made for him are `decisions.md` (binding). The walk is `chrome-walk.md`. Research and screenshots live outside the repo: `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/` (`research.json` has every finding with its evidence; shots under `sweep/`, `cards/`, `cardless/`, `competitors/`, `critic/`, `verify/`). Read them for evidence; never copy them in.
 
@@ -156,3 +156,7 @@ Order: 01 first and alone. Then 02–08 in parallel where their files allow (02,
 | 28 | [Review reminders](issues/28-review-reminders.md) | — (wontfix) | L |
 | 29 | [Docs and visual baselines](issues/29-docs-and-baselines.md) | 01–26, 30 | M |
 | 30 | [New moves per session follow the daily goal](issues/30-new-moves-follow-goal.md) | 16 | S |
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

@@ -1,6 +1,6 @@
 # 23: Review across openings
 
-Status: done (merged into feat/ui-ux at 938c47e)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 16 (the review target helper and the stop's primary action on Enter)
 
@@ -72,3 +72,7 @@ After the merge: `npm run lint` (clean), `npm test` (89 files, 3096 passed, 3 sk
 ### After the review (decisions #16)
 
 `nextDueOpening` ranks the other openings by your moves due only (`dueCount` no longer counts punishes, ticket 16's note), so "Next: {opening} · N due" never sends you to an opening whose only due items are punishes, which Lines would show as "All caught up" (the review found two such openings sending you back and forth). Vitest: "never is an opening with only punishes due".
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

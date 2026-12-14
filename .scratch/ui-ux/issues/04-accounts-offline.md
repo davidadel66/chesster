@@ -1,6 +1,6 @@
 # 04: Accounts offline
 
-Status: done (merged into feat/ui-ux at b0175a3)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 01 (tokens; the notice line's style)
 
@@ -69,3 +69,7 @@ Branch `feat/ui-ux-04`.
 ### Shots
 
 Before/after at 1440×900 and 390×844 in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/04/{before,after}/` (script `accounts-offline.shots.ts`, config `shots.config.ts` there): Google pressed while down (before: the browser on the service's 503 page; after: the sign-in page with the line), the email link while down and rate-limited (before: the service's words; after: the short line), My Games' error from a database error (before: "the database is unavailable"; after: the title and Retry) and from no answer (before: "TypeError: Failed to fetch"; after: "Accounts are offline right now").
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

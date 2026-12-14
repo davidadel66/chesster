@@ -1,6 +1,6 @@
 # 15: Screen readers hear the moves; a Credits page
 
-Status: done (merged into feat/ui-ux at a59968b)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 02 (Practice's live region and foot), 03 (Root's title effect: the new route needs its title)
 
@@ -96,3 +96,7 @@ After merging `feat/ui-ux` (tickets 09, 10 and 16 in): `npm run lint` clean, `np
 ### Merge into feat/ui-ux
 
 Ticket 11 landed first, so the merge (a59968b) moved the heard span into 11's hidden region: `game-live` (role status, visually hidden, at the shell's end) now holds `game-heard`, a space when it has text, then the turn in its own `<span data-testid="game-turn">` (as `drill-status` sits in `practice-live`), and this branch's separate paragraph is gone. Ticket 11's "Your move" assertions (`e2e/bots.spec.ts`, `e2e/screens.ts`) read `game-turn`; its turn test also checks the region reads "Black played … Your move". This ticket's bot test was rewritten on 11's scripted bot (the visible "Your move" status it waited for no longer exists). After the merge: lint, `npm test` (87 files, 3056 passed) and build green; Playwright `bots`, `credits`, `side-mark` (16), axe on the bot-game, credits and Practice screens (6), and `app.spec.ts`'s screen-reader, Play on and Punish tests (8) pass.
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

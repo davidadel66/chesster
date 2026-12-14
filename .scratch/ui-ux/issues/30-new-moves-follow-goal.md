@@ -1,6 +1,6 @@
 # 30: New moves per session follow the daily goal
 
-Status: done (merged into feat/ui-ux at 294cdd8)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 16 (the session end's primary action, whose "Learn 10 more" text this changes)
 
@@ -72,3 +72,7 @@ Branch `feat/ui-ux-30`. Before/after shots of a fresh seed-42 Italian session pl
 
 - At 1440 the session list's chapter heading wraps once its count has two digits ("Two Knights / Defense · 10 of 13"): the rail is 236px and long names wrap by design (ui-ux 6.7). A first session now reaches 10 learned lines, so it shows sooner. Left for the owner.
 - At 390 the foot's "Play on" and the "↵" of "Learn {goal} more ↵" wrap to a second line; the same before this ticket (ticket 19's foot).
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

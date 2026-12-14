@@ -1,6 +1,6 @@
 # 19: Phone Practice
 
-Status: done (merged into feat/ui-ux at ccaae90)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 02 (Practice's foot and result), 03 (the header's media queries), 11 (the bot game on the same shell), 14 (the gear in the study header)
 
@@ -93,3 +93,7 @@ Branch `feat/ui-ux-19` (from `feat/ui-ux` at d88f573). ADR: `docs/adr/0017-the-p
 - After merging `feat/ui-ux` (tickets 17, 21, 22): `npm run lint` clean; `npm test` 3293 passed (101 files); `npm run build` built (PWA); Playwright on port 5319: phone-practice, keys, dark, header, settings, chapters, masters, loading, bots, a11y, side-mark, practice-result, sound, board (189 passed), and app.spec's Practice tests (`-g "390|toast|Practice|practice"`, 47 passed). The full suite was not run (the workflow runs touched specs only).
 
 **After the review** (branch `fix/ui-ux-explore`, finding standards-1): the short header keeps `.app-header` (the sticky bar, its border and surface), so the ≤ 720px wrap (`align-content: flex-start`, its row gap) and the 721–1099px rows (`grid-auto-rows: 52px`) reached it: its row sat 5.5px high at 390 and 1.5px high at 740. `.app-header--compact` now sets them back (`grid-auto-rows: auto; align-content: normal; gap: 0 …`), so the row fills the bar and every control is centred in it at every phone width; `phone-practice.spec`'s one-row check also checks the centre (±1px).
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

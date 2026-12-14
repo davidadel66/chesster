@@ -1,6 +1,6 @@
 # 02: Practice: the result in the foot, and the foot that fits
 
-Status: done (merged into feat/ui-ux at 538c39a)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 01 (tokens, the chip and overlay styles)
 
@@ -133,3 +133,7 @@ Branch `feat/ui-ux-02`. ADR: `docs/adr/0015-the-line-result-sits-in-the-foot.md`
 ### Checks
 
 `npm run lint`, `npm test` (83 files, 2,998 tests) and `npm run build` are clean. Playwright with `E2E_PORT=5302`: app, bots, chapters, header, practice-result, side-mark and a11y (153 tests). Six failed under load in the first run. Two were real and are fixed: the session end now carries the stop's line. The others (Explore expand/collapse, zoom, two bots-at-rating first loads) are untouched by this ticket and pass alone, repeatedly.
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

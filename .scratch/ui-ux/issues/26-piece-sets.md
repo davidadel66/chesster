@@ -1,6 +1,6 @@
 # 26: More piece sets
 
-Status: done (merged into feat/ui-ux at 53d3242)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 14 (the settings popover and `chess-tree:prefs`), 15 (the Credits page that names the sets)
 
@@ -96,3 +96,7 @@ Compared all five allowed sets on the wood board at board size and at mini-board
 ### Checks (from the worktree)
 
 `feat/ui-ux` had not moved since the branch (merge: already up to date). `npm run lint` (clean), `npm test` (104 files, 3352 passed, 3 skipped), `npm run build` (ok; the existing chunk-size warning for the gallery). With `E2E_PORT=5326 CI=1`: `settings`, `credits`, `a11y`, `board`, `board-extras`, `gallery`, `gallery-layout`, `landing`, `loading`, `keys`, `dark`, `phone-practice`, `side-mark`, `start`, `app`, `bots`, `sound` (269/307 at a load average near 70, with ticket 30's suite running beside it: the 38 failures were timeouts and "session closed" browser crashes, the whole gallery spec among them; all 38 then passed with two workers, 39/39); `visual` (39/42 before the update: exactly the three Credits shots; 3/3 after); `a11y` + `dark` on the two new screens (5/5); `e2e:pwa` (4/4). The full suite was not run here (other tickets run theirs at the same time).
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

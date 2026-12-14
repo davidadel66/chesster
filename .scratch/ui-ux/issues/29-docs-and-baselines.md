@@ -1,6 +1,6 @@
 # 29: Docs and visual baselines
 
-Status: done (merged into feat/ui-ux at c45d162); the CLAUDE.md, CONTEXT.md and BACKLOG.md changes of .scratch/ui-ux/29-docs.patch landed in 1c927cf
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 01–26 and 30 (every ticket built in this pass; 27 and 28 are wontfix)
 
@@ -72,3 +72,7 @@ Built on `feat/ui-ux-29` from `feat/ui-ux` at 21d1734. Tickets 26 (piece sets) a
 - The patch, not edits, for the three files (above); applying it is the owner's call.
 - When 26 or 30 lands: 30 changes the seed plan of the Practice screens (the session rail), so `npx playwright test e2e/visual.spec.ts --update-snapshots` and a look at the Practice PNGs; the docs then need the allowance ("equals the goal", "Learn {goal} more"), the 0012 addendum and, for 26, the piece sets in Settings and CONTEXT.md. 26 leaves the default pieces as they are, so its baselines should not move.
 - Not run: the whole e2e suite (only the specs that read `e2e/screens.ts`, plus the visual spec).
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

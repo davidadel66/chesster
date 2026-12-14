@@ -1,6 +1,6 @@
 # 13: Board sound
 
-Status: done (merged into feat/ui-ux at e04b530)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 02 (Practice's result and foot), 05 (Explore), 11 (the bot game on the shell): the three panels this wires sound into
 
@@ -95,3 +95,7 @@ Sound draws nothing: the shots of Explore, Practice (start, end, as Black) and t
 ### Checks
 
 After merging `feat/ui-ux` (tickets 12, 15 and 18 in; one conflict, PracticePanel's imports, both kept): `npm run lint` clean, `npm test` 92 files / 3136 passed, `npm run build` green. Playwright on port 5313: `e2e/sound.spec.ts` 10 of 10. Before the merge, `sound`, `practice-result`, `bots`, `chapters`, `daily-loop`, `explore-sizes` and `app` ran 156 of 157 (the tree's zoom-control test failed once and passed alone). After the merge, the same plus `board` ran 153 of 155: `app.spec.ts:211` (the moves panel at load) passed alone; `app.spec.ts:779` (branch replay: cancel and replay, whose `IMMEDIATE` cursor checks are timing-bound) fails under load either way, 4 of 4 with `--repeat-each=4` with the Explore sound hook and 2 of 4 with it taken out, at a load average of about 39 from other tickets' suites, and passed alone: load, not sound.
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

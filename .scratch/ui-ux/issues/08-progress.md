@@ -1,6 +1,6 @@
 # 08: Progress: the card-less template
 
-Status: done (merged into feat/ui-ux at 91d531a)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 01 (tokens, the number roles, the side marker)
 
@@ -94,3 +94,7 @@ The layout matches: the centred column, the band with its vertical hairline and 
 ### Checks (from the worktree)
 
 `npm run lint` (clean), `npm test` (85 files, 3019 passed, 3 skipped), `npm run build` (ok; the existing chunk-size warning), after merging `feat/ui-ux` (tickets 02, 03, 05). With `E2E_PORT=5308 CI=1`: `e2e/progress-page.spec.ts` + `e2e/tally.spec.ts` + `e2e/progress-eras.spec.ts` + `e2e/side-mark.spec.ts` + `e2e/a11y.spec.ts` + `e2e/header.spec.ts` (51/51), the `#/progress` tests of `e2e/app.spec.ts` (`-g "progress (empty|survives|slip:|with storage|page, filled|reset|goal picker|streak|daily goal|in the gallery)"`, 10/10; before the merge all 16 `progress|goal|streak` tests, 16/16) and the four sign-in merge tests of `e2e/account.spec.ts` (4/4). The full `npm run e2e` was not run here (other tickets run theirs at the same time); it is left for the integration branch.
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

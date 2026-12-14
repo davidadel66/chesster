@@ -1,6 +1,6 @@
 # 06: Landing: breakpoints, both sides, card-less
 
-Status: done (merged into feat/ui-ux at ddc1670)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 01 (tokens: the landing's display sizes 52/68, spacing 96; the one segmented control; the one chip)
 
@@ -104,3 +104,7 @@ Branch `feat/ui-ux-06`. Before/after shots of `#/` (`npm run shots`, top and ful
 ### Checks (from the worktree)
 
 `npm run lint` (clean), `npm test` (82 files, 3001 passed, 3 skipped), `npm run build` (ok; the existing chunk-size warning). With `E2E_PORT=5306 CI=1`: `e2e/landing.spec.ts` (8/8), `e2e/header.spec.ts` + `e2e/a11y.spec.ts` + the landing tests of `e2e/app.spec.ts` (`-g "landing|navigation: nav-openings"`, 11/11), `e2e/a11y.spec.ts` + `e2e/profile.spec.ts` (43/43; Profile shares `.hero-visual`), `e2e/gallery.spec.ts -g "G11|brand|landing"` (2/2). After merging `feat/ui-ux` (ticket 04's status line only): lint, unit tests and build again. The whole e2e suite was not run here (other tickets run theirs at the same time); the last criterion's shots are done, its full `npm run e2e` is left for the integration branch.
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

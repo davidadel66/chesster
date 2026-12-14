@@ -1,6 +1,6 @@
 # 09: My Games: card-less, and the game dialog's chrome
 
-Status: done (merged into feat/ui-ux at e60718b)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 01 (tokens, number roles, one segmented control, one overlay style), 04 (the short error text on the games error state; both touch `GamesPage.tsx`)
 
@@ -114,3 +114,7 @@ The layout matches: the status line over a hairline, the filters on one row over
 ### Checks
 
 From the worktree after the merge: `npm run lint` (clean), `npm test` (3035 passed, 3 skipped), `npm run build`; `E2E_PORT=5309 CI=1 npx playwright test e2e/games-book.spec.ts e2e/games-stages.spec.ts e2e/games-book-load.spec.ts e2e/games.spec.ts e2e/a11y.spec.ts e2e/header.spec.ts`: 107 of 108 in one run; the Endgame test of `games-stages` (a filter change under six workers) timed out once and passed alone and 3 of 3 with `--repeat-each=3` (load). Before the merge the same set plus `e2e/profile.spec.ts` passed (127). After merging ticket 10: lint, `npm test` (3035 passed, 3 skipped), the build, and `e2e/games-book.spec.ts e2e/games-stages.spec.ts e2e/games.spec.ts e2e/a11y.spec.ts e2e/profile.spec.ts` (119 passed).
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

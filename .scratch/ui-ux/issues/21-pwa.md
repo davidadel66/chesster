@@ -1,6 +1,6 @@
 # 21: Installable, with offline Practice
 
-Status: done (merged into feat/ui-ux at cbb1990)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 20 (the chunks this caches are the ones ticket 20 splits)
 
@@ -111,3 +111,7 @@ Practice, Explore, the landing and Progress work; a correct move is accepted and
 ### Checks (from the worktree)
 
 After merging `feat/ui-ux` (tickets 14 and 22; one conflict in `index.html`, both sides kept, plus the dark theme-color): `npm run lint` (clean), `npm test` (100 files, 3281 passed, 3 skipped), `npm run build` (ok; the existing chunk-size warning for the gallery). `E2E_PORT=5321 CI=1 npm run e2e:pwa` 3/3. `E2E_PORT=5321 CI=1 npx playwright test e2e/explore-sizes.spec.ts e2e/loading.spec.ts e2e/credits.spec.ts e2e/a11y.spec.ts` 48/48; `e2e/app.spec.ts -g "failed opening load|failed demo load"` 2/2; `e2e/gallery.spec.ts -g "failed Gallery chunk"` 1/1. The full suite was not run (other tickets run theirs at the same time); the dev server has no worker, so the rest of the suite is untouched by it.
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

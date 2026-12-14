@@ -1,6 +1,6 @@
 # 03: The header fits, and every tab has a title
 
-Status: done (merged into feat/ui-ux at d9ca082)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 01 (tokens)
 
@@ -81,3 +81,7 @@ Branch `feat/ui-ux-03`. Shots: `/private/tmp/claude-501/s/352680249200/scratchpa
 - **The study route has a title of its own** (spec-7): `pageTitle` names the opening ("Scotch Game · chesster") for an available learn route instead of null, and Root sets it in a layout effect, which runs before App's passive one in the commit that shows both, so App's "… · Explore · chesster" still wins. A load error, a render error and the loading shell now carry the opening's name instead of the previous page's title (`explore-sizes.spec.ts`' error test checks both, and the way in from Progress).
 - The second row's 36px is a token, `--header-tools-h` (its four readers), beside `--header-row-h`.
 - `isAvailable` moved to `src/openings.ts` (review pages-standards-14), shared by Root and `title.ts`; `e2e/loading.spec.ts` also checks the title under the loading shell (from Progress, the study chunk held) and beside a failed load (from My Games).
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.

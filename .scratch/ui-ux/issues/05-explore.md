@@ -1,6 +1,6 @@
 # 05: Explore: holds at every size, card-less
 
-Status: done (merged into feat/ui-ux at 0e8682b)
+Status: done (merged into master at 2a03eaa)
 
 Blocked by: 01 (tokens, the one chip, the side marker)
 
@@ -127,3 +127,7 @@ Fixes of the review's explore-header-css findings (`review-results.json`), each 
 ### Checks
 
 From the worktree: `npm run lint`, `npm test` (3003 passed), `npm run build`; `E2E_PORT=5305 CI=1 npx playwright test e2e/explore-sizes.spec.ts e2e/side-mark.spec.ts e2e/a11y.spec.ts e2e/landing.spec.ts e2e/header.spec.ts e2e/gallery.spec.ts e2e/bots.spec.ts` after the merge, and before it the same set plus `e2e/app.spec.ts`, `e2e/games-book.spec.ts` and `e2e/chapters.spec.ts`. In the first full `app.spec` run under load, four timing tests failed (route view transition, zoom control, branch replay cancel, progress streak) and passed when run again alone.
+
+## Comments
+
+- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
