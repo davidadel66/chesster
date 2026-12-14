@@ -2039,8 +2039,8 @@ dialog::backdrop {
   min-width: 0;
 }
 
-/* A line's result is one short phrase: as wide as it is, so it stays beside the buttons when it fits. */
-.practice-foot-left:has(> .practice-outcome) {
+/* A line's result, or a stop's line, is one short phrase: as wide as it is, so it stays beside the buttons when it fits. */
+.practice-foot-left:has(> :is(.practice-outcome, .practice-stop)) {
   flex-basis: auto;
 }
 
@@ -2048,13 +2048,18 @@ dialog::backdrop {
   margin: 0;
 }
 
+/* Never wider than the foot: on a phone, a stop's actions with the next opening wrap, flush right. */
 .practice-foot-actions {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-1);
+  max-width: 100%;
   margin-left: auto;
 }
 
+/* Text buttons, and the links among them (a stop's next opening due, ui-ux 8.1; the bot game's Lichess link), alike. */
 .practice-foot-actions :is(button, a) {
   padding: var(--space-1) var(--space-2);
   border: none;
@@ -2376,6 +2381,78 @@ button.line-move[aria-expanded='true'] {
   color: var(--danger);
 }
 
+/* Masters (ui-ux 25): a move of yours guessed first time. */
+.line-guessed {
+  margin-left: 2px;
+  color: var(--success);
+  font-weight: 600;
+}
+
+/* Masters: the opening's games, listed as the session's lines are; each one a text button that starts it, its
+   result muted at the right. Below 1100px the same list opens under the header's "Game 1 of 3". */
+.session-lines.guess-games {
+  gap: var(--space-3);
+}
+
+/* The mark sits on the players' row. */
+.session-lines.guess-games li {
+  align-items: start;
+}
+
+.guess-games .session-mark {
+  margin-top: 3px;
+}
+
+.guess-games li > button {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.guess-games li > button:hover,
+.guess-games li > button:focus-visible,
+.guess-games li > button[aria-current='true'] {
+  background: none;
+}
+
+.guess-games li > button:hover,
+.guess-games li > button:focus-visible {
+  color: var(--accent);
+}
+
+.guess-game-meta {
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+}
+
+.guess-list {
+  padding: var(--space-3) var(--space-4);
+}
+
+/* The moves before your first guess and the ones skipped are muted by colour, not opacity (axe: the bot game's book). */
+.guess-shell .line-move[data-replayed],
+.guess-shell .line-strip [data-replayed] {
+  color: var(--muted);
+  font-weight: 400;
+  opacity: 1;
+}
+
+.guess-list .guess-games {
+  font-size: var(--fs-13);
+}
+
 .line-cue {
   grid-column: 2 / -1;
   color: var(--muted);
@@ -2564,15 +2641,18 @@ button.line-move[aria-expanded='true'] {
   color: inherit;
 }
 
-/* The game's moves at the left: This line's rows, held to the board's height and scrolled to the last move. */
-.game-moves {
+/* The game's moves at the left (the bot game's, a master game's): This line's rows, held to the board's height and
+   scrolled to the last move. */
+.game-moves,
+.practice-rail--line[data-follow] {
   display: flex;
   flex-direction: column;
   max-height: calc(var(--space-7) + var(--drill-board-size));
   overflow: hidden;
 }
 
-.game-moves .line-rows {
+.game-moves .line-rows,
+.practice-rail--line[data-follow] .line-rows {
   min-height: 0;
   padding-bottom: var(--space-1); /* room for the current move's underline in the last row */
   overflow-y: auto;
@@ -2756,6 +2836,11 @@ button.line-move[aria-expanded='true'] {
   /* The chapter on a row of its own, above the dots and the toggle. */
   .practice-head-end .chapter-picker {
     flex-basis: 100%;
+  }
+
+  /* Masters' "Game 1 of 3" is short: it shares the toggle's row. */
+  .practice-head-end .guess-picker {
+    flex-basis: auto;
   }
 
   .practice-head .plan-dots {

@@ -14,6 +14,8 @@ import { matchGame } from '../games/match'
 import type { Side } from '../openings'
 import { heardMove } from '../practice/heard'
 import type { GameRatings, GameSummary } from '../progress/progress'
+import { BOARD_SLIDE_MS } from '../motion'
+import { END_AFTER_MS, useMoveSound, useSoundWhen } from '../sound/useMoveSound'
 import { formatEval } from '../tree/annotations'
 import { formatLine, moveLabel } from '../tree/format'
 import { MaterialRow } from './MaterialRow'
@@ -76,6 +78,12 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
   const outcome = outcomeOf(fen, side, resigned)
   const over = outcome !== null
   const yourMove = status === 'playing' && !over && toMove === side
+
+  // Board sound (ADR 0016): your move knocks at once, the bot's as it lands; the game's end (mate, draw or Resign)
+  // sounds once, 400 ms after its last move.
+  const landMs = moves.length > 0 && moverOf(moves.length - 1) === side ? 0 : BOARD_SLIDE_MS
+  useMoveSound(moves, { landMs })
+  useSoundWhen(over, 'end', { landMs: resigned ? 0 : landMs, afterMs: END_AFTER_MS })
 
   // The engine lives as long as the game screen does (one per game: the screen is remounted per game).
   const supported = status !== 'unsupported' && status !== 'no-engine'
