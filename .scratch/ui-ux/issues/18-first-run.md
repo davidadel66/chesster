@@ -79,4 +79,4 @@ Branch `feat/ui-ux-18`. Before/after shots (shot by `/private/tmp/claude-501/s/3
 
 ### Checks (from the worktree)
 
-(filled after the merge below)
+After merging `feat/ui-ux` (ticket 15's credits page: the `credits` route, title, Root case and CSS sit beside this ticket's; conflicts in `route.ts`, `title.ts`, `Root.tsx`'s doc comment and `App.css`, each kept both): `npm run lint` (clean), `npm test` (87 files, 3072 passed, 3 skipped), `npm run build` (ok; the existing chunk-size warning). With `E2E_PORT=5318 CI=1`: `e2e/start.spec.ts`, `e2e/header.spec.ts`, `e2e/progress-page.spec.ts`, `e2e/landing.spec.ts`, `e2e/credits.spec.ts` (47/47); `e2e/app.spec.ts -g` the navigation, landing story, landing reduced-motion and Progress empty-state tests (4/4); `e2e/a11y.spec.ts -g` start, progress-empty, landing and credits (6/6). `npm run shots -- e2e/shots/routes.shots.ts -g start` wrote both steps at the four sizes. The full suite was not run here (other tickets run theirs at the same time).
