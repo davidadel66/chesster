@@ -5,8 +5,11 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <!-- The header's white, for the browser's bar and the installed app's window (the manifest's theme_color). -->
-    <meta name="theme-color" content="#ffffff" />
+    <!-- Light or dark by the system's setting (ADR 0018): a dark system's first paint is dark before the CSS arrives. -->
+    <meta name="color-scheme" content="light dark" />
+    <!-- The header's colour (--surface) in each theme, for the browser's bar and the installed app's window. -->
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#1e1b18" media="(prefers-color-scheme: dark)" />
     <title>chesster</title>
     <!-- The wordmark's two faces, fetched before the script asks for them, so the header is drawn in its real font. -->
     <link rel="preload" as="font" type="font/woff2" crossorigin href="/node_modules/@fontsource/instrument-serif/files/instrument-serif-latin-400-normal.woff2" />

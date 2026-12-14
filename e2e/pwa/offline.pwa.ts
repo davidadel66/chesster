@@ -105,7 +105,8 @@ test('the build has a manifest Chrome can install from, and a service worker', a
   await installFakeSupabase(page);
   await page.goto('/');
   await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest');
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute('content', '#ffffff');
+  await expect(page.locator('meta[name="theme-color"][media="(prefers-color-scheme: light)"]')).toHaveAttribute('content', '#ffffff');
+  await expect(page.locator('meta[name="theme-color"][media="(prefers-color-scheme: dark)"]')).toHaveAttribute('content', '#1e1b18');
   await controlled(page);
 
   // What Chrome's Application panel reports: no reason it can't be installed, and nothing wrong in the manifest.

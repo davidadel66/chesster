@@ -21,6 +21,9 @@ import { OpeningDataContext, loadOpening } from './data/registry'
 import { LoadFailure } from './loadFailure'
 import { AVAILABLE, openingById } from './openings'
 import type { OpeningId } from './openings'
+import { applyPrefs } from './prefs/apply'
+import type { Prefs } from './prefs/prefs'
+import { savePrefs } from './prefs/storage'
 import {
   addGames,
   celebrateFullDay,
@@ -97,6 +100,9 @@ interface LearnRouteProps extends ProgressReports {
   /** The bot's rating for a game started now (yours, rounded; one-tree spec "Bots at your rating"). */
   botRating: number
   onBotGameBusy: (busy: boolean) => void
+  /** The device's settings (sound, the board's colours), for the study header's gear. */
+  prefs: Prefs
+  onPrefs: (next: Prefs) => void
 }
 
 /** Suspends until the opening's data has loaded, then provides it to the study app. */
@@ -145,7 +151,7 @@ if (typeof window !== 'undefined' && new URLSearchParams(location.search).get('c
 const remoteSaver = createRemoteSaver()
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => remoteSaver.flush())
 
-export function Root() {
+export function Root({ initialPrefs }: { initialPrefs: Prefs }) {
   const route = useRoute()
   // The tab's title names the page; the study app names its own (Explore, Practice and a bot game are its state).
   const title = pageTitle(route)
@@ -209,6 +215,14 @@ export function Root() {
       window.removeEventListener('online', read)
     }
   }, [session, mergedSession])
+  // The device's settings (ui-ux 14): read and put into effect before the first render (main.tsx); a change is
+  // saved (in memory only if storage refuses it) and put into effect at once. Never in the progress record.
+  const [prefs, setPrefs] = useState(initialPrefs)
+  const changePrefs = (next: Prefs) => {
+    setPrefs(next)
+    savePrefs(next)
+    applyPrefs(next)
+  }
   // The toasts waiting to show, the first one showing; each goes once it has shown for about 4 s.
   const [toasts, setToasts] = useState<ToastMessage[]>([])
   const lastToastId = useRef(0) // ids never repeat, so each toast gets its own timer
@@ -340,6 +354,8 @@ export function Root() {
             initialMode={route.mode}
             botRating={botRating}
             onBotGameBusy={setBotGameBusy}
+            prefs={prefs}
+            onPrefs={changePrefs}
             {...reports}
           />
         </Suspense>
