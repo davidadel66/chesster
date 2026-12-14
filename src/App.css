@@ -1118,6 +1118,38 @@ button.settings-row:focus-visible .switch {
   outline-offset: 6px;
 }
 
+/* Pieces (ui-ux 26): each set's knight on the board's light square, whatever set the board draws now; the one in
+   use ringed, as the board swatches are. */
+.piece-swatches {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.piece-swatch {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-mini);
+  background: var(--square-light);
+}
+
+.piece-swatch :is(svg, img) {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.piece-swatch[aria-pressed='true'] {
+  box-shadow: var(--shadow-chosen);
+}
+
+.piece-swatch:focus-visible {
+  outline-offset: 6px;
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .switch,
   .switch::after {
@@ -1846,16 +1878,17 @@ button.settings-row:focus-visible .switch {
   height: 20px;
 }
 
-.material-icon svg {
+.material-icon :is(svg, img) {
   display: block;
   width: 100%;
   height: 100%;
 }
 
 /* Black's pictures on the page (the side mark's king, the pieces White has taken): react-chessboard's black pieces,
-   outlined in black, get --piece-black-outline so they read on a dark page (none in light). */
+   outlined in black, get --piece-black-outline so they read on a dark page (none in light); a chosen set's pieces
+   (pictures, ui-ux 26) too. */
 .side-mark[data-side='black'] svg,
-.material-icon[data-side='black'] svg {
+.material-icon[data-side='black'] :is(svg, img) {
   filter: var(--piece-black-outline);
 }
 

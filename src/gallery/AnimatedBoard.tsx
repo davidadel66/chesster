@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
-import { defaultPieces } from 'react-chessboard'
 import { DARK, LIGHT } from '../components/MiniBoard'
+import { usePieces } from '../pieces/pieceSets'
 import type { PlacedPiece } from './pieceTracking'
 import { trackPieces } from './pieceTracking'
 import { MOVE_MS } from './timeline'
@@ -22,6 +22,7 @@ interface AnimatedBoardProps {
  * The last played move's squares are tinted.
  */
 export function AnimatedBoard({ moves, played, size, upright = false }: AnimatedBoardProps) {
+  const set = usePieces() // the chosen set (ui-ux 26)
   const frames = useMemo(() => trackPieces(moves), [moves])
   // The `played` whose captured pieces have been dropped; it starts at the mount value, so a board mounted
   // mid-game (reduced motion) never shows a capture.
@@ -82,7 +83,7 @@ export function AnimatedBoard({ moves, played, size, upright = false }: Animated
               animationDuration: p.captured ? `${MOVE_MS}ms` : undefined,
             }}
           >
-            {upright ? <div className="ab-upright">{defaultPieces[p.piece]()}</div> : defaultPieces[p.piece]()}
+            {upright ? <div className="ab-upright">{set[p.piece]()}</div> : set[p.piece]()}
           </div>
         )
       })}

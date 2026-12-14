@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { defaultPieces } from 'react-chessboard'
+import { usePieces } from '../pieces/pieceSets'
 import { materialDiff } from '../tree/material'
 
 /**
@@ -9,6 +9,7 @@ import { materialDiff } from '../tree/material'
  * says whose row is whose (the opponent's on top).
  */
 export const MaterialRow = memo(function MaterialRow({ fen, side }: { fen: string; side: 'white' | 'black' }) {
+  const pieces = usePieces() // the chosen set (ui-ux 26)
   const { white, black, score } = materialDiff(fen)
   const captures = side === 'white' ? white : black
   const color = side === 'white' ? 'b' : 'w' // the captured pieces' colour
@@ -16,7 +17,7 @@ export const MaterialRow = memo(function MaterialRow({ fen, side }: { fen: strin
   const icons = captures.flatMap(({ type, count }) =>
     Array.from({ length: count }, (_, i) => (
       <span key={`${type}${i}`} className="material-icon" data-side={color === 'w' ? 'white' : 'black'} data-testid="material-icon">
-        {defaultPieces[color + type.toUpperCase()]()}
+        {pieces[color + type.toUpperCase()]()}
       </span>
     )),
   )

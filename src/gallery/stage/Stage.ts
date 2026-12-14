@@ -22,6 +22,7 @@ import {
 } from 'three'
 import type { BufferGeometry, Material, Object3D, Texture } from 'three'
 import { Chess } from 'chess.js'
+import type { PieceRenderObject } from 'react-chessboard'
 import type { Side } from '../../openings'
 import { formatPercent, moveLabel, playUci } from '../../tree/format'
 import { cardTexture, CARD_FONT, loadPieceImages } from './cards'
@@ -107,9 +108,12 @@ export class Stage {
   private readonly intersectionObserver: IntersectionObserver | null
 
   private readonly container: HTMLElement
+  /** The chosen piece set's pieces (ui-ux 26), drawn on the reply cards' boards; the 3D pieces are the stage's own. */
+  private readonly cardPieces: PieceRenderObject
 
-  constructor(container: HTMLElement) {
+  constructor(container: HTMLElement, cardPieces: PieceRenderObject) {
     this.container = container
+    this.cardPieces = cardPieces
     try {
       this.renderer = new WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: false })
     } catch (e) {
@@ -398,7 +402,7 @@ export class Stage {
       typeof document.fonts === 'undefined'
         ? Promise.resolve()
         : Promise.all([document.fonts.load(`600 36px ${CARD_FONT}`), document.fonts.load(`500 36px ${CARD_FONT}`)]).catch(() => undefined)
-    void Promise.all([fonts, loadPieceImages()]).then(([, images]) => {
+    void Promise.all([fonts, loadPieceImages(this.cardPieces)]).then(([, images]) => {
       if (this.disposed || this.branchGroup !== group) return
       for (const c of cards) {
         const map = cardTexture(c.spec, images, this.colours, this.palette.card)

@@ -1,5 +1,6 @@
 import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
+import type { PieceRenderObject } from 'react-chessboard'
 import { useAccountData, valueOr } from './account/accountData'
 import { useAnalysisQueue } from './account/analysisQueue'
 import { saveBotGame } from './account/games'
@@ -21,6 +22,8 @@ import { OpeningDataContext, loadOpening } from './data/registry'
 import { LoadFailure } from './loadFailure'
 import { AVAILABLE, openingById } from './openings'
 import type { OpeningId } from './openings'
+import { PieceSetContext, loadPieceSet } from './pieces/pieceSets'
+import type { PieceSetName } from './pieces/pieceSets'
 import { applyPrefs } from './prefs/apply'
 import type { Prefs } from './prefs/prefs'
 import { savePrefs } from './prefs/storage'
@@ -151,7 +154,13 @@ if (typeof window !== 'undefined' && new URLSearchParams(location.search).get('c
 const remoteSaver = createRemoteSaver()
 if (typeof window !== 'undefined') window.addEventListener('pagehide', () => remoteSaver.flush())
 
-export function Root({ initialPrefs }: { initialPrefs: Prefs }) {
+interface RootProps {
+  initialPrefs: Prefs
+  /** The chosen piece set's pieces, already in (main.tsx loads them before the first render). */
+  initialPieces: PieceRenderObject
+}
+
+export function Root({ initialPrefs, initialPieces }: RootProps) {
   const route = useRoute()
   // The tab's title names the page; the study app names its own (Explore, Practice and a bot game are its state).
   const title = pageTitle(route)
@@ -223,6 +232,28 @@ export function Root({ initialPrefs }: { initialPrefs: Prefs }) {
     savePrefs(next)
     applyPrefs(next)
   }
+  // The piece set every board draws (ui-ux 26): the chosen one once its chunk is in, the one before until then. A
+  // set that can't be fetched puts the choice back to the set shown.
+  const [shownPieces, setShownPieces] = useState({ name: initialPrefs.pieces, pieces: initialPieces })
+  const piecesFailed = useEffectEvent((name: PieceSetName) => {
+    if (prefs.pieces === name) changePrefs({ ...prefs, pieces: shownPieces.name })
+  })
+  useEffect(() => {
+    if (prefs.pieces === shownPieces.name) return
+    const name = prefs.pieces
+    let live = true
+    loadPieceSet(name).then(
+      (pieces) => {
+        if (live) setShownPieces({ name, pieces })
+      },
+      () => {
+        if (live) piecesFailed(name)
+      },
+    )
+    return () => {
+      live = false
+    }
+  }, [prefs.pieces, shownPieces.name])
   // The toasts waiting to show, the first one showing; each goes once it has shown for about 4 s.
   const [toasts, setToasts] = useState<ToastMessage[]>([])
   const lastToastId = useRef(0) // ids never repeat, so each toast gets its own timer
@@ -362,9 +393,9 @@ export function Root({ initialPrefs }: { initialPrefs: Prefs }) {
       </ErrorBoundary>
     )
   return (
-    <>
+    <PieceSetContext value={shownPieces.pieces}>
       {page}
       <Toast toast={toasts[0] ?? null} onDone={dismissToast} />
-    </>
+    </PieceSetContext>
   )
 }
