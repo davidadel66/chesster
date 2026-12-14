@@ -7,13 +7,11 @@ import {
   CARD_BG,
   CARD_BORDER,
   CARD_BORDER_HOT,
-  CARD_LAST_MOVE,
   CARD_MUTED,
   CARD_TEXT,
   CARD_TRACK,
-  SQUARE_DARK,
-  SQUARE_LIGHT,
 } from './colors'
+import type { BoardColours } from './colors'
 import { cardCell } from './layout'
 
 /** Piece SVGs are drawn into the card canvas at this size (and declared with it, so they load at 90×90). */
@@ -101,7 +99,8 @@ const W = 360
 const H = 468
 const SCALE = 2
 
-export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement>): HTMLCanvasElement {
+/** `board`: the squares and the last move's tint, as the stage read them when it started (`readBoardColours`). */
+export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement>, board: BoardColours): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = W * SCALE
   canvas.height = H * SCALE
@@ -129,10 +128,10 @@ export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement
   roundRect(bx, by, 312, 312, 8)
   x.clip()
   for (let i = 0; i < 64; i++) {
-    x.fillStyle = ((i % 8) + Math.floor(i / 8)) % 2 ? SQUARE_DARK : SQUARE_LIGHT
+    x.fillStyle = ((i % 8) + Math.floor(i / 8)) % 2 ? board.dark : board.light
     x.fillRect(bx + (i % 8) * q, by + Math.floor(i / 8) * q, q, q)
   }
-  x.fillStyle = CARD_LAST_MOVE
+  x.fillStyle = board.lastMove
   for (const sq of spec.lastMove) {
     const { col, row } = at(sq)
     x.fillRect(bx + col * q, by + row * q, q, q)
@@ -168,8 +167,8 @@ export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement
   return canvas
 }
 
-export function cardTexture(spec: CardSpec, images: Record<string, HTMLImageElement>): CanvasTexture {
-  const texture = new CanvasTexture(drawCard(spec, images))
+export function cardTexture(spec: CardSpec, images: Record<string, HTMLImageElement>, board: BoardColours): CanvasTexture {
+  const texture = new CanvasTexture(drawCard(spec, images, board))
   texture.colorSpace = SRGBColorSpace
   texture.anisotropy = 8
   return texture

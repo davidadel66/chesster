@@ -1,5 +1,4 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
 import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
@@ -24,10 +23,9 @@ import { MiniBoard } from './MiniBoard'
 import { PracticeFoot } from './PracticeFoot'
 import { SideMark } from './SideMark'
 import { Board } from './StudyBoard'
+import { LAST_MOVE, SELECTED, checkLayers, destinationLayers, paintSquares } from './boardMarks'
+import type { SquareLayer } from './boardMarks'
 import { useWide } from './useWide'
-
-const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
-const SELECTED: CSSProperties = { background: 'var(--select)' }
 
 interface GamePanelProps {
   startMoves: string[] // the line so far (standard UCI from the initial position): the game plays on from here
@@ -63,6 +61,7 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
   const [status, setStatus] = useState<GameStatus>(() => (engineSupported() ? 'playing' : 'unsupported'))
   const [resigned, setResigned] = useState(false)
   const [selected, setSelected] = useState<string | null>(null)
+  const [dragFrom, setDragFrom] = useState<string | null>(null) // the piece held in a drag, if one is
   const [score, setScore] = useState<GameScore | null>(null)
   const [errorText, setErrorText] = useState<string | null>(null)
   const fail = (e: unknown) => {
@@ -202,6 +201,7 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
     return true
   }
   const onPieceDrop = ({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean => {
+    setDragFrom(null)
     if (!targetSquare || targetSquare === sourceSquare || !yourMove) return false
     return submit(sourceSquare, targetSquare)
   }
@@ -214,13 +214,14 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
     else if (selected !== null) submit(selected, square)
   }
 
-  const squareStyles: Record<string, CSSProperties> = {}
+  // The last move (once the game has one), the piece picked, its legal moves on your move, a king in check.
+  const layers: SquareLayer[] = []
   const last = moves.at(-1)
-  if (last && moves.length > startMoves.length) {
-    squareStyles[last.slice(0, 2)] = LAST_MOVE
-    squareStyles[last.slice(2, 4)] = LAST_MOVE
-  }
-  if (selected) squareStyles[selected] = { ...squareStyles[selected], ...SELECTED }
+  if (last && moves.length > startMoves.length) layers.push([last.slice(0, 2), LAST_MOVE], [last.slice(2, 4), LAST_MOVE])
+  if (selected) layers.push([selected, SELECTED])
+  if (yourMove) layers.push(...destinationLayers(fen, dragFrom ?? selected))
+  layers.push(...checkLayers(fen))
+  const squareStyles = paintSquares(layers)
 
   const view = gameView({ status, outcome, resigned, toMove, side, atBookEnd: moves.length === startMoves.length })
   const thinkingNow = status === 'playing' && !over && toMove === opponent
@@ -267,7 +268,16 @@ export function GamePanel({ startMoves, rng, rating, engineUrl, onPlayed, onBusy
           <Board
             fen={fen}
             orientation={side}
-            options={{ id: 'game', allowDragging: yourMove, canDragPiece, onPieceDrop, onSquareClick, squareStyles }}
+            options={{
+              id: 'game',
+              allowDragging: yourMove,
+              canDragPiece,
+              onPieceDrag: ({ square }) => setDragFrom(square),
+              onPieceDragCancel: () => setDragFrom(null),
+              onPieceDrop,
+              onSquareClick,
+              squareStyles,
+            }}
           />
         </div>
         <PracticeFoot

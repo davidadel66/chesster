@@ -155,7 +155,7 @@ test('nothing practised: a heading and one button on the page, no paragraph and 
   await expect(empty.getByRole('heading')).toHaveText('Practise any opening to start your streak.');
   await expect(empty.locator('p')).toHaveCount(0);
   await expect(empty.locator('a, button')).toHaveCount(1);
-  await expect(empty.getByTestId('progress-openings')).toHaveText('Browse openings');
+  await expect(empty.getByTestId('progress-openings')).toHaveText('Start learning');
   for (const prop of ['border-top-width', 'border-left-width']) expect(await css(empty, prop), prop).toBe('0px');
   expect(await css(empty, 'background-color'), 'fill').toBe(NONE);
   expect(await lines(page), 'no lines either').toEqual([]);

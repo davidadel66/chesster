@@ -498,6 +498,15 @@ export function reviewTarget(p: Progress, now: number, openingIds: readonly stri
 }
 
 /**
+ * Where a session's end points when nothing is left due in `currentId` (ui-ux 8.1, decisions #10): the review
+ * target among the other openings of `openingIds`, so the current opening never competes, however much it has
+ * due. Null when no other opening has a move due.
+ */
+export function nextDueOpening(p: Progress, now: number, currentId: string, openingIds: readonly string[]): { openingId: string; due: number } | null {
+  return reviewTarget(p, now, openingIds.filter((id) => id !== currentId))
+}
+
+/**
  * The record as stored: JSON. For an older app still open in another tab (to be removed in a later cleanup),
  * the level-keyed fields it requires are written present and empty, and each game at level 'all': its reader
  * then drops those parts instead of rejecting the record (and saving a fresh one over the account's).

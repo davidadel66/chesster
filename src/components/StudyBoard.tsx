@@ -1,4 +1,4 @@
-import { cloneElement } from 'react'
+import { cloneElement, useLayoutEffect, useRef } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Chessboard, defaultPieces } from 'react-chessboard'
 import type { ChessboardOptions, PieceRenderObject } from 'react-chessboard'
@@ -19,9 +19,13 @@ interface StudyBoardProps {
 // Coordinates per design-v2 inventory §1.8: 600 11px, 3–4px insets (react-chessboard merges these over its defaults).
 const ALPHA_NOTATION: CSSProperties = { fontSize: 11, fontWeight: 600, bottom: 3, right: 4, pointerEvents: 'none' }
 const NUMERIC_NOTATION: CSSProperties = { fontSize: 11, fontWeight: 600, top: 3, left: 4, pointerEvents: 'none' }
-// Their colours: a dark brown on both squares, at least 4.5:1 (react-chessboard's own are each square's colour, 2.3:1).
+// Their colours: dark on both squares, at least 4.5:1 (react-chessboard's own are each square's colour, 2.3:1).
 const ON_LIGHT_NOTATION: CSSProperties = { color: 'var(--coord-on-light)' }
 const ON_DARK_NOTATION: CSSProperties = { color: 'var(--coord-on-dark)' }
+// The squares from the tokens, so a board preset (<html data-board>, App.css) recolours them; react-chessboard's
+// own defaults are wood literals.
+const LIGHT_SQUARE: CSSProperties = { backgroundColor: 'var(--square-light)' }
+const DARK_SQUARE: CSSProperties = { backgroundColor: 'var(--square-dark)' }
 
 const PIECE_NAMES: Record<string, string> = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' }
 
@@ -40,19 +44,53 @@ interface BoardProps {
   fen: string
   orientation?: Side // the side at the bottom (coordinates follow it); White when absent (the landing)
   options: BoardOptions
+  /** A board that only shows a position (a game's boards, a blunder pair, the landing's): no focus, no pointer. */
+  inert?: boolean
   children?: ReactNode
 }
 
+/** A piece as react-chessboard renders it: a dnd-kit draggable, `aria-disabled` when it can't be dragged. */
+const PIECE = '[aria-roledescription="draggable"]'
+
+/**
+ * Keeps only the pieces that can be dragged in the Tab order. dnd-kit gives every piece `tabIndex` 0 and passes no
+ * attributes through, so each piece that can't move (the opponent's, every piece on a board you can't move on) is
+ * set to -1 here, and back to 0 once it can. A MutationObserver follows the pieces react-chessboard mounts and
+ * the `aria-disabled` it flips, renders of Board or not; React never writes the attribute again while its own value
+ * (0) is unchanged. Your pieces stay stops: they are the keyboard's way to move.
+ */
+function usePieceTabStops() {
+  const ref = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const wrapper = ref.current
+    if (wrapper === null) return
+    const sync = () => {
+      for (const piece of wrapper.querySelectorAll<HTMLElement>(PIECE)) {
+        const stop = piece.getAttribute('aria-disabled') === 'true' ? -1 : 0
+        if (piece.tabIndex !== stop) piece.tabIndex = stop
+      }
+    }
+    sync()
+    const watch = new MutationObserver(sync)
+    watch.observe(wrapper, { subtree: true, childList: true, attributes: true, attributeFilter: ['aria-disabled'] })
+    return () => watch.disconnect()
+  }, [])
+  return ref
+}
+
 /** The big board on its own (Practice has no eval bar); the only place a `Chessboard` is rendered. */
-export function Board({ fen, orientation = 'white', options, children }: BoardProps) {
+export function Board({ fen, orientation = 'white', options, inert = false, children }: BoardProps) {
+  const ref = usePieceTabStops()
   return (
-    <div className="board-wrapper">
+    <div className="board-wrapper" ref={ref} inert={inert || undefined}>
       <Chessboard
         options={{
           alphaNotationStyle: ALPHA_NOTATION,
           numericNotationStyle: NUMERIC_NOTATION,
           lightSquareNotationStyle: ON_LIGHT_NOTATION,
           darkSquareNotationStyle: ON_DARK_NOTATION,
+          lightSquareStyle: LIGHT_SQUARE,
+          darkSquareStyle: DARK_SQUARE,
           pieces: NAMED_PIECES,
           ...options,
           boardOrientation: orientation,

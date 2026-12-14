@@ -18,6 +18,7 @@ import {
   SCOTCH,
   SICILIAN,
   openingById,
+  sideOpenings,
 } from './openings';
 import type { OpeningConfig, Side } from './openings';
 
@@ -252,5 +253,18 @@ describe('AVAILABLE', () => {
       (['tree', 'evals', 'notes'] as const).every((kind) => existsSync(dataFile(id, kind))),
     );
     expect([...AVAILABLE].sort()).toEqual([...complete].sort());
+  });
+});
+
+// ui-ux ticket 18: the first run's opening step and the landing's strip show one side's available openings.
+describe('sideOpenings', () => {
+  it("is one side's available openings in catalogue order: White's five, Black's seven (1.e4, then 1.d4)", () => {
+    expect(sideOpenings('white').map((o) => o.id)).toEqual(['italian', 'ruy-lopez', 'scotch', 'london', 'queens-gambit']);
+    expect(sideOpenings('black').map((o) => o.id)).toEqual(['kings-pawn', 'sicilian', 'french', 'caro-kann', 'scandinavian', 'queens-pawn', 'dutch']);
+  });
+
+  it('leaves out an opening that is not available', () => {
+    expect(sideOpenings('white', ['italian', 'london', 'sicilian']).map((o) => o.id)).toEqual(['italian', 'london']);
+    expect(sideOpenings('black', ['italian']).map((o) => o.id)).toEqual([]);
   });
 });

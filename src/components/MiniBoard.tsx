@@ -3,7 +3,7 @@ import { defaultPieces } from 'react-chessboard'
 import type { Side } from '../openings'
 import { boardCells } from './boardCells'
 
-/** The wood square colours: the `--square-light` / `--square-dark` tokens (also used by AnimatedBoard). */
+/** The square colours: the `--square-light` / `--square-dark` tokens, a board preset's or wood (also used by AnimatedBoard). */
 export const LIGHT = 'var(--square-light)'
 export const DARK = 'var(--square-dark)'
 

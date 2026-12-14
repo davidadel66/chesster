@@ -181,6 +181,7 @@ function TreeCanvasInner({ tree, activeNodeId, hoveredOption, expanded, focus, o
           maxZoom={MAX_ZOOM}
           nodesDraggable={false}
           nodesConnectable={false}
+          edgesFocusable={false} // an edge is no place to stop: Tab goes from position to position
           elementsSelectable={false}
           onNodeClick={onSelect ? (_, node) => onSelect(node.id) : undefined}
           onMoveStart={onMoveStart}
