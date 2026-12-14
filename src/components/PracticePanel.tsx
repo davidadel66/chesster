@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useMemo, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Square } from 'chess.js'
@@ -32,7 +32,7 @@ import { DONE_AFTER_MS, WRONG_GAIN, useMoveSound, useSoundWhen } from '../sound/
 import { moveKey } from '../tree/annotations'
 import { formatLine, replayUcis, uciToSan } from '../tree/format'
 import { oneTree } from '../tree/types'
-import { ChapterPicker } from './ChapterPicker'
+import { ChapterList, ChapterPicker } from './ChapterPicker'
 import { ForkOverlay } from './ForkOverlay'
 import { LinePanel, LineStrip } from './LinePanel'
 import type { LineCell } from './LinePanel'
@@ -40,6 +40,7 @@ import { PlanDots } from './PlanDots'
 import { PRACTICE_ACTIONS_ID, PracticeFoot } from './PracticeFoot'
 import { KindToggle, PracticeHeader } from './PracticeHeader'
 import type { PracticeMode } from './PracticeHeader'
+import { SessionSheet } from './SessionSheet'
 import { SessionPanel } from './SessionPanel'
 import type { SessionRow } from './SessionPanel'
 import { Board } from './StudyBoard'
@@ -48,7 +49,7 @@ import type { SquareLayer } from './boardMarks'
 import { Unbroken } from './Unbroken'
 import { noteFor } from './lineView'
 import { skipToControls } from './skipToControls'
-import { useWide } from './useWide'
+import { usePhone, useWide } from './useWide'
 
 /** design-v2 §4.3 / inventory §1.10 timings. */
 export const OPPONENT_MS = 550
@@ -195,6 +196,11 @@ export function PracticePanel({
   const side = config.learner // you; the opponent plays the other side
   const opponent: Side = side === 'white' ? 'black' : 'white'
   const wide = useWide()
+  // On a phone the line's name opens a sheet with the chapters and Lines/Punish (ui-ux 19); while it is open the
+  // reply and the next line wait, as for an open note.
+  const phone = usePhone()
+  const [sheetOpen, setSheetOpen] = useState(false)
+  const sheetId = useId()
   const yours = side === 'white' ? 'w' : 'b' // chess.js colour and react-chessboard pieceType prefix
   const [selected, setSelected] = useState<string | null>(null)
   const [dragFrom, setDragFrom] = useState<string | null>(null) // the piece held in a drag, if one is
@@ -288,7 +294,7 @@ export function PracticePanel({
   const selfDelay = replaying ? (ply === 0 ? REPLAY_START_MS : REPLAY_PLY_MS) : forkPause ? FORK_PAUSE_MS : OPPONENT_MS
   // An open note holds the ply at the normal pace (the reply); the replay and the fork pause go on.
   const selfPlay = useEffectEvent(() => onDrill(playItself(drill, rng), soFar(hand)))
-  const held = noteOpen && !replaying && !forkPause
+  const held = (noteOpen || sheetOpen) && !replaying && !forkPause
   useEffect(() => {
     if (!playsItself || held) return
     const timer = setTimeout(selfPlay, selfDelay)
@@ -329,10 +335,10 @@ export function PracticePanel({
   // After the plan's last line nothing follows by itself; an open note holds the next line until it closes.
   const nextLine = useEffectEvent(() => onNextLine())
   useEffect(() => {
-    if (drill.status !== 'complete' || stopped || noteOpen) return
+    if (drill.status !== 'complete' || stopped || noteOpen || sheetOpen) return
     const timer = setTimeout(nextLine, NEXT_LINE_MS)
     return () => clearTimeout(timer)
-  }, [drill.status, stopped, noteOpen])
+  }, [drill.status, stopped, noteOpen, sheetOpen])
 
   // A stop's one action (ui-ux 4.2): Keep going, Learn 10 more, Next chapter, or Review anyway when caught up; or,
   // with nothing left due here and moves due in another opening, Practice there (ui-ux 8.1).
@@ -561,16 +567,45 @@ export function PracticePanel({
       </a>
       {wide && <LinePanel cells={cells} onNote={toggleNote} />}
       <section className="practice-main">
-        <PracticeHeader kind={kind} name={nameWithoutChapter} no={session.lineNo} again={again}>
-          {/* With the side panels the session list has the chapter, the plan and the toggle. */}
+        <PracticeHeader
+          kind={kind}
+          name={nameWithoutChapter}
+          no={session.lineNo}
+          again={again}
+          sheet={phone ? { open: sheetOpen, onOpen: () => setSheetOpen(true), id: sheetId, label: kind === 'punish' ? 'Punish' : (chapter?.name ?? 'Lines') } : undefined}
+        >
+          {/* With the side panels the session list has the chapter, the plan and the toggle; on a phone the sheet
+              has the chapter and the toggle. */}
           {!wide && (
             <>
-              {picker}
+              {!phone && picker}
               <PlanDots tree={tree} kind={kind} plan={session.plan} />
-              {toggle}
+              {!phone && toggle}
             </>
           )}
         </PracticeHeader>
+        {phone && sheetOpen && (
+          <SessionSheet id={sheetId} label="Session" onClose={() => setSheetOpen(false)}>
+            <KindToggle
+              kind={kind}
+              masters={masters}
+              onChange={(next) => {
+                setSheetOpen(false)
+                onKindChange(next)
+              }}
+            />
+            {kind === 'lines' && chapters.list.length > 0 && (
+              <ChapterList
+                chapters={chapters.list}
+                current={chapters.current}
+                onPick={(id) => {
+                  setSheetOpen(false)
+                  if (id !== chapters.current) onPickChapter(id)
+                }}
+              />
+            )}
+          </SessionSheet>
+        )}
         <div className="practice-board">
           <Board
             fen={drill.fen}

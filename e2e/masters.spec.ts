@@ -182,7 +182,7 @@ test('Masters: a game picked from the list starts at once; back to Lines starts 
 });
 
 test('Masters below 1100px: the games are a picker in the header, with the toggle', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+  await page.setViewportSize({ width: 1000, height: 800 });
   await serveMasters(page, FIXTURE);
   await openPractice(page);
   await page.getByTestId('practice-kind-masters').click();
@@ -193,7 +193,31 @@ test('Masters below 1100px: the games are a picker in the header, with the toggl
   await page.getByTestId('guess-game').nth(1).click();
   await expect(page.getByTestId('guess-title')).toHaveText('Carlsen – Nakamura · 2025', WAIT);
   const scrollWidth = await page.locator('html').evaluate((el) => (el as unknown as { scrollWidth: number }).scrollWidth);
+  expect(scrollWidth, 'no sideways scroll').toBeLessThanOrEqual(1000);
+});
+
+test('Masters on a phone (ui-ux 19): the players’ names open the sheet with the toggle and the games; a pick starts that game; Lines from the sheet goes back', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await serveMasters(page, FIXTURE);
+  await openPractice(page);
+  await page.getByTestId('practice-line-name').getByRole('button').click();
+  await page.getByTestId('session-sheet').getByTestId('practice-kind-masters').click();
+  await expect(page.getByTestId('guess-title')).toHaveText('Kasparov – Karpov · 1985', WAIT);
+  await expect(page.getByTestId('guess-session')).toHaveCount(0);
+  await expect(page.getByTestId('guess-picker'), 'no picker in the header: the sheet has the games').toHaveCount(0);
+  await page.getByTestId('guess-title').getByRole('button').click();
+  const sheet = page.getByTestId('session-sheet');
+  await expect(sheet.getByTestId('practice-kind-masters')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet.getByTestId('guess-game')).toHaveCount(2);
+  await expect(sheet.getByTestId('guess-game').first()).toHaveAttribute('aria-current', 'true');
+  await sheet.getByTestId('guess-game').nth(1).click();
+  await expect(page.getByTestId('session-sheet')).toHaveCount(0);
+  await expect(page.getByTestId('guess-title')).toHaveText('Carlsen – Nakamura · 2025', WAIT);
+  const scrollWidth = await page.locator('html').evaluate((el) => (el as unknown as { scrollWidth: number }).scrollWidth);
   expect(scrollWidth, 'no sideways scroll').toBeLessThanOrEqual(390);
+  await page.getByTestId('guess-title').getByRole('button').click();
+  await page.getByTestId('session-sheet').getByTestId('practice-kind-lines').click();
+  await expect(page.getByTestId('drill-status')).toHaveText('Your move', WAIT);
 });
 
 test('the committed Italian games load: Masters opens on the first, as White', async ({ page }) => {
