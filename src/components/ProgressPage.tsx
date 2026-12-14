@@ -60,7 +60,7 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
             you close this tab.
           </p>
         )}
-        <div className="progress-dashboard progress-dashboard--one">
+        <div className="progress-dashboard">
           <div className="progress-col">
             {!hasPractised(progress) ? (
               <div className="progress-empty" data-testid="progress-empty">
