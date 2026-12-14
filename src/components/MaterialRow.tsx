@@ -15,7 +15,7 @@ export const MaterialRow = memo(function MaterialRow({ fen, side }: { fen: strin
   const lead = side === 'white' ? score : -score
   const icons = captures.flatMap(({ type, count }) =>
     Array.from({ length: count }, (_, i) => (
-      <span key={`${type}${i}`} className="material-icon" data-testid="material-icon">
+      <span key={`${type}${i}`} className="material-icon" data-side={color === 'w' ? 'white' : 'black'} data-testid="material-icon">
         {defaultPieces[color + type.toUpperCase()]()}
       </span>
     )),

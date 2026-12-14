@@ -1,17 +1,7 @@
 import { CanvasTexture, SRGBColorSpace } from 'three'
 import { defaultPieces } from 'react-chessboard'
 import type { Side } from '../../openings'
-import {
-  CARD_BAR,
-  CARD_BAR_HOT,
-  CARD_BG,
-  CARD_BORDER,
-  CARD_BORDER_HOT,
-  CARD_MUTED,
-  CARD_TEXT,
-  CARD_TRACK,
-} from './colors'
-import type { BoardColours } from './colors'
+import type { BoardColours, StagePalette } from './colors'
 import { cardCell } from './layout'
 
 /** Piece SVGs are drawn into the card canvas at this size (and declared with it, so they load at 90×90). */
@@ -99,8 +89,11 @@ const W = 360
 const H = 468
 const SCALE = 2
 
-/** `board`: the squares and the last move's tint, as the stage read them when it started (`readBoardColours`). */
-export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement>, board: BoardColours): HTMLCanvasElement {
+/**
+ * `board`: the squares and the last move's tint, as the stage read them when it started (`readBoardColours`);
+ * `card`: the card's own colours, from the palette it picked then (`stagePalette`).
+ */
+export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement>, board: BoardColours, card: StagePalette['card']): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
   canvas.width = W * SCALE
   canvas.height = H * SCALE
@@ -113,10 +106,10 @@ export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement
   }
 
   roundRect(3, 3, W - 6, H - 6, 22)
-  x.fillStyle = CARD_BG
+  x.fillStyle = card.bg
   x.fill()
   x.lineWidth = spec.hot ? 5 : 2
-  x.strokeStyle = spec.hot ? CARD_BORDER_HOT : CARD_BORDER
+  x.strokeStyle = spec.hot ? card.borderHot : card.border
   x.stroke()
 
   // The board after the reply, its move tinted, from your side (the square colours are the same either way up).
@@ -146,29 +139,29 @@ export function drawCard(spec: CardSpec, images: Record<string, HTMLImageElement
 
   // "3…Bc5 · 33%", "→ 4.c3", then the share bar.
   x.textBaseline = 'alphabetic'
-  x.fillStyle = CARD_TEXT
+  x.fillStyle = card.text
   x.font = `600 36px ${CARD_FONT}`
   x.fillText(spec.label, 24, 384)
   const w = x.measureText(spec.label).width
-  x.fillStyle = CARD_MUTED
+  x.fillStyle = card.muted
   x.font = `500 36px ${CARD_FONT}`
   x.fillText(` · ${spec.pct}`, 24 + w, 384)
   if (spec.reply) {
-    x.fillStyle = spec.hot ? CARD_BAR_HOT : CARD_TEXT
+    x.fillStyle = spec.hot ? card.barHot : card.text
     x.font = `600 30px ${CARD_FONT}`
     x.fillText(`→ ${spec.reply}`, 24, 424)
   }
   roundRect(24, 444, 312, 8, 4)
-  x.fillStyle = CARD_TRACK
+  x.fillStyle = card.track
   x.fill()
   roundRect(24, 444, Math.max(8, 312 * spec.share), 8, 4)
-  x.fillStyle = spec.hot ? CARD_BAR_HOT : CARD_BAR
+  x.fillStyle = spec.hot ? card.barHot : card.bar
   x.fill()
   return canvas
 }
 
-export function cardTexture(spec: CardSpec, images: Record<string, HTMLImageElement>, board: BoardColours): CanvasTexture {
-  const texture = new CanvasTexture(drawCard(spec, images, board))
+export function cardTexture(spec: CardSpec, images: Record<string, HTMLImageElement>, board: BoardColours, card: StagePalette['card']): CanvasTexture {
+  const texture = new CanvasTexture(drawCard(spec, images, board, card))
   texture.colorSpace = SRGBColorSpace
   texture.anisotropy = 8
   return texture

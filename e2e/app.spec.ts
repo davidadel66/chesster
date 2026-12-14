@@ -1018,7 +1018,7 @@ test('light theme: study — light opaque surfaces, dark text, React Flow in lig
     { label: 'move-note-text', locator: noteText(page), text: DARK_TEXT },
   ];
 
-  // §4.1 contrast: a white material chip (White ahead) uses --eval-black text. The data decides whether
+  // §4.1 contrast: a white material chip (White ahead) uses --piece-black text. The data decides whether
   // one is on screen at load: any root child that isn't level with White ahead carries one.
   const whiteAhead = band.nodes.root.children.find((c) => materialOf(band.nodes[c].fen).score > 0);
   if (whiteAhead !== undefined) {

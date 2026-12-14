@@ -85,7 +85,8 @@ export class Stage {
   private readonly board = new Group()
   private readonly highlights: Mesh[]
   private readonly colours = C.readBoardColours() // the board's colours from the tokens (a preset's), once per stage
-  private readonly pieces = new PieceKit()
+  private readonly palette = C.stagePalette() // everything else, light or dark by the system's setting, once per stage
+  private readonly pieces = new PieceKit(this.palette)
   private readonly owned: { geometries: BufferGeometry[]; materials: Material[]; textures: Texture[] } = {
     geometries: [],
     materials: [],
@@ -121,8 +122,8 @@ export class Stage {
     r.domElement.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;display:block'
     container.appendChild(r.domElement)
 
-    this.scene.add(new HemisphereLight(C.HEMI_SKY, C.HEMI_GROUND, 1.5))
-    const sun = (this.sun = new DirectionalLight(C.SUN, 2.2))
+    this.scene.add(new HemisphereLight(this.palette.hemiSky, this.palette.hemiGround, 1.5))
+    const sun = (this.sun = new DirectionalLight(this.palette.sun, 2.2))
     sun.position.set(-5, 16, 9)
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
@@ -131,7 +132,7 @@ export class Stage {
     sun.shadow.bias = -0.0005
     this.scene.add(sun)
 
-    const ground = this.own(new Mesh(new PlaneGeometry(80, 80), new ShadowMaterial({ opacity: 0.13 })))
+    const ground = this.own(new Mesh(new PlaneGeometry(80, 80), new ShadowMaterial({ opacity: this.palette.shadowOpacity })))
     ground.rotation.x = -Math.PI / 2
     ground.position.y = -0.42
     ground.receiveShadow = true
@@ -139,7 +140,7 @@ export class Stage {
     this.scene.add(this.board)
 
     const frame = this.own(
-      new Mesh(new BoxGeometry(FRAME_SIZE, 0.4, FRAME_SIZE), new MeshStandardMaterial({ color: C.FRAME, roughness: 0.6 })),
+      new Mesh(new BoxGeometry(FRAME_SIZE, 0.4, FRAME_SIZE), new MeshStandardMaterial({ color: this.palette.frame, roughness: 0.6 })),
     )
     frame.position.y = -0.2
     frame.castShadow = true
@@ -353,7 +354,7 @@ export class Stage {
       const tp = sqPos(reply.to)
       const start = new Vector3(tp.x, 0.12, tp.z)
       const end = cardAt.clone().add(new Vector3(0, -1.82, 0))
-      const colour = hot ? C.CURVE_HOT : C.CURVE
+      const colour = hot ? this.palette.curveHot : this.palette.curve
       const curve = new CubicBezierCurve3(start, start.clone().add(new Vector3(0, 2.4, 0)), end.clone().add(new Vector3(0, -1.6, 0)), end)
       const tube = this.own(new Mesh(new TubeGeometry(curve, 80, hot ? 0.045 : 0.022, 8, false), new MeshBasicMaterial({ color: colour })))
       const total = tube.geometry.index?.count ?? 0
@@ -400,7 +401,7 @@ export class Stage {
     void Promise.all([fonts, loadPieceImages()]).then(([, images]) => {
       if (this.disposed || this.branchGroup !== group) return
       for (const c of cards) {
-        const map = cardTexture(c.spec, images, this.colours)
+        const map = cardTexture(c.spec, images, this.colours, this.palette.card)
         this.owned.textures.push(map)
         const card = this.own(
           new Mesh(

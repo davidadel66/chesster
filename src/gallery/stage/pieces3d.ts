@@ -1,7 +1,7 @@
 import { BoxGeometry, ConeGeometry, ExtrudeGeometry, Group, LatheGeometry, Mesh, MeshPhysicalMaterial, Shape, Vector2 } from 'three'
 import type { BufferGeometry } from 'three'
 import { toCreasedNormals } from 'three/addons/utils/BufferGeometryUtils.js'
-import { PIECE_BLACK, PIECE_WHITE } from './colors'
+import type { StagePalette } from './colors'
 
 /** Procedural pieces (inventory §4.4): lathe profiles, x = radius, y = height; 1 unit = 1 square. */
 type Profile = [number, number][]
@@ -144,12 +144,16 @@ function build(t: PieceType): BufferGeometry[] {
   }
 }
 
-/** One stage's pieces: geometries built once per type and two shared materials; `dispose` frees them all. */
+/** One stage's pieces: geometries built once per type and two shared materials (the stage's palette's); `dispose` frees them all. */
 export class PieceKit {
   private readonly geometries = new Map<PieceType, BufferGeometry[]>()
-  private readonly materials = {
-    w: new MeshPhysicalMaterial({ color: PIECE_WHITE, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.4 }),
-    b: new MeshPhysicalMaterial({ color: PIECE_BLACK, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.3 }),
+  private readonly materials: { w: MeshPhysicalMaterial; b: MeshPhysicalMaterial }
+
+  constructor(palette: Pick<StagePalette, 'pieceWhite' | 'pieceBlack'>) {
+    this.materials = {
+      w: new MeshPhysicalMaterial({ color: palette.pieceWhite, roughness: 0.38, clearcoat: 0.4, clearcoatRoughness: 0.4 }),
+      b: new MeshPhysicalMaterial({ color: palette.pieceBlack, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.3 }),
+    }
   }
 
   /** A piece from its FEN letter (uppercase = White), standing at the origin. */
