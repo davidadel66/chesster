@@ -142,6 +142,33 @@ test('Masters: Review opens Explore at the last position of the tree the game re
   await expect(page.getByTestId('rf__node-f8c5.c2c3.g8f6.d2d4.e5d4.c3d4')).toHaveClass(/is-selected/);
 });
 
+test('Masters’ board is Practice’s (ui-ux 12): a picked piece of yours shows a dot on each square it can go to, none on the opponent’s move; “Skip to controls” lands on Skip', async ({ page }) => {
+  await serveMasters(page, FIXTURE);
+  await openPractice(page);
+  await page.getByTestId('practice-kind-masters').click();
+  await expect(guessStatus(page)).toHaveText('Your move', WAIT);
+  const dots = () =>
+    page.locator('.practice-board [data-square]').evaluateAll((squares) =>
+      squares
+        .filter((sq) => ((sq.lastElementChild as unknown as { style: { backgroundImage: string } } | null)?.style.backgroundImage ?? '').includes('var(--dest-dot)'))
+        .map((sq) => sq.getAttribute('data-square'))
+        .sort(),
+    );
+  // After 1.e4 e5 2.Nf3 Nc6 3.Bc4 Bc5: the d-pawn can go to d3 and d4; the c-pawn only to c3 (the bishop is on c4).
+  await page.locator('.practice-board [data-square="d2"]').click();
+  await expect.poll(dots).toEqual(['d3', 'd4']);
+  await page.locator('.practice-board [data-square="c2"]').click();
+  await expect.poll(dots).toEqual(['c3']);
+  await page.locator('.practice-board [data-square="c3"]').click();
+  await expect(guessStatus(page)).toHaveText('Black replies…');
+  expect(await dots()).toEqual([]);
+
+  await expect(guessStatus(page)).toHaveText('Your move', WAIT);
+  await page.getByRole('link', { name: 'Skip to controls' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('guess-skip')).toBeFocused();
+});
+
 test('Masters: a game picked from the list starts at once; back to Lines starts a session again', async ({ page }) => {
   await serveMasters(page, FIXTURE);
   await openPractice(page);

@@ -26,6 +26,7 @@ import { playItself, replayEnd, takeOver, whoPlays } from '../practice/ply'
 import { lineResult, sessionResult } from '../practice/result'
 import { NEW_PER_SESSION } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
+import { learnHash } from '../route'
 import { moveKey } from '../tree/annotations'
 import { formatLine, replayUcis, uciToSan } from '../tree/format'
 import { oneTree } from '../tree/types'
@@ -34,14 +35,17 @@ import { ForkOverlay } from './ForkOverlay'
 import { LinePanel, LineStrip } from './LinePanel'
 import type { LineCell } from './LinePanel'
 import { PlanDots } from './PlanDots'
-import { PracticeFoot } from './PracticeFoot'
+import { PRACTICE_ACTIONS_ID, PracticeFoot } from './PracticeFoot'
 import { KindToggle, PracticeHeader } from './PracticeHeader'
 import type { PracticeMode } from './PracticeHeader'
 import { SessionPanel } from './SessionPanel'
 import type { SessionRow } from './SessionPanel'
 import { Board } from './StudyBoard'
+import { LAST_MOVE, SELECTED, WRONG, checkLayers, destinationLayers, paintSquares } from './boardMarks'
+import type { SquareLayer } from './boardMarks'
 import { Unbroken } from './Unbroken'
 import { noteFor } from './lineView'
+import { skipToControls } from './skipToControls'
 import { useWide } from './useWide'
 
 /** design-v2 §4.3 / inventory §1.10 timings. */
@@ -59,10 +63,7 @@ export const FORK_PAUSE_MS = 1000
 /** Punish drills replay nothing: none of their moves plays itself (ADR 0011). */
 const NONE_SETTLED: string[] = []
 
-// Board overlays (tokens in App.css): last move < selected < wrong flash; rings on hint squares.
-const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
-const SELECTED: CSSProperties = { background: 'var(--select)' }
-const WRONG: CSSProperties = { background: 'var(--wrong)' }
+// The hint's rings on its squares (tokens in App.css), drawn as shadows over the board's other marks (boardMarks).
 const RING: CSSProperties = { boxShadow: 'inset 0 0 0 4px var(--hint-ring)' }
 
 const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
@@ -109,6 +110,11 @@ interface PracticePanelProps {
    * stopped at its New allowance or caught up. Lines get it from `planEnd`, Punish from its last pick.
    */
   stop: PlanEnd | null
+  /**
+   * At a stop with nothing left due here, the opening with the most moves due elsewhere (ui-ux 8.1): the stop's one
+   * action is then "Next: {name} · {due} due", Practice there, and the stop's own actions stay beside it, plain.
+   */
+  nextOpening: { openingId: string; name: string; due: number } | null
   /** Today's reviews against today's goal: the ring in the session panel. */
   today: { reviews: number; goal: number }
   completed: CompletedLine | null
@@ -163,6 +169,7 @@ export function PracticePanel({
   drill,
   session,
   stop,
+  nextOpening,
   today,
   completed,
   rng,
@@ -188,6 +195,7 @@ export function PracticePanel({
   const wide = useWide()
   const yours = side === 'white' ? 'w' : 'b' // chess.js colour and react-chessboard pieceType prefix
   const [selected, setSelected] = useState<string | null>(null)
+  const [dragFrom, setDragFrom] = useState<string | null>(null) // the piece held in a drag, if one is
   const [flash, setFlash] = useState<{ square: string; seq: number } | null>(null)
   const [pressed, setPressed] = useState({ ply: 0, asked: 0 }) // the rungs Hint presses asked for at a ply
   const [attempts, setAttempts] = useState<WrongAttempts & { ply: number }>({ ply: -1, ...NO_WRONG_ATTEMPTS }) // the wrong attempts at a ply
@@ -321,8 +329,18 @@ export function PracticePanel({
     return () => clearTimeout(timer)
   }, [drill.status, stopped, noteOpen])
 
-  // A stop's one action (ui-ux 4.2): Keep going, Learn 10 more, Next chapter, or Review anyway when caught up.
-  const stopAction = stop === 'more' ? onKeepGoing : stop === 'cap' ? onLearnMore : stop === 'chapter-done' ? onNextChapter : stop === 'caught-up' ? onReviewAnyway : null
+  // A stop's one action (ui-ux 4.2): Keep going, Learn 10 more, Next chapter, or Review anyway when caught up; or,
+  // with nothing left due here and moves due in another opening, Practice there (ui-ux 8.1).
+  const next = nextOpening === null ? null : { ...nextOpening, href: learnHash(nextOpening.openingId, undefined, 'practice') }
+  const ownAction = stop === null ? null : { more: onKeepGoing, cap: onLearnMore, 'chapter-done': onNextChapter, 'caught-up': onReviewAnyway }[stop]
+  const stopAction =
+    next === null
+      ? ownAction
+      : () => {
+          location.hash = next.href
+        }
+  // Whether the stop's own action is the primary one (no other opening to go to).
+  const ownPrimary = next === null
   // Enter is the next step: Next after a line, else a stop's one action (a button or link in focus keeps the key).
   const complete = drill.status === 'complete'
   const enter = useEffectEvent(() => (stopAction !== null ? stopAction() : nextLine()))
@@ -387,6 +405,7 @@ export function PracticePanel({
   }
 
   const onPieceDrop = ({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean => {
+    setDragFrom(null)
     // A drop back on the source square (jittery click / drag-back) is not a move.
     if (!targetSquare || targetSquare === sourceSquare || !yourMove) return false
     return submit(sourceSquare, targetSquare)
@@ -416,23 +435,21 @@ export function PracticePanel({
     setPressed({ ply, asked })
   }
 
-  // The board's square layers.
-  const squareStyles: Record<string, CSSProperties> = {}
-  const paint = (square: string, style: CSSProperties) => {
-    squareStyles[square] = { ...squareStyles[square], ...style }
-  }
+  // The board's square layers, bottom first: the last move, the piece picked, a wrong try's flash; on your move the
+  // picked (or held) piece's legal moves, every one alike (a dot is no hint); the glow under a king in check; the
+  // hint's rings: the piece rung rings the from-square, the move rung both (a New move's ladder has no piece rung).
+  const layers: SquareLayer[] = []
   const last = drill.moves.at(-1)
-  if (last) {
-    paint(last.slice(0, 2), LAST_MOVE)
-    paint(last.slice(2, 4), LAST_MOVE)
-  }
-  if (selected) paint(selected, SELECTED)
-  if (flash) paint(flash.square, WRONG)
-  // The piece rung rings the from-square; the move rung both (a New move's ladder has no piece rung).
+  if (last) layers.push([last.slice(0, 2), LAST_MOVE], [last.slice(2, 4), LAST_MOVE])
+  if (selected) layers.push([selected, SELECTED])
+  if (flash) layers.push([flash.square, WRONG])
+  if (yourMove) layers.push(...destinationLayers(drill.fen, dragFrom ?? selected))
+  layers.push(...checkLayers(drill.fen))
   if (yourMove && expected !== null) {
-    if (rungs.shown.includes('piece') || moveShown) paint(expected.slice(0, 2), RING)
-    if (moveShown) paint(expected.slice(2, 4), RING)
+    if (rungs.shown.includes('piece') || moveShown) layers.push([expected.slice(0, 2), RING])
+    if (moveShown) layers.push([expected.slice(2, 4), RING])
   }
+  const squareStyles = paintSquares(layers)
 
   // The header's name (practice-fork spec "Line names"): from the first move, and still there when the line completes.
   const namedId = session.current?.leafId ?? completed?.leafId
@@ -524,6 +541,9 @@ export function PracticePanel({
   const nameWithoutChapter = named !== null && kind === 'lines' && named.context === chapterFamily ? { ...named, context: null } : named
   return (
     <div className="practice-shell" data-wide={wide || undefined} data-testid="drill-line" data-line={formatLine(line.map((m) => m.san))}>
+      <a className="skip-link" href={`#${PRACTICE_ACTIONS_ID}`} onClick={skipToControls}>
+        Skip to controls
+      </a>
       {wide && <LinePanel cells={cells} onNote={toggleNote} />}
       <section className="practice-main">
         <PracticeHeader kind={kind} name={nameWithoutChapter} no={session.lineNo} again={again}>
@@ -544,6 +564,8 @@ export function PracticePanel({
               id: 'practice',
               allowDragging: yourMove,
               canDragPiece,
+              onPieceDrag: ({ square }) => setDragFrom(square),
+              onPieceDragCancel: () => setDragFrom(null),
               onPieceDrop,
               onSquareClick,
               squareStyles,
@@ -649,15 +671,16 @@ export function PracticePanel({
               Next {ENTER_KEY}
             </button>
           )}
-          {/* A stop's one action is the primary one, with ↵ as Next has; Review anyway beside Next chapter stays plain. */}
+          {/* A stop's one action is the primary one, with ↵ as Next has; Review anyway beside Next chapter stays plain.
+              With another opening due, its link is the one action and the stop's own stay beside it, plain. */}
           {stop === 'more' && (
             <button type="button" data-primary data-testid="practice-keep-going" onClick={onKeepGoing}>
               Keep going {ENTER_KEY}
             </button>
           )}
           {stop === 'cap' && (
-            <button type="button" data-primary data-testid="practice-learn-more" onClick={onLearnMore}>
-              Learn {NEW_PER_SESSION} more {ENTER_KEY}
+            <button type="button" data-primary={ownPrimary || undefined} data-testid="practice-learn-more" onClick={onLearnMore}>
+              Learn {NEW_PER_SESSION} more{ownPrimary && <> {ENTER_KEY}</>}
             </button>
           )}
           {stop === 'chapter-done' && (
@@ -666,14 +689,19 @@ export function PracticePanel({
             </button>
           )}
           {stop === 'chapter-done' && (
-            <button type="button" data-primary data-testid="practice-next-chapter" onClick={onNextChapter}>
-              Next chapter {ENTER_KEY}
+            <button type="button" data-primary={ownPrimary || undefined} data-testid="practice-next-chapter" onClick={onNextChapter}>
+              Next chapter{ownPrimary && <> {ENTER_KEY}</>}
             </button>
           )}
           {stop === 'caught-up' && (
-            <button type="button" data-primary data-testid="practice-review-anyway" onClick={onReviewAnyway}>
-              Review anyway {ENTER_KEY}
+            <button type="button" data-primary={ownPrimary || undefined} data-testid="practice-review-anyway" onClick={onReviewAnyway}>
+              Review anyway{ownPrimary && <> {ENTER_KEY}</>}
             </button>
+          )}
+          {next !== null && (
+            <a href={next.href} data-primary data-testid="practice-next-opening">
+              Next: {next.name} · {next.due} due {ENTER_KEY}
+            </a>
           )}
         </PracticeFoot>
       </section>

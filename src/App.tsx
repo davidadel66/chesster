@@ -22,13 +22,14 @@ import type { DrillState, Rng } from './drill'
 import { engineUrlParam } from './game/engine'
 import { expandAll, expandPath } from './layout'
 import { prefersReducedMotion } from './motion'
+import { AVAILABLE, openingById } from './openings'
 import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from './practice/plan'
 import { replayEnd, takeOver } from './practice/ply'
 import { autoChapter, chapterStatus, currentChapter, nextChapter } from './practice/chapters'
 import { learnMore, newSession, noteReview, recordSlip, reviewAnyway } from './practice/session'
 import type { PracticeSession } from './practice/session'
 import { completePunish, punishDrill, skipPunish, startPunish } from './practice/punish'
-import { moveState, setChapter, todayTally } from './progress/progress'
+import { moveState, nextDueOpening, setChapter, todayTally } from './progress/progress'
 import type { GameSummary, Progress, ReviewKind } from './progress/progress'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
 import { studyTitle } from './title'
@@ -337,6 +338,15 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
     [mode, kind, session, tree, progress, pickedAt],
   )
 
+  // A Lines stop with nothing left due here ('more' means more is) and moves due in another opening: the stop's
+  // one action is "Next: {opening} · N due" (ui-ux 8.1, decisions #10). The session itself stays in this opening.
+  const nextOpening = useMemo(() => {
+    if (kind !== 'lines' || stop === null || stop === 'more') return null
+    const next = nextDueOpening(progress, pickedAt, config.id, AVAILABLE)
+    const opening = next === null ? undefined : openingById(next.openingId)
+    return next === null || opening === undefined ? null : { openingId: next.openingId, name: opening.name, due: next.due }
+  }, [kind, stop, progress, pickedAt, config.id])
+
   /** Explore on a node of the tree, its ancestors expanded, where the why-notes are. */
   const reviewNode = (id: string) => {
     setMode('explore')
@@ -453,6 +463,7 @@ export default function App({ progress, onReview, onPractise, onChapter, onGameP
             drill={drill}
             session={session}
             stop={stop}
+            nextOpening={nextOpening}
             today={todayTally(progress, pickedAt)}
             completed={completed}
             rng={rng}

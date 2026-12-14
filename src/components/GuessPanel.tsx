@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
@@ -15,14 +15,12 @@ import { MoveArrow } from './ForkOverlay'
 import { LinePanel, LineStrip } from './LinePanel'
 import type { LineCell } from './LinePanel'
 import { OPPONENT_MS, SHOW_MOVE_MS, WRONG_FLASH_MS } from './PracticePanel'
-import { PracticeFoot } from './PracticeFoot'
+import { PRACTICE_ACTIONS_ID, PracticeFoot } from './PracticeFoot'
 import { Board } from './StudyBoard'
+import { LAST_MOVE, SELECTED, WRONG, checkLayers, destinationLayers, paintSquares } from './boardMarks'
+import type { SquareLayer } from './boardMarks'
+import { skipToControls } from './skipToControls'
 import { useWide } from './useWide'
-
-// Board overlays, as Practice's: the last move, the selected piece, a wrong guess's square.
-const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
-const SELECTED: CSSProperties = { background: 'var(--select)' }
-const WRONG: CSSProperties = { background: 'var(--wrong)' }
 
 const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
 
@@ -63,6 +61,7 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
   const [state, setState] = useState<GuessState>(() => startGuess(game, side, tree.trunk.length))
   const [from] = useState(state.ply) // the trunk's end: the moves before it are known, shown muted
   const [selected, setSelected] = useState<string | null>(null)
+  const [dragFrom, setDragFrom] = useState<string | null>(null) // the piece held in a drag, if one is
   const [flash, setFlash] = useState<{ square: string; seq: number } | null>(null)
   // Your last wrong guess, struck through in the foot until the opponent's next move is on the board.
   const [tried, setTried] = useState<{ ply: number; san: string } | null>(null)
@@ -121,6 +120,7 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
     return false
   }
   const onPieceDrop = ({ sourceSquare, targetSquare }: PieceDropHandlerArgs): boolean => {
+    setDragFrom(null)
     if (!targetSquare || targetSquare === sourceSquare || !yourMove) return false
     return submit(sourceSquare, targetSquare)
   }
@@ -133,17 +133,16 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
     else if (selected !== null) submit(selected, square)
   }
 
-  const squareStyles: Record<string, CSSProperties> = {}
-  const paint = (square: string, style: CSSProperties) => {
-    squareStyles[square] = { ...squareStyles[square], ...style }
-  }
+  // The board's layers, as Practice's (boardMarks): the last move after the trunk, the piece picked, a wrong
+  // guess's flash; on your move the picked (or held) piece's legal moves; the glow under a king in check.
+  const layers: SquareLayer[] = []
   const last = state.ucis[state.ply - 1]
-  if (last && state.ply > from) {
-    paint(last.slice(0, 2), LAST_MOVE)
-    paint(last.slice(2, 4), LAST_MOVE)
-  }
-  if (selected) paint(selected, SELECTED)
-  if (flash) paint(flash.square, WRONG)
+  if (last && state.ply > from) layers.push([last.slice(0, 2), LAST_MOVE], [last.slice(2, 4), LAST_MOVE])
+  if (selected) layers.push([selected, SELECTED])
+  if (flash) layers.push([flash.square, WRONG])
+  if (yourMove) layers.push(...destinationLayers(fen, dragFrom ?? selected))
+  layers.push(...checkLayers(fen))
+  const squareStyles = paintSquares(layers)
 
   const sans = state.sans.slice(0, state.ply)
   const cells: LineCell[] = sans.map((san, i) => {
@@ -174,6 +173,9 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
   const list = <GameList games={games} index={index} onPick={onPick} />
   return (
     <div className="practice-shell guess-shell" data-wide={wide || undefined} data-testid="guess-line" data-line={formatLine(sans)}>
+      <a className="skip-link" href={`#${PRACTICE_ACTIONS_ID}`} onClick={skipToControls}>
+        Skip to controls
+      </a>
       {wide && <LinePanel cells={cells} onNote={() => {}} title="Moves" follow />}
       <section className="practice-main">
         <header className="practice-head">
@@ -199,6 +201,8 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
               id: 'guess',
               allowDragging: yourMove,
               canDragPiece,
+              onPieceDrag: ({ square }) => setDragFrom(square),
+              onPieceDragCancel: () => setDragFrom(null),
               onPieceDrop,
               onSquareClick,
               squareStyles,
