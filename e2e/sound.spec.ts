@@ -149,10 +149,13 @@ async function playLine(page: Page): Promise<void> {
 
 /** Turns sound off or on through the app's own module (the dev server serves it to the page by its path). */
 const setSoundOn = (page: Page, on: boolean) =>
-  page.evaluate(async (value) => {
-    const mute = (await import(/* @vite-ignore */ '/src/sound/mute.ts')) as { setSoundOn(on: boolean): void };
-    mute.setSoundOn(value);
-  }, on);
+  page.evaluate(
+    async ({ module, value }) => {
+      const mute = (await import(module)) as { setSoundOn(on: boolean): void };
+      mute.setSoundOn(value);
+    },
+    { module: '/src/sound/mute.ts', value: on },
+  );
 
 test('Practice: your move knocks at once, the reply as it lands (after its 300 ms slide); nothing before the first touch', async ({ page }) => {
   await openPractice(page);
@@ -235,4 +238,35 @@ test('Practice: muted, nothing plays; sound back on, the next move knocks', asyn
   await setSoundOn(page, true);
   await clickMove(page, yourMoveAfter(await movesPlayed(page)));
   await expect.poll(() => names(page)).toEqual(['move']);
+});
+
+/** The cursor in Explore: the index of the move marked current in the moves panel (-1 at the start). */
+const cursorAt = (page: Page) => page.getByTestId('line-moves').locator('[aria-current="step"]').count();
+
+test('Explore: → knocks once as the piece lands, ← and Home are silent', async ({ page }) => {
+  await installFakeAudio(page);
+  await installFakeSupabase(page);
+  await page.goto('/#/learn/italian');
+  await expect(page.getByTestId('reply-options')).toBeVisible(WAIT);
+  await expect.poll(() => cursorAt(page)).toBe(1);
+
+  await page.keyboard.press('Home'); // a jump back to the start: silent (and the first key wakes the sound)
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => heard(page)).toEqual([{ name: 'move', gain: 1, delayMs: 300 }]);
+  await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('End');
+  await page.waitForTimeout(400);
+  expect(await names(page), 'exactly one sound').toEqual(['move']);
+});
+
+test('Explore: a reply picked replays its branch from the position before it, a knock per ply', async ({ page }) => {
+  await installFakeAudio(page);
+  await installFakeSupabase(page);
+  await page.goto('/#/learn/italian');
+  await expect(page.getByTestId('reply-options')).toBeVisible(WAIT);
+  await page.getByTestId('reply-option').first().click();
+  // The opponent's reply, then your answer: one knock each, as the pieces land.
+  await expect.poll(() => heard(page), WAIT).toHaveLength(2);
+  const sounds = await heard(page);
+  expect(sounds.every((s) => KNOCKS.includes(s.name) && s.gain === 1 && s.delayMs === 300), JSON.stringify(sounds)).toBe(true);
 });
