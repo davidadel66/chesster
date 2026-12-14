@@ -2395,14 +2395,21 @@ test('practice skip: Skip starts the next line at once — the line number +1, n
   await expect(drillStatus(page)).toHaveText('Your move');
   // Only the move you played counts: 1.e4 was New; the line's other moves stay New.
 
-  expect(await rowStates(page), 'the plan: Line 1 skipped, Line 2 now').toEqual(['skipped', 'now']);
+  // The plan's length: a fresh record's first plan at the default goal (ui-ux 30: 8 lines in the Italian).
+  const n = (await freshPlan(TREE, 42)).length;
+  expect(n, 'data: a plan of more than one line').toBeGreaterThan(1);
+  expect(await rowStates(page), 'the plan: Line 1 skipped, Line 2 now').toEqual(['skipped', 'now', ...Array(n - 2).fill('next')]);
 
   // Skipping the plan's last line ends it; the skipped lines are still to learn, so Keep going plans them.
-  await skip.click();
+  for (let no = 2; no <= n; no++) {
+    await expect(lineNo(page)).toHaveText(`Line ${no}`);
+    await expect(drillStatus(page)).toHaveText('Your move', OPPONENT_WAIT);
+    await skip.click();
+  }
   await expect(drillStatus(page)).toHaveText('Session done');
-  expect(await rowStates(page)).toEqual(['skipped', 'skipped']);
+  expect(await rowStates(page)).toEqual(Array(n).fill('skipped'));
   await keepGoingButton(page).click();
-  await expect(lineNo(page)).toHaveText('Line 3');
+  await expect(lineNo(page)).toHaveText(`Line ${n + 1}`);
 });
 
 test('practice shell at 1440 × 900: This line | the 680 board under its one-line header | the session, on one screen; nothing of Explore, and none of the cut texts, counters or the move strip', async ({ page }) => {
@@ -4648,7 +4655,8 @@ test('practice fork: Line 1 shows none; on Line 2 the replay stops at the fork f
 
 test('practice replay: on Line 2 the moves you played on Line 1 play by themselves, the first after 500ms and then one every 260ms, the fork reply after them 1000ms later; the first click needed is your first move not yet played; the tally and the record have each move played by hand once', async ({ page }) => {
   test.setTimeout(120_000);
-  const [L1, L2] = await freshPlan(TREE, 42);
+  const plan = await freshPlan(TREE, 42);
+  const [L1, L2] = plan;
   const settled = new Set<string>();
   const first = handOver(L2, new Set(L1.steps.map(stepKey)));
   const shown = (n: number) => lineAttr(L2.finalMoves.slice(0, n));
@@ -4688,7 +4696,7 @@ test('practice replay: on Line 2 the moves you played on Line 1 play by themselv
   await page.screenshot({ path: 'test-results/practice-replay.png' });
 
   // The rest by hand; the result counts those moves only.
-  await playLine(page, L2, { clocked: true, settled, last: true });
+  await playLine(page, L2, { clocked: true, settled, last: plan.length === 2 });
   const byHand = L2.steps.length - first;
 
   // Today's tally is the distinct moves played by hand, and the record has one clean review for each.
@@ -4751,7 +4759,8 @@ test('practice replay skip: Space during the replay shows the take-over position
 test('practice replay, reduced motion: Line 2 opens on the take-over position with both fork labels shown, with no position in between', async ({ page }) => {
   test.setTimeout(120_000);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  const [L1, L2] = await freshPlan(TREE, 42);
+  const plan = await freshPlan(TREE, 42);
+  const [L1, L2] = plan;
   const settled = new Set<string>();
 
   await gotoClocked(page, '/?seed=42#/italian');
@@ -4765,7 +4774,7 @@ test('practice replay, reduced motion: Line 2 opens on the take-over position wi
   await expect(drillStatus(page)).toHaveText('Your move');
   await expectFork(page, forkBetween(L1, L2));
   await expect(forkNow(page), 'no entrance animation').toHaveCSS('animation-name', 'none');
-  await playLine(page, L2, { clocked: true, settled, last: true });
+  await playLine(page, L2, { clocked: true, settled, last: plan.length === 2 });
   await expect(forkOverlay(page), 'gone once the line ends').toHaveCount(0);
 });
 
@@ -5208,7 +5217,8 @@ test('practice notes that name the move you are asked for (review of easier-lear
 
 test('practice end of a line: Enter starts the next line at once; Play on starts a bot game from the line’s last position', async ({ page }) => {
   test.setTimeout(120_000);
-  const [L1, L2] = await freshPlan(TREE, 42);
+  const plan = await freshPlan(TREE, 42);
+  const [L1, L2] = plan;
   const settled = new Set<string>();
   // A scripted engine that never moves (as in bots.spec).
   await page.route(
@@ -5232,12 +5242,12 @@ test('practice end of a line: Enter starts the next line at once; Play on starts
   await expect(lineNo(page)).toHaveText('Line 2');
   await expect(doneChip(page)).toHaveCount(0);
 
-  // Line 2 to its end (the plan's last line: no Next), then Play on.
+  // Line 2 to its end (Next only while the plan has lines after it: at the default goal it has, ui-ux 30), then Play on.
   await page.keyboard.press('Space');
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.steps[handOver(L2, settled)].before));
   await page.clock.runFor(SETTLE_MS);
-  await playLine(page, L2, { clocked: true, settled, last: true });
-  await expect(page.getByTestId('practice-next')).toHaveCount(0);
+  await playLine(page, L2, { clocked: true, settled, last: plan.length === 2 });
+  await expect(page.getByTestId('practice-next')).toHaveCount(plan.length === 2 ? 0 : 1);
   await page.getByTestId('practice-play-on').click();
   await expect(page.getByTestId('game-line')).toHaveAttribute('data-line', lineAttr(L2.finalMoves));
   // The game sits on Practice's shell (ui-ux 11), in place of Practice's line.
