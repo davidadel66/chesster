@@ -1,6 +1,6 @@
 # 02: Practice: the result in the foot, and the foot that fits
 
-Status: ready-for-agent
+Status: built (feat/ui-ux-02)
 
 Blocked by: 01 (tokens, the chip and overlay styles)
 
@@ -85,4 +85,51 @@ E2E port: 5302 (`E2E_PORT=5302 npm run e2e`)
 
 ## As built
 
-(to fill in)
+Branch `feat/ui-ux-02`. ADR: `docs/adr/0015-the-line-result-sits-in-the-foot.md`.
+
+### What exists now, where
+
+- **The result** is the foot's left slot, `<p class="practice-outcome" data-testid="practice-outcome" data-tone>` in `PracticePanel.tsx` (the slot's order: open note, wrong-move line, cue, result, stop line, then the LineStrip below 1100px). Text and tone come from `src/practice/result.ts`: `resultTone(clean, total)`, `lineResult(clean, total)` ("7 of 8 clean"; "Line complete" for m = 0) and `sessionResult(score, stopLine)` ("Session done · 3 of 4 clean · All caught up in …"; "Session done" with no line). Tests: `src/practice/result.test.ts`. A 16px check icon (an inline svg filled `--success`) shows only on success. The chip over the board and its CSS are gone; `.success-chip` stays for the landing's Practice demo.
+- **The live region** keeps its titles. With m = 0 it says "Line complete!" with no count. After the plan's last line it says "Session done · n of m clean. This line: n of m clean", followed by the stop's line when there is one.
+- **Surviving a bot game:** `CompletedLine` now extends `LineSoFar` (`hand: HandMove[]`, `replayTo`, `fork`; `PracticePanel.tsx`). `onDrill(next, line)` hands it up with each drill update, and `updateDrill` in `App.tsx` keeps it with the completed line. A panel mounted again on a completed line starts from it, so after Leave game the result, This line (slip marks, cues, which replies are muted or accented) and Why are as they were. Practice is not kept mounted under the game.
+- **The playable verdict** reads "{san} is a little worse." (`consequence.ts`); the head stays "not quite" and the slip stays.
+- **Short windows:** the wide shell inherits `overflow: hidden auto`. The board's chrome reserve is a token, `--drill-chrome-h`: 156px, and 180px under `@media (max-height: 800px)`. Both `--drill-board-size` formulas read it, and at 1440×900 the board stays 680px. The foot wraps: `.practice-foot` has `flex-wrap: wrap`, the left side is `flex: 1 1 200px`, and the actions take `margin-left: auto`.
+- **The toast** sits top centre under the header (`.toast-region`, `top: calc(var(--header-h) + var(--space-3))`) and comes in from -8px. Reduced motion keeps it static.
+- **No breaks inside moves:** `splitMoves` in `src/practice/tokens.ts` (+ test) finds move tokens (`1.e4`, `7…Ke6`, `4…Bc5?`, `8.O-O-O`) and hyphenated words (`c-file`, `e-pawn’s`, `Caro-Kann`). `src/components/Unbroken.tsx` renders them as `.move-token` / `.word-token` nowrap spans, with the text unchanged. It is used in the session rows (title and replies), the header's line name, the chapter toggle and options, and every cue (the foot, the slip line and This line).
+- **The chapter list** in the session rail (≥1100px) is a plain indented list: no surface, border, shadow or radius. The current chapter has a 2px accent left rule and weight 600, and hover turns a row accent. Each option is two rows: the name, then the reply (if any) and "n of m · k due" muted at the right. Below 1100px it stays the popover, with the same rows.
+- **This line** is an empty, `aria-hidden` aside (no heading) until the first move. It keeps its grid column, so the board doesn't move.
+- **e2e:** `e2e/practice-result.spec.ts` (14 tests: one per acceptance item, plus the result sharing the buttons' row at 1366×650). `e2e/app.spec.ts` reads `practice-outcome` in place of the chip, a session's end may be followed by the stop's line, the Why test checks that the result gives way to the note, and This line is empty at the start.
+
+### Two-way doors decided
+
+- **180px, not 172px**, for the short-window reserve. At 172px the 1280×600 Why note on 1.e4 ended 4px past the viewport. It costs the board 24px on windows ≤ 800px tall (1440×723 gets a 479px board).
+- **The foot wraps** when its left side would drop under 200px. Without the wrap, at a line's end on short windows a note sat in a 97–147px slot beside four buttons, and 2,639 of the 2,842 notes overflowed at 1366×650. With it, the note takes the board's width and the buttons drop to a row of their own, right-aligned. A line's result is a short phrase, so its slot is as wide as its text (`.practice-foot-left:has(> .practice-outcome)`, `flex-basis: auto`): it stays on the buttons' row at 1366×650 and 1000×800, and takes its own row only when that row is too narrow (390px, or a long "Session done · … · All caught up in …").
+- **Nowrap spans, not U+2011,** for hyphenated words: the text stays byte-for-byte the same for screen readers, copy and the e2e cue helpers.
+- **PlanDots is unchanged.** Its labels are a `title` and visually hidden text, so nothing visible can break.
+- **Chapter rows put the name on its own row** (reply and progress under it), in the rail and the popover alike. At the rail's 236px a name / progress grid broke "Two Knights Defense" over three lines.
+- **The session result carries the stop's line** ("· All caught up …") in the same tone. The separate `practice-stop` line now shows only for a stop with no line just played.
+- **The result fades in** with the cue's 240ms `cue-in` (no-preference only).
+- **m = 0 can't be reached in the normal flow.** `nextPlanned` drops plan entries whose moves are all settled, and Review anyway clears `settled`. Its only real path was the bot-game return, which this ticket fixes. So "Line complete" (no count) is pinned by Vitest (`lineResult(0, 0)`), and the e2e checks that the live region never says "0 of 0" after Leave game, in place of the acceptance's "settle, then Review anyway" e2e.
+
+### Note fit (all 2,842 notes, after)
+
+| Size | Mid-line, note past the viewport | Line's end, note past the viewport |
+| --- | --- | --- |
+| 1440×900 | 0 | 0 |
+| 1366×650 | 0 | 0 |
+| 1280×600 | 178 (6%; the shell scrolls to them) | 0 |
+| 1000×800 | 0 | 819 (see deferred) |
+| 390×844 | 0 | 0 |
+
+### Deferred
+
+- At 1000×800, a line's end with a note open can run past the viewport (819 notes; the shell scrolls). Below 1100px the header wraps to extra rows that `--drill-chrome-h` doesn't count. This belongs to ticket 03 (header fits) and ticket 19 (phone practice).
+- The toast covers the line name for about 4s (accepted by plan 1.7).
+
+### Shots
+
+`/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/02/before/` and `.../after/` (17 each, from `practice.shots.ts` in that folder): the start, clean, slip and none-clean ends at 1440×900, the end at 1000×800 and 390×844, the session's end, after a bot game, the playable try, the session rows, the chapter list open at 1440 and 1000, Why at 1366×650 and 1280×600, and the toast at 1366×650. `npm run shots` for the Practice routes is at `shots/02-before/` (taken on feat/ui-ux) and `shots/02-after/` in the worktree (git-ignored).
+
+### Checks
+
+`npm run lint`, `npm test` (83 files, 2,998 tests) and `npm run build` are clean. Playwright with `E2E_PORT=5302`: app, bots, chapters, header, practice-result, side-mark and a11y (153 tests). Six failed under load in the first run. Two were real and are fixed: the session end now carries the stop's line. The others (Explore expand/collapse, zoom, two bots-at-rating first loads) are untouched by this ticket and pass alone, repeatedly.
