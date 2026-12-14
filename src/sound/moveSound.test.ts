@@ -47,20 +47,20 @@ describe('moveSound', () => {
 describe('plySound', () => {
   it('a castle knocks twice, 90 ms apart', () => {
     const castle = played('r3k2r/pppppppp/8/8/8/8/PPPPPPPP/R3K2R w KQkq - 0 1', 'O-O')
-    expect(plySound(castle).knocks).toEqual([
+    expect(plySound(castle)).toEqual([
       { name: 'move', atMs: 0 },
       { name: 'move', atMs: 90 },
     ])
   })
 
   it('a promotion has no sound of its own: it knocks as the capture or the move it is', () => {
-    expect(plySound(played('8/4P3/8/8/8/8/k7/4K3 w - - 0 1', 'e8=Q')).knocks).toEqual([{ name: 'move', atMs: 0 }])
-    expect(plySound(played('3r4/4P3/8/8/8/8/k7/4K3 w - - 0 1', 'exd8=Q')).knocks).toEqual([{ name: 'capture', atMs: 0 }])
+    expect(plySound(played('8/4P3/8/8/8/8/k7/4K3 w - - 0 1', 'e8=Q'))).toEqual([{ name: 'move', atMs: 0 }])
+    expect(plySound(played('3r4/4P3/8/8/8/8/k7/4K3 w - - 0 1', 'exd8=Q'))).toEqual([{ name: 'capture', atMs: 0 }])
   })
 
   it('a check, a capture and a move each knock once with their own sound', () => {
-    expect(plySound(played(START, 'e4')).knocks).toEqual([{ name: 'move', atMs: 0 }])
-    expect(plySound(played('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', 'Bxf7+')).knocks).toEqual([{ name: 'check', atMs: 0 }])
+    expect(plySound(played(START, 'e4'))).toEqual([{ name: 'move', atMs: 0 }])
+    expect(plySound(played('r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4', 'Bxf7+'))).toEqual([{ name: 'check', atMs: 0 }])
   })
 })
 
@@ -68,9 +68,9 @@ describe('stepSound', () => {
   const line = ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'g8f6', 'f3g5', 'd7d5', 'e4d5']
 
   it('the one ply added sounds as itself', () => {
-    expect(stepSound([], ['e2e4'])?.sound).toBe('move')
-    expect(stepSound(line.slice(0, 4), line.slice(0, 5))?.sound).toBe('move')
-    expect(stepSound(line.slice(0, 8), line)?.sound).toBe('capture')
+    expect(stepSound([], ['e2e4'])).toEqual([{ name: 'move', atMs: 0 }])
+    expect(stepSound(line.slice(0, 4), line.slice(0, 5))).toEqual([{ name: 'move', atMs: 0 }])
+    expect(stepSound(line.slice(0, 8), line)).toEqual([{ name: 'capture', atMs: 0 }])
   })
 
   it('nothing on mount (no change), on a back step, on a jump of two plies or more, or on another line', () => {

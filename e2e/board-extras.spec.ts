@@ -2,11 +2,11 @@ import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
-import { bandLine } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
-import type { BandTree, OpeningTree } from '../src/tree/types';
+import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
+import { linePlayed, openPractice, status, yourMoveAfter } from './practice';
 
 // ui-ux ticket 24 (plan 8.2, 8.3, 8.7): type a move after "/" (Practice and the bot game), an "Analyse" link to
 // Lichess's analysis board (Explore, after a line, after a game), and your own marks: a right-click rings a square,
@@ -15,8 +15,6 @@ import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
 const WAIT = { timeout: 15_000 };
 
 const treeOf = (id: string) => JSON.parse(readFileSync(new URL(`../src/data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree;
-const status = (page: Page) => page.getByTestId('drill-status');
-
 /** A bot game (scripted bot) from the end of the Italian's first leaf in Explore; waits for your move. */
 async function openBotGame(page: Page): Promise<void> {
   const band = oneTree(treeOf('italian'));
@@ -29,30 +27,6 @@ async function openBotGame(page: Page): Promise<void> {
   await expect(page.getByTestId('game-resign')).toBeVisible(WAIT);
 }
 
-/** Practice on the Italian, seed 42 (its first line is the Fried Liver), fresh: 1.e4 is a New move. */
-async function openPractice(page: Page): Promise<void> {
-  await installFakeSupabase(page);
-  await page.goto('/?seed=42#/learn/italian?mode=practice');
-  await expect(status(page)).toHaveText('Your move', WAIT);
-}
-
-/** The moves played so far in Practice (or the bot game), read back from the SAN `data-line`: UCI and the FEN after. */
-async function linePlayed(page: Page, testId = 'drill-line'): Promise<{ moves: string[]; fen: string }> {
-  const chess = new Chess();
-  const text = (await page.getByTestId(testId).getAttribute('data-line')) ?? '';
-  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-  return { moves: chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? '')), fen: chess.fen() };
-}
-
-/** Your move after `moves` in the tree: the band line's, then the learner move of the node reached. */
-function yourMoveAfter(tree: OpeningTree, band: BandTree, moves: string[]): string {
-  const line = bandLine(tree, band);
-  if (moves.length < line.length) return line[moves.length];
-  const prefix = moves.slice(line.length).join('.');
-  const node = Object.values(band.nodes).find((n) => n.learnerMove && n.id === `${prefix}.${n.learnerMove.uci}`);
-  if (!node) throw new Error(`no move of yours after ${prefix}`);
-  return node.learnerMove!.uci;
-}
 
 /** Plays the line in hand, cleanly by clicks, until it is complete; before each move, `asked` looks at the page. */
 async function playLineToEnd(page: Page, asked: () => Promise<void> = async () => {}): Promise<void> {
@@ -126,6 +100,11 @@ test.describe('your marks', () => {
     // The next step clears the ring and the arrows.
     await page.getByTestId('step-prev').click();
     await expect.poll(() => squareImage(board, 'c4')).not.toContain('--mark-');
+    await expect(board.locator(`svg path[stroke="${red}"]`)).toHaveCount(0);
+    // Back on the position they were drawn on, neither comes back: the marks went with the position.
+    await page.getByTestId('step-next').click();
+    await expect(board.locator('[data-square="c4"] > div')).toHaveCSS('background-color', /rgba\(155, 199, 0, 0\.42\)/);
+    expect(await squareImage(board, 'c4')).not.toContain('--mark-');
     await expect(board.locator(`svg path[stroke="${red}"]`)).toHaveCount(0);
   });
 });
@@ -213,8 +192,19 @@ test.describe('type a move', () => {
     await expect(typed(page)).toBeFocused();
     await expect(typed(page)).toHaveAttribute('aria-invalid', 'true');
     await expect(page.getByTestId('slip-move')).toHaveCount(0);
+    // A screen reader hears why, from a hidden status the field points to.
+    const said = page.getByTestId('typed-move-said');
+    await expect(said).toHaveText('Not a legal move');
+    await expect(said).toHaveAttribute('role', 'status');
+    await expect(typed(page)).toHaveAttribute('aria-describedby', (await said.getAttribute('id'))!);
+    await page.keyboard.press('Enter'); // the same text again: said again
+    await expect(said).toHaveText('Not a legal move');
     await page.keyboard.type('x');
     await expect(typed(page), 'typing again clears the mark').not.toHaveAttribute('aria-invalid', 'true');
+    await expect(said, 'and what was said').toHaveText('');
+    await typed(page).fill('');
+    await page.keyboard.press('Enter');
+    await expect(said).toHaveText('Type a move');
 
     // Escape closes it; the line is where it was.
     await page.keyboard.press('Escape');
@@ -254,6 +244,22 @@ test.describe('type a move', () => {
     await page.keyboard.type('nf3');
     await page.keyboard.press('Enter');
     await expect.poll(async () => (await linePlayed(page)).moves.slice(0, 3)).toEqual(['e2e4', 'e7e5', 'g1f3']);
+  });
+
+  test('the bot game below 1100px: with the field open the engine’s licence stays on screen', async ({ page }) => {
+    for (const size of [{ width: 1000, height: 800 }, { width: 1024, height: 768 }, { width: 820, height: 900 }]) {
+      await page.setViewportSize(size);
+      if (size.width === 1000) await openBotGame(page);
+      await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
+      await blur(page);
+      await page.keyboard.press('/');
+      await expect(typed(page)).toBeFocused();
+      const licence = await page.getByTestId('game-licence').boundingBox();
+      expect(licence!.y + licence!.height, `${size.width}×${size.height}: the licence in view`).toBeLessThanOrEqual(size.height);
+      await expect(page.getByTestId('game-strip'), 'the moves keep their row beside the field').toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(typed(page)).toHaveCount(0);
+    }
   });
 
   test('the bot game: "/" and a typed move plays it, as a drop does', async ({ page }) => {

@@ -1,9 +1,25 @@
 import { Chess } from 'chess.js'
+import type { Move } from 'chess.js'
 import type { BandTree, OpeningTree, TreeNode } from './types'
 
 /** Plays a standard-UCI move on `chess`; chess.js throws if it's illegal. */
 export function playUci(chess: Chess, uci: string) {
   return chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] })
+}
+
+/** A chess.js move as standard UCI (castling is the king's two squares: `e1g1`). */
+export function uciOf(move: Pick<Move, 'from' | 'to' | 'promotion'>): string {
+  return move.from + move.to + (move.promotion ?? '')
+}
+
+/** Whether the standard-UCI move is legal on `fen`. */
+export function isLegalUci(fen: string, uci: string): boolean {
+  try {
+    playUci(new Chess(fen), uci)
+    return true
+  } catch {
+    return false
+  }
 }
 
 /** FEN after playing a standard-UCI move on `fen`; chess.js throws if it's illegal. */

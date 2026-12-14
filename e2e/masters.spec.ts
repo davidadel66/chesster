@@ -126,6 +126,33 @@ test('Masters: the opponent plays, a correct guess plays with a ✓, a wrong one
   expect(await storedProgress(page)).toBe(before);
 });
 
+test('Masters agrees with Lines (decisions #17): the move Lines teaches is also good, in a neutral tone, then the master’s move plays; it counts as guessed', async ({ page }) => {
+  await serveMasters(page, FIXTURE);
+  await openPractice(page);
+  await page.getByTestId('practice-kind-masters').click();
+  await page.getByTestId('guess-game').nth(1).click();
+  await expect(page.getByTestId('guess-title')).toHaveText('Carlsen – Nakamura · 2025', WAIT);
+
+  // After 3…Nf6 Lines teaches 4.Ng5; Carlsen played 4.d3.
+  await expect(guessStatus(page)).toHaveText('Your move', WAIT);
+  await clickMove(page, 'f3g5');
+  await expect(guessStatus(page)).toHaveText('Also good');
+  const slip = page.getByTestId('guess-slip');
+  await expect(slip).toHaveText('Ng5 is also good · the game plays another');
+  await expect(slip.locator('s'), 'not struck through').toHaveCount(0);
+  await expect(page.locator('[data-square="g5"] > div'), 'no red flash').not.toHaveAttribute('style', /--wrong/);
+  await expect(page.getByTestId('guess-arrow')).toHaveAttribute('data-to', 'd3');
+  await expect.poll(() => movesPlayed(page), WAIT).toContain('d3');
+  await expect(page.locator('[data-testid="drill-move"][data-guessed]')).toHaveText([/^d3✓/]);
+  await expect(page.locator('[data-testid="drill-move"][data-slip]')).toHaveCount(0);
+
+  // 5.O-O guessed: the game ends, 2 of 2 guessed, all in the success tone.
+  await expect(guessStatus(page)).toHaveText('Your move', WAIT);
+  await clickMove(page, 'e1g1');
+  await expect(page.getByTestId('guess-outcome')).toHaveText('2 of 2 guessed', WAIT);
+  await expect(page.getByTestId('guess-outcome')).toHaveAttribute('data-tone', 'success');
+});
+
 test('Masters: Review opens Explore at the last position of the tree the game reached', async ({ page }) => {
   await serveMasters(page, FIXTURE);
   await openPractice(page);

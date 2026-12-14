@@ -51,6 +51,11 @@ export function checkedKing(fen: string): Square | null {
 /** One layer on one square. */
 export type SquareLayer = readonly [square: string, style: CSSProperties]
 
+/** The last move's two squares (standard UCI); none with no move. */
+export function lastMoveLayers(uci: string | null | undefined): SquareLayer[] {
+  return uci ? [[uci.slice(0, 2), LAST_MOVE], [uci.slice(2, 4), LAST_MOVE]] : []
+}
+
 /**
  * The squares' styles from their layers, in order: a later layer's colour or shadow replaces an earlier one's, its
  * image goes over the earlier ones (CSS lists the top image first). Longhands only, so React never mixes them.

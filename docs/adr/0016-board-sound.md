@@ -21,7 +21,7 @@ Decided:
   | Explore: one ply forward (→, a step icon, the branch replay) | its move sound | 1.0 | after the 300 ms slide |
   | A wrong try that flashes (not also good) | wrong | 0.5 | with the flash |
   | A line's end (and "Session done") | done | 1.0 | 350 ms after its last knock, once per line |
-  | A bot game's end (mate, draw, Resign) | end | 1.0 | 400 ms after its final move (after Resign at once) |
+  | A bot game's end (mate, draw, Resign) | end | 1.0 | 400 ms after its final move, or after the Resign press (no slide to wait for) |
   | Hint, Skip, an also-good try, toasts, the goal ring | none | | |
 
   Under reduced motion there is no slide, so there is no delay. Reduced motion never mutes.

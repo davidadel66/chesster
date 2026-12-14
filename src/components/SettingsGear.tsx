@@ -1,11 +1,12 @@
-import { useEffect, useEffectEvent, useId, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { useId, useRef, useState } from 'react'
+import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { defaultPieces } from 'react-chessboard'
-import { isShortcut } from '../keys'
+import { isShortcut, useWindowKey } from '../keys'
 import { PIECE_SETS } from '../pieces/pieceSets'
 import type { PieceSetName } from '../pieces/pieceSets'
 import { BOARDS } from '../prefs/prefs'
 import type { BoardPreset, Prefs } from '../prefs/prefs'
+import { usePopover } from './usePopover'
 
 /** A cog of eight teeth on a 20-unit box (the app's own drawing). */
 const COG =
@@ -35,8 +36,8 @@ interface SettingsGearProps {
  * The study pages' settings (ui-ux 14, decisions #6): an icon-only gear in the header's end slot that opens a small
  * popover with three rows and no other text: Sound (a switch), Board (four two-square swatches) and (ui-ux 26)
  * Pieces (three knights, one per set, on the board's light square). Escape closes it
- * and gives focus back to the gear; a click outside closes it. M turns the sound on and off wherever the gear is
- * (Explore, Practice and the bot game), and a screen reader hears which.
+ * and gives focus back to the gear; a press outside closes it (`usePopover`). M turns the sound on and off wherever
+ * the gear is (Explore, Practice and the bot game), in its popover too, and a screen reader hears which.
  */
 export function SettingsGear({ prefs, onChange }: SettingsGearProps) {
   const [open, setOpen] = useState(false)
@@ -49,37 +50,24 @@ export function SettingsGear({ prefs, onChange }: SettingsGearProps) {
   const soundOn = prefs.sound === 'on'
   const setSound = (on: boolean) => onChange({ ...prefs, sound: on ? 'on' : 'off' })
 
-  // M, through the shortcuts' one key filter (ui-ux 4.4): a letter, so a focused button doesn't keep it.
-  const onKey = useEffectEvent((e: KeyboardEvent) => {
-    if (!isShortcut(e, 'm')) return
-    e.preventDefault()
+  const toggleSound = () => {
     setSound(!soundOn)
     setSaid(soundOn ? 'Sound off' : 'Sound on')
+  }
+  // M, through the shortcuts' one key filter (ui-ux 4.4): a letter, so a focused button doesn't keep it. Inside the
+  // popover (a dialog: the page's keys wait there) M is still the gear's own.
+  useWindowKey((e) => {
+    if (!isShortcut(e, 'm')) return
+    e.preventDefault()
+    toggleSound()
   })
-  useEffect(() => {
-    const listener = (e: KeyboardEvent) => onKey(e)
-    window.addEventListener('keydown', listener)
-    return () => window.removeEventListener('keydown', listener)
-  }, [])
+  const onPopKey = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (e.key.toLowerCase() !== 'm' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+    e.preventDefault()
+    toggleSound()
+  }
 
-  useEffect(() => {
-    if (!open) return
-    pop.current?.querySelector<HTMLElement>('[role="switch"]')?.focus()
-    const outside = (e: MouseEvent) => {
-      if (!wrap.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const escape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      setOpen(false)
-      button.current?.focus()
-    }
-    document.addEventListener('mousedown', outside)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('mousedown', outside)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
+  usePopover(open, () => setOpen(false), { wrap, toggle: button, initialFocus: () => pop.current?.querySelector<HTMLElement>('[role="switch"]') })
 
   return (
     <div className="settings-gear" ref={wrap}>
@@ -100,7 +88,7 @@ export function SettingsGear({ prefs, onChange }: SettingsGearProps) {
         </svg>
       </button>
       {open && (
-        <div ref={pop} id={`${id}-pop`} className="settings-pop" role="dialog" aria-label="Settings" data-testid="settings-pop">
+        <div ref={pop} id={`${id}-pop`} className="settings-pop" role="dialog" aria-label="Settings" data-testid="settings-pop" onKeyDown={onPopKey}>
           <button type="button" role="switch" aria-checked={soundOn} className="settings-row settings-sound" onClick={() => setSound(!soundOn)}>
             <span className="settings-label">Sound</span>
             <span className="switch" aria-hidden="true" />

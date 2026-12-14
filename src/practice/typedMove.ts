@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js'
 import type { Move } from 'chess.js'
+import { uciOf } from '../tree/format'
 
 /** What a typed move reads as: the legal move it names (standard UCI), or why it names none. */
 export type TypedMove = { uci: string } | { error: 'illegal' | 'ambiguous' | 'empty' }
@@ -11,8 +12,6 @@ const SAN = /^([NBRQK])?([a-h])?([1-8])?x?([a-h][1-8])(?:=?([NBRQnbrq]))?$/
 const CASTLE = /^[Oo0]-[Oo0](-[Oo0])?$/
 // UCI: the two squares, and a promotion's piece.
 const UCI = /^([a-h][1-8])([a-h][1-8])([nbrq])?$/
-
-const uciOf = (m: Move) => m.from + m.to + (m.promotion ?? '')
 
 /** A promotion's piece when named, else any move (a promotion with none named is then one of four). */
 const promotes = (m: Move, piece: string | undefined) => piece === undefined || m.promotion === piece.toLowerCase()

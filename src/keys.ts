@@ -10,6 +10,7 @@
  * not where the hands are: there only Space and Enter stay the control's (`focusOrigin.ts` says which focus came
  * from a click). Letters are never a button's.
  */
+import { useEffect, useEffectEvent } from 'react'
 import { focusedByClick } from './focusOrigin'
 
 /** The part of an element the filter reads. */
@@ -39,7 +40,8 @@ const FIELDS = new Set(['INPUT', 'SELECT', 'TEXTAREA'])
 const isTarget = (x: unknown): x is KeyTarget => typeof x === 'object' && x !== null && 'tagName' in x && 'getAttribute' in x
 
 const isField = (el: KeyTarget) => FIELDS.has(el.tagName) || el.isContentEditable === true
-const isPopup = (el: KeyTarget) => el.tagName === 'DIALOG' || el.getAttribute('role') === 'menu'
+// A <dialog>, or a popover drawn as a div with the dialog role (the settings gear's), or a menu.
+const isPopup = (el: KeyTarget) => el.tagName === 'DIALOG' || el.getAttribute('role') === 'dialog' || el.getAttribute('role') === 'menu'
 // react-chessboard's pieces are dnd-kit draggables (div role="button"), on squares marked data-square.
 const isPiece = (el: KeyTarget) => el.getAttribute('aria-roledescription') === 'draggable' || el.getAttribute('data-square') !== null
 const isControl = (el: KeyTarget) => el.tagName === 'BUTTON' || (el.tagName === 'A' && el.getAttribute('href') !== null)
@@ -66,6 +68,21 @@ export function ignoreKey(e: KeyPress, clicked: unknown = focusedByClick()): boo
 /** A one-key shortcut (H, S, F, M, ?, /): that key in either case, not held down, where the filter passes it. */
 export function isShortcut(e: KeyPress & { readonly repeat: boolean }, key: string, clicked: unknown = focusedByClick()): boolean {
   return e.key.toLowerCase() === key && !e.repeat && !ignoreKey(e, clicked)
+}
+
+/**
+ * A study page's window key handler, through the one filter: `handler` sees only the keys `ignoreKey` passes (a
+ * shortcut still asks `isShortcut`, for its letter and a key held down). Subscribed once; it reads the latest render.
+ */
+export function useWindowKey(handler: (e: KeyboardEvent) => void): void {
+  const onKey = useEffectEvent((e: KeyboardEvent) => {
+    if (!ignoreKey(e)) handler(e)
+  })
+  useEffect(() => {
+    const listener = (e: KeyboardEvent) => onKey(e)
+    window.addEventListener('keydown', listener)
+    return () => window.removeEventListener('keydown', listener)
+  }, [])
 }
 
 /** The screens of the study page, each with its own keys. */

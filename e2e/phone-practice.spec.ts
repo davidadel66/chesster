@@ -174,6 +174,21 @@ test('the line’s name opens the sheet: Lines/Punish and the chapters; the sess
   await expect(sheet(page).getByTestId('chapter-option'), 'Punish has no chapters').toHaveCount(0);
 });
 
+test('the sheet open as the window grows past 760px: it goes, and Practice runs on (your move is answered); narrowing again does not reopen it', async ({ page }) => {
+  await openPractice(page);
+  await page.getByRole('button', { name: /Fried Liver Attack/ }).tap();
+  await expect(sheet(page)).toBeVisible();
+  await page.setViewportSize({ width: 1000, height: 844 });
+  await expect(sheet(page)).toHaveCount(0);
+  await expect(status(page)).toHaveText('Your move');
+  await clickMove(page, yourMoveAfter([]));
+  await expect.poll(async () => (await movesPlayed(page)).length, { message: 'the reply plays', ...WAIT }).toBe(2);
+  await expect(status(page)).toHaveText('Your move', WAIT);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByRole('button', { name: /Fried Liver Attack/ })).toHaveAttribute('aria-expanded', 'false');
+  await expect(sheet(page)).toHaveCount(0);
+});
+
 test('with no line to name (caught up), the sheet is still one tap away: the head names the lines', async ({ page }) => {
   // Every move of yours Known, none due before 2099: Practice stops at once, with no line in hand.
   const known = { state: 'known', clean: 3, due: '2099-01-01', last: Date.now() - 86_400_000 };

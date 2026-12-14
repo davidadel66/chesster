@@ -235,3 +235,39 @@ test('Punish is unchanged: caught up with the Ruy Lopez due, Review anyway is th
   await expect(page.getByTestId('practice-review-anyway')).toHaveAttribute('data-primary');
   await expect(page.getByTestId('practice-review-anyway')).toHaveText('Review anyway ↵');
 });
+
+test.describe('on a phone', () => {
+  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
+
+  test('390 × 664, the allowance used up with the Ruy Lopez due and Why open: the bar wraps whole labels to a second row, the next opening on its own, and the note stays above the bar', async ({ page }) => {
+    test.setTimeout(120_000);
+    await storeProgress(page, withRuyLopez({ ...fresh(), goal: 10 }, Date.now()));
+    await installFakeSupabase(page);
+    await page.goto('/?seed=42#/learn/italian?mode=practice');
+    for (let played = 0; played < 8; played++) {
+      await playLine(page);
+      if (await page.getByTestId('practice-learn-more').isVisible()) break;
+      await page.getByTestId('practice-next').click();
+    }
+    await expect(nextOpening(page)).toBeVisible();
+    const bar = page.locator('.practice-foot-actions');
+    const actions = await bar.locator(':scope > :is(button, a)').all();
+    expect(actions.length, 'Why, Review, Play on, Analyse, Learn 10 more and the next opening').toBeGreaterThanOrEqual(5);
+    // Each label whole on one line: every action one 44px row tall.
+    for (const action of actions) expect((await action.boundingBox())!.height, `${await action.textContent()}: one line`).toBeLessThanOrEqual(44.5);
+    const next = (await nextOpening(page).boundingBox())!;
+    const others = await Promise.all(actions.slice(0, -1).map(async (a) => (await a.boundingBox())!));
+    for (const o of others) expect(next.y, 'the next opening on a row of its own, under the others').toBeGreaterThanOrEqual(o.y + o.height - 0.5);
+
+    await page.getByTestId('practice-why').click();
+    const note = page.getByTestId('practice-note');
+    await expect(note).toBeVisible();
+    await page.screenshot({ path: 'test-results/phone-bar-stop.png' });
+    const top = (await bar.boundingBox())!.y;
+    const box = (await note.boundingBox())!;
+    expect(box.y + box.height, 'the note whole above the bar').toBeLessThanOrEqual(top + 0.5);
+    const board = (await page.locator('.practice-board').boundingBox())!;
+    expect(board.y + board.height, 'the board above the bar').toBeLessThanOrEqual(top + 0.5);
+    expect(await page.evaluate(() => (globalThis as unknown as { scrollY: number }).scrollY), 'the page itself never scrolls').toBe(0);
+  });
+});

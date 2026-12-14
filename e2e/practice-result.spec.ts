@@ -299,3 +299,35 @@ test('at 1440 This line shows nothing before the first move, keeping its column,
   await expect(panel).toContainText('This line');
   await expect(panel.getByTestId('drill-move').first()).toHaveText('e4');
 });
+
+for (const size of [
+  { width: 1000, height: 800 },
+  { width: 1024, height: 768 },
+  { width: 900, height: 700 },
+  { width: 800, height: 900 },
+]) {
+  test(`${size.width} × ${size.height}, between 761 and 1099px: the board leaves the header’s rows room, so a slip’s line and the actions are in view and nothing scrolls; Masters too`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await openPractice(page);
+    await clickMove(page, 'a2a3');
+    await expect(page.getByTestId('practice-slip')).toBeVisible();
+    const shell = page.getByTestId('drill-line');
+    const scrolls = (testId: string) =>
+      page.getByTestId(testId).evaluate((el) => (el as unknown as { scrollHeight: number }).scrollHeight > (el as unknown as { clientHeight: number }).clientHeight);
+    const head = await boxOf(page.locator('.practice-head'));
+    const board = await boxOf(page.locator('.practice-board'));
+    expect(board.y, 'the board under the header').toBeGreaterThanOrEqual(head.y + head.height);
+    for (const id of ['practice-slip', 'practice-skip']) {
+      const box = await boxOf(page.getByTestId(id));
+      expect(box.y + box.height, `${id} in view`).toBeLessThanOrEqual(size.height);
+    }
+    expect(await scrolls('drill-line'), 'Practice’s shell has nothing to scroll').toBe(false);
+    expect(await shell.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop)).toBe(0);
+
+    await page.getByTestId('practice-kind-masters').click();
+    await expect(page.getByTestId('guess-status')).toHaveText(/Your move|replies/, WAIT);
+    const skip = await boxOf(page.getByTestId('guess-skip'));
+    expect(skip.y + skip.height, 'Masters’ Skip in view').toBeLessThanOrEqual(size.height);
+    expect(await scrolls('guess-line'), 'Masters’ shell has nothing to scroll').toBe(false);
+  });
+}

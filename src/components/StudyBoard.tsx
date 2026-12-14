@@ -112,13 +112,15 @@ type SquareMouse = (args: SquareHandlerArgs, e: MouseEvent) => void
 
 /**
  * Your rings (ui-ux 8.7): a right-click on a square (the right button down and up on it) toggles a ring in the
- * colour of the key held; a right-drag is an arrow instead (react-chessboard's). They belong to the position they
- * were drawn on, so the next one shows none, and a left click clears them, as it clears the arrows. Read from the
- * mouse buttons rather than `onSquareRightClick`: on a Mac the context menu event comes as the button goes down,
- * so every right-drag would ring its first square too.
+ * colour of the key held; a right-drag is an arrow instead (react-chessboard's). They go with the position they were
+ * drawn on: a new position clears them, so a step back to it shows none, as the arrows don't come back either; and
+ * a left click clears them, as it clears the arrows. Read from the mouse buttons rather than `onSquareRightClick`: on
+ * a Mac the context menu event comes as the button goes down, so every right-drag would ring its first square too.
  */
 function useRings(fen: string, enabled: boolean, clearOnClick: boolean, down?: SquareMouse, up?: SquareMouse) {
   const [drawn, setDrawn] = useState<{ fen: string; rings: Rings }>({ fen, rings: NO_RINGS })
+  // A new position: the rings drawn on the last one go (set while rendering, so they never show here).
+  if (drawn.fen !== fen && drawn.rings !== NO_RINGS) setDrawn({ fen, rings: NO_RINGS })
   const from = useRef<string | null>(null) // where the right button went down
   const rings = enabled && drawn.fen === fen ? drawn.rings : NO_RINGS
   const onSquareMouseDown: SquareMouse = (args, e) => {

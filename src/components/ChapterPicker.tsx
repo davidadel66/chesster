@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import type { Ref } from 'react'
 import type { ChapterStatus } from '../practice/chapters'
 import { Unbroken } from './Unbroken'
+import { usePopover } from './usePopover'
 
 interface ChapterPickerProps {
   chapters: ChapterStatus[]
@@ -23,25 +24,11 @@ export function ChapterPicker({ chapters, current, onPick }: ChapterPickerProps)
   const ref = useRef<HTMLDivElement>(null)
   const toggle = useRef<HTMLButtonElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const list = listRef.current
-    ;(list?.querySelector<HTMLButtonElement>('[aria-current="true"]') ?? list?.querySelector<HTMLButtonElement>('button'))?.focus()
-    const outside = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
-    }
-    const escape = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      setOpen(false)
-      toggle.current?.focus()
-    }
-    document.addEventListener('mousedown', outside)
-    document.addEventListener('keydown', escape)
-    return () => {
-      document.removeEventListener('mousedown', outside)
-      document.removeEventListener('keydown', escape)
-    }
-  }, [open])
+  usePopover(open, () => setOpen(false), {
+    wrap: ref,
+    toggle,
+    initialFocus: () => listRef.current?.querySelector<HTMLButtonElement>('[aria-current="true"]') ?? listRef.current?.querySelector<HTMLButtonElement>('button'),
+  })
   if (chapters.length === 0) return null
   const shown = chapters.find((s) => s.chapter.id === current) ?? null
   return (

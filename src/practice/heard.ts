@@ -1,8 +1,7 @@
 import { moverAt } from '../analysis/stages'
+import { SIDE_LABEL } from '../openings'
 import type { Side } from '../openings'
 import { moveLabel } from '../tree/format'
-
-const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
 
 /**
  * What a screen reader hears of the opponent's last move once it is your move (ui-ux 3.6): "Black played 2…Nc6.",
@@ -14,5 +13,5 @@ export function heardMove(sans: string[], you: Side, { mistakeAt }: { mistakeAt?
   if (ply < 0) return ''
   const mover = moverAt(ply)
   if (mover === you) return ''
-  return `${SIDE_NAME[mover]} played ${moveLabel(ply, sans[ply])}${ply === mistakeAt ? '?' : '.'}`
+  return `${SIDE_LABEL[mover]} played ${moveLabel(ply, sans[ply])}${ply === mistakeAt ? '?' : '.'}`
 }

@@ -125,7 +125,7 @@ export function __setImporterForTest(fn: ((id: OpeningId) => Promise<JsonModules
 }
 
 /**
- * The openings with model games (ui-ux 25, ADR 0019), one explicit `import()` each, so each file is its own chunk,
+ * The openings with master games (ui-ux 25, ADR 0019), one explicit `import()` each, so each file is its own chunk,
  * apart from the opening's tree. An opening without a `<id>.masters.json` has no entry.
  */
 const MASTERS: Partial<Record<OpeningId, () => Promise<{ default: MastersFile }>>> = {
@@ -146,23 +146,22 @@ const MASTERS: Partial<Record<OpeningId, () => Promise<{ default: MastersFile }>
 const mastersCache = new Map<OpeningId, Promise<MastersFile | null>>()
 
 /**
- * An opening's model games, loaded lazily and apart from its tree; null when it has none. The promise is cached
- * per id (React's `use()` sees the same one on every render); a chunk that doesn't arrive rejects with an
- * `OpeningLoadError`, as the opening's own files do.
+ * An opening's master games, loaded lazily and apart from its tree, for App's effect; null when it has none or its
+ * chunk doesn't arrive (Masters is then left out: nothing to show for it). A file that arrived is kept per id; a
+ * failure isn't, so the next opening of it asks again.
  */
 export function loadMasters(id: OpeningId): Promise<MastersFile | null> {
   const cached = mastersCache.get(id)
   if (cached) return cached
   const load = MASTERS[id]
-  const promise =
-    load === undefined
-      ? Promise.resolve(null)
-      : load().then(
-          (m) => m.default,
-          (cause: unknown) => {
-            throw new OpeningLoadError(id, cause)
-          },
-        )
+  if (load === undefined) return Promise.resolve(null)
+  const promise = load().then(
+    (m) => m.default,
+    () => {
+      mastersCache.delete(id)
+      return null
+    },
+  )
   mastersCache.set(id, promise)
   return promise
 }

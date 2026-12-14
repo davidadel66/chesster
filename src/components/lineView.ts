@@ -3,7 +3,7 @@ import { DEFAULT_POSITION } from 'chess.js'
 import { moveKey, positionKey } from '../tree/annotations'
 import { bandLine, formatPercent, moveLabel } from '../tree/format'
 import type { BandTree, EvalTable, Evaluation, NoteTable, OpeningTree, TreeNode } from '../tree/types'
-import { LAST_MOVE, checkLayers, paintSquares } from './boardMarks'
+import { checkLayers, lastMoveLayers, paintSquares } from './boardMarks'
 
 export interface LineView {
   fen: string
@@ -26,7 +26,7 @@ export function lineView(
     fen,
     evaluation: evals.evals[positionKey(fen)],
     // The last move's two squares, and the glow under a king it put in check.
-    squareStyles: current ? paintSquares([[current.uci.slice(0, 2), LAST_MOVE], [current.uci.slice(2, 4), LAST_MOVE], ...checkLayers(fen)]) : {},
+    squareStyles: current ? paintSquares([...lastMoveLayers(current.uci), ...checkLayers(fen)]) : {},
     label: current ? moveLabel(cursor, current.san) : null,
     note: noteFor(notes, moves, cursor),
   }

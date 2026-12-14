@@ -1,5 +1,3 @@
-import type { SoundName } from './moveSound'
-
 /**
  * The six sounds, synthesised (ADR 0016, decisions #7): no files, no licence, no download. Each is rendered once
  * per sample rate into plain samples (pure, so Vitest can hear it in numbers); the player copies them into
@@ -12,7 +10,10 @@ import type { SoundName } from './moveSound'
  * - done: two soft sine notes, rising a fourth
  * - end: one low bell
  */
-export const SOUND_NAMES: readonly SoundName[] = ['move', 'capture', 'check', 'wrong', 'done', 'end']
+export const SOUND_NAMES = ['move', 'capture', 'check', 'wrong', 'done', 'end'] as const
+
+/** One of the six sounds (ADR 0016): the seam a recorded file would replace. */
+export type SoundName = (typeof SOUND_NAMES)[number]
 
 /** The level every sound is brought to, as `loudness` measures it. */
 const TARGET = 0.11

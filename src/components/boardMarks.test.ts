@@ -1,6 +1,6 @@
 import { DEFAULT_POSITION } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { CHECK, DEST_CAPTURE, DEST_DOT, LAST_MOVE, SELECTED, checkLayers, checkedKing, destinationLayers, destinations, markArrowColours, markColour, paintSquares, ringLayers, toggleRing } from './boardMarks'
+import { CHECK, DEST_CAPTURE, DEST_DOT, LAST_MOVE, SELECTED, checkLayers, checkedKing, destinationLayers, destinations, lastMoveLayers, markArrowColours, markColour, paintSquares, ringLayers, toggleRing } from './boardMarks'
 
 /** The destinations as "square" or "square×" (a capture), sorted: easy to read against the board. */
 const marks = (fen: string, from: string) =>
@@ -95,6 +95,13 @@ describe('the marks as layers', () => {
 
   it('draws nothing with no piece picked', () => {
     expect(destinationLayers(DEFAULT_POSITION, null)).toEqual([])
+  })
+
+  it('tints the last move\'s two squares, and nothing before the first move', () => {
+    expect(lastMoveLayers('e1g1')).toEqual([['e1', LAST_MOVE], ['g1', LAST_MOVE]])
+    expect(lastMoveLayers('e7e8q')).toEqual([['e7', LAST_MOVE], ['e8', LAST_MOVE]])
+    expect(lastMoveLayers(undefined)).toEqual([])
+    expect(lastMoveLayers(null)).toEqual([])
   })
 
   it('glows under the king in check, and nowhere without a check', () => {

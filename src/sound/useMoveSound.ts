@@ -1,7 +1,7 @@
 import { useEffect, useEffectEvent, useRef } from 'react'
 import { prefersReducedMotion } from '../motion'
 import { stepSound } from './moveSound'
-import type { SoundName } from './moveSound'
+import type { SoundName } from './synth'
 import { armSound, play } from './player'
 
 // The event map's gains and pauses (ADR 0016): first guesses, tuned by ear.
@@ -26,10 +26,10 @@ const landed = (landMs: number) => (prefersReducedMotion() ? 0 : landMs)
 export function useMoveSound(moves: readonly string[], { quiet = false, landMs = 0 }: { quiet?: boolean; landMs?: number } = {}): void {
   const prev = useRef(moves)
   const sound = useEffectEvent(() => {
-    const step = stepSound(prev.current, moves)
+    const knocks = stepSound(prev.current, moves)
     prev.current = moves
-    if (step === null) return
-    for (const knock of step.knocks) play(knock.name, { gain: quiet ? QUIET_GAIN : 1, delayMs: landed(landMs) + knock.atMs })
+    if (knocks === null) return
+    for (const knock of knocks) play(knock.name, { gain: quiet ? QUIET_GAIN : 1, delayMs: landed(landMs) + knock.atMs })
   })
   const line = moves.join(' ')
   useEffect(() => sound(), [line])

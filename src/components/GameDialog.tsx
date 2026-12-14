@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties, KeyboardEvent } from 'react'
+import type { KeyboardEvent } from 'react'
 import { Chess } from 'chess.js'
 import { RESULT_LABEL, SPEED_LABEL, STAGE_LABEL, formatPercent, openingLabel } from '../analysis/aggregate'
 import type { AnalysedGame } from '../analysis/aggregate'
@@ -8,10 +8,9 @@ import type { DrillMove } from '../analysis/oneGame'
 import type { Side } from '../openings'
 import { moveLabel, playUci } from '../tree/format'
 import { MiniBoard } from './MiniBoard'
+import { LAST_MOVE } from './boardMarks'
 import { Board } from './StudyBoard'
 import { WinChart } from './WinChart'
-
-const LAST_MOVE: CSSProperties = { background: 'var(--last-move)' }
 
 interface GameDialogProps {
   game: AnalysedGame

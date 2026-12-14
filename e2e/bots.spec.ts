@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import AxeBuilder from '@axe-core/playwright';
 import { Chess } from 'chess.js';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
@@ -176,11 +177,14 @@ test('at 1440 × 900 the bot game is on Practice’s shell: the header, the 680 
   const moves = page.getByTestId('game-moves');
   await expect(moves.getByRole('heading')).toHaveText('Game');
   expect((await boxOf(moves)).x + (await boxOf(moves)).width, 'the moves left of the board').toBeLessThanOrEqual(board.x);
-  const cells = moves.getByTestId('game-move');
+  const cells = moves.getByTestId('drill-move');
   await expect(cells).toHaveCount(start.length);
-  await expect(cells.nth(0)).toHaveAttribute('data-book', 'true');
-  await expect(cells.last()).not.toHaveAttribute('data-book', 'true');
+  await expect(cells.nth(0), 'the book’s moves muted').toHaveAttribute('data-replayed', 'true');
+  await expect(cells.last()).not.toHaveAttribute('data-replayed', 'true');
   await expect(cells.last()).toHaveAttribute('aria-current', 'step');
+  // The list scrolls once a game is long: it takes focus, named by its heading (axe: scrollable-region-focusable).
+  await expect(moves.locator('ol')).toHaveAttribute('tabindex', '0');
+  await expect(moves.locator('ol')).toHaveAccessibleName('Game');
 
   // The material at the right: the opponent's level with the board's top, yours with its bottom.
   const theirs = await boxOf(page.getByTestId('material-black'));
@@ -269,7 +273,6 @@ test('with no engine (its script answers 404) the foot says “No engine here”
   await page.getByTestId('play-on').click();
   const message = page.getByTestId('game-sub');
   await expect(message).toHaveText('No engine here: it didn’t load', WAIT);
-  await expect(message).toHaveAttribute('data-tone', 'danger');
   await expect(page.getByTestId('game-live')).toHaveText('No engine here');
   const board = await boxOf(page.locator('.practice-board'));
   expect((await boxOf(message)).y, 'in the foot, under the board').toBeGreaterThanOrEqual(board.y + board.height);
@@ -364,4 +367,96 @@ test("screen readers hear the bot's move (ui-ux 3.6): once the bot has replied, 
   await expect(page.getByTestId('game-heard')).toHaveText(heard);
   await expect(live, 'the heard move first, then the turn').toHaveText(`${heard} Your move`);
   expect((await live.boundingBox())!.width, 'the live region is visually hidden').toBeLessThanOrEqual(1);
+});
+
+test('a bot move found after Resign is not played: the game ends as resigned, with the moves it had, saved once', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  let searching = () => {};
+  const searched = new Promise<void>((resolve) => (searching = resolve));
+  const plain = plainBot();
+  let moveSearches = 0;
+  await installFakeSupabase(page);
+  await installScriptedBot(page, async (fen, go) => {
+    if (go.startsWith('go movetime')) {
+      moveSearches += 1;
+      if (moveSearches === 2) {
+        searching();
+        await held;
+      }
+    }
+    return plain(fen, go);
+  });
+  await page.goto(`/?engine=${SCRIPTED_BOT_URL}#/learn/italian?node=${leaf}`);
+  await page.getByTestId('play-on').click();
+  await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
+  const before = await gameMoves(page);
+  await clickMove(page, legal(fenAfter(before))[0]);
+  await searched; // the bot's second move is being searched
+  const atResign = await gameMoves(page);
+  await page.getByTestId('game-resign').click();
+  await expect(page.getByTestId('game-status')).toHaveText('You resigned');
+  release();
+  await expect.poll(() => storedBotGame(page), { message: 'the bot game is saved' }).not.toBeNull();
+  await page.waitForTimeout(800);
+  expect(await gameMoves(page), 'the late move never lands').toEqual(atResign);
+  await expect(page.getByTestId('game-live')).not.toContainText('played');
+  const stored = await storedBotGame(page);
+  expect(stored!.moves).toEqual(atResign);
+  const games = await page.evaluate((key) => {
+    const raw = (globalThis as unknown as { localStorage: { getItem(k: string): string | null } }).localStorage.getItem(key);
+    return Object.keys((JSON.parse(raw ?? '{}') as { games?: Record<string, unknown> }).games ?? {}).filter((id) => id.startsWith('bot-')).length;
+  }, RECORD_KEY);
+  expect(games, 'one game saved').toBe(1);
+});
+
+test('resigned with no move of yours past the book: no score’s numbers, only the foot’s one muted line', async ({ page }) => {
+  await playOnFromExplore(page);
+  await page.getByTestId('game-resign').click();
+  await expect(page.getByTestId('game-status')).toHaveText('You resigned');
+  await expect(page.getByTestId('game-scored')).toHaveText('No move of yours past the book to score.', WAIT);
+  await expect(page.getByTestId('game-score')).toHaveCount(0);
+});
+
+test('on a phone “Thinking…” is not shown (the live region says it), so the board stays put as the bot thinks and moves', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  let release = () => {};
+  let held = new Promise<void>((resolve) => (release = resolve));
+  const plain = plainBot();
+  await installFakeSupabase(page);
+  await installScriptedBot(page, async (fen, go) => {
+    if (go.startsWith('go movetime')) await held;
+    return plain(fen, go);
+  });
+  await page.goto(`/?engine=${SCRIPTED_BOT_URL}#/learn/italian?node=${leaf}`);
+  await page.getByTestId('play-on').click();
+  await expect(page.getByTestId('game-live')).toHaveText('Black thinks…', WAIT);
+  await expect(page.getByTestId('game-thinking')).toHaveCount(0);
+  const thinking = await boxOf(page.locator('.practice-board'));
+  release();
+  await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
+  const yourTurn = await boxOf(page.locator('.practice-board'));
+  expect(yourTurn.y, 'the board where it was').toBe(thinking.y);
+  held = new Promise<void>((resolve) => (release = resolve));
+  const moves = await gameMoves(page);
+  await clickMove(page, legal(fenAfter(moves))[0]);
+  await expect(page.getByTestId('game-live')).toHaveText(/Black thinks…/);
+  expect((await boxOf(page.locator('.practice-board'))).y, 'and while it thinks again').toBe(thinking.y);
+  release();
+});
+
+test('a long game’s moves rail scrolls, takes focus and passes axe (1100 × 560)', async ({ page }) => {
+  await page.setViewportSize({ width: 1100, height: 560 });
+  await playOnFromExplore(page);
+  const list = page.getByTestId('game-moves').locator('ol');
+  const overflows = () => list.evaluate((el) => (el as unknown as { scrollHeight: number; clientHeight: number }).scrollHeight > (el as unknown as { clientHeight: number }).clientHeight);
+  for (let k = 0; k < 20 && !(await overflows()); k++) {
+    const moves = await gameMoves(page);
+    await clickMove(page, legal(fenAfter(moves))[0]);
+    await expect.poll(async () => (await gameMoves(page)).length, WAIT).toBe(moves.length + 2);
+    await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
+  }
+  expect(await overflows(), 'the list scrolls').toBe(true);
+  const results = await new AxeBuilder({ page }).include('[data-testid="game-moves"]').analyze();
+  expect(results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
 });

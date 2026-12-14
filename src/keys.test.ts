@@ -113,7 +113,9 @@ describe('ignoreKey', () => {
   it('ignores every key inside a dialog or a menu, however it got focus: they have keys of their own', () => {
     const dialog = el('DIALOG', body)
     const menu = el('DIV', body, { attrs: { role: 'menu' } })
-    for (const target of [dialog, el('BUTTON', dialog), el('A', menu, { attrs: { href: '#/learn/dutch' } })]) {
+    // A popover drawn as a div with the dialog role (the settings gear's) holds its keys as a <dialog> does.
+    const popover = el('DIV', body, { attrs: { role: 'dialog' } })
+    for (const target of [dialog, el('BUTTON', dialog), el('A', menu, { attrs: { href: '#/learn/dutch' } }), popover, el('BUTTON', popover)]) {
       for (const key of ALL) {
         expect(fromKeys(key, target), key).toBe(true)
         expect(afterClick(key, target), `clicked ${key}`).toBe(true)

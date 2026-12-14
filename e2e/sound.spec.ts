@@ -2,12 +2,13 @@ import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { bandLine } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
 import { installFakeAudio } from './fakes/audio';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
+import * as practice from './practice';
+import { movesPlayed, status } from './practice';
 import { SCREENS } from './screens';
 
 // ui-ux ticket 13 (ADR 0016): board sound from Practice, Explore and the bot game only (and Masters, ticket 25),
@@ -29,22 +30,10 @@ interface Heard {
 const heard = (page: Page) => page.evaluate(() => (globalThis as unknown as { __sounds: Heard[] }).__sounds.slice());
 const names = async (page: Page) => (await heard(page)).map((s) => s.name);
 
-const status = (page: Page) => page.getByTestId('drill-status');
-
-/** Practice on the Italian, seed 42, fresh; waits for the first "Your move". */
+/** Practice on the Italian, seed 42, fresh, with the fake audio; waits for the first "Your move". */
 async function openPractice(page: Page): Promise<void> {
   await installFakeAudio(page);
-  await installFakeSupabase(page);
-  await page.goto('/?seed=42#/learn/italian?mode=practice');
-  await expect(status(page)).toHaveText('Your move', WAIT);
-}
-
-/** The UCI moves played so far, read back from drill-line's SAN `data-line`. */
-async function movesPlayed(page: Page): Promise<string[]> {
-  const chess = new Chess();
-  const text = (await page.getByTestId('drill-line').getAttribute('data-line')) ?? '';
-  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-  return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
+  await practice.openPractice(page);
 }
 
 async function clickMove(page: Page, uci: string): Promise<void> {
@@ -52,15 +41,8 @@ async function clickMove(page: Page, uci: string): Promise<void> {
   await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
 }
 
-/** Your move after `moves` in the tree: the band line's, then the learner move of the node reached. */
-function yourMoveAfter(moves: string[]): string {
-  const line = bandLine(TREE, BAND);
-  if (moves.length < line.length) return line[moves.length];
-  const prefix = moves.slice(line.length).join('.');
-  const node = Object.values(BAND.nodes).find((n) => n.learnerMove && n.id === `${prefix}.${n.learnerMove.uci}`);
-  if (!node) throw new Error(`no move of yours after ${prefix}`);
-  return node.learnerMove!.uci;
-}
+/** Your move after `moves` in the Italian. */
+const yourMoveAfter = (moves: string[]) => practice.yourMoveAfter(TREE, BAND, moves);
 
 /**
  * Plays the line in hand to its end by clicks, each once the reply's piece has landed: a move made during the
@@ -203,12 +185,7 @@ test('Explore: a reply picked replays its branch from the position before it, a 
 });
 
 /** The game's moves (UCI), read back from the shell's SAN `data-line`. */
-async function gameMoves(page: Page): Promise<string[]> {
-  const chess = new Chess();
-  const text = (await page.getByTestId('game-line').getAttribute('data-line')) ?? '';
-  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-  return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
-}
+const gameMoves = (page: Page) => movesPlayed(page, 'game-line');
 
 test('the bot game: the bot’s move knocks after its slide, yours at once; the game’s end sounds "end" once, 400 ms after', async ({ page }) => {
   // The Italian's first line in Explore, at its end (the bot is to move), then Play on.
