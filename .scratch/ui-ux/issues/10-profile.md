@@ -90,7 +90,7 @@ Branch `feat/ui-ux-10`.
 
 ### Checks
 
-- `npm run lint` clean; `npm test` 85 files, 3018 passed; `npm run build` ok.
+- After merging `feat/ui-ux` (tickets 07 and 08): `npm run lint` clean; `npm test` 85 files, 3034 passed; `npm run build` ok.
 - `E2E_PORT=5310 CI=1 npx playwright test e2e/profile.spec.ts e2e/account.spec.ts` 37 passed; `e2e/a11y.spec.ts -g profile` 3 passed (profile-out, profile, profile-new).
 
 ### Shots
