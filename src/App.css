@@ -4589,6 +4589,7 @@ button.line-move[aria-expanded='true'] {
 /* Between 761 and 1099px: the places of Practice's header rows (the line's name, the chapter, the plan's dots and
    the toggle), at their sizes so they wrap as the real ones do, and unseen: the shell is the board's block alone. */
 .loading-drill-head.practice-head {
+  min-height: 0; /* its placeholder rows wrap as the real header's do; the budget alone may count more rows */
   visibility: hidden;
 }
 
