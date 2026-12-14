@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
-import type { CSSProperties, MouseEvent } from 'react'
+import type { CSSProperties } from 'react'
 import { Chess, DEFAULT_POSITION } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
@@ -39,6 +39,7 @@ import type { LineCell } from './LinePanel'
 import { PlanDots } from './PlanDots'
 import { PRACTICE_ACTIONS_ID, PracticeFoot } from './PracticeFoot'
 import { KindToggle, PracticeHeader } from './PracticeHeader'
+import type { PracticeMode } from './PracticeHeader'
 import { SessionPanel } from './SessionPanel'
 import type { SessionRow } from './SessionPanel'
 import { Board } from './StudyBoard'
@@ -46,6 +47,7 @@ import { LAST_MOVE, SELECTED, WRONG, checkLayers, destinationLayers, paintSquare
 import type { SquareLayer } from './boardMarks'
 import { Unbroken } from './Unbroken'
 import { noteFor } from './lineView'
+import { skipToControls } from './skipToControls'
 import { useWide } from './useWide'
 
 /** design-v2 §4.3 / inventory §1.10 timings. */
@@ -67,13 +69,6 @@ const NONE_SETTLED: string[] = []
 const RING: CSSProperties = { boxShadow: 'inset 0 0 0 4px var(--hint-ring)' }
 
 const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
-
-/** "Skip to controls": past This line, the header and the board's pieces to the foot's first action (else the foot). */
-function skipToControls(e: MouseEvent<HTMLAnchorElement>) {
-  e.preventDefault() // the hash is the route
-  const actions = document.getElementById(PRACTICE_ACTIONS_ID)
-  ;(actions?.querySelector<HTMLElement>('button:not(:disabled)') ?? actions)?.focus()
-}
 
 /** The key a primary foot action answers to (Next, a stop's one action): shown, not read (the button is). */
 const ENTER_KEY = <kbd aria-hidden="true">↵</kbd>
@@ -105,9 +100,11 @@ export interface CompletedLine extends LineSoFar {
 export type PracticeKind = 'lines' | 'punish'
 
 interface PracticePanelProps {
-  /** Lines or Punish; the toggle in the panel switches, which starts a fresh session. */
+  /** Lines or Punish; the toggle in the panel switches, which starts a fresh session (or Masters, a master game). */
   kind: PracticeKind
-  onKindChange: (kind: PracticeKind) => void
+  onKindChange: (kind: PracticeMode) => void
+  /** The opening has master games: the toggle offers Masters (ui-ux 25). */
+  masters: boolean
   drill: DrillState
   session: PracticeSession
   /**
@@ -170,6 +167,7 @@ const NO_WRONG_ATTEMPTS: WrongAttempts = { notAlsoGood: false, alsoGood: false }
 export function PracticePanel({
   kind,
   onKindChange,
+  masters,
   drill,
   session,
   stop,
@@ -550,7 +548,7 @@ export function PracticePanel({
     [session.plan, tree, kind],
   )
 
-  const toggle = <KindToggle kind={kind} onChange={onKindChange} />
+  const toggle = <KindToggle kind={kind} masters={masters} onChange={onKindChange} />
   const picker = kind === 'lines' && chapters.list.length > 0 ? <ChapterPicker chapters={chapters.list} current={chapters.current} onPick={onPickChapter} /> : null
   // The family only when it says something the chapter does not (a chapter sharing its family adds " · {reply}").
   const chapter = chapters.list.find((c) => c.chapter.id === chapters.current)?.chapter
