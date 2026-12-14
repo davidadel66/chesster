@@ -418,7 +418,10 @@ for (const width of [320, 360, 375]) {
       const results = await new AxeBuilder({ page }).include('.tree-panel').withRules(rules).analyze();
       expect(results.violations.map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([]);
     }
-    await page.getByTestId('tree-close').click();
+    // Escape closes it from inside too: the drawer is a dialog of its own, so the key is its (keys.ts leaves a
+    // dialog's keys to it).
+    if (width === 320) await page.keyboard.press('Escape');
+    else await page.getByTestId('tree-close').click();
     await expect(drawer).toHaveAttribute('data-drawer', 'closed');
     await expect(page.getByTestId('tree-toggle')).toBeFocused();
   });
