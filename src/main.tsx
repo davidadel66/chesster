@@ -10,6 +10,7 @@ import './App.css'
 import { applyPrefs } from './prefs/apply'
 import { loadPrefs } from './prefs/storage'
 import { Root } from './Root'
+import { registerServiceWorker } from './pwa/register'
 
 // The device's settings take effect before the first render, so no board paints in the wrong colours.
 const prefs = loadPrefs()
@@ -20,3 +21,6 @@ createRoot(document.getElementById('root')!).render(
     <Root initialPrefs={prefs} />
   </StrictMode>,
 )
+
+// Installable, with offline Practice (ui-ux 21): the worker exists only in a production build.
+if (import.meta.env.PROD) registerServiceWorker()
