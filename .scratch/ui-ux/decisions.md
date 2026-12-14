@@ -24,9 +24,9 @@ The plan is `plan.md` (synthesis of five research reports, a critic and a verifi
 14. **Docs.** Tickets don't edit `CLAUDE.md`, `CONTEXT.md` or `docs/BACKLOG.md` (they would conflict); each records its As built in its own ticket file, and the last ticket brings the docs up to date. New ADRs use the numbers their ticket names.
 15. **E2E in parallel.** `playwright.config.ts` reads `E2E_PORT` (default 5199) so ticket worktrees run their own dev servers.
 
-## Open (asked 2026-12-13)
+## Owner's answers to the four product questions (2026-12-13)
 
-- The New allowance (10) vs the daily goal (20): a first session ends at "10 of 20 today".
-- Review reminders: need something to send them while the app is closed (ADR 0004 has no scheduled job).
-- Choosing your own repertoire move: the trees only hold lines after the taught move (ADR 0009).
-- More piece sets: needs files downloaded from lichess's repository.
+- **New moves per session follow the daily goal** ("Follow the goal"): the New allowance equals the goal (10/20/30/50), so a first session reaches it. Built as ticket 30 after ticket 16; ADR 0012 gets an addendum.
+- **Review reminders: skip for now.** Ticket 28 is wontfix for this pass.
+- **Choosing your own repertoire move: skip for now** (ADR 0009 stands). Ticket 27 is wontfix for this pass.
+- **Piece sets: yes, download two** permissively licensed sets (CC0, MIT or Apache, per lila's COPYING) from lichess-org/lila on GitHub, credited on the Credits page, chosen in the settings popover. Built as ticket 26 after ticket 14.
