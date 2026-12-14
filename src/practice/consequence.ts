@@ -17,7 +17,7 @@ export interface Consequence {
   text: string
 }
 
-/** Pawn thresholds in centipawns: at least a pawn worse; some of your edge; otherwise also playable. */
+/** Pawn thresholds in centipawns: at least a pawn worse; some of your edge; otherwise a little worse (still a slip, ADR 0014). */
 const PAWN_CP = 100
 const EDGE_CP = 30
 /** Within this of the taught move (inclusive) a move is as good: the margin `build-tree` picks your move by (ADR 0009). */
@@ -70,7 +70,7 @@ function said({ kind, loss }: CostVerdict, triedSan: string): Consequence {
     return { kind, text }
   }
   if (kind === 'edge') return { kind, text: `${triedSan} gives up some of your edge.` }
-  return { kind, text: `${triedSan} is also playable.` }
+  return { kind, text: `${triedSan} is a little worse.` }
 }
 
 /**
