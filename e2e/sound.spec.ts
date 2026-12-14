@@ -6,6 +6,7 @@ import { bandLine } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
+import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
 
 // ui-ux ticket 13 (ADR 0016): board sound from Practice, Explore and the bot game only, and only when the moves
 // grow by one ply. A fake AudioContext (always running, its nodes no-ops) stands in for Web Audio; every play that
@@ -269,4 +270,49 @@ test('Explore: a reply picked replays its branch from the position before it, a 
   await expect.poll(() => heard(page), WAIT).toHaveLength(2);
   const sounds = await heard(page);
   expect(sounds.every((s) => KNOCKS.includes(s.name) && s.gain === 1 && s.delayMs === 300), JSON.stringify(sounds)).toBe(true);
+});
+
+/** The game's moves (UCI), read back from the shell's SAN `data-line`. */
+async function gameMoves(page: Page): Promise<string[]> {
+  const chess = new Chess();
+  const text = (await page.getByTestId('game-line').getAttribute('data-line')) ?? '';
+  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
+  return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
+}
+
+test('the bot game: the bot’s move knocks after its slide, yours at once; the game’s end sounds "end" once, 400 ms after', async ({ page }) => {
+  // The Italian's first line in Explore, at its end (the bot is to move), then Play on.
+  let leaf = BAND.nodes.root.children[0];
+  while (BAND.nodes[leaf].children.length) leaf = BAND.nodes[leaf].children[0];
+  await installFakeAudio(page);
+  await installFakeSupabase(page);
+  await installScriptedBot(page, plainBot());
+  await page.goto(`/?engine=${SCRIPTED_BOT_URL}#/learn/italian?node=${leaf}`);
+  await page.getByTestId('play-on').click();
+  await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
+  await expect.poll(() => heard(page)).toHaveLength(1);
+  const [bot] = await heard(page);
+  expect(KNOCKS).toContain(bot.name);
+  expect(bot.delayMs, 'the bot’s move, as it lands').toBe(300);
+
+  // Your move (the first legal one), then the bot's answer.
+  await page.waitForTimeout(SLIDE_MS);
+  const moves = await gameMoves(page);
+  const mine = new Chess(new Chess().fen());
+  for (const m of moves) mine.move({ from: m.slice(0, 2), to: m.slice(2, 4), promotion: m[4] });
+  const quiet = mine.moves({ verbose: true }).find((m) => !m.captured && !m.san.includes('+') && !m.promotion && !m.isKingsideCastle() && !m.isQueensideCastle())!;
+  await clickMove(page, quiet.from + quiet.to);
+  await expect.poll(async () => (await gameMoves(page)).length, WAIT).toBe(moves.length + 2);
+  await expect.poll(() => heard(page)).toHaveLength(3);
+  const sounds = await heard(page);
+  expect(sounds[1], 'yours, at once').toEqual({ name: 'move', gain: 1, delayMs: 0 });
+  expect(sounds[2].delayMs, 'the bot’s, as it lands').toBe(300);
+
+  await page.getByTestId('game-resign').click();
+  await expect(page.getByTestId('game-status')).toHaveText('You resigned');
+  await expect.poll(() => names(page)).toContain('end');
+  await page.waitForTimeout(400);
+  const after = await heard(page);
+  expect(after.filter((s) => s.name === 'end'), 'once').toEqual([{ name: 'end', gain: 1, delayMs: 400 }]);
+  expect(after.at(-1)?.name).toBe('end');
 });
