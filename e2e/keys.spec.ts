@@ -1,13 +1,12 @@
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { localDate } from '../src/progress/progress';
 import { yourMoveKeys } from '../src/tree/annotations';
 import { oneTree } from '../src/tree/types';
-import type { MastersFile, OpeningTree } from '../src/tree/types';
+import type { MastersFile } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
-import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
-import { status } from './practice';
+import { serveMasters } from './fakes/masters';
+import { openBotGame, openPractice, status, treeOf } from './practice';
 
 // ui-ux ticket 17 (plan 4.3, 4.4): the opening switcher in the study header, the "?" sheet of the screen's keys,
 // H (Hint), S (Skip), F (flip, Explore) and M (sound), all through one key filter (src/keys.ts): a key is the page's
@@ -253,15 +252,7 @@ test.describe('the "?" sheet', () => {
   });
 
   test('the bot game: /, M and the marks', async ({ page }) => {
-    const tree = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
-    const band = oneTree(tree);
-    let leaf = band.nodes.root.children[0];
-    while (band.nodes[leaf].children.length) leaf = band.nodes[leaf].children[0];
-    await installFakeSupabase(page);
-    await installScriptedBot(page, plainBot());
-    await page.goto(`/?engine=${SCRIPTED_BOT_URL}#/learn/italian?node=${leaf}`);
-    await page.getByTestId('play-on').click({ timeout: 15_000 });
-    await expect(page.getByTestId('game-resign')).toBeVisible(WAIT);
+    await openBotGame(page);
     await blur(page);
     await page.keyboard.press('?');
     await expect(sheet(page)).toBeVisible();
@@ -272,7 +263,6 @@ test.describe('the "?" sheet', () => {
 });
 
 const DAY = 86_400_000;
-const treeOf = (id: string) => JSON.parse(readFileSync(new URL(`../src/data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree;
 
 /**
  * A record with moves due: 3 in the Ruy Lopez and 2 in the Sicilian (none of them a move of another opening's),
@@ -438,12 +428,8 @@ const MASTERS: MastersFile = {
 };
 
 test('Masters: "?" lists S, Enter, M and the marks; S plays the master\'s move', async ({ page }) => {
-  await page.route('**/src/data/italian.masters.json*', (route) =>
-    route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(MASTERS)}` }),
-  );
-  await installFakeSupabase(page);
-  await page.goto('/?seed=42#/learn/italian?mode=practice');
-  await expect(status(page)).toHaveText('Your move', WAIT);
+  await serveMasters(page, MASTERS);
+  await openPractice(page);
   await page.getByTestId('practice-kind-masters').click();
   const guessStatus = page.getByTestId('guess-status');
   await expect(guessStatus).toHaveText('Your move', WAIT);

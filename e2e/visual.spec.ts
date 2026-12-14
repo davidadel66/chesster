@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { SCREENS } from './screens';
+import { SCREENS, movingPictures } from './screens';
 
 // ui-ux ticket 29: asserted visual baselines of the settled screens, once the UI/UX pass's look had settled (ui-ux
 // decisions #9: none while it changed). Each screen of e2e/screens.ts named below, at 1440×900 and 390×844, in the
@@ -77,7 +77,9 @@ async function compare(page: Page, name: string, size: { width: number; height: 
   await expect(page).toHaveScreenshot(file, {
     fullPage: screen.fullPage ?? false,
     animations: 'disabled',
-    mask: [page.locator('.g-canvas'), page.getByTestId('landing').locator('.hero-board')],
+    mask: movingPictures(page),
+    // A whole-page shot is taken until two in a row match: under a loaded machine that outlasts expect's 5 s.
+    timeout: 30_000,
     // They held pixel for pixel over runs; 0.1% leaves room for a stray anti-aliased edge, never a moved block.
     maxDiffPixelRatio: 0.001,
   });

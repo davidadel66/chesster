@@ -10,7 +10,7 @@ import { matchGame } from '../src/games/match';
 import type { PlayedGame } from '../src/games/match';
 import { sanToUci } from '../src/games/lichess';
 import type { GameSummary } from '../src/progress/progress';
-import { lineMoves, sanLine } from '../src/tree/format';
+import { lineMoves, mainLineLeaf, sanLine } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { DEFAULT_FILTERS, RESULT_LABEL, SPEED_LABEL, analysedGames, filterGames, formatPercent, headline, stageMeta, stageRows, stageValue } from '../src/analysis/aggregate';
@@ -34,11 +34,7 @@ const SICILIAN = JSON.parse(readFileSync(new URL('../src/data/sicilian.tree.json
 const band = oneTree(TREE);
 const trunk = sanLine(TREE.trunk);
 const first = band.nodes[band.nodes.root.children[0]];
-const firstLeaf = (() => {
-  let id = band.nodes.root.children[0];
-  while (band.nodes[id].children.length) id = band.nodes[id].children[0];
-  return id;
-})();
+const firstLeaf = mainLineLeaf(band);
 
 /** A day ago, give or take: inside the page's default 3 months. */
 const RECENT = Date.now() - 86_400_000;

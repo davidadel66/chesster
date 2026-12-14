@@ -1,49 +1,14 @@
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
-import { oneTree } from '../src/tree/types';
-import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
-import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
-import { linePlayed, openPractice, status, yourMoveAfter } from './practice';
+import { linePlayed, openBotGame, openPractice, playLine, status, treeOf } from './practice';
 
 // ui-ux ticket 24 (plan 8.2, 8.3, 8.7): type a move after "/" (Practice and the bot game), an "Analyse" link to
 // Lichess's analysis board (Explore, after a line, after a game), and your own marks: a right-click rings a square,
 // a right-drag draws an arrow, both in Lichess's colours by the key held, cleared by the next position.
 
 const WAIT = { timeout: 15_000 };
-
-const treeOf = (id: string) => JSON.parse(readFileSync(new URL(`../src/data/${id}.tree.json`, import.meta.url), 'utf8')) as OpeningTree;
-/** A bot game (scripted bot) from the end of the Italian's first leaf in Explore; waits for your move. */
-async function openBotGame(page: Page): Promise<void> {
-  const band = oneTree(treeOf('italian'));
-  let leaf = band.nodes[band.rootId].children[0];
-  while (band.nodes[leaf].children.length) leaf = band.nodes[leaf].children[0];
-  await installFakeSupabase(page);
-  await installScriptedBot(page, plainBot());
-  await page.goto(`/?engine=${SCRIPTED_BOT_URL}#/learn/italian?node=${leaf}`);
-  await page.getByTestId('play-on').click(WAIT);
-  await expect(page.getByTestId('game-resign')).toBeVisible(WAIT);
-}
-
-
-/** Plays the line in hand, cleanly by clicks, until it is complete; before each move, `asked` looks at the page. */
-async function playLineToEnd(page: Page, asked: () => Promise<void> = async () => {}): Promise<void> {
-  const tree = treeOf('italian');
-  const band = oneTree(tree);
-  for (let guard = 0; guard < 40; guard++) {
-    await expect(status(page)).toHaveText(/^\s*(Your move|Line complete!|Session done.*)\s*$/, WAIT);
-    if ((await status(page).textContent())?.trim() !== 'Your move') return;
-    await asked();
-    const { moves } = await linePlayed(page);
-    const uci = yourMoveAfter(tree, band, moves);
-    await page.locator(`.practice-board [data-square="${uci.slice(0, 2)}"]`).click();
-    await page.locator(`.practice-board [data-square="${uci.slice(2, 4)}"]`).click();
-    await expect.poll(async () => (await linePlayed(page)).moves.length).toBeGreaterThan(moves.length);
-  }
-  throw new Error('the line never completed');
-}
 
 /** react-chessboard's inner square div (the one `squareStyles` styles): its images. */
 const squareImage = (board: Locator, square: string) =>
@@ -111,9 +76,8 @@ test.describe('your marks', () => {
 
 /** The FEN after the Italian's trunk (1.e4 e5 2.Nf3 Nc6 3.Bc4): the root position Explore opens on. */
 function italianRoot(): string {
-  const tree = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
   const chess = new Chess();
-  for (const uci of tree.trunk) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
+  for (const uci of treeOf('italian').trunk) chess.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci[4] });
   return chess.fen();
 }
 
@@ -136,8 +100,11 @@ test.describe('Analyse on Lichess', () => {
   test('Practice: none while a move is asked; after a line, a quiet "Analyse" on its final position', async ({ page }) => {
     await openPractice(page);
     const analyse = page.getByRole('link', { name: 'Analyse' });
-    await playLineToEnd(page, async () => {
-      await expect(analyse).toHaveCount(0);
+    await playLine(page, {
+      board: '.practice-board',
+      before: async () => {
+        await expect(analyse).toHaveCount(0);
+      },
     });
     await expect(page.getByTestId('practice-next')).toBeVisible();
     const { fen } = await linePlayed(page);

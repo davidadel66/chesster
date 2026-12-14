@@ -1,10 +1,11 @@
 import { readFileSync } from 'node:fs';
-import AxeBuilder from '@axe-core/playwright';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { materialDiff } from '../src/tree/material';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
+import { expectNoSeriousAxe } from './axe';
+import { arrowStrokes, contrast, luminance, rgb, tokenColour } from './colours';
 import { SCREENS } from './screens';
 
 // ui-ux ticket 22 (ADR 0018): the app follows a dark system setting, with no toggle. Under `colorScheme: 'dark'`
@@ -15,54 +16,14 @@ import { SCREENS } from './screens';
 const screen = (name: string) => SCREENS.find((s) => s.name === name)!;
 const WAIT = { timeout: 15_000 };
 
-// e2e is typechecked without the DOM lib: page-side probes see the browser through these shapes.
+// e2e is typechecked without the DOM lib: page-side probes see the browser through this shape.
 interface Probe {
-  document: {
-    documentElement: unknown;
-    body: { appendChild(e: unknown): void; removeChild(e: unknown): void };
-    createElement(t: string): { style: { color: string } };
-  };
-  getComputedStyle(e: unknown): {
-    getPropertyValue(p: string): string;
-    color: string;
-    backgroundColor: string;
-    backgroundImage: string;
-    filter: string;
-  };
+  getComputedStyle(e: unknown): { color: string; backgroundColor: string; backgroundImage: string; filter: string };
 }
-
-/** A colour token as the browser computes a colour (`rgb(…)` / `rgba(…)`). */
-const tokenColour = (page: Page, token: string) =>
-  page.evaluate((t) => {
-    const g = globalThis as unknown as Probe;
-    const probe = g.document.createElement('span');
-    probe.style.color = g.getComputedStyle(g.document.documentElement).getPropertyValue(t).trim();
-    g.document.body.appendChild(probe);
-    const colour = g.getComputedStyle(probe).color;
-    g.document.body.removeChild(probe);
-    return colour;
-  }, token);
 
 const css = (loc: Locator, prop: 'backgroundColor' | 'backgroundImage' | 'color' | 'filter') =>
   loc.evaluate((el, p) => (globalThis as unknown as Probe).getComputedStyle(el)[p], prop);
 const bodyBackground = (page: Page) => css(page.locator('body'), 'backgroundColor');
-
-/** [r, g, b] of a computed `rgb()` / `rgba()` colour. */
-function rgb(colour: string): [number, number, number] {
-  const m = /rgba?\((\d+),\s*(\d+),\s*(\d+)/.exec(colour);
-  if (!m) throw new Error(`not an rgb colour: ${colour}`);
-  return [Number(m[1]), Number(m[2]), Number(m[3])];
-}
-
-/** WCAG relative luminance and contrast ratio of two computed colours. */
-const luminance = (c: string) => {
-  const [r, g, b] = rgb(c).map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
-const contrast = (a: string, b: string) => {
-  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (hi + 0.05) / (lo + 0.05);
-};
 
 /** The edge round one of Black's pictures: the colour of the first `drop-shadow(…)` in its computed filter. */
 async function edgeColour(picture: Locator): Promise<string> {
@@ -93,11 +54,7 @@ test.describe('dark system', () => {
       const bg = await bodyBackground(page);
       expect(bg, 'the page is --bg').toBe(await tokenColour(page, '--bg'));
       expect(luminance(bg), 'and --bg is dark').toBeLessThan(0.02);
-      const results = await new AxeBuilder({ page }).analyze();
-      const serious = results.violations
-        .filter((v) => v.impact === 'serious' || v.impact === 'critical')
-        .map((v) => `${v.impact} ${v.id}: ${v.nodes.map((n) => `${n.target.join(' ')} (${(n.failureSummary ?? '').replace(/\s+/g, ' ').slice(0, 160)})`).slice(0, 4).join(' | ')}`);
-      expect(serious).toEqual([]);
+      await expectNoSeriousAxe(page);
     });
   }
 
@@ -107,8 +64,7 @@ test.describe('dark system', () => {
     await page.getByTestId('book-habit-show').click();
     const dialog = page.getByTestId('game-dialog');
     await expect(dialog).toBeVisible();
-    const results = await new AxeBuilder({ page }).include('[data-testid="game-dialog"]').analyze();
-    expect(results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).slice(0, 4).join(' | ')}`)).toEqual([]);
+    await expectNoSeriousAxe(page, { include: '[data-testid="game-dialog"]' });
   });
 
   test('the "as Black" king and the Black pieces White has taken carry a light edge at least 3:1 on the page', async ({ page }) => {
@@ -154,9 +110,7 @@ test.describe('dark system', () => {
 
   test("Explore's reply arrows are not the light theme's ink: they are the dark --text", async ({ page }) => {
     await screen('explore').open(page);
-    const strokes = await page.locator('path[marker-end*="-arrowhead-"]').evaluateAll((els) =>
-      els.map((el) => (globalThis as unknown as Probe).getComputedStyle(el).getPropertyValue('stroke')),
-    );
+    const strokes = await arrowStrokes(page);
     expect(strokes.length, 'the root has replies').toBeGreaterThan(1);
     const ink = rgb(await tokenColour(page, '--text'));
     for (const stroke of strokes) {
@@ -178,9 +132,7 @@ test.describe('light system', () => {
     expect(await css(bar.locator('.eval-bar-white'), 'backgroundColor'), 'its white half').toBe('rgb(255, 255, 255)');
     const board = page.locator('.board-wrapper').first();
     expect({ light: await css(board.locator('[data-square="h1"]'), 'backgroundColor'), dark: await css(board.locator('[data-square="a1"]'), 'backgroundColor') }).toEqual(WOOD);
-    const strokes = await page.locator('path[marker-end*="-arrowhead-"]').evaluateAll((els) =>
-      els.map((el) => (globalThis as unknown as Probe).getComputedStyle(el).getPropertyValue('stroke')),
-    );
+    const strokes = await arrowStrokes(page);
     expect(strokes.length).toBeGreaterThan(1);
     for (const stroke of strokes) expect(rgb(stroke)).toEqual(rgb(LIGHT_INK));
 

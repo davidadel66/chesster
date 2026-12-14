@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import type { SoundName } from '../../src/sound/synth';
 
 // Board sound in e2e (ui-ux 13, 14): a fake AudioContext (always running, its nodes no-ops) stands in for Web Audio;
 // every play that starts tells the window (`chesster:sound`), and the fake keeps each in `window.__sounds`.
@@ -77,7 +78,7 @@ export async function installFakeAudio(page: Page): Promise<void> {
 
 /** A sound that played: its name, gain and delay (`SoundEventDetail`). */
 export interface Heard {
-  name: string;
+  name: SoundName;
   gain: number;
   delayMs: number;
 }

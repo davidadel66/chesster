@@ -1,22 +1,22 @@
-import { readFileSync } from 'node:fs';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { displayName, lineNames } from '../src/practice/names';
 import { localDate } from '../src/progress/progress';
 import { bandLineKeys, punishKeys, yourMoveKeys } from '../src/tree/annotations';
+import { mainLineLeaf } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
-import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 import { FAKE_ENGINE_URL, installFakeEngine } from './fakes/engine';
+import { storeProgress } from './fakes/storage';
+import { treeOf } from './practice';
 
 // The site header (SiteHeader): the same brand and three links in the same order on every page, the current
 // page marked, the account chip ("Sign in" / "Profile"); the landing's one call to action; Practise links
 // that open Practice (`?mode=practice`); and phone width. Supabase is the fake in e2e/fakes/account.ts.
 
-const PROGRESS_KEY = 'chess-tree:progress';
-const ITALIAN = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
+const ITALIAN = treeOf('italian');
 const italianTree = oneTree(ITALIAN);
-const SICILIAN = JSON.parse(readFileSync(new URL('../src/data/sicilian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
+const SICILIAN = treeOf('sicilian');
 const sicilianTree = oneTree(SICILIAN);
 
 /** The pages that carry the header, with the link that is the current page on each (null: none). */
@@ -42,17 +42,6 @@ async function open(page: Page, hash: string, ready: string): Promise<void> {
   // The gallery's lazy chunk and its three.js stage under SwiftShader can take over 5s when the suite runs in
   // parallel (5.7s measured), so this wait gets more than the default.
   await expect(page.getByTestId(ready).first()).toBeVisible({ timeout: 30_000 });
-}
-
-/** Stores `record` as the progress record before the app first loads. */
-async function storeProgress(page: Page, record: unknown): Promise<void> {
-  await page.addInitScript(
-    ({ key, value }) => {
-      const g = globalThis as unknown as { localStorage: { getItem(k: string): string | null; setItem(k: string, v: string): void } };
-      if (g.localStorage.getItem(key) === null) g.localStorage.setItem(key, value);
-    },
-    { key: PROGRESS_KEY, value: JSON.stringify(record) },
-  );
 }
 
 const learning = (last: number) => ({ state: 'learning', clean: 1, due: '2026-10-07', last });
@@ -544,11 +533,7 @@ test('every route sets the tab title: the page, then the app', async ({ page }) 
 test('the study app titles the tab with the opening and Explore, Practice or a bot game', async ({ page }) => {
   await installFakeSupabase(page);
   await installFakeEngine(page, []);
-  const leaf = (() => {
-    let id = italianTree.nodes.root.children[0];
-    while (italianTree.nodes[id].children.length > 0) id = italianTree.nodes[id].children[0];
-    return id;
-  })();
+  const leaf = mainLineLeaf(italianTree);
   await open(page, `?engine=${FAKE_ENGINE_URL}#/learn/italian?node=${leaf}`, 'end-of-line');
   await expect(page).toHaveTitle('Italian Game · Explore · chesster');
   await page.getByTestId('mode-practice').click();

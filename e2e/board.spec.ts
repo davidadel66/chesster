@@ -2,8 +2,10 @@ import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 import { analysedFixtures } from './fakes/analysis';
+import { tokenColour } from './colours';
 import { SCRIPTED_BOT_URL, installScriptedBot } from './fakes/engine';
-import { openPractice, status } from './practice';
+import { storePrefs } from './fakes/storage';
+import { clickMove, openPractice, status } from './practice';
 
 // ui-ux ticket 12 (board basics): a picked piece shows where it can go (a dot, a ring on a capture), a king in
 // check glows, the board's colours come from tokens with four presets on <html data-board>, the board has a focus
@@ -13,8 +15,7 @@ const WAIT = { timeout: 15_000 };
 
 /** Plays `uci` by two clicks, then waits for the opponent's reply. */
 async function play(page: Page, uci: string): Promise<void> {
-  await page.locator(`.practice-board [data-square="${uci.slice(0, 2)}"]`).click();
-  await page.locator(`.practice-board [data-square="${uci.slice(2, 4)}"]`).click();
+  await clickMove(page.locator('.practice-board'), uci);
   await expect(status(page)).toHaveText('Your move', WAIT);
 }
 
@@ -133,29 +134,8 @@ test('bot game: the bot’s check glows under your king, and a picked piece show
   expect(marks.e1, 'picked and in check: the tint and the glow together').toEqual({ tint: 'select', marks: ['check'] });
 });
 
-/**
- * Picks a board preset before the app runs, the way the settings gear saves it (ui-ux 14): the app reads
- * `chess-tree:prefs` at startup and sets <html data-board> (an unknown preset is wood).
- */
-async function boardPreset(page: Page, preset: string): Promise<void> {
-  await page.addInitScript((p) => {
-    const g = globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } };
-    g.localStorage.setItem('chess-tree:prefs', JSON.stringify({ sound: 'on', board: p }));
-  }, preset);
-}
-
-/** A colour token's value as the browser computes a colour (rgb()/rgba()), for comparing with computed styles. */
-const tokenColour = (page: Page, token: string) =>
-  page.evaluate((t) => {
-    const doc = (globalThis as unknown as { document: { documentElement: unknown; body: { appendChild(e: unknown): void; removeChild(e: unknown): void }; createElement(t: string): { style: { color: string } } } }).document;
-    const view = globalThis as unknown as { getComputedStyle(e: unknown): { getPropertyValue(p: string): string; color: string } };
-    const probe = doc.createElement('span');
-    probe.style.color = view.getComputedStyle(doc.documentElement).getPropertyValue(t).trim();
-    doc.body.appendChild(probe);
-    const colour = view.getComputedStyle(probe).color;
-    doc.body.removeChild(probe);
-    return colour;
-  }, token);
+/** Picks a board preset before the app runs, the way the settings gear saves it (ui-ux 14; an unknown preset is wood). */
+const boardPreset = (page: Page, preset: string) => storePrefs(page, { sound: 'on', board: preset });
 
 /** The board's colours as drawn: a light and a dark square (h1, a1 from White's side) and their coordinates. */
 const drawn = (board: Locator) =>

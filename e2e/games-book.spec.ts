@@ -7,31 +7,13 @@ import { afterBookCurve, bookExits, dumbbell, habitAndMore, habitHeading, hotspo
 import { gameDrill, moveSentence } from '../src/analysis/oneGame';
 import { playUci } from '../src/tree/format';
 import { GAMES_EXEMPT, boxesIn } from './cardless';
+import { tokenColour } from './colours';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
-import { LONG, SHORT, analysedFixtures } from './fakes/analysis';
-import type { FixtureSpec } from './fakes/analysis';
+import { NINE_GAMES, analysedFixtures } from './fakes/analysis';
 
 // game-analysis 06: the Book & after book body over seeded games and rows (e2e/fakes/analysis.ts, the real
 // derivation), every number from the pure aggregations (src/analysis/book.ts) over the same games.
-
-const base = { site: 'lichess', speed: 'blitz', drift: [0, 0.2, 0] } as const;
-/**
- * Nine games: a Queen's Gambit habit (5.d5 graded inaccuracy or worse after the book in three games), a King's
- * Pawn Game with two inaccuracies, each seen once (a slip and one more hotspot, no habit), and two Italian games
- * (no hotspot; under 3: no dumbbell row).
- */
-const SPECS: FixtureSpec[] = [
-  { ...base, id: 'qa', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'loss', daysAgo: 2, book: 8, drift: [-0.6, 0.2, 0], inaccuracy: 'afterBook', nodeId: 'qg-exit-a' },
-  { ...base, id: 'qb', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'draw', daysAgo: 4, book: 8, drift: [-0.4, 0.2, 0], inaccuracy: 'afterBook', nodeId: 'qg-exit-b' },
-  { ...base, id: 'qc', moves: LONG, side: 'white', openingId: 'queens-gambit', result: 'win', daysAgo: 6, book: 8, drift: [-0.5, 0.2, 0], blunder: 'afterBook', leftFirst: 'opponent' },
-  { ...base, id: 'qd', moves: LONG.slice(0, 60), side: 'white', openingId: 'queens-gambit', result: 'win', daysAgo: 8, book: 10, drift: [-0.2, 0.2, 0], leftFirst: 'line-ended' },
-  { ...base, id: 'ka', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'loss', daysAgo: 3, book: 6, drift: [0.4, 0, 0], inaccuracy: 'afterBook', nodeId: 'kp-exit' },
-  { ...base, id: 'kb', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'win', daysAgo: 5, book: 6, drift: [0.3, 0, 0] },
-  { ...base, id: 'kc', moves: SHORT, side: 'black', openingId: 'kings-pawn', result: 'win', daysAgo: 7, book: 8, drift: [0.5, 0, 0], inaccuracy: 'afterBook', leftFirst: 'opponent', nodeId: 'kp-exit-c' },
-  { ...base, id: 'ia', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'draw', daysAgo: 9, book: 8, drift: [-0.1, 0, 0] },
-  { ...base, id: 'ib', moves: SHORT.slice(0, 30), side: 'white', openingId: 'italian', result: 'win', daysAgo: 10, book: 8, drift: [0.1, 0, 0] },
-];
 
 /** `learnHash(id, { node }, 'practice')` (src/route.ts needs the DOM's types, so written out here). */
 const learnHash = (id: string, at: { node: string }, mode: 'practice') => `#/learn/${id}?node=${at.node}&mode=${mode}`;
@@ -46,7 +28,7 @@ const pageOverflow = (page: Page) =>
 const SHOTS = process.env.GA06_SHOTS; // a directory: the screenshots for the review
 
 async function seededPage(page: Page) {
-  const fixtures = analysedFixtures(Date.now(), SPECS);
+  const fixtures = analysedFixtures(Date.now(), NINE_GAMES);
   const fake = await installFakeSupabase(page, { remote: EMPTY_RECORD, connections: [fresh()], games: fixtures.games, analysis: fixtures.analysis });
   await presetSignedIn(page, fake);
   await page.goto('/#/games');
@@ -201,24 +183,13 @@ test('390px wide: the openings a row of tabs, the habit’s boards stacked, no s
 
 // ---- Card-less (ui-ux 09, plan 6.2): lines, spacing and type; the costliest habit the page's one tinted band. ----
 
-/** A colour token as the browser computes it (`rgb(…)`). */
-const tokenRgb = (page: Page, token: string) =>
-  page.evaluate((t) => {
-    const d = (globalThis as unknown as { document: { createElement(t: string): { style: Record<string, string> }; body: { append(e: unknown): void } } }).document;
-    const probe = d.createElement('i');
-    probe.style.color = `var(${t})`;
-    d.body.append(probe);
-    const rgb = (globalThis as unknown as { getComputedStyle(e: unknown): { color: string } }).getComputedStyle(probe).color;
-    (probe as unknown as { remove(): void }).remove();
-    return rgb;
-  }, token);
 const css = (l: Locator, prop: string) => l.evaluate((e, p) => (globalThis as unknown as { getComputedStyle(e: unknown): Record<string, string> }).getComputedStyle(e)[p], prop);
 
 test('card-less at 1440×900: only the costliest habit is tinted; no section, tile, opening row, chart or list draws a border or a shadow; one filled button', async ({ page }) => {
   await seededPage(page);
   const main = page.getByTestId('games-page').locator('main');
   const habit = page.getByTestId('book-habit');
-  expect(await css(habit, 'backgroundColor'), 'the habit: the one tinted band').toBe(await tokenRgb(page, '--surface-2'));
+  expect(await css(habit, 'backgroundColor'), 'the habit: the one tinted band').toBe(await tokenColour(page, '--surface-2'));
   expect(await css(habit, 'borderRadius'), 'edge to edge, no radius').toBe('0px');
   const fills = ['[data-testid="book-habit"]', '.btn-primary', '[role="tab"][aria-selected="true"]'].join(', ');
   expect(await boxesIn(main, { exempt: GAMES_EXEMPT, fills })).toEqual([]);
@@ -238,7 +209,7 @@ test('card-less at 1440×900: only the costliest habit is tinted; no section, ti
 
 test('card-less: the chosen opening has a 2px accent left rule; the stage strip has no frame, hairlines above and below, and each tab is topped by its stage colour', async ({ page }) => {
   await seededPage(page);
-  const accent = await tokenRgb(page, '--accent');
+  const accent = await tokenColour(page, '--accent');
   const chosen = page.locator('[data-testid="book-opening"][aria-pressed="true"]');
   expect(await css(chosen, 'borderLeftWidth')).toBe('2px');
   expect(await css(chosen, 'borderLeftStyle')).toBe('solid');
@@ -272,9 +243,9 @@ test('card-less: the chosen opening has a 2px accent left rule; the stage strip 
     expect(Math.abs(r.y - t.y), `${stage}: the rule tops the tab`).toBeLessThan(1);
     expect(Math.abs(r.width - t.width), `${stage}: the rule spans the tab`).toBeLessThan(1);
     expect(r.height, `${stage}: a rule, not a bar`).toBeLessThanOrEqual(4);
-    expect(await css(rule, 'backgroundColor')).toBe(await tokenRgb(page, token));
+    expect(await css(rule, 'backgroundColor')).toBe(await tokenColour(page, token));
     expect(await css(tab, 'borderRadius'), `${stage}: square`).toBe('0px');
   }
-  expect(await css(page.getByTestId('stage-book'), 'backgroundColor'), 'the focused tab: a light tint').toBe(await tokenRgb(page, '--surface-2'));
+  expect(await css(page.getByTestId('stage-book'), 'backgroundColor'), 'the focused tab: a light tint').toBe(await tokenColour(page, '--surface-2'));
   expect(await css(page.getByTestId('stage-middlegame'), 'backgroundColor'), 'the others: on the page').toBe('rgba(0, 0, 0, 0)');
 });

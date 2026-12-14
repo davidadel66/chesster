@@ -1,74 +1,28 @@
-import { readFileSync } from 'node:fs';
-import { Chess } from 'chess.js';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { chaptersOf } from '../src/practice/chapters';
 import { localDate } from '../src/progress/progress';
 import { bandLineKeys, punishKey, punishKeys } from '../src/tree/annotations';
-import { bandLine } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
-import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
+import { storeProgress } from './fakes/storage';
+import { clickMove, playLine, status, treeOf } from './practice';
 
 // ui-ux ticket 16, the daily loop (plan 4.2, 4.5): a stop's one action is the primary text button with ↵, and
 // Enter presses it (a focused button keeps the key); a punish says "Punish it" in the foot until your first try.
 // The landing's and Progress's "Review · N due" (4.1) are in e2e/header.spec.ts.
 
-const TREE = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
+const TREE = treeOf('italian');
 const BAND = oneTree(TREE);
 const WAIT = { timeout: 15_000 };
 const DAY = 86_400_000;
 
-const status = (page: Page) => page.getByTestId('drill-status');
 const lineNo = (page: Page) => page.getByTestId('practice-line-no');
 const chapterName = (page: Page) => page.getByTestId('chapter-name');
-
-/** Stores `record` as the progress record before the app first loads. */
-async function storeProgress(page: Page, record: unknown): Promise<void> {
-  await page.addInitScript((value) => {
-    const g = globalThis as unknown as { localStorage: { getItem(k: string): string | null; setItem(k: string, v: string): void } };
-    if (g.localStorage.getItem('chess-tree:progress') === null) g.localStorage.setItem('chess-tree:progress', value);
-  }, JSON.stringify(record));
-}
 
 /** Nothing in focus, as after a click on the page: Enter is then the window's. */
 const blur = (page: Page) =>
   page.evaluate(() => ((globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.()));
-
-/** The UCI moves played so far, read back from drill-line's SAN `data-line`. */
-async function movesPlayed(page: Page): Promise<string[]> {
-  const chess = new Chess();
-  const text = (await page.getByTestId('drill-line').getAttribute('data-line')) ?? '';
-  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-  return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
-}
-
-/** Your move after `moves` in the tree: the band line's, then the learner move of the node reached. */
-function yourMoveAfter(moves: string[]): string {
-  const line = bandLine(TREE, BAND);
-  if (moves.length < line.length) return line[moves.length];
-  const prefix = moves.slice(line.length).join('.');
-  const node = Object.values(BAND.nodes).find((n) => n.learnerMove && n.id === `${prefix}.${n.learnerMove.uci}`);
-  if (!node) throw new Error(`no move of yours after ${prefix}`);
-  return node.learnerMove!.uci;
-}
-
-async function clickMove(page: Page, uci: string): Promise<void> {
-  await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
-  await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
-}
-
-/** Plays the line in hand cleanly to its end by clicks. */
-async function playLine(page: Page): Promise<void> {
-  for (let k = 0; k < 40; k++) {
-    await expect(status(page)).toHaveText(/^(Your move|Line complete!|Session done.*)$/, WAIT);
-    if ((await status(page).textContent()) !== 'Your move') return;
-    const moves = await movesPlayed(page);
-    await clickMove(page, yourMoveAfter(moves));
-    await expect.poll(async () => (await movesPlayed(page)).length).toBeGreaterThan(moves.length);
-  }
-  throw new Error('the line never completed');
-}
 
 /** A stop's actions: the primary one carries ↵, the others none. */
 async function expectPrimary(page: Page, primary: string, others: string[] = []): Promise<void> {

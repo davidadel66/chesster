@@ -14,6 +14,8 @@ import { DEFAULT_POSITION } from 'chess.js';
 import type { EvalTable, Evaluation, NoteTable } from '../src/tree/types';
 import { Chess } from 'chess.js';
 import type { Square } from 'chess.js';
+import { parseRgba, relativeLuminance } from './colours';
+import { clickMove, movesPlayed, yourMoveAfter } from './practice';
 
 // Spec §4.0: e2e must not import src/data/tree.ts — read the JSON directly.
 const TREE = JSON.parse(
@@ -127,11 +129,6 @@ function isMainLineAt(tree: OpeningTree, band: BandTree, id: string, i: number):
  * or absence is asserted separately through `main-line-badge`.
  */
 const titleRe = (text: string): RegExp => new RegExp(`^\\s*${escapeRe(text)}\\s*(?:Main line\\s*)?$`);
-
-async function clickMove(page: Page, uci: string): Promise<void> {
-  await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
-  await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
-}
 
 interface PracticeStep {
   before: string[]; // moves played before this learner move
@@ -897,30 +894,6 @@ test('navigation: nav-openings opens the gallery, back returns to the landing, n
 // Split in two: the study half gates V1; the landing half gates V5 (the rebuilt landing).
 // ---------------------------------------------------------------------------------------------
 
-type Rgba = { r: number; g: number; b: number; a: number };
-
-/** Parses a computed CSS colour: `rgb(…)` / `rgba(…)`, comma or space syntax. Throws on anything else. */
-function parseRgba(css: string): Rgba {
-  const m = /^rgba?\(([^)]*)\)$/i.exec(css.trim());
-  if (!m) throw new Error(`unsupported computed colour: "${css}"`);
-  const parts = m[1].split(/[\s,/]+/).filter(Boolean);
-  if (parts.length !== 3 && parts.length !== 4) throw new Error(`unsupported computed colour: "${css}"`);
-  const num = (p: string, scale: number): number => (p.endsWith('%') ? (parseFloat(p) / 100) * scale : parseFloat(p));
-  const [r, g, b] = parts.slice(0, 3).map((p) => num(p, 255));
-  const a = parts.length === 4 ? num(parts[3], 1) : 1;
-  if ([r, g, b, a].some(Number.isNaN)) throw new Error(`unparseable computed colour: "${css}"`);
-  return { r, g, b, a };
-}
-
-/** WCAG 2.x relative luminance of the colour's RGB channels (0 = black, 1 = white). */
-function relativeLuminance({ r, g, b }: Rgba): number {
-  const lin = (c: number): number => {
-    const s = c / 255;
-    return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  };
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-}
-
 /** Exclusive luminance bounds: `min` < luminance < `max`; either may be omitted. */
 type LuminanceBounds = { min?: number; max?: number };
 
@@ -1591,8 +1564,8 @@ const drillLine = (page: Page) => page.getByTestId('drill-line');
 const lineNo = (page: Page) => page.getByTestId('practice-line-no');
 const lineName = (page: Page) => page.getByTestId('practice-line-name');
 const lineContext = (page: Page) => page.getByTestId('practice-line-context');
-/** The line's result in the foot (ADR 0015; it was a chip on the board): "{n} of {m} clean", or the session's. */
-const doneChip = (page: Page) => page.getByTestId('practice-outcome');
+/** The line's result in the foot (ADR 0015): "{n} of {m} clean", or the session's. */
+const outcome = (page: Page) => page.getByTestId('practice-outcome');
 const reviewButton = (page: Page) => page.getByTestId('practice-review');
 const reviewAnywayButton = (page: Page) => page.getByTestId('practice-review-anyway');
 const learnMoreButton = (page: Page) => page.getByTestId('practice-learn-more');
@@ -1719,7 +1692,7 @@ async function playLine(
   }
   await expect(drillStatus(page)).toHaveText(last ? /^Session done · \d+ of \d+ clean$/ : 'Line complete!', OPPONENT_WAIT);
   // The result in the foot: the line's, or the session's after the plan's last line (then its stop's line, if any).
-  await expect(doneChip(page)).toHaveText(last ? /^Session done · \d+ of \d+ clean( · All caught up.*)?$/ : /^\d+ of \d+ clean$/);
+  await expect(outcome(page)).toHaveText(last ? /^Session done · \d+ of \d+ clean( · All caught up.*)?$/ : /^\d+ of \d+ clean$/);
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(line.finalMoves));
 }
 
@@ -1739,7 +1712,7 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   await expect(lineName(page)).toHaveText('Fried Liver Attack · 7…Ke6');
   await expect(lineContext(page)).toHaveCount(0);
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
-  await expect(doneChip(page)).toBeHidden();
+  await expect(outcome(page)).toBeHidden();
   await expect(reviewButton(page)).toHaveCount(0);
 
   // 1.e4: "Black replies…" (announced, not shown) until the reply lands 550ms later.
@@ -1758,8 +1731,8 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   await playLine(page, L, { from: 1, clocked: true });
 
   // Done: the result in the success tone, the same name, and Review, Play on and Next under the board.
-  await expect(doneChip(page)).toHaveText(doneSub(L, 0));
-  await expect(doneChip(page)).toHaveAttribute('data-tone', 'success');
+  await expect(outcome(page)).toHaveText(doneSub(L, 0));
+  await expect(outcome(page)).toHaveAttribute('data-tone', 'success');
   await expect(lineName(page)).toHaveText('Fried Liver Attack · 7…Ke6');
   await expect(page.locator('.practice-foot-actions button')).toHaveText(['Why', 'Review', 'Play on', /^Next/]);
   for (const id of ['practice-hint', 'practice-skip']) await expect(page.getByTestId(id), id).toHaveCount(0);
@@ -1769,10 +1742,10 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   await page.clock.runFor(AUTO_NEXT_MS - 100);
   await page.waitForTimeout(COMMIT_MS);
   await expect(lineNo(page), '2100ms after completion').toHaveText('Line 1');
-  await expect(doneChip(page), '2100ms after completion').toBeVisible();
+  await expect(outcome(page), '2100ms after completion').toBeVisible();
   await page.clock.runFor(150);
   await expect(lineNo(page)).toHaveText('Line 2');
-  await expect(doneChip(page)).toBeHidden();
+  await expect(outcome(page)).toBeHidden();
   await expect(reviewButton(page)).toHaveCount(0);
   await expect(lineName(page), 'the next line has a name of its own').not.toHaveText(L.name);
   await expect(lineName(page)).not.toBeEmpty();
@@ -1826,8 +1799,8 @@ test('practice wrong move: a wrong target says Not quite, flashes red and keeps 
   await expect(slip(page)).toHaveCount(0);
   await playLine(page, L, { from: 1 });
 
-  await expect(doneChip(page)).toHaveText(doneSub(L, 1));
-  await expect(doneChip(page), 'one slip is no alarm (ADR 0015)').toHaveAttribute('data-tone', 'neutral');
+  await expect(outcome(page)).toHaveText(doneSub(L, 1));
+  await expect(outcome(page), 'one slip is no alarm (ADR 0015)').toHaveAttribute('data-tone', 'neutral');
   await expect(live, 'the result is announced').toHaveText(`Line complete! ${doneSub(L, 1)}`);
   await expect(lineName(page)).toHaveText(L.name);
 });
@@ -1914,7 +1887,7 @@ test('practice illegal move: an illegal attempt also says Not quite; it and a le
 
   // The right move, then the rest of the line: one slip in all (§8.12).
   await playLine(page, L, { afterWrong: true });
-  await expect(doneChip(page)).toHaveText(doneSub(L, 1));
+  await expect(outcome(page)).toHaveText(doneSub(L, 1));
 });
 
 const slip = (page: Page) => page.getByTestId('practice-slip');
@@ -2007,7 +1980,7 @@ test('practice slip: a wrong move with an eval in the data shows the struck move
 
   // The wrong attempt is one slip in the line's result.
   await playLine(page, L, { from: found.k, afterWrong: true });
-  await expect(doneChip(page)).toHaveText(doneSub(L, 1));
+  await expect(outcome(page)).toHaveText(doneSub(L, 1));
 });
 
 test('practice hint ladder on a New move (easier-learning 02): the button reads "Hint move"; one press rings both squares, the button goes and nothing plays by itself; you play the move by hand, a slip; one slip per move; no Show move button', async ({ page }) => {
@@ -2050,7 +2023,7 @@ test('practice hint ladder on a New move (easier-learning 02): the button reads 
 
   await playLine(page, L, { from: 1, clocked: true });
   // The line's result is not clean: one slip per move.
-  await expect(doneChip(page)).toHaveText(doneSub(L, 2));
+  await expect(outcome(page)).toHaveText(doneSub(L, 2));
   // Both reviews are slips in the record; a move played first try is clean.
   const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
   expect(moves[moveKey(fenAfterMoves(first.before), first.uci)].clean, 'the move rung makes the review a slip').toBe(0);
@@ -2094,7 +2067,7 @@ test('practice miss on a New move (easier-learning 02): the first wrong try ring
   await playLine(page, L, { from: 1, clocked: true });
 
   // One slip in the line's result, and the miss is the move's review: a slip.
-  await expect(doneChip(page)).toHaveText(doneSub(L, 1));
+  await expect(outcome(page)).toHaveText(doneSub(L, 1));
   const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
   expect(moves[moveKey(fenAfterMoves(first.before), first.uci)].clean, 'the miss makes the review a slip').toBe(0);
   expect(moves[moveKey(fenAfterMoves(second.before), second.uci)].clean, 'first try: clean').toBe(1);
@@ -2152,8 +2125,8 @@ test('practice also good on a New move (easier-learning 05): 1.d4, within 20 cp 
   await clickMove(page, first.uci);
   await clockedReply(page, second.before);
   await playLine(page, L, { from: 1, clocked: true });
-  await expect(doneChip(page)).toHaveText(doneSub(L, 0));
-  await expect(doneChip(page)).toHaveAttribute('data-tone', 'success');
+  await expect(outcome(page)).toHaveText(doneSub(L, 0));
+  await expect(outcome(page)).toHaveAttribute('data-tone', 'success');
   const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
   expect(moves[moveKey(fenAfterMoves(first.before), first.uci)].clean, 'an also-good try on a New move is no slip').toBe(1);
 });
@@ -2471,7 +2444,7 @@ test('practice shell at 1440 × 900: This line | the 680 board under its one-lin
   await expect(lineNo(page)).toHaveText('Line 1');
   await expect(reviewAnywayButton(page), 'not caught up').toHaveCount(0);
   await expect(learnMoreButton(page), 'not at the New allowance').toHaveCount(0);
-  await expect(doneChip(page)).toBeHidden();
+  await expect(outcome(page)).toBeHidden();
   await expect(reviewButton(page)).toHaveCount(0);
 });
 
@@ -2602,7 +2575,7 @@ test('practice, your pieces only: a black piece can be neither selected nor drag
 
   // No slip was counted: the line completes clean.
   await playLine(page, L);
-  await expect(doneChip(page)).toHaveText(doneSub(L, 0));
+  await expect(outcome(page)).toHaveText(doneSub(L, 0));
 });
 
 test('practice review: at the end of a line, Review opens Explore on the completed leaf (ancestors expanded) with its why-note; Practice again starts a fresh session', async ({ page }) => {
@@ -3434,9 +3407,9 @@ test('25 practice another opening: the seed-42 London line played by clicks comp
   await enterPractice(page);
 
   await playLine(page, L);
-  await expect(doneChip(page)).toHaveText(/^\d+ of \d+ clean$/);
+  await expect(outcome(page)).toHaveText(/^\d+ of \d+ clean$/);
   await expect(lineName(page)).toHaveText(L.name);
-  await expect(doneChip(page)).toHaveText(doneSub(L, 0));
+  await expect(outcome(page)).toHaveText(doneSub(L, 0));
 });
 
 // black-side ticket 03: a Black opening end to end in Explore (ticket 04 faces it from Black's side, below). Since
@@ -3699,9 +3672,9 @@ test("black-side practice: #/learn/sicilian, seed 42 — White plays 1.e4 first;
 
   // The rest of the line by clicks.
   await playLine(page, L, { from: 1, clocked: true });
-  await expect(doneChip(page)).toHaveText(/^\d+ of \d+ clean$/);
+  await expect(outcome(page)).toHaveText(/^\d+ of \d+ clean$/);
   await expect(lineName(page)).toHaveText('Kalashnikov Variation · 6.N1c3');
-  await expect(doneChip(page)).toHaveText(doneSub(L, 0));
+  await expect(outcome(page)).toHaveText(doneSub(L, 0));
 
   // Review this line: Explore on the Sicilian as Black, at that line's leaf, with its why-note.
   const moves = lineMoves(tree, band, L.leafId);
@@ -3781,9 +3754,9 @@ test('sicilian practice: seed 42 — White plays 1.e4 first, you play c5, and th
   // You play c5, White replies from the tree, and the line goes on to its end by clicks.
   expect(L.finalMoves.slice(0, 2), 'data: the line starts 1.e4 c5').toEqual(['e2e4', 'c7c5']);
   await playLine(page, L, { clocked: true });
-  await expect(doneChip(page)).toHaveText(/^\d+ of \d+ clean$/);
+  await expect(outcome(page)).toHaveText(/^\d+ of \d+ clean$/);
   await expect(lineName(page)).toHaveText('Kalashnikov Variation · 6.N1c3');
-  await expect(doneChip(page)).toHaveText(doneSub(L, 0));
+  await expect(outcome(page)).toHaveText(doneSub(L, 0));
 });
 
 // black-openings ticket 05 (ADR 0002): the five openings "as Black" are gone, and old links to them fail cleanly.
@@ -4032,24 +4005,6 @@ test('progress with storage blocked: Practice still works, and #/progress shows 
 // "Review anyway". A slipped line still comes back after two others. The panel shows "Due today: N" and
 // "New this session: x/10" in place of the round bar.
 // ---------------------------------------------------------------------------------------------
-
-/** The UCI moves played so far in Practice, read back from drill-line's SAN `data-line` ("1.e4 e5 2.Nf3 …"). */
-async function movesPlayed(page: Page): Promise<string[]> {
-  const chess = new Chess();
-  const text = (await drillLine(page).getAttribute('data-line')) ?? '';
-  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-  return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
-}
-
-/** Your move after `moves` in the level's tree: the band line's, then the learner move of the node reached. */
-function yourMoveAfter(tree: OpeningTree, band: BandTree, moves: string[]): string {
-  const line = bandLine(tree, band);
-  if (moves.length < line.length) return line[moves.length];
-  const prefix = moves.slice(line.length).join('.');
-  const node = Object.values(band.nodes).find((n) => n.learnerMove && n.id === `${prefix}.${n.learnerMove.uci}`);
-  if (!node) throw new Error(`no move of yours after ${prefix}`);
-  return node.learnerMove!.uci;
-}
 
 /**
  * Plays whichever line Practice is on, by clicks, cleanly: at each "Your move" the tree's move for the
@@ -4445,11 +4400,11 @@ test('session plan: with every line due the session list shows 8 lines by name, 
   expect(await rowStates(page)).toEqual(['clean', 'clean', 'clean', 'clean', ...Array(4).fill('skipped')]);
   await expectGoalRing(page);
   // The end of the session: the result in the foot, beside its one action. It stays.
-  await expect(doneChip(page)).toHaveText('Session done · 4 of 4 clean');
+  await expect(outcome(page)).toHaveText('Session done · 4 of 4 clean');
   await expect(page.locator('.practice-foot-actions button')).toHaveText(['Keep going ↵']);
   await expect(learnMoreButton(page).or(reviewAnywayButton(page))).toHaveCount(0);
   await page.waitForTimeout(AUTO_NEXT_MS + 500);
-  await expect(doneChip(page), 'no auto-advance after the session').toHaveText('Session done · 4 of 4 clean');
+  await expect(outcome(page), 'no auto-advance after the session').toHaveText('Session done · 4 of 4 clean');
   if (SHELL_SHOTS) await page.screenshot({ path: `${SHELL_SHOTS}/end-of-session-1440.png` });
   await page.screenshot({ path: 'test-results/practice-session-done.png' });
 
@@ -4985,7 +4940,7 @@ test('practice This line: a move you play by hand gains its cue under its row; a
   await expect(thisLine(page).locator('[data-slip]')).toHaveCount(1);
   await expect(thisLine(page).getByTestId('line-cue'), 'a cue under every move you played by hand').toHaveCount(L1.steps.length);
   await expect(thisLine(page).locator('[data-replayed]'), 'Line 1 has no replay').toHaveCount(0);
-  await expect(doneChip(page)).toHaveText(doneSub(L1, 1));
+  await expect(outcome(page)).toHaveText(doneSub(L1, 1));
 
   // Line 2: the replay (skipped with Space) up to your first move not yet played. Your replayed moves are
   // muted and have no cue; the fork reply is accented.
@@ -5078,8 +5033,8 @@ test('practice Why (easier-learning 04): after 1.e4 by hand, Why shows its note 
 
   // The rest of the line: every move clean, though Why was pressed.
   await playLine(page, L, { from: 2, clocked: true });
-  await expect(doneChip(page), 'Why costs nothing').toHaveText(doneSub(L, 0));
-  await expect(doneChip(page)).toHaveAttribute('data-tone', 'success');
+  await expect(outcome(page), 'Why costs nothing').toHaveText(doneSub(L, 0));
+  await expect(outcome(page)).toHaveAttribute('data-tone', 'success');
 
   // The end of the line: Why beside Review, Play on and Next; open, it holds the next line past 2.2s.
   await expect(footButtons(page)).toHaveText(['Why', 'Review', 'Play on', /^Next/]);
@@ -5088,11 +5043,11 @@ test('practice Why (easier-learning 04): after 1.e4 by hand, Why shows its note 
   await page.clock.runFor(AUTO_NEXT_MS + 500);
   await page.waitForTimeout(COMMIT_MS);
   await expect(lineNo(page), 'the next line waits while the note is open').toHaveText('Line 1');
-  await expect(doneChip(page), 'the open note takes the result’s place').toHaveCount(0);
+  await expect(outcome(page), 'the open note takes the result’s place').toHaveCount(0);
   // Closed, the result is back and the next line goes on.
   await page.keyboard.press('Escape');
   await expect(practiceNote(page)).toHaveCount(0);
-  await expect(doneChip(page)).toHaveText(doneSub(L, 0));
+  await expect(outcome(page)).toHaveText(doneSub(L, 0));
   await clockedNextLine(page, 2);
   await expect(whyButton(page), 'a new line: nothing played by hand yet').toHaveCount(0);
 });
@@ -5144,7 +5099,7 @@ test('practice This line notes (easier-learning 04): at 1440 wide a click on a p
 
   // The line's end: every move is clickable; open, a note holds the next line; closed, Next goes on.
   await playLine(page, L, { from: 2, clocked: true });
-  await expect(doneChip(page), 'reading notes costs nothing').toHaveText(doneSub(L, 0));
+  await expect(outcome(page), 'reading notes costs nothing').toHaveText(doneSub(L, 0));
   await expect(thisLine(page).getByRole('button')).toHaveCount(L.finalMoves.length);
   await lineCells(page).last().click();
   await expect(practiceNote(page)).toHaveText(endNote);
@@ -5240,7 +5195,7 @@ test('practice end of a line: Enter starts the next line at once; Play on starts
   // Enter: Line 2 with no time passed (the clock is paused, so the 2.2s timer has not run).
   await page.keyboard.press('Enter');
   await expect(lineNo(page)).toHaveText('Line 2');
-  await expect(doneChip(page)).toHaveCount(0);
+  await expect(outcome(page)).toHaveCount(0);
 
   // Line 2 to its end (Next only while the plan has lines after it: at the default goal it has, ui-ux 30), then Play on.
   await page.keyboard.press('Space');
@@ -5735,7 +5690,7 @@ test('progress mastery toast: every move of the Italian Game Known but 1.e4 (two
 
   // Caught up (the plan was that one line); another line anyway, the same day: no toast.
   await expect(drillStatus(page)).toHaveText('Session done · 1 of 1 clean');
-  await expect(doneChip(page), 'the stop’s line follows the session’s result').toHaveText('Session done · 1 of 1 clean · All caught up');
+  await expect(outcome(page), 'the stop’s line follows the session’s result').toHaveText('Session done · 1 of 1 clean · All caught up');
   await reviewAnywayButton(page).click();
   await playCurrentLine(page, TREE, band);
   expect(await toastsSeen(page), 'once per opening').toEqual([MASTERED, GOAL]);
@@ -6053,7 +6008,7 @@ test('Punish mode still drills a leaf mistake: with the Fried Liver punish due, 
 
   await clickMove(page, mistake.punish.uci);
   await expect(drillStatus(page)).toHaveText('Punished!');
-  await expect(doneChip(page)).toHaveText('1 of 1 clean');
+  await expect(outcome(page)).toHaveText('1 of 1 clean');
   await expect(lineName(page)).toHaveText('Fried Liver Attack · 8…Nb4?');
   await expect(cells.last()).toHaveText('Qf7#');
   await expect(cells.last()).not.toHaveAttribute('data-replayed');
@@ -6098,7 +6053,7 @@ test('Punish mode hint ladder: two presses (piece, then move) solve the punish, 
   await hint.click();
 
   await expect(drillStatus(page), 'the move rung plays the punish').toHaveText('Punished!');
-  await expect(doneChip(page)).toHaveText('0 of 1 clean');
+  await expect(outcome(page)).toHaveText('0 of 1 clean');
   const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
   expect(moves[key].clean, 'the punish is recorded as a slip').toBe(0);
 });

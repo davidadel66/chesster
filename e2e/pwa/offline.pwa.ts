@@ -1,23 +1,20 @@
 import { readFileSync } from 'node:fs';
-import { Chess } from 'chess.js';
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { bandLine } from '../../src/tree/format';
 import { oneTree } from '../../src/tree/types';
-import type { OpeningTree } from '../../src/tree/types';
 import { installFakeSupabase } from '../fakes/account';
+import * as practice from '../practice';
+import { clickMove, movesPlayed, status } from '../practice';
 
 // ui-ux ticket 21 (installable, with offline Practice), against the production build that
 // playwright.pwa.config.ts builds and serves with `vite preview`: the manifest and the service worker exist, the
 // precache holds the shell and never the engine or the gallery, and Practice works offline on an opening opened
 // once while an opening never opened says it couldn't load.
 
-const TREE = JSON.parse(readFileSync(new URL('../../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
+const TREE = practice.treeOf('italian');
 const BAND = oneTree(TREE);
 const WAIT = { timeout: 15_000 };
 const dist = (file: string) => new URL(`../../dist/${file}`, import.meta.url);
-
-const status = (page: Page) => page.getByTestId('drill-status');
 
 // The page's own globals, typed as far as these checks need (the tools' tsconfig has no DOM library).
 interface CacheLike {
@@ -47,31 +44,15 @@ async function cachedPaths(page: Page, name: RegExp): Promise<string[]> {
   }, name.source);
 }
 
-/** The UCI moves played so far, read back from drill-line's SAN `data-line`. */
-async function movesPlayed(page: Page): Promise<string[]> {
-  const chess = new Chess();
-  const text = (await page.getByTestId('drill-line').getAttribute('data-line')) ?? '';
-  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-  return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
-}
-
-/** Your move after `moves` in the tree: the band line's, then the learner move of the node reached. */
-function yourMoveAfter(moves: string[]): string {
-  const line = bandLine(TREE, BAND);
-  if (moves.length < line.length) return line[moves.length];
-  const prefix = moves.slice(line.length).join('.');
-  const node = Object.values(BAND.nodes).find((n) => n.learnerMove && n.id === `${prefix}.${n.learnerMove.uci}`);
-  if (!node) throw new Error(`no move of yours after ${prefix}`);
-  return node.learnerMove!.uci;
-}
+/** Your move after `moves` in the Italian. */
+const yourMoveAfter = (moves: string[]) => practice.yourMoveAfter(TREE, BAND, moves);
 
 /** Plays the taught move by two clicks and checks it was taken: the line grows and nothing says "Not quite". */
 async function playTaughtMove(page: Page): Promise<void> {
   await expect(status(page)).toHaveText('Your move', WAIT);
   const moves = await movesPlayed(page);
   const uci = yourMoveAfter(moves);
-  await page.locator(`.practice-board [data-square="${uci.slice(0, 2)}"]`).click();
-  await page.locator(`.practice-board [data-square="${uci.slice(2, 4)}"]`).click();
+  await clickMove(page.locator('.practice-board'), uci);
   await expect.poll(async () => (await movesPlayed(page)).slice(0, moves.length + 1)).toEqual([...moves, uci]);
   await expect(status(page)).not.toHaveText(/Not quite/);
 }

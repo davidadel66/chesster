@@ -1,85 +1,37 @@
-import { readFileSync } from 'node:fs';
-import { Chess } from 'chess.js';
 import { test, expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { linesOf } from '../src/practice/lines';
 import { localDate } from '../src/progress/progress';
-import { bandLine } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
-import type { OpeningTree } from '../src/tree/types';
-import { installFakeSupabase } from './fakes/account';
 import { FAKE_ENGINE_URL, installFakeEngine } from './fakes/engine';
+import { storeProgress } from './fakes/storage';
+import * as practice from './practice';
+import { clickMove, status } from './practice';
 
 // ui-ux ticket 02 (ADR 0015): the line's result sits in Practice's foot, not on the board, in one of three tones;
 // it survives a bot game; "not quite" never says "also"; the foot and its note stay in view on short windows; the
 // toast sits under the header; moves never break across lines; the chapter list in the session panel is a plain
 // list; This line is empty until the first move.
 
-const TREE = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
+const TREE = practice.treeOf('italian');
 const BAND = oneTree(TREE);
 const WAIT = { timeout: 15_000 };
-const PROGRESS_KEY = 'chess-tree:progress';
 
-const status = (page: Page) => page.getByTestId('drill-status');
 const outcome = (page: Page) => page.getByTestId('practice-outcome');
 const live = (page: Page) => page.getByTestId('practice-live');
 
-/** Stores `record` as the progress record before the app first loads. */
-async function storeProgress(page: Page, record: unknown): Promise<void> {
-  await page.addInitScript(
-    ({ key, value }) => {
-      const g = globalThis as unknown as { localStorage: { getItem(k: string): string | null; setItem(k: string, v: string): void } };
-      if (g.localStorage.getItem(key) === null) g.localStorage.setItem(key, value);
-    },
-    { key: PROGRESS_KEY, value: JSON.stringify(record) },
-  );
-}
+/** Practice on the Italian, seed 42, fresh unless a record was stored first, with `query` added; waits for "Your move". */
+const openPractice = (page: Page, query = '') => practice.openPractice(page, { query });
 
-/** Practice on the Italian, seed 42, fresh unless a record was stored first; waits for the first "Your move". */
-async function openPractice(page: Page, query = ''): Promise<void> {
-  await installFakeSupabase(page);
-  await page.goto(`/?seed=42${query}#/learn/italian?mode=practice`);
-  await expect(status(page)).toHaveText('Your move', WAIT);
-}
-
-/** The UCI moves played so far, read back from drill-line's SAN `data-line`. */
-async function movesPlayed(page: Page): Promise<string[]> {
-  const chess = new Chess();
-  const text = (await page.getByTestId('drill-line').getAttribute('data-line')) ?? '';
-  for (const token of text.split(' ').filter(Boolean)) chess.move(token.replace(/^\d+(\.|…)/, ''));
-  return chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? ''));
-}
-
-/** Your move after `moves` in the tree: the band line's, then the learner move of the node reached. */
-function yourMoveAfter(moves: string[]): string {
-  const line = bandLine(TREE, BAND);
-  if (moves.length < line.length) return line[moves.length];
-  const prefix = moves.slice(line.length).join('.');
-  const node = Object.values(BAND.nodes).find((n) => n.learnerMove && n.id === `${prefix}.${n.learnerMove.uci}`);
-  if (!node) throw new Error(`no move of yours after ${prefix}`);
-  return node.learnerMove!.uci;
-}
-
-async function clickMove(page: Page, uci: string): Promise<void> {
-  await page.locator(`[data-square="${uci.slice(0, 2)}"]`).click();
-  await page.locator(`[data-square="${uci.slice(2, 4)}"]`).click();
-}
+/** Your move after `moves` in the Italian. */
+const yourMoveAfter = (moves: string[]) => practice.yourMoveAfter(TREE, BAND, moves);
 
 /**
  * Plays the line in hand to its end by clicks; at the moves of yours `hinted` picks (0 = your first move by hand),
  * Hint first, which makes it a slip. Returns how many moves you played by hand.
  */
-async function playLine(page: Page, hinted: (k: number) => boolean = () => false): Promise<number> {
-  for (let k = 0; k < 40; k++) {
-    await expect(status(page)).toHaveText(/^(Your move|Line complete!|Session done.*)$/, WAIT);
-    if ((await status(page).textContent()) !== 'Your move') return k;
-    const moves = await movesPlayed(page);
-    if (hinted(k)) await page.getByTestId('practice-hint').click();
-    await clickMove(page, yourMoveAfter(moves));
-    await expect.poll(async () => (await movesPlayed(page)).length).toBeGreaterThan(moves.length);
-  }
-  throw new Error('the line never completed');
-}
+const playLine = (page: Page, hinted: (k: number) => boolean = () => false) =>
+  practice.playLine(page, { tree: TREE, before: async (k) => (hinted(k) ? page.getByTestId('practice-hint').click() : undefined) });
 
 /**
  * What the board's wrapper holds besides react-chessboard's own (the board, dnd-kit's hidden text and live region)
