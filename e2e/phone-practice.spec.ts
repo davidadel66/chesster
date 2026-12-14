@@ -107,6 +107,9 @@ test('the short header: one row of the brand, the opening’s name, the icon-onl
   for (let i = 1; i < boxes.length; i++) expect(boxes[i].x, `item ${i} after item ${i - 1}`).toBeGreaterThanOrEqual(boxes[i - 1].x + boxes[i - 1].width - 0.5);
   for (const [i, b] of boxes.entries()) if (i !== 1) expect(Math.min(b.width, b.height), `item ${i} is a 44px target`).toBeGreaterThanOrEqual(44);
   expect((await boxOf(head)).height, 'one row').toBeLessThanOrEqual(64);
+  // The name is the opening switcher (ui-ux 17), a 44px-tall target.
+  const name = head.getByTestId('opening-switch');
+  expect((await boxOf(name)).height, 'the name is a 44px target').toBeGreaterThanOrEqual(44);
 
   // The icon toggle works: Explore, then back to Practice.
   await explore.click();
@@ -321,9 +324,23 @@ test('740 × 800, the longest name with a streak: the short header is one row, t
   expect((await boxOf(header(page))).height).toBeLessThanOrEqual(64);
   await page.setViewportSize({ width: 360, height: 740 });
   await headerInOneRow(page, 360);
-  const h1 = header(page).locator('h1');
-  expect(await h1.evaluate((el) => (el as unknown as { scrollWidth: number; clientWidth: number }).scrollWidth > (el as unknown as { clientWidth: number }).clientWidth), 'cut short at 360').toBe(true);
-  expect(await h1.evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { textOverflow: string } }).getComputedStyle(el).textOverflow)).toBe('ellipsis');
+  const name = header(page).locator('.opening-switch-name');
+  expect(await name.evaluate((el) => (el as unknown as { scrollWidth: number; clientWidth: number }).scrollWidth > (el as unknown as { clientWidth: number }).clientWidth), 'cut short at 360').toBe(true);
+  expect(await name.evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { textOverflow: string } }).getComputedStyle(el).textOverflow)).toBe('ellipsis');
+  // The switcher's menu opens under the header, inside the gutters, and a pick keeps Practice.
+  await header(page).getByTestId('opening-switch').click();
+  const menu = page.getByTestId('opening-menu');
+  await expect(menu).toBeVisible();
+  const [m, h] = [await boxOf(menu), await boxOf(header(page))];
+  expect(m.y, 'under the header').toBeGreaterThanOrEqual(h.y + h.height);
+  expect(m.x).toBeGreaterThanOrEqual(8);
+  expect(m.x + m.width).toBeLessThanOrEqual(360 - 8);
+  expect(m.y + m.height).toBeLessThanOrEqual(740);
+  expect(await scrollsSideways(page)).toBe(false);
+  await menu.getByRole('menuitem', { name: /^Italian Game/ }).click();
+  await expect(header(page).locator('h1')).toHaveText('Italian Game', WAIT);
+  await expect(page).toHaveURL(/mode=practice/);
+  await headerInOneRow(page, 360);
 });
 
 test('768 × 1024 (a tablet) keeps the layout above 760px: the one header, the chapter, dots and toggle under the name (which is no button), the foot’s actions under the board; no side panels', async ({ page }) => {

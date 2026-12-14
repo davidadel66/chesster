@@ -64,6 +64,7 @@ Branch `feat/ui-ux-19` (from `feat/ui-ux` at d88f573). ADR: `docs/adr/0017-the-p
 - The loading shell (`StudyShell` in `LoadingShell.tsx`): Practice on a phone draws the short header (an inert icon toggle and the gear's place) and holds the board where it lands (same x, y, width, header height: `e2e/loading.spec.ts`).
 - Touch: the ↵ beside Next is hidden on coarse pointers; with no hover, a bar button tints only while pressed (no sticky hover).
 - The toast sits under the short header (`body:has(.app--compact) .toast-region`).
+- The opening switcher (ticket 17, merged in with `feat/ui-ux`) is the name in the short header: a 44px-tall target, its pill inside it, its menu under the header from gutter to gutter (anchored to the sticky header, `.app-header--compact .opening-menu`), its name cut with an ellipsis.
 - `GamePanel`'s move strip (`.game-strip`) is a focusable group named "Moves": at phone width it scrolls sideways, and axe asked for it to be reachable by keyboard (it was so before this ticket too).
 
 **Tests**
@@ -86,7 +87,7 @@ Branch `feat/ui-ux-19` (from `feat/ui-ux` at d88f573). ADR: `docs/adr/0017-the-p
 - **The toast under the short header** rather than at the bottom (ui-ux 1.7 keeps it clear of Practice's foot, which is now the bar).
 - **The chrome reserve** (`--drill-chrome-h`: a three-line foot, 60px): a fourth line (a long note) scrolls the page under the bar rather than shrinking the board.
 
-**Not done here**
+**Shots and checks**
 
-- The opening switcher in the short header (ticket 17 is not merged): the name is a plain h1; the switcher can take its place there.
 - Before/after shots: `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/19/before/` and `after/` (start, your move, a slip, the end, the sheet, Black, Masters, the bot game and its end, Explore at 390×844, 390×664, 360×740, 768×1024, 1440×900); `npm run shots -- -g "practice|bot"` in `shots/ui-ux-19-after/`.
+- After merging `feat/ui-ux` (tickets 17, 21, 22): `npm run lint` clean; `npm test` 3293 passed (101 files); `npm run build` built (PWA); Playwright on port 5319: phone-practice, keys, dark, header, settings, chapters, masters, loading, bots, a11y, side-mark, practice-result, sound, board (189 passed), and app.spec's Practice tests (`-g "390|toast|Practice|practice"`, 47 passed). The full suite was not run (the workflow runs touched specs only).
