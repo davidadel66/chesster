@@ -17,6 +17,7 @@ import {
 import type { Goal, Progress } from '../progress/progress'
 import { readiness, readinessParts } from '../progress/readiness'
 import { learnHash } from '../route'
+import { SideMark } from './SideMark'
 import { SiteHeader } from './SiteHeader'
 
 interface ProgressPageProps {
@@ -59,7 +60,7 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
             you close this tab.
           </p>
         )}
-        <div className="progress-dashboard progress-dashboard--one">
+        <div className="progress-dashboard">
           <div className="progress-col">
             {!hasPractised(progress) ? (
               <div className="progress-empty" data-testid="progress-empty">
@@ -84,7 +85,7 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
                     aria-labelledby={`progress-group-${side}`}
                   >
                     <h2 id={`progress-group-${side}`} className="progress-group-title">
-                      <span className="side-swatch" data-side={side} aria-hidden="true" />
+                      <SideMark side={side} />
                       As {label}
                     </h2>
                     <ul className="progress-openings">

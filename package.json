@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "e2e": "playwright test",
+    "shots": "playwright test --config playwright.shots.config.ts",
     "build-tree": "tsx scripts/build-tree.ts",
     "build-mistakes": "tsx scripts/build-mistakes.ts",
     "build-evals": "tsx scripts/build-evals.ts",
@@ -37,6 +38,7 @@
     "three": "0.186.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@playwright/test": "^1.63.0",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",

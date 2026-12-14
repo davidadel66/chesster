@@ -1,6 +1,7 @@
+import { cloneElement } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { Chessboard } from 'react-chessboard'
-import type { ChessboardOptions } from 'react-chessboard'
+import { Chessboard, defaultPieces } from 'react-chessboard'
+import type { ChessboardOptions, PieceRenderObject } from 'react-chessboard'
 import type { Side } from '../openings'
 import type { Evaluation } from '../tree/types'
 import { EvalBar } from './EvalBar'
@@ -18,6 +19,22 @@ interface StudyBoardProps {
 // Coordinates per design-v2 inventory §1.8: 600 11px, 3–4px insets (react-chessboard merges these over its defaults).
 const ALPHA_NOTATION: CSSProperties = { fontSize: 11, fontWeight: 600, bottom: 3, right: 4, pointerEvents: 'none' }
 const NUMERIC_NOTATION: CSSProperties = { fontSize: 11, fontWeight: 600, top: 3, left: 4, pointerEvents: 'none' }
+// Their colours: a dark brown on both squares, at least 4.5:1 (react-chessboard's own are each square's colour, 2.3:1).
+const ON_LIGHT_NOTATION: CSSProperties = { color: 'var(--coord-on-light)' }
+const ON_DARK_NOTATION: CSSProperties = { color: 'var(--coord-on-dark)' }
+
+const PIECE_NAMES: Record<string, string> = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' }
+
+/**
+ * The cburnett pieces, each named ("White knight"): react-chessboard wraps every piece in a draggable
+ * role="button" with no name of its own, so the piece's picture gives it one (axe: aria-command-name).
+ */
+const NAMED_PIECES: PieceRenderObject = Object.fromEntries(
+  Object.entries(defaultPieces).map(([code, render]) => {
+    const name = `${code[0] === 'w' ? 'White' : 'Black'} ${PIECE_NAMES[code[1]]}`
+    return [code, (props?: Parameters<typeof render>[0]) => cloneElement(render(props), { role: 'img', 'aria-label': name })]
+  }),
+)
 
 interface BoardProps {
   fen: string
@@ -34,6 +51,9 @@ export function Board({ fen, orientation = 'white', options, children }: BoardPr
         options={{
           alphaNotationStyle: ALPHA_NOTATION,
           numericNotationStyle: NUMERIC_NOTATION,
+          lightSquareNotationStyle: ON_LIGHT_NOTATION,
+          darkSquareNotationStyle: ON_DARK_NOTATION,
+          pieces: NAMED_PIECES,
           ...options,
           boardOrientation: orientation,
           position: fen,
