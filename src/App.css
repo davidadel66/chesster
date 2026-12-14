@@ -5091,26 +5091,31 @@ button.line-move[aria-expanded='true'] {
   gap: var(--space-2);
 }
 
-/* Icon squares (inventory §1.4): only the glyph colour marks the ends. */
+/* Bare icon buttons (ui-ux 07: no box); a tint on hover, and only the glyph colour marks the ends. */
 .g-nav button {
   width: 36px;
   height: 36px;
   padding: 0;
-  border: 1px solid var(--border);
+  border: none;
   border-radius: var(--radius-control);
-  background: var(--surface);
+  background: none;
   color: var(--text);
   font-size: var(--fs-16);
   font-weight: 500;
+}
+
+.g-nav button:hover:not(:disabled) {
+  background: var(--hover);
 }
 
 .g-nav button:disabled {
   color: var(--border-strong);
 }
 
+/* The stage and the stats: a third for the stats, never under 340px (tablets keep a readable column). */
 .gallery-body {
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) max(340px, 33.333%);
   flex: 1;
   min-height: 0;
 }
@@ -5156,6 +5161,13 @@ button.line-move[aria-expanded='true'] {
   bottom: 22px;
   color: var(--muted);
   font-size: var(--fs-12);
+}
+
+/* Touch screens have no cursor to move (the stage reads only pointermove; a touch drag scrolls the page). */
+@media (hover: none), (pointer: coarse) {
+  .g-overlay-hint {
+    display: none;
+  }
 }
 
 /* No WebGL: the trunk's end position and the replies, in 2D. */
@@ -5319,24 +5331,57 @@ button.line-move[aria-expanded='true'] {
   white-space: nowrap;
 }
 
+/* Four numbers, no boxes (ui-ux 07): a 2×2 grid split by a hairline cross. The cross is the grid's own two
+   pseudo-elements, placed in a 1px middle column and row, so the cells stay bare. */
 .g-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--space-3);
+  grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr);
+  grid-template-rows: auto 1px auto;
+  gap: var(--space-4) var(--space-5);
+}
+
+.g-grid::before,
+.g-grid::after {
+  content: '';
+  background: var(--border);
+}
+
+.g-grid::before {
+  grid-row: 1 / -1;
+  grid-column: 2;
+}
+
+.g-grid::after {
+  grid-row: 2;
+  grid-column: 1 / -1;
 }
 
 .g-cell {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
+  min-width: 0;
+}
+
+.g-cell:nth-child(1) {
+  grid-area: 1 / 1;
+}
+
+.g-cell:nth-child(2) {
+  grid-area: 1 / 3;
+}
+
+.g-cell:nth-child(3) {
+  grid-area: 3 / 1;
+}
+
+.g-cell:nth-child(4) {
+  grid-area: 3 / 3;
 }
 
 .g-value {
   font-size: var(--fs-34);
+  white-space: nowrap;
 }
 
 .g-caption {
@@ -5345,22 +5390,11 @@ button.line-move[aria-expanded='true'] {
   line-height: 1.35;
 }
 
-/* Your readiness: "Ready N" with a bar, or "Not started" (no bar, so never a wall of 0%). */
+/* Your readiness, one line: "Ready N" over its bar, or "Not started" (no bar, so never a wall of 0%). */
 .g-mastery {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-4) var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pop);
-  background: var(--surface);
-}
-
-.g-mastery-text {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-2);
 }
 
 .g-mastery-value {
@@ -5371,11 +5405,6 @@ button.line-move[aria-expanded='true'] {
 
 .g-mastery[data-started='false'] .g-mastery-value {
   color: var(--text);
-}
-
-.g-mastery-caption {
-  color: var(--muted);
-  font-size: var(--fs-13);
 }
 
 .g-mastery-bar {
@@ -5400,6 +5429,78 @@ button.line-move[aria-expanded='true'] {
   display: block;
   margin-top: auto;
   padding: var(--space-4) var(--space-5);
+}
+
+/* A short window (a 1366×650 laptop): a tighter rhythm, so the CTA sits in view with room under it. */
+@media (max-height: 720px) and (min-width: 761px) {
+  .g-stats {
+    gap: var(--space-4);
+    padding-top: var(--space-6);
+  }
+}
+
+/* Up to 1100px the stats column is narrower: less side padding, so a long name keeps to fewer lines. */
+@media (max-width: 1100px) {
+  .g-stats {
+    padding: var(--space-7) var(--space-6) var(--space-6);
+  }
+}
+
+/* Phones (ui-ux 07, plan 2.4): the stage on top, full width, and the stats under it; the page scrolls. */
+@media (max-width: 760px) {
+  .gallery {
+    height: auto;
+    min-height: 100svh;
+    overflow: visible;
+  }
+
+  .gallery-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .g-stage {
+    height: 50svh;
+    min-height: 320px;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .g-overlay {
+    left: var(--space-4);
+  }
+
+  .g-overlay-top {
+    top: var(--space-4);
+  }
+
+  .g-overlay-hint {
+    bottom: var(--space-4);
+  }
+
+  /* Without WebGL the 2D board and the reply list sit in the stage's flow. */
+  .g-stage[data-fallback='true'] {
+    height: auto;
+    padding: var(--space-9) 0 var(--space-5);
+  }
+
+  .g-stage[data-fallback='true'] .g-fallback,
+  .g-stage[data-fallback='true'] .g-replies {
+    position: static;
+    transform: none;
+  }
+
+  .g-stage[data-fallback='true'] .g-replies {
+    margin-top: var(--space-4);
+  }
+
+  .g-stats {
+    padding: var(--space-6) var(--space-4) var(--space-7);
+    overflow: visible;
+  }
+
+  .btn-primary.g-cta {
+    margin-top: var(--space-2);
+  }
 }
 
 /* Middlegame & endgame (game-analysis 07): the stage's numbers, its biggest blunders as board pairs, errors by

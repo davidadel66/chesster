@@ -76,10 +76,23 @@ async function openGalleryWithClock(page: Page, path = '/#/openings'): Promise<v
  * Fake-clock cursor from the moment the current stage was mounted. `to(ms)` walks with
  * `clock.fastForward(ms - elapsed)` (§8.18: runFor across a whole sequence is ~2.5× slower than real time).
  * After `openGalleryWithClock` the first stage mounted somewhere in the 500ms runFor window, so its own
- * timeline is in [ms, ms + 500]; a stage remounted by a click or key press while the clock is paused
- * starts exactly at the cursor's 0. Every window probed here (`mark + 50` … `mark + 550`) lies inside the
- * phase / ply it targets: phases last ≥ 700ms (drop) and ≥ 1160ms (branches), plies 760ms.
+ * timeline is in [ms, ms + 500]: only `doneAt + 50` is safe to probe then. A stage remounted by a click or
+ * key press while the clock is paused starts exactly at the cursor's 0 (`restartFirstStage`), so a probe at
+ * `mark + 50` lies inside the phase / ply it targets: plies last 250ms (ui-ux 07), drop 500ms, branches ≥ 580ms.
  */
+/**
+ * Remounts the first opening's stage while the clock is paused (→ then ←), so its own timeline starts exactly
+ * at the next `stageClock`'s 0: the first mount's 500ms window is wider than a 250ms ply.
+ */
+async function restartFirstStage(page: Page): Promise<void> {
+  await page.keyboard.press('ArrowRight');
+  await expect(galleryEl(page)).toHaveAttribute('data-index', '1');
+  await page.keyboard.press('ArrowLeft');
+  await expect(galleryEl(page)).toHaveAttribute('data-index', '0');
+  await expect(stageEl(page), 'a remount starts at drop').toHaveAttribute('data-phase', 'drop');
+  await expect(stageEl(page)).toHaveAttribute('data-played', '0');
+}
+
 function stageClock(page: Page) {
   let elapsed = 0;
   return {
@@ -178,9 +191,9 @@ test('G1 stage timeline: #/openings shows gallery-stage for the first opening; d
   await expect(stage).not.toHaveAttribute('data-fallback', 'true');
   await expectOverlays(page, o);
 
-  // Mounted ≤ 500ms ago, before the first move at 700ms: pieces dropping, nothing played.
-  await expect(stage).toHaveAttribute('data-phase', 'drop');
-  await expect(stage).toHaveAttribute('data-played', '0');
+  // Remounted at the cursor's 0, before the first move at 500ms: pieces dropping, nothing played.
+  await restartFirstStage(page);
+  await expect(stage).toHaveAttribute('data-opening-id', o.id);
 
   const clock = stageClock(page);
   for (let i = 0; i < tl.moveStarts.length; i++) {
@@ -657,8 +670,8 @@ test('B2 Black stage: it plays the band line (the King\'s Pawn Game: the trunk, 
   await expect(stage.locator('canvas'), 'one WebGL canvas in the stage').toHaveCount(1);
   await expect(stage).not.toHaveAttribute('data-fallback', 'true');
   await expectBlackScreen(page, o, 0);
-  await expect(stage).toHaveAttribute('data-phase', 'drop');
-  await expect(stage).toHaveAttribute('data-played', '0');
+  await restartFirstStage(page);
+  await expect(stage).toHaveAttribute('data-opening-id', o.id);
 
   const clock = stageClock(page);
   for (let i = 0; i < tl.moveStarts.length; i++) {

@@ -1,6 +1,7 @@
 /**
- * The 3D stage's schedule (design-v2 §4.4, inventory §4.7), in ms from the start of `play`. Pure: the WebGL
- * tweens and the wrapper's `data-phase` timers are both derived from it.
+ * The 3D stage's schedule (design-v2 §4.4, inventory §4.7; quickened by ui-ux 07: about 250ms a ply, the cards
+ * in within about 1s of the last ply), in ms from the start of `play`. Pure: the WebGL tweens and the wrapper's
+ * `data-phase` timers are both derived from it.
  */
 export interface StageTimeline {
   dropEnd: number // the last of the 32 pieces has dropped in
@@ -13,18 +14,18 @@ export interface StageTimeline {
 export type StagePhase = 'drop' | 'trunk' | 'branches' | 'done'
 
 export const PIECE_COUNT = 32
-export const DROP_STAGGER_MS = 14
-export const DROP_MS = 380
-export const FIRST_MOVE_MS = 700
-export const MOVE_MS = 600
-export const MOVE_GAP_MS = 160
-export const BRANCH_GAP_MS = 250
-export const BRANCH_STAGGER_MS = 140
-export const RING_MS = 260
-export const TUBE_DELAY_MS = 120
-export const TUBE_MS = 720
-export const CARD_DELAY_MS = 700
-export const CARD_MS = 460
+export const DROP_STAGGER_MS = 8
+export const DROP_MS = 320
+export const FIRST_MOVE_MS = 500 // the second rank has landed (h2, the 24th piece, by 504)
+export const MOVE_MS = 200
+export const MOVE_GAP_MS = 50
+export const BRANCH_GAP_MS = 80
+export const BRANCH_STAGGER_MS = 70
+export const RING_MS = 200
+export const TUBE_DELAY_MS = 60
+export const TUBE_MS = 320
+export const CARD_DELAY_MS = 280
+export const CARD_MS = 300
 
 export function stageTimeline(trunkLength: number, nBranches: number): StageTimeline {
   const ply = MOVE_MS + MOVE_GAP_MS

@@ -21,6 +21,8 @@ const SIDES: { side: Side; label: string }[] = [
   { side: 'black', label: 'Black' },
 ]
 const WHEEL_STEP = 60 // accumulated |deltaY| px per opening
+/** At this width and under, the stage sits over the stats and the page scrolls (App.css), so the wheel is the page's. */
+const STACKED = '(max-width: 760px)'
 const WHEEL_LOCK_MS = 900
 const LINE_PX = 40 // deltaMode !== 0 (lines/pages) → px
 
@@ -58,11 +60,13 @@ function GalleryScreens({ side, progress, streak }: GalleryProps) {
       else if (e.key === 'ArrowLeft') step(-1)
     }
     // Every wheel event is prevented; one step per |60| accumulated, then a 900ms lock (from the step) ignores events.
-    // Ctrl+wheel (and trackpad pinch, which Chrome reports as one) stays the browser's zoom.
+    // Ctrl+wheel (and trackpad pinch, which Chrome reports as one) stays the browser's zoom, and a narrow window's
+    // wheel scrolls the stacked page (a touch scroll sends no wheel events at all).
+    const stacked = window.matchMedia(STACKED)
     let acc = 0
     let lockedUntil = -Infinity
     const onWheel = (e: WheelEvent) => {
-      if (e.ctrlKey) return
+      if (e.ctrlKey || stacked.matches) return
       e.preventDefault()
       if (e.timeStamp < lockedUntil) return
       acc += e.deltaMode === 0 ? e.deltaY : e.deltaY * LINE_PX
