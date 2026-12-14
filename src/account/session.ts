@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react'
 import type { Session as SupabaseSession } from '@supabase/supabase-js'
-import { profileReturnUrl, supabase } from './supabase'
+import { OFFLINE, accountProblem } from './problems'
+import { authHealth, profileReturnUrl, supabase } from './supabase'
 
 /**
  * The account session as the app sees it: 'off' with no Supabase configured, 'loading' until the stored
@@ -66,16 +67,37 @@ export function useSession(): Session {
 /** The current session without subscribing (event handlers). */
 export const sessionNow = (): Session => current
 
-export async function signInWithGoogle(): Promise<void> {
-  if (!supabase) return
-  await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: profileReturnUrl() } })
+const PROBE_MS = 4_000
+
+/**
+ * Whether the account service answers (ui-ux 04): its auth health check within 4 s; false on a network error, a
+ * timeout or any non-2xx (a paused project's host doesn't even resolve). Asked only on a press or a submit, never
+ * on a page load, and never with accounts off.
+ */
+async function authReachable(): Promise<boolean> {
+  if (!authHealth) return false
+  try {
+    const res = await fetch(authHealth.url, { headers: { apikey: authHealth.apikey }, signal: AbortSignal.timeout(PROBE_MS) })
+    return res.ok
+  } catch {
+    return false
+  }
 }
 
-/** Sends the magic link; resolves to an error message, or null. */
+/** Leaves for Google's sign-in once the account service answers; resolves to the page's line when it doesn't (no redirect). */
+export async function signInWithGoogle(): Promise<string | null> {
+  if (!supabase) return null
+  if (!(await authReachable())) return OFFLINE
+  await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: profileReturnUrl() } })
+  return null
+}
+
+/** Sends the magic link once the account service answers; resolves to the page's short line for a failure, or null. */
 export async function signInWithEmail(email: string): Promise<string | null> {
   if (!supabase) return 'Accounts are not set up here.'
+  if (!(await authReachable())) return OFFLINE
   const { error } = await supabase.auth.signInWithOtp({ email, options: { emailRedirectTo: profileReturnUrl() } })
-  return error ? error.message : null
+  return accountProblem('link', error)
 }
 
 export async function signOut(): Promise<void> {
