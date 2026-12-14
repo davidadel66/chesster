@@ -39,7 +39,7 @@ export function Landing({ progress }: { progress: Progress }) {
           {() => (
             <>
               <div className="hero-text reveal">
-                <span className="eyebrow-pill">Both sides · real games · engine-checked</span>
+                <span className="eyebrow">Both sides · real games · engine-checked</span>
                 <h1 data-testid="landing-title" className="hero-title">
                   Learn chess openings the way they’re <em>actually played</em>.
                 </h1>

@@ -1,13 +1,14 @@
-import { Suspense } from 'react'
+import { Suspense, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import stats from '../data/openings.stats.json'
 import { OPENINGS } from '../openings'
+import type { OpeningConfig, Side } from '../openings'
+import { openingsHash } from '../route'
 import { openingStats } from '../tree/stats'
-import type { OpeningConfig } from '../openings'
 import { BranchTree } from './BranchTree'
 import { EngineShowcase } from './EngineShowcase'
-import { OpeningsStrip } from './OpeningsStrip'
+import { OpeningsStrip, SideToggle } from './OpeningsStrip'
 import { PracticeDemo } from './PracticeDemo'
 import { SectionText, StorySection } from './StorySection'
 
@@ -25,6 +26,7 @@ function WithData({ children }: { children: ReactNode }) {
 /** Everything below the hero (§01–§03, the openings strip, the footer): one lazy chunk (design-v2 §4.5). */
 export default function StoryBelowFold() {
   const branches = openingStats(stats, 'italian')?.branches ?? []
+  const [side, setSide] = useState<Side>('white')
   return (
     <>
       <StorySection name="branches" className="story-branches">
@@ -37,11 +39,13 @@ export default function StoryBelowFold() {
                 </SectionText>
               </div>
               <p className="story-body reveal">
-                Built from millions of games at your rating, so you learn the replies that show up on your board, ranked
-                by how often they’re played.
+                Built from millions of real games, so you learn the replies that show up on your board, ranked by how
+                often they’re played.
               </p>
             </div>
-            <div className="tree-showcase reveal reveal-visual">{active && <BranchTree config={ITALIAN} branches={branches} />}</div>
+            <div className="tree-showcase reveal reveal-visual">
+              <BranchTree config={ITALIAN} branches={branches} active={active} />
+            </div>
           </>
         )}
       </StorySection>
@@ -69,11 +73,6 @@ export default function StoryBelowFold() {
       <StorySection name="practice" className="story-split story-practice">
         {(active) => (
           <>
-            <div className="reveal reveal-visual">
-              <WithData>
-                <PracticeDemo config={ITALIAN} active={active} />
-              </WithData>
-            </div>
             <div className="story-text reveal">
               <SectionText eyebrow="03 · Practice" title="Drill it until" italic="it sticks">
                 <p className="story-body">
@@ -81,6 +80,11 @@ export default function StoryBelowFold() {
                   one, then the line comes back until you get it.
                 </p>
               </SectionText>
+            </div>
+            <div className="reveal reveal-visual">
+              <WithData>
+                <PracticeDemo config={ITALIAN} active={active} />
+              </WithData>
             </div>
           </>
         )}
@@ -95,8 +99,9 @@ export default function StoryBelowFold() {
               </SectionText>
             </div>
             <div className="reveal reveal-visual story-openings-body">
-              <OpeningsStrip />
-              <a href="#/openings" className="cta-openings" data-testid="cta-openings">
+              <SideToggle side={side} onChange={setSide} />
+              <OpeningsStrip side={side} />
+              <a href={openingsHash(side)} className="cta-openings" data-testid="cta-openings">
                 See all openings →
               </a>
             </div>

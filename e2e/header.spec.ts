@@ -169,7 +169,7 @@ test('a node link opens Explore on that node; with ?mode=practice it opens Pract
   await expect(page.getByTestId('session-line').first()).toHaveText(`${line}, now`);
 });
 
-test('390px wide: the header fits the screen on the landing (with "Start learning" in view), and the profile, progress and games pages do not scroll sideways', async ({ page }) => {
+test('390px wide: the header fits the screen on the landing (with "Start learning" in view), and the landing, profile, progress and games pages do not scroll sideways', async ({ page }) => {
   await installFakeSupabase(page);
   await page.setViewportSize({ width: 390, height: 844 });
   const overflow = () =>
@@ -194,9 +194,12 @@ test('390px wide: the header fits the screen on the landing (with "Start learnin
   await open(page, '#/', 'landing');
   await headerFits('landing');
   await expect(page.getByTestId('nav-start')).toBeInViewport({ ratio: 1 });
-  // The landing's sections below the nav are not laid out for phones yet (they overflow on their own), so the
-  // whole-page check is the profile's; here the header itself must not be wider than the screen.
   expect(await header(page).evaluate((h) => (h as unknown as { scrollWidth: number }).scrollWidth), 'landing: header content width').toBeLessThanOrEqual(390);
+  // The whole landing, down to the footer (its lazy sections loaded), stays inside the screen (ui-ux 06).
+  await page.mouse.wheel(0, 20_000);
+  await expect(page.getByTestId('cta-openings')).toBeVisible({ timeout: 15_000 });
+  await page.locator('.landing-footer').scrollIntoViewIfNeeded();
+  expect(await overflow(), 'landing: sideways overflow').toBeLessThanOrEqual(0);
   await page.screenshot({ path: 'test-results/header-390-landing.png' });
 
   await open(page, '#/profile', 'profile-page');

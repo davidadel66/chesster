@@ -3,32 +3,33 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { openingStats } from '../tree/stats';
 import type { Branch, OpeningsStatsFile } from '../tree/stats';
-import { layoutLandingTree } from './treeLayout';
-import type { LandingTreeLayout, LandingTreeNode } from './treeLayout';
+import { NARROW_TREE, TRUNK_LINE, WIDE_TREE, layoutLandingTree } from './treeLayout';
+import type { LandingTreeLayout, LandingTreeNode, TreeGeometry } from './treeLayout';
 
-// design-v2 spec §8.7 (+ §4.5 §01): a pure `src/landing/treeLayout.ts` lays out the landing §01 diagram
-// with the design's horizontal geometry, inventory §2.2. Contract asserted here:
+// The landing §01 diagram (design-v2 §8.7, inventory §2.2; ui-ux ticket 06): the trunk's end on a root board, one
+// card per reply (a mini board with its labels, no box) and the replies after each answer as text labels on the
+// curves. Contract asserted here:
 //
-//   layoutLandingTree(branches: Branch[]): LandingTreeLayout
-//   LandingTreeLayout = { width, height, nodes: LandingTreeNode[], edges: LandingTreeEdge[] }
-//   LandingTreeNode   = { id, kind: 'root' | 'card' | 'pill', branchIndex: number | null,
+//   layoutLandingTree(branches: Branch[], geometry = WIDE_TREE): LandingTreeLayout
+//   LandingTreeLayout = { width, height, trunk: { x, y }, nodes: LandingTreeNode[], edges: LandingTreeEdge[] }
+//   LandingTreeNode   = { id, kind: 'root' | 'card' | 'reply', branchIndex: number | null,
 //                         childIndex: number | null, x, y, w, h, hot }   // top-left box, canvas px
 //   LandingTreeEdge   = { from, to, path, hot, strokeWidth }             // node ids; SVG `d` in canvas px
 //
-// Every expected number comes from inventory §2.2 / §1.6 / §1.7:
-//   canvas 880×560; root card at (0, 164), 232 wide, padding 6 around a 220 board → 232×232, centre y 280;
-//   branch cards at left 320, top i*117, 236×92 (cy = top + 46); card 0 is "hot";
-//   pills at left 600, height 24, centred on py = cy + (j − (n−1)/2)·30 (top = py − 12); the hot card's
-//   first pill is hot;
-//   root→card `M232 280 C276 280 276 cy 320 cy` (straight `L` for the middle card), stroke 1.5, hot 2.5;
-//   card→pill `M556 cy C578 cy 578 py 600 py`, stroke 1.2 — even the hot pill's connector is grey (not hot).
+// The box is tight (ui-ux 06: the tree centres in its band): its width and height are the extent of the nodes and
+// the trunk's line, so nothing leaves an empty band below or beside the drawing.
+//
+// The worked example below (children 2, 3, 2, 5, as the Italian's one tree has today) gives every number by hand:
+//   WIDE: root board 220 at x 0; cards 200×76 (a 76 board, 12 gap, 112 of labels) at x 308, tops 0/100/200/300
+//   (cy 38/138/238/338); the root centred on the cards' middles, (38 + 338) / 2 = 188, so top 78; the trunk's line
+//   24 above the root (y 54); replies at x 548, 104×20 (an 8px lead, then the text), 26 apart around cy; the last
+//   reply's bottom 338 + 52 + 10 = 400 is the height; the replies' right edge 548 + 104 = 652 is the width.
+//   NARROW: root board 72; cards 152×56 at x 104, 80 apart; replies at x 280, 94×16, 20 apart; the trunk's line on
+//   top (y 0), so everything else sits 24 lower: cards at 24/104/184/264, cy 52/132/212/292, root top 136, the
+//   last reply's bottom 292 + 40 + 8 = 340, width 280 + 94 = 374.
 
-const CANVAS = { width: 880, height: 560 };
-const ROOT = { x: 0, y: 164, w: 232, h: 232 };
-const CARD = { x: 320, w: 236, h: 92, pitch: 117 };
-const PILL = { x: 600, h: 24, pitch: 30 };
-const STROKE = { rootCard: 1.5, rootCardHot: 2.5, cardPill: 1.2 };
 const EPS = 1e-6;
+const STROKE = { rootCard: 1.5, rootCardHot: 2.5, cardReply: 1.2 };
 
 const STATS = JSON.parse(
   readFileSync(new URL('../data/openings.stats.json', import.meta.url), 'utf8'),
@@ -43,12 +44,25 @@ function italianBranches(): Branch[] {
 /** What the landing §01 renders (§4.5): the Italian's one tree. */
 const LANDING = italianBranches();
 
+/** Branches with these numbers of follow-up replies (shares made up; only the counts shape the layout). */
+function branchesWith(counts: number[]): Branch[] {
+  return counts.map((n, i) => ({
+    san: `m${i}`,
+    share: 0.4 - i * 0.05,
+    reply: `r${i}`,
+    children: Array.from({ length: n }, (_, j) => ({ san: `c${i}${j}`, share: 0.5 - j * 0.1 })),
+  }));
+}
+
+const EXAMPLE = branchesWith([2, 3, 2, 5]);
+
 const childCount = (branches: Branch[]): number => branches.reduce((s, b) => s + b.children.length, 0);
 const ofKind = (l: LandingTreeLayout, kind: LandingTreeNode['kind']): LandingTreeNode[] => l.nodes.filter((n) => n.kind === kind);
 const right = (n: LandingTreeNode): number => n.x + n.w;
 const bottom = (n: LandingTreeNode): number => n.y + n.h;
 const midY = (n: LandingTreeNode): number => n.y + n.h / 2;
 const tag = (n: LandingTreeNode): string => `${n.kind} ${n.id} (branch ${n.branchIndex}, child ${n.childIndex})`;
+const box = (n: LandingTreeNode) => ({ x: n.x, y: n.y, w: n.w, h: n.h });
 
 function cardOf(l: LandingTreeLayout, i: number): LandingTreeNode {
   const c = ofKind(l, 'card').filter((n) => n.branchIndex === i);
@@ -56,8 +70,8 @@ function cardOf(l: LandingTreeLayout, i: number): LandingTreeNode {
   return c[0];
 }
 
-function pillsOf(l: LandingTreeLayout, i: number): LandingTreeNode[] {
-  return ofKind(l, 'pill')
+function repliesOf(l: LandingTreeLayout, i: number): LandingTreeNode[] {
+  return ofKind(l, 'reply')
     .filter((n) => n.branchIndex === i)
     .sort((a, b) => (a.childIndex ?? -1) - (b.childIndex ?? -1));
 }
@@ -108,64 +122,88 @@ function parsePath(d: string): ParsedPath {
 }
 
 /**
- * Structural guarantees that hold for any input (§8.7 "counts, no overlap, ordering"): one node per root /
- * branch / child, unique ids, every box inside the canvas, no overlaps, levels left to right, vertical order
- * = branches order (and children order within a card), one edge per non-root node from its parent's
- * right-middle to its own left-middle as a horizontal-tangent curve.
+ * Structural guarantees that hold for any input and either geometry: one node per root / branch / child, unique
+ * ids, every box inside the canvas, a tight canvas (something touches each of its four edges), no overlaps, the
+ * trunk's line clear of every node, levels left to right, vertical order = branches order (and children order
+ * within a card), reply groups apart, one edge per non-root node from its parent's right-middle to its own
+ * left-middle as a horizontal-tangent curve.
  */
 function expectStructure(l: LandingTreeLayout, branches: Branch[], label: string): void {
   const kids = childCount(branches);
-  expect(l.width, `${label}: canvas width`).toBe(CANVAS.width);
-  expect(l.height, `${label}: canvas height`).toBe(CANVAS.height);
 
   // Counts: 1 + Σ level 1 + Σ level 2.
   expect(l.nodes, `${label}: node count = 1 + ${branches.length} + ${kids}`).toHaveLength(1 + branches.length + kids);
   expect(ofKind(l, 'root'), `${label}: roots`).toHaveLength(1);
   expect(ofKind(l, 'card'), `${label}: cards`).toHaveLength(branches.length);
-  expect(ofKind(l, 'pill'), `${label}: pills`).toHaveLength(kids);
+  expect(ofKind(l, 'reply'), `${label}: replies`).toHaveLength(kids);
   expect(new Set(l.nodes.map((n) => n.id)).size, `${label}: node ids are unique`).toBe(l.nodes.length);
 
-  // Indices: root (null, null); card i (i, null); pill (i, j) for every child j of branch i.
+  // Indices: root (null, null); card i (i, null); reply (i, j) for every child j of branch i.
   const root = rootOf(l);
   expect([root.branchIndex, root.childIndex], `${label}: root indices`).toEqual([null, null]);
   for (const [i, b] of branches.entries()) {
     expect(cardOf(l, i).childIndex, `${label}: card ${i} childIndex`).toBeNull();
-    expect(pillsOf(l, i).map((p) => p.childIndex), `${label}: pills of branch ${i}`).toEqual(b.children.map((_, j) => j));
+    expect(repliesOf(l, i).map((p) => p.childIndex), `${label}: replies of branch ${i}`).toEqual(b.children.map((_, j) => j));
   }
 
-  // Inside the canvas, positive size, no overlaps.
+  // Inside the canvas, positive size.
   for (const n of l.nodes) {
     expect(n.w, `${label}: ${tag(n)} width`).toBeGreaterThan(0);
     expect(n.h, `${label}: ${tag(n)} height`).toBeGreaterThan(0);
     expect(n.x, `${label}: ${tag(n)} left`).toBeGreaterThanOrEqual(-EPS);
     expect(n.y, `${label}: ${tag(n)} top`).toBeGreaterThanOrEqual(-EPS);
-    expect(right(n), `${label}: ${tag(n)} right`).toBeLessThanOrEqual(CANVAS.width + EPS);
-    expect(bottom(n), `${label}: ${tag(n)} bottom`).toBeLessThanOrEqual(CANVAS.height + EPS);
+    expect(right(n), `${label}: ${tag(n)} right`).toBeLessThanOrEqual(l.width + EPS);
+    expect(bottom(n), `${label}: ${tag(n)} bottom`).toBeLessThanOrEqual(l.height + EPS);
   }
-  expect(overlaps(l.nodes), `${label}: overlapping boxes`).toEqual([]);
+  expect(l.trunk.x, `${label}: trunk line left`).toBeGreaterThanOrEqual(-EPS);
+  expect(l.trunk.y, `${label}: trunk line top`).toBeGreaterThanOrEqual(-EPS);
 
-  // Levels run left to right: root | cards | pills.
+  // Tight: the canvas is the drawing's extent, with no empty band on any side.
+  const tops = [...l.nodes.map((n) => n.y), l.trunk.y];
+  expect(Math.min(...tops), `${label}: something touches the top`).toBeCloseTo(0, 6);
+  expect(Math.min(...l.nodes.map((n) => n.x)), `${label}: something touches the left`).toBeCloseTo(0, 6);
+  expect(Math.max(...l.nodes.map(bottom)), `${label}: the lowest node is the bottom (no empty band below)`).toBeCloseTo(l.height, 6);
+  expect(Math.max(...l.nodes.map(right)), `${label}: the rightmost node is the right edge`).toBeCloseTo(l.width, 6);
+
+  // No overlaps; the trunk's line (TRUNK_LINE tall, as wide as the root's column at least) is clear of the nodes
+  // below and beside it.
+  expect(overlaps(l.nodes), `${label}: overlapping boxes`).toEqual([]);
+  for (const n of l.nodes) {
+    if (n.kind === 'root') continue;
+    const besideTrunk = n.x < root.x + Math.max(root.w, 160) && n.y < l.trunk.y + TRUNK_LINE - EPS && bottom(n) > l.trunk.y + EPS;
+    expect(besideTrunk, `${label}: ${tag(n)} is clear of the trunk's line`).toBe(false);
+  }
+  expect(root.y, `${label}: the root is below the trunk's line`).toBeGreaterThanOrEqual(l.trunk.y + TRUNK_LINE - EPS);
+
+  // Levels run left to right: root | cards | replies.
   const cards = ofKind(l, 'card');
-  const pills = ofKind(l, 'pill');
+  const replies = ofKind(l, 'reply');
   if (cards.length > 0) {
     expect(right(root), `${label}: root is left of every card`).toBeLessThan(Math.min(...cards.map((c) => c.x)));
   }
-  if (pills.length > 0) {
-    expect(Math.max(...cards.map(right)), `${label}: every card is left of every pill`).toBeLessThan(Math.min(...pills.map((p) => p.x)));
+  if (replies.length > 0) {
+    expect(Math.max(...cards.map(right)), `${label}: every card is left of every reply`).toBeLessThan(Math.min(...replies.map((p) => p.x)));
   }
 
-  // Vertical order: cards in branches order; pills in children order; pill groups in branches order.
+  // The root is centred on the cards: its middle is level with the middle of the first and last cards' middles.
+  if (cards.length > 0) {
+    const first = midY(cardOf(l, 0));
+    const last = midY(cardOf(l, branches.length - 1));
+    expect(midY(root), `${label}: root centred on the cards`).toBeCloseTo((first + last) / 2, 6);
+  }
+
+  // Vertical order: cards in branches order; replies in children order; reply groups in branches order, apart.
   for (let i = 1; i < branches.length; i++) {
     expect(cardOf(l, i).y, `${label}: card ${i} is below card ${i - 1}`).toBeGreaterThan(cardOf(l, i - 1).y);
   }
   let prevGroupBottom = -Infinity;
   for (const [i] of branches.entries()) {
-    const group = pillsOf(l, i);
+    const group = repliesOf(l, i);
     for (let j = 1; j < group.length; j++) {
-      expect(group[j].y, `${label}: pill ${i}.${j} is below pill ${i}.${j - 1}`).toBeGreaterThan(group[j - 1].y);
+      expect(group[j].y, `${label}: reply ${i}.${j} is below reply ${i}.${j - 1}`).toBeGreaterThan(group[j - 1].y);
     }
     if (group.length === 0) continue;
-    expect(group[0].y, `${label}: branch ${i}'s pills are below the previous branch's pills`).toBeGreaterThanOrEqual(prevGroupBottom - EPS);
+    expect(group[0].y, `${label}: branch ${i}'s replies are below the previous branch's replies`).toBeGreaterThan(prevGroupBottom);
     prevGroupBottom = bottom(group[group.length - 1]);
   }
 
@@ -191,7 +229,7 @@ function expectStructure(l: LandingTreeLayout, branches: Branch[], label: string
     expect(p.end.x, `${at} ends at the child's left edge`).toBeCloseTo(to!.x, 6);
     expect(p.end.y, `${at} ends at the child's middle`).toBeCloseTo(midY(to!), 6);
     if (p.cmd === 'C') {
-      // Inventory §2.2: both control points sit at the horizontal midpoint (276 / 578), level with their ends.
+      // Both control points sit at the horizontal midpoint, level with their ends.
       const mid = (p.start.x + p.end.x) / 2;
       expect(p.c1!.x, `${at} first control x`).toBeCloseTo(mid, 6);
       expect(p.c1!.y, `${at} first control y`).toBeCloseTo(p.start.y, 6);
@@ -203,74 +241,92 @@ function expectStructure(l: LandingTreeLayout, branches: Branch[], label: string
   }
 }
 
-describe('layoutLandingTree: the landing §01 diagram (the Italian, one tree) per inventory §2.2', () => {
+const GEOMETRIES: [string, TreeGeometry][] = [
+  ['wide', WIDE_TREE],
+  ['narrow', NARROW_TREE],
+];
+
+describe("layoutLandingTree: the landing §01 diagram (the Italian's one tree)", () => {
   it("data: the landing input is the Italian's one tree with 4 branches, each with ≤ 5 children", () => {
     expect(LANDING.length).toBe(4);
     for (const b of LANDING) expect(b.children.length).toBeLessThanOrEqual(5);
     expect(childCount(LANDING)).toBeGreaterThan(0);
   });
 
-  it('counts, unique ids, inside 880×560, no overlap, left-to-right levels, branches order, edge endpoints', () => {
-    expectStructure(layoutLandingTree(LANDING), LANDING, 'italian');
+  for (const [name, g] of GEOMETRIES) {
+    it(`${name}: counts, ids, a tight canvas, no overlap, levels, order, the root centred, edge endpoints`, () => {
+      expectStructure(layoutLandingTree(LANDING, g), LANDING, `italian ${name}`);
+      expectStructure(layoutLandingTree(EXAMPLE, g), EXAMPLE, `example ${name}`);
+    });
+  }
+
+  it('the geometry defaults to WIDE_TREE', () => {
+    expect(layoutLandingTree(EXAMPLE)).toEqual(layoutLandingTree(EXAMPLE, WIDE_TREE));
+  });
+});
+
+describe('layoutLandingTree: the worked example (2, 3, 2, 5 replies), wide', () => {
+  const l = layoutLandingTree(EXAMPLE, WIDE_TREE);
+
+  it('the canvas is 652 × 400: the replies’ right edge and the last reply’s bottom', () => {
+    expect([l.width, l.height]).toEqual([652, 400]);
   });
 
-  it('root card: 232×232 at (0, 164), so its right-middle is (232, 280)', () => {
-    const root = rootOf(layoutLandingTree(LANDING));
-    expect({ x: root.x, y: root.y, w: root.w, h: root.h }).toEqual(ROOT);
+  it('root board 220 at (0, 78), centred on the cards; the trunk’s line 24 above it at (0, 54)', () => {
+    expect(box(rootOf(l))).toEqual({ x: 0, y: 78, w: 220, h: 220 });
+    expect(l.trunk).toEqual({ x: 0, y: 54 });
   });
 
-  it('branch cards: 236×92 at left 320, top i*117, in branches order', () => {
-    const l = layoutLandingTree(LANDING);
-    for (const [i] of LANDING.entries()) {
-      const c = cardOf(l, i);
-      expect({ x: c.x, y: c.y, w: c.w, h: c.h }, `card ${i}`).toEqual({ x: CARD.x, y: i * CARD.pitch, w: CARD.w, h: CARD.h });
-    }
+  it('cards 200×76 at x 308, tops 0, 100, 200, 300', () => {
+    expect([0, 1, 2, 3].map((i) => box(cardOf(l, i)))).toEqual([0, 100, 200, 300].map((y) => ({ x: 308, y, w: 200, h: 76 })));
   });
 
-  it('pills: height 24 at left 600, centred on cy + (j − (n−1)/2)·30, within the canvas', () => {
-    const l = layoutLandingTree(LANDING);
-    for (const [i, b] of LANDING.entries()) {
-      const cy = i * CARD.pitch + CARD.h / 2;
-      const n = b.children.length;
-      for (const [j, p] of pillsOf(l, i).entries()) {
-        const py = cy + (j - (n - 1) / 2) * PILL.pitch;
-        expect(p.x, `pill ${i}.${j} left`).toBe(PILL.x);
-        expect(p.h, `pill ${i}.${j} height`).toBe(PILL.h);
-        expect(p.y, `pill ${i}.${j} top = py − 12 (py ${py})`).toBeCloseTo(py - PILL.h / 2, 6);
-        expect(p.w, `pill ${i}.${j} width`).toBeGreaterThan(0);
-        expect(p.x + p.w, `pill ${i}.${j} right edge`).toBeLessThanOrEqual(CANVAS.width);
-      }
-    }
+  it('replies 104×20 at x 548, 26 apart around their card’s middle', () => {
+    const tops = [0, 1, 2, 3].map((i) => repliesOf(l, i).map((r) => r.y));
+    expect(tops).toEqual([
+      [15, 41],
+      [102, 128, 154],
+      [215, 241],
+      [276, 302, 328, 354, 380],
+    ]);
+    for (const r of ofKind(l, 'reply')) expect([r.x, r.w, r.h], tag(r)).toEqual([548, 104, 20]);
   });
 
-  it('edges: root→card from (232, 280) to (320, cy); card→pill from (556, cy) to (600, py)', () => {
-    const l = layoutLandingTree(LANDING);
-    const root = rootOf(l);
-    for (const [i, b] of LANDING.entries()) {
-      const card = cardOf(l, i);
-      const cy = i * CARD.pitch + CARD.h / 2;
-      const e = l.edges.filter((x) => x.to === card.id);
-      expect(e, `one edge into card ${i}`).toHaveLength(1);
-      expect(e[0].from).toBe(root.id);
-      const p = parsePath(e[0].path);
-      expect([p.start.x, p.start.y, p.end.x, p.end.y], `root→card ${i} "${e[0].path}"`).toEqual([232, 280, 320, cy]);
-      const n = b.children.length;
-      for (const [j, pill] of pillsOf(l, i).entries()) {
-        const py = cy + (j - (n - 1) / 2) * PILL.pitch;
-        const pe = l.edges.filter((x) => x.to === pill.id);
-        expect(pe, `one edge into pill ${i}.${j}`).toHaveLength(1);
-        expect(pe[0].from, `pill ${i}.${j} hangs from card ${i}`).toBe(card.id);
-        const q = parsePath(pe[0].path);
-        expect([q.start.x, q.start.y, q.end.x, q.end.y], `card ${i}→pill ${j} "${pe[0].path}"`).toEqual([556, cy, 600, py]);
-      }
-    }
+  it('edges: root → card from (220, 188) to (308, cy); card → reply from (508, cy) to (548, ry)', () => {
+    const p = parsePath(l.edges.find((e) => e.to === 'card-3')!.path);
+    expect([p.start.x, p.start.y, p.end.x, p.end.y]).toEqual([220, 188, 308, 338]);
+    const q = parsePath(l.edges.find((e) => e.to === 'reply-3-4')!.path);
+    expect([q.start.x, q.start.y, q.end.x, q.end.y]).toEqual([508, 338, 548, 390]);
+  });
+});
+
+describe('layoutLandingTree: the worked example (2, 3, 2, 5 replies), narrow', () => {
+  const l = layoutLandingTree(EXAMPLE, NARROW_TREE);
+
+  it('the canvas is 374 × 340, the trunk’s line on top at (0, 0)', () => {
+    expect([l.width, l.height]).toEqual([374, 340]);
+    expect(l.trunk).toEqual({ x: 0, y: 0 });
   });
 
-  it('hot path and fixed strokes: card 0 and its first pill are hot; root→card strokes 2.5 (hot) / 1.5, card→pill 1.2 and never hot', () => {
+  it('root board 72 at (0, 136); cards 152×56 at x 104, tops 24, 104, 184, 264; replies 94×16 at x 280', () => {
+    expect(box(rootOf(l))).toEqual({ x: 0, y: 136, w: 72, h: 72 });
+    expect([0, 1, 2, 3].map((i) => box(cardOf(l, i)))).toEqual([24, 104, 184, 264].map((y) => ({ x: 104, y, w: 152, h: 56 })));
+    expect(repliesOf(l, 3).map((r) => r.y)).toEqual([244, 264, 284, 304, 324]);
+    for (const r of ofKind(l, 'reply')) expect([r.x, r.w, r.h], tag(r)).toEqual([280, 94, 16]);
+  });
+
+  it("fits a 390px phone: inside its 358px column the scale keeps the 12px reply labels at 11px or more", () => {
+    const italian = layoutLandingTree(LANDING, NARROW_TREE);
+    expect(Math.min(1, 358 / italian.width) * 12).toBeGreaterThanOrEqual(11);
+  });
+});
+
+describe('layoutLandingTree: hot path and strokes', () => {
+  it('card 0 and its first reply are hot; root→card strokes 2.5 (hot) / 1.5, card→reply 1.2 and never hot', () => {
     const l = layoutLandingTree(LANDING);
     const byId = new Map(l.nodes.map((n) => [n.id, n]));
     for (const n of ofKind(l, 'card')) expect(n.hot, `${tag(n)} hot`).toBe(n.branchIndex === 0);
-    for (const n of ofKind(l, 'pill')) expect(n.hot, `${tag(n)} hot`).toBe(n.branchIndex === 0 && n.childIndex === 0);
+    for (const n of ofKind(l, 'reply')) expect(n.hot, `${tag(n)} hot`).toBe(n.branchIndex === 0 && n.childIndex === 0);
     for (const e of l.edges) {
       const to = byId.get(e.to)!;
       if (to.kind === 'card') {
@@ -278,8 +334,8 @@ describe('layoutLandingTree: the landing §01 diagram (the Italian, one tree) pe
         expect(e.hot, `root→${tag(to)} hot`).toBe(hot);
         expect(e.strokeWidth, `root→${tag(to)} stroke`).toBe(hot ? STROKE.rootCardHot : STROKE.rootCard);
       } else {
-        expect(e.hot, `card→${tag(to)} is grey even when the pill is hot`).toBe(false);
-        expect(e.strokeWidth, `card→${tag(to)} stroke`).toBe(STROKE.cardPill);
+        expect(e.hot, `card→${tag(to)} is grey even when the reply is hot`).toBe(false);
+        expect(e.strokeWidth, `card→${tag(to)} stroke`).toBe(STROKE.cardReply);
       }
     }
   });
@@ -294,22 +350,29 @@ describe('layoutLandingTree: the landing §01 diagram (the Italian, one tree) pe
   });
 });
 
-// Only the Italian's one tree is ever laid out (§4.5); the inventory's fixed geometry (pills 30px apart
-// around cy) can't fit many more root branches (spec: ticket 05 fixes the layout if the pooled tree needs it).
 describe('layoutLandingTree: structural guarantees on edge inputs', () => {
-  it('a branch with no children gets a card and no pills', () => {
-    const branches: Branch[] = [LANDING[0], { ...LANDING[1], children: [] }];
-    const l = layoutLandingTree(branches);
-    expectStructure(l, branches, 'two branches, the second childless');
-    expect(pillsOf(l, 1)).toHaveLength(0);
-    expect(pillsOf(l, 0)).toHaveLength(LANDING[0].children.length);
-  });
+  for (const [name, g] of GEOMETRIES) {
+    it(`${name}: a branch with no children gets a card and no replies`, () => {
+      const branches: Branch[] = [LANDING[0], { ...LANDING[1], children: [] }];
+      const l = layoutLandingTree(branches, g);
+      expectStructure(l, branches, 'two branches, the second childless');
+      expect(repliesOf(l, 1)).toHaveLength(0);
+      expect(repliesOf(l, 0)).toHaveLength(LANDING[0].children.length);
+    });
 
-  it('a branch without a reply (reply null) is laid out like any other card', () => {
-    const branches: Branch[] = [{ ...LANDING[0], reply: null }, LANDING[1]];
-    const l = layoutLandingTree(branches);
-    expectStructure(l, branches, 'first branch with reply null');
-    expect(cardOf(l, 0).w).toBe(CARD.w);
-    expect(cardOf(l, 0).h).toBe(CARD.h);
-  });
+    it(`${name}: a branch without a reply (reply null) is laid out like any other card`, () => {
+      const branches: Branch[] = [{ ...LANDING[0], reply: null }, LANDING[1]];
+      const l = layoutLandingTree(branches, g);
+      expectStructure(l, branches, 'first branch with reply null');
+      expect(cardOf(l, 0).w).toBe(cardOf(l, 1).w);
+      expect(cardOf(l, 0).h).toBe(cardOf(l, 1).h);
+    });
+
+    it(`${name}: full reply groups (5 and 5, and 5 on the first card) stay apart and inside the canvas`, () => {
+      for (const counts of [[5, 5], [5, 1], [5, 5, 5, 5, 5], [1]]) {
+        const branches = branchesWith(counts);
+        expectStructure(layoutLandingTree(branches, g), branches, `${name} ${counts.join(',')}`);
+      }
+    });
+  }
 });

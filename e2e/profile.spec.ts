@@ -368,6 +368,72 @@ test('signed out: one block with Sign in, and no account sections', async ({ pag
   await expect(page.getByTestId('profile-foot')).toHaveCount(0);
 });
 
+// Accounts offline (ui-ux 04): with the account service down (a paused project), a sign-in says so on the page
+// instead of leaving for a browser error; the probe runs only on a press or a submit.
+const healthChecks = (fake: { requests: string[] }) => fake.requests.filter((r) => r.includes('/auth/v1/health'));
+
+test('accounts down: Continue with Google stays on the profile, says accounts are offline, and can be pressed again', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  fake.authDown = true;
+  await page.goto('/#/profile');
+  const google = page.getByTestId('signin-google');
+  await google.click();
+  await expect(page.getByTestId('profile-notice')).toHaveText('Accounts are offline right now');
+  await expect(page.getByTestId('profile-notice')).toHaveAttribute('data-kind', 'error');
+  await expect(page).toHaveURL(/#\/profile$/);
+  await expect(google).toBeEnabled();
+  expect(fake.requests.filter((r) => r.includes('/auth/v1/authorize')), 'never sent to the provider').toEqual([]);
+  expect(healthChecks(fake)).toHaveLength(1);
+  // Back up: the same button signs in.
+  fake.authDown = false;
+  await google.click();
+  await expect(page.getByTestId('profile-signed-in')).toBeVisible();
+});
+
+test('accounts down: sending the email link says accounts are offline and sends nothing; the field stays to send again', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  fake.authDown = true;
+  await page.goto('/#/profile');
+  await page.getByTestId('signin-email').fill('david@example.com');
+  await page.getByTestId('signin-email-send').click();
+  await expect(page.getByTestId('profile-notice')).toHaveText('Accounts are offline right now');
+  await expect(page.getByTestId('signin-sent')).toHaveCount(0);
+  await expect(page.getByTestId('signin-email')).toHaveValue('david@example.com');
+  expect(fake.otpSentTo).toEqual([]);
+  expect(fake.requests.filter((r) => r.includes('/auth/v1/otp')), 'no link asked for').toEqual([]);
+  fake.authDown = false;
+  await page.getByTestId('signin-email-send').click();
+  await expect(page.getByTestId('signin-sent')).toContainText('Check your inbox');
+  await expect(page.getByTestId('profile-notice')).toHaveCount(0);
+  expect(fake.otpSentTo).toEqual(['david@example.com']);
+});
+
+test('a refused link shows a short line, never the service’s words: a rate limit asks for a minute', async ({ page }) => {
+  await installFakeSupabase(page);
+  await page.route('https://fake.supabase.co/auth/v1/otp**', (route) =>
+    route.fulfill({ status: 429, contentType: 'application/json', body: JSON.stringify({ code: 'over_email_send_rate_limit', msg: 'For security purposes, you can only request this after 42 seconds.' }) }),
+  );
+  await page.goto('/#/profile');
+  await page.getByTestId('signin-email').fill('david@example.com');
+  await page.getByTestId('signin-email-send').click();
+  await expect(page.getByTestId('profile-notice')).toHaveText('Wait a minute, then try again');
+});
+
+test('the probe runs only on a press or a submit: loading the profile and My Games, signed out or in, asks nothing of it', async ({ page }) => {
+  const fake = await installFakeSupabase(page, { connections: [lichess()] });
+  await page.goto('/#/profile');
+  await expect(page.getByTestId('profile-signed-out')).toBeVisible();
+  await page.goto('/#/games');
+  await expect(page.getByTestId('games-signed-out')).toBeVisible();
+  await presetSignedIn(page, fake);
+  await page.goto('/#/profile');
+  await page.reload();
+  await expect(page.getByTestId('connection-lichess')).toHaveAttribute('data-state', 'connected');
+  await page.goto('/#/games');
+  await expect(page.getByTestId('games-empty')).toBeVisible();
+  expect(healthChecks(fake)).toEqual([]);
+});
+
 // A rated game as the sync stores it: the player's rating on their side, the speed, when it was played.
 const DAY = 86_400_000;
 const rated = (id: string, platform: 'lichess' | 'chesscom', speed: string, daysAgo: number, rating: number) => ({
