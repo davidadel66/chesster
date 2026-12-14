@@ -6,7 +6,7 @@ import { localDate } from '../src/progress/progress';
 import { punishKeys, yourMoveKeys } from '../src/tree/annotations';
 import { bandLine } from '../src/tree/format';
 import { oneTree } from '../src/tree/types';
-import type { BandTree, OpeningTree } from '../src/tree/types';
+import type { BandTree, MastersFile, OpeningTree } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
@@ -31,6 +31,16 @@ async function storeProgress(page: Page, record: unknown): Promise<void> {
     },
     { key: PROGRESS_KEY, value: JSON.stringify(record) },
   );
+}
+
+const mastersOf = (id: string) => JSON.parse(readFileSync(new URL(`../src/data/${id}.masters.json`, import.meta.url), 'utf8')) as MastersFile;
+
+/** Practice on the Italian, then Masters: its first master game, at your first guess. */
+async function openMasters(page: Page): Promise<void> {
+  await installFakeSupabase(page);
+  await load(page, '/?seed=42#/learn/italian?mode=practice', 'drill-status');
+  await page.getByTestId('practice-kind-masters').first().click();
+  await expect(page.getByTestId('guess-status')).toHaveText('Your move', OPPONENT_WAIT);
 }
 
 /** A full load of `url` (a hash-only `goto` would not reload the app), then waits for `ready`. */
@@ -302,6 +312,39 @@ export const SCREENS: Screen[] = [
     open: async (page) => {
       await installFakeSupabase(page);
       await load(page, '/#/learn/nope', 'not-found');
+    },
+  },
+  {
+    // Practice's Masters (ui-ux 25): the Italian's first master game, your first guess.
+    name: 'practice-masters',
+    open: async (page) => {
+      await openMasters(page);
+    },
+  },
+  {
+    // A master game to its end: the master's moves guessed, every third Skip; "n of m guessed" and Next game.
+    name: 'practice-masters-end',
+    open: async (page) => {
+      await openMasters(page);
+      const chess = new Chess();
+      const ucis = mastersOf('italian').games[0].sans.map((san) => {
+        const m = chess.move(san);
+        return m.from + m.to + (m.promotion ?? '');
+      });
+      const status = page.getByTestId('guess-status');
+      for (let k = 0; (await status.textContent()) === 'Your move'; k++) {
+        const plies = () => page.getByTestId('guess-line').getAttribute('data-line').then((l) => (l ?? '').split(' ').filter((t) => t && !/^\d+\.$/.test(t)).length);
+        const n = await plies();
+        if (k % 3 === 2) await page.getByTestId('guess-skip').click();
+        else {
+          await page.locator(`[data-square="${ucis[n].slice(0, 2)}"]`).click();
+          await page.locator(`[data-square="${ucis[n].slice(2, 4)}"]`).click();
+        }
+        await expect(status).toHaveText(/^(Your move|\d+ of \d+ guessed)$/, OPPONENT_WAIT);
+        await expect.poll(plies, OPPONENT_WAIT).toBeGreaterThan(n);
+        await expect(status).toHaveText(/^(Your move|\d+ of \d+ guessed)$/, OPPONENT_WAIT);
+      }
+      await expect(page.getByTestId('guess-outcome')).toBeVisible();
     },
   },
   {

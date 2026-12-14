@@ -10,9 +10,9 @@ import { installFakeAudio } from './fakes/audio';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
 import { SCREENS } from './screens';
 
-// ui-ux ticket 13 (ADR 0016): board sound from Practice, Explore and the bot game only, and only when the moves
-// grow by one ply. A fake AudioContext (always running, its nodes no-ops) stands in for Web Audio; every play that
-// starts tells the window (`chesster:sound`), and the test keeps each in `window.__sounds`.
+// ui-ux ticket 13 (ADR 0016): board sound from Practice, Explore and the bot game only (and Masters, ticket 25),
+// and only when the moves grow by one ply. A fake AudioContext (always running, its nodes no-ops) stands in for Web
+// Audio; every play that starts tells the window (`chesster:sound`), and the test keeps each in `window.__sounds`.
 
 const WAIT = { timeout: 15_000 };
 const TREE = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
@@ -256,6 +256,42 @@ async function openScreen(page: Page, name: string): Promise<void> {
 }
 
 const contexts = (page: Page) => page.evaluate(() => (globalThis as unknown as { __audioContexts: number }).__audioContexts);
+
+test('Masters (ui-ux 25): a correct guess knocks at once, the opponent’s and the master’s moves as they land; a wrong guess sounds "wrong" at half gain; the game’s end "done" 350 ms after its last knock', async ({ page }) => {
+  // One short game: 3…Bc5 4.c3 Nf6 5.d4 exd4 6.cxd4 Bb6 7.d5, your guesses from 4.c3 on.
+  const game = { id: 'sound-1', white: 'Kasparov, Garry', black: 'Karpov, Anatoly', year: 1985, result: '1-0', sans: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb6 d5'.split(' ') };
+  await page.route('**/src/data/italian.masters.json*', (route) => route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify({ games: [game] })}` }));
+  await openPractice(page);
+  const guess = page.getByTestId('guess-status');
+  await page.getByTestId('practice-kind-masters').click();
+  await expect(guess).toHaveText('Your move', WAIT); // 3…Bc5 played; the trunk before it was on the board at once
+  const yourGuess = async (uci: string) => {
+    await page.waitForTimeout(SLIDE_MS);
+    await clickMove(page, uci);
+  };
+  await yourGuess('c2c3'); // correct
+  await expect(guess).toHaveText('Your move', WAIT);
+  await yourGuess('d2d3'); // wrong: the master played 5.d4, which is shown, then played
+  await expect(guess).toHaveText('Not quite');
+  await expect(guess).toHaveText('Your move', WAIT); // 5.d4 exd4 played
+  await yourGuess('c3d4');
+  await expect(guess).toHaveText('Your move', WAIT);
+  await yourGuess('d4d5');
+  await expect(page.getByTestId('guess-outcome')).toHaveText('3 of 4 guessed', WAIT);
+  await page.waitForTimeout(600);
+  expect(await heard(page)).toEqual([
+    { name: 'move', gain: 1, delayMs: 300 }, // 3…Bc5
+    { name: 'move', gain: 1, delayMs: 0 }, // 4.c3, your guess
+    { name: 'move', gain: 1, delayMs: 300 }, // 4…Nf6
+    { name: 'wrong', gain: 0.5, delayMs: 0 }, // 5.d3?
+    { name: 'move', gain: 1, delayMs: 300 }, // 5.d4, the master's
+    { name: 'capture', gain: 1, delayMs: 300 }, // 5…exd4
+    { name: 'capture', gain: 1, delayMs: 0 }, // 6.cxd4
+    { name: 'move', gain: 1, delayMs: 300 }, // 6…Bb6
+    { name: 'move', gain: 1, delayMs: 0 }, // 7.d5
+    { name: 'done', gain: 1, delayMs: 350 },
+  ]);
+});
 
 test('no sound off the three panels: the landing, both gallery routes, the profile and the game dialog stay silent, and make no audio context', async ({ page }) => {
   test.setTimeout(120_000);

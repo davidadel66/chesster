@@ -18,8 +18,8 @@ export const END_AFTER_MS = 400
 const landed = (landMs: number) => (prefersReducedMotion() ? 0 : landMs)
 
 /**
- * The board's move sound (ADR 0016), from the three panels that play moves (Practice, Explore, the bot game),
- * never from `Board`. A sound only when `moves` (standard UCI from the start) grow by exactly one ply: a mount, a
+ * The board's move sound (ADR 0016), from the panels that play moves (Practice, Explore, the bot game, and Masters,
+ * ADR 0019), never from `Board`. A sound only when `moves` (standard UCI from the start) grow by exactly one ply: a mount, a
  * back step or a jump is silent. `landMs`: the slide of that ply, so the knock comes as the piece lands; `quiet`:
  * a replay's ply, at 0.4.
  */

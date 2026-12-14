@@ -122,6 +122,26 @@ export interface CostTable {
   fullDepthBelow: number // centipawns
   positions: Record<string, Record<string, MoveCost>> // key = positionKey of the asked position, then the tried move's standard UCI
 }
+/**
+ * A master game in an opening (ui-ux 25, ADR 0019): picked from the Lichess masters database by `build-masters`,
+ * committed as `src/data/<id>.masters.json`. Names and the event as the source gives them ("Carlsen, M."); the
+ * moves in SAN from the initial position.
+ */
+export interface MasterGame {
+  id: string // the masters database's game id
+  white: string
+  black: string
+  whiteElo?: number
+  blackElo?: number
+  year: number
+  event?: string
+  result: GameResult
+  sans: string[]
+}
+/** An opening's master games (1–3); an opening without any has no file. */
+export interface MastersFile {
+  games: MasterGame[]
+}
 export interface NoteTable {
   notes: Record<string, string> // key = moveKey
   /** Idea cues for your moves (practice-fork spec §7): "Knight: hit f7 again". Absent until an opening's are written. */
