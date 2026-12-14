@@ -1,6 +1,6 @@
 # 01: Design foundation
 
-Status: ready-for-agent
+Status: built (feat/ui-ux-01)
 
 Blocked by: none (goes first and alone: it rewrites values across `src/App.css`; decisions #1)
 
@@ -95,4 +95,78 @@ Do this first, before any CSS change, and take the BEFORE shots on the unchanged
 
 ## As built
 
-(to fill in: the BEFORE/AFTER shot folders, the number roles per element, axe exclusions, dead selectors removed, deviations)
+Branch `feat/ui-ux-01`. Values changed, layouts did not: no page is rearranged.
+
+### Shots and axe (5.1)
+
+- `npm run shots` = `playwright.shots.config.ts` (the suite's config, plus `testDir: 'e2e/shots'`, `testMatch: '*.shots.ts'`, `reducedMotion: 'reduce'`, a 3-minute timeout) running `e2e/shots/routes.shots.ts`: every screen at 1440×900, 1366×650, 1100×800 and 390×844 into `shots/<SHOTS_LABEL or git short hash>/<screen>-<w>x<h>.png` (git-ignored `/shots/`), after `document.fonts.ready`, with `.g-canvas` and `.hero-board` masked. `playwright.config.ts` ignores `**/shots/**`, so `npm run e2e` never runs it.
+- The screens live in `e2e/screens.ts`, shared by the shots and the axe check: `landing`, `landing-full` (scrolled to the bottom so the lazy chunk renders, full page), `gallery-white`, `gallery-black`, `explore`, `practice` (fresh, `?seed=42`), `practice-end` (a line played to its end), `practice-black` (Sicilian), `progress-empty`, `progress` (seeded: Italian and Queen's Gambit as White, Sicilian as Black, a 3-day streak), `games-out`, `games` (signed in, the `games-book` fixtures with analysis rows), `profile-out`, `profile` (signed in, Lichess and Chess.com connected), `not-found` (`#/learn/nope`), `bot-game` (a line's end → Play on, the scripted engine).
+- BEFORE: `shots/before/` in the worktree (64 images, on the unchanged code; copy in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/01/before/`). AFTER: `shots/after/` (copy in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/01/after/`).
+- `e2e/a11y.spec.ts`: `@axe-core/playwright` (devDependency) on all 16 screens at 1440×900, failing on any serious or critical violation. **No exclusions.** What it found on the unchanged code, fixed here:
+  - every board piece was an unnamed `role="button"` (react-chessboard's drag handle, `aria-command-name`): `StudyBoard` now renders the cburnett pieces with `role="img"` and a name ("White knight"), so every board in the app names its pieces;
+  - the Hint ladder's rung text (`.hint-rung`, `--edge` on white, 2.9:1): now `--muted`;
+  - the Profile sign-in board's segment labels (4.4:1 because `.pf-signin-visual` was faded to 0.92): the fade is gone;
+  - My Games' eval dumbbell (`BookCharts`): an `svg role="img"` holding focusable rows (`nested-interactive`) and row labels that didn't contain their visible text (`label-content-name-mismatch`): the svg is a `role="group"`, each row's label starts with its visible text ("Queen's Gambit as White · 4 games: …"), and a space text node separates the two `<text>` lines so the visible name reads as words.
+
+### Type (5.2)
+
+- `--fs-11 12 13 14 16 20 24 28 34 44 64`, `--fs-52` / `--fs-68` (landing only), `--fs-eval: 10px` (`.eval-text`) and `--fs-chip: 9px` (`.material-chip`). All 223 sizes read a token, `inherit` or an `em`. `--fs-64` is defined but unused now (see the titles below).
+- Mapping calls (by role): the brand 26→28; large buttons and the gallery's nav 15→16; `.panel-opening` 22→24; 12.5→12; `.practice-title` 36→34; Progress's tally and due count 30→34 (headline); `.hero-sub` 18→16 (20 broke the hero's line lengths); the landing story body 17→16; landing opening cards 26→24; the games insight sentence and dialog accuracy 22→24; `.stage-seg-value` 22→20 (24 overflowed the After-book tab at 1440); later-section and book-card h3 15→16; Profile `pf-rating strong` 18→20, `pf-stat-value` 30→28, `pf-section` 30→34, `pf-tile-count` 26→24, `pf-avatar` 40→44 (28 on phones), `pf-teaser-seg` 10→11.
+- Roles in one section of `App.css` ("Type roles"): `.type-h1` (44 serif; 34 ≤ 760px) also on `.simple-page-body h1, .pf-title, .g-stats h1`; `.type-h2` (34 serif; 28 ≤ 760px) on `.games-stage-panel h2, .games-list-section h2, .pf-section`; `.type-h3` (16/600) on `.book-card h3, .later-section h3`; `.type-eyebrow` (11/600/0.08em uppercase) on `.micro-label, .eyebrow, .practice-rail h3, .progress-group-title, .games-kpis-row dt, .game-dialog-meta, .game-board-caption, .book-habit h3, .g-eco`; `.type-body` 14, `.type-meta` 13 muted, `.type-micro` 12. **The gallery title (`.g-stats h1`) and the Profile title (`.pf-title`) drop from 64 to the H1's 44** (both were page titles at 64; the H1 role is 44).
+- Weights: 400/500/600 only; the two 700s are 600; base rule `strong, b, h3 { font-weight: 600 }`.
+
+### Numbers (5.3, decisions #8)
+
+Two rules beside the type roles: **headline** (`.num-headline`: serif 400, line-height 1) and **inline** (`.num`: Inter 600, `tabular-nums`). Per element:
+
+| Element | Role | Size |
+| --- | --- | --- |
+| `.progress-tally-count` ("12 of 20"), `.progress-due-count` ("8 moves due") | headline | 34 |
+| `.g-value` (gallery stat tiles) | headline (kept serif: design-v2's tiles) | 34 |
+| `.practice-counter-value` | headline (ticket 11 removes it) | 28 |
+| `.games-kpis-row dd` (My Games' accuracy, score, games) | inline (a row of three, not one figure) | 34 (28 ≤ 760px) |
+| `.stage-seg-value` | inline | 20 |
+| `.game-dialog-acc dd` | inline | 24 (20 on phones) |
+| `.later-kpis dd` | inline | 28 (24 on phones) |
+| `.book-tiles dd` | inline | 24 (20 on phones) |
+| `.pf-stat-value` | inline | 28 (24 on phones) |
+| `.pf-tile-count strong` | inline | 24 |
+| `.goal-ring b` | inline | 16 |
+
+### Spacing, radius, shadow (5.4)
+
+- `--space-1 … --space-9` (4 … 96). 384 lengths snapped to the nearest step, ties rounded up (6→8, 10→12, 14→16, 20→24, 28→32, 40→48, 56→64), negatives as `calc(-1 * var(--space-n))`. Two ties rounded down on purpose: `.study`'s top padding and gap (28→24, 14→12) and the matching `--board-size` formula, so Explore's board doesn't shrink at 1366×650. Layout aliases on `:root` read the scale: `--board-gap`, `--study-pad-x`, `--drill-pad-x` (16 on phones). Practice's ≥ 1100px column gap is `--space-7` (40→48) and its board formula uses the same token.
+- Radius: `--radius-mini 3` (mini boards and ≤ 3px), `--radius-board 4`, `--radius-control 8` (6–9px controls), `--radius-pop 12` (≥ 10px containers and overlays), `--radius-pill` (every chip; `inherit` on a pill child became pill). `.pf-mark`'s 22% is `--radius-control`.
+- Shadows: `--shadow-board`, `--shadow-pop` (0 8px 24px / 0 2px 6px), `--shadow-segment`, `--shadow-sm` (kept: control hover lift), plus named rings and pulses (`--shadow-focus`, `--shadow-frame`, `--shadow-avatar`, `--shadow-pulse-live(-out)`, `--shadow-pulse-invite(-out)`). Retired md/card/node/chip-sm/branch/root/hot/chip (→ `--shadow-pop`) and `--shadow-cta` (→ `--shadow-sm`). Two 1px "rings" drawn with box-shadow (the white material chip, the selected book opening) are `outline: 1px solid` now.
+
+### Parts (5.5)
+
+- **One chip** (`.chip` plus the eleven class names, one rule): inline-flex, pill, no border, `--surface-2` fill, `--muted`, 12/600, line-height 16, nowrap; the success tone (`--success-bg` / `--success`) on `.chip[data-tone='success']`, `.streak-chip`, `.success-chip`, `.main-line-badge`, `.toast`. Kept per kind: `.cue-new` stays 11px uppercase on `--hover` (it tags a cue, not a status); `.pf-since` keeps the dark card's fill; `.node-toggle` is white (it sits on the tree canvas) with no dashed border; `.lt-pill` is white with `--text` on the landing tree's tinted showcase; **`.toast` is a pill on `--surface` with `--shadow-pop`** (it floats).
+- **Side marker**: `src/components/SideMark.tsx`, the cburnett king of your colour at 14px, `aria-hidden`, in the study header's side chip, both material rows, Progress's group titles and both of the bot game's player rows. `.side-swatch` is gone. `e2e/side-mark.spec.ts` covers all five.
+- **One segmented control**: `.button-group, .games-segmented` share one rule (the borderless one: 3px inset on `--surface-2`, pressed = `--surface` + `--shadow-segment` + 600); `.button-group--mode`'s own rule is gone (the class stays on `ModeToggle`).
+- **One overlay**: `.overlay, .progress-dialog, .game-dialog, .chapter-list, .pf-menu-list, .win-tip` read one rule (no border, `--radius-pop`, `--surface`, `--shadow-pop`); one `dialog::backdrop` (`--backdrop`). The toast takes the shadow through the chip rule.
+
+### Grid, background, frame (5.6)
+
+- `--page-max: 1180px`, `--page-gutter: var(--space-6)` (`--space-4` ≤ 760px), `--text-col: 760px`. Progress and Games bodies cap at `--page-max`; `.simple-page-body` and the Profile states size by the gutter token (their 560 / 880 / 1080 maxima stay: tickets 08 and 10 change them); the phone width overrides that repeated the gutter are gone. Progress's dashboard is one column capped at `--text-col` (its look is unchanged; ticket 08 centres it).
+- Backgrounds: `--bg` everywhere except Practice's tint and Explore's canvas; the bot game keeps Practice's tint (ticket 11).
+- Board frame: `.board-wrapper` (Explore, Practice, the bot game, the landing's engine board) is `--radius-board` + `--shadow-board`; the gallery's 2D fallback board too; mini boards `--radius-mini`.
+
+### Contrast, aliases, dead CSS (5.7)
+
+- One `:root` block (the chart and Profile blocks folded in, comments kept); the ≤ 760px `:root` override holds only the phone gutter and Practice padding.
+- Aliases: `--progress-track: var(--hover)`, `--chart-better: var(--stage-book)`, `--day-off: var(--card-ink-line)`. `--eval-black` and `--text` stay apart.
+- `--border-strong: #8f877b` (3.5:1 on `--surface`) where an edge means something: the W/D/L draw, the end-of-line dashed box, the gallery's disabled arrow, the session's state marks, inputs. New `--border-soft: #b5ada2` (the old value) where it is decoration: chart midlines (`.win-mid`, `.later-base`), the quiet Delete-account underline, the empty-progress dashed box, Practice's disabled foot text.
+- Board coordinates: react-chessboard drew each in the other square's colour (2.3:1). `StudyBoard` sets `lightSquareNotationStyle` / `darkSquareNotationStyle` to two tokens, `--coord-on-light: #5c3f26` (7:1) and `--coord-on-dark: #2b1b0e` (5.3:1). Ticket 12 can move them.
+- Dead CSS removed (each checked with `grep -rn` over `src/`): the "Your games (gamification 02)" block (`.progress-games*`, `.games-hotspot*`, `.simple-page-body .games-unpractised`, `.simple-page-body .progress-games-intro/-status`, 125 lines) and `.progress-dashboard--one` (the two-column grid it always overrode is now the one rule). The `progress-games-accuracy` test id in `ProgressPage` is a different element and stays.
+
+### The guard
+
+`src/styles.test.ts` (Vitest, a small brace walker over `src/App.css`): exactly one top-level `:root`; outside `:root` and `@font-face`, every `font-size` is a `--fs-` token, `inherit` or `em`; every `font-weight` 400/500/600/inherit; every `border-radius` part a `--radius-` token, `50%` or `0`; every `box-shadow` layer a `--shadow-` token, `none` or an inset ring of a colour token; every gap/padding/margin part a `--space-` token, an alias whose `:root` value is one, `0`/`auto`/`inherit`, a percentage, a 1–3px hairline, or a `calc`/`min`/`max`/`clamp` of those and viewport units.
+
+### Deviations and notes
+
+- Landing and gallery at 390×844 were broken before this ticket (the hero text and the gallery stats squeezed beside a fixed stage) and still are; their tickets (06, 07) own the phone layouts.
+- The axe check runs at 1440×900 only (the ticket's wording); the shots cover the other sizes.
+- `--fs-64` is unused after the two titles moved to the H1; kept as the scale's top step for the landing and later tickets.
+- Checks run from the worktree: `npm run lint`, `npm test`, `npm run build`, and with `E2E_PORT=5301 CI=1`: `e2e/a11y.spec.ts`, `e2e/side-mark.spec.ts`, `e2e/header.spec.ts`, `e2e/app.spec.ts` (99 passed), and chapters, gallery, games-book, games-stages, games, bots, profile, tally, progress-eras (138 of 139 in one run; gallery B3, the Black CTA's Back, timed out on the first, cold run of the lazy gallery chunk and passed 14 of 14 when run again alone).
