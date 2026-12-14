@@ -2529,6 +2529,82 @@ button.settings-row:focus-visible .switch {
   font-weight: 400;
 }
 
+/* The move field "/" opens on your move (ui-ux 8.2): a short underlined field at the start of the foot's left slot,
+   the slot's own line (the cue, the slip) beside it. No box: a rule under it, the accent while focused. */
+.practice-foot-left:has(> .typed-move) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2) var(--space-4);
+}
+
+.typed-move {
+  width: 10ch;
+  padding: 0 0 2px;
+  border: none;
+  border-bottom: 1px solid var(--border-strong);
+  border-radius: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--fs-16);
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.typed-move::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+/* Focused, the rule doubles in the accent (its padding gives the pixel back, so nothing moves). */
+.typed-move:focus {
+  padding-bottom: 1px;
+  border-bottom-width: 2px;
+  border-bottom-color: var(--accent);
+  outline: none;
+}
+
+/* An entry that names no move (illegal, or more than one): a danger rule until the text changes, and a shake. */
+.typed-move[aria-invalid='true'] {
+  border-bottom-color: var(--danger);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .typed-move[data-shake='a'] {
+    animation: typed-shake-a 300ms ease-in-out;
+  }
+
+  .typed-move[data-shake='b'] {
+    animation: typed-shake-b 300ms ease-in-out;
+  }
+}
+
+/* Two names for one shake, so each refusal starts it again. */
+@keyframes typed-shake-a {
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
+@keyframes typed-shake-b {
+  20%,
+  60% {
+    transform: translateX(-4px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(4px);
+  }
+}
+
 /* The idea cue: the piece bold, "New" when it shows by itself. */
 .practice-cue {
   display: flex;

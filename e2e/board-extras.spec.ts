@@ -184,3 +184,88 @@ test.describe('Analyse on Lichess', () => {
     expect(actions.map((t) => t.trim())).toEqual(['Play this on Lichess', 'Analyse', 'Back']);
   });
 });
+
+const HINT_RING = /rgba\(29, 78, 216, 0\.85\) 0px 0px 0px 4px inset/; // inset 0 0 0 4px var(--hint-ring)
+const typed = (page: Page) => page.getByRole('textbox', { name: 'Type a move' });
+
+/** Nothing in focus, as after a click on the page: the keys are the window's. */
+const blur = (page: Page) =>
+  page.evaluate(() => ((globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.()));
+
+test.describe('type a move', () => {
+  test('Practice, a New move: "/" opens the field; an illegal entry keeps it open, Escape closes it, a wrong move is a wrong try, the taught one is played', async ({ page }) => {
+    await openPractice(page);
+    await expect(typed(page)).toHaveCount(0);
+    await blur(page);
+    await page.keyboard.press('/');
+    await expect(typed(page)).toBeFocused();
+    await expect(typed(page)).toHaveAttribute('placeholder', 'e.g. Nf3');
+    await expect(typed(page), 'the "/" that opened it is not typed').toHaveValue('');
+
+    // "/" inside the field is a character: nothing opens again.
+    await page.keyboard.press('/');
+    await expect(typed(page)).toHaveCount(1);
+    await expect(typed(page)).toHaveValue('/');
+
+    // An illegal entry, then an ambiguous-free illegal one: the field stays, marked, nothing played.
+    await typed(page).fill('Nf9');
+    await page.keyboard.press('Enter');
+    await expect(typed(page)).toBeFocused();
+    await expect(typed(page)).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByTestId('slip-move')).toHaveCount(0);
+    await page.keyboard.type('x');
+    await expect(typed(page), 'typing again clears the mark').not.toHaveAttribute('aria-invalid', 'true');
+
+    // Escape closes it; the line is where it was.
+    await page.keyboard.press('Escape');
+    await expect(typed(page)).toHaveCount(0);
+    expect((await linePlayed(page)).moves).toEqual([]);
+
+    // A wrong legal move typed is a wrong try, as if dropped: struck, "not quite", and the New move's ladder
+    // shows the move (its two squares ringed). The field closes so the slip shows.
+    await page.keyboard.press('/');
+    await page.keyboard.type('h4');
+    await page.keyboard.press('Enter');
+    await expect(typed(page)).toHaveCount(0);
+    await expect(page.getByTestId('slip-move')).toHaveText('h4');
+    await expect(page.getByTestId('practice-slip')).toContainText('not quite');
+    await expect(status(page)).toHaveText('Not quite');
+    await expect(page.locator('.practice-board [data-square="e4"] > div')).toHaveCSS('box-shadow', HINT_RING);
+
+    // The taught move typed is played (a slip now: it took a wrong try first).
+    await page.keyboard.press('/');
+    await page.keyboard.type('e4');
+    await page.keyboard.press('Enter');
+    await expect(typed(page)).toHaveCount(0);
+    await expect.poll(async () => (await linePlayed(page)).moves[0]).toBe('e2e4');
+    await expect(page.getByTestId('drill-move').first()).toHaveAttribute('data-slip', 'true');
+    await expect(status(page)).toHaveText('Your move', WAIT);
+  });
+
+  test('Practice: "/" does nothing while the opponent replies', async ({ page }) => {
+    await openPractice(page);
+    await page.locator('.practice-board [data-square="e2"]').click();
+    await page.locator('.practice-board [data-square="e4"]').click();
+    await blur(page);
+    await page.keyboard.press('/');
+    await expect(typed(page)).toHaveCount(0);
+    await expect(status(page)).toHaveText('Your move', WAIT);
+    await page.keyboard.press('/');
+    await page.keyboard.type('nf3');
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await linePlayed(page)).moves.slice(0, 3)).toEqual(['e2e4', 'e7e5', 'g1f3']);
+  });
+
+  test('the bot game: "/" and a typed move plays it, as a drop does', async ({ page }) => {
+    await openBotGame(page);
+    await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT); // the bot has answered the book's end
+    const before = (await linePlayed(page, 'game-line')).moves.length;
+    await blur(page);
+    await page.keyboard.press('/');
+    await expect(typed(page)).toBeFocused();
+    await page.keyboard.type('a3');
+    await page.keyboard.press('Enter');
+    await expect(typed(page)).toHaveCount(0);
+    await expect.poll(async () => (await linePlayed(page, 'game-line')).moves[before]).toBe('a2a3');
+  });
+});

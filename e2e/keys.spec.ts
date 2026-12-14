@@ -169,7 +169,15 @@ test.describe('the "?" sheet', () => {
     await keyboardFocus(page, flip);
     await page.keyboard.press('?');
     await expect(sheet(page)).toBeVisible();
-    expect(await sheetRows(page)).toEqual(['← →: Back, forward', 'Home End: First, last', 'F: Flip board', 'M: Sound on/off', 'Right-drag: Draw arrow']);
+    expect(await sheetRows(page)).toEqual([
+      '← →: Back, forward',
+      'Home End: First, last',
+      'F: Flip board',
+      'M: Sound on/off',
+      'Right-click: Mark square',
+      'Right-drag: Draw arrow',
+      'Shift Alt: Red, blue',
+    ]);
     // The keys under it wait: → doesn't step, F doesn't flip.
     await page.keyboard.press('Home');
     await page.keyboard.press('f');
@@ -195,10 +203,14 @@ test.describe('the "?" sheet', () => {
     expect(await sheetRows(page)).toEqual([
       'Space Enter →: Skip replay',
       'Enter: Next line',
+      '/: Type a move',
       'H: Show hint',
       'S: Skip line',
       'Esc: Close note',
       'M: Sound on/off',
+      'Right-click: Mark square',
+      'Right-drag: Draw arrow',
+      'Shift Alt: Red, blue',
     ]);
     // H waits under the sheet.
     await page.keyboard.press('h');
@@ -208,7 +220,7 @@ test.describe('the "?" sheet', () => {
     await expect(hint(page)).toHaveText('Hint move');
   });
 
-  test('the bot game: M only', async ({ page }) => {
+  test('the bot game: /, M and the marks', async ({ page }) => {
     const tree = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
     const band = oneTree(tree);
     let leaf = band.nodes.root.children[0];
@@ -221,7 +233,7 @@ test.describe('the "?" sheet', () => {
     await blur(page);
     await page.keyboard.press('?');
     await expect(sheet(page)).toBeVisible();
-    expect(await sheetRows(page)).toEqual(['M: Sound on/off']);
+    expect(await sheetRows(page)).toEqual(['/: Type a move', 'M: Sound on/off', 'Right-click: Mark square', 'Right-drag: Draw arrow', 'Shift Alt: Red, blue']);
     await page.keyboard.press('Escape');
     await expect(sheet(page)).toBeHidden();
   });
@@ -393,7 +405,7 @@ const MASTERS: MastersFile = {
   ],
 };
 
-test('Masters: "?" lists S, Enter and M; S plays the master\'s move', async ({ page }) => {
+test('Masters: "?" lists S, Enter, M and the marks; S plays the master\'s move', async ({ page }) => {
   await page.route('**/src/data/italian.masters.json*', (route) =>
     route.fulfill({ contentType: 'text/javascript', body: `export default ${JSON.stringify(MASTERS)}` }),
   );
@@ -405,7 +417,7 @@ test('Masters: "?" lists S, Enter and M; S plays the master\'s move', async ({ p
   await expect(guessStatus).toHaveText('Your move', WAIT);
   await blur(page);
   await page.keyboard.press('?');
-  expect(await sheetRows(page)).toEqual(['S: Skip move', 'Enter: Next game', 'M: Sound on/off']);
+  expect(await sheetRows(page)).toEqual(['S: Skip move', 'Enter: Next game', 'M: Sound on/off', 'Right-click: Mark square', 'Right-drag: Draw arrow', 'Shift Alt: Red, blue']);
   await page.keyboard.press('Escape');
   await expect(sheet(page)).toBeHidden();
   await blur(page);
