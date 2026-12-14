@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { defaultArrowOptions } from 'react-chessboard'
 import { useOpeningData } from '../data/registry'
 import { prefersReducedMotion } from '../motion'
@@ -13,10 +14,18 @@ import { ReplyChips } from './ReplyChips'
 import { optionArrows, optionsAt } from './replyOptions'
 import { StepIcon } from './StepIcon'
 import { StudyBoard } from './StudyBoard'
+import { useMediaQuery } from './useMediaQuery'
 
 export const REPLAY_START_DELAY_MS = 500
 export const REPLAY_STEP_MS = 900
 export const BOARD_ANIMATION_MS = 300
+
+/**
+ * A short window (laptops, ui-ux 05): the board is limited by height, so the note leaves the board column for
+ * the moves panel, under the opening. Not on phones, where everything is one column. The same breakpoints as
+ * `--board-h` in App.css.
+ */
+export const SHORT_WINDOW = '(max-height: 820px) and (min-width: 761px)'
 
 /** The replies' arrows: opaque paths (each arrow's colour carries its alpha), a little slimmer than the default. */
 const ARROW_OPTIONS = { ...defaultArrowOptions, opacity: 1, arrowWidthDenominator: 6 }
@@ -37,6 +46,7 @@ interface ExplorePanelProps {
   onPractise: (leafId: string) => void // "Practise this line" at the end of a line
   onPlayOn: (moves: string[]) => void // "Play on" at the end of a line: a bot game from the line's last position
   botRating?: number // the rating that game's bot would play at now (on "Play on" as `data-bot-rating`)
+  treeToggle?: ReactNode // the "Tree" toggle, above the board, when the tree is a drawer (≤ 1180px)
 }
 
 /**
@@ -44,7 +54,7 @@ interface ExplorePanelProps {
  * replays on mount: the parent's position, then Black's move, then White's reply (unless reduced motion).
  * Under the board, the replies at the cursor: picking one selects that child, so its two moves replay the same way.
  */
-export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSelect, onPractise, onPlayOn, botRating }: ExplorePanelProps) {
+export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSelect, onPractise, onPlayOn, botRating, treeToggle }: ExplorePanelProps) {
   const { config, evals, notes } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const node = graph.nodes[nodeId]
@@ -128,10 +138,21 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
   // The board faces your side: the opponent's material row on top, yours at the bottom.
   const you = config.learner
   const opponent = you === 'white' ? 'black' : 'white'
+  const noteInPanel = useMediaQuery(SHORT_WINDOW)
+  const note = (
+    <MoveNote
+      className={noteInPanel ? 'study-note note-side' : 'study-note note-below'}
+      label={view.label}
+      note={view.note}
+      name={atCursor ? openingNameAt(graph, atCursor, config.name) : undefined}
+      mainLine={atCursor !== null && isMainLine(graph, atCursor)}
+    />
+  )
 
   return (
     <>
       <section className="study">
+        {treeToggle && <div className="study-bar">{treeToggle}</div>}
         <StudyBoard
           fen={view.fen}
           evaluation={view.evaluation}
@@ -155,13 +176,7 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
           onPlayOn={() => onPlayOn(moves.map((m) => m.uci))}
           botRating={botRating}
         />
-        <MoveNote
-          className="note-below"
-          label={view.label}
-          note={view.note}
-          name={atCursor ? openingNameAt(graph, atCursor, config.name) : undefined}
-          mainLine={atCursor !== null && isMainLine(graph, atCursor)}
-        />
+        {!noteInPanel && note}
       </section>
 
       <aside className="moves-panel">
@@ -175,6 +190,8 @@ export function ExplorePanel({ tree, nodeId, hoveredOption, onHoverOption, onSel
             {formatPercent(node.pathShare)} of games · {node.games.toLocaleString('en-US')} games
           </p>
         </div>
+
+        {noteInPanel && note}
 
         <div className="step-buttons">
           <button

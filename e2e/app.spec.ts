@@ -3056,6 +3056,9 @@ async function expectMaterial(scope: Page | Locator, want: Material, label: stri
   else await expect(white.locator('.material-score'), `${label}: no White lead`).toHaveCount(0);
   if (want.score < 0) await expect(black.locator('.material-score'), `${label}: Black's lead`).toHaveText(`+${-want.score}`);
   else await expect(black.locator('.material-score'), `${label}: no Black lead`).toHaveCount(0);
+  // ui-ux 05: "+2 ♞", the lead first, then the captured pieces.
+  const ahead = want.score > 0 ? white : want.score < 0 ? black : null;
+  if (ahead) await expect(ahead.locator(':scope > :first-child'), `${label}: the lead comes first`).toHaveClass('material-score');
 }
 
 /** `.moves-panel` padding (10px) + border + slack: how far the top/bottom material row may sit from the panel's edge. */
@@ -3124,11 +3127,9 @@ test('material: the rows in the moves panel show captures and the +N lead; level
   await expect(page.getByTestId('material-white')).toHaveAttribute('data-score', '0');
   await expect(page.getByTestId('material-black')).toHaveAttribute('data-score', '0');
   await expect(page.getByTestId('material-icon')).toHaveCount(0);
-  // design-v2 §1 "Material rows (study)": side label on the left, "—" when level.
-  await expect(page.getByTestId('material-black')).toContainText('Black');
-  await expect(page.getByTestId('material-white')).toContainText('White');
-  await expect(page.getByTestId('material-black')).toContainText('—');
-  await expect(page.getByTestId('material-white')).toContainText('—');
+  // ui-ux 05: a row reads "+2 ♞" (no side name, no "—"), and nothing at all when level.
+  await expect(page.getByTestId('material-black')).toHaveText('');
+  await expect(page.getByTestId('material-white')).toHaveText('');
 
   // Expand all: a +N chip on exactly the nodes that aren't level, with the right text and side.
   await page.getByTestId('expand-all').click();
@@ -3538,8 +3539,7 @@ test("black-side study: #/learn/sicilian faces Black — h1 at the board's top-l
   softly(whiteRow.y - panel.y, 'material-white sits at the .moves-panel top').toBeLessThanOrEqual(PANEL_EDGE);
   softly(panel.y + panel.height - (blackRow.y + blackRow.height), 'material-black sits at the .moves-panel bottom').toBeLessThanOrEqual(PANEL_EDGE);
   softly(whiteRow.y + whiteRow.height, 'material-white is above material-black').toBeLessThanOrEqual(blackRow.y + 0.5);
-  await expect(page.getByTestId('material-white')).toContainText('White');
-  await expect(page.getByTestId('material-black')).toContainText('Black');
+
 
   // Root card: your defining move (the trunk's last), Start, and no reply row; that move is the highlighted last move…
   const card = treeNode(page, 'root');
@@ -6108,7 +6108,8 @@ test('tree focus: after picking a deep node by chips, its line is in focus — p
   await expect.poll(() => idsOutsideCanvas(page, [next]), { ...IMMEDIATE, message: 'the picked reply is in view at once' }).toEqual([]);
 });
 
-test('tree focus: hovering a reply chip rings its card in the tree (accent outline, fully opaque); moving off clears it; keyboard focus does the same; opacity transitions when motion is allowed', async ({ page }) => {
+// ui-ux 05: nodes are bare boards, so the ring is on the node's mini board.
+test('tree focus: hovering a reply chip rings its board in the tree (accent outline, fully opaque); moving off clears it; keyboard focus does the same; opacity transitions when motion is allowed', async ({ page }) => {
   const band = oneTree(TREE);
   const [first, second] = band.nodes.root.children;
   await page.goto('/#/italian');
@@ -6121,9 +6122,10 @@ test('tree focus: hovering a reply chip rings its card in the tree (accent outli
   await expect(treeNode(page, second)).toHaveAttribute('data-hovered', 'true');
   await expect(page.locator('[data-testid="tree-node"][data-hovered]')).toHaveCount(1);
   await expect.poll(() => cssOf(treeNode(page, second), 'opacity')).toBe('1');
-  expect(await cssOf(treeNode(page, second), 'outline-style')).toBe('solid');
-  expect(await cssOf(treeNode(page, second), 'outline-color')).toBe(ACCENT_RGB);
-  expect(await cssOf(treeNode(page, second), 'outline-width')).toBe('2px');
+  const board = treeNode(page, second).locator('.mini-board');
+  expect(await cssOf(board, 'outline-style')).toBe('solid');
+  expect(await cssOf(board, 'outline-color')).toBe(ACCENT_RGB);
+  expect(await cssOf(board, 'outline-width')).toBe('2px');
 
   await page.getByTestId('move-note').hover();
   await expect(page.locator('[data-testid="tree-node"][data-hovered]')).toHaveCount(0);

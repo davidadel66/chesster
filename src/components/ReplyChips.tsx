@@ -12,8 +12,10 @@ interface ReplyChipsProps {
 }
 
 /**
- * The row under the Explore board: one chip per reply at the cursor (`{reply} {share}` over `→ {your move}`),
- * or, at the end of a line, "End of line" with "Practise this line". Hover or focus highlights a chip's arrow.
+ * The row under the Explore board: one cell per reply at the cursor (`{reply} {share}` over `→ {your move}`, a
+ * bar as long as the share under them), split by hairlines; or, at the end of a line, "End of line" with
+ * "Practise this line" and "Play on". Hover or focus highlights a cell's arrow. The reply never truncates: a
+ * narrow cell drops its share figure first (the bar still shows it), and a row too narrow for its replies wraps.
  */
 export function ReplyChips({
   options,
@@ -32,7 +34,7 @@ export function ReplyChips({
           Practise this line
         </button>
         {onPlayOn && (
-          <button type="button" className="btn-secondary practise-line" data-testid="play-on" data-bot-rating={botRating} onClick={onPlayOn}>
+          <button type="button" className="text-button practise-line" data-testid="play-on" data-bot-rating={botRating} onClick={onPlayOn}>
             Play on
           </button>
         )}
@@ -65,6 +67,9 @@ export function ReplyChips({
           </span>
           <span className="reply-option-yours" data-testid="option-your-move">
             {o.yourMove === null ? '' : `→ ${o.yourMove}`}
+          </span>
+          <span className="reply-option-bar" aria-hidden="true">
+            <span style={{ width: `${Math.round(o.share * 1000) / 10}%` }} />
           </span>
         </button>
       ))}
