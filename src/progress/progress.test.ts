@@ -206,10 +206,11 @@ describe('the opening index (one tree per opening)', () => {
     expect(dueCount(p, 'italian', day(11)), 'day 11: K1 as well, but not X').toBe(3);
   });
 
-  it('counts the punishes in the due count, each key once', () => {
+  it('never counts a punish in the due count: the due counts open Lines, and due punishes are Punish\'s (decisions #16)', () => {
     const p = setOpeningIndex(practised(), 'italian', [K1, K2, K3, K4, K5], [K2, X]);
     expect(dueCount(p, 'italian', day(4))).toBe(2);
-    expect(dueCount(p, 'italian', day(11))).toBe(4); // K1, K2, K3 and the punish X
+    expect(dueCount(p, 'italian', day(11))).toBe(3); // K1, K2, K3; not the punish X
+    expect(dueTotal(p, day(11))).toBe(3);
     expect(punishMastery(p, 'italian')).toEqual({ known: 1, total: 2 });
   });
 
@@ -734,6 +735,14 @@ describe('the review target (ui-ux 4.1: "Review · N due" opens it)', () => {
     expect(reviewTarget(p, day(0, 12), ['italian', 'scotch'])).toEqual({ openingId: 'scotch', due: 1 });
   });
 
+  it('counts only your moves: an opening with only punishes due is never the target (decisions #16: it opens Lines)', () => {
+    let p = setOpeningIndex(setOpeningIndex(emptyProgress(), 'italian', [K1], [K2, K3]), 'scotch', [K4]);
+    for (const k of [K2, K3]) p = recordReview(p, k, false, day(0)); // the Italian: two punishes due, no move
+    expect(reviewTarget(p, day(0), ALL)).toBeNull();
+    p = recordReview(p, K4, false, day(0)); // the Scotch: one move due
+    expect(reviewTarget(p, day(0), ALL)).toEqual({ openingId: 'scotch', due: 1 });
+  });
+
   it('a move two openings share counts in each one\'s own count', () => {
     let p = setOpeningIndex(setOpeningIndex(emptyProgress(), 'italian', [K1]), 'scotch', [K1, K3]);
     p = recordReview(recordReview(p, K3, false, day(0, 9)), K1, false, day(0, 10));
@@ -765,6 +774,15 @@ describe('the next opening due (ui-ux 8.1, decisions #10: "Next: {opening} · N 
     let p = setOpeningIndex(setOpeningIndex(emptyProgress(), 'scotch', [K1]), 'london', [K2, K3]);
     for (const k of [K1, K2, K3]) p = recordReview(p, k, false, day(0));
     expect(nextDueOpening(p, day(0), 'italian', ALL)).toEqual({ openingId: 'london', due: 2 });
+  });
+
+  it('never is an opening with only punishes due: Lines there would have nothing due (decisions #16)', () => {
+    let p = setOpeningIndex(setOpeningIndex(emptyProgress(), 'italian', [K1]), 'scotch', [K2], [K3]);
+    p = recordReview(p, K3, false, day(0)); // the Scotch: a punish due, no move
+    expect(nextDueOpening(p, day(0), 'italian', ALL)).toBeNull();
+    p = setOpeningIndex(p, 'london', [K4]);
+    p = recordReview(p, K4, false, day(0)); // the London: one move due
+    expect(nextDueOpening(p, day(0), 'italian', ALL)).toEqual({ openingId: 'london', due: 1 });
   });
 
   it('with two others equally due, is the one practised last', () => {

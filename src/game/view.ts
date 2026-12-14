@@ -1,4 +1,4 @@
-import { SIDE_NAME } from '../openings'
+import { SIDE_LABEL } from '../openings'
 import type { Side } from '../openings'
 import type { ResultLine } from '../practice/result'
 import type { GameOutcome } from '../progress/progress'
@@ -52,7 +52,7 @@ export function gameView({ status, outcome, resigned, toMove, side, atBookEnd }:
   if (status === 'scoring') return { ...base, live: 'Scoring your moves…', message: null }
   if (result !== null) return { ...base, live: result.text, message: null }
   const thinking = toMove !== side
-  const live = thinking ? `${SIDE_NAME[toMove]} thinks…` : atBookEnd ? 'The book ends here' : 'Your move'
+  const live = thinking ? `${SIDE_LABEL[toMove]} thinks…` : atBookEnd ? 'The book ends here' : 'Your move'
   return { ...base, live, message: null, canResign: true, thinking }
 }
 

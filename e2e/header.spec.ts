@@ -3,6 +3,7 @@ import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { displayName, lineNames } from '../src/practice/names';
 import { localDate } from '../src/progress/progress';
+import { bandLineKeys, punishKeys, yourMoveKeys } from '../src/tree/annotations';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
@@ -15,6 +16,8 @@ import { FAKE_ENGINE_URL, installFakeEngine } from './fakes/engine';
 const PROGRESS_KEY = 'chess-tree:progress';
 const ITALIAN = JSON.parse(readFileSync(new URL('../src/data/italian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
 const italianTree = oneTree(ITALIAN);
+const SICILIAN = JSON.parse(readFileSync(new URL('../src/data/sicilian.tree.json', import.meta.url), 'utf8')) as OpeningTree;
+const sicilianTree = oneTree(SICILIAN);
 
 /** The pages that carry the header, with the link that is the current page on each (null: none). */
 const SURFACES: { name: string; hash: string; ready: string; current: string | null }[] = [
@@ -156,6 +159,38 @@ test('landing: with moves due, the one button reads "Review · N due" (N across 
   await expect.poll(() => hashOf(page)).toBe('#/learn/sicilian?mode=practice');
   await expect(page.locator('.app-header h1')).toContainText('Sicilian Defense');
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('landing and Progress: due punishes never count toward "Review · N due", which opens Lines on a move that is due (decisions #16)', async ({ page }) => {
+  await installFakeSupabase(page);
+  // Two punishes due in the Italian (practised last), and in the Sicilian its first move of yours (1…c5) due.
+  const italianPunishes = punishKeys(italianTree).slice(0, 2);
+  const [c5] = bandLineKeys(SICILIAN, sicilianTree);
+  await storeProgress(page, {
+    ...SICILIAN_LAST,
+    moves: { [c5]: learning(DAY), ...Object.fromEntries(italianPunishes.map((k) => [k, learning(DAY + 60_000)])) },
+    openingIndex: {
+      italian: { moves: yourMoveKeys(ITALIAN, italianTree), punishes: punishKeys(italianTree) },
+      sicilian: { moves: yourMoveKeys(SICILIAN, sicilianTree), punishes: [] },
+    },
+  });
+  await open(page, '#/progress', 'progress-page');
+  await expect(page.getByTestId('progress-due-total')).toHaveText('1 move due');
+  await expect(page.getByTestId('progress-due-link')).toHaveAttribute('href', '#/learn/sicilian?mode=practice');
+  const row = (id: string) => page.locator(`[data-testid="progress-opening"][data-opening="${id}"]`).getByTestId('progress-opening-due');
+  await expect(row('italian')).toHaveText('0 due');
+  await expect(row('sicilian')).toHaveText('1 due');
+
+  await open(page, '#/', 'landing');
+  for (const id of ['nav-start', 'cta-start']) {
+    await expect(page.getByTestId(id), id).toHaveText('Review · 1 due');
+    await expect(page.getByTestId(id), id).toHaveAttribute('href', '#/learn/sicilian?mode=practice');
+  }
+  // It opens a review: the first move asked is the due one, not a New one with its cue.
+  await page.getByTestId('cta-start').click();
+  await expect(page.getByTestId('drill-status')).toHaveText('Your move', { timeout: 15_000 });
+  await expect(page.locator('.app-header h1')).toContainText('Sicilian Defense');
+  await expect(page.getByTestId('cue-new')).toHaveCount(0);
 });
 
 test('a Practise link opens Practice; the same opening without ?mode=practice opens Explore as before', async ({ page }) => {

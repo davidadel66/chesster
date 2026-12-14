@@ -1,7 +1,7 @@
 import type { Arrow } from 'react-chessboard'
 import { moveLabel } from '../tree/format'
 import type { BandTree, OpeningTree, TreeNode } from '../tree/types'
-import { cssToken, parseColour } from '../cssTokens'
+import { cssToken, parseColour } from '../cssToken'
 import { nodeAtPly } from './lineView'
 
 /** One reply at the cursor's position (a child of the node there): picking it selects that child. */
@@ -61,7 +61,7 @@ export interface ArrowColours {
   accent: string
 }
 
-/** A colour token's value as `r, g, b`; null for a form `parseColour` doesn't read. */
+/** A hex (#rgb, #rrggbb) or rgb()/rgba() colour as `r, g, b` (its alpha dropped); null for anything else. */
 function channels(css: string): string | null {
   const c = parseColour(css)
   return c === null ? null : `${c.r}, ${c.g}, ${c.b}`

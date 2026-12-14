@@ -9,7 +9,7 @@ import { lichessAnalysisUrl } from '../game/score'
 import type { DrillState, Rng } from '../drill'
 import { isShortcut, useWindowKey } from '../keys'
 import { BOARD_SLIDE_MS, prefersReducedMotion } from '../motion'
-import { SIDE_NAME } from '../openings'
+import { SIDE_LABEL } from '../openings'
 import type { Side } from '../openings'
 import type { ChapterStatus } from '../practice/chapters'
 import { judgeTry } from '../practice/consequence'
@@ -482,7 +482,7 @@ export function PracticePanel({
     stopText = noMistakes ? 'No mistakes to punish here yet' : status
   } else if (complete) status = kind === 'punish' ? 'Punished!' : 'Line complete!'
   else if (replaying || (playsItself && !opponentToMove)) status = 'Replaying…'
-  else if (opponentToMove) status = kind === 'punish' ? `${SIDE_NAME[opponent]} leaves the book…` : `${SIDE_NAME[opponent]} replies…`
+  else if (opponentToMove) status = kind === 'punish' ? `${SIDE_LABEL[opponent]} leaves the book…` : `${SIDE_LABEL[opponent]} replies…`
   else if (wrong) status = alsoGoodNow ? 'Also good' : 'Not quite'
   else {
     status = kind === 'punish' ? 'Punish it' : 'Your move'

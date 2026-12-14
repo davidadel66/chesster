@@ -1,38 +1,21 @@
+import { cssToken, parseColour } from '../../cssToken'
+
 /**
- * Every colour the 3D stage draws (design-v2 §4.1: the one documented exception to "no colour literals
- * outside App.css :root"). WebGL materials and canvas textures can't read CSS variables, so the values
- * mirror the App.css tokens named beside them (inventory §1.1, §4.2–§4.6). The board's own colours (its squares
- * and the last move's tint) are read from the tokens when a stage starts (`readBoardColours`), so a board preset
- * (<html data-board>, ui-ux 12) and the dark theme colour the stage too; the constants are their fallbacks. The
- * rest comes in two palettes, light and dark (ui-ux 22, ADR 0018), picked by the system's setting when a stage
- * starts (`stagePalette`): each card mirrors its theme's tokens (colors.test.ts reads App.css to check).
+ * Every colour the 3D stage draws. One of the few places with colour literals outside App.css's tokens (CLAUDE.md
+ * names the others: the arrows' light fallbacks), because WebGL materials and canvas textures can't read CSS
+ * variables, so the values mirror the App.css tokens named beside them (inventory §1.1, §4.2–§4.6). The board's own
+ * colours (its squares and the last move's tint) are read from the tokens when a stage starts (`readBoardColours`),
+ * so a board preset (<html data-board>, ui-ux 12) and the dark theme colour the stage too; the constants are their
+ * fallbacks. The rest comes in two palettes, light and dark (ui-ux 22, ADR 0018), picked by the system's setting
+ * when a stage starts (`stagePalette`): each card mirrors its theme's tokens (colors.test.ts reads App.css to check).
  */
-import { cssToken, parseColour } from '../../cssTokens'
 
-// three.js materials and lights (light)
-export const FRAME = 0x9a6c45 // board frame (wood)
-export const PIECE_WHITE = 0xf3e8d2
-export const PIECE_BLACK = 0x2a2420
-export const HEMI_SKY = 0xfffaf0
-export const HEMI_GROUND = 0xcfc4b2
-export const SUN = 0xfff6e8
-export const LAST_MOVE = 0x9bc700 // --last-move, drawn at LAST_MOVE_OPACITY
-export const LAST_MOVE_OPACITY = 0.42
-export const CURVE_HOT = 0x1d4ed8 // --accent
-export const CURVE = 0x8a8174 // --edge
-
-// canvas textures (board top, reply cards) (light)
+// The board tokens' fallbacks, for a page whose tokens can't be read (light, wood).
 export const SQUARE_LIGHT = '#f0d9b5' // --square-light
 export const SQUARE_DARK = '#b58863' // --square-dark
-export const CARD_BG = '#ffffff' // --surface
-export const CARD_BORDER = '#e5dfd5' // --border
-export const CARD_BORDER_HOT = '#1d4ed8' // --accent
-export const CARD_TEXT = '#1c1917' // --text
-export const CARD_MUTED = '#6b645b' // --muted
-export const CARD_TRACK = '#f4f1ec' // --surface-2
-export const CARD_BAR = '#8a8174' // --edge
-export const CARD_BAR_HOT = '#1d4ed8' // --accent
-export const CARD_LAST_MOVE = 'rgba(155,199,0,.42)' // --last-move
+export const CARD_LAST_MOVE = 'rgba(155,199,0,.42)' // --last-move, as the cards draw it
+export const LAST_MOVE = 0x9bc700 // --last-move on the 3D board: its colour…
+export const LAST_MOVE_OPACITY = 0.42 // …and its alpha as the material's opacity
 
 /** What the stage draws apart from the board's squares and tint: the 3D materials and lights, and the cards. */
 export interface StagePalette {
@@ -49,25 +32,35 @@ export interface StagePalette {
   card: { bg: string; border: string; borderHot: string; text: string; muted: string; track: string; bar: string; barHot: string }
 }
 
+/** A '#rrggbb' colour as three.js takes it. */
+const hex = (css: string) => parseInt(css.slice(1), 16)
+
+const PIECE_WHITE = 0xf3e8d2
+const PIECE_BLACK = 0x2a2420
+const SUN = 0xfff6e8
+const EDGE = '#8a8174' // --edge (the same in both themes)
+const LIGHT_ACCENT = '#1d4ed8' // --accent
+const DARK_ACCENT = '#7aa2ff' // --accent (dark)
+
 export const LIGHT_STAGE: StagePalette = {
-  frame: FRAME,
+  frame: 0x9a6c45, // the board frame (wood)
   pieceWhite: PIECE_WHITE,
   pieceBlack: PIECE_BLACK,
-  hemiSky: HEMI_SKY,
-  hemiGround: HEMI_GROUND,
+  hemiSky: 0xfffaf0,
+  hemiGround: 0xcfc4b2,
   sun: SUN,
   shadowOpacity: 0.13,
-  curve: CURVE,
-  curveHot: CURVE_HOT,
+  curve: hex(EDGE),
+  curveHot: hex(LIGHT_ACCENT),
   card: {
-    bg: CARD_BG,
-    border: CARD_BORDER,
-    borderHot: CARD_BORDER_HOT,
-    text: CARD_TEXT,
-    muted: CARD_MUTED,
-    track: CARD_TRACK,
-    bar: CARD_BAR,
-    barHot: CARD_BAR_HOT,
+    bg: '#ffffff', // --surface
+    border: '#e5dfd5', // --border
+    borderHot: LIGHT_ACCENT,
+    text: '#1c1917', // --text
+    muted: '#6b645b', // --muted
+    track: '#f4f1ec', // --surface-2
+    bar: EDGE,
+    barHot: LIGHT_ACCENT,
   },
 }
 
@@ -80,17 +73,17 @@ export const DARK_STAGE: StagePalette = {
   hemiGround: 0x5a5046,
   sun: SUN,
   shadowOpacity: 0.4,
-  curve: CURVE, // --edge (the same in dark)
-  curveHot: 0x7aa2ff, // --accent (dark)
+  curve: hex(EDGE),
+  curveHot: hex(DARK_ACCENT),
   card: {
     bg: '#1e1b18', // --surface
     border: '#36312b', // --border
-    borderHot: '#7aa2ff', // --accent
+    borderHot: DARK_ACCENT,
     text: '#ece7df', // --text
     muted: '#a39b8f', // --muted
     track: '#26221e', // --surface-2
-    bar: CARD_BAR, // --edge
-    barHot: '#7aa2ff', // --accent
+    bar: EDGE,
+    barHot: DARK_ACCENT,
   },
 }
 
@@ -117,7 +110,8 @@ export interface BoardColours {
 /** A hex or rgb()/rgba() colour split into an opaque colour (a hex as it is) and its alpha; null for any other form. */
 function splitAlpha(css: string): { color: string; opacity: number } | null {
   const c = parseColour(css)
-  return c === null ? null : { color: css.startsWith('#') ? css : `rgb(${c.r}, ${c.g}, ${c.b})`, opacity: c.a }
+  if (c === null) return null
+  return { color: css.startsWith('#') ? css : `rgb(${c.r}, ${c.g}, ${c.b})`, opacity: c.alpha }
 }
 
 /** The board's colours from the page's tokens (`read`: getComputedStyle on <html>), each falling back to its constant. */

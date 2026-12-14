@@ -39,9 +39,9 @@ function replayStart(node: TreeNode, lineLength: number): number | null {
 interface ExplorePanelProps {
   tree: OpeningTree
   nodeId: string
-  hoveredOption: string | null // the reply chip under the pointer (or focused): its arrow is highlighted
+  hoveredOption: string | null // the reply cell under the pointer (or focused): its arrow is highlighted
   onHoverOption: (id: string | null) => void
-  onSelect: (id: string) => void // a reply chip picks that child node
+  onSelect: (id: string) => void // a reply cell picks that child node
   onPractise: (leafId: string) => void // "Practise this line" at the end of a line
   onPlayOn: (moves: string[]) => void // "Play on" at the end of a line: a bot game from the line's last position
   botRating?: number // the rating that game's bot would play at now (on "Play on" as `data-bot-rating`)
@@ -83,8 +83,8 @@ export function ExplorePanel({
   useMoveSound(shown, { landMs: BOARD_ANIMATION_MS })
 
   /**
-   * Every cursor move. One that changes the chip row also drops the hovered chip: it is gone from under the
-   * pointer, and no pointer event says so (the tree would keep ringing its card).
+   * Every cursor move. One that changes the row of replies also drops the hovered cell: it is gone from under the
+   * pointer, and no pointer event says so (the tree would keep marking its node).
    */
   const moveCursor = (next: number) => {
     const rowOf = (c: number) => optionsAt(tree, graph, nodeId, c).node.id
@@ -141,9 +141,9 @@ export function ExplorePanel({
   }
 
   const openingName = node.opening ? node.opening.name : 'Unnamed line'
-  // The note card names the opening reached at the cursor, and badges the most-played reply.
+  // The note names the opening reached at the cursor, and badges the most-played reply.
   const atCursor = nodeAtPly(tree, graph, nodeId, cursor)
-  // The replies at the cursor: chips under the board, and arrows when the board shows their position.
+  // The replies at the cursor: cells under the board, and arrows when the board shows their position.
   const at = optionsAt(tree, graph, nodeId, cursor)
   const hovered = at.options.some((o) => o.id === hoveredOption) ? hoveredOption : null
   const view = lineView(moves, cursor, evals, notes)

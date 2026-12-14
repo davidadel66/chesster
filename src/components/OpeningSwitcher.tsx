@@ -1,15 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import type { KeyboardEvent as ReactKeyboardEvent } from 'react'
-import { sideOpenings } from '../openings'
-import type { OpeningConfig, Side } from '../openings'
+import { SIDES, SIDE_LABEL, sideOpenings } from '../openings'
+import type { OpeningConfig } from '../openings'
 import { dueCount } from '../progress/progress'
 import type { Progress } from '../progress/progress'
 import { learnHash } from '../route'
-
-const SIDES: { side: Side; label: string }[] = [
-  { side: 'white', label: 'White' },
-  { side: 'black', label: 'Black' },
-]
 
 interface OpeningSwitcherProps {
   /** The opening on screen: its name is the h1's text, and it is marked in the list. */
@@ -96,12 +91,12 @@ export function OpeningSwitcher({ current, mode, progress }: OpeningSwitcherProp
       </h1>
       {open && (
         <div ref={list} id={`${id}-menu`} className="opening-menu" role="menu" aria-label="Openings" data-testid="opening-menu" onKeyDown={onMenuKey}>
-          {SIDES.map(({ side, label }) => (
+          {SIDES.map((side) => (
             <div key={side} className="opening-menu-side">
               <div className="opening-menu-label" aria-hidden="true">
-                {label}
+                {SIDE_LABEL[side]}
               </div>
-              <div role="group" aria-label={label}>
+              <div role="group" aria-label={SIDE_LABEL[side]}>
                 {sideOpenings(side).map((o) => {
                   const due = dueCount(progress, o.id, openedAt)
                   const here = o.id === current.id

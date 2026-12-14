@@ -9,7 +9,7 @@ import { PLATFORMS, PLATFORM_LABEL, connectChesscom, connectLichess, disconnect,
 import type { Connection } from '../account/connections'
 import { countSiteGames } from '../account/games'
 import { useNow } from '../account/now'
-import { accountProblem } from '../account/problems'
+import { problemLine } from '../account/problems'
 import { callbackError, finishLichessConnect, forgetLichessConnect, parseCallback, startLichessConnect } from '../account/lichessOauth'
 import {
   DELETE_WORD,
@@ -563,7 +563,7 @@ function SiteTile({ platform, view, status, figures, analysing, visitSync, delay
       {view.state === 'error' && (
         <div className="pf-tile-error">
           <span className="pf-status-text" data-error="true" data-testid={`${id}-error`}>
-            {loadProblemText(view.message)}
+            {problemLine('Didn’t load', view.message)}
           </span>
           <button type="button" className="pf-link" data-testid={`${id}-retry`} onClick={onReload}>
             Retry
@@ -609,12 +609,6 @@ function SiteTile({ platform, view, status, figures, analysing, visitSync, delay
       )}
     </li>
   )
-}
-
-/** A failed read of the connections in short text (ui-ux 04): "Didn't load", and why only when it is short to say. */
-function loadProblemText(message: string): string {
-  const problem = accountProblem('load', { message })
-  return problem === null ? 'Didn’t load' : `Didn’t load · ${problem}`
 }
 
 function AnalysisBar({ analysed, total }: { analysed: number; total: number }) {
@@ -711,7 +705,7 @@ function AccountFoot({ onDeleted }: { onDeleted: (n: Notice) => void }) {
 
   return (
     <footer className="pf-foot" data-testid="profile-foot">
-      <button type="button" className="pf-text-btn" data-testid="signout" onClick={() => void signOut()}>
+      <button type="button" className="text-button pf-text-btn" data-testid="signout" onClick={() => void signOut()}>
         Sign out
       </button>
       <button type="button" className="pf-quiet-danger" data-testid="delete-account" disabled={busy} onClick={() => dialogRef.current?.showModal()}>

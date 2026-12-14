@@ -102,7 +102,6 @@
   --card-gold: #e9b44c; /* the avatar's ring */
   --mask-solid: #000; /* the card pattern fades in along a mask */
   --flame: #ea580c; /* the streak */
-  --flame-bg: #fff1e7;
   --day-off: var(--card-ink-line); /* the 28-day grid on the card */
   --day-on: rgba(234, 88, 12, 0.55);
   --rating-up: #4ade80; /* on the dark card */
@@ -190,6 +189,7 @@
 
   /* Sizes */
   --header-row-h: 64px; /* the header's one row (two between 721 and 1099px on a page with a centre) */
+  --header-tools-h: 36px; /* the two-row header's second row: the page's controls (16px under them) */
   --header-h: var(--header-row-h);
   --compact-header-h: 56px; /* Practice's short header on a phone (ui-ux 19): one row of 44px targets */
   --tree-w: 380px; /* the tree column's minimum: in Explore it takes all the width the board column doesn't need */
@@ -203,7 +203,8 @@
      (the height term) beside the tree and the moves panel (the width term), never below 240px. The terms change
      with the layout (ui-ux 05): a short window moves the note to the moves panel, a tablet puts the tree in a
      drawer, a phone is one column that scrolls. */
-  --study-bar-space: 0px; /* the "Tree" toggle's row above the board, when the tree is a drawer */
+  --study-bar-h: 28px; /* the "Tree" toggle's row above the board, when the tree is a drawer */
+  --study-bar-space: 0px; /* that row and the gap under it, when it shows */
   --board-h: calc(100vh - var(--header-h) - var(--space-5) - var(--study-bar-space) - var(--space-3) - var(--options-h) - var(--space-3) - var(--note-min-h) - var(--space-4));
   --board-w: calc(100vw - var(--tree-w) - var(--side-w) - var(--eval-w) - var(--board-gap) - 2 * var(--study-pad-x));
   --board-size: max(240px, min(620px, var(--board-h), var(--board-w)));
@@ -246,7 +247,7 @@ html[data-board='grey'] {
 /* ---- Dark theme (ui-ux 22, ADR 0018): the system's setting, no toggle; light above stays the default look ----
    Colour tokens only, the same names: a warm near-black page, surfaces a step lighter each (what is raised is
    lighter), ink and muted at 14:1 and 6:1, the accents lighter. The sides keep their meaning: --piece-black stays
-   a dark grey but a step above the page (so the eval bar's black half shows) and Black's pictures get a light halo.
+   a dark grey but a step above the page (so the eval bar's black half shows) and Black's pictures get a 1px light edge.
    The boards are a darker wood (and darker presets) so they don't glare; charts and grades were re-stepped with
    the dataviz palette checker against the dark surface; Google's button takes Google's own dark theme. */
 @media (prefers-color-scheme: dark) {
@@ -313,7 +314,6 @@ html[data-board='grey'] {
     --card-ink: #25211d;
     --card-ink-2: #3a332c;
     --flame: #fb923c;
-    --flame-bg: #2c1c10;
     --site-lichess: #3d3a36;
     --bar-sheen: rgba(255, 255, 255, 0.18);
     --focus-ring-soft: rgba(122, 162, 255, 0.25);
@@ -398,20 +398,16 @@ html[data-board='grey'] {
    width: `.study` is the container), under the "Tree" toggle's row. */
 @media (max-width: 1180px) {
   :root {
-    --study-bar-space: calc(28px + var(--space-3));
+    --study-bar-space: calc(var(--study-bar-h) + var(--space-3));
     --board-w: calc(100cqw - var(--eval-w) - var(--board-gap));
   }
 }
 
-/* Explore on a phone: one column that scrolls, so only the width limits the board. */
 @media (max-width: 760px) {
   :root {
+    /* Explore on a phone: one column that scrolls, so only the width limits the board. */
     --board-h: 620px;
-  }
-}
-
-@media (max-width: 760px) {
-  :root {
+    /* Practice and the pages: the phone's gutters. */
     --drill-pad-x: var(--space-4);
     --page-gutter: var(--space-4);
   }
@@ -764,14 +760,14 @@ dialog::backdrop {
   }
 }
 
-/* Lift and press for buttons. Never `.node-toggle`; no card lifts (tree nodes are bare boards, ui-ux 05). */
+/* Lift and press for buttons. Never `.node-toggle`, nor the tree header's bare text and icon buttons; no card
+   lifts (tree nodes are bare boards, ui-ux 05). */
 @media (prefers-reduced-motion: no-preference) {
   :is(
       .btn-primary,
       .btn-secondary,
       .btn-danger,
-      .g-nav button,
-      .tree-header button
+      .g-nav button
     ) {
     transition:
       transform 150ms var(--ease-out),
@@ -784,8 +780,7 @@ dialog::backdrop {
       .btn-primary,
       .btn-secondary,
       .btn-danger,
-      .g-nav button,
-      .tree-header button
+      .g-nav button
     ):hover:not(:disabled) {
     transform: translateY(-1px);
     box-shadow: var(--shadow-sm);
@@ -795,8 +790,7 @@ dialog::backdrop {
       .btn-primary,
       .btn-secondary,
       .btn-danger,
-      .g-nav button,
-      .tree-header button
+      .g-nav button
     ):active:not(:disabled) {
     transform: scale(0.98);
   }
@@ -1205,7 +1199,7 @@ button.settings-row:focus-visible .switch {
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* ---- Study centre: the board row, the note card under it ---- */
+/* ---- Study centre: the board row, the replies and the note under it ---- */
 
 .study {
   display: flex;
@@ -1225,7 +1219,7 @@ button.settings-row:focus-visible .switch {
   flex-shrink: 0;
   align-items: center;
   width: calc(var(--eval-w) + var(--board-gap) + var(--board-size));
-  height: 28px;
+  height: var(--study-bar-h);
 }
 
 .text-button.tree-toggle {
@@ -1616,37 +1610,38 @@ button.settings-row:focus-visible .switch {
   color: var(--text);
 }
 
+/* The zoom stepper: − and + as bare icons in 32px hit areas (as the step icons), the level between them in muted
+   text; no box. */
 .zoom-control {
   display: flex;
   align-items: center;
-  gap: 2px;
-  margin-left: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-control);
-  background: var(--surface);
+  margin-left: var(--space-1);
   color: var(--muted);
   font-size: var(--fs-12);
   font-weight: 500;
 }
 
 .zoom-control button {
-  width: 26px;
-  height: 26px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-control); /* the focus ring's corners */
   background: none;
   color: var(--text);
+  font-size: var(--fs-16);
+  line-height: 1;
+  cursor: pointer;
 }
 
 .zoom-control button:hover {
-  background: var(--surface-2);
+  color: var(--accent);
 }
 
 .zoom-control span {
   min-width: 3.4em;
-  padding: 0 var(--space-1);
   text-align: center;
+  font-variant-numeric: tabular-nums;
 }
 
 .tree-close {
@@ -1695,7 +1690,7 @@ button.settings-row:focus-visible .switch {
   --xy-attribution-background-color: transparent;
 }
 
-/* The edges meet the cards' edges; the handles themselves are not drawn. */
+/* The edges meet the nodes' boards and labels; the handles themselves are not drawn. */
 .tree-canvas .react-flow__handle {
   opacity: 0;
 }
@@ -1714,8 +1709,9 @@ button.settings-row:focus-visible .switch {
   opacity: var(--focus-faded-opacity);
 }
 
-/* One node (ui-ux 05): a bare mini board, then `{move} {share}`, then `→ {reply}`, on the canvas with no card.
-   Selection rings the board; your line, its replies and the rest read by weight and opacity. */
+/* One node (ui-ux 05): a bare mini board, then `{move} {share}`, then `→ {reply}`, on the canvas with no card and
+   no ring. The selected node and the reply under the pointer are marked on their move (the accent and a 2px accent
+   underline); your line, its replies and the rest read by weight and opacity. */
 .position-node {
   position: relative;
   display: flex;
@@ -1732,13 +1728,6 @@ button.settings-row:focus-visible .switch {
 .position-node .mini-board {
   overflow: hidden;
   border-radius: var(--radius-mini);
-  outline: 2px solid transparent;
-  outline-offset: 2px;
-}
-
-/* State lives on React Flow's wrapper: the selected node's board is ringed in the accent, its move too. */
-.react-flow__node.is-selected .position-node .mini-board {
-  outline-color: var(--accent);
 }
 
 .position-node[data-focus='option'] {
@@ -1749,18 +1738,26 @@ button.settings-row:focus-visible .switch {
   opacity: var(--focus-faded-opacity);
 }
 
+/* Your line's moves at 600, the rest a step lighter. */
+.position-node:not([data-focus='path']) .position-node-label {
+  font-weight: 500;
+}
+
 /* The reply whose cell is under the pointer (or focused), whatever its focus; and a node under the pointer. */
 .position-node[data-hovered='true'] {
   opacity: 1;
 }
 
-.position-node[data-hovered='true'] .mini-board {
-  outline-color: var(--accent);
-}
-
 .position-node[data-hovered='true'] .position-node-move,
 .position-node:hover .position-node-move {
   color: var(--accent);
+}
+
+/* State lives on React Flow's wrapper: the selected node's move, and the hovered reply's, underlined in the accent. */
+.react-flow__node.is-selected .position-node-move,
+.position-node[data-hovered='true'] .position-node-move {
+  text-decoration: underline 2px var(--accent);
+  text-underline-offset: 2px;
 }
 
 /* Inline SVGs would sit on the text baseline and spill into the square below. */
@@ -1782,6 +1779,8 @@ button.settings-row:focus-visible .switch {
   justify-content: space-between;
   gap: var(--space-1);
   margin-top: var(--space-2);
+  overflow: visible;
+  overflow-x: clip; /* cut sideways only, so a marked move's underline shows under the row */
   font-weight: 600;
 }
 
@@ -1799,7 +1798,7 @@ button.settings-row:focus-visible .switch {
   font-weight: 500;
 }
 
-/* The design's dashed "+N" chip, centred under the card. */
+/* The "+N" chip (the one chip style), centred under the node. */
 .node-toggle {
   position: absolute;
   top: calc(100% + 8px);
@@ -1846,7 +1845,7 @@ button.settings-row:focus-visible .switch {
   color: var(--piece-white);
 }
 
-/* ---- Moves panel (Explore's right column) ---- */
+/* ---- Moves panel (Explore's right column): on the page, set off by its hairline ---- */
 
 .moves-panel {
   display: flex;
@@ -1855,7 +1854,6 @@ button.settings-row:focus-visible .switch {
   min-width: 0;
   min-height: 0;
   border-left: 1px solid var(--border);
-  background: var(--surface);
 }
 
 /* A side's material (ui-ux 05): its lead, then the pieces it has captured ("+2 ♞"); empty when level. The row
@@ -1946,12 +1944,13 @@ button.settings-row:focus-visible .switch {
 }
 
 /* The step icons (ui-ux 05): bare icons in 32px hit areas, the next one in the accent, the disabled ones muted;
-   the flip last (ui-ux 17), in the accent while the board is turned round. */
+   the flip after the replay (ui-ux 17), in the accent while the board is turned round. Seven in the 260px panel:
+   no gap between them, so each is about 33px wide. */
 .step-buttons {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
   flex-shrink: 0;
-  gap: var(--space-1);
+  gap: 0;
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
 }
@@ -2112,6 +2111,36 @@ button.settings-row:focus-visible .switch {
     z-index: 30;
     width: 100vw;
     box-shadow: none;
+  }
+
+  /* Its header in the phone's gutters, the tools and the × never pushed off: the title gives way first. */
+  .tree-panel[data-drawer] .tree-header {
+    padding: 0 var(--page-gutter);
+  }
+
+  .tree-panel[data-drawer] .tree-title {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .tree-panel[data-drawer] .tree-tools {
+    flex-shrink: 0;
+    margin-left: auto; /* the × at the screen's edge, with or without the title */
+  }
+}
+
+/* Under about 420px the title no longer fits whole beside the tools: it leaves the drawer's header (the drawer keeps
+   its name for a screen reader, and the heading stays in the accessibility tree). */
+@media (max-width: 420px) {
+  .tree-panel[data-drawer] .tree-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
@@ -3719,13 +3748,13 @@ button.line-move[aria-expanded='true'] {
   /* Two rows: 64px, then the controls' 36px and 16px under them. The boards' sizes subtract --header-h, and only
      two-row pages may read it here: a one-row page's header is --header-row-h. */
   :root {
-    --header-h: calc(var(--header-row-h) + 36px + var(--space-4));
+    --header-h: calc(var(--header-row-h) + var(--header-tools-h) + var(--space-4));
   }
 
   .app-header {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-rows: calc(var(--header-row-h) - 1px); /* the border-bottom ends the first row's 64px */
-    grid-auto-rows: calc(36px + var(--space-4));
+    grid-auto-rows: calc(var(--header-tools-h) + var(--space-4));
     row-gap: 0;
     height: auto;
   }
@@ -3746,7 +3775,7 @@ button.line-move[aria-expanded='true'] {
     justify-self: start;
     min-width: 0;
     max-width: 100%;
-    min-height: 36px;
+    min-height: var(--header-tools-h);
   }
 
   .header-centre:empty {
@@ -3768,7 +3797,7 @@ button.line-move[aria-expanded='true'] {
     align-items: center;
     align-self: start;
     gap: var(--space-3);
-    min-height: 36px;
+    min-height: var(--header-tools-h);
   }
 }
 
@@ -3824,13 +3853,17 @@ button.line-move[aria-expanded='true'] {
 
 /* Practice's short header on a phone (ui-ux 19, ADR 0017): one row of the brand, the opening's name and the page's
    controls (the icon-only Explore/Practice toggle and the gear), each a 44px target. No links, streak or account
-   chip: the brand and Explore lead out. Its own classes, so the header's wrap rules above never reach it. */
+   chip: the brand and Explore lead out. It keeps `.app-header` (the sticky bar, its border and surface), so the
+   header's width rules above reach it too: it sets back every one of theirs it doesn't want (the ≤ 720px wrap's
+   flex, rows from the top and row gap; the 721–1099px rows), and its one row fills the bar, centred. */
 .app-header.app-header--compact {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-rows: none;
+  grid-auto-rows: auto;
+  align-content: normal;
   align-items: center;
-  column-gap: var(--space-3);
+  gap: 0 var(--space-3);
   height: var(--compact-header-h);
   min-height: 0;
   padding: 0 var(--space-2) 0 var(--space-4);
@@ -3892,6 +3925,12 @@ button.line-move[aria-expanded='true'] {
 .loading-gear {
   width: 44px;
   height: 44px;
+}
+
+/* The settings gear's place in the study header's end slot (the gear is an .icon-button there). */
+.header-tools > .loading-gear {
+  width: 32px;
+  height: 32px;
 }
 
 /* The icon toggle: two bare 44px targets; the mode you're in is drawn on a tint smaller than its target. */
@@ -4547,6 +4586,27 @@ button.line-move[aria-expanded='true'] {
   min-height: var(--practice-head-h);
 }
 
+/* Between 761 and 1099px: the places of Practice's header rows (the line's name, the chapter, the plan's dots and
+   the toggle), at their sizes so they wrap as the real ones do, and unseen: the shell is the board's block alone. */
+.loading-drill-head.practice-head {
+  visibility: hidden;
+}
+
+.loading-head-name {
+  height: 36px;
+}
+
+.loading-chapter {
+  width: 224px;
+  height: 24px;
+  margin-right: auto;
+}
+
+.loading-dots {
+  width: 148px;
+  height: 10px;
+}
+
 /* Explore: the tree's column and the moves panel's, empty, around the eval bar and the board. */
 .loading-tree {
   border-right: 1px solid var(--border);
@@ -4555,7 +4615,6 @@ button.line-move[aria-expanded='true'] {
 
 .loading-side {
   border-left: 1px solid var(--border);
-  background: var(--surface);
 }
 
 .board-area .loading-board {
@@ -5720,24 +5779,19 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-/* Reset progress: a quiet text button under a hairline at the end, behind a confirmation dialog. */
+/* Reset progress: a quiet text button (.text-button) under a hairline at the end, behind a confirmation dialog;
+   its text on the column's edge, a little larger, tinted on hover. */
 .progress-reset {
   padding-top: var(--space-4);
   border-top: 1px solid var(--border);
 }
 
-.progress-reset-button {
+.text-button.progress-reset-button {
   margin-left: calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--muted);
   font-size: var(--fs-13);
-  font-weight: 500;
 }
 
-.progress-reset-button:hover {
+.text-button.progress-reset-button:hover {
   background: var(--hover);
   color: var(--danger);
 }
@@ -7983,8 +8037,9 @@ body:has(.app--compact) .toast-region {
   height: 40px;
 }
 
-/* The link is on its way: one line on the page (ui-ux 10), the address muted, then Resend and Change as links
-   (on a phone they wrap together onto a second line). */
+/* The link is on its way: one line on the page (ui-ux 10), the address muted, then Resend and Change as links.
+   A long address gives way (cut short, whole on hover) so the links keep the line; only when the line can't hold
+   the heading, some of the address and the links (a phone) do the links wrap together onto a second line. */
 .pf-sent {
   display: flex;
   flex-wrap: wrap;
@@ -7997,13 +8052,22 @@ body:has(.app--compact) .toast-region {
 .pf-sent-head,
 .pf-sent-actions {
   display: inline-flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-2);
   min-width: 0;
 }
 
+.pf-sent-head {
+  flex: 1 1 0;
+  min-width: 15rem;
+}
+
+.pf-sent-head strong {
+  flex: none;
+}
+
 .pf-sent-actions {
+  flex: none;
   column-gap: var(--space-3);
 }
 
@@ -8020,9 +8084,11 @@ body:has(.app--compact) .toast-region {
 
 .pf-sent-to {
   min-width: 0;
+  overflow: hidden;
   color: var(--muted);
   font-size: var(--fs-13);
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The decorative board: smaller than the landing's, alone (no made-up figures beside it, ui-ux 10). */
@@ -8434,12 +8500,6 @@ body:has(.app--compact) .toast-region {
   flex: 1 1 180px;
 }
 
-/* A small secondary button (My Games' analysis Retry). */
-.btn-secondary.pf-small {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-13);
-}
-
 .pf-analysis-label {
   margin-bottom: var(--space-2);
   color: var(--muted);
@@ -8578,19 +8638,15 @@ body:has(.app--compact) .toast-region {
   flex-basis: 100%;
 }
 
-/* Sign out: a text button, its text on the column's edge; tinted on hover. */
-.pf-text-btn {
+/* Sign out: a text button (.text-button) in the text colour and the page's size, its text on the column's edge;
+   tinted on hover. */
+.text-button.pf-text-btn {
   margin-left: calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
   color: var(--text);
   font-size: var(--fs-14);
-  font-weight: 500;
 }
 
-.pf-text-btn:hover {
+.text-button.pf-text-btn:hover {
   background: var(--hover);
 }
 

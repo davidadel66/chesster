@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react'
-import { RESULT_LABEL, SIDE_LABEL, SPEED_LABEL, STAGE_LABEL, formatPercent } from '../analysis/aggregate'
+import { RESULT_LABEL, SPEED_LABEL, STAGE_LABEL, formatPercent } from '../analysis/aggregate'
 import type { AnalysedGame, ListedGame } from '../analysis/aggregate'
 import { SITE_LABEL, gameDate, gameRow, waitingRow } from '../analysis/oneGame'
 import type { GameRow } from '../analysis/oneGame'
-import { openingById } from '../openings'
+import { SIDE_LABEL, openingById } from '../openings'
 
 /** Rows shown before "Show all {n} games". */
 const FIRST_ROWS = 8

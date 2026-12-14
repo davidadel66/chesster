@@ -11,7 +11,7 @@ import type { PracticeMode } from './components/PracticeHeader'
 import { PracticePanel } from './components/PracticePanel'
 import type { CompletedLine, LineSoFar, PracticeKind } from './components/PracticePanel'
 import { SettingsGear } from './components/SettingsGear'
-import { SideMark } from './components/SideMark'
+import { SideChip } from './components/SideMark'
 import { SiteHeader } from './components/SiteHeader'
 import { StreakChip } from './components/StreakChip'
 import { TreeCanvas } from './components/TreeCanvas'
@@ -27,7 +27,7 @@ import type { DrillState, Rng } from './drill'
 import { engineUrlParam } from './game/engine'
 import { expandAll, expandPath } from './layout'
 import { prefersReducedMotion } from './motion'
-import { AVAILABLE, SIDE_NAME, openingById } from './openings'
+import { AVAILABLE, openingById } from './openings'
 import type { Prefs } from './prefs/prefs'
 import { completePlanned, nextPlanned, planEnd, skipPlanned, startPlan } from './practice/plan'
 import { replayEnd, takeOver } from './practice/ply'
@@ -167,12 +167,12 @@ export default function App({
     if (initialMode !== 'practice') return
     reportPractice.current(config.id, yourMoveKeys(tree, graph), punishKeys(graph))
   }, [initialMode, config.id, tree, graph])
-  // The reply chip hovered under the Explore board, for the panel it was hovered in: a new selection (a new
+  // The reply cell hovered under the Explore board, for the panel it was hovered in: a new selection (a new
   // panel key) drops it without an effect.
   const panelKey = selectedNodeId
   const [hover, setHover] = useState<{ key: string; id: string } | null>(null)
   const hoveredOption = hover !== null && hover.key === panelKey ? hover.id : null
-  // The tab's title names the opening and what you are doing in it (Root leaves the study route to this).
+  // The tab's title names the opening and what you are doing in it (Root names only the opening, before this runs).
   const view: StudyView = screen === 'masters' ? 'practice' : screen
   useEffect(() => {
     document.title = studyTitle(config.name, view)
@@ -183,14 +183,17 @@ export default function App({
   const focusOn = (ids: string[], how: Pick<CanvasFocus, 'overview' | 'reveal'> = {}) =>
     setFocus((f) => ({ ids, seq: f.seq + 1, ...how }))
 
-  // The tree as a drawer (≤ 1180px): open or not, the toggle that opens it and the drawer itself. Opening it
-  // refits the view to the current focus; Escape, the close button or a click outside closes it, and the keys
-  // give focus back to the toggle.
+  // The tree as a drawer (≤ 1180px): open or not, the toggle that opens it and the drawer itself. It is open only
+  // in Explore (Practice and a bot game have no tree; leaving Explore closes it, so it comes back closed). Opening it
+  // refits the view to the current focus and moves focus to its ×; Escape, the ×, a click outside or focus moving
+  // out closes it, and the keys give focus back to the toggle.
+  const exploring = screen === 'explore'
   const treeAsDrawer = useMediaQuery(TREE_AS_DRAWER)
   const [treeOpen, setTreeOpen] = useState(false)
-  const drawerOpen = treeAsDrawer && treeOpen
+  const drawerOpen = treeAsDrawer && treeOpen && exploring
   const treeToggle = useRef<HTMLButtonElement>(null)
-  const treeDrawer = useRef<HTMLElement>(null)
+  const treeDrawer = useRef<HTMLDivElement>(null)
+  const treeClose = useRef<HTMLButtonElement>(null)
   const openTree = () => {
     setTreeOpen(true)
     setFocus((f) => ({ ...f, seq: f.seq + 1 }))
@@ -199,24 +202,35 @@ export default function App({
     setTreeOpen(false)
     if (refocus) treeToggle.current?.focus()
   }
+  // Escape closes it from inside it too (on a phone it is a dialog of its own), but not while another dialog or a
+  // menu over the page takes the key.
   const onDrawerKey = useEffectEvent((e: KeyboardEvent) => {
-    if (e.key === 'Escape' && !ignoreKey(e)) closeTree(true)
+    const inDrawer = treeDrawer.current?.contains(e.target as Node) ?? false
+    if (e.key === 'Escape' && (inDrawer || !ignoreKey(e))) closeTree(true)
   })
   const onDrawerPointer = useEffectEvent((e: PointerEvent) => {
     const target = e.target as Node
     if (treeDrawer.current?.contains(target) || treeToggle.current?.contains(target)) return
     closeTree(false)
   })
+  // Focus that leaves the drawer (Tab past its last stop, Shift+Tab into the header, a menu opening) closes it, so
+  // focus never lands on a control the drawer covers. The toggle is no exception: the open drawer covers it too.
+  const onDrawerFocus = useEffectEvent((e: FocusEvent) => {
+    if (!treeDrawer.current?.contains(e.target as Node)) closeTree(false)
+  })
   useEffect(() => {
     if (!drawerOpen) return
     const key = (e: KeyboardEvent) => onDrawerKey(e)
     const pointer = (e: PointerEvent) => onDrawerPointer(e)
+    const focus = (e: FocusEvent) => onDrawerFocus(e)
     document.addEventListener('keydown', key)
     document.addEventListener('pointerdown', pointer)
-    treeDrawer.current?.querySelector<HTMLElement>('[data-testid="tree-close"]')?.focus()
+    treeClose.current?.focus()
+    document.addEventListener('focusin', focus)
     return () => {
       document.removeEventListener('keydown', key)
       document.removeEventListener('pointerdown', pointer)
+      document.removeEventListener('focusin', focus)
     }
   }, [drawerOpen])
 
@@ -298,6 +312,7 @@ export default function App({
   const changeMode = (next: Mode) => {
     if (next === mode) return
     setGame(null)
+    setTreeOpen(false)
     setMode(next)
     if (next === 'practice' && kind === 'masters') pickGame(guess.index)
     else if (next === 'practice') startSession() // every visit is a fresh session
@@ -311,7 +326,7 @@ export default function App({
       setExpanded((prev) => new Set(prev).add(id))
       focusOn([id, ...children])
     } else {
-      focusOn([id], { reveal: true }) // the end of a line: pan only if it's out of view (picked by a chip)
+      focusOn([id], { reveal: true }) // the end of a line: pan only if it's out of view (picked by a reply cell)
     }
   }
 
@@ -385,7 +400,10 @@ export default function App({
   }
 
   /** "Play on": a bot game from the position after `moves` (the end of a line in Practice or Explore). */
-  const playOn = (moves: string[]) => setGame((g) => ({ startMoves: moves, seq: (g?.seq ?? 0) + 1 }))
+  const playOn = (moves: string[]) => {
+    setTreeOpen(false)
+    setGame((g) => ({ startMoves: moves, seq: (g?.seq ?? 0) + 1 }))
+  }
 
   // On a phone, Practice and the bot game have the short header (ui-ux 19, ADR 0017): the board needs the height.
   // Explore keeps the one header.
@@ -394,6 +412,7 @@ export default function App({
 
   /** "Practise this line" (Explore, at the end of a line): a fresh Practice session that starts on that line. */
   const practiseLine = (leafId: string) => {
+    setTreeOpen(false)
     setMode('practice')
     setKind('lines')
     startSession(leafId, 'lines')
@@ -413,12 +432,7 @@ export default function App({
         }
       >
         <OpeningSwitcher current={config} mode={screen === 'explore' ? 'explore' : 'practice'} progress={progress} />
-        {!compact && (
-          <span className="side-chip" data-testid="side-chip">
-            <SideMark side={config.learner} />
-            as {SIDE_NAME[config.learner]}
-          </span>
-        )}
+        {!compact && <SideChip side={config.learner} testId="side-chip" />}
       </SiteHeader>
       {screen === 'game' && game !== null ? (
         // The bot game on Practice's shell (ui-ux 11): its moves | the board | the material and the score.
@@ -437,12 +451,17 @@ export default function App({
       ) : screen === 'explore' ? (
         // tree | study | moves panel; ExplorePanel renders the last two (design-v2 §8.5).
         <main className="app-body app-body--explore">
-          <aside
+          <div
             ref={treeDrawer}
             id="opening-tree"
             className="tree-panel"
+            // A complementary region beside the board, or a drawer over it; on a phone the open drawer covers the
+            // whole screen, header included: a modal dialog, so a screen reader stays in it until it closes. (A div,
+            // since an aside may not be a dialog; the role changes without remounting the tree.)
+            role={phone && drawerOpen ? 'dialog' : 'complementary'}
+            aria-modal={phone && drawerOpen ? true : undefined}
             aria-label="Opening tree"
-            data-drawer={treeAsDrawer ? (treeOpen ? 'open' : 'closed') : undefined}
+            data-drawer={treeAsDrawer ? (drawerOpen ? 'open' : 'closed') : undefined}
           >
             <TreeCanvas
               tree={graph}
@@ -455,12 +474,13 @@ export default function App({
               onExpandAll={expandAllNodes}
               onCollapseAll={collapseAll}
               onClose={treeAsDrawer ? () => closeTree(true) : undefined}
+              closeRef={treeClose}
             />
-          </aside>
+          </div>
           <ExplorePanel
             key={panelKey}
             treeToggle={
-              treeAsDrawer ? <TreeToggle ref={treeToggle} open={treeOpen} onClick={() => (treeOpen ? closeTree(false) : openTree())} /> : undefined
+              treeAsDrawer ? <TreeToggle ref={treeToggle} open={drawerOpen} onClick={() => (drawerOpen ? closeTree(false) : openTree())} /> : undefined
             }
             tree={tree}
             nodeId={selectedNodeId}

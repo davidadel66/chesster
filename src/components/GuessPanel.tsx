@@ -4,7 +4,7 @@ import { moverAt } from '../analysis/stages'
 import { useOpeningData } from '../data/registry'
 import { isShortcut, useWindowKey } from '../keys'
 import { BOARD_SLIDE_MS, prefersReducedMotion } from '../motion'
-import { SIDE_NAME } from '../openings'
+import { SIDE_LABEL } from '../openings'
 import type { Side } from '../openings'
 import { gameResult, gameTitle, goodGuess, guessMove, guessResult, guessCount, guessTurn, lastTreeNode, playOpponent, skipGuess, startGuess, taughtKeys } from '../practice/guess'
 import type { GuessState } from '../practice/guess'
@@ -163,7 +163,7 @@ export function GuessPanel({ games, index, onPick, toggle, onReview }: GuessPane
           : 'Not quite'
         : turn === 'you'
           ? 'Your move'
-          : `${SIDE_NAME[opponent]} replies…`
+          : `${SIDE_LABEL[opponent]} replies…`
   const heard = turn === 'you' && state.reveal === null ? heardMove(sans, side) : ''
 
   const list = <GameList games={games} index={index} onPick={onPick} />

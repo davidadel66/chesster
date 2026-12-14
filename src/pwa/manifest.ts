@@ -2,6 +2,9 @@
  * The install manifest (ui-ux 21), built into `manifest.webmanifest` by `vite.config.ts`. Its colours are the
  * page's own: the header's white (--surface) for the installed window's bar, the page's warm white (--bg) behind
  * the splash's icon (manifest.test.ts holds them to App.css and index.html).
+ *
+ * `vite.config.ts` imports this file, so `tsconfig.node.json` (nodenext) compiles it too: keep it free of relative
+ * imports (an extensionless one fails there) and of DOM types.
  */
 export const THEME_COLOR = '#ffffff'
 export const BACKGROUND_COLOR = '#faf8f5'

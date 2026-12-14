@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Session as SupabaseSession } from '@supabase/supabase-js'
-import { OFFLINE, accountProblem } from './problems'
+import { DELETE_FAILED, OFFLINE, accountProblem } from './problems'
 import { accountsConfigured, authHealth, getSupabase, profileReturnUrl } from './supabase'
 
 /**
@@ -126,8 +126,8 @@ export async function deleteAccount(): Promise<string | null> {
   if (!accountsConfigured) return 'Accounts are not set up here.'
   const supabase = await getSupabase().catch(() => null)
   if (!supabase) return OFFLINE
-  const { error } = await supabase.rpc('delete_account')
-  if (error) return error.message
+  const { error, status } = await supabase.rpc('delete_account')
+  if (error) return accountProblem('delete', { message: error.message, status }) ?? DELETE_FAILED
   await supabase.auth.signOut({ scope: 'local' })
   return null
 }

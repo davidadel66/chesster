@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 
 // The design foundation (ui-ux ticket 01): one token block on :root, and every type size, weight, radius, shadow
@@ -57,6 +57,24 @@ function parse(css: string): { decls: Decl[]; rules: { selector: string; at: str
 
 const css = readFileSync(new URL('./App.css', import.meta.url), 'utf8')
 const { decls, rules } = parse(css)
+
+/** App.css (its comments blanked) and every source file under src/: where a token can be read. */
+const readers = [
+  css.replace(/\/\*[\s\S]*?\*\//g, ''),
+  ...readdirSync(new URL('.', import.meta.url), { recursive: true, encoding: 'utf8' })
+    .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f))
+    .map((f) => readFileSync(new URL(f, import.meta.url), 'utf8')),
+]
+
+/** Tokens kept with no reader yet, on purpose: the type scale's largest role, for new text (ui-ux 01's As built). */
+const KEPT_UNREAD = new Set(['--fs-64'])
+
+/** Named colours a hand might write in place of a token (CSS's basic set and the usual others). */
+const NAMED_COLOURS = [
+  'white', 'black', 'red', 'green', 'blue', 'yellow', 'orange', 'purple', 'pink', 'brown', 'gray', 'grey', 'silver',
+  'gold', 'navy', 'teal', 'maroon', 'olive', 'lime', 'aqua', 'fuchsia', 'cyan', 'magenta', 'indigo', 'violet',
+  'crimson', 'coral', 'salmon', 'beige', 'ivory', 'khaki', 'tomato', 'wheat', 'snow',
+]
 
 /** A board preset's override block (ui-ux 12): `html[data-board='green'] { --square-light: …; … }`. */
 const BOARD_PRESET = /^html\[data-board='([a-z]+)'\]$/
@@ -138,11 +156,23 @@ describe('App.css design tokens', () => {
   })
 
   it('keeps colour literals in the token blocks: :root, the board presets and the dark override', () => {
-    const literal = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?)\(/i
+    // Hex, the colour functions, and the named colours a hand would reach for (in a value, outside var() and quotes).
+    const literal = /#[0-9a-f]{3,8}\b|\b(rgba?|hsla?|hwb|lab|lch|oklab|oklch|color-mix|color)\(/i
+    const named = new RegExp(`\\b(${NAMED_COLOURS.join('|')})\\b(?!\\()`, 'i')
+    const bare = (value: string) => value.replace(/(['"]).*?\1/g, '').replace(/var\([^()]*(\([^()]*\)[^()]*)*\)/g, '')
     const topOrDark = (d: Decl) => d.at.length === 0 || (d.at.length === 1 && d.at[0] === DARK)
     const tokenBlock = (d: Decl) => (d.selector === ':root' || BOARD_PRESET.test(d.selector)) && topOrDark(d)
-    const bad = decls.filter((d) => !tokenBlock(d) && !d.selector.startsWith('@font-face') && literal.test(d.value))
+    const bad = decls.filter((d) => !tokenBlock(d) && !d.selector.startsWith('@font-face') && (literal.test(d.value) || named.test(bare(d.value))))
     expect(bad.map(where)).toEqual([])
+  })
+
+  it('reads every token the light :root defines somewhere (App.css or the code that reads tokens)', () => {
+    const declared = [...new Set(decls.filter((d) => d.selector === ':root' && d.at.length === 0 && d.prop.startsWith('--')).map((d) => d.prop))]
+    // A name built in code reads every token it can make (`var(--mark-${colour})` reads --mark-green, -red, -blue).
+    const built = readers.flatMap((text) => [...text.matchAll(/(--[a-z0-9-]+-)\$\{/g)].map((m) => m[1]))
+    const read = (t: string) => built.some((prefix) => t.startsWith(prefix)) || readers.some((text) => new RegExp(`${t}(?![\\w-])(?!\\s*:)`).test(text))
+    const unread = declared.filter((t) => !KEPT_UNREAD.has(t) && !read(t))
+    expect(unread).toEqual([])
   })
 
   it('has the board presets green, blue and grey (wood is :root), each setting both square colours and the coordinates', () => {

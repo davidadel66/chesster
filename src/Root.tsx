@@ -1,4 +1,4 @@
-import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
+import { Suspense, lazy, use, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import type { PieceRenderObject } from 'react-chessboard'
 import { useAccountData, valueOr } from './account/accountData'
@@ -15,12 +15,13 @@ import { Landing } from './components/Landing'
 import { GalleryShell, PageShell, StudyShell } from './components/LoadingShell'
 import { NotFound } from './components/NotFound'
 import { ProgressPage } from './components/ProgressPage'
+import type { SiteSection } from './components/SiteHeader'
 import { StartPage } from './components/StartPage'
 import { Toast } from './components/Toast'
 import type { ToastMessage } from './components/Toast'
 import { OpeningDataContext, loadOpening } from './data/registry'
-import { LoadFailure } from './loadFailure'
-import { AVAILABLE, openingById } from './openings'
+import { pageChunk } from './loadFailure'
+import { isAvailable, openingById } from './openings'
 import type { OpeningId } from './openings'
 import { PieceSetContext, loadPieceSet } from './pieces/pieceSets'
 import type { PieceSetName } from './pieces/pieceSets'
@@ -51,37 +52,26 @@ import { oneTree } from './tree/types'
 
 // Its own chunk: the landing and the study app never load the gallery. A chunk that doesn't arrive is a
 // LoadFailure, so the boundary offers Retry rather than its render fallback.
-const Gallery = lazy(() =>
-  import('./gallery/Gallery').catch((cause: unknown) => {
-    throw new LoadFailure("Couldn't load the openings gallery", cause)
-  }),
-)
+const Gallery = lazy(pageChunk(() => import('./gallery/Gallery'), 'the openings gallery'))
 
 // The study app (with React Flow), My Games and Profile are their own chunks too (ui-ux 20), so the landing's entry
 // chunk holds none of them. The study app's chunk is asked for with the opening's data (LearnRoute), not after it.
-const importApp = () =>
-  import('./App').catch((cause: unknown) => {
-    throw new LoadFailure("Couldn't load the study app", cause)
-  })
+const importApp = pageChunk(() => import('./App'), 'the study app')
 const App = lazy(importApp)
-const GamesPage = lazy(() =>
-  import('./components/GamesPage').then(
-    (m) => ({ default: m.GamesPage }),
-    (cause: unknown) => {
-      throw new LoadFailure("Couldn't load My Games", cause)
-    },
-  ),
-)
-const ProfilePage = lazy(() =>
-  import('./components/ProfilePage').then(
-    (m) => ({ default: m.ProfilePage }),
-    (cause: unknown) => {
-      throw new LoadFailure("Couldn't load the profile", cause)
-    },
-  ),
-)
+const GamesPage = lazy(pageChunk(() => import('./components/GamesPage').then((m) => ({ default: m.GamesPage })), 'My Games'))
+const ProfilePage = lazy(pageChunk(() => import('./components/ProfilePage').then((m) => ({ default: m.ProfilePage })), 'the profile'))
 
-const isAvailable = (id: string): id is OpeningId => (AVAILABLE as string[]).includes(id)
+/**
+ * A lazy page's route: its own error boundary, so a failed load on one page never sticks to the next (a key per
+ * section), under the site header with its section marked; and its loading shell while the chunk comes.
+ */
+function LazyRoute({ section, shell, children }: { section: SiteSection; shell: ReactNode; children: ReactNode }) {
+  return (
+    <ErrorBoundary key={section} loads="this page" section={section}>
+      <Suspense fallback={shell}>{children}</Suspense>
+    </ErrorBoundary>
+  )
+}
 
 interface ProgressReports {
   onReview: (key: string, clean: boolean, kind?: ReviewKind) => void
@@ -162,10 +152,12 @@ interface RootProps {
 
 export function Root({ initialPrefs, initialPieces }: RootProps) {
   const route = useRoute()
-  // The tab's title names the page; the study app names its own (Explore, Practice and a bot game are its state).
+  // The tab's title names the page; on the study route the opening, which the study app refines (Explore, Practice
+  // and a bot game are its state). A layout effect: it runs before the study app's passive one in the commit that
+  // shows both, so the app's title is the one that stays.
   const title = pageTitle(route)
-  useEffect(() => {
-    if (title !== null) document.title = title
+  useLayoutEffect(() => {
+    document.title = title
   }, [title])
   const session = useSession()
   // The account's connections, games and analysis rows, read once per sign-in: every page shows this one copy (fast-sync 02).
@@ -344,28 +336,22 @@ export function Root({ initialPrefs, initialPieces }: RootProps) {
   // Each lazy page has its own boundary (a key per route), so a failed load on one page never sticks to the next.
   if (route.name === 'openings')
     page = (
-      <ErrorBoundary key="openings" loads="this page" section="openings">
-        <Suspense fallback={<GalleryShell side={route.side} />}>
-          <Gallery side={route.side} progress={progress} streak={streakNow} />
-        </Suspense>
-      </ErrorBoundary>
+      <LazyRoute section="openings" shell={<GalleryShell side={route.side} />}>
+        <Gallery side={route.side} progress={progress} streak={streakNow} />
+      </LazyRoute>
     )
   else if (route.name === 'landing') page = <Landing progress={progress} />
   else if (route.name === 'profile')
     page = (
-      <ErrorBoundary key="profile" loads="this page" section="profile">
-        <Suspense fallback={<PageShell section="profile" />}>
-          <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} account={account} />
-        </Suspense>
-      </ErrorBoundary>
+      <LazyRoute section="profile" shell={<PageShell section="profile" />}>
+        <ProfilePage visitSync={visitSync} analysis={analysis} progress={progress} now={at} account={account} />
+      </LazyRoute>
     )
   else if (route.name === 'games')
     page = (
-      <ErrorBoundary key="games" loads="this page" section="games">
-        <Suspense fallback={<PageShell section="games" />}>
-          <GamesPage query={route.query} account={account} visitSync={visitSync} analysis={analysis} />
-        </Suspense>
-      </ErrorBoundary>
+      <LazyRoute section="games" shell={<PageShell section="games" />}>
+        <GamesPage query={route.query} account={account} visitSync={visitSync} analysis={analysis} />
+      </LazyRoute>
     )
   else if (route.name === 'start') page = <StartPage side={route.side} />
   else if (route.name === 'progress')

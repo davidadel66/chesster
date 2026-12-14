@@ -13,10 +13,10 @@ export type OpeningId =
   | 'dutch'
 /** The colour you play in an opening (CONTEXT.md "Side"). */
 export type Side = 'white' | 'black'
-
-/** A side as the app writes it: "White", "Black". */
-export const SIDE_NAME: Record<Side, string> = { white: 'White', black: 'Black' }
-
+/** Both sides, White's first: the order every page lists them in. */
+export const SIDES: readonly Side[] = ['white', 'black']
+/** A side's name as the pages write it. */
+export const SIDE_LABEL: Record<Side, string> = { white: 'White', black: 'Black' }
 export interface OpeningConfig {
   id: OpeningId
   name: string
@@ -161,6 +161,11 @@ export const AVAILABLE: OpeningId[] = [
   'queens-pawn',
   'dutch',
 ]
+
+/** Whether the app has this opening (it is in `AVAILABLE`). */
+export function isAvailable(id: string): id is OpeningId {
+  return (AVAILABLE as string[]).includes(id)
+}
 
 /** One side's openings that are available (of `available`, `AVAILABLE` by default), in catalogue order. */
 export function sideOpenings(side: Side, available: readonly string[] = AVAILABLE): OpeningConfig[] {

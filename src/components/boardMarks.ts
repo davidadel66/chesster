@@ -1,7 +1,7 @@
 import { Chess } from 'chess.js'
 import type { Square } from 'chess.js'
 import type { CSSProperties } from 'react'
-import { cssToken } from '../cssTokens'
+import { cssToken } from '../cssToken'
 
 // What a board draws on its squares (tokens in App.css). The tints are colours: a later one covers an earlier one
 // (the last move < the picked piece < a wrong try's flash). The marks are images over the colour: a dot where the

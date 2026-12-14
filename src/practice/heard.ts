@@ -1,5 +1,5 @@
 import { moverAt } from '../analysis/stages'
-import { SIDE_NAME } from '../openings'
+import { SIDE_LABEL } from '../openings'
 import type { Side } from '../openings'
 import { moveLabel } from '../tree/format'
 
@@ -13,5 +13,5 @@ export function heardMove(sans: string[], you: Side, { mistakeAt }: { mistakeAt?
   if (ply < 0) return ''
   const mover = moverAt(ply)
   if (mover === you) return ''
-  return `${SIDE_NAME[mover]} played ${moveLabel(ply, sans[ply])}${ply === mistakeAt ? '?' : '.'}`
+  return `${SIDE_LABEL[mover]} played ${moveLabel(ply, sans[ply])}${ply === mistakeAt ? '?' : '.'}`
 }

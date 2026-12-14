@@ -359,6 +359,34 @@ test('Delete account is a quiet link at the bottom, beside Sign out and apart fr
   expect(fake.deleted).toBe(true);
 });
 
+test('Delete account that fails says so in a short line, never the service’s words (review pages-standards-1)', async ({ page }) => {
+  const fake = await installFakeSupabase(page);
+  await presetSignedIn(page, fake);
+  let answer: 'refuse' | 'no answer' = 'refuse';
+  // After the fake's own routes, so it answers first.
+  await page.route('https://fake.supabase.co/rest/v1/rpc/delete_account', (route) =>
+    answer === 'refuse'
+      ? route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ code: '42501', message: 'permission denied for function delete_account' }) })
+      : route.abort(),
+  );
+  await page.goto('/#/profile');
+  const foot = page.getByTestId('profile-foot');
+  const deleteOnce = async () => {
+    await foot.getByTestId('delete-account').click();
+    await page.getByTestId('delete-account-type').fill('delete');
+    await page.getByTestId('delete-account-confirm').click();
+  };
+
+  await deleteOnce();
+  await expect(foot.getByTestId('danger-notice')).toHaveText('Couldn’t delete the account. Try again.');
+  answer = 'no answer';
+  await deleteOnce();
+  await expect(foot.getByTestId('danger-notice')).toHaveText('Accounts are offline right now');
+  await expect(foot.getByTestId('danger-notice')).not.toContainText(/fetch|permission/i);
+  await expect(page.getByTestId('profile-signed-in')).toBeVisible();
+  expect(fake.deleted).toBe(false);
+});
+
 test('signed out: one block with Sign in, and no account sections', async ({ page }) => {
   await installFakeSupabase(page);
   await page.goto('/#/profile');
@@ -427,6 +455,37 @@ test('signed out: “Check your inbox” after sending is one line on the page w
   await expect(sent.getByTestId('signin-resend')).toHaveText('Resend');
   expect((await sent.boundingBox())!.height, 'one line').toBeLessThan(28);
   expect(await boxes(page, '[data-testid="signin-sent"]', '.never'), 'no box').toEqual([]);
+});
+
+test('signed out: “Check your inbox” stays one line with a long address: the address gives way, Resend and Change stay (review pages-spec-2)', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await installFakeSupabase(page);
+  const address = 'firstname.lastname@company.com';
+  for (const [width, height] of [
+    [1440, 900],
+    [1100, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto('about:blank');
+    await page.goto('/#/profile');
+    await page.getByTestId('signin-email').fill(address);
+    await page.getByTestId('signin-email-send').click();
+    const sent = page.getByTestId('signin-sent');
+    await expect(sent).toContainText('Check your inbox');
+    await expect(sent.getByTestId('signin-sent-to'), 'the whole address on hover').toHaveAttribute('title', address);
+    expect((await sent.boundingBox())!.height, `one line at ${width}`).toBeLessThan(28);
+    const top = async (id: string) => Math.round((await sent.getByTestId(id).boundingBox())!.y);
+    expect(await top('signin-resend'), `Resend on the address's line at ${width}`).toBe(await top('signin-sent-to'));
+    expect(await top('signin-change'), `Change on it too at ${width}`).toBe(await top('signin-sent-to'));
+  }
+  // On a phone the links may wrap under the address, inside the width.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('about:blank');
+  await page.goto('/#/profile');
+  await page.getByTestId('signin-email').fill(address);
+  await page.getByTestId('signin-email-send').click();
+  await expect(page.getByTestId('signin-resend')).toBeVisible();
+  expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBe(390);
 });
 
 /** What may draw a box on the signed-in page: the player card (the one object), what floats, and marks that aren't surfaces. */

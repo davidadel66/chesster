@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountProblem } from './problems'
+import { accountProblem, problemLine } from './problems'
 
 describe('accountProblem', () => {
   it('says accounts are offline when the service gave no answer, in any browser’s words', () => {
@@ -30,8 +30,25 @@ describe('accountProblem', () => {
     expect(accountProblem('load', { message: 'permission denied for table games', status: 403 })).toBeNull()
   })
 
+  it('Delete account: offline, a minute, or that it wasn’t deleted, never the service’s words (review pages-standards-1)', () => {
+    // postgrest-js with no answer: status 0 and the fetch's TypeError in its own words.
+    expect(accountProblem('delete', { message: 'TypeError: Failed to fetch', status: 0 })).toBe('Accounts are offline right now')
+    expect(accountProblem('delete', { message: 'Service Unavailable', status: 503 })).toBe('Accounts are offline right now')
+    expect(accountProblem('delete', { message: 'Too Many Requests', status: 429 })).toBe('Wait a minute, then try again')
+    expect(accountProblem('delete', { message: 'permission denied for function delete_account', status: 403 })).toBe('Couldn’t delete the account. Try again.')
+    expect(accountProblem('delete', { message: 'Internal Server Error', status: 500 })).toBe('Couldn’t delete the account. Try again.')
+  })
+
   it('no failure, no line', () => {
     expect(accountProblem('link', null)).toBeNull()
     expect(accountProblem('load', null)).toBeNull()
+  })
+})
+
+describe('problemLine', () => {
+  it('is a failed read\'s title, then why when that is short to say', () => {
+    expect(problemLine('Didn’t load', 'TypeError: Failed to fetch')).toBe('Didn’t load · Accounts are offline right now')
+    expect(problemLine('Your games didn’t reload', 'Too Many Requests: rate limit')).toBe('Your games didn’t reload · Wait a minute, then try again')
+    expect(problemLine('Didn’t load', 'permission denied for table connections')).toBe('Didn’t load')
   })
 })
