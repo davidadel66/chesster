@@ -38,6 +38,7 @@ import type { GameSummary, Goal, OpeningIndex, Progress, ReviewKind } from './pr
 import { loadProgress, saveProgress } from './progress/storage'
 import { botRatingFor, yourRating } from './rating/rating'
 import { useRoute } from './route'
+import { pageTitle } from './title'
 import { punishKeys, yourMoveKeys } from './tree/annotations'
 import { oneTree } from './tree/types'
 
@@ -117,6 +118,11 @@ if (typeof window !== 'undefined') window.addEventListener('pagehide', () => rem
 
 export function Root() {
   const route = useRoute()
+  // The tab's title names the page; the study app names its own (Explore, Practice and a bot game are its state).
+  const title = pageTitle(route)
+  useEffect(() => {
+    if (title !== null) document.title = title
+  }, [title])
   const session = useSession()
   // The account's connections, games and analysis rows, read once per sign-in: every page shows this one copy (fast-sync 02).
   const account = useAccountData(session)

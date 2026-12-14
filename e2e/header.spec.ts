@@ -5,6 +5,7 @@ import { displayName, lineNames } from '../src/practice/names';
 import { oneTree } from '../src/tree/types';
 import type { OpeningTree } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
+import { FAKE_ENGINE_URL, installFakeEngine } from './fakes/engine';
 
 // The site header (SiteHeader): the same brand and three links in the same order on every page, the current
 // page marked, the account chip ("Sign in" / "Profile"); the landing's one call to action; Practise links
@@ -318,3 +319,53 @@ for (const width of [1440, 390]) {
     expect(Math.abs(inkWidth - after.brand!.width), `the wordmark is ${inkWidth}px wide in a ${after.brand!.width}px box`).toBeLessThanOrEqual(0.5);
   });
 }
+
+// Tab titles (ui-ux ticket 03): Root names each route; the study app names the opening and what you are doing in it.
+
+test('every route sets the tab title: the page, then the app', async ({ page }) => {
+  // Nine full loads, two of them the gallery's three.js stage under SwiftShader, which is slow.
+  test.setTimeout(120_000);
+  await installFakeSupabase(page);
+  const titles: [string, string, string][] = [
+    ['#/', 'landing', 'chesster'],
+    ['#/openings', 'gallery', 'Openings · chesster'],
+    ['#/openings/black', 'gallery', 'Openings · chesster'],
+    ['#/progress', 'progress-page', 'Progress · chesster'],
+    ['#/games', 'games-page', 'My Games · chesster'],
+    ['#/profile', 'profile-page', 'Profile · chesster'],
+    ['#/learn/nope', 'not-found', 'Not found · chesster'],
+    ['#/learn/italian', 'mode-explore', 'Italian Game · Explore · chesster'],
+    ['#/learn/sicilian?mode=practice', 'mode-practice', 'Sicilian Defense · Practice · chesster'],
+  ];
+  for (const [hash, ready, title] of titles) {
+    await open(page, hash, ready);
+    await expect(page, hash).toHaveTitle(title);
+  }
+  // A hash change within the loaded app (no reload) retitles the tab too.
+  await page.getByTestId('nav-progress').click();
+  await expect(page.getByTestId('progress-page')).toBeVisible();
+  await expect(page).toHaveTitle('Progress · chesster');
+});
+
+test('the study app titles the tab with the opening and Explore, Practice or a bot game', async ({ page }) => {
+  await installFakeSupabase(page);
+  await installFakeEngine(page, []);
+  const leaf = (() => {
+    let id = italianTree.nodes.root.children[0];
+    while (italianTree.nodes[id].children.length > 0) id = italianTree.nodes[id].children[0];
+    return id;
+  })();
+  await open(page, `?engine=${FAKE_ENGINE_URL}#/learn/italian?node=${leaf}`, 'end-of-line');
+  await expect(page).toHaveTitle('Italian Game · Explore · chesster');
+  await page.getByTestId('mode-practice').click();
+  await expect(page).toHaveTitle('Italian Game · Practice · chesster');
+  await page.getByTestId('mode-explore').click();
+  await expect(page).toHaveTitle('Italian Game · Explore · chesster');
+
+  await page.getByTestId('play-on').click();
+  await expect(page.getByTestId('game-resign')).toBeVisible();
+  await expect(page).toHaveTitle('Italian Game · Bot game · chesster');
+  await page.getByTestId('game-exit').click();
+  await expect(page.getByTestId('game-resign')).toHaveCount(0);
+  await expect(page).toHaveTitle('Italian Game · Explore · chesster');
+});
