@@ -1,15 +1,18 @@
 import { describe, it, expect } from 'vitest';
+import { PerspectiveCamera, Vector3 } from 'three';
 import type { Side } from '../../openings';
 import {
   CAMERA,
   CARD_SIZE,
   FRAME_SIZE,
+  FRAMED_ASPECT,
   cameraPosition,
   cardCell,
   cardLocalPos,
   cardWorldPos,
   sideYaw,
   sqPos,
+  stageFov,
   turned,
 } from './layout';
 import type { Point3 } from './layout';
@@ -133,25 +136,107 @@ describe('sqPos and the board as seen', () => {
   });
 });
 
-describe('cardWorldPos: the cards behind the board (the White layout, unchanged)', () => {
-  it('five cards: x −6.1 … 6.1, the middle one highest and furthest back', () => {
-    const cards = [0, 1, 2, 3, 4].map((i) => cardWorldPos(i, 5));
-    const expected = [
-      { x: -6.1, y: 4.1, z: -3.8 },
-      { x: -3.05, y: 4.325, z: -4.6 },
-      { x: 0, y: 4.55, z: -5.4 },
-      { x: 3.05, y: 4.325, z: -4.6 },
-      { x: 6.1, y: 4.1, z: -3.8 },
-    ];
-    cards.forEach((c, i) => {
-      expect(c.x).toBeCloseTo(expected[i].x, 12);
-      expect(c.y).toBeCloseTo(expected[i].y, 12);
-      expect(c.z).toBeCloseTo(expected[i].z, 12);
-    });
+// ui-ux 07: the reply cards must never overlap on screen. Projected with three's own PerspectiveCamera (it
+// runs in node without WebGL), posed as the stage poses it at rest, for the canvas sizes of the common windows:
+// the stage is the body's 2fr column under the 64px header, and full width at 56svh on a phone.
+const STAGES = [
+  { name: '1440×900', width: 959, height: 836 },
+  { name: '1366×650', width: 910, height: 586 },
+  { name: '1100×800', width: 732, height: 736 },
+  { name: '390×844', width: 390, height: 473 },
+] as const;
+const MIN_GAP_PX = 4;
+
+/** The stage's still camera for a canvas of `width` × `height` (as `Stage.resize` and `Stage.aim` set it). */
+function stillCamera(width: number, height: number): PerspectiveCamera {
+  const camera = new PerspectiveCamera(stageFov(width / height), width / height, 0.1, 200);
+  const at = cameraPosition(CAMERA.azimuth, CAMERA.height);
+  camera.position.set(at.x, at.y, at.z);
+  camera.lookAt(CAMERA.target.x, CAMERA.target.y, CAMERA.target.z);
+  camera.updateMatrixWorld();
+  return camera;
+}
+
+type Rect = { left: number; right: number; top: number; bottom: number };
+
+/** A card centred at `at` on screen, in px: it faces the camera; the rectangle spans its bob both ways. */
+function cardRect(camera: PerspectiveCamera, width: number, height: number, at: Point3): Rect {
+  const right = new Vector3(1, 0, 0).applyQuaternion(camera.quaternion);
+  const up = new Vector3(0, 1, 0).applyQuaternion(camera.quaternion);
+  const xs: number[] = [];
+  const ys: number[] = [];
+  for (const bob of [-BOB, BOB]) {
+    for (const sx of [-1, 1]) {
+      for (const sy of [-1, 1]) {
+        const p = new Vector3(at.x, at.y + bob, at.z)
+          .addScaledVector(right, (sx * CARD_SIZE.width) / 2)
+          .addScaledVector(up, (sy * CARD_SIZE.height) / 2)
+          .project(camera);
+        xs.push(((p.x + 1) / 2) * width);
+        ys.push(((1 - p.y) / 2) * height);
+      }
+    }
+  }
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+/** Whether two rectangles come closer than `gap` px (or overlap). */
+const tooClose = (a: Rect, b: Rect, gap: number) =>
+  a.left < b.right + gap && b.left < a.right + gap && a.top < b.bottom + gap && b.top < a.bottom + gap;
+
+describe('stageFov: the stage keeps its width of view on narrow canvases', () => {
+  it('is the camera\'s 34° on the 1440 stage and on anything wider', () => {
+    expect(stageFov(959 / 836)).toBeCloseTo(CAMERA.fov, 1);
+    expect(stageFov(910 / 586)).toBe(CAMERA.fov);
+    expect(stageFov(3)).toBe(CAMERA.fov);
   });
 
-  it('one card sits in the middle, at the back', () => {
-    expect(cardWorldPos(0, 1)).toEqual({ x: 0, y: 4.55, z: -5.4 });
+  it('widens on a narrower canvas so the horizontal field stays the one it was framed for', () => {
+    const half = (fov: number, aspect: number) => Math.atan(Math.tan((fov * Math.PI) / 360) * aspect);
+    const wide = half(CAMERA.fov, FRAMED_ASPECT);
+    for (const aspect of [1, 0.83, 0.6]) {
+      expect(stageFov(aspect)).toBeGreaterThan(CAMERA.fov);
+      expect(half(stageFov(aspect), aspect)).toBeCloseTo(wide, 6);
+    }
+  });
+});
+
+describe('the reply cards on screen: apart and in view', () => {
+  for (const stage of STAGES) {
+    it.each(SIDES)(`${stage.name}: as %s, no two cards come within ${MIN_GAP_PX}px of each other, for 1–5 cards`, (side) => {
+      const camera = stillCamera(stage.width, stage.height);
+      for (let n = 2; n <= 5; n++) {
+        const rects = Array.from({ length: n }, (_, i) => cardRect(camera, stage.width, stage.height, cardSeenAt(i, n, side)));
+        for (let i = 0; i < n; i++) {
+          for (let j = i + 1; j < n; j++) {
+            expect(tooClose(rects[i], rects[j], MIN_GAP_PX), `${n} cards: card ${i} and card ${j}`).toBe(false);
+          }
+        }
+      }
+    });
+
+    it(`${stage.name}: every card is inside the canvas, for 1–5 cards`, () => {
+      const camera = stillCamera(stage.width, stage.height);
+      for (let n = 1; n <= 5; n++) {
+        for (let i = 0; i < n; i++) {
+          const r = cardRect(camera, stage.width, stage.height, cardWorldPos(i, n));
+          const tag = `${n} cards: card ${i} at ${JSON.stringify(r)}`;
+          expect(r.left, tag).toBeGreaterThanOrEqual(0);
+          expect(r.right, tag).toBeLessThanOrEqual(stage.width);
+          expect(r.top, tag).toBeGreaterThanOrEqual(0);
+          expect(r.bottom, tag).toBeLessThanOrEqual(stage.height);
+        }
+      }
+    });
+  }
+
+  it('one card sits in the middle of the row, highest and furthest back', () => {
+    const one = cardWorldPos(0, 1);
+    const five = [0, 1, 2, 3, 4].map((i) => cardWorldPos(i, 5));
+    expect(one).toEqual(five[2]);
+    for (const c of [five[0], five[4]]) {
+      expect(c.y).toBeLessThan(one.y);
+    }
   });
 });
 
