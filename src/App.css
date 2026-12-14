@@ -5684,24 +5684,19 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-/* Reset progress: a quiet text button under a hairline at the end, behind a confirmation dialog. */
+/* Reset progress: a quiet text button (.text-button) under a hairline at the end, behind a confirmation dialog;
+   its text on the column's edge, a little larger, tinted on hover. */
 .progress-reset {
   padding-top: var(--space-4);
   border-top: 1px solid var(--border);
 }
 
-.progress-reset-button {
+.text-button.progress-reset-button {
   margin-left: calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
-  color: var(--muted);
   font-size: var(--fs-13);
-  font-weight: 500;
 }
 
-.progress-reset-button:hover {
+.text-button.progress-reset-button:hover {
   background: var(--hover);
   color: var(--danger);
 }
@@ -8410,12 +8405,6 @@ body:has(.app--compact) .toast-region {
   flex: 1 1 180px;
 }
 
-/* A small secondary button (My Games' analysis Retry). */
-.btn-secondary.pf-small {
-  padding: var(--space-2) var(--space-3);
-  font-size: var(--fs-13);
-}
-
 .pf-analysis-label {
   margin-bottom: var(--space-2);
   color: var(--muted);
@@ -8554,19 +8543,15 @@ body:has(.app--compact) .toast-region {
   flex-basis: 100%;
 }
 
-/* Sign out: a text button, its text on the column's edge; tinted on hover. */
-.pf-text-btn {
+/* Sign out: a text button (.text-button) in the text colour and the page's size, its text on the column's edge;
+   tinted on hover. */
+.text-button.pf-text-btn {
   margin-left: calc(-1 * var(--space-2));
-  padding: var(--space-1) var(--space-2);
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
   color: var(--text);
   font-size: var(--fs-14);
-  font-weight: 500;
 }
 
-.pf-text-btn:hover {
+.text-button.pf-text-btn:hover {
   background: var(--hover);
 }
 

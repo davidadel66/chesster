@@ -1,20 +1,14 @@
 import type { CSSProperties } from 'react'
-import { sideOpenings } from '../openings'
+import { DEFAULT_POSITION } from 'chess.js'
+import { SIDES, SIDE_LABEL, sideOpenings } from '../openings'
 import type { Side } from '../openings'
 import { learnHash, startHash } from '../route'
-import { replayUcis } from '../tree/format'
+import { trunkEnd } from '../tree/format'
 import { MiniBoard } from './MiniBoard'
 import { SiteHeader } from './SiteHeader'
 
 // The first run (ui-ux 18; decisions #11): no rating question, no copy beyond titles. The side, then one of its
 // openings, then straight into Practice. Each step is its own hash, so Back goes back a step.
-
-const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1'
-
-const SIDES: { side: Side; label: string }[] = [
-  { side: 'white', label: 'White' },
-  { side: 'black', label: 'Black' },
-]
 
 /** Step 1, "Play as": the start position from White's side and from Black's, each a link to its openings. */
 function SideStep() {
@@ -22,13 +16,13 @@ function SideStep() {
     <>
       <h1>Play as</h1>
       <ul className="start-sides" data-testid="start-sides">
-        {SIDES.map(({ side, label }) => (
+        {SIDES.map((side) => (
           <li key={side}>
             <a href={startHash(side)} className="start-pick" data-testid={`start-side-${side}`}>
               <span className="start-board">
-                <MiniBoard fen={START_FEN} orientation={side} />
+                <MiniBoard fen={DEFAULT_POSITION} orientation={side} />
               </span>
-              <span className="start-name">{label}</span>
+              <span className="start-name">{SIDE_LABEL[side]}</span>
             </a>
           </li>
         ))}
@@ -44,16 +38,15 @@ function OpeningStep({ side }: { side: Side }) {
   const perRow = openings.length <= 5 ? openings.length : Math.ceil(openings.length / 2)
   return (
     <>
-      <h1>{side === 'white' ? 'White' : 'Black'} openings</h1>
+      <h1>{SIDE_LABEL[side]} openings</h1>
       <ul className="start-openings" data-testid="start-openings" data-side={side} style={{ '--per-row': perRow } as CSSProperties}>
         {openings.map((o) => {
-          const line = replayUcis(o.trunk)
-          const last = o.trunk[o.trunk.length - 1]
+          const { fen, lastMove } = trunkEnd(o.trunk)
           return (
             <li key={o.id}>
               <a href={learnHash(o.id, undefined, 'practice')} className="start-pick" data-testid="start-opening" data-opening={o.id}>
                 <span className="start-board">
-                  <MiniBoard fen={line[line.length - 1].fen} orientation={o.learner} lastMove={[last.slice(0, 2), last.slice(2, 4)]} />
+                  <MiniBoard fen={fen} orientation={o.learner} lastMove={lastMove} />
                 </span>
                 <span className="start-name">{o.name}</span>
               </a>

@@ -9,7 +9,7 @@ import type { AnalysisQueue } from '../account/analysisQueue'
 import { PLATFORM_LABEL, syncNow } from '../account/connections'
 import type { Connection } from '../account/connections'
 import { useNow } from '../account/now'
-import { accountProblem } from '../account/problems'
+import { accountProblem, problemLine } from '../account/problems'
 import { useSession } from '../account/session'
 import type { Session } from '../account/session'
 import { syncedText, visitFailure } from '../account/synced'
@@ -88,8 +88,7 @@ function GamesPageBody({ session, userId, query, account, visitSync, analysis }:
   // A reload that failed after games had landed keeps them on screen and says so; a failed sync on visit shows
   // beside Refresh until a later sync (a Refresh) lands.
   // Its error in short text, as a failed load's.
-  const reloadProblem = account.gamesReloadError === null ? undefined : accountProblem('load', { message: account.gamesReloadError })
-  const reloadNotice = reloadProblem === undefined ? null : reloadProblem === null ? 'Your games didn’t reload' : `Your games didn’t reload · ${reloadProblem}`
+  const reloadNotice = account.gamesReloadError === null ? null : problemLine('Your games didn’t reload', account.gamesReloadError)
   const shownNotice = reloadNotice ?? notice ?? visitFailure(visitSync, connections.map((c) => c.last_synced_at))
 
   // The page's rows: the store's (the ones read, then each the queue writes), folded in a few at a time; the count

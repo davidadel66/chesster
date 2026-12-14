@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
-import { AVAILABLE, OPENINGS } from '../openings'
-import type { OpeningConfig, Side } from '../openings'
+import { AVAILABLE, OPENINGS, SIDES, SIDE_LABEL } from '../openings'
+import type { OpeningConfig } from '../openings'
 import {
   GOALS,
   dayExtras,
@@ -31,11 +31,6 @@ interface ProgressPageProps {
   onReset: () => void
 }
 
-const SIDES: { side: Side; label: string }[] = [
-  { side: 'white', label: 'White' },
-  { side: 'black', label: 'Black' },
-]
-
 /**
  * `#/progress`: today (your reviews against your daily goal, the goal picker and your streak), the moves due,
  * then each opening you've practised, grouped by side, with its mastery, due count and a Practise
@@ -44,9 +39,9 @@ const SIDES: { side: Side; label: string }[] = [
 export function ProgressPage({ progress, persisted, onGoalChange, onReset }: ProgressPageProps) {
   const [now] = useState(Date.now) // fixed per visit: the page remounts on every route change
   const confirmRef = useRef<HTMLDialogElement>(null)
-  const groups = SIDES.map(({ side, label }) => ({
+  const groups = SIDES.map((side) => ({
     side,
-    label,
+    label: SIDE_LABEL[side],
     openings: OPENINGS.filter((o) => o.learner === side && isStarted(progress, o.id)),
   })).filter((g) => g.openings.length > 0)
 
@@ -95,7 +90,7 @@ export function ProgressPage({ progress, persisted, onGoalChange, onReset }: Pro
             <div className="progress-reset">
               <button
                 type="button"
-                className="progress-reset-button"
+                className="text-button progress-reset-button"
                 data-testid="progress-reset"
                 onClick={() => confirmRef.current?.showModal()}
               >

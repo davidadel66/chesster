@@ -8,3 +8,14 @@ export class LoadFailure extends Error {
     this.name = 'LoadFailure'
   }
 }
+
+/**
+ * A page's chunk, loaded by `load`; when it doesn't arrive, a LoadFailure saying what didn't ("Couldn't load {what}",
+ * for the console: the boundary's line says "this page").
+ */
+export function pageChunk<T>(load: () => Promise<T>, what: string): () => Promise<T> {
+  return () =>
+    load().catch((cause: unknown) => {
+      throw new LoadFailure(`Couldn't load ${what}`, cause)
+    })
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountProblem } from './problems'
+import { accountProblem, problemLine } from './problems'
 
 describe('accountProblem', () => {
   it('says accounts are offline when the service gave no answer, in any browser’s words', () => {
@@ -42,5 +42,13 @@ describe('accountProblem', () => {
   it('no failure, no line', () => {
     expect(accountProblem('link', null)).toBeNull()
     expect(accountProblem('load', null)).toBeNull()
+  })
+})
+
+describe('problemLine', () => {
+  it('is a failed read\'s title, then why when that is short to say', () => {
+    expect(problemLine('Didn’t load', 'TypeError: Failed to fetch')).toBe('Didn’t load · Accounts are offline right now')
+    expect(problemLine('Your games didn’t reload', 'Too Many Requests: rate limit')).toBe('Your games didn’t reload · Wait a minute, then try again')
+    expect(problemLine('Didn’t load', 'permission denied for table connections')).toBe('Didn’t load')
   })
 })

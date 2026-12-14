@@ -43,3 +43,9 @@ export function accountProblem(kind: ProblemKind, raw: RawProblem | null): strin
   if (status === 429 || RATE_LIMIT.test(message)) return 'Wait a minute, then try again'
   return FAILED[kind]
 }
+
+/** A failed read's line: its title ("Didn't load"), then " · " and why, when that is short to say (`accountProblem`). */
+export function problemLine(title: string, message: string): string {
+  const problem = accountProblem('load', { message })
+  return problem === null ? title : `${title} · ${problem}`
+}

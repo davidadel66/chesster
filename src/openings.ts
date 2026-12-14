@@ -13,6 +13,10 @@ export type OpeningId =
   | 'dutch'
 /** The colour you play in an opening (CONTEXT.md "Side"). */
 export type Side = 'white' | 'black'
+/** Both sides, White's first: the order every page lists them in. */
+export const SIDES: readonly Side[] = ['white', 'black']
+/** A side's name as the pages write it. */
+export const SIDE_LABEL: Record<Side, string> = { white: 'White', black: 'Black' }
 export interface OpeningConfig {
   id: OpeningId
   name: string

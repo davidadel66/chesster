@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { SIDE_LABEL } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
 import { ModeToggle } from './ModeToggle'
 import { SideMark } from './SideMark'
@@ -51,8 +52,6 @@ function InertToggle({ labels, pressed, className = 'button-group' }: { labels: 
   )
 }
 
-const sideName = (side: Side) => (side === 'white' ? 'White' : 'Black')
-
 /** The study app's shell: the opening in the header, and Explore's or Practice's board where it will be. */
 export function StudyShell({ opening, practice }: { opening: OpeningConfig; practice: boolean }) {
   const phone = usePhone()
@@ -65,7 +64,7 @@ export function StudyShell({ opening, practice }: { opening: OpeningConfig; prac
       {!compact && (
         <span className="side-chip">
           <SideMark side={opening.learner} />
-          as {sideName(opening.learner)}
+          as {SIDE_LABEL[opening.learner]}
         </span>
       )}
     </>
