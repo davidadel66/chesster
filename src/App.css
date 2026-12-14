@@ -3274,17 +3274,9 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
-/* A failed opening load (ErrorBoundary's fallback for a LoadFailure). */
-.load-error {
-  padding: var(--space-6);
-  color: var(--muted);
-}
-
-.load-error button {
-  margin-left: var(--space-2);
-}
-
-/* Any other error while drawing (ErrorBoundary's render fallback): one line on the page, two text actions. */
+/* A route that failed (ErrorBoundary's fallbacks under the site header): a failed load says so with Retry, any other
+   error offers a reload or the way home. One line on the page, its text actions. */
+.load-error,
 .render-error {
   display: flex;
   flex-direction: column;
@@ -3294,19 +3286,20 @@ button.line-move[aria-expanded='true'] {
   padding: var(--space-7) var(--page-gutter);
 }
 
+.load-error p,
 .render-error p {
   margin: 0;
   font-size: var(--fs-16);
   font-weight: 600;
 }
 
-.render-error-actions {
+.error-actions {
   display: flex;
   gap: var(--space-2);
   margin-left: calc(-1 * var(--space-2));
 }
 
-.render-error-actions .text-button {
+.error-actions .text-button {
   font-size: var(--fs-14);
   text-decoration: none;
   cursor: pointer;

@@ -157,4 +157,8 @@ test('Practice keeps working offline on an opening opened once; one never opened
 
   await page.goto('/#/learn/ruy-lopez');
   await expect(page.getByTestId('load-error')).toContainText("Couldn't load this opening.", WAIT);
+  // Never a dead end in an installed window: the header stays, and a page that needs nothing more opens offline.
+  await expect(page.getByTestId('nav-openings')).toHaveAttribute('aria-current', 'page');
+  await page.getByTestId('nav-progress').click();
+  await expect(page.getByTestId('progress-page')).toBeVisible();
 });
