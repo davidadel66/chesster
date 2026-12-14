@@ -969,17 +969,19 @@ const HEADER_H = 64;
 const studyH1 = (page: Page) => page.locator('.app-header h1');
 
 // design-v2 V5: the landing is rebuilt (§4.5), so this half is enabled.
-test('light theme: landing — light opaque page and opening cards, dark text', async ({ page }) => {
+test('light theme: landing — light opaque page under the opening cards, dark text', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByTestId('landing')).toBeVisible();
   const card = page.getByTestId('opening-card').first();
   await card.scrollIntoViewIfNeeded();
 
+  // The cards have no surface of their own (ui-ux 06): the page under them is the light one.
   await expectColours([
     { label: 'body', locator: page.locator('body'), background: LIGHT_BG },
-    { label: 'first opening-card', locator: card, background: LIGHT_BG },
+    { label: 'landing', locator: page.getByTestId('landing'), background: LIGHT_BG },
     { label: 'body', locator: page.locator('body'), text: DARK_TEXT },
     { label: 'landing-title', locator: page.getByTestId('landing-title'), text: DARK_TEXT },
+    { label: 'first opening-card name', locator: card.locator('.opening-card-name'), text: DARK_TEXT },
   ]);
 });
 
@@ -2596,8 +2598,8 @@ test('mode toggle: Practice hides the tree; back in Explore the tree returns (ro
 // design-v2 landing (design-v2.spec.md §4.5, §6 "landing tests … rewritten for §4.5", §8.7, §8.15, §8.16;
 // inventory §2). Replaces the app-shell landing tests (hero + LandingDemo + three feature cards).
 // Test ids beyond the spec's (chosen here, the spec names none for them): `landing-nav` (the sticky nav),
-// `landing-tree` / `landing-tree-card` / `landing-tree-pill` (the §01 BranchTree, its level-1 cards and
-// level-2 pills). `animated-board` / `data-played` are AnimatedBoard's (openings-gallery §4.5), which the
+// `landing-tree` / `landing-tree-card` / `landing-tree-reply` (the §01 BranchTree, its level-1 cards and
+// level-2 reply labels). `animated-board` / `data-played` are AnimatedBoard's (openings-gallery §4.5), which the
 // hero and PracticeDemo are built on (§4.5).
 // ---------------------------------------------------------------------------------------------
 
@@ -2696,7 +2698,7 @@ async function runClockUntil(
 
 const heroPlayed = async (page: Page): Promise<number> => Number((await heroBoard(page).getAttribute('data-played')) ?? NaN);
 
-/** §4.5 Openings: the cards, in OPENINGS order among AVAILABLE White ids (the landing is White-only). */
+/** §4.5 Openings: the cards, in OPENINGS order among AVAILABLE White ids (the strip opens on White; e2e/landing.spec.ts switches it). */
 async function landingCards(): Promise<OpeningConfig[]> {
   const { AVAILABLE } = await openings();
   return OPENINGS.filter((o) => o.learner === 'white' && AVAILABLE.includes(o.id));
@@ -2827,7 +2829,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
   await expect(branches.locator('h2 em')).toHaveText('actually face');
   await expect(
     branches.getByText(
-      'Built from millions of games at your rating, so you learn the replies that show up on your board, ranked by how often they’re played.',
+      'Built from millions of real games, so you learn the replies that show up on your board, ranked by how often they’re played.',
       { exact: true },
     ),
   ).toBeVisible();
@@ -2843,12 +2845,13 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
       return new RegExp(`^\\s*${head}${b.reply === null ? '' : `\\s*→\\s*${escapeRe(moveLabel(n + 1, b.reply))}`}\\s*$`);
     }),
   );
-  const pills = st.branches.flatMap((b) => b.children.map((c) => `${moveLabel(n + 2, c.san)} · ${formatPercent(c.share)}`));
-  await expect(tree.getByTestId('landing-tree-pill')).toHaveText(pills);
-  // A root mini board plus one per card; none in pills.
+  const replies = st.branches.flatMap((b) => b.children.map((c) => `${moveLabel(n + 2, c.san)} · ${formatPercent(c.share)}`));
+  await expect(tree.getByTestId('landing-tree-reply')).toHaveText(replies);
+  // A root mini board plus one per card; none in the reply labels.
   await expect(tree.locator('.mini-board')).toHaveCount(1 + st.branches.length);
-  await expect(tree.getByTestId('landing-tree-pill').locator('.mini-board')).toHaveCount(0);
-  // Inventory §2.2 geometry: 236×92 cards, stacked top to bottom in branches order (polled: they pop in).
+  await expect(tree.getByTestId('landing-tree-reply').locator('.mini-board')).toHaveCount(0);
+  // WIDE_TREE geometry (src/landing/treeLayout.ts): 200×76 cards (a 76 board, its labels), stacked top to bottom in
+  // branches order (polled: they pop in).
   await expect
     .poll(
       async () => {
@@ -2860,7 +2863,7 @@ test('landing story: nav, hero (looping board), the 5 sections in order each act
         );
         const bad: string[] = [];
         boxes.forEach((b, i) => {
-          if (Math.abs(b.width - 236) > 2 || Math.abs(b.height - 92) > 2) bad.push(`card ${i} is ${b.width}×${b.height}, want 236×92`);
+          if (Math.abs(b.width - 200) > 2 || Math.abs(b.height - 76) > 2) bad.push(`card ${i} is ${b.width}×${b.height}, want 200×76`);
           if (i > 0 && !(b.y > boxes[i - 1].y)) bad.push(`card ${i} (y ${b.y}) is not below card ${i - 1} (y ${boxes[i - 1].y})`);
         });
         return bad;
@@ -2998,7 +3001,7 @@ test('landing reduced motion: every section is active once all 5 render (no scro
   await expect(practiceChip(page)).toHaveText('Line complete!');
   await expect(heroBoard(page)).toHaveAttribute('data-played', String(n));
   await expect(page.getByTestId('landing-tree-card')).toHaveCount(st.branches.length);
-  await expect(page.getByTestId('landing-tree-pill')).toHaveCount(st.branches.reduce((s, b) => s + b.children.length, 0));
+  await expect(page.getByTestId('landing-tree-reply')).toHaveCount(st.branches.reduce((s, b) => s + b.children.length, 0));
 
   // …and they stay: no loop, no replay (3.5s > the hero's 2.5s hold).
   await page.waitForTimeout(3_500);

@@ -12,5 +12,8 @@ const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 export const supabase: SupabaseClient | null =
   url && anonKey ? createClient(url, anonKey, { auth: { flowType: 'pkce', persistSession: true, detectSessionInUrl: true } }) : null
 
+/** The auth service's health check, and the publishable key it wants (null with accounts off). */
+export const authHealth: { url: string; apikey: string } | null = url && anonKey ? { url: `${url.replace(/\/+$/, '')}/auth/v1/health`, apikey: anonKey } : null
+
 /** Where a sign-in returns to: the profile page of this deployment. */
 export const profileReturnUrl = (): string => `${location.origin}${location.pathname}#/profile`

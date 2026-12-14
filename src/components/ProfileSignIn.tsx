@@ -68,7 +68,7 @@ export function SignIn({ farewell }: { farewell: Notice | null }) {
         </ul>
         {sent === null ? (
           <>
-            <GoogleButton />
+            <GoogleButton onProblem={(text) => setNotice(text === null ? null : { kind: 'error', text })} />
             <div className="pf-or">
               <span>or</span>
             </div>
@@ -150,7 +150,7 @@ export function SignIn({ farewell }: { farewell: Notice | null }) {
  * (Google Sans isn't bundled here, so it falls back to Roboto, then Inter), 40px high (Google's standard size; only the
  * width stretches, which keeps the logo's aspect), and the wording "Continue with Google".
  */
-function GoogleButton() {
+function GoogleButton({ onProblem }: { onProblem: (text: string | null) => void }) {
   const [busy, setBusy] = useState(false)
   return (
     <button
@@ -161,7 +161,10 @@ function GoogleButton() {
       disabled={busy}
       onClick={() => {
         setBusy(true)
-        void signInWithGoogle().finally(() => setBusy(false))
+        // The account service is probed first: when it doesn't answer, the page says so and the button is free again.
+        void signInWithGoogle()
+          .then(onProblem)
+          .finally(() => setBusy(false))
       }}
     >
       <span className="pf-google-inner">
