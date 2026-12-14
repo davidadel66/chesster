@@ -1,6 +1,6 @@
 # 29: Docs and visual baselines
 
-Status: built (feat/ui-ux-29), partly: the CLAUDE.md, CONTEXT.md and BACKLOG.md changes wait as a patch for the owner
+Status: done (merged into feat/ui-ux at c45d162); the CLAUDE.md, CONTEXT.md and BACKLOG.md changes still wait as .scratch/ui-ux/29-docs.patch for the owner
 
 Blocked by: 01–26 and 30 (every ticket built in this pass; 27 and 28 are wontfix)
 
