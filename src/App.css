@@ -2222,8 +2222,8 @@ dialog::backdrop {
   min-width: 0;
 }
 
-/* A line's result is one short phrase: as wide as it is, so it stays beside the buttons when it fits. */
-.practice-foot-left:has(> .practice-outcome) {
+/* A line's result, or a stop's line, is one short phrase: as wide as it is, so it stays beside the buttons when it fits. */
+.practice-foot-left:has(> :is(.practice-outcome, .practice-stop)) {
   flex-basis: auto;
 }
 
@@ -2231,14 +2231,19 @@ dialog::backdrop {
   margin: 0;
 }
 
+/* Never wider than the foot: on a phone, a stop's actions with the next opening wrap, flush right. */
 .practice-foot-actions {
   display: flex;
   flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   gap: var(--space-1);
+  max-width: 100%;
   margin-left: auto;
 }
 
-.practice-foot-actions button {
+/* Text buttons, and the one link a stop may carry (the next opening due, ui-ux 8.1), alike. */
+.practice-foot-actions :is(button, a) {
   padding: var(--space-1) var(--space-2);
   border: none;
   border-radius: var(--radius-control);
@@ -2249,7 +2254,7 @@ dialog::backdrop {
   white-space: nowrap;
 }
 
-.practice-foot-actions button:hover:not(:disabled) {
+.practice-foot-actions :is(button, a):hover:not(:disabled) {
   background: var(--hover);
   color: var(--text);
 }
@@ -2258,7 +2263,7 @@ dialog::backdrop {
   color: var(--border-soft);
 }
 
-.practice-foot-actions button[data-primary] {
+.practice-foot-actions :is(button, a)[data-primary] {
   color: var(--accent);
 }
 

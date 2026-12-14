@@ -25,6 +25,7 @@ import { playItself, replayEnd, takeOver, whoPlays } from '../practice/ply'
 import { lineResult, sessionResult } from '../practice/result'
 import { NEW_PER_SESSION } from '../practice/session'
 import type { PracticeSession } from '../practice/session'
+import { learnHash } from '../route'
 import { moveKey } from '../tree/annotations'
 import { formatLine, replayUcis, uciToSan } from '../tree/format'
 import { oneTree } from '../tree/types'
@@ -104,6 +105,11 @@ interface PracticePanelProps {
    * stopped at its New allowance or caught up. Lines get it from `planEnd`, Punish from its last pick.
    */
   stop: PlanEnd | null
+  /**
+   * At a stop with nothing left due here, the opening with the most moves due elsewhere (ui-ux 8.1): the stop's one
+   * action is then "Next: {name} · {due} due", Practice there, and the stop's own actions stay beside it, plain.
+   */
+  nextOpening: { openingId: string; name: string; due: number } | null
   /** Today's reviews against today's goal: the ring in the session panel. */
   today: { reviews: number; goal: number }
   completed: CompletedLine | null
@@ -171,6 +177,7 @@ export function PracticePanel({
   drill,
   session,
   stop,
+  nextOpening,
   today,
   completed,
   rng,
@@ -329,8 +336,18 @@ export function PracticePanel({
     return () => clearTimeout(timer)
   }, [drill.status, stopped, noteOpen])
 
-  // A stop's one action (ui-ux 4.2): Keep going, Learn 10 more, Next chapter, or Review anyway when caught up.
-  const stopAction = stop === 'more' ? onKeepGoing : stop === 'cap' ? onLearnMore : stop === 'chapter-done' ? onNextChapter : stop === 'caught-up' ? onReviewAnyway : null
+  // A stop's one action (ui-ux 4.2): Keep going, Learn 10 more, Next chapter, or Review anyway when caught up; or,
+  // with nothing left due here and moves due in another opening, Practice there (ui-ux 8.1).
+  const next = nextOpening === null ? null : { ...nextOpening, href: learnHash(nextOpening.openingId, undefined, 'practice') }
+  const ownAction = stop === null ? null : { more: onKeepGoing, cap: onLearnMore, 'chapter-done': onNextChapter, 'caught-up': onReviewAnyway }[stop]
+  const stopAction =
+    next === null
+      ? ownAction
+      : () => {
+          location.hash = next.href
+        }
+  // Whether the stop's own action is the primary one (no other opening to go to).
+  const ownPrimary = next === null
   // Enter is the next step: Next after a line, else a stop's one action (a button or link in focus keeps the key).
   const complete = drill.status === 'complete'
   const enter = useEffectEvent(() => (stopAction !== null ? stopAction() : nextLine()))
@@ -654,15 +671,16 @@ export function PracticePanel({
               Next {ENTER_KEY}
             </button>
           )}
-          {/* A stop's one action is the primary one, with ↵ as Next has; Review anyway beside Next chapter stays plain. */}
+          {/* A stop's one action is the primary one, with ↵ as Next has; Review anyway beside Next chapter stays plain.
+              With another opening due, its link is the one action and the stop's own stay beside it, plain. */}
           {stop === 'more' && (
             <button type="button" data-primary data-testid="practice-keep-going" onClick={onKeepGoing}>
               Keep going {ENTER_KEY}
             </button>
           )}
           {stop === 'cap' && (
-            <button type="button" data-primary data-testid="practice-learn-more" onClick={onLearnMore}>
-              Learn {NEW_PER_SESSION} more {ENTER_KEY}
+            <button type="button" data-primary={ownPrimary || undefined} data-testid="practice-learn-more" onClick={onLearnMore}>
+              Learn {NEW_PER_SESSION} more{ownPrimary && <> {ENTER_KEY}</>}
             </button>
           )}
           {stop === 'chapter-done' && (
@@ -671,14 +689,19 @@ export function PracticePanel({
             </button>
           )}
           {stop === 'chapter-done' && (
-            <button type="button" data-primary data-testid="practice-next-chapter" onClick={onNextChapter}>
-              Next chapter {ENTER_KEY}
+            <button type="button" data-primary={ownPrimary || undefined} data-testid="practice-next-chapter" onClick={onNextChapter}>
+              Next chapter{ownPrimary && <> {ENTER_KEY}</>}
             </button>
           )}
           {stop === 'caught-up' && (
-            <button type="button" data-primary data-testid="practice-review-anyway" onClick={onReviewAnyway}>
-              Review anyway {ENTER_KEY}
+            <button type="button" data-primary={ownPrimary || undefined} data-testid="practice-review-anyway" onClick={onReviewAnyway}>
+              Review anyway{ownPrimary && <> {ENTER_KEY}</>}
             </button>
+          )}
+          {next !== null && (
+            <a href={next.href} data-primary data-testid="practice-next-opening">
+              Next: {next.name} · {next.due} due {ENTER_KEY}
+            </a>
           )}
         </PracticeFoot>
       </section>
