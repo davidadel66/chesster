@@ -1,6 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "vite",
+  "buildCommand": "VITE_SUPABASE_URL= VITE_SUPABASE_ANON_KEY= npm run build",
   "functions": {
     "api/sync.ts": {
       "maxDuration": 60
