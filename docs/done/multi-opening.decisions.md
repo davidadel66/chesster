@@ -48,7 +48,7 @@
 **Why:** Record of the first numbers: the 3 start-position fetches were network calls, the roots were cache hits.
 **Date:** 2026-10-03
 
-## O2: Scotch trunk extended to 3…exd4 4.Nxd4 (coordinator decision, spec cfd7750)
+## O2: Scotch trunk extended to 3…exd4 4.Nxd4 (coordinator decision, spec 148ece4)
 **Why:** With the 3.d4 trunk, the 1800+ root had one child (3…exd4 89.6%; d6 4.0% is under `minShare`), failing the data test's "root ≥ 2 children". 4.Nxd4 is the real branch point: the rebuilt roots have 3 / 4 / 5 children.
 **Date:** 2026-10-03
 

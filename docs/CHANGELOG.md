@@ -4,7 +4,7 @@ What changed in chesster (e4pawn until 2026-11-19) and why, newest first. The vi
 
 ## 2026-12-14 — UI/UX pass: one calm look, a board that feels alive, layouts that hold
 Branch: feat/ui-ux
-Commits: 45ea508..21d1734
+Commits: 059309d..66ed110
 Touches: src/App.css, src/components, src/practice, src/sound, src/prefs, src/pwa, src/gallery, src/landing, src/account, src/progress, src/game, src/data, src/keys.ts, src/Root.tsx, src/App.tsx, src/main.tsx, index.html, public, vite.config.ts, scripts, e2e, docs/adr
 Sources: doc:.scratch/ui-ux/spec.md, doc:.scratch/ui-ux/decisions.md, doc:docs/adr/0015-the-line-result-sits-in-the-foot.md, doc:docs/adr/0016-board-sound.md, doc:docs/adr/0017-the-phone-practice-header.md, doc:docs/adr/0018-dark-theme-follows-the-system.md, doc:docs/adr/0019-model-games.md
 
@@ -19,7 +19,7 @@ Practice now teaches an opening one branch at a time. The chapters are the oppon
 
 ## 2026-11-20 — Practice: the fork on the board, idea cues and a calm shell
 Branch: feat/practice-fork
-Commits: 89e2826..1a7ef50
+Commits: b04af2e..9de7fa6
 Touches: src/practice, src/components, src/App.tsx, src/App.css, src/data, scripts, e2e, docs/adr
 Sources: doc:docs/adr/0011-a-session-reviews-each-move-once.md, doc:.scratch/practice-fork/spec.md, doc:.scratch/practice-fork/decisions.md
 
@@ -27,7 +27,7 @@ Practice now tells you which line you are on (tickets 01–08, prototype variant
 
 ## 2026-11-19 — Fast sync: small conditional steps, one store, games as they arrive
 Branch: feat/fast-sync
-Commits: 9abda20..8ba34b7
+Commits: 8c2b67d..8003ce6
 Touches: api/_lib/sync.ts, src/games, src/account, src/analysis, src/components, supabase/migrations, scripts, docs/adr
 Sources: doc:docs/adr/0010-sync-in-small-conditional-steps.md, doc:.scratch/fast-sync/spec.md, doc:.scratch/fast-sync/decisions.md
 
@@ -35,7 +35,7 @@ Syncing your games costs what is new, and the page stays still while it happens 
 
 ## 2026-11-19 — Failures no longer pass as success: sync, game analysis, bot scores
 Branch: fix/silent-errors
-Commits: fc6401c..fb796b4
+Commits: a9948c3..eba8aa0
 Touches: api/_lib/sync.ts, src/account/analysisQueue.ts, src/components, src/game, scripts, docs/adr
 Sources: doc:docs/adr/0004-sync-on-visit.md, doc:docs/adr/0005-game-analysis-in-the-browser.md
 
@@ -57,7 +57,7 @@ The brand everywhere it shows (the header wordmark, the landing footer, the titl
 
 ## 2026-11-17 — A leaf's mistakes in Explore, and punish notes for every opening
 Branch: feat/leaf-mistakes-chip
-Commits: 6668a39..11959ce
+Commits: d1c7f19..2300e90
 Touches: src/components, src/data
 Sources: doc:docs/adr/0008-one-tree-per-opening.md, doc:.scratch/one-tree/decisions.md
 
@@ -65,7 +65,7 @@ Explore's End of line row now ends with the "?" chip too, since about three quar
 
 ## 2026-11-17 — The opponent's mistakes come from the games under 1400
 Branch: feat/one-tree
-Commits: 3f79ef9..2d0c414
+Commits: 5ee49d5..f6b8455
 Touches: src/tree/build.ts, src/openings.ts, scripts/build-mistakes.ts, src/data
 Sources: doc:docs/adr/0008-one-tree-per-opening.md#addendum-david-2026-11-17-mistakes-from-the-games-under-1400, doc:.scratch/one-tree/issues/07-low-rated-mistakes.md
 
@@ -73,7 +73,7 @@ Pooling all ratings diluted the low-rated errors below the 2% floor (15 of 109 m
 
 ## 2026-11-17 — Notes for the one tree
 Branch: feat/one-tree
-Commits: 6626e7c..aa878a9
+Commits: acc72e2..c7d8770
 Touches: src/data
 Sources: doc:.scratch/one-tree/issues/06-notes-for-the-one-tree.md
 
@@ -81,7 +81,7 @@ Notes for the moves the pooled trees teach that had none, one commit per opening
 
 ## 2026-11-16 — One tree per opening, and your move is the engine's best played move
 Branch: feat/one-tree
-Commits: ec7587b..81159a4
+Commits: 2d3eae1..6471807
 Touches: src/tree, src/openings.ts, src/App.tsx, src/Root.tsx, src/progress, src/rating, src/game, src/data, scripts
 Sources: doc:.scratch/one-tree/spec.md, doc:docs/adr/0008-one-tree-per-opening.md, doc:docs/adr/0009-your-move-is-the-engines-best-played-move.md
 
@@ -89,7 +89,7 @@ Levels are gone. Ticket 01 reverted the auto-level work in one commit, keeping t
 
 ## 2026-11-12 — Six levels (reverted on 2026-11-16)
 Branch: feat/six-levels
-Commits: 52916c7..e698835
+Commits: 26a31be..4c53035
 Touches: src/openings.ts, src/data, src/progress, scripts
 Sources: doc:docs/adr/0007-six-levels.md, doc:.scratch/auto-level/spec.md
 
@@ -97,7 +97,7 @@ The three levels became six Lichess rating groups (Under 1000 to 1800+), with ev
 
 ## 2026-11-11 — Your level from your rating (reverted on 2026-11-16)
 Branch: master
-Commits: aa43726..06bd642
+Commits: ae3dafb..083b717
 Touches: src/level, src/games, src/App.tsx, src/gallery
 Sources: doc:docs/adr/0006-your-level-from-your-rating.md, doc:.scratch/auto-level/spec.md
 
@@ -105,7 +105,7 @@ The app picked your level from your stored games' rating with a hysteresis rule,
 
 ## 2026-11-11 — The daily sync backstop is removed
 Branch: master
-Commits: 17d8482..17d8482
+Commits: a27ac46..a27ac46
 Touches: api, vercel.json
 Sources: doc:docs/adr/0004-sync-on-visit.md#2026-11-11-the-daily-backstop-is-removed
 
@@ -113,7 +113,7 @@ Visits, tab returns, Refresh and connecting a site are now the only things that 
 
 ## 2026-11-10 — Games analysed in a pool of workers; My Games
 Branch: feat/analysis-speed
-Commits: 219326d..72a9695
+Commits: 1bf4f82..6b4da2f
 Touches: src/analysis/pool.ts, src/analysis/positionCache.ts, src/account/analysisQueue.ts, src/components
 Sources: doc:docs/adr/0005-game-analysis-in-the-browser.md
 
@@ -121,7 +121,7 @@ After 255 games proved slow, analysis runs in a pool of workers (cores minus one
 
 ## 2026-11-10 — Your games analysed in the browser
 Branch: feat/game-analysis
-Commits: 8692033..33f5716
+Commits: c433a3f..1494413
 Touches: src/analysis, src/account/analysisQueue.ts, src/account/analysis.ts, src/components, supabase/migrations
 Sources: doc:.scratch/game-analysis/spec.md, doc:docs/adr/0005-game-analysis-in-the-browser.md
 
@@ -129,7 +129,7 @@ Every synced game is analysed by Stockfish lite at a fixed node limit and writte
 
 ## 2026-11-10 — Games sync when you visit
 Branch: feat/sync-on-visit
-Commits: 392683a..2a7d86f
+Commits: 3e16355..6e2f9b5
 Touches: src/account/visitSync.ts, src/games/sync.ts, supabase/cron.sql
 Sources: doc:docs/adr/0004-sync-on-visit.md
 
@@ -137,7 +137,7 @@ The hourly `pg_cron` job gave way to one background sync on a visit or a return 
 
 ## 2026-11-09 — The Profile hub and one site header
 Branch: master
-Commits: 67a566f..4819b2c
+Commits: ca43a8f..5b44f42
 Touches: src/components, api/_lib/sync.ts
 Sources: doc:.scratch/profiles/spec.md
 
@@ -145,7 +145,7 @@ One header on every page, the Profile page as the account hub, and the sync pagi
 
 ## 2026-10-10 — Chess Tree is renamed e4pawn
 Branch: master
-Commits: cc76d76..cc76d76
+Commits: a6ecdc8..a6ecdc8
 Touches: index.html, src/components
 Sources: doc:CLAUDE.md
 
@@ -153,7 +153,7 @@ The storage keys keep the old `chess-tree:` prefix so nobody loses progress.
 
 ## 2026-10-09 — Accounts, connected sites and server sync
 Branch: master
-Commits: 1d61193..ccc2d00
+Commits: e21c9e6..edcf7a6
 Touches: src/account, api, supabase, src/games, vercel.json
 Sources: doc:.scratch/profiles/spec.md, doc:docs/decisions.md#2026-10-09--accounts-on-supabase-the-api-as-vercel-functions-games-synced-by-the-server
 
@@ -161,7 +161,7 @@ Supabase accounts hold the merged progress record and your games; Lichess connec
 
 ## 2026-10-09 — audit-moves
 Branch: master
-Commits: b52a1e9..b52a1e9
+Commits: 3d287f8..3d287f8
 Touches: scripts/audit-moves.ts
 Sources: doc:.scratch/audit/taught-moves.md
 
@@ -169,7 +169,7 @@ The engine's best move against every taught move, written to `.scratch/audit/tau
 
 ## 2026-10-07 — Gamification: slips teach, your games, deviation drills, bots, readiness
 Branch: master
-Commits: dd7c275..5e7894e
+Commits: 6ea949d..728b2f0
 Touches: src/practice, src/game, src/games, src/progress/readiness.ts, src/tree/build.ts
 Sources: doc:.scratch/gamification/spec.md, doc:docs/decisions.md
 
@@ -177,7 +177,7 @@ The slip card, Lichess and Chess.com imports with the Your games report, mistake
 
 ## 2026-10-06 — Branch picker
 Branch: master
-Commits: 5bbd868..2dfd510
+Commits: d06ca3f..5fdc9c1
 Touches: src/components, src/treeFocus.ts
 Sources: doc:.scratch/branch-picker/spec.md
 
@@ -185,7 +185,7 @@ The replies at your position on the board, and the tree focusing on your line.
 
 ## 2026-10-05 — Progress: your moves remembered
 Branch: master
-Commits: 6a84c20..f8ca86f
+Commits: fa04aa1..138419f
 Touches: src/progress, src/practice/session.ts, src/Root.tsx
 Sources: doc:.scratch/progress/spec.md, doc:docs/adr/0003-practice-driven-by-progress.md
 
@@ -193,7 +193,7 @@ New, Learning and Known on a spaced schedule, Practice serving due moves first w
 
 ## 2026-10-05 — Black's own openings
 Branch: master
-Commits: ee5b6cd..b697f03
+Commits: b660b9c..8e25269
 Touches: src/openings.ts, src/data
 Sources: doc:.scratch/black-openings/spec.md, doc:docs/adr/0002-black-chooses-on-move-one.md
 
@@ -201,7 +201,7 @@ The Black menu is seven answers to 1.e4 and 1.d4 with a 2% path share; the five 
 
 ## 2026-10-05 — The openings as Black
 Branch: master
-Commits: 32f806d..a6d2e68
+Commits: 1d23d68..7124207
 Touches: src/drill.ts, src/tree, src/gallery
 Sources: doc:.scratch/black-side/spec.md, doc:docs/adr/0001-your-move-share-floor.md
 
@@ -209,7 +209,7 @@ Studying from Black's side, with a 5% share floor for your move.
 
 ## 2026-10-04 — Design v2
 Branch: master
-Commits: dc4542e..65e345e
+Commits: 39642e4..145de1c
 Touches: src/App.css, src/components, src/gallery, src/landing
 Sources: doc:docs/done/design-v2.spec.md
 
@@ -217,7 +217,7 @@ The light redesign: the 3-column study, focused Practice, the three.js gallery a
 
 ## 2026-10-04 — Openings gallery
 Branch: master
-Commits: 2c965a4..3315460
+Commits: 1c0472e..4699735
 Touches: src/gallery
 Sources: doc:docs/done/openings-gallery.spec.md
 
@@ -225,7 +225,7 @@ A full-screen gallery: a tilted board plays the opening and flattens into a bran
 
 ## 2026-10-04 — Five openings
 Branch: master
-Commits: 655b00d..3d9e6be
+Commits: c6602ab..54053b0
 Touches: src/openings.ts, src/data, src/route.ts
 Sources: doc:docs/done/multi-opening.spec.md
 
@@ -233,7 +233,7 @@ The Ruy Lopez, Scotch, London and Queen's Gambit joined the Italian, with lazy p
 
 ## 2026-10-03 — App shell
 Branch: master
-Commits: 036ab68..a22ce5f
+Commits: 02607bb..c81e653
 Touches: src/Root.tsx, src/route.ts, src/App.css
 Sources: doc:docs/done/app-shell.spec.md
 
@@ -241,7 +241,7 @@ Hash routing, the landing page and material indicators.
 
 ## 2026-10-03 — The engine veto and branch replay
 Branch: master
-Commits: e8cc132..99afb60
+Commits: d0e57f3..e652392
 Touches: src/tree/build.ts, src/components
 Sources: doc:docs/done/engine-veto.spec.md, doc:docs/done/branch-replay.spec.md
 
@@ -249,7 +249,7 @@ Stockfish overruled a popular taught move a pawn worse than a played alternative
 
 ## 2026-10-03 — The study board
 Branch: master
-Commits: 336095a..74fa41a
+Commits: d5c530e..2324b22
 Touches: src/tree/annotations.ts, scripts/build-evals.ts, scripts/notes-todo.ts, src/data
 Sources: doc:docs/done/study-board.spec.md
 
@@ -257,7 +257,7 @@ Precomputed Stockfish evals, a note for every move, and the board-first layout.
 
 ## 2026-10-03 — The first opening tree
 Branch: master
-Commits: f3a4f9c..ec40601
+Commits: 345059e..2caf9b8
 Touches: src/tree, src/drill.ts, scripts/build-tree.ts, src/components
 Sources: doc:docs/done/opening-tree.spec.md
 

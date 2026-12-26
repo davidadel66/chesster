@@ -1,6 +1,6 @@
 # 02: A miss on a New move shows the move
 
-Status: done (merged into master at 13d9cc2)
+Status: done (merged into master at c4fa784)
 
 Blocked by: 01 (shared files: `PracticePanel.tsx`, `e2e/app.spec.ts`)
 
@@ -45,4 +45,4 @@ Size: M
 
 ## Comments
 
-- 2026-12-13: merged into master at 13d9cc2 (merge of `feat/easier-learning`, at David's request); closed.
+- 2026-12-13: merged into master at c4fa784 (merge of `feat/easier-learning`, at David's request); closed.

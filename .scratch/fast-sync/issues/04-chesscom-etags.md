@@ -52,7 +52,7 @@ Chess.com's API: every response has `ETag` and `Last-Modified`; serial access is
 
 **Before → after, a sync with nothing new** (one Chess.com connection, the current month holding 2 games, both stored; "after" is asserted in `api/sync.test.ts` with the fake fetch and the fake database's log, "before" is the same test's first, plain read and ticket 01's baseline test):
 
-| | before (3aaf632) | after |
+| | before (55900db) | after |
 | --- | --- | --- |
 | Requests to Chess.com | 2: the list (200), the month (200) | 2: the list (200), the month with `If-None-Match` (304) |
 | Body bytes served by the fake site | 773: the list (70) + the whole month (703) | 70: the list; the month's body is 0 |

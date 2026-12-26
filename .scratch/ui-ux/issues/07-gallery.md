@@ -1,6 +1,6 @@
 # 07: Gallery: phones, card-less stats, a quicker stage
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 01 (tokens, the one segmented control, the number roles)
 
@@ -108,4 +108,4 @@ From the worktree after the merge: `npm run lint` (clean), `npm test` (85 files,
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

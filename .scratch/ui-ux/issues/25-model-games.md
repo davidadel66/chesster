@@ -1,6 +1,6 @@
 # 25: Model games: Guess the move
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 02 (Practice's foot and result), 11 (the shell reused by a second mode: the bot game shows how)
 
@@ -114,4 +114,4 @@ A second merge of `feat/ui-ux` (ticket 13, board sound) was clean. Its sounds co
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

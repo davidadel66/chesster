@@ -11,7 +11,7 @@ Owner's call 2 (decisions.md): the tree stays pooled, the opponent's mistakes co
 ## Acceptance criteria
 
 - [x] A builder unit test (fixture explorer split by ratings, fake analyser): mistakes from the low-rated games, replies and your moves from the pooled ones.
-- [x] All twelve trees carry the low-rated mistakes; with `mistakes` stripped, every tree file is identical to `c9b1089`'s.
+- [x] All twelve trees carry the low-rated mistakes; with `mistakes` stripped, every tree file is identical to `11340ef`'s.
 - [x] build-evals for the new positions; build-stats (unchanged apart from `generatedAt`: the punish rate reads the tree and evals, not the mistakes, so the stats file was left as it was).
 - [x] London's allowlist removed from the data test (every opening has mistakes).
 - [x] ADR 0008 addendum, decisions.md, CONTEXT.md "Mistake", CLAUDE.md commands.

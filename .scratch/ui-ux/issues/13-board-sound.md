@@ -1,6 +1,6 @@
 # 13: Board sound
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 02 (Practice's result and foot), 05 (Explore), 11 (the bot game on the shell): the three panels this wires sound into
 
@@ -98,4 +98,4 @@ After merging `feat/ui-ux` (tickets 12, 15 and 18 in; one conflict, PracticePane
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

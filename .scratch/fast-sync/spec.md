@@ -244,7 +244,7 @@ Also not here: sending a contact `User-Agent` to Chess.com; re-matching bot game
 
 ## Further Notes
 
-- Line numbers in the brief were checked against master at `748baf4`: the index rebuild is `matchGame`'s first lines, the parse-before-id check is in `fetchChesscomGames`' inner loop, the empty extra page is `fetchAllPages`' loop, the version bump is in `useVisitSync`'s `done` update, and the failed sync's `last_synced_at` write is in `syncConnection`'s catch (which `fix/silent-errors` changes).
+- Line numbers in the brief were checked against master at `adcc500`: the index rebuild is `matchGame`'s first lines, the parse-before-id check is in `fetchChesscomGames`' inner loop, the empty extra page is `fetchAllPages`' loop, the version bump is in `useVisitSync`'s `done` update, and the failed sync's `last_synced_at` write is in `syncConnection`'s catch (which `fix/silent-errors` changes).
 - "Sync", "first sync" and "re-match" are now in `CONTEXT.md`.
 
 ## Tickets

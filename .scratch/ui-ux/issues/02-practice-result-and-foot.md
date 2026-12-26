@@ -1,6 +1,6 @@
 # 02: Practice: the result in the foot, and the foot that fits
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 01 (tokens, the chip and overlay styles)
 
@@ -136,4 +136,4 @@ Branch `feat/ui-ux-02`. ADR: `docs/adr/0015-the-line-result-sits-in-the-foot.md`
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

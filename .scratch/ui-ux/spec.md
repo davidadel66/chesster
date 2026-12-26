@@ -1,6 +1,6 @@
 # UI/UX pass: one calm look, a board that feels alive, layouts that hold
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Source: the UI/UX review of 2026-12-13 (five research reports: cards, sound, card-less, competitors, a sweep of every screen at three sizes; a critic; a verifier who measured every item on master) and a walk in the owner's Chrome. The plan is `plan.md` beside this file: its items are numbered (1.1 … 8.9) and its last two sections, "The verifier's corrections" and "Missing from the plan (verifier)", override the items above them. The owner's answer and the calls made for him are `decisions.md` (binding). The walk is `chrome-walk.md`. Research and screenshots live outside the repo: `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/` (`research.json` has every finding with its evidence; shots under `sweep/`, `cards/`, `cardless/`, `competitors/`, `critic/`, `verify/`). Read them for evidence; never copy them in.
 
@@ -159,4 +159,4 @@ Order: 01 first and alone. Then 02–08 in parallel where their files allow (02,
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

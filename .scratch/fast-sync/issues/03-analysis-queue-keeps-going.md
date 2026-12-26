@@ -48,7 +48,7 @@ Vitest for the pure parts; Playwright with the fake engine for the behaviour.
 
 **What you see.** Analysis starts as soon as your games show, also while "Syncing…" is still up. When a sync brings a game, "Analysing 2 of 4" becomes "Analysing 2 of 5" and the new game is the next one analysed; nothing starts over. After "All N games analysed", a new game is analysed without a reload. No new text.
 
-**Before / after** (Playwright against the dev server, the fake engine; "before" is `feat/fast-sync` at 728f892 with the same four tests).
+**Before / after** (Playwright against the dev server, the fake engine; "before" is `feat/fast-sync` at a714494 with the same four tests).
 
 | | Before | After |
 | --- | --- | --- |
@@ -78,7 +78,7 @@ The time from a new game to its analysis starting is no longer the sync's length
 
 ### Reviews (agent, 2026-11-19)
 
-Three read-only reviews of d602d2f by fresh agents: standards, spec, correctness (the last in place of the built-in review skill, same brief).
+Three read-only reviews of 49a5eeb by fresh agents: standards, spec, correctness (the last in place of the built-in review skill, same brief).
 
 Fixed:
 - **A game whose moves changed to as many moves kept its old row and was never analysed again** (spec). `currentRows` drops such rows, in the store's reducer and in the run; unit tests and an e2e.

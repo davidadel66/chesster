@@ -12,7 +12,7 @@ Size: S–M
 
 ## What to build
 
-"Play on" at the end of a line starts a bot game at your rating. The conversion moves to a rating module beside a pure `yourRating(games, now)`: Lichess or Chess.com games (never bot) in blitz/rapid/classical with your rating; Lichess when you have any, else Chess.com; the speed played most over 90 days (tie: the newest game's; none in 90 days: all games); that speed's newest rating, converted to Lichess's scale; else null. The bot's rating: yours rounded to the nearest 50, or 1100. `strengthFor(rating)`: Skill 0, "about 1300", under 1320; else UCI_Elo (capped at 3190), "about {rating}". Fixed at game start; the summary records the bot's rating. Your games come from the account when signed in (restore `e698835`'s account games hook: loaded once per sign-in and after a visit sync that changed something), else the record's imported games.
+"Play on" at the end of a line starts a bot game at your rating. The conversion moves to a rating module beside a pure `yourRating(games, now)`: Lichess or Chess.com games (never bot) in blitz/rapid/classical with your rating; Lichess when you have any, else Chess.com; the speed played most over 90 days (tie: the newest game's; none in 90 days: all games); that speed's newest rating, converted to Lichess's scale; else null. The bot's rating: yours rounded to the nearest 50, or 1100. `strengthFor(rating)`: Skill 0, "about 1300", under 1320; else UCI_Elo (capped at 3190), "about {rating}". Fixed at game start; the summary records the bot's rating. Your games come from the account when signed in (restore `4c53035`'s account games hook: loaded once per sign-in and after a visit sync that changed something), else the record's imported games.
 
 ## Acceptance criteria
 
@@ -26,4 +26,4 @@ Size: S–M
 
 ## Tests
 
-Vitest for `yourRating` and `strengthFor`; prior art `e698835`'s `src/level/level.test.ts`. Playwright with seeded games.
+Vitest for `yourRating` and `strengthFor`; prior art `4c53035`'s `src/level/level.test.ts`. Playwright with seeded games.

@@ -1,6 +1,6 @@
 # 04: Accounts offline
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 01 (tokens; the notice line's style)
 
@@ -72,4 +72,4 @@ Before/after at 1440×900 and 390×844 in `/private/tmp/claude-501/s/35268024920
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

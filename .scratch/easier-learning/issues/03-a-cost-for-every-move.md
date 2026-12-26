@@ -1,6 +1,6 @@
 # 03: A cost for every move
 
-Status: done (merged into master at 13d9cc2)
+Status: done (merged into master at c4fa784)
 
 Blocked by: none
 
@@ -48,4 +48,4 @@ Data and scripts only; the app reads it in ticket 05.
 
 ## Comments
 
-- 2026-12-13: merged into master at 13d9cc2 (merge of `feat/easier-learning`, at David's request); closed.
+- 2026-12-13: merged into master at c4fa784 (merge of `feat/easier-learning`, at David's request); closed.

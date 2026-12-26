@@ -12,7 +12,7 @@ Size: M (parallel: one agent per opening or group of openings, one commit each)
 
 ## What to build
 
-Every move the trees show has its note and no note is left over. Per opening: run `npm run notes-todo -- <id>`; first fill missing keys from `e698835`'s notes files (`git show e698835:src/data/<id>.notes.json`, the same opening's first, then another opening's only after reading the note fits); write the rest from the JSONL in the house style (one sentence, the existing give-away rules; read 20 existing notes first); prune keys no longer showable. Review with `npm run notes-todo -- --all`. Mistake and punish notes stay optional.
+Every move the trees show has its note and no note is left over. Per opening: run `npm run notes-todo -- <id>`; first fill missing keys from `4c53035`'s notes files (`git show 4c53035:src/data/<id>.notes.json`, the same opening's first, then another opening's only after reading the note fits); write the rest from the JSONL in the house style (one sentence, the existing give-away rules; read 20 existing notes first); prune keys no longer showable. Review with `npm run notes-todo -- --all`. Mistake and punish notes stay optional.
 
 ## Acceptance criteria
 

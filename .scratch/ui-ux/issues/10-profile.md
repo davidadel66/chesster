@@ -1,6 +1,6 @@
 # 10: Profile: card-less around the player card
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 04 (both touch `ProfileSignIn.tsx`: the offline notice and the short error text)
 
@@ -105,4 +105,4 @@ Before/after in `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/built/1
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

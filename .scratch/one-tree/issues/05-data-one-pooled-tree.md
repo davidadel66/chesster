@@ -12,7 +12,7 @@ Size: L in machine time (about 2–2.5 h, budget 4 h), M in agent work
 
 ## What to build
 
-Every opening's tree, evals and stats are the one pooled tree. Seed `scripts/.cache/evals-d20.json` with the evals of `e698835`'s twelve evals files (and the committed ones; positionKey → Evaluation), then `npm run build-tree`, `npm run build-evals`, `npm run notes-todo`, `npm run build-stats`. `LICHESS_API_KEY` is read by the scripts from the worktree's `.env.local`; never print or read that file yourself. Delete the accessors' `1400-1800` fallback. Rework the data tests to the one tree; re-pin the drift guard's taught moves, checking each change against the `[pick]` log. If the pooled Italian's root branch count doesn't fit the landing §01 layout, fix the layout. Leave the notes coverage tests red for ticket 06.
+Every opening's tree, evals and stats are the one pooled tree. Seed `scripts/.cache/evals-d20.json` with the evals of `4c53035`'s twelve evals files (and the committed ones; positionKey → Evaluation), then `npm run build-tree`, `npm run build-evals`, `npm run notes-todo`, `npm run build-stats`. `LICHESS_API_KEY` is read by the scripts from the worktree's `.env.local`; never print or read that file yourself. Delete the accessors' `1400-1800` fallback. Rework the data tests to the one tree; re-pin the drift guard's taught moves, checking each change against the `[pick]` log. If the pooled Italian's root branch count doesn't fit the landing §01 layout, fix the layout. Leave the notes coverage tests red for ticket 06.
 
 ## Acceptance criteria
 
@@ -32,7 +32,7 @@ The data tests are the gate.
 
 ## Comments
 
-**2026-11-17, build (agent).** Eval cache seeded with 972 evals from `e698835`'s twelve evals files (the committed ones too). There were about 1,300 explorer calls in all (1,186 in the final runs plus those of the two failed attempts) (about 3.05 s each, all over the network, about 66 min of explorer time). Two transient network errors (a connect timeout and an ECONNRESET) were retried after 90 s; on a retry the explorer cache only holds the calls that succeeded. Engine time was small, about 5 min in all: the mistakes inside build-tree, plus 3.5 min for build-evals. The machine also slept for about 43 min during the Dutch retry. build-stats was all cache hits (1 call). Wall time was about 2 h 20 min including the sleep.
+**2026-11-17, build (agent).** Eval cache seeded with 972 evals from `4c53035`'s twelve evals files (the committed ones too). There were about 1,300 explorer calls in all (1,186 in the final runs plus those of the two failed attempts) (about 3.05 s each, all over the network, about 66 min of explorer time). Two transient network errors (a connect timeout and an ECONNRESET) were retried after 90 s; on a retry the explorer cache only holds the calls that succeeded. Engine time was small, about 5 min in all: the mistakes inside build-tree, plus 3.5 min for build-evals. The machine also slept for about 43 min during the Dutch retry. build-stats was all cache hits (1 call). Wall time was about 2 h 20 min including the sleep.
 
 Per opening: nodes in the one tree / old 1400–1800 / old Under 1400; root replies; max depth; mistakes; taught moves changed vs 1400–1800 (of the positions both teach) and vs Under 1400; tree raw → / gzip (before was the three-level file); built chunk.
 

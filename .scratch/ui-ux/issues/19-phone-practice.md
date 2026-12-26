@@ -1,6 +1,6 @@
 # 19: Phone Practice
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 02 (Practice's foot and result), 03 (the header's media queries), 11 (the bot game on the same shell), 14 (the gear in the study header)
 
@@ -46,7 +46,7 @@ Under 760px, in Practice (and the bot game on the same shell):
 
 ## As built
 
-Branch `feat/ui-ux-19` (from `feat/ui-ux` at d88f573). ADR: `docs/adr/0017-the-phone-practice-header.md`.
+Branch `feat/ui-ux-19` (from `feat/ui-ux` at c1349ff). ADR: `docs/adr/0017-the-phone-practice-header.md`.
 
 **What exists, where**
 
@@ -96,4 +96,4 @@ Branch `feat/ui-ux-19` (from `feat/ui-ux` at d88f573). ADR: `docs/adr/0017-the-p
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

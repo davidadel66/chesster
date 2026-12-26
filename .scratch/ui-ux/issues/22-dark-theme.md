@@ -1,6 +1,6 @@
 # 22: Dark theme that follows the system
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 05, 06, 07, 08, 09, 10 (every page's card-less pass, so dark is checked once on the final surfaces), 12 (the board presets and the board reading tokens)
 
@@ -117,4 +117,4 @@ Branch `feat/ui-ux-22`. ADR: `docs/adr/0018-dark-theme-follows-the-system.md`. L
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

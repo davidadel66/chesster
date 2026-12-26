@@ -1,6 +1,6 @@
 # 26: More piece sets
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 14 (the settings popover and `chess-tree:prefs`), 15 (the Credits page that names the sets)
 
@@ -99,4 +99,4 @@ Compared all five allowed sets on the wood board at board size and at mini-board
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

@@ -1,6 +1,6 @@
 # Easier learning: show the new move, start on the main line, accept good moves, say why
 
-Status: done (merged into master at 13d9cc2)
+Status: done (merged into master at c4fa784)
 
 Source: the learning-UX review of 2026-12-12 (12 agents: a first-run walk in a real browser, code audits, outside research; every proposal checked against the code by an adversarial verifier). Full report, screenshots and simulations: `/private/tmp/claude-501/s/352680249200/scratchpad/learning-ux/report.md` and that folder (outside the repo; read it for evidence, never copy it in). Decisions: `decisions.md` beside this file.
 
@@ -81,4 +81,4 @@ Order: 01, 02, 04 and 05 all change `PracticePanel.tsx` and `e2e/app.spec.ts`, s
 
 ## Comments
 
-- 2026-12-13: merged into master at 13d9cc2 (merge of `feat/easier-learning`, at David's request); closed.
+- 2026-12-13: merged into master at c4fa784 (merge of `feat/easier-learning`, at David's request); closed.

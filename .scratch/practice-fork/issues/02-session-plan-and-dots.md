@@ -1,6 +1,6 @@
 # 02: The session plan and its dots
 
-Status: ready-for-human (built on `pf/02-plan`, merged into `feat/practice-fork` at 515e835 beside ticket 05's hint ladder; left for a human: the feature branch's merge into master. As built notes are in decisions.md under "The planner is a fold of `pickLine`")
+Status: ready-for-human (built on `pf/02-plan`, merged into `feat/practice-fork` at c0b2e40 beside ticket 05's hint ladder; left for a human: the feature branch's merge into master. As built notes are in decisions.md under "The planner is a fold of `pickLine`")
 
 Blocked by: 01 (the dots are labelled by line name)
 

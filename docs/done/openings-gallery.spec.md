@@ -19,7 +19,7 @@ Read `CLAUDE.md`, `docs/done/app-shell.spec.md` (tokens, conventions), `docs/don
 **Data:**
 - `OPENINGS` / `AVAILABLE` / `openingById` come from `src/openings.ts`, and `BANDS` / `DEFAULT_BAND` from `src/openings.ts`. `BandConfig` has `id` and `label`.
 - **Stats:** `src/data/openings.stats.json` is shaped `{ generatedAt, openings: { [id]: { [bandId]: OpeningBandStats } } }`, with `OpeningBandStats` in `src/tree/stats.ts`.
-  - Fields include `reach`, `games`, `white/draws/black`, `evalAtRoot`, `lines`, `maxDepth`, `punishable`, `punishRate` and `opening: {eco, name} | null` (commit f665c11).
+  - Fields include `reach`, `games`, `white/draws/black`, `evalAtRoot`, `lines`, `maxDepth`, `punishable`, `punishRate` and `opening: {eco, name} | null` (commit 32324bb).
   - `branches` has two levels:
     - Each first-level entry has `san`, `share`, `reply` (string | null) and `children[]`.
     - Each child has `san` and `share`.

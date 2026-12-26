@@ -1,6 +1,6 @@
 # 23: Review across openings
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 16 (the review target helper and the stop's primary action on Enter)
 
@@ -75,4 +75,4 @@ After the merge: `npm run lint` (clean), `npm test` (89 files, 3096 passed, 3 sk
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

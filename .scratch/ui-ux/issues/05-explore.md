@@ -1,6 +1,6 @@
 # 05: Explore: holds at every size, card-less
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 01 (tokens, the one chip, the side marker)
 
@@ -130,4 +130,4 @@ From the worktree: `npm run lint`, `npm test` (3003 passed), `npm run build`; `E
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

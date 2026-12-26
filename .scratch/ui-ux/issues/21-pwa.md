@@ -1,6 +1,6 @@
 # 21: Installable, with offline Practice
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 20 (the chunks this caches are the ones ticket 20 splits)
 
@@ -114,4 +114,4 @@ After merging `feat/ui-ux` (tickets 14 and 22; one conflict in `index.html`, bot
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

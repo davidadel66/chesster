@@ -1,6 +1,6 @@
 # 04: Why, after your move
 
-Status: done (merged into master at 13d9cc2)
+Status: done (merged into master at c4fa784)
 
 Blocked by: 02 (the foot's left slot and the ladder it shares)
 
@@ -44,4 +44,4 @@ Size: M
 
 ## Comments
 
-- 2026-12-13: merged into master at 13d9cc2 (merge of `feat/easier-learning`, at David's request); closed.
+- 2026-12-13: merged into master at c4fa784 (merge of `feat/easier-learning`, at David's request); closed.

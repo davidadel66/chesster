@@ -7,7 +7,7 @@
     "page": "docs/vision.html",
     "fonts": "system",
     "changelog": "docs/CHANGELOG.md",
-    "commit": "1a7ef507541c66eefec7ef357f657d8b71661014",
+    "commit": "9de7fa6ab68518b8b7d6d937965ebb196248429e",
     "stamped": "2026-11-20 (with uncommitted work)"
   },
   "kinds": [
@@ -2157,7 +2157,7 @@
       "added": ["pr-plan", "pr-plan-retry", "pr-plan-end", "pr-names", "pr-replay", "pr-fork", "pr-hint"],
       "changed": ["practice", "pr-pick", "pr-drill", "pr-drill-yours", "pr-slip", "pr-review", "pr-done", "pu-pick", "pu-drill", "bp-notes"],
       "removed": ["Retry first"],
-      "commit": "1a7ef50"
+      "commit": "9de7fa6"
     },
     {
       "date": "2026-11-19",

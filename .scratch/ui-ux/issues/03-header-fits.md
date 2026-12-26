@@ -1,6 +1,6 @@
 # 03: The header fits, and every tab has a title
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 01 (tokens)
 
@@ -84,4 +84,4 @@ Branch `feat/ui-ux-03`. Shots: `/private/tmp/claude-501/s/352680249200/scratchpa
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

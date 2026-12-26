@@ -1000,7 +1000,7 @@ describe('the record as written, for an older app still open in another tab', ()
     expect(out.celebrated.openings).toEqual(['italian']);
   });
 
-  // e698835's six-level reader, as its validation rules stood (copied, not imported): a record it rejects starts it
+  // 4c53035's six-level reader, as its validation rules stood (copied, not imported): a record it rejects starts it
   // fresh, and it would then save that fresh record over the account's.
   const SIX = ['u1000', '1000-1200', '1200-1400', '1400-1600', '1600-1800', '1800plus'];
   const isObj = (x: unknown): x is Record<string, any> => typeof x === 'object' && x !== null && !Array.isArray(x);

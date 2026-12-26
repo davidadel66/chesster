@@ -1,6 +1,6 @@
 # 18: First run: side, then opening, then Practice
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 16 (the landing's CTA logic and Progress's empty state)
 
@@ -83,4 +83,4 @@ After merging `feat/ui-ux` (ticket 15's credits page: the `credits` route, title
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

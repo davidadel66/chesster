@@ -1,6 +1,6 @@
 # 06: Landing: breakpoints, both sides, card-less
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 01 (tokens: the landing's display sizes 52/68, spacing 96; the one segmented control; the one chip)
 
@@ -107,4 +107,4 @@ Branch `feat/ui-ux-06`. Before/after shots of `#/` (`npm run shots`, top and ful
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

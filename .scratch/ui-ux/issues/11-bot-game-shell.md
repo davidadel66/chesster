@@ -1,6 +1,6 @@
 # 11: The bot game on Practice's shell
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 02 (the shell's foot and the result in it; both change `App.tsx` and the shell CSS)
 
@@ -101,4 +101,4 @@ Each run on a fresh dev server lost its first test or first few to a cold first 
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

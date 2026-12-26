@@ -1,6 +1,6 @@
 # 06: Cues: the format, the checker, the Italian's 57
 
-Status: ready-for-human (built on `pf/06-cues`, merged into `feat/practice-fork` at 0d4caaf beside ticket 02's session plan; left for a human: the feature branch's merge into master. See As built and Comments)
+Status: ready-for-human (built on `pf/06-cues`, merged into `feat/practice-fork` at 6e88057 beside ticket 02's session plan; left for a human: the feature branch's merge into master. See As built and Comments)
 
 Blocked by: 05 (the ladder the cue becomes the first rung of)
 

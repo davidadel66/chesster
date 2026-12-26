@@ -52,7 +52,7 @@ Vitest, colocated (`src/games/*.test.ts`) and `api/sync.test.ts`. No UI change, 
 
 **What changed.** The site readers hand over SAN unplayed (`SiteGame` in `src/games/match.ts`; Chess.com's moves come out of the PGN movetext through `pgnSans` in `src/games/chesscom.ts`, Lichess's as they come). `walkGame` plays a game once on one board: the opening is decided after the longest trunk's plies (a game in none stops there), the book walk keeps FENs and position keys only as far as it goes, and a matched game is then played to its end for its stored moves. `openingOf` and `matchGame` keep their contracts and share that core. The tree index is cached per tree object (`treeIndex`, a `WeakMap`). `fetchChesscomGames` runs the rated/standard/speed filter and the stored-id check before it reads a PGN. `vercel.json` sets `maxDuration` 60 for `api/sync.ts`. The Vitest fake database logs its round trips (`FakeDb.log`).
 
-**Bench** (`npm run bench-sync`; Apple M3 Pro, Node 24.2; the seeded fixture: 244 games, 82 in an opening, each in both sites' shapes; ms, first run, which is cold and builds the trees' indexes). "Before" is master's matcher (`toPlayedGame` → `openingOf` → `matchGame` at 5b117b8) on the same fixture.
+**Bench** (`npm run bench-sync`; Apple M3 Pro, Node 24.2; the seeded fixture: 244 games, 82 in an opening, each in both sites' shapes; ms, first run, which is cold and builds the trees' indexes). "Before" is master's matcher (`toPlayedGame` → `openingOf` → `matchGame` at 12999ea) on the same fixture.
 
 | Fixture | | parse | detect | match | total |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -80,7 +80,7 @@ Warm (median of 5 runs) the after totals are 242 and 239 ms. On two real archive
 
 ### Reviews (agent, 2026-11-19)
 
-Three read-only reviews of ff19bef: standards, spec, correctness. The correctness review ran master's readers and matcher against the new ones on 31,232 inputs (the 244 fixture games in both shapes, every truncation at 0–24 plies, an illegal move injected at each of those plies on both paths, CRLF PGNs): 7,670 in an opening, no differing summary and no game stored by one and not the other.
+Three read-only reviews of e6d87f6: standards, spec, correctness. The correctness review ran master's readers and matcher against the new ones on 31,232 inputs (the 244 fixture games in both shapes, every truncation at 0–24 plies, an illegal move injected at each of those plies on both paths, CRLF PGNs): 7,670 in an opening, no differing summary and no game stored by one and not the other.
 
 Fixed:
 - **A `"` inside a PGN header's value** (`[Event "Bob \"The\" Arena"]`): chess.js reads no game from it, `pgnSans` skipped the header and read the moves, so the game would have been stored. `pgnSans` now reads no moves unless each header is one quoted value; tested against `pgnToUci`.

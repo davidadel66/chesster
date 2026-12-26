@@ -1,6 +1,6 @@
 # 17: Opening switcher and shortcuts
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 14 (the study header's end slot with the gear, and M)
 
@@ -93,4 +93,4 @@ After merging `feat/ui-ux` (tickets 21 PWA and 22 dark theme; no conflicts; `npm
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

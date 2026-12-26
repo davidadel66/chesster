@@ -1,6 +1,6 @@
 # 12: Board basics: dots, check, colours, focus
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 05 (Explore's board column and `ExplorePanel` are restyled there; this ticket edits the same files)
 
@@ -116,4 +116,4 @@ Branch `feat/ui-ux-12`. Shots: BEFORE `/private/tmp/claude-501/s/352680249200/sc
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

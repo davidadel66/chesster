@@ -1,6 +1,6 @@
 # 01: Design foundation
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: none (goes first and alone: it rewrites values across `src/App.css`; decisions #1)
 
@@ -178,4 +178,4 @@ Two rules beside the type roles: **headline** (`.num-headline`: serif 400, line-
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

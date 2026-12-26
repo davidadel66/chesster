@@ -18,7 +18,7 @@ Demoable: seed a six-level record in localStorage, open `#/progress`: each pract
 
 ## Acceptance criteria
 
-- [ ] Unit: records of each era (three-level; six-level with `legacy`, `level`, games at six ids; a stored `rebuild`; a one-tree record) parse with every move and game kept and the right `rebuild` ids; the rebuild step, given a tree, writes the opening's keys, clears its id, marks it celebrated only if all Known; merge unions `openingIndex`, `rebuild`, `celebrated.openings`; `serializeProgress` writes the compatibility fields, and `e698835`'s six-level reader would read the output (a test with a copied fixture of its validation rules, or a recorded sample, not an import of old code).
+- [ ] Unit: records of each era (three-level; six-level with `legacy`, `level`, games at six ids; a stored `rebuild`; a one-tree record) parse with every move and game kept and the right `rebuild` ids; the rebuild step, given a tree, writes the opening's keys, clears its id, marks it celebrated only if all Known; merge unions `openingIndex`, `rebuild`, `celebrated.openings`; `serializeProgress` writes the compatibility fields, and `4c53035`'s six-level reader would read the output (a test with a copied fixture of its validation rules, or a recorded sample, not an import of old code).
 - [ ] Unit: readiness, mastery, due count, `celebrateMastery`, `pickLine` per opening; `route` ignores `band=`; `matchGame` per opening; sync tests at version 6.
 - [ ] E2E: no level chip on the study app, gallery, profile, progress page; `#/learn/italian?node=…&band=1800plus` opens that node; a seeded six-level record shows its openings started with mastery (fake Supabase for the signed-in path: the account's record merges, then the pass runs); bot games show "about 1300".
 - [ ] `git grep -n -E "BandId|DEFAULT_BAND|BANDS|bandForRating" -- src api` finds nothing outside the tree/stats accessors and fixtures.
@@ -30,4 +30,4 @@ Demoable: seed a six-level record in localStorage, open `#/progress`: each pract
 
 ## Tests
 
-Vitest for the pure modules; Playwright with the fake Supabase (`e2e/fakes/account.ts`); prior art for era fixtures: `e698835`'s `src/progress/migrate.test.ts` and `e2e/level-migration.spec.ts`.
+Vitest for the pure modules; Playwright with the fake Supabase (`e2e/fakes/account.ts`); prior art for era fixtures: `4c53035`'s `src/progress/migrate.test.ts` and `e2e/level-migration.spec.ts`.

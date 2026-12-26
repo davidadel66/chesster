@@ -1,6 +1,6 @@
 # Spec: Game analysis: every move of your games graded by the engine, and a stage-first Games page
 
-Status: approved design (David, 2026-11-10; prototype variant B, branch `prototype/analytics` at 2b0747e); tickets 01–07 in `issues/`. Decisions: [decisions.md](decisions.md). ADR: `docs/adr/0005-game-analysis-in-the-browser.md`. Replaces the report of the profiles spec ("Pages": `#/games` as `GamesDashboard` + `GameReview`).
+Status: approved design (David, 2026-11-10; prototype variant B, branch `prototype/analytics` at 3786a5e); tickets 01–07 in `issues/`. Decisions: [decisions.md](decisions.md). ADR: `docs/adr/0005-game-analysis-in-the-browser.md`. Replaces the report of the profiles spec ("Pages": `#/games` as `GamesDashboard` + `GameReview`).
 
 ## Problem Statement
 

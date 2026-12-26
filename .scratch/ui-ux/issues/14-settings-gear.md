@@ -1,6 +1,6 @@
 # 14: The settings gear
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 03 (the header fits at every width), 12 (the board presets), 13 (the mute flag)
 
@@ -95,4 +95,4 @@ After merging `feat/ui-ux` (ticket 25 in; a clean merge): `npm run lint` clean; 
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

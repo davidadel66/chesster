@@ -8,7 +8,7 @@ Spec: [spec.md](spec.md). ADRs: `docs/adr/0008-one-tree-per-opening.md`, `docs/a
 - **2026-11-16 — Your move is the engine's best among the moves played in at least a minimum share of the pooled games; within 0.2 pawns (20 cp), the more popular.** David: the raw top move can be one nobody plays (the tree would end), and opening moves are often within a tenth or two. Replaces ADR 0001's popular-move rule and the engine veto (ADR 0009).
 - **2026-11-16 — The opponent's replies pool every Lichess explorer rating group (0 to 2500), with the existing cutoffs (`minPathShare` 0.05 White, 0.02 Black); mistakes from the same pooled data.** David. The pool leans to mid ratings; the mistakes carry the common low-rated errors (Risks).
 - **2026-11-16 — The bot plays at your rating** (the speed you play most of blitz/rapid/classical over 90 days, the newest game, Lichess preferred, Chess.com converted), about 1100 without one; the engine's floor (Skill 0, about 1300) still applies. David.
-- **2026-11-16 — Revert auto-level (`56de76f..e698835`) in one commit, keeping the tolerant reader, the Chess.com→Lichess conversion and the Stockfish retry.** David.
+- **2026-11-16 — Revert auto-level (`8fc2853..4c53035`) in one commit, keeping the tolerant reader, the Chess.com→Lichess conversion and the Stockfish retry.** David.
 
 - **2026-11-17 — Mistakes come from the games under 1400 (rating groups 0, 1000, 1200), at the positions the pooled tree reaches where it's the opponent's move, with the existing rules; the tree's replies and your moves stay pooled.** David (owner's call 2, after ticket 05's comparison: 15 of the old Under 1400 trees' 109 mistakes survived pooling). ADR 0008 addendum. Ticket 07.
 
@@ -20,7 +20,7 @@ Spec: [spec.md](spec.md). ADRs: `docs/adr/0008-one-tree-per-opening.md`, `docs/a
 - **Edge cases:** no move at 5% → the most played move alone; a missing or non-finite score never wins, all missing → the most played candidate; mates and game-over results rank by the existing `povScore`; without an evaluator the most played candidate (fixture tests stay simple).
 - **`minLearnerScore`, `maxLearnerLoss` and `minCandidateShare` are removed; `pickMargin` (20 cp) added; the log line `[veto]` becomes `[pick]`.** The 45% score floor goes: with all ratings pooled a move's score says little.
 - **Engine budget unchanged per decision**: the 5% candidates are a subset of the veto's 2% ones, one `evaluateMany` per position as today.
-- **Ticket 01 restores code and data from `56de76f` with `git restore` and the kept files from `e698835`, rather than `git revert` of the range.** The range holds four merges; a restore is one deterministic step. Docs and `.scratch/` are kept (history; this feature's docs).
+- **Ticket 01 restores code and data from `8fc2853` with `git restore` and the kept files from `4c53035`, rather than `git revert` of the range.** The range holds four merges; a restore is one deterministic step. Docs and `.scratch/` are kept (history; this feature's docs).
 - **Ticket 01's reader folds six-level ids onto the three old ones and folds the `legacy` hold back, instead of only dropping unknown ids.** The brief asked for "dropped rather than rejected"; folding also keeps which openings you practised if ticket 01 were ever deployed alone. Any other unknown id is dropped.
 - **`SUMMARY_VERSION` 5 in ticket 01 and 6 in ticket 03.** Production stored 4 and re-import runs only when a cursor is older (`<`), so each step must exceed what any deployed app wrote.
 - **Progress: new fields `openingIndex` (your move and punish keys per opening), `celebrated.openings` and `rebuild`; the old level-keyed fields are read only for their opening ids.** Rejected: reusing `index` with a new value shape (an older app's reader would reject the record and could save a fresh one over the account's); a `{ all: [...] }` level key inside `index` (level-shaped in the record).
@@ -35,8 +35,8 @@ Spec: [spec.md](spec.md). ADRs: `docs/adr/0008-one-tree-per-opening.md`, `docs/a
 - **Readiness reads the last five bot games of the opening, whatever rating the bot played at.**
 - **The bot's rating is your rating rounded to the nearest 50 (1100 without one); Skill 0 under 1320, else UCI_Elo capped at 3190; fixed when the game starts; the summary records the bot's rating (1300 for Skill 0).** No hysteresis (it was for levels).
 - **The conversion moves from `src/level/` to `src/rating/` with `yourRating` in ticket 04.** "Level" is a retired word.
-- **Your games for the rating: the account's when signed in (loaded once per sign-in and after a visit sync that changed something, restoring `e698835`'s `src/account/accountGames.ts`), the record's imported games when signed out.**
-- **The data build seeds the engine cache from `e698835`'s evals files; the notes ticket harvests `e698835`'s notes before writing new ones.** Both are keyed by position, so they apply; the six-level notes cover many of the positions the pooled tree will have.
+- **Your games for the rating: the account's when signed in (loaded once per sign-in and after a visit sync that changed something, restoring `4c53035`'s `src/account/accountGames.ts`), the record's imported games when signed out.**
+- **The data build seeds the engine cache from `4c53035`'s evals files; the notes ticket harvests `4c53035`'s notes before writing new ones.** Both are keyed by position, so they apply; the six-level notes cover many of the positions the pooled tree will have.
 - **The branch merges to master only after tickets 04 and 06.**
 
 ## Owner's calls (open)

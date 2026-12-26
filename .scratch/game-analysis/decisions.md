@@ -2,7 +2,7 @@
 
 Spec: [spec.md](spec.md). ADR: `docs/adr/0005-game-analysis-in-the-browser.md`.
 
-## Approved by David (2026-11-10, after the analytics prototype, branch `prototype/analytics` at 2b0747e)
+## Approved by David (2026-11-10, after the analytics prototype, branch `prototype/analytics` at 3786a5e)
 
 - **2026-11-10 — The Games page is stage-first (prototype variant B), plus variant A's dumbbell.** David chose variant B over A (opening-first) and kept A's "eval just after the book → eval at the middlegame" dumbbell per opening. The average-eval-through-the-game line and the weekly endgame trend failed in the prototype and are not built. Replaces the profiles spec's report (`GamesDashboard`, `GameReview`).
 - **2026-11-10 — The headline metric is eval lost per stage, with accuracy beside it.** David.

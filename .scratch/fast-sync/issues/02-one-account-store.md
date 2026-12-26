@@ -53,7 +53,7 @@ Vitest for the reducer and paging; Playwright for request counts, games before a
 
 **What you see.** My Games is "Loading your games…" only while the connections or the games load. With the analysis rows still on their way it shows the status row, the filters, the placeholders and the games themselves (date, site, speed, opening, result; accuracy, stages and turning point blank; such a row doesn't open), with no "Analysing N of M" and no numbers; the rows fill in when they land. The list is every game of the selection from then on too: a game the engine hasn't reached keeps its blank cells until its row lands, so nothing leaves the list. A sync that found nothing changes only the "synced just now" line. Moving between My Games and Profile shows what is in the store at once.
 
-**Requests** (Playwright against the dev server, `fake.requests`; GETs of `connections` / `games` / `game_analysis`, and `POST /api/sync`). "Before" is `feat/fast-sync` at 3aaf632, measured with the same throwaway spec; the dev server's StrictMode runs each page's mount effects twice, which is part of the before numbers (a production build makes fewer). The queue's own reads (one of the games and one of the rows per start, until ticket 03) are inside both columns: the after column is 1 from the store plus the queue's.
+**Requests** (Playwright against the dev server, `fake.requests`; GETs of `connections` / `games` / `game_analysis`, and `POST /api/sync`). "Before" is `feat/fast-sync` at 55900db, measured with the same throwaway spec; the dev server's StrictMode runs each page's mount effects twice, which is part of the before numbers (a production build makes fewer). The queue's own reads (one of the games and one of the rows per start, until ticket 03) are inside both columns: the after column is 1 from the store plus the queue's.
 
 | Visit | | connections | games | game_analysis | POST /api/sync |
 | --- | --- | ---: | ---: | ---: | ---: |
@@ -81,7 +81,7 @@ The after numbers are asserted in `e2e/games.spec.ts` ("one store: …", with `Q
 
 ### Reviews (agent, 2026-11-19)
 
-Three read-only reviews of ff1c8f0: standards, spec, correctness.
+Three read-only reviews of 3536a63: standards, spec, correctness.
 
 Fixed:
 - **The games list shrank, or vanished for an account with nothing analysed, when the rows landed** (spec). The list is every game of the selection in all shapes of the page; e2e covers the rows held and nothing analysed.

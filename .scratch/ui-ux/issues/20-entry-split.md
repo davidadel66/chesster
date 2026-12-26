@@ -1,6 +1,6 @@
 # 20: Split the entry chunk; a board-shaped loading shell
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 03, 15, 18 (each adds to `Root.tsx`'s routes and title effect; this ticket restructures Root's imports)
 
@@ -101,4 +101,4 @@ After merging `feat/ui-ux` (tickets 12, 13 and 25; no conflicts): `npm run lint`
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

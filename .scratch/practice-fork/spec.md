@@ -2,7 +2,7 @@
 
 Status: approved design (David, 2026-11-19: prototype variant **D**, in the brief); tickets 01–08 in `issues/`. Decisions: [decisions.md](decisions.md). ADR: `docs/adr/0011-a-session-reviews-each-move-once.md` (amends ADR 0003). Glossary: `CONTEXT.md` "Practice" (session, session plan, replay, fork, line name, idea cue, hint).
 
-Prototype (read only, throwaway): branch `prototype/practice` at 9f3000b, `src/proto/practice/` (variants C and D; A, B and E were not chosen). It was White-only, Italian-only, with a mocked record and hand-written cues for five lines.
+Prototype (read only, throwaway): branch `prototype/practice` at 050a497, `src/proto/practice/` (variants C and D; A, B and E were not chosen). It was White-only, Italian-only, with a mocked record and hand-written cues for five lines.
 
 ## Problem Statement
 
@@ -250,7 +250,7 @@ Good tests here assert what you see or what is recorded, never internal shape: a
 
 ## Dependencies
 
-- Master at 1b9fa2d. Nothing external: no service, no key, no schema.
+- Master at e094173. Nothing external: no service, no key, no schema.
 - The notes of all 12 openings (complete today) are the source for the cues.
 - Ticket 07 needs agents to write 892 cues; the checker and `cues-todo` from ticket 06 come first.
 

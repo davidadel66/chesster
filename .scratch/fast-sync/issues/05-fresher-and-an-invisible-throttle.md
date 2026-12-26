@@ -55,11 +55,11 @@ Vitest for the rules; Playwright with `page.clock` for the timing and the texts.
 
 **Before → after**
 
-| | before (98846b9) | after |
+| | before (0093447) | after |
 | --- | --- | --- |
 | Stale after (`VISIT_SYNC_AFTER_MS`) | 15 minutes | 2 minutes |
 | Throttle | 60 s per account (`USER_SYNC_THROTTLE_MS`, and Profile's copy `SYNC_THROTTLE_MS`) | 10 s per connection (`SYNC_THROTTLE_MS`, one constant; Profile's copy and `syncWait` are gone) |
-| Site requests, Retry 1 s after a failure | 1: a failure left `last_synced_at`, the only thing the throttle read, so every call asked the site again (at 98846b9 `api/sync.test.ts` retries at the failure's own instant and asserts the site's answer) | 0 (`api/sync.test.ts`, "a site that failed 1 s ago is not requested…") |
+| Site requests, Retry 1 s after a failure | 1: a failure left `last_synced_at`, the only thing the throttle read, so every call asked the site again (at 0093447 `api/sync.test.ts` retries at the failure's own instant and asserts the site's answer) | 0 (`api/sync.test.ts`, "a site that failed 1 s ago is not requested…") |
 | Site requests, Retry 4 s after a failure | 1 | 1 (the same test); after a second failure in a row the next is taken 6 s on, and so on up to 2 minutes |
 | A failing site on page load | synced again on every load | again 2 minutes after its last attempt |
 

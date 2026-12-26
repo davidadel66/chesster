@@ -1,6 +1,6 @@
 # 30: New moves per session follow the daily goal
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 16 (the session end's primary action, whose "Learn 10 more" text this changes)
 
@@ -65,7 +65,7 @@ Branch `feat/ui-ux-30`. Before/after shots of a fresh seed-42 Italian session pl
 
 ### Checks (from the worktree)
 
-- `npm run lint` clean, `npm test` 104 files / 3360 passed (after merging feat/ui-ux at ffc3ccf, ticket 26), `npm run build` green.
+- `npm run lint` clean, `npm test` 104 files / 3360 passed (after merging feat/ui-ux at 41e7461, ticket 26), `npm run build` green.
 - E2E with `E2E_PORT=5330 CI=1`, every spec, in two runs while other worktrees' suites loaded the machine (load average up to 120 on 11 cores): the specs this ticket touches or that cover Practice (app, chapters, daily-loop, next-opening, phone-practice, practice-result, keys, tally, masters, progress-page, start) 173 passed and 15 failed; 11 of those were 5-second waits on cold loads (Explore, navigation, zoom) and passed on a rerun at load 9; the other 4 were tests that assumed a two-line first plan (decision 4), fixed and green. The rest (a11y, account, board, board-extras, bots, credits, dark, explore-sizes, gallery, gallery-layout, games ×4, header, landing, loading, profile, progress-eras, settings, side-mark, sound, visual) 355 passed, 1 failed (gallery "B4 switching sides", a count read mid-switch; 3 of 3 on its own). After the merge: visual's Practice screens, daily-loop and next-opening 9 passed.
 
 ### Not done here
@@ -75,4 +75,4 @@ Branch `feat/ui-ux-30`. Before/after shots of a fresh seed-42 Italian session pl
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

@@ -1,6 +1,6 @@
 # 16: The daily loop: Review · N due, one action, Punish it
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 02 (Practice's foot), 06 (the landing's CTAs), 08 (Progress's due band and empty state)
 
@@ -87,4 +87,4 @@ Review practice-spec-1: "Review · N due" counted due punishes and ranked by the
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

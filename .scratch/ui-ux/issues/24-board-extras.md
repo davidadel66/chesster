@@ -1,6 +1,6 @@
 # 24: Board extras: type a move, Analyse, right-click marks
 
-Status: done (merged into master at 2a03eaa)
+Status: done (merged into master at 9773af5)
 
 Blocked by: 12 (board marks on the square styles), 17 (the shared key filter and the "?" sheet)
 
@@ -117,4 +117,4 @@ Branch `feat/ui-ux-24`. Shots: BEFORE `/private/tmp/claude-501/s/352680249200/sc
 
 ## Comments
 
-- 2026-12-14: merged into master at 2a03eaa (merge of `feat/ui-ux`, at David's request); closed.
+- 2026-12-14: merged into master at 9773af5 (merge of `feat/ui-ux`, at David's request); closed.

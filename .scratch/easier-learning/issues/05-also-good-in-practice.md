@@ -1,6 +1,6 @@
 # 05: Also good, and what a move costs, in Practice
 
-Status: done (merged into master at 13d9cc2)
+Status: done (merged into master at c4fa784)
 
 Blocked by: 03 (the cost table), 04 (shared files)
 
@@ -48,4 +48,4 @@ Size: M
 
 ## Comments
 
-- 2026-12-13: merged into master at 13d9cc2 (merge of `feat/easier-learning`, at David's request); closed.
+- 2026-12-13: merged into master at c4fa784 (merge of `feat/easier-learning`, at David's request); closed.
