@@ -39,3 +39,6 @@ public/engine/
 # Supabase CLI link state
 supabase/.temp/
 .vercel
+
+# Claude Code worktrees (each holds its own .env.local)
+.claude/worktrees/

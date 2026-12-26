@@ -1,6 +1,6 @@
 # chesster: UI/UX plan (2026-12-13)
 
-Repo root: `/Users/davidboktor/code/chess`. Code paths below are relative to it. Inputs: `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/research.json` (five reports, cards, sound, cardless, competitors and sweep, plus the critic, whose corrections override the reports) and `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/chrome-walk.md`. Screenshots are under `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/{sweep,cards,cardless,competitors,critic}/shots/`.
+Code paths below are relative to the repo root. Inputs: `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/research.json` (five reports, cards, sound, cardless, competitors and sweep, plus the critic, whose corrections override the reports) and `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/chrome-walk.md`. Screenshots are under `/private/tmp/claude-501/s/352680249200/scratchpad/ui-ux/{sweep,cards,cardless,competitors,critic}/shots/`.
 
 ## Diagnosis
 

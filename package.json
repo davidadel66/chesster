@@ -2,6 +2,11 @@
   "name": "chess",
   "private": true,
   "version": "0.0.0",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/davidadel66/chesster.git"
+  },
   "type": "module",
   "scripts": {
     "dev": "vite",
