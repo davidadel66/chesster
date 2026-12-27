@@ -1,12 +1,33 @@
 import { DEFAULT_POSITION } from 'chess.js'
 import { describe, expect, it } from 'vitest'
-import { CHECK, DEST_CAPTURE, DEST_DOT, LAST_MOVE, SELECTED, checkLayers, checkedKing, destinationLayers, destinations, lastMoveLayers, markArrowColours, markColour, paintSquares, ringLayers, toggleRing } from './boardMarks'
+import { CHECK, DEST_CAPTURE, DEST_DOT, LAST_MOVE, SELECTED, checkLayers, checkedKing, destinationLayers, destinations, lastMoveLayers, markArrowColours, markColour, paintSquares, pieceAt, ringLayers, toggleRing } from './boardMarks'
 
 /** The destinations as "square" or "square×" (a capture), sorted: easy to read against the board. */
 const marks = (fen: string, from: string) =>
   destinations(fen, from)
     .map((d) => d.square + (d.capture ? '×' : ''))
     .sort()
+
+describe('pieceAt', () => {
+  it('reads White and Black pieces directly from the FEN placement field', () => {
+    expect(pieceAt(DEFAULT_POSITION, 'e1')).toEqual({ color: 'w', type: 'k' })
+    expect(pieceAt(DEFAULT_POSITION, 'd8')).toEqual({ color: 'b', type: 'q' })
+    expect(pieceAt(DEFAULT_POSITION, 'g1')).toEqual({ color: 'w', type: 'n' })
+    expect(pieceAt(DEFAULT_POSITION, 'a7')).toEqual({ color: 'b', type: 'p' })
+    expect(pieceAt(DEFAULT_POSITION, 'h8')).toEqual({ color: 'b', type: 'r' })
+    expect(pieceAt(DEFAULT_POSITION, 'c1')).toEqual({ color: 'w', type: 'b' })
+  })
+
+  it('returns undefined for empty squares and invalid square strings', () => {
+    expect(pieceAt(DEFAULT_POSITION, 'e4')).toBeUndefined()
+    expect(pieceAt('8/4P3/8/8/8/8/k7/4K3 w - - 0 1', 'e7')).toEqual({ color: 'w', type: 'p' })
+    expect(pieceAt('8/4P3/8/8/8/8/k7/4K3 w - - 0 1', 'd7')).toBeUndefined()
+    expect(pieceAt(DEFAULT_POSITION, '')).toBeUndefined()
+    expect(pieceAt(DEFAULT_POSITION, 'i1')).toBeUndefined()
+    expect(pieceAt(DEFAULT_POSITION, 'e9')).toBeUndefined()
+    expect(pieceAt(DEFAULT_POSITION, 'e0')).toBeUndefined()
+  })
+})
 
 describe('destinations', () => {
   it('lists a knight’s squares from g1 at the start, none of them captures', () => {
@@ -41,6 +62,10 @@ describe('destinations', () => {
   it('has none for an empty square or a piece whose side is not to move', () => {
     expect(marks(DEFAULT_POSITION, 'e4')).toEqual([])
     expect(marks(DEFAULT_POSITION, 'g8')).toEqual([])
+  })
+
+  it('memoises identical (fen, from) lookups', () => {
+    expect(destinations(DEFAULT_POSITION, 'g1')).toBe(destinations(DEFAULT_POSITION, 'g1'))
   })
 })
 

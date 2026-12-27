@@ -127,10 +127,15 @@ test("Progress's empty state: its one button opens the first run", async ({ page
   await expect(title(page)).toHaveText('Play as');
 });
 
-test('having opened Practice once counts as practised: no first run, "Start learning" keeps its target', async ({ page }) => {
+test('having reviewed a move counts as practised: no first run, "Start learning" keeps its target', async ({ page }) => {
   await installFakeSupabase(page);
-  // Practice opened on the Sicilian (its index written), nothing played yet.
-  await storeProgress(page, { version: 1, moves: {}, openingIndex: { sicilian: { moves: ['sic|1'], punishes: [] } }, days: {}, goal: 20 });
+  await storeProgress(page, {
+    version: 1,
+    moves: { 'sic|1': { state: 'learning', clean: 1, due: '2099-01-01', last: Date.now() - 86_400_000 } },
+    openingIndex: { sicilian: { moves: ['sic|1'], punishes: [] } },
+    days: {},
+    goal: 20,
+  });
   await page.goto('/#/');
   for (const id of ['nav-start', 'cta-start']) {
     await expect(page.getByTestId(id), id).toHaveText('Start learning');

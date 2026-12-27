@@ -37,21 +37,20 @@ describe('readiness', () => {
     p = setOpeningIndex(p, 'italian', ['a', 'b', 'c', 'd'])
     expect(readiness(p, 'italian')).toBe(0)
     p = known(p, 'a')
-    expect(readinessParts(p, 'italian')).toEqual({ known: 0.25, punish: null, games: null })
+    expect(readinessParts(p, 'italian')).toEqual({ known: 0.25, games: null })
     expect(readiness(p, 'italian')).toBe(25)
     p = known(known(known(p, 'b'), 'c'), 'd')
     expect(readiness(p, 'italian')).toBe(100)
   })
 
-  it('weighs the punishes at 25 once the opening has some', () => {
+  it('reaches 100% cleanly even when the opening index carries legacy punish keys', () => {
     let p = setOpeningIndex(emptyProgress(), 'italian', ['a', 'b'], ['x', 'y'])
-    p = known(known(p, 'a'), 'b') // taught 1.0, punish 0 → (50·1 + 25·0) / 75
-    expect(readiness(p, 'italian')).toBe(67)
-    p = known(p, 'x')
-    expect(readiness(p, 'italian')).toBe(83)
+    p = known(known(p, 'a'), 'b')
+    expect(readinessParts(p, 'italian')).toEqual({ known: 1, games: null })
+    expect(readiness(p, 'italian')).toBe(100)
   })
 
-  it('weighs the last five bot games’ accuracy at 25, of the opening at any bot rating, ignoring imported games and other openings', () => {
+  it('weighs the last five bot games’ accuracy at 25 (taught moves at 75), of the opening at any bot rating, ignoring imported games and other openings', () => {
     let p = setOpeningIndex(emptyProgress(), 'italian', ['a'])
     p = known(p, 'a')
     p = addGames(p, {
@@ -64,8 +63,8 @@ describe('readiness', () => {
       other: bot({ playedAt: 7, oobLoss: 150, openingId: 'scotch' }),
       imported: { ...bot({ playedAt: 8 }), source: 'lichess', oobLoss: undefined, moves: undefined },
     })
-    expect(readinessParts(p, 'italian')).toEqual({ known: 1, punish: null, games: 0.9 })
-    expect(readiness(p, 'italian')).toBe(Math.round((100 * (50 + 25 * 0.9)) / 75))
+    expect(readinessParts(p, 'italian')).toEqual({ known: 1, games: 0.9 })
+    expect(readiness(p, 'italian')).toBe(Math.round((100 * (75 + 25 * 0.9)) / 100))
   })
 
   it('a bot game with no scored move has no accuracy: it is left out, not counted as perfect', () => {

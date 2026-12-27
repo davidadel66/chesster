@@ -112,7 +112,7 @@ test('the precache holds the shell and the study app, never the engine, the gall
   expect(precached.some((p) => /^\/assets\/inter-latin-wght-normal-[\w-]+\.woff2$/.test(p)), 'the Latin font').toBe(true);
 
   expect(precached.filter((p) => p.startsWith('/engine/'))).toEqual([]);
-  expect(precached.filter((p) => /Gallery|\.(tree|evals|notes|masters)-/.test(p))).toEqual([]);
+  expect(precached.filter((p) => /Gallery|\.(tree|evals|notes)-/.test(p))).toEqual([]);
   // Nothing precached carries three.js, whatever the chunk is called.
   for (const path of precached.filter((p) => p.endsWith('.js'))) {
     expect(readFileSync(dist(path.slice(1)), 'utf8'), path).not.toContain('WebGLRenderer');

@@ -45,21 +45,20 @@ const shownText = (page: Page, selector: string): Promise<string> =>
 const stored = (page: Page) =>
   page.evaluate(() => (globalThis as unknown as { localStorage: { getItem(k: string): string | null } }).localStorage.getItem('chess-tree:progress'));
 
-test('chapters: a fresh Italian session plans new lines from the most played chapter only, and the header names it with its progress', async ({ page }) => {
+test('chapters: a fresh Italian session plans all 13 lines from the most played chapter only, and the header names it with its progress', async ({ page }) => {
   await page.goto('/?seed=42#/italian');
   await enterPractice(page);
   const chapters = await planChapters(page, ITALIAN);
-  expect(chapters.length).toBeGreaterThan(0);
+  expect(chapters).toHaveLength(13);
   expect(new Set(chapters)).toEqual(new Set(['g8f6']));
   await expect(page.getByTestId('chapter-name')).toHaveText('Two Knights Defense');
   await expect(page.getByTestId('chapter-progress')).toHaveText('0 of 13 lines learned');
   await expect(page.getByTestId('chapter-toggle')).toHaveAccessibleName(/^Chapter: Two Knights Defense\s*0 of 13 lines learned$/);
-  // Punish has no chapters.
-  await page.getByTestId('practice-kind-punish').click();
-  await expect(page.getByTestId('chapter-toggle')).toHaveCount(0);
+  await expect(page.getByTestId('practice-kind-punish')).toHaveCount(0);
+  await expect(page.getByTestId('practice-kind-masters')).toHaveCount(0);
 });
 
-test('the Practice header at 1440 carries only the line: the longest line name in the data in full, nothing overflowing; the chapter picker heads the session list; no dots', async ({ page }) => {
+test('the Practice header at 1440 carries only the line: the longest line name in the data in full, nothing overflowing; the chapter picker heads the chapter tree; no dots', async ({ page }) => {
   const [openingId, leafId, name] = AVAILABLE.flatMap((id) => [...lineNames(read(id))].map(([leaf, n]) => [id, leaf, displayName(n)] as const)).reduce(
     (a, b) => (b[2].length > a[2].length ? b : a),
   );
@@ -79,12 +78,12 @@ test('the Practice header at 1440 carries only the line: the longest line name i
     return { title: title.scrollWidth <= title.clientWidth, head: head.scrollWidth <= head.clientWidth, inside: t.left >= h.left && t.right <= h.right, width: h.right <= b.right + 1 && h.left >= b.left - 1 };
   });
   expect(fits).toEqual({ title: true, head: true, inside: true, width: true });
-  // The chapter is the session's scope: its picker replaces the list's "Session" label.
+  // The chapter is the session's scope: its picker heads the chapter tree (no "Session" heading).
   const session = page.getByTestId('practice-session');
   await expect(session.getByTestId('chapter-toggle')).toBeVisible();
   await expect(session.locator('h3')).toHaveCount(0);
-  const [toggle, list] = [await session.getByTestId('chapter-toggle').boundingBox(), await session.locator('.session-lines').boundingBox()];
-  expect(toggle!.y + toggle!.height, 'the picker is above the list').toBeLessThanOrEqual(list!.y);
+  const [toggle, tree] = [await session.getByTestId('chapter-toggle').boundingBox(), await session.getByTestId('chapter-tree').boundingBox()];
+  expect(toggle!.y + toggle!.height, 'the picker is above the chapter tree').toBeLessThanOrEqual(tree!.y);
   if (process.env.HEADER_SHOTS) await page.screenshot({ path: `${process.env.HEADER_SHOTS}/longest-name-1440.png` });
 });
 
@@ -146,8 +145,10 @@ test('chapters: due lines in two chapters come first, grouped by chapter, then n
     moves: Object.fromEntries([...keys].map((k) => [k, { state: 'learning', clean: 1, due: '2026-10-05', last: now - 86_400_000 }])),
   };
   const text = JSON.stringify(record);
-  // The app's plan with ?seed=42 on that record: the fold of the step rule.
-  const plan = planLines(newSession(parseProgress(text).goal), ITALIAN, parseProgress(text), now, mulberry32(42)).map((e) => chapterOf(ITALIAN, e.leafId));
+  // The app's plan with ?seed=42 on that record: 3 due lines grouped by chapter + all 13 Two Knights lines = 16 lines.
+  const planEntries = planLines(newSession(), ITALIAN, parseProgress(text), now, mulberry32(42));
+  const plan = planEntries.map((e) => chapterOf(ITALIAN, e.leafId));
+  expect(plan).toHaveLength(16);
   expect(plan.slice(0, 3).sort()).toEqual(['d7d6', 'f8c5', 'f8c5']);
   expect(plan[0] === plan[1] || plan[1] === plan[2]).toBe(true); // the two Classical lines together
   expect(plan.slice(3).every((c) => c === 'g8f6')).toBe(true);
@@ -158,13 +159,20 @@ test('chapters: due lines in two chapters come first, grouped by chapter, then n
   }, text);
   await page.goto('/?seed=42#/italian');
   await enterPractice(page);
-  expect(await planChapters(page, ITALIAN)).toEqual(plan);
   await expect(page.getByTestId('chapter-name')).toHaveText('Two Knights Defense');
   await page.getByTestId('chapter-toggle').click();
   const dueOf = (keysOfChapter: string[]) => keysOfChapter.filter((k) => keys.has(k)).length;
   await expect(page.getByTestId('chapter-option').nth(1)).toHaveText(new RegExp(`2 of 9 lines · ${dueOf(classical.keys)} due$`));
   await expect(page.getByTestId('chapter-option').nth(3)).toHaveText(new RegExp(`1 of 5 lines · ${dueOf(paris.keys)} due$`));
   await expect(page.getByTestId('chapter-option').first()).toHaveText(/0 of 13 lines$/);
+  await page.keyboard.press('Escape');
+
+  // Verify the served sequence follows the plan: the 3 due lines grouped by chapter, then Two Knights.
+  for (let i = 0; i < 4; i++) {
+    const active = page.locator('[data-testid="session-line"][data-state="now"]');
+    await expect(active).toHaveAttribute('data-leaf', planEntries[i].leafId);
+    if (i < 3) await page.getByTestId('practice-skip').click();
+  }
 });
 
 test('chapters as Black (the Sicilian): new lines from 2.Nf3, the most played of White’s replies', async ({ page }) => {
@@ -180,7 +188,7 @@ test('chapters as Black (the Sicilian): new lines from 2.Nf3, the most played of
   await expect(page.getByTestId('chapter-option').nth(1)).toContainText('2.Bc4');
 });
 
-test('chapters at 390 × 844 (ui-ux 19): under the line name only the dots; the name opens the sheet, whose list has every chapter on screen, and a pick works; no sideways scroll', async ({ page }) => {
+test('chapters at 390 × 844 (ui-ux 19): under the line name only the dots; the name opens the sheet, whose list has every chapter and the chapter tree on screen, and a pick works; no sideways scroll', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/?seed=42#/italian');
   await enterPractice(page);
@@ -196,7 +204,7 @@ test('chapters at 390 × 844 (ui-ux 19): under the line name only the dots; the 
     expect(box.x + box.width, `${testId} right`).toBeLessThanOrEqual(390);
   };
   await page.getByTestId('practice-line-name').getByRole('button').click();
-  for (const id of ['chapter-list', 'practice-kind-lines', 'practice-kind-punish']) await within(id);
+  for (const id of ['chapter-list', 'chapter-tree', 'chapter-map-open']) await within(id);
   await expect(page.getByTestId('chapter-option')).toHaveCount(chaptersOf(ITALIAN).length);
   if (process.env.HEADER_SHOTS) await page.screenshot({ path: `${process.env.HEADER_SHOTS}/phone-390-picker-open.png` });
   const sideways = () =>

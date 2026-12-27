@@ -1,4 +1,4 @@
-import { cloneElement, useLayoutEffect, useRef, useState } from 'react'
+import { cloneElement, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import { Chessboard, defaultArrowOptions } from 'react-chessboard'
 import type { ChessboardOptions, PieceRenderObject, SquareHandlerArgs } from 'react-chessboard'
@@ -8,6 +8,9 @@ import type { Evaluation } from '../tree/types'
 import { EvalBar } from './EvalBar'
 import { markArrowColours, markColour, paintSquares, ringLayers, toggleRing } from './boardMarks'
 import type { Rings } from './boardMarks'
+import { useMediaQuery } from './useMediaQuery'
+
+const DARK_SCHEME = '(prefers-color-scheme: dark)'
 
 type ArrowOptions = NonNullable<ChessboardOptions['arrowOptions']>
 
@@ -39,6 +42,17 @@ const DARK_SQUARE: CSSProperties = { backgroundColor: 'var(--square-dark)' }
 const ARROWS: Omit<ArrowOptions, 'colors'> = { ...defaultArrowOptions, opacity: 1, arrowWidthDenominator: 6 }
 
 const NO_RINGS: Rings = {}
+
+let cachedMarkColors: { key: string; colors: ReturnType<typeof markArrowColours> } | null = null
+
+/** Reads the `--mark-*` tokens at most once per `(dark, boardPreset)` across all mounted boards. */
+function readMarkArrowColours(dark: boolean, boardPreset: string) {
+  const key = `${dark ? 'd' : 'l'}:${boardPreset}`
+  if (cachedMarkColors !== null && cachedMarkColors.key === key) return cachedMarkColors.colors
+  const colors = markArrowColours()
+  if (typeof document !== 'undefined') cachedMarkColors = { key, colors }
+  return colors
+}
 
 const PIECE_NAMES: Record<string, string> = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' }
 
@@ -140,8 +154,15 @@ function useRings(fen: string, enabled: boolean, clearOnClick: boolean, down?: S
 export function Board({ fen, orientation = 'white', options, inert = false, children }: BoardProps) {
   const ref = usePieceTabStops()
   const pieces = namedPieces(usePieces())
+  const dark = useMediaQuery(DARK_SCHEME)
+  const boardPreset = typeof document === 'undefined' ? '' : (document.documentElement.dataset.board ?? '')
   // Your marks: rings by right-click, arrows by right-drag, on every board you can point at (not the inert ones).
   const marks = !inert && options.allowDrawingArrows !== false
+  const baseArrows = useMemo<ArrowOptions>(
+    () => ({ ...ARROWS, colors: marks ? readMarkArrowColours(dark, boardPreset) : defaultArrowOptions.colors }),
+    [marks, dark, boardPreset],
+  )
+  const arrowOptions = options.arrowOptions === undefined ? baseArrows : { ...baseArrows, ...options.arrowOptions }
   const { rings, onSquareMouseDown, onSquareMouseUp } = useRings(fen, marks, options.clearArrowsOnClick !== false, options.onSquareMouseDown, options.onSquareMouseUp)
   const squareStyles = rings === NO_RINGS ? options.squareStyles : paintSquares([...Object.entries(options.squareStyles ?? {}), ...ringLayers(rings)])
   return (
@@ -157,7 +178,7 @@ export function Board({ fen, orientation = 'white', options, inert = false, chil
           pieces,
           ...options,
           squareStyles,
-          arrowOptions: { ...ARROWS, colors: marks ? markArrowColours() : defaultArrowOptions.colors, ...options.arrowOptions },
+          arrowOptions,
           onSquareMouseDown,
           onSquareMouseUp,
           boardOrientation: orientation,

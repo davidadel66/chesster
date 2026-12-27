@@ -86,7 +86,7 @@ export function useWindowKey(handler: (e: KeyboardEvent) => void): void {
 }
 
 /** The screens of the study page, each with its own keys. */
-export type KeysScreen = 'explore' | 'practice' | 'game' | 'masters'
+export type KeysScreen = 'explore' | 'practice' | 'game'
 
 /** One row of the "?" sheet: its keys (or a mouse gesture) and a two-word action. */
 export interface KeyRow {
@@ -118,9 +118,12 @@ export const SCREEN_KEYS: Record<KeysScreen, KeyRow[]> = {
     ...MARKS,
   ],
   practice: [
+    { keys: ['←', '→'], action: 'Step back, forward' },
+    { keys: ['Home', 'End'], action: 'First, live' },
     { keys: ['Space', 'Enter', '→'], action: 'Skip replay' },
     { keys: ['Enter'], action: 'Next line' },
     TYPE_A_MOVE,
+    { keys: ['W'], action: 'Why' },
     { keys: ['H'], action: 'Show hint' },
     { keys: ['S'], action: 'Skip line' },
     { keys: ['Esc'], action: 'Close note' },
@@ -128,10 +131,4 @@ export const SCREEN_KEYS: Record<KeysScreen, KeyRow[]> = {
     ...MARKS,
   ],
   game: [TYPE_A_MOVE, { keys: ['M'], action: 'Sound on/off' }, ...MARKS],
-  masters: [
-    { keys: ['S'], action: 'Skip move' },
-    { keys: ['Enter'], action: 'Next game' },
-    { keys: ['M'], action: 'Sound on/off' },
-    ...MARKS,
-  ],
 }

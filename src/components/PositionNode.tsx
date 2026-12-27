@@ -1,4 +1,4 @@
-import { useContext, useMemo } from 'react'
+import { memo, useContext, useMemo } from 'react'
 import { Handle, Position } from '@xyflow/react'
 import type { NodeProps } from '@xyflow/react'
 import { useOpeningData } from '../data/registry'
@@ -13,17 +13,27 @@ const BOARD_SIZE = 80
 
 const squaresOf = (uci: string) => [uci.slice(0, 2), uci.slice(2, 4)] as const
 
+function samePositionNode(a: NodeProps<PositionFlowNode>, b: NodeProps<PositionFlowNode>): boolean {
+  return (
+    a.id === b.id &&
+    a.data.treeNode === b.data.treeNode &&
+    a.data.expanded === b.data.expanded &&
+    a.data.focus === b.data.focus &&
+    a.data.hovered === b.data.hovered
+  )
+}
+
 /**
  * One study-tree node (top-to-bottom layout): mini board, `{move} {share}`, then `→ {reply}`. `data-focus` says
  * how it stands to your line (focusLayout); `data-hovered` marks the reply whose cell is under the pointer.
  */
-export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
+export const PositionNode = memo(function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
   const { treeNode: n, expanded, focus, hovered } = data
   const { onToggle } = useContext(TreeActionsContext)
   const { config, tree } = useOpeningData()
   const { opponentMove } = n
   const score = useMemo(() => materialDiff(n.fen).score, [n.fen])
-  const { move, aside, reply, lastUci } = nodeCard(tree, n)
+  const { move, aside, reply, lastUci } = useMemo(() => nodeCard(tree, n), [tree, n])
   const lastMove = useMemo(() => squaresOf(lastUci), [lastUci])
 
   return (
@@ -67,4 +77,4 @@ export function PositionNode({ id, data }: NodeProps<PositionFlowNode>) {
       )}
     </div>
   )
-}
+}, samePositionNode)

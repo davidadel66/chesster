@@ -1,4 +1,4 @@
-import { chosenChapter, isDue, moveState } from '../progress/progress'
+import { chosenChapter, isDue, localDate, moveState } from '../progress/progress'
 import type { Progress } from '../progress/progress'
 import { bandLineKeys } from '../tree/annotations'
 import { moveLabel } from '../tree/format'
@@ -23,9 +23,17 @@ export interface Chapter {
   keys: string[] // your moves on its lines beyond the band line (the band line's are in every chapter)
 }
 
-const cache = new WeakMap<OpeningTree, { chapters: Chapter[]; byLeaf: Map<string, string>; lines: Map<string, Line> }>()
+interface DerivedChapters {
+  chapters: Chapter[]
+  byLeaf: Map<string, string>
+  byNode: Map<string, string>
+  lines: Map<string, Line>
+  subtrees: Map<string, ReadonlySet<string>>
+}
 
-function derive(tree: OpeningTree) {
+const cache = new WeakMap<OpeningTree, DerivedChapters>()
+
+function derive(tree: OpeningTree): DerivedChapters {
   const hit = cache.get(tree)
   if (hit) return hit
   const band = oneTree(tree)
@@ -38,14 +46,24 @@ function derive(tree: OpeningTree) {
     return (y.opponentMove?.share ?? 0) - (x.opponentMove?.share ?? 0) || y.games - x.games
   })
   const byLeaf = new Map<string, string>()
+  const byNode = new Map<string, string>()
+  const subtrees = new Map<string, ReadonlySet<string>>()
   const draft = replies.map((nodeId) => {
     const node = band.nodes[nodeId]
     const id = node.opponentMove?.uci ?? nodeId
     const leafIds: string[] = []
-    const visit = (n: string) => {
+    const visit = (n: string): string[] => {
+      byNode.set(n, id)
       const { children } = band.nodes[n]
-      if (children.length === 0) leafIds.push(n)
-      for (const c of children) visit(c)
+      if (children.length === 0) {
+        leafIds.push(n)
+        subtrees.set(n, new Set([n]))
+        return [n]
+      }
+      const under: string[] = []
+      for (const c of children) under.push(...visit(c))
+      subtrees.set(n, new Set(under))
+      return under
     }
     visit(nodeId)
     for (const leafId of leafIds) byLeaf.set(leafId, id)
@@ -53,11 +71,12 @@ function derive(tree: OpeningTree) {
     const reply = moveLabel(root.ply, node.opponentMove?.san ?? '')
     return { id, nodeId, reply, family: familyName(tree, nodeId), share: node.opponentMove?.share ?? 0, leafIds, keys }
   })
+  subtrees.set(band.rootId, new Set(lines.keys()))
   const chapters = draft.map(({ family, ...c }): Chapter => {
     const twin = family !== null && draft.some((d) => d.id !== c.id && d.family === family)
     return { ...c, name: family === null ? c.reply : twin ? `${family} · ${c.reply}` : family }
   })
-  const out = { chapters, byLeaf, lines }
+  const out: DerivedChapters = { chapters, byLeaf, byNode, lines, subtrees }
   cache.set(tree, out)
   return out
 }
@@ -67,6 +86,14 @@ export const chaptersOf = (tree: OpeningTree): Chapter[] => derive(tree).chapter
 
 /** The id of the chapter a line (its leaf id) is in; null for a line the tree lacks or a root-only tree. */
 export const chapterOf = (tree: OpeningTree, leafId: string): string | null => derive(tree).byLeaf.get(leafId) ?? null
+
+/** The id of the chapter containing any node (branch or leaf); null for root or an unknown node. */
+export const chapterForNode = (tree: OpeningTree, nodeId: string): string | null => derive(tree).byNode.get(nodeId) ?? null
+
+const EMPTY_SET: ReadonlySet<string> = new Set()
+
+/** Every leaf id at or below `nodeId` (empty when `nodeId` is unknown). Memoised per tree. */
+export const subtreeLeaves = (tree: OpeningTree, nodeId: string): ReadonlySet<string> => derive(tree).subtrees.get(nodeId) ?? EMPTY_SET
 
 /** A line is learned once none of your moves on it is New (Learning is enough). */
 const lineLearned = (line: Line | undefined, progress: Progress): boolean =>
@@ -83,9 +110,10 @@ export interface ChapterStatus {
 
 export function chapterStatus(tree: OpeningTree, progress: Progress, now: number): ChapterStatus[] {
   const { chapters, lines } = derive(tree)
+  const today = localDate(now)
   return chapters.map((chapter) => {
     const learned = chapter.leafIds.filter((l) => lineLearned(lines.get(l), progress)).length
-    const due = chapter.keys.filter((k) => isDue(progress, k, now)).length
+    const due = chapter.keys.filter((k) => isDue(progress, k, now, today)).length
     return { chapter, learned, total: chapter.leafIds.length, due, done: learned === chapter.leafIds.length }
   })
 }

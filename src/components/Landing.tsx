@@ -1,5 +1,4 @@
 import { Suspense, lazy, useState } from 'react'
-import { loadOpening } from '../data/registry'
 import { HeroBoard } from '../landing/HeroBoard'
 import { StorySection } from '../landing/StorySection'
 import { AVAILABLE, OPENINGS } from '../openings'
@@ -29,12 +28,11 @@ function startAction(progress: Progress, now: number): { href: string; label: st
 
 /**
  * Landing page (`#/`): the sticky nav, the hero with its looping board, then the story sections. Its one
- * call to action (`startAction`) is in the nav and the hero.
+ * call to action (`startAction`) is in the nav and the hero. §02/§03 load the Italian data when `StoryBelowFold` mounts.
  */
 export function Landing({ progress }: { progress: Progress }) {
   const [now] = useState(Date.now) // fixed per visit: the page remounts on every route change
   const start = startAction(progress, now)
-  void loadOpening('italian') // start the §02/§03 data load now (cached, so re-renders reuse it)
   return (
     <div className="landing" data-testid="landing">
       <SiteHeader

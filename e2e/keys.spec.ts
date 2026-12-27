@@ -3,10 +3,8 @@ import type { Locator, Page } from '@playwright/test';
 import { localDate } from '../src/progress/progress';
 import { yourMoveKeys } from '../src/tree/annotations';
 import { oneTree } from '../src/tree/types';
-import type { MastersFile } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
-import { serveMasters } from './fakes/masters';
-import { openBotGame, openPractice, status, treeOf } from './practice';
+import { openBotGame, status, treeOf } from './practice';
 
 // ui-ux ticket 17 (plan 4.3, 4.4): the opening switcher in the study header, the "?" sheet of the screen's keys,
 // H (Hint), S (Skip), F (flip, Explore) and M (sound), all through one key filter (src/keys.ts): a key is the page's
@@ -232,9 +230,12 @@ test.describe('the "?" sheet', () => {
     await page.keyboard.press('?');
     await expect(sheet(page)).toBeVisible();
     expect(await sheetRows(page)).toEqual([
+      '← →: Step back, forward',
+      'Home End: First, live',
       'Space Enter →: Skip replay',
       'Enter: Next line',
       '/: Type a move',
+      'W: Why',
       'H: Show hint',
       'S: Skip line',
       'Esc: Close note',
@@ -411,35 +412,4 @@ test.describe('the opening switcher', () => {
     expect(box!.y + box!.height).toBeLessThanOrEqual(844);
     expect(await page.evaluate(() => (globalThis as unknown as { document: { documentElement: { scrollWidth: number } } }).document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
-});
-
-/** One short Italian master game, served for the Italian's masters chunk (as masters.spec does). */
-const MASTERS: MastersFile = {
-  games: [
-    {
-      id: 'fixture-1',
-      white: 'Kasparov, Garry',
-      black: 'Karpov, Anatoly',
-      year: 1985,
-      result: '1-0',
-      sans: 'e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d4 exd4 cxd4 Bb6 d5'.split(' '),
-    },
-  ],
-};
-
-test('Masters: "?" lists S, Enter, M and the marks; S plays the master\'s move', async ({ page }) => {
-  await serveMasters(page, MASTERS);
-  await openPractice(page);
-  await page.getByTestId('practice-kind-masters').click();
-  const guessStatus = page.getByTestId('guess-status');
-  await expect(guessStatus).toHaveText('Your move', WAIT);
-  await blur(page);
-  await page.keyboard.press('?');
-  expect(await sheetRows(page)).toEqual(['S: Skip move', 'Enter: Next game', 'M: Sound on/off', 'Right-click: Mark square', 'Right-drag: Draw arrow', 'Shift Alt: Red, blue']);
-  await page.keyboard.press('Escape');
-  await expect(sheet(page)).toBeHidden();
-  await blur(page);
-  await page.keyboard.press('s');
-  // The master's 4.c3 plays, and the opponent's 4…Nf6 after it.
-  await expect(page.getByTestId('guess-line')).toHaveAttribute('data-line', /4\.c3 Nf6$/, WAIT);
 });

@@ -217,9 +217,9 @@ export function moveState(p: Progress, key: string): MoveState {
 }
 
 /** Whether the move's next review has come (by local date); New moves are never due. */
-export function isDue(p: Progress, key: string, now: number): boolean {
+export function isDue(p: Progress, key: string, now: number, today: string = localDate(now)): boolean {
   const memory = memoryOf(p, key)
-  return memory !== undefined && memory.due <= localDate(now)
+  return memory !== undefined && memory.due <= today
 }
 
 /** Clean reviews in a row that make a move Known. */
@@ -266,16 +266,16 @@ export function recordGame(p: Progress, now: number): Progress {
   return { ...p, days: { ...p.days, [today]: { ...tally, games: (tally.games ?? 0) + 1 } } }
 }
 
-/** The day's extras beside the reviews: punish drills done and bot games played. */
+/** The day's extras beside the reviews: legacy punish count and bot games played. */
 export function dayExtras(p: Progress, now: number): { punishes: number; games: number } {
   const tally = tallyOf(p, localDate(now))
   return { punishes: tally?.punishes ?? 0, games: tally?.games ?? 0 }
 }
 
-/** CONTEXT.md "Full day": the goal met, plus at least one punish drill and one bot game that day. */
+/** CONTEXT.md "Full day": the goal met, plus at least one bot game that day. */
 export function isFullDay(p: Progress, now: number): boolean {
-  const { punishes, games } = dayExtras(p, now)
-  return todayTally(p, now).met && punishes >= 1 && games >= 1
+  const { games } = dayExtras(p, now)
+  return todayTally(p, now).met && games >= 1
 }
 
 /** The "Full day" toast, once a day: the record marked when today is full and it hasn't shown yet; else null. */
@@ -347,13 +347,12 @@ export function todayTally(p: Progress, now: number): { reviews: number; goal: G
   return { reviews, goal, met: reviews >= goal }
 }
 
-/** Whether you've ever practised: an opening started (or awaiting its rebuild), a move reviewed or a day tallied (a changed goal alone isn't). */
+/** Whether you've ever practised: a move reviewed, a day tallied or an opening awaiting its rebuild (a changed goal or an unreviewed index alone isn't). */
 export function hasPractised(p: Progress): boolean {
   return (
-    Object.keys(p.openingIndex).length > 0 ||
-    (p.rebuild?.length ?? 0) > 0 ||
     Object.keys(p.moves).length > 0 ||
-    Object.keys(p.days).length > 0
+    Object.keys(p.days).length > 0 ||
+    (p.rebuild?.length ?? 0) > 0
   )
 }
 
@@ -388,10 +387,20 @@ function lastReviewIn(p: Progress, openingId: string): number {
 
 /**
  * Writes (or refreshes) an opening's index entry: the keys of your moves in its tree, and (when given) of your
- * punishing moves there (else the punishes it had).
+ * punishing moves there (else the punishes it had). Returns the same object when the entry is already identical.
  */
 export function setOpeningIndex(p: Progress, openingId: string, keys: string[], punishKeys?: string[]): Progress {
-  const punishes = punishKeys ?? entryOf(p, openingId)?.punishes ?? []
+  const prev = entryOf(p, openingId)
+  const punishes = punishKeys ?? prev?.punishes ?? []
+  if (
+    prev !== undefined &&
+    prev.moves.length === keys.length &&
+    prev.moves.every((k, i) => k === keys[i]) &&
+    prev.punishes.length === punishes.length &&
+    prev.punishes.every((k, i) => k === punishes[i])
+  ) {
+    return p
+  }
   return { ...p, openingIndex: { ...p.openingIndex, [openingId]: { moves: [...keys], punishes: [...punishes] } } }
 }
 

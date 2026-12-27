@@ -28,7 +28,6 @@ const CHUNKS: BuiltChunk[] = [
   { file: 'assets/italian.tree-DrD1y-EU.js', src: 'src/data/italian.tree.json', isEntry: false, imports: [], css: [] },
   { file: 'assets/italian.evals-Bm0DFOUm.js', src: 'src/data/italian.evals.json', isEntry: false, imports: [], css: [] },
   { file: 'assets/italian.notes-CdKK-rJl.js', src: 'src/data/italian.notes.json', isEntry: false, imports: [], css: [] },
-  { file: 'assets/italian.masters-C16SAJ5s.js', src: 'src/data/italian.masters.json', isEntry: false, imports: [], css: [] },
 ]
 
 const FILES = [
@@ -91,7 +90,7 @@ describe('precacheFiles', () => {
   it('never takes the engine, the gallery, the account pages or an opening’s data', () => {
     const kept = precacheFiles(CHUNKS, FILES)
     expect(kept.filter((f) => f.startsWith('engine/'))).toEqual([])
-    expect(kept.filter((f) => /Gallery|GamesPage|ProfilePage|synced|dist-|\.(tree|evals|notes|masters)-/.test(f))).toEqual([])
+    expect(kept.filter((f) => /Gallery|GamesPage|ProfilePage|synced|dist-|\.(tree|evals|notes)-/.test(f))).toEqual([])
   })
 
   it('keeps only files the build has', () => {

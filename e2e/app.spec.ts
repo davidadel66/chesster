@@ -160,15 +160,14 @@ interface SeededLine {
 /**
  * The first line the app plays with `?seed=<seed>` on a fresh progress record (design-v2 §6; progress spec
  * "Practice line picking"): entering Practice is the first rng use (§8.4), so it is a fresh session's `pickLine`
- * on an empty record and `mulberry32(seed)`, the session allowing the record's goal in New moves (`goal`: one
- * picked on Progress first; else the default).
+ * on an empty record and `mulberry32(seed)`.
  */
-async function seededLine(tree: OpeningTree, band: BandTree, seed: number, goal?: number): Promise<SeededLine> {
+async function seededLine(tree: OpeningTree, band: BandTree, seed: number): Promise<SeededLine> {
   const { newSession, pickLine } = await sessionModule();
   const { emptyProgress } = await progressModule();
   const rng = mulberry32(seed);
   const fresh = emptyProgress();
-  const { leafId } = pickLine(newSession(goal ?? fresh.goal), tree, fresh, Date.now(), rng);
+  const { leafId } = pickLine(newSession(), tree, fresh, Date.now(), rng);
   if (leafId === null) throw new Error('a fresh record always has New moves to pick');
   return lineTo(tree, band, leafId, rng);
 }
@@ -1568,7 +1567,6 @@ const lineContext = (page: Page) => page.getByTestId('practice-line-context');
 const outcome = (page: Page) => page.getByTestId('practice-outcome');
 const reviewButton = (page: Page) => page.getByTestId('practice-review');
 const reviewAnywayButton = (page: Page) => page.getByTestId('practice-review-anyway');
-const learnMoreButton = (page: Page) => page.getByTestId('practice-learn-more');
 const keepGoingButton = (page: Page) => page.getByTestId('practice-keep-going');
 /**
  * The session list's rows, as their states in order (practice-fork ticket 02): one per line, a line back after
@@ -1734,7 +1732,7 @@ test('practice happy path: the seed-42 line (newSession + pickLine + startDrill 
   await expect(outcome(page)).toHaveText(doneSub(L, 0));
   await expect(outcome(page)).toHaveAttribute('data-tone', 'success');
   await expect(lineName(page)).toHaveText('Fried Liver Attack · 7…Ke6');
-  await expect(page.locator('.practice-foot-actions button')).toHaveText(['Why', 'Review', 'Play on', /^Next/]);
+  await expect(page.locator('.practice-foot-actions > button')).toHaveText(['Why', 'Review', 'Play on', /^Next/]);
   for (const id of ['practice-hint', 'practice-skip']) await expect(page.getByTestId(id), id).toHaveCount(0);
   await page.screenshot({ path: 'test-results/practice.png' });
 
@@ -2368,10 +2366,14 @@ test('practice skip: Skip starts the next line at once — the line number +1, n
   await expect(drillStatus(page)).toHaveText('Your move');
   // Only the move you played counts: 1.e4 was New; the line's other moves stay New.
 
-  // The plan's length: a fresh record's first plan at the default goal (ui-ux 30: 8 lines in the Italian).
+  // The plan's length: a fresh record's first plan covers all 13 lines of Two Knights Defense.
   const n = (await freshPlan(TREE, 42)).length;
-  expect(n, 'data: a plan of more than one line').toBeGreaterThan(1);
-  expect(await rowStates(page), 'the plan: Line 1 skipped, Line 2 now').toEqual(['skipped', 'now', ...Array(n - 2).fill('next')]);
+  expect(n, 'data: all 13 Two Knights lines are planned').toBe(13);
+  const midStates = await rowStates(page);
+  expect(midStates).toHaveLength(n);
+  expect(midStates.filter((s) => s === 'now')).toHaveLength(1);
+  expect(midStates.filter((s) => s === 'next')).toHaveLength(n - 1);
+  await expect(page.locator(`[data-testid="session-line"][data-leaf="${L.leafId}"]`)).toHaveAttribute('data-state', 'next');
 
   // Skipping the plan's last line ends it; the skipped lines are still to learn, so Keep going plans them.
   for (let no = 2; no <= n; no++) {
@@ -2380,7 +2382,7 @@ test('practice skip: Skip starts the next line at once — the line number +1, n
     await skip.click();
   }
   await expect(drillStatus(page)).toHaveText('Session done');
-  expect(await rowStates(page)).toEqual(Array(n).fill('skipped'));
+  expect(await rowStates(page)).toEqual(Array(n).fill('next'));
   await keepGoingButton(page).click();
   await expect(lineNo(page)).toHaveText(`Line ${n + 1}`);
 });
@@ -2426,24 +2428,31 @@ test('practice shell at 1440 × 900: This line | the 680 board under its one-lin
   expect(name.y + name.height, 'the name is above the board').toBeLessThanOrEqual(board.y);
   await expect(page.getByTestId('plan-dots'), 'no dots beside the session list').toHaveCount(0);
   await expect(page.getByTestId('practice-session').getByTestId('chapter-toggle')).toBeVisible();
+  await expect(page.getByTestId('practice-session').getByTestId('chapter-map-open')).toBeVisible();
+  await expect(page.getByTestId('practice-session').getByTestId('chapter-tree')).toBeVisible();
 
-  // The panels: This line shows nothing before a move (ui-ux 6.7); the session has the toggle, the ring and the plan by name.
+  // The panels: This line shows nothing before a move (ui-ux 6.7); the session has the ring and the chapter tree.
   await expect(page.getByTestId('practice-this-line')).toHaveText('');
-  await expect(page.getByTestId('practice-session').getByTestId('practice-kind-lines')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('practice-kind-lines')).toHaveCount(0);
+  await expect(page.getByTestId('practice-kind-punish')).toHaveCount(0);
+  await expect(page.getByTestId('practice-kind-masters')).toHaveCount(0);
   await expect(page.getByTestId('practice-goal')).toHaveText('0 of 20 today');
   const states = await rowStates(page);
-  expect(states, 'the plan by name, the first now').toEqual(['now', ...Array(states.length - 1).fill('next')]);
-  await expect(page.getByTestId('session-line').first()).toHaveText(`${await lineName(page).textContent()}, now`);
+  expect(states).toHaveLength(13);
+  expect(states.filter((s) => s === 'now')).toHaveLength(1);
+  expect(states.filter((s) => s === 'next')).toHaveLength(12);
+  await expect(page.locator('[data-testid="session-line"][data-state="now"] button[aria-current="step"]')).toHaveCount(1);
 
-  // Under the board: the cue at the left, Hint and Skip at the right.
+  // Under the board: the cue at the left, step arrows + Hint and Skip at the right.
   const foot = await boxOf(page, '.practice-foot');
   expect(foot.y, 'the foot is under the board').toBeGreaterThanOrEqual(board.y + board.height);
   await expect(page.getByTestId('practice-cue')).toBeVisible();
-  await expect(page.locator('.practice-foot-actions button')).toHaveText(['Hint move', 'Skip']);
+  await expect(page.getByTestId('practice-step-back')).toBeDisabled();
+  await expect(page.getByTestId('practice-step-forward')).toBeDisabled();
+  await expect(page.locator('.practice-foot-actions > button')).toHaveText(['Hint move', 'Skip']);
   await expect(drillLine(page)).toHaveAttribute('data-line', '');
   await expect(lineNo(page)).toHaveText('Line 1');
   await expect(reviewAnywayButton(page), 'not caught up').toHaveCount(0);
-  await expect(learnMoreButton(page), 'not at the New allowance').toHaveCount(0);
   await expect(outcome(page)).toBeHidden();
   await expect(reviewButton(page)).toHaveCount(0);
 });
@@ -4024,10 +4033,10 @@ async function playCurrentLine(page: Page, tree: OpeningTree, band: BandTree): P
 
 /**
  * Waits for the next line (Line `no`) or for the session to stop (Keep going: the plan is done and more is
- * due; Learn {goal} more: the New allowance is used up; Review anyway: caught up); true for a line.
+ * due; Next chapter: chapter done; Review anyway: caught up); true for a line.
  */
 async function nextLineOrStop(page: Page, no: number): Promise<boolean> {
-  const stopButton = keepGoingButton(page).or(learnMoreButton(page)).or(reviewAnywayButton(page));
+  const stopButton = keepGoingButton(page).or(reviewAnywayButton(page)).or(page.getByTestId('practice-next-chapter'));
   let line = false;
   await expect
     .poll(
@@ -4098,13 +4107,6 @@ test('progress slip comes back: a hint on the last move of your seeded line queu
   // Played cleanly this time, it isn't due today any more; every move of yours played so far was New.
 });
 
-/** Your distinct moves across the lines played so far: the New moves this session introduced (a fresh record). */
-function introducedSoFar(first: SeededLine, lines: string[][]): number {
-  const keys = new Set(first.steps.map((s) => progressKey(s.before, s.uci)));
-  for (const moves of lines) moves.forEach((_, i) => i % 2 === 0 && keys.add(keyAt(moves, i)));
-  return keys.size;
-}
-
 test('progress caught up: with every move of the tree Known and none due, Practice says "All caught up"; Review anyway plays on, line after line', async ({ page }) => {
   test.setTimeout(90_000);
   const band = oneTree(TREE);
@@ -4122,7 +4124,7 @@ test('progress caught up: with every move of the tree Known and none due, Practi
   const { newSession, pickLine, reviewAnyway } = await sessionModule();
   const { parseProgress } = await progressModule();
   const rng = mulberry32(42);
-  const first = pickLine(newSession(parseProgress(text).goal), TREE, parseProgress(text), day0, rng);
+  const first = pickLine(newSession(), TREE, parseProgress(text), day0, rng);
   expect(first.leafId, 'nothing to pick').toBeNull();
   const anyway = pickLine(reviewAnyway(first.session), TREE, parseProgress(text), day0, rng);
   const R = lineTo(TREE, band, anyway.leafId!);
@@ -4135,12 +4137,11 @@ test('progress caught up: with every move of the tree Known and none due, Practi
   await page.getByTestId('mode-practice').click();
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
 
-  // Caught up: the message, Review anyway, the counters; nothing to play (no line card, buttons disabled).
+  // Caught up: the message, Review anyway, chapter tree shows all 13 lines learned; nothing to play on the board.
   await expect(drillStatus(page)).toHaveText('All caught up');
   await expect(page.getByTestId('practice-stop')).toHaveText('All caught up');
   await expect(reviewAnywayButton(page)).toHaveText('Review anyway ↵'); // the stop's one action, on Enter too (ui-ux 16)
-  await expect(learnMoreButton(page), 'no New move is left to learn').toHaveCount(0);
-  await expect(page.getByTestId('session-line'), 'nothing is planned').toHaveCount(0);
+  expect(await rowStates(page), 'all 13 Two Knights lines are learned').toEqual(Array(13).fill('learned'));
   await expect(drillLine(page), 'no move on the board').toHaveAttribute('data-line', '');
   await expect(lineNo(page)).toHaveCount(0);
   for (const id of ['practice-hint', 'practice-skip']) await expect(page.getByTestId(id), id).toHaveCount(0);
@@ -4154,90 +4155,15 @@ test('progress caught up: with every move of the tree Known and none due, Practi
   await reviewAnywayButton(page).click();
   await expect(lineNo(page)).toHaveText('Line 1');
   await expect(reviewAnywayButton(page)).toHaveCount(0);
-  // Eight picks by weight; one line picked twice is still one row.
+  // All 13 lines in the chapter planned: 1 now, 12 next.
   const byWeight = await rowStates(page);
-  expect(byWeight, 'lines by weight, the first now').toEqual(['now', ...Array(byWeight.length - 1).fill('next')]);
-  expect(byWeight.length).toBeGreaterThan(1);
+  expect(byWeight).toHaveLength(13);
+  expect(byWeight.filter((s) => s === 'now')).toHaveLength(1);
+  expect(byWeight.filter((s) => s === 'next')).toHaveLength(12);
   await playLine(page, R);
   expect(await nextLineOrStop(page, 2), 'Review anyway goes on').toBe(true);
   await expect(drillStatus(page)).toHaveText('Your move', { timeout: 15_000 }); // after the replay
 });
-
-/**
- * From Line `no` on, every line played cleanly by clicks, Keep going pressed between plans, until the session
- * stops otherwise (Learn more, Review anyway, Next chapter). The lines played, and the number the next line
- * would have had.
- */
-async function playToStop(page: Page, band: BandTree, no: number): Promise<{ lines: string[][]; no: number }> {
-  const lines: string[][] = [];
-  for (; no < 40; no++) {
-    if (!(await nextLineOrStop(page, no))) {
-      if ((await keepGoingButton(page).count()) === 0) break;
-      await keepGoingButton(page).click(); // a plan is done and more is due or New: the next plan
-      await expect(lineNo(page)).toHaveText(`Line ${no}`);
-    }
-    lines.push(await playCurrentLine(page, TREE, band));
-  }
-  return { lines, no };
-}
-
-/** Today's reviews on the session panel's ring, which must read "{n} of {goal} today". */
-async function ringReviews(page: Page, goal: number): Promise<number> {
-  const text = (await page.getByTestId('practice-goal').textContent())?.trim() ?? '';
-  const m = new RegExp(`^(\\d+) of ${goal} today$`).exec(text);
-  expect(m, `the ring reads "{n} of ${goal} today": ${text}`).not.toBeNull();
-  return Number(m![1]);
-}
-
-// ui-ux 30 (owner, 2026-12-13; ADR 0012 addendum): a session's New allowance is the daily goal, so a first session
-// can reach the goal; Learn more adds the goal.
-for (const { goal, picked } of [
-  { goal: 20, picked: false },
-  { goal: 10, picked: true },
-]) {
-  test(`New allowance follows the goal: ${picked ? `with the goal set to ${goal} on Progress` : `at the default goal (${goal})`}, a fresh seeded session introduces ${goal} New moves before the cap (Keep going between plans), the ring at ${goal} of ${goal} today or more; "Learn ${goal} more" goes on with New moves`, async ({ page }) => {
-    test.setTimeout(300_000);
-    const band = oneTree(TREE);
-    const L = await seededLine(TREE, band, 42, goal);
-    await page.clock.install({ time: new Date(2026, 9, 5, 10, 0).getTime() });
-
-    if (picked) {
-      // Progress shows the goal picker once you have practised: a past day's tally, no move remembered (all New).
-      await storeProgress(page, habitRecord({ '2026-10-01': { reviews: 3, goal: 20 } }));
-      await page.goto('/?seed=42#/progress');
-      await goalButton(page, goal).click();
-      await expect(goalButton(page, goal)).toHaveAttribute('aria-pressed', 'true');
-      await reloadAt(page, '#/italian');
-    } else {
-      await page.goto('/?seed=42#/italian');
-    }
-    await enterPractice(page);
-    await playLine(page, L);
-    const { lines, no } = await playToStop(page, band, 2);
-
-    // The cap, at the goal: not before it (the last line took the session to it), and with New moves left.
-    const introduced = introducedSoFar(L, lines);
-    const beforeLast = lines.length === 0 ? 0 : introducedSoFar(L, lines.slice(0, -1));
-    expect(beforeLast, 'the session went on while under the goal').toBeLessThan(goal);
-    expect(introduced, 'the allowance is the goal').toBeGreaterThanOrEqual(goal);
-    expect(yourKeysAt(TREE, band).size, 'data: New moves remain').toBeGreaterThan(introduced);
-    await expect(learnMoreButton(page)).toHaveText(`Learn ${goal} more ↵`);
-    await expect(keepGoingButton(page)).toHaveCount(0);
-    await expect(reviewAnywayButton(page)).toHaveCount(0);
-    expect(await ringReviews(page, goal), 'a first session reaches the goal').toBeGreaterThanOrEqual(goal);
-    await page.clock.runFor(AUTO_NEXT_MS + 1_000);
-    await expect(lineNo(page), 'nothing follows by itself').toHaveText(`Line ${no - 1}`);
-    for (const id of ['practice-hint', 'practice-skip']) await expect(page.getByTestId(id), id).toHaveCount(0);
-    await page.screenshot({ path: `test-results/practice-cap-${goal}.png` });
-
-    // Learn {goal} more: the next line at once, with room for more New moves.
-    await learnMoreButton(page).click();
-    await expect(lineNo(page)).toHaveText(`Line ${no}`);
-    await expect(learnMoreButton(page)).toHaveCount(0);
-    const more = await playCurrentLine(page, TREE, band);
-    expect(introducedSoFar(L, [...lines, more]), 'the new line introduced New moves').toBeGreaterThan(introduced);
-  });
-}
 
 // ---------------------------------------------------------------------------------------------
 // Progress, ticket 03 (.scratch/progress, spec "Days and streak", "Surfaces"): every review counts toward a
@@ -4292,40 +4218,40 @@ async function recordToasts(page: Page): Promise<void> {
 }
 const toastsSeen = (page: Page): Promise<string[]> => page.evaluate(() => (globalThis as unknown as { __toasts: string[] }).__toasts);
 
-
-test('session plan: with every line due the session list shows 8 lines by name, the first "now"; a clean line turns its row clean and the next is now; a slipped line is marked again (no extra row) and is served two places on; the plan ends with "Session done · 4 of 4 clean" and Keep going, which plans again', async ({ page }) => {
+test('session plan: with Two Knights Defense due the chapter tree shows all 13 lines, the first "now"; a clean line turns its leaf clean and the next is now; a slipped line is marked again (no extra row) and is served two places on; the plan ends with "Session done · 4 of 4 clean" and Keep going, which plans again', async ({ page }) => {
   test.setTimeout(240_000);
   const band = oneTree(TREE);
   const day0 = new Date(2026, 9, 5, 10, 0).getTime();
-  // Every move of yours Known and due today: far more than 8 lines have due moves.
+  const { chaptersOf } = await import('../src/practice/chapters');
+  const { bandLineKeys } = await annotations();
+  const [twoKnights] = chaptersOf(TREE);
+  const dueKeys = new Set([...bandLineKeys(TREE, band), ...twoKnights.keys]);
+  // Every move of Two Knights Defense Known and due today; other chapters Known and not due yet.
   const record = {
     version: 1,
     moves: Object.fromEntries(
-      [...yourKeysAt(TREE, band)].map((k) => [k, { state: 'known', clean: 3, due: '2026-10-05', last: day0 - 86_400_000 }]),
+      [...yourKeysAt(TREE, band)].map((k) => [k, { state: 'known', clean: 3, due: dueKeys.has(k) ? '2026-10-05' : '2026-10-26', last: day0 - 86_400_000 }]),
     ),
     index: {},
   };
   const text = JSON.stringify(record);
-  // The app's plan with ?seed=<seed>: the fold of pickLine over that record. Due lines are grouped by chapter
-  // (ADR 0012), so neighbouring lines share many moves; the seed is the first whose plan lets this test slip on
-  // Line 2's last move by hand without Lines 3 and 4 replaying it clean (which would drop the retry), and
-  // whose Lines 5–8 each still have a move to play.
   const { newSession } = await sessionModule();
   const { planLines } = await planModule();
   const { parseProgress } = await progressModule();
-  const planFor = (seed: number) => planLines(newSession(parseProgress(text).goal), TREE, parseProgress(text), day0, mulberry32(seed)).map((e) => lineTo(TREE, band, e.leafId));
+  const planFor = (seed: number) => planLines(newSession(), TREE, parseProgress(text), day0, mulberry32(seed)).map((e) => lineTo(TREE, band, e.leafId));
   const keysOfLine = (l: SeededLine) => l.steps.map(stepKey);
   const fits = (p: SeededLine[]) => {
-    if (p.length !== 8) return false;
+    if (p.length !== 13) return false;
     const owed = p[1].steps.findLast((step) => !keysOfLine(p[0]).includes(stepKey(step)));
     if (owed === undefined || [...keysOfLine(p[2]), ...keysOfLine(p[3])].includes(stepKey(owed))) return false;
     const before = new Set(p.slice(0, 4).flatMap(keysOfLine));
-    return p.slice(4).every((l) => keysOfLine(l).some((k) => !before.has(k)));
+    return p.slice(4).some((l) => keysOfLine(l).some((k) => !before.has(k)));
   };
   const seed = Array.from({ length: 300 }, (_, i) => i + 1).find((n) => fits(planFor(n)));
   if (seed === undefined) throw new Error('no seed in 1–300 gives such a plan');
   const plan = planFor(seed);
-  expect(plan).toHaveLength(8);
+  expect(plan).toHaveLength(13);
+  const leafRow = (leafId: string) => page.locator(`[data-testid="session-line"][data-leaf="${leafId}"]`);
 
   await page.clock.install({ time: day0 });
   await page.addInitScript((stored) => {
@@ -4334,20 +4260,22 @@ test('session plan: with every line due the session list shows 8 lines by name, 
   await page.goto(`/?seed=${seed}#/italian`);
   await enterPractice(page);
 
-  // The plan: the session panel lists one row per line, named, the first "now"; the ring reads today's tally.
-  expect(await rowStates(page)).toEqual(['now', ...Array(7).fill('next')]);
-  await expect(sessionLines(page)).toHaveText(plan.map((l, i) => `${l.name}, ${i === 0 ? 'now' : 'next'}`));
-  await expect(sessionLines(page).first()).toHaveAttribute('aria-current', 'step');
+  // The plan: the chapter tree lists all 13 lines, the first planned leaf "now"; the ring reads today's tally.
+  await expect(sessionLines(page)).toHaveCount(13);
+  await expect(leafRow(plan[0].leafId)).toHaveAttribute('data-state', 'now');
+  await expect(leafRow(plan[0].leafId).getByRole('button')).toHaveAttribute('aria-current', 'step');
+  for (const l of plan.slice(1)) await expect(leafRow(l.leafId)).toHaveAttribute('data-state', 'next');
   await expect(lineName(page)).toHaveText(plan[0].name);
   await expectGoalRing(page);
   await expect(page.getByTestId('practice-goal')).toHaveText('0 of 20 today');
 
-  // Line 1 clean: its row is clean; then the next is now.
+  // Line 1 clean: its leaf is clean; then the next planned leaf is now.
   const settled = new Set<string>();
   await playLine(page, plan[0], { settled });
-  await expect(sessionLines(page).first()).toHaveAttribute('data-state', 'clean');
+  await expect(leafRow(plan[0].leafId)).toHaveAttribute('data-state', 'clean');
   expect(await nextLineOrStop(page, 2)).toBe(true);
-  expect(await rowStates(page)).toEqual(['clean', 'now', ...Array(6).fill('next')]);
+  await expect(leafRow(plan[0].leafId)).toHaveAttribute('data-state', 'clean');
+  await expect(leafRow(plan[1].leafId)).toHaveAttribute('data-state', 'now');
   await expectGoalRing(page);
   await expect(page.getByTestId('practice-goal'), 'one review per move played by hand').toHaveText(`${plan[0].steps.length} of 20 today`);
 
@@ -4368,10 +4296,9 @@ test('session plan: with every line due the session list shows 8 lines by name, 
   await playLine(page, plan[1], { from: lastHand, afterWrong: true, settled });
   settled.delete(stepKey(slipped));
   // The line that will come back adds no row: it reads slipped, marked again.
-  await expect(sessionLines(page)).toHaveCount(8);
-  expect(await rowStates(page)).toEqual(['clean', 'slipped', ...Array(6).fill('next')]);
-  await expect(sessionLines(page).nth(1)).toHaveText(`${plan[1].name}, slipped, again`);
-  await expect(sessionLines(page).nth(1)).toHaveAttribute('data-again', 'true');
+  await expect(sessionLines(page)).toHaveCount(13);
+  await expect(leafRow(plan[1].leafId)).toHaveAttribute('data-state', 'slipped');
+  await expect(leafRow(plan[1].leafId)).toHaveAttribute('data-again', 'true');
   await expect(page.locator('[data-testid="session-line"][data-again]'), 'only that row').toHaveCount(1);
   await page.screenshot({ path: 'test-results/practice-plan-rows.png' });
   if (SHELL_SHOTS) await page.screenshot({ path: `${SHELL_SHOTS}/retry-1440.png` });
@@ -4384,25 +4311,26 @@ test('session plan: with every line due the session list shows 8 lines by name, 
   }
   expect(await nextLineOrStop(page, 5)).toBe(true);
   await expect(lineName(page)).toHaveText(plan[1].name);
-  expect(await rowStates(page)).toEqual(['clean', 'now', 'clean', 'clean', ...Array(4).fill('next')]);
-  await expect(sessionLines(page).nth(1), 'back again: its row is now').toHaveText(`${plan[1].name}, now, again`);
+  await expect(leafRow(plan[1].leafId), 'back again: its leaf is now').toHaveAttribute('data-state', 'now');
+  await expect(leafRow(plan[1].leafId)).toHaveAttribute('data-again', 'true');
   await expect(lineAgain(page)).toHaveText('again');
   await playLine(page, plan[1], { settled });
-  await expect(sessionLines(page).nth(1), 'clean this time').toHaveText(`${plan[1].name}, clean`);
-  await expect(sessionLines(page).nth(1)).not.toHaveAttribute('data-again');
+  await expect(leafRow(plan[1].leafId), 'clean this time').toHaveAttribute('data-state', 'clean');
+  await expect(leafRow(plan[1].leafId)).not.toHaveAttribute('data-again');
 
-  // The other four skipped: the plan is done. More is due, so one action: Keep going.
-  for (const no of [6, 7, 8, 9]) {
-    expect(await nextLineOrStop(page, no)).toBe(true);
+  // Skip the rest of the plan until Keep going appears.
+  let nextNo = 6;
+  for (; nextNo < 20; nextNo++) {
+    if (!(await nextLineOrStop(page, nextNo))) break;
     await page.getByTestId('practice-skip').click();
   }
   await expect(drillStatus(page)).toHaveText('Session done · 4 of 4 clean');
-  expect(await rowStates(page)).toEqual(['clean', 'clean', 'clean', 'clean', ...Array(4).fill('skipped')]);
+  for (const l of plan.slice(0, 4)) await expect(leafRow(l.leafId)).toHaveAttribute('data-state', 'clean');
   await expectGoalRing(page);
   // The end of the session: the result in the foot, beside its one action. It stays.
   await expect(outcome(page)).toHaveText('Session done · 4 of 4 clean');
   await expect(page.locator('.practice-foot-actions button')).toHaveText(['Keep going ↵']);
-  await expect(learnMoreButton(page).or(reviewAnywayButton(page))).toHaveCount(0);
+  await expect(reviewAnywayButton(page)).toHaveCount(0);
   await page.waitForTimeout(AUTO_NEXT_MS + 500);
   await expect(outcome(page), 'no auto-advance after the session').toHaveText('Session done · 4 of 4 clean');
   if (SHELL_SHOTS) await page.screenshot({ path: `${SHELL_SHOTS}/end-of-session-1440.png` });
@@ -4410,9 +4338,9 @@ test('session plan: with every line due the session list shows 8 lines by name, 
 
   // Keep going: another plan, on its first line.
   await keepGoingButton(page).click();
-  await expect(lineNo(page)).toHaveText('Line 10');
+  await expect(lineNo(page)).toHaveText(`Line ${nextNo}`);
   await expect(drillStatus(page)).toHaveText('Your move', { timeout: 15_000 }); // after the replay
-  expect(await rowStates(page)).toEqual(['now', ...Array(7).fill('next')]);
+  await expect(page.locator('[data-testid="session-line"][data-state="now"]')).toHaveCount(1);
   await expect(keepGoingButton(page)).toHaveCount(0);
 });
 
@@ -4431,12 +4359,12 @@ async function freshPlan(tree: OpeningTree, seed: number): Promise<SeededLine[]>
   const { newSession } = await sessionModule();
   const { planLines } = await planModule();
   const { emptyProgress } = await progressModule();
-  return planLines(newSession(emptyProgress().goal), tree, emptyProgress(), Date.now(), mulberry32(seed)).map((e) => lineTo(tree, oneTree(tree), e.leafId));
+  return planLines(newSession(), tree, emptyProgress(), Date.now(), mulberry32(seed)).map((e) => lineTo(tree, oneTree(tree), e.leafId));
 }
 
 /**
- * Stores a record with every move of yours Known and due on 2026-10-05 (far more than 8 lines have due moves)
- * for the page's next load, and returns the eight lines a `?seed=<seed>` session plans from it at TODAY_DUE.
+ * Stores a record with every move of yours Known and due on 2026-10-05 for the page's next load,
+ * and returns the lines a `?seed=<seed>` session plans from it at TODAY_DUE.
  */
 async function allDuePlan(page: Page, tree: OpeningTree, seed: number): Promise<SeededLine[]> {
   const band = oneTree(tree);
@@ -4454,7 +4382,7 @@ async function allDuePlan(page: Page, tree: OpeningTree, seed: number): Promise<
   const { newSession } = await sessionModule();
   const { planLines } = await planModule();
   const { parseProgress } = await progressModule();
-  return planLines(newSession(parseProgress(text).goal), tree, parseProgress(text), TODAY_DUE, mulberry32(seed)).map((e) => lineTo(tree, band, e.leafId));
+  return planLines(newSession(), tree, parseProgress(text), TODAY_DUE, mulberry32(seed)).map((e) => lineTo(tree, band, e.leafId));
 }
 
 /** Paused clock, Line complete!: on to Line `no`, which starts on an empty board. */
@@ -4756,7 +4684,7 @@ test('practice replay as Black (the Sicilian): on Line 1 White’s 1.e4 comes at
   const { planLines } = await planModule();
   const { newSession } = await sessionModule();
   const { parseProgress } = await progressModule();
-  const planned = planLines(newSession(parseProgress(text).goal), tree, parseProgress(text), TODAY_DUE, mulberry32(42));
+  const planned = planLines(newSession(), tree, parseProgress(text), TODAY_DUE, mulberry32(42));
   expect(planned, 'data: the plan is the two due lines').toHaveLength(2);
   const [L1, L2] = planned.map((e) => lineTo(tree, oneTree(tree), e.leafId));
   const settled = new Set<string>();
@@ -4980,7 +4908,7 @@ test('practice This line: a move you play by hand gains its cue under its row; a
 
 const whyButton = (page: Page) => page.getByTestId('practice-why');
 const practiceNote = (page: Page) => page.getByTestId('practice-note');
-const footButtons = (page: Page) => page.locator('.practice-foot-actions button');
+const footButtons = (page: Page) => page.locator('.practice-foot-actions > button');
 
 test('practice Why (easier-learning 04): after 1.e4 by hand, Why shows its note in the foot and the reply waits; a second press or Escape closes it and the reply comes; your next move closes it; it costs nothing; at the end of a line it holds the next line', async ({ page }) => {
   test.setTimeout(60_000);
@@ -5052,7 +4980,7 @@ test('practice Why (easier-learning 04): after 1.e4 by hand, Why shows its note 
   await expect(whyButton(page), 'a new line: nothing played by hand yet').toHaveCount(0);
 });
 
-test('practice This line notes (easier-learning 04): at 1440 wide a click on a played move shows its note in the foot, the same way as Why; the reply you are to answer is not clickable', async ({ page }) => {
+test('practice This line notes (easier-learning 04): at 1440 wide a click on a played move shows its note in the foot, the same way as Why; the reply you are to answer offers no note', async ({ page }) => {
   test.setTimeout(60_000);
   const L = await seededLine(TREE, oneTree(TREE), 42);
   const e4Note = await noteOf(DEFAULT_POSITION, 'e2e4');
@@ -5066,14 +4994,14 @@ test('practice This line notes (easier-learning 04): at 1440 wide a click on a p
   await clickMove(page, 'e2e4');
   await clockedReply(page, L.steps[1].before);
 
-  // 1…e5 is the reply you are to answer: not a button, and a click on it shows nothing.
+  // 1…e5 is the reply you are to answer: clickable for ply inspection, but offers no note (no aria-expanded).
   await expect(lineCells(page)).toHaveText(['e4', 'e5']);
-  await expect(cellButton('e5')).toHaveCount(0);
+  await expect(cellButton('e5')).not.toHaveAttribute('aria-expanded');
   await lineCells(page).nth(1).click();
   await expect(practiceNote(page)).toHaveCount(0);
   await expect(page.getByTestId('practice-cue'), 'the cue stays').toBeVisible();
 
-  // 1.e4 shows its note in the cue's place; a second click closes it.
+  // 1.e4 shows its note in the cue's place; a second click closes it and returns to live.
   await cellButton('e4').click();
   await expect(practiceNote(page)).toHaveText(e4Note);
   await expect(cellButton('e4')).toHaveAttribute('aria-expanded', 'true');
@@ -5082,7 +5010,7 @@ test('practice This line notes (easier-learning 04): at 1440 wide a click on a p
   await expect(practiceNote(page)).toHaveCount(0);
   await expect(page.getByTestId('practice-cue')).toBeVisible();
 
-  // Answered, 1…e5 is clickable; open, its note holds the next reply until Escape.
+  // Answered, 1…e5 offers its note; open, its note and history inspection hold the next reply until Escape closes both.
   await clickMove(page, L.steps[1].uci);
   await cellButton('e5').click();
   await expect(practiceNote(page)).toHaveText(e5Note);
@@ -5091,11 +5019,13 @@ test('practice This line notes (easier-learning 04): at 1440 wide a click on a p
   await expect(drillLine(page), 'the reply waits while the note is open').toHaveAttribute('data-line', lineAttr(L.steps[2].before.slice(0, -1)));
   await page.keyboard.press('Escape');
   await expect(practiceNote(page)).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('practice-reviewing')).toHaveCount(0);
   await clockedReply(page, L.steps[2].before);
   const toAnswer = sanLine(L.steps[2].before).at(-1)!;
   await expect(lineCells(page).last()).toHaveText(toAnswer);
-  await expect(cellButton(toAnswer), 'the next reply to answer is not clickable').toHaveCount(0);
-  await expect(cellButton('e5'), 'the one before it is').toHaveCount(1);
+  await expect(cellButton(toAnswer), 'the next reply to answer offers no note').not.toHaveAttribute('aria-expanded');
+  await expect(cellButton('e5'), 'the one before it does').toHaveAttribute('aria-expanded', 'false');
 
   // The line's end: every move is clickable; open, a note holds the next line; closed, Next goes on.
   await playLine(page, L, { from: 2, clocked: true });
@@ -5135,7 +5065,7 @@ test('practice notes that name the move you are asked for (review of easier-lear
   const { newSession } = await sessionModule();
   const { planLines } = await planModule();
   const { parseProgress } = await progressModule();
-  const [first] = planLines(newSession(parseProgress(text).goal), TREE, parseProgress(text), TODAY_DUE, mulberry32(42));
+  const [first] = planLines(newSession(), TREE, parseProgress(text), TODAY_DUE, mulberry32(42));
   const L = lineTo(TREE, band, first.leafId);
   const at = L.steps.findIndex((step) => stepKey(step) === d4);
   expect(at, 'data: the first line plays 5.d4').toBeGreaterThan(0);
@@ -5151,21 +5081,25 @@ test('practice notes that name the move you are asked for (review of easier-lear
   await expect(drillStatus(page)).toHaveText('Your move');
   await expect(lineCells(page)).toHaveCount(beforeD4.length);
 
-  // At 5.d4: no Why (your last move was 4.c3), and 4.c3 in This line is text; 1.e4, whose note doesn't name d4, is a button.
+  // At 5.d4: no Why (your last move was 4.c3), and 4.c3 in This line offers no note; 1.e4, whose note doesn't name d4, does.
   await expect(whyButton(page)).toHaveCount(0);
   await expect(lineCells(page).nth(beforeC3.length)).toHaveText('c3');
-  await expect(cellButton('c3')).toHaveCount(0);
+  await expect(cellButton('c3')).not.toHaveAttribute('aria-expanded');
   await lineCells(page).nth(beforeC3.length).click();
   await expect(practiceNote(page)).toHaveCount(0);
-  await expect(cellButton('e4')).toHaveCount(1);
+  await expect(cellButton('e4')).toHaveAttribute('aria-expanded', 'false');
   await expect(page.locator('body')).not.toContainText(c3Note);
+  // Return to live before playing 5.d4.
+  await page.getByTestId('practice-back-live').click();
 
-  // Played: 4.c3's note is offered again (the reply waits while it is open), and Why reads 5.d4's.
+  // Played: 4.c3's note is offered again (the reply waits while it is open), and Why reads 5.d4's at live ply.
   await clickMove(page, 'd2d4');
   await expect(drillStatus(page)).toHaveText('Black replies…');
   await expect(whyButton(page)).toHaveCount(1);
   await cellButton('c3').click();
   await expect(practiceNote(page)).toHaveText(c3Note);
+  await cellButton('c3').click();
+  await expect(practiceNote(page)).toHaveCount(0);
   await whyButton(page).click();
   await expect(practiceNote(page)).toHaveText(await noteOf(fenAfterMoves(beforeD4), 'd2d4'));
 });
@@ -5197,7 +5131,7 @@ test('practice end of a line: Enter starts the next line at once; Play on starts
   await expect(lineNo(page)).toHaveText('Line 2');
   await expect(outcome(page)).toHaveCount(0);
 
-  // Line 2 to its end (Next only while the plan has lines after it: at the default goal it has, ui-ux 30), then Play on.
+  // Line 2 to its end, then Play on.
   await page.keyboard.press('Space');
   await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr(L2.steps[handOver(L2, settled)].before));
   await page.clock.runFor(SETTLE_MS);
@@ -5217,7 +5151,7 @@ async function sheetUp(page: Page): Promise<void> {
     .evaluate((el) => Promise.all((el as unknown as { getAnimations(): { finished: Promise<unknown> }[] }).getAnimations().map((a) => a.finished)));
 }
 
-test('practice at 390 × 844: no side panels and no sideways scroll; the board fits the width with the cue (wrapped under its piece), Hint and Skip below it; both toggles are reachable; the fork labels fit; Punish fits too and shows no fork', async ({ page }) => {
+test('practice at 390 × 844: no side panels and no sideways scroll; the board fits the width with the cue (wrapped under its piece), Hint and Skip below it; the sheet holds chapters and tree; the fork labels fit', async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   const [L1, L2] = await freshPlan(TREE, 42);
@@ -5236,7 +5170,7 @@ test('practice at 390 × 844: no side panels and no sideways scroll; the board f
   softly(await scrollsSideways(page), 'sideways scroll at the start').toBe(false);
 
   // The board fits the width; the cue, Hint and Skip are below it (Hint and Skip in the bar at the bottom, ui-ux 19);
-  // Explore / Practice, the name and the dots above it; Lines / Punish in the sheet the name opens, on screen.
+  // Explore / Practice, the name and the dots above it; chapters and chapter tree in the sheet the name opens, on screen.
   const board = await practiceBoardBox(page);
   softly(board.x, 'board left edge').toBeGreaterThanOrEqual(0);
   softly(board.x + board.width, 'board right edge').toBeLessThanOrEqual(390);
@@ -5247,7 +5181,7 @@ test('practice at 390 × 844: no side panels and no sideways scroll; the board f
   }
   await page.getByTestId('practice-line-name').getByRole('button').click();
   await sheetUp(page);
-  for (const id of ['practice-kind-lines', 'practice-kind-punish']) await onScreen(id);
+  for (const id of ['chapter-list', 'chapter-map-open']) await onScreen(id);
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('session-sheet')).toHaveCount(0);
   const piece = await page.getByTestId('practice-cue').locator('b').boundingBox();
@@ -5280,52 +5214,6 @@ test('practice at 390 × 844: no side panels and no sideways scroll; the board f
   softly(await scrollsSideways(page), 'sideways scroll at the fork').toBe(false);
   await page.waitForTimeout(COMMIT_MS);
   if (SHELL_SHOTS) await page.screenshot({ path: `${SHELL_SHOTS}/fork-moment-390.png` });
-
-  // Punish (from the sheet): the same shell, no fork, nothing sideways; the toggle stays one tap away.
-  await page.getByTestId('practice-line-name').getByRole('button').click();
-  await page.getByTestId('practice-kind-punish').click();
-  await expect(lineNo(page)).toHaveText('Punish 1');
-  await page.clock.runFor(OPPONENT_MS + 50);
-  await expect(drillStatus(page)).toHaveText('Punish it');
-  await page.clock.runFor(SETTLE_MS);
-  await expect(forkOverlay(page), 'Punish has no fork').toHaveCount(0);
-  await expect(page.getByTestId('practice-this-line')).toHaveCount(0);
-  for (const id of ['practice-hint', 'practice-skip', 'practice-line-name']) await onScreen(id);
-  await page.getByTestId('practice-line-name').getByRole('button').click();
-  await sheetUp(page);
-  await expect(page.getByTestId('practice-kind-punish')).toHaveAttribute('aria-pressed', 'true');
-  for (const id of ['practice-kind-lines', 'practice-kind-punish']) await onScreen(id);
-  await page.keyboard.press('Escape');
-  const punishBoard = await practiceBoardBox(page);
-  softly(punishBoard.x + punishBoard.width, 'Punish: board right edge').toBeLessThanOrEqual(390);
-  softly(await scrollsSideways(page), 'sideways scroll in Punish').toBe(false);
-  if (SHELL_SHOTS) await page.screenshot({ path: `${SHELL_SHOTS}/punish-390.png` });
-});
-
-test('Punish stops read as before, in the shell: with every punish Known and none due, "All caught up" beside Review anyway, and no Hint or Skip', async ({ page }) => {
-  const band = oneTree(TREE);
-  const { punishKeys } = await annotations();
-  const keys = punishKeys(band);
-  expect(keys.length, 'data: the Italian has punishes').toBeGreaterThan(0);
-  const record = { version: 1, moves: Object.fromEntries(keys.map((k) => [k, { state: 'known', clean: 3, due: '2999-01-01', last: 0 }])), index: {}, days: {}, goal: 20 };
-  await page.addInitScript((stored) => {
-    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', stored);
-  }, JSON.stringify(record));
-
-  await page.goto('/#/italian');
-  await page.getByTestId('mode-practice').click();
-  await page.getByTestId('practice-kind-punish').click();
-  await expect(drillStatus(page)).toHaveText('All caught up');
-  await expect(page.getByRole('status').filter({ has: drillStatus(page) })).toHaveText('All caught up');
-  await expect(page.getByTestId('practice-stop')).toHaveText('All caught up');
-  await expect(page.locator('.practice-foot-actions button')).toHaveText(['Review anyway ↵']);
-  await expect(sessionLines(page)).toHaveCount(0);
-  await expect(page.getByTestId('practice-kind-punish'), 'the toggle stays').toHaveAttribute('aria-pressed', 'true');
-
-  // Review anyway: a punish by weight, in the shell.
-  await reviewAnywayButton(page).click();
-  await expect(lineNo(page)).toHaveText('Punish 1');
-  await expect(drillStatus(page)).toHaveText('Punish it', OPPONENT_WAIT);
 });
 
 test('progress daily goal: a seeded tally one line short of 20, the seed-42 line meets the goal on its last move of yours — "Daily goal reached · 1-day streak" toasts politely, once (not on the next line, nor after a reload), and the study header shows a 1-day streak chip, still there the next day', async ({ page }) => {
@@ -5668,7 +5556,7 @@ test('progress mastery toast: every move of the Italian Game Known but 1.e4 (two
   // The app's first pick with ?seed=42: due first, and 1.e4 is in every line (the heaviest wins; rng on a tie).
   const { newSession, pickLine } = await sessionModule();
   const { parseProgress } = await progressModule();
-  const first = pickLine(newSession(parseProgress(text).goal), TREE, parseProgress(text), DAY0, mulberry32(42));
+  const first = pickLine(newSession(), TREE, parseProgress(text), DAY0, mulberry32(42));
   if (first.leafId === null) throw new Error('1.e4 is due, so a line is picked');
   const L = lineTo(TREE, band, first.leafId);
   expect(L.steps[0].uci).toBe('e2e4');
@@ -5935,7 +5823,9 @@ test('end of line: a leaf shows End of line and Practise this line (no chips, no
   await expect(lineNo(page)).toHaveText('Line 1');
   await expect(drillStatus(page)).toHaveText('Your move');
   await expect(lineName(page), 'named from the start, in the new shell').toHaveText(L.name);
-  await expect(page.getByTestId('session-line').first()).toHaveText(`${L.name}, now`);
+  const activeLeaf = page.locator(`[data-testid="session-line"][data-leaf="${leaf}"]`);
+  await expect(activeLeaf).toHaveAttribute('data-state', 'now');
+  await expect(activeLeaf.getByRole('button')).toHaveAttribute('aria-current', 'step');
   await expect(page.getByTestId('practice-this-line')).toBeVisible();
   await playLine(page, L);
   await expect(lineName(page)).toHaveText(L.name);
@@ -5962,100 +5852,6 @@ test('Explore shows no mistakes: no "?" chip in the reply row at the root (which
   await expect(endOfLine(page)).toBeVisible();
   await expect(endOfLine(page).locator('button')).toHaveText(['Practise this line', 'Play on']);
   await expect(page.getByText('?', { exact: true })).toHaveCount(0);
-});
-
-test('Punish mode still drills a leaf mistake: with the Fried Liver punish due, Practice → Punish plays 8…Nb4 and 9.Qf7# punishes it', async ({ page }) => {
-  const band = oneTree(TREE);
-  const node = Object.values(band.nodes).find((n) => n.children.length === 0 && (n.mistakes ?? []).some((m) => m.san === 'Nb4' && m.punish.san === 'Qf7#'));
-  if (!node) throw new Error('data: the Italian needs the Fried Liver leaf with 8…Nb4 → 9.Qf7#');
-  const mistake = node.mistakes!.find((m) => m.san === 'Nb4')!;
-  const { punishKey } = await annotations();
-  const record = { version: 1, moves: { [punishKey(node, mistake)]: { state: 'learning', clean: 1, due: '2020-01-01', last: 0 } }, openingIndex: {}, days: {}, goal: 20 };
-  await page.addInitScript((stored) => {
-    (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', stored);
-  }, JSON.stringify(record));
-  const line = lineMoves(TREE, band, node.id).map((m) => m.uci);
-
-  await page.goto('/#/italian');
-  await page.getByTestId('mode-practice').click();
-  await page.getByTestId('practice-kind-punish').click();
-  await expect(page.getByTestId('practice-kind-punish')).toHaveAttribute('aria-pressed', 'true');
-  await expect(lineNo(page)).toHaveText('Punish 1');
-  await expect(lineName(page)).toHaveText('Fried Liver Attack · 8…Nb4?');
-  await expect(lineContext(page)).toHaveText('Two Knights Defense');
-  await expect(drillStatus(page)).toHaveText('Punish it', OPPONENT_WAIT);
-  await expect(drillLine(page)).toHaveAttribute('data-line', lineAttr([...line, mistake.uci]));
-  // ui-ux 3.6: a screen reader hears the mistake before "Punish it".
-  await expect(heard(page)).toHaveText('Black played 8…Nb4?');
-  await expect(liveRegion(page)).toHaveText('Black played 8…Nb4? Punish it');
-  // The shell (practice-fork 08): no fork; This line has the moves to the position muted and the mistake
-  // accented; the dots and the session list hold this one punish.
-  await expect(page.getByTestId('fork-overlay'), 'Punish has no fork').toHaveCount(0);
-  const cells = page.getByTestId('practice-this-line').getByTestId('drill-move');
-  await expect(cells).toHaveCount(line.length + 1);
-  await expect(page.getByTestId('practice-this-line').locator('[data-replayed]')).toHaveCount(line.length);
-  await expect(cells.last()).toHaveText('Nb4');
-  await expect(cells.last()).toHaveAttribute('data-accent', 'true');
-  await expect(page.getByTestId('practice-this-line').locator('[data-accent]')).toHaveCount(1);
-  expect(await rowStates(page)).toEqual(['now']);
-  await expect(page.getByTestId('session-line')).toHaveText(['Fried Liver Attack · 8…Nb4?, now']);
-  await expect(page.getByTestId('practice-hint')).toHaveText('Hint piece');
-  if (process.env.PF08_SHOTS) await page.screenshot({ path: `${process.env.PF08_SHOTS}/punish-1440.png` });
-  // The mistake is the reply you are to answer: its note stays shut (easier-learning 04), and no Why yet.
-  const mistakeCell = page.getByTestId('practice-this-line').getByRole('button', { name: 'Nb4', exact: true });
-  await expect(mistakeCell).toHaveCount(0);
-  await expect(page.getByTestId('practice-why')).toHaveCount(0);
-
-  await clickMove(page, mistake.punish.uci);
-  await expect(drillStatus(page)).toHaveText('Punished!');
-  await expect(outcome(page)).toHaveText('1 of 1 clean');
-  await expect(lineName(page)).toHaveText('Fried Liver Attack · 8…Nb4?');
-  await expect(cells.last()).toHaveText('Qf7#');
-  await expect(cells.last()).not.toHaveAttribute('data-replayed');
-  expect(await rowStates(page)).toEqual(['clean']);
-  await expect(page.getByTestId('session-line')).toHaveText(['Fried Liver Attack · 8…Nb4?, clean']);
-
-  // Why: the punish's note; punished, the mistake's note opens from This line.
-  const afterMistake = fenAfterMoves([...line, mistake.uci]);
-  await page.getByTestId('practice-why').click();
-  await expect(page.getByTestId('practice-note')).toHaveText(await noteOf(afterMistake, mistake.punish.uci));
-  await mistakeCell.click();
-  await expect(page.getByTestId('practice-note')).toHaveText(await noteOf(fenAfterMoves(line), mistake.uci));
-  await expect(page.getByTestId('practice-result'), 'reading costs nothing').toHaveText(' 1 of 1 clean');
-});
-
-test('Punish mode hint ladder: two presses (piece, then move) solve the punish, recorded as a slip', async ({ page }) => {
-  const band = oneTree(TREE);
-  const node = Object.values(band.nodes).find((n) => n.children.length === 0 && (n.mistakes ?? []).some((m) => m.san === 'Nb4' && m.punish.san === 'Qf7#'));
-  if (!node) throw new Error('data: the Italian needs the Fried Liver leaf with 8…Nb4 → 9.Qf7#');
-  const mistake = node.mistakes!.find((m) => m.san === 'Nb4')!;
-  const { punishKey } = await annotations();
-  const key = punishKey(node, mistake);
-  const record = { version: 1, moves: { [key]: { state: 'learning', clean: 1, due: '2020-01-01', last: 0 } }, openingIndex: {}, days: {}, goal: 20 };
-  await page.addInitScript((stored) => {
-    const storage = (globalThis as unknown as { localStorage: { getItem(k: string): string | null; setItem(k: string, v: string): void } }).localStorage;
-    if (storage.getItem('chess-tree:progress') === null) storage.setItem('chess-tree:progress', stored);
-  }, JSON.stringify(record));
-  const hint = page.getByTestId('practice-hint');
-  const { uci } = mistake.punish;
-
-  await page.goto('/#/italian');
-  await page.getByTestId('mode-practice').click();
-  await page.getByTestId('practice-kind-punish').click();
-  await expect(drillStatus(page)).toHaveText('Punish it', OPPONENT_WAIT);
-  await expect(page.getByTestId('practice-show')).toHaveCount(0);
-
-  await expect(hint).toHaveText('Hint piece');
-  await hint.click();
-  await expect(squareFill(page, uci.slice(0, 2)), 'the punishing piece is ringed').toHaveCSS('box-shadow', HINT_RING);
-  await expect(squareFill(page, uci.slice(2, 4))).toHaveCSS('box-shadow', NOT_HINT_RING);
-  await expect(hint).toHaveText('Hint move');
-  await hint.click();
-
-  await expect(drillStatus(page), 'the move rung plays the punish').toHaveText('Punished!');
-  await expect(outcome(page)).toHaveText('0 of 1 clean');
-  const moves = (JSON.parse((await storedProgress(page)) ?? '{}') as { moves: Record<string, { clean: number }> }).moves;
-  expect(moves[key].clean, 'the punish is recorded as a slip').toBe(0);
 });
 
 // ---------------------------------------------------------------------------------------------

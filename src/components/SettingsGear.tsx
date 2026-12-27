@@ -16,6 +16,7 @@ const COG =
   'L1.48 11.2L1.48 8.8L3.79 8.45A6.4 6.4 0 0 1 4.51 6.7L3.13 4.82L4.82 3.13L6.7 4.51A6.4 6.4 0 0 1 8.45 3.79Z'
 
 const BOARD_NAMES: Record<BoardPreset, string> = { wood: 'Wood', green: 'Green', blue: 'Blue', grey: 'Grey' }
+const PIECE_NAMES: Record<PieceSetName, string> = { cburnett: 'Classic', chessnut: 'Chessnut', celtic: 'Celtic' }
 
 /**
  * Each set's white knight, for its swatch (ui-ux 26). The downloaded sets' knights are their own two files, never
@@ -105,6 +106,7 @@ export function SettingsGear({ prefs, onChange }: SettingsGearProps) {
                   className="board-swatch"
                   data-preset={b}
                   aria-label={BOARD_NAMES[b]}
+                  title={BOARD_NAMES[b]}
                   aria-pressed={prefs.board === b}
                   onClick={() => onChange({ ...prefs, board: b })}
                 />
@@ -122,6 +124,7 @@ export function SettingsGear({ prefs, onChange }: SettingsGearProps) {
                   type="button"
                   className="piece-swatch"
                   aria-label={set}
+                  title={PIECE_NAMES[set]}
                   aria-pressed={prefs.pieces === set}
                   onClick={() => onChange({ ...prefs, pieces: set })}
                 >

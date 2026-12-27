@@ -79,13 +79,3 @@ export function ForkOverlay({ fork, orientation, now }: ForkOverlayProps) {
   )
 }
 
-/** One move as the fork's accented arrow, over the board (Masters: the master's move after a wrong guess; ui-ux 25). */
-export function MoveArrow({ uci, orientation, testId }: { uci: string; orientation: Side; testId: string }) {
-  return (
-    <div className="fork-overlay">
-      <svg viewBox="0 0 8 8" aria-hidden="true">
-        <Arrow uci={uci} orientation={orientation} tone="now" testId={testId} />
-      </svg>
-    </div>
-  )
-}

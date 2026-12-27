@@ -182,8 +182,8 @@ test('storage blocked: the notice is one muted line, no box', async ({ page }) =
   expect(await css(notice, 'background-color'), 'fill').toBe(NONE);
 });
 
-/** Opens #/progress on a record with only today's tally: `reviews` of 20, with its punishes and games. */
-async function openWithToday(page: Page, today: { reviews: number; punishes: number; games: number }): Promise<void> {
+/** Opens #/progress on a record with only today's tally: `reviews` of 20, with its games. */
+async function openWithToday(page: Page, today: { reviews: number; games: number }): Promise<void> {
   const record = { version: 1, moves: {}, openingIndex: {}, days: { [localDate(Date.now())]: { goal: 20, ...today } }, goal: 20 };
   await page.addInitScript((text) => {
     (globalThis as unknown as { localStorage: { setItem(k: string, v: string): void } }).localStorage.setItem('chess-tree:progress', text);
@@ -192,15 +192,15 @@ async function openWithToday(page: Page, today: { reviews: number; punishes: num
   await expect(page.getByTestId('progress-today')).toBeVisible();
 }
 
-test('today\'s extras: a punish drill and a bot game as small marks; "Full day" shows only once the day is full', async ({ page }) => {
-  await openWithToday(page, { reviews: 12, punishes: 0, games: 0 });
-  await expect(page.locator('.progress-extras li')).toHaveText(['○A punish drill', '○A bot game']);
+test('today\'s extras: a bot game as a small mark; "Full day" shows only once the day is full', async ({ page }) => {
+  await openWithToday(page, { reviews: 12, games: 0 });
+  await expect(page.locator('.progress-extras li')).toHaveText(['○A bot game']);
   await expect(page.getByTestId('today-full')).toHaveCount(0);
   await expect(page.getByTestId('progress-today')).not.toContainText('full day');
 
   await page.goto('about:blank');
-  await openWithToday(page, { reviews: 20, punishes: 1, games: 2 });
-  await expect(page.locator('.progress-extras li')).toHaveText(['✓1 punish drill', '✓2 games played', 'Full day']);
+  await openWithToday(page, { reviews: 20, games: 2 });
+  await expect(page.locator('.progress-extras li')).toHaveText(['✓2 games played', 'Full day']);
   await expect(page.getByTestId('today-full')).toHaveAttribute('data-done', 'true');
   expect(await css(page.getByTestId('today-full'), 'color'), 'in the success colour').toBe('rgb(22, 101, 52)');
 });

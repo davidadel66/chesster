@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import { expect } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
@@ -7,13 +6,12 @@ import type { MoveMemory } from '../src/progress/progress';
 import { punishKeys, yourMoveKeys } from '../src/tree/annotations';
 import { materialDiff } from '../src/tree/material';
 import { oneTree } from '../src/tree/types';
-import type { MastersFile } from '../src/tree/types';
 import { installFakeSupabase, presetSignedIn } from './fakes/account';
 import type { FakeConnection } from './fakes/account';
 import { NINE_GAMES, analysedFixtures } from './fakes/analysis';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
 import { storePrefs, storeProgress } from './fakes/storage';
-import { clickMove, linePlayed, playLine, sansPlayed, status, treeOf } from './practice';
+import { clickMove, linePlayed, playLine, status, treeOf } from './practice';
 
 // Every route and state the app shows, set up the same way wherever a spec or script walks them all: `npm run shots`
 // (e2e/shots/routes.shots.ts), the axe check (e2e/a11y.spec.ts), the dark theme (e2e/dark.spec.ts), the visual
@@ -21,8 +19,6 @@ import { clickMove, linePlayed, playLine, sansPlayed, status, treeOf } from './p
 // progress record, the fake Supabase, the scripted engine), loads it and waits until it is drawn.
 
 const OPPONENT_WAIT = { timeout: 15_000 };
-
-const mastersOf = (id: string) => JSON.parse(readFileSync(new URL(`../src/data/${id}.masters.json`, import.meta.url), 'utf8')) as MastersFile;
 
 /** The two pictures that move on their own, masked in a shot: the gallery's WebGL stage, the landing's hero loop. */
 export const movingPictures = (page: Page): Locator[] => [page.locator('.g-canvas'), page.getByTestId('landing').locator('.hero-board')];
@@ -32,16 +28,6 @@ async function openPractice(page: Page, opening = 'italian'): Promise<void> {
   await installFakeSupabase(page);
   await load(page, `/?seed=42#/learn/${opening}?mode=practice`, 'drill-status');
   await expect(status(page)).toHaveText('Your move', OPPONENT_WAIT);
-}
-
-/** Practice on the Italian, then Masters: its first master game, at your first guess. */
-async function openMasters(page: Page): Promise<void> {
-  await openPractice(page);
-  // On a phone the toggle is in the sheet the line's name opens (ui-ux 19).
-  const sheetName = page.getByTestId('practice-line-name').getByRole('button');
-  if ((await sheetName.count()) > 0) await sheetName.click();
-  await page.getByTestId('practice-kind-masters').first().click();
-  await expect(page.getByTestId('guess-status')).toHaveText('Your move', OPPONENT_WAIT);
 }
 
 /** A full load of `url` (a hash-only `goto` would not reload the app), then waits for `ready`. */
@@ -327,36 +313,6 @@ export const SCREENS: Screen[] = [
     open: async (page) => {
       await installFakeSupabase(page);
       await load(page, '/#/learn/nope', 'not-found');
-    },
-  },
-  {
-    // Practice's Masters (ui-ux 25): the Italian's first master game, your first guess.
-    name: 'practice-masters',
-    open: async (page) => {
-      await openMasters(page);
-    },
-  },
-  {
-    // A master game to its end: the master's moves guessed, every third Skip; "n of m guessed" and Next game.
-    name: 'practice-masters-end',
-    open: async (page) => {
-      await openMasters(page);
-      const chess = new Chess();
-      const ucis = mastersOf('italian').games[0].sans.map((san) => {
-        const m = chess.move(san);
-        return m.from + m.to + (m.promotion ?? '');
-      });
-      const status = page.getByTestId('guess-status');
-      for (let k = 0; (await status.textContent()) === 'Your move'; k++) {
-        const plies = async () => (await sansPlayed(page, 'guess-line')).length;
-        const n = await plies();
-        if (k % 3 === 2) await page.getByTestId('guess-skip').click();
-        else await clickMove(page, ucis[n]);
-        await expect(status).toHaveText(/^(Your move|\d+ of \d+ guessed)$/, OPPONENT_WAIT);
-        await expect.poll(plies, OPPONENT_WAIT).toBeGreaterThan(n);
-        await expect(status).toHaveText(/^(Your move|\d+ of \d+ guessed)$/, OPPONENT_WAIT);
-      }
-      await expect(page.getByTestId('guess-outcome')).toBeVisible();
     },
   },
   {

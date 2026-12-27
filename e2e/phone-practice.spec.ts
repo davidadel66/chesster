@@ -85,19 +85,19 @@ test('the short header: one row of the brand, the opening’s name, the icon-onl
 
 const sheet = (page: Page) => page.getByTestId('session-sheet');
 
-test('the line’s name opens the sheet: Lines/Punish and the chapters; the session controls are not in the header; picking Punish switches; Escape or a tap outside closes it', async ({ page }) => {
+test('the line’s name opens the sheet: chapters, daily goal, tree map and chapter tree; Escape or a tap outside closes it; clicking a leaf jumps to it', async ({ page }) => {
   await openPractice(page);
-  // Under the name only the plan's dots: the chapter and the toggle are in the sheet.
+  // Under the name only the plan's dots: the chapters and chapter tree are in the sheet.
   await expect(page.getByTestId('plan-dots')).toBeVisible();
-  for (const id of ['chapter-toggle', 'practice-kind-lines', 'practice-kind-punish']) await expect(page.getByTestId(id), id).toHaveCount(0);
-  const name = page.getByRole('button', { name: /Fried Liver Attack/ });
+  for (const id of ['chapter-toggle', 'practice-kind-lines', 'practice-kind-punish', 'practice-kind-masters']) await expect(page.getByTestId(id), id).toHaveCount(0);
+  const name = page.getByTestId('practice-line-name').getByRole('button', { name: /Fried Liver Attack/ });
   await expect(name).toHaveAttribute('aria-haspopup', 'dialog');
   await expect(name).toHaveAttribute('aria-expanded', 'false');
   expect((await boxOf(name)).height, 'the name is a 44px target').toBeGreaterThanOrEqual(44);
   const dots = await boxOf(page.getByTestId('plan-dots'));
   expect(dots.y, 'the dots under the name').toBeGreaterThanOrEqual((await boxOf(name)).y + (await boxOf(name)).height - 1);
 
-  // Open: a modal sheet from the bottom, with the toggle and the chapters, the current one marked.
+  // Open: a modal sheet from the bottom, with the daily goal, tree map button, chapters (current marked) and chapter tree.
   await name.tap();
   await expect(sheet(page)).toBeVisible();
   await expect(sheet(page)).toHaveRole('dialog');
@@ -107,7 +107,8 @@ test('the line’s name opens the sheet: Lines/Punish and the chapters; the sess
   expect(box.y + box.height, 'from the bottom').toBeGreaterThanOrEqual(844 - 1);
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(390);
-  await expect(sheet(page).getByTestId('practice-kind-lines')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet(page).getByTestId('chapter-map-open')).toBeVisible();
+  await expect(sheet(page).getByTestId('chapter-tree')).toBeVisible();
   await expect(sheet(page).getByTestId('chapter-option').first()).toHaveAttribute('aria-current', 'true');
   for (const target of await sheet(page).getByRole('button').all()) expect((await boxOf(target)).height, `${await target.textContent()}: a 44px target`).toBeGreaterThanOrEqual(44);
   expect(await scrollsSideways(page)).toBe(false);
@@ -125,19 +126,19 @@ test('the line’s name opens the sheet: Lines/Punish and the chapters; the sess
   await expect(sheet(page)).toHaveCount(0);
   await expect(status(page), 'the tap outside played nothing').toHaveText('Your move');
 
-  // Punish: a fresh session of punishes; the sheet closes.
+  // Tapping another leaf in the chapter tree jumps straight to it and closes the sheet.
   await name.tap();
-  await sheet(page).getByTestId('practice-kind-punish').tap();
+  const otherLeaf = sheet(page).locator('[data-testid="session-line"][data-state="next"]').first();
+  const targetLeafId = await otherLeaf.getAttribute('data-leaf');
+  await otherLeaf.getByRole('button').tap();
   await expect(sheet(page)).toHaveCount(0);
-  await expect(status(page)).toHaveText(/Punish it|leaves the book/, WAIT);
-  await page.getByTestId('practice-line-name').getByRole('button').tap();
-  await expect(sheet(page).getByTestId('practice-kind-punish')).toHaveAttribute('aria-pressed', 'true');
-  await expect(sheet(page).getByTestId('chapter-option'), 'Punish has no chapters').toHaveCount(0);
+  await expect(page.locator(`[data-testid="plan-dot"][data-leaf="${targetLeafId}"]`)).toHaveAttribute('data-state', 'now');
 });
 
 test('the sheet open as the window grows past 760px: it goes, and Practice runs on (your move is answered); narrowing again does not reopen it', async ({ page }) => {
   await openPractice(page);
-  await page.getByRole('button', { name: /Fried Liver Attack/ }).tap();
+  const name = page.getByTestId('practice-line-name').getByRole('button', { name: /Fried Liver Attack/ });
+  await name.tap();
   await expect(sheet(page)).toBeVisible();
   await page.setViewportSize({ width: 1000, height: 844 });
   await expect(sheet(page)).toHaveCount(0);
@@ -146,11 +147,11 @@ test('the sheet open as the window grows past 760px: it goes, and Practice runs 
   await expect.poll(async () => (await movesPlayed(page)).length, { message: 'the reply plays', ...WAIT }).toBe(2);
   await expect(status(page)).toHaveText('Your move', WAIT);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByRole('button', { name: /Fried Liver Attack/ })).toHaveAttribute('aria-expanded', 'false');
+  await expect(name).toHaveAttribute('aria-expanded', 'false');
   await expect(sheet(page)).toHaveCount(0);
 });
 
-test('with no line to name (caught up), the sheet is still one tap away: the head names the lines', async ({ page }) => {
+test('with no line to name (caught up), the sheet is still one tap away: the head names Practice', async ({ page }) => {
   // Every move of yours Known, none due before 2099: Practice stops at once, with no line in hand.
   const known = { state: 'known', clean: 3, due: '2099-01-01', last: Date.now() - 86_400_000 };
   const record = { version: 1, moves: Object.fromEntries(yourMoveKeys(TREE, BAND).map((k) => [k, known])), openingIndex: {}, days: {}, goal: 20 };
@@ -161,9 +162,9 @@ test('with no line to name (caught up), the sheet is still one tap away: the hea
   await page.goto('/?seed=42#/learn/italian?mode=practice');
   await expect(status(page)).toHaveText('All caught up', WAIT);
   const name = page.getByTestId('practice-line-name').getByRole('button');
-  await expect(name).toHaveText('Lines');
+  await expect(name).toHaveText('Practice');
   await name.tap();
-  await expect(sheet(page).getByTestId('practice-kind-lines')).toHaveAttribute('aria-pressed', 'true');
+  await expect(sheet(page).getByTestId('chapter-tree')).toBeVisible();
   await expect(bar(page).getByTestId('practice-review-anyway'), 'the stop’s action is in the bar').toBeVisible();
 });
 
@@ -323,12 +324,12 @@ test('740 × 800, the longest name with a streak: the short header is one row, t
   await headerInOneRow(page, 360);
 });
 
-test('768 × 1024 (a tablet) keeps the layout above 760px: the one header, the chapter, dots and toggle under the name (which is no button), the foot’s actions under the board; no side panels', async ({ page }) => {
+test('768 × 1024 (a tablet) keeps the layout above 760px: the one header, the chapter, dots and tree toggle under the name (which is no button), the foot’s actions under the board; no side panels', async ({ page }) => {
   await page.setViewportSize({ width: 768, height: 1024 });
   await openPractice(page);
   for (const id of ['nav-openings', 'nav-progress', 'nav-games', 'account-chip', 'side-chip']) await expect(header(page).getByTestId(id), id).toBeVisible();
   await expect(header(page).getByTestId('mode-practice')).toHaveText('Practice');
-  for (const id of ['chapter-toggle', 'plan-dots', 'practice-kind-lines']) await expect(page.getByTestId(id), id).toBeVisible();
+  for (const id of ['chapter-toggle', 'plan-dots', 'practice-tree-toggle']) await expect(page.getByTestId(id), id).toBeVisible();
   await expect(page.getByTestId('practice-line-name').getByRole('button'), 'the name is text').toHaveCount(0);
   await expect(page.getByTestId('practice-session')).toHaveCount(0);
   expect(await bar(page).evaluate((el) => (globalThis as unknown as { getComputedStyle(e: unknown): { position: string } }).getComputedStyle(el).position)).not.toBe('fixed');
@@ -357,6 +358,8 @@ test.describe('reduced motion', () => {
     await page.keyboard.press('Escape');
     await playLine(page);
     await expect(page.getByTestId('practice-outcome')).toBeVisible();
+    // Hold the 2.2s auto-advance while axe audits the line's end, then tap Play on.
+    await bar(page).getByTestId('practice-play-on').hover();
     await axe(page, 'a line’s end');
     await bar(page).getByTestId('practice-play-on').tap();
     await expect(page.getByTestId('game-turn')).toHaveText('Your move', WAIT);
