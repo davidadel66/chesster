@@ -353,20 +353,15 @@ html[data-board='grey'] {
   }
 }
 
-/* Between 761 and 1099px the header wraps under the name (the side panels' controls move into it), so each shell
-   keeps its own header's rows: Practice three (the name; the chapter and the dots; the toggle), Masters two (the
-   name; the picker and the toggle), the bot game one. Declared on the shells (and Practice's loading shell), so the
-   board's size follows their own header. */
+/* Between 761 and 1099px the header wraps under the name: Practice keeps the name (36px), the chapter picker
+   with the Tree button (24px), and the session plan dots/bar on a slim row under them (16px); the bot game
+   keeps one row. Declared on the shells (and Practice's loading shell), so the board's size follows their own header. */
 @media (min-width: 761px) and (max-width: 1099px) {
   .practice-shell,
   .loading-drill {
-    --practice-head-h: calc(36px + var(--space-2) + 24px + var(--space-2) + 34px);
+    --practice-head-h: calc(36px + var(--space-2) + 24px + var(--space-2) + var(--space-4));
     --drill-chrome-h: calc(var(--practice-head-h) + 120px);
     --drill-board-size: min(680px, calc(100vh - var(--header-h) - var(--drill-chrome-h)), calc(100vw - 2 * var(--drill-pad-x)));
-  }
-
-  .practice-shell.guess-shell {
-    --practice-head-h: calc(36px + var(--space-2) + 34px);
   }
 
   .practice-shell.game-shell {
@@ -425,7 +420,6 @@ body,
 body {
   padding-inline: max(0px, env(safe-area-inset-left)) max(0px, env(safe-area-inset-right));
   font-family: var(--font-sans);
-  font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
   color: var(--text);
   background: var(--bg);
@@ -500,6 +494,8 @@ h3 {
 .game-dialog,
 .session-sheet,
 .chapter-list,
+.chapter-map-dialog,
+.practice-tree-pop,
 .settings-pop,
 .keys-sheet,
 .opening-menu,
@@ -2253,11 +2249,6 @@ button.settings-row:focus-visible .switch {
   }
 }
 
-.practice-kind button {
-  padding: var(--space-1) var(--space-3);
-  font-size: var(--fs-12);
-}
-
 /* The session plan: one dot per line (next: a ring; now: an accent pill; clean, slipped, skipped: filled). */
 .plan-dots {
   display: flex;
@@ -2305,6 +2296,38 @@ button.settings-row:focus-visible .switch {
   background: var(--accent);
 }
 
+/* Overflow-safe compact progress bar + count for large chapters (>16 lines) on narrow viewports. */
+.plan-progress {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.plan-progress-track {
+  position: relative;
+  width: 96px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--progress-track);
+}
+
+.plan-progress-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+.plan-progress-count {
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* ---- Practice (practice-fork spec §8): This line | header, board, foot | the session. No cards, no borders. ---- */
 
 .practice-shell {
@@ -2336,6 +2359,10 @@ button.settings-row:focus-visible .switch {
 .practice-board .board-wrapper {
   position: relative;
   width: 100%;
+}
+
+.practice-board[data-reviewing] {
+  cursor: pointer;
 }
 
 /* A piece in focus (only the pieces you can move are Tab stops): a ring for the keyboard, drawn inside the square
@@ -2466,6 +2493,7 @@ button.settings-row:focus-visible .switch {
 .chapter-progress {
   flex-shrink: 0;
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .chapter-toggle svg {
@@ -2539,11 +2567,67 @@ button.settings-row:focus-visible .switch {
 
 .chapter-option-progress {
   grid-area: progress;
+  font-variant-numeric: tabular-nums;
   text-align: right;
 }
 
 .chapter-list button[data-done] .chapter-option-progress {
   color: var(--success);
+}
+
+/* Tablet Tree popover in PracticeHeader (761–1099px). */
+.practice-tree-pop-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.practice-tree-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--fs-13);
+  font-weight: 500;
+}
+
+.practice-tree-toggle[aria-expanded='true'] {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.practice-tree-pop {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + var(--space-2));
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  width: min(320px, calc(100vw - 2 * var(--space-4)));
+  max-height: min(60vh, 460px);
+  padding: var(--space-3);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.practice-tree-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+
+.practice-tree-pop-title {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* The foot: one quiet line at the left, text buttons at the right. When the buttons would leave the left slot
@@ -2572,15 +2656,51 @@ button.settings-row:focus-visible .switch {
   margin: 0;
 }
 
+/* History inspection cue in the foot's left slot while stepped back. */
+.practice-reviewing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  color: var(--muted);
+  font-size: var(--fs-14);
+  font-variant-numeric: tabular-nums;
+  line-height: 24px;
+}
+
+.practice-back-live {
+  padding: 0;
+  color: var(--accent);
+  font-size: var(--fs-13);
+  font-weight: 500;
+}
+
+.practice-back-live:hover {
+  color: var(--link-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
 /* Never wider than the foot: on a phone, a stop's actions with the next opening wrap, flush right. */
 .practice-foot-actions {
   display: flex;
   flex-shrink: 0;
   flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
   gap: var(--space-1);
   max-width: 100%;
   margin-left: auto;
+}
+
+/* Step-back / step-forward controls in PracticeFoot. */
+.practice-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: var(--space-1);
+  padding-right: var(--space-2);
+  border-right: 1px solid var(--border);
 }
 
 /* Text buttons, and the links among them (a stop's next opening due, ui-ux 8.1; the bot game's Lichess link), alike. */
@@ -2596,6 +2716,19 @@ button.settings-row:focus-visible .switch {
   white-space: nowrap;
 }
 
+.practice-foot-actions .practice-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+}
+
+.practice-foot-actions .practice-step-btn[data-live] {
+  color: var(--accent);
+}
+
 .practice-foot-actions :is(button, a):hover:not(:disabled) {
   background: var(--hover);
   color: var(--text);
@@ -2607,6 +2740,37 @@ button.settings-row:focus-visible .switch {
 
 .practice-foot-actions :is(button, a)[data-primary] {
   color: var(--accent);
+}
+
+/* Subtle 2.2s progress sweep under Next ↵ while auto-advancing to the next line. */
+.practice-next-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .practice-next-btn[data-advancing]::after {
+    content: '';
+    position: absolute;
+    right: var(--space-2);
+    bottom: 2px;
+    left: var(--space-2);
+    height: 2px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    transform-origin: left center;
+    animation: next-line-sweep 2200ms linear forwards;
+  }
+}
+
+@keyframes next-line-sweep {
+  from {
+    transform: scaleX(0);
+  }
+
+  to {
+    transform: scaleX(1);
+  }
 }
 
 /* Why, while its note is open. */
@@ -2853,9 +3017,15 @@ button.settings-row:focus-visible .switch {
 
 .practice-rail--session {
   justify-self: start;
+  display: flex;
+  flex-direction: column;
+  max-width: 276px;
+  max-height: calc(var(--space-7) + var(--drill-board-size));
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-/* In the session panel the picker is the list's heading, and its list opens in place, above the lines. */
+/* In the session panel the picker is the list's heading, and its list opens in place, above the tree. */
 .practice-rail .chapter-picker {
   margin: 0 0 var(--space-3);
 }
@@ -2906,17 +3076,13 @@ button.settings-row:focus-visible .switch {
   margin: 0 0 var(--space-3);
 }
 
-.line-rows,
-.session-lines {
+.line-rows {
   display: flex;
   flex-direction: column;
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.line-rows {
-  gap: var(--space-2);
 }
 
 .line-row {
@@ -2929,6 +3095,7 @@ button.settings-row:focus-visible .switch {
 .line-no {
   color: var(--muted);
   font-size: var(--fs-12);
+  font-variant-numeric: tabular-nums;
 }
 
 .line-move {
@@ -2945,7 +3112,7 @@ button.settings-row:focus-visible .switch {
   opacity: 0.5;
 }
 
-/* A move whose note can be opened: the same text, a button. */
+/* A played move in Practice: clickable to step to that ply (and open its note when offered). */
 button.line-move {
   padding: 0;
   border: none;
@@ -2965,6 +3132,19 @@ button.line-move[aria-expanded='true'] {
   text-decoration-thickness: 2px;
 }
 
+/* Stepping back in Practice: underline the viewed ply and quietly mute moves ahead of it (by colour, not opacity: axe). */
+.practice-rail--line[data-reviewing] .line-move[aria-current='step'] {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+
+.practice-rail--line[data-reviewing] .line-move[data-ahead] {
+  color: var(--muted);
+  font-weight: 400;
+}
+
 /* States shared by the panel's cells and the row under the board; after the base rules, so they win. */
 .line-strip [data-accent],
 .line-move[data-accent] {
@@ -2981,86 +3161,10 @@ button.line-move[aria-expanded='true'] {
   color: var(--danger);
 }
 
-/* Masters (ui-ux 25): a move of yours guessed first time. */
-.line-guessed {
-  margin-left: 2px;
-  color: var(--success);
-  font-weight: 600;
-}
-
-/* Masters: the opening's games, listed as the session's lines are; each one a text button that starts it, its
-   result muted at the right. Below 1100px the same list opens under the header's "Game 1 of 3". */
-.session-lines.guess-games {
-  gap: var(--space-3);
-}
-
-/* The mark sits on the players' row. */
-.session-lines.guess-games li {
-  align-items: start;
-}
-
-.guess-games .session-mark {
-  margin-top: 3px;
-}
-
-.guess-games li > button {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  width: 100%;
-  min-width: 0;
-  padding: 0;
-  border: none;
-  border-radius: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.guess-games li > button:hover,
-.guess-games li > button:focus-visible,
-.guess-games li > button[aria-current='true'] {
-  background: none;
-}
-
-.guess-games li > button:hover,
-.guess-games li > button:focus-visible {
-  color: var(--accent);
-}
-
-.guess-game-meta {
-  color: var(--muted);
-  font-size: var(--fs-12);
-  font-weight: 400;
-  font-variant-numeric: tabular-nums;
-}
-
-.guess-list {
-  padding: var(--space-3) var(--space-4);
-}
-
-/* The moves before your first guess and the ones skipped are muted by colour, not opacity (axe: the bot game's book). */
-.guess-shell .line-move[data-replayed],
-.guess-shell .line-strip [data-replayed] {
-  color: var(--muted);
-  font-weight: 400;
-  opacity: 1;
-}
-
-.guess-list .guess-games {
-  font-size: var(--fs-13);
-}
-
 .line-cue {
   grid-column: 2 / -1;
   color: var(--muted);
   font-size: var(--fs-13);
-}
-
-.practice-rail .practice-kind {
-  margin-bottom: var(--space-5);
 }
 
 .goal-ring {
@@ -3090,31 +3194,53 @@ button.line-move[aria-expanded='true'] {
   stroke-linecap: round;
 }
 
-.session-lines {
+.goal-ring[data-met] .goal-ring-fill {
+  stroke: var(--success);
+}
+
+.goal-ring[data-met] b {
+  color: var(--success);
+}
+
+.goal-ring-check {
+  fill: none;
+  stroke: var(--success);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Chapter header in the session rail: picker on the left, Map trigger on the right. */
+.session-chapter-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
   gap: var(--space-2);
+  margin-bottom: var(--space-3);
 }
 
-.session-lines li {
-  display: grid;
-  grid-template-columns: 16px 1fr;
+.session-chapter-head .chapter-picker {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+.session-map-btn {
+  display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
-  column-gap: var(--space-3);
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
   color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: 500;
 }
 
-.session-lines li[data-state='now'] {
+.session-map-btn:hover,
+.session-map-btn:focus-visible {
+  background: var(--hover);
   color: var(--text);
-  font-weight: 600;
-}
-
-.session-lines li[data-state='clean'],
-.session-lines li[data-state='slipped'] {
-  color: var(--text);
-}
-
-/* A line coming back after a slip: "again" at the row's end. */
-.session-lines li[data-again] {
-  grid-template-columns: 16px 1fr auto;
 }
 
 .session-again {
@@ -3123,10 +3249,8 @@ button.line-move[aria-expanded='true'] {
   font-weight: 400;
 }
 
-.session-line-name i {
-  color: var(--muted);
-  font-style: normal;
-  font-weight: 400;
+.session-check {
+  flex-shrink: 0;
 }
 
 .session-check circle {
@@ -3141,8 +3265,20 @@ button.line-move[aria-expanded='true'] {
   stroke-linejoin: round;
 }
 
+.session-check--learned circle {
+  fill: none;
+  stroke: var(--success);
+  stroke-width: 1.5;
+}
+
+.session-check--learned path {
+  stroke: var(--success);
+  stroke-width: 1.6;
+}
+
 .session-mark {
   box-sizing: border-box;
+  flex-shrink: 0;
   width: 12px;
   height: 12px;
   margin: 0 2px;
@@ -3160,8 +3296,502 @@ button.line-move[aria-expanded='true'] {
   background: var(--danger);
 }
 
-.session-mark[data-state='skipped'] {
-  background: var(--border-strong);
+.session-mark[data-state='new'] {
+  border-color: var(--border-soft);
+}
+
+/* ---- ChapterTree: nested branching lines in Practice's session rail, tablet popover and phone sheet ---- */
+
+.chapter-tree {
+  min-width: 0;
+}
+
+.chapter-tree-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--hover);
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.chapter-tree-scope-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chapter-tree-scope-label b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.chapter-scope-clear {
+  flex-shrink: 0;
+  color: var(--accent);
+  font-size: var(--fs-12);
+  font-weight: 500;
+}
+
+.chapter-scope-clear:hover {
+  color: var(--link-hover);
+}
+
+.chapter-tree-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chapter-tree-list:not(.chapter-tree-list--root) {
+  padding-left: var(--space-3);
+}
+
+.chapter-tree-item {
+  position: relative;
+  min-width: 0;
+}
+
+/* Branch guide rails: subtle 1px vertical trunk + elbow; active line path highlights in 2px --accent. */
+.chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: calc(-1 * var(--space-2));
+  width: var(--space-2);
+  height: 14px;
+  border-bottom: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-bottom-left-radius: var(--radius-mini);
+  pointer-events: none;
+}
+
+.chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item:not([data-last])::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: calc(-1 * var(--space-2));
+  width: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+.chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item[data-active]::before {
+  z-index: 1;
+  border-bottom-width: 2px;
+  border-left-width: 2px;
+  border-color: var(--accent);
+}
+
+.chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item[data-active]:not([data-last])::after {
+  top: 14px;
+}
+
+.chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item:has(~ .chapter-tree-item[data-active])::after {
+  z-index: 1;
+  width: 2px;
+  background: var(--accent);
+}
+
+.chapter-branch-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chapter-branch-toggle {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: var(--space-1);
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 3px var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--text);
+  font-size: var(--fs-13);
+  line-height: 18px;
+  text-align: left;
+}
+
+.chapter-branch-toggle:hover,
+.chapter-branch-toggle:focus-visible {
+  background: var(--hover);
+}
+
+.chapter-branch-chevron {
+  align-self: center;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.chapter-branch-toggle[aria-expanded='true'] .chapter-branch-chevron {
+  rotate: 90deg;
+}
+
+.chapter-branch-count {
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.chapter-branch-count[data-done] {
+  color: var(--success);
+}
+
+.chapter-branch-scope {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  opacity: 0.45;
+}
+
+.chapter-branch-row:hover .chapter-branch-scope,
+.chapter-branch-scope:hover,
+.chapter-branch-scope:focus-visible,
+.chapter-branch-scope[aria-pressed='true'] {
+  opacity: 1;
+}
+
+.chapter-branch-scope:hover,
+.chapter-branch-scope:focus-visible {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.chapter-branch-scope[aria-pressed='true'] {
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.chapter-leaf-button {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: start;
+  column-gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  padding: 3px var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: none;
+  color: var(--muted);
+  font-size: var(--fs-13);
+  line-height: 18px;
+  text-align: left;
+}
+
+.chapter-leaf-button .session-check {
+  margin-top: 1px;
+}
+
+.chapter-leaf-button .session-mark {
+  margin-top: 3px;
+}
+
+.chapter-leaf-button:hover,
+.chapter-leaf-button:focus-visible {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.chapter-tree-item--leaf[data-state='clean'] .chapter-leaf-button,
+.chapter-tree-item--leaf[data-state='slipped'] .chapter-leaf-button {
+  color: var(--text);
+}
+
+.chapter-leaf-button[aria-current='step'] {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.chapter-node-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chapter-node-moves {
+  color: inherit;
+  font-weight: 500;
+}
+
+.chapter-tree-item[data-active] > .chapter-branch-row .chapter-node-moves,
+.chapter-leaf-button[aria-current='step'] .chapter-node-moves {
+  font-weight: 600;
+}
+
+.chapter-node-name {
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  line-height: 16px;
+}
+
+/* Items outside an active branch scope stay AA-legible in muted ink without bold weight. */
+.chapter-tree-item[data-dim] > .chapter-branch-row .chapter-branch-toggle,
+.chapter-tree-item[data-dim] > .chapter-leaf-button {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.chapter-tree-item[data-dim] > .chapter-branch-row .chapter-node-moves,
+.chapter-tree-item[data-dim] > .chapter-leaf-button .chapter-node-moves {
+  font-weight: 400;
+}
+
+/* ---- ChapterMapDialog: bird's-eye 2D chapter tree diagram ---- */
+
+.chapter-map-dialog {
+  width: min(960px, calc(100vw - 2 * var(--space-4)));
+  max-width: none;
+  max-height: min(84vh, 720px);
+  padding: 0;
+  overflow: hidden;
+}
+
+.chapter-map-dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.chapter-map-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: inherit;
+}
+
+.chapter-map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: 1px solid var(--border);
+}
+
+.chapter-map-title-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+
+.chapter-map-title {
+  margin: 0;
+  font-family: var(--font-serif);
+  font-size: var(--fs-24);
+  font-weight: 400;
+  line-height: 1.2;
+  font-synthesis-weight: none;
+}
+
+.chapter-map-meta {
+  color: var(--muted);
+  font-size: var(--fs-13);
+  font-variant-numeric: tabular-nums;
+}
+
+.chapter-map-head-end {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.chapter-map-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  background: var(--surface-2);
+  scrollbar-width: thin;
+}
+
+.chapter-map-canvas {
+  position: relative;
+  margin: 0 auto;
+}
+
+.chapter-map-edges {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.chapter-map-edge {
+  fill: none;
+  stroke: var(--edge);
+  stroke-width: 1.5;
+}
+
+.chapter-map-edge[data-done] {
+  stroke: var(--success-border);
+}
+
+.chapter-map-edge[data-active] {
+  stroke: var(--accent);
+  stroke-width: 2.25;
+}
+
+.chapter-map-edge[data-dim] {
+  stroke: var(--border);
+}
+
+.chapter-map-node {
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-12);
+  line-height: 1.2;
+  text-align: left;
+}
+
+button.chapter-map-node:hover,
+button.chapter-map-node:focus-visible {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.chapter-map-node--root {
+  border-color: var(--border-strong);
+  font-weight: 600;
+}
+
+.chapter-map-node[data-active] {
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+.chapter-map-node[data-scoped] {
+  border-color: var(--accent);
+  background: var(--hover);
+}
+
+.chapter-map-node[data-state='clean'] {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+}
+
+.chapter-map-node[data-state='slipped'] {
+  border-color: var(--danger);
+}
+
+.chapter-map-node[data-dim] {
+  border-color: var(--border);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.chapter-map-node-body {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.chapter-map-node-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.chapter-map-node-moves {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chapter-map-node-count {
+  flex-shrink: 0;
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.chapter-map-node-count[data-done] {
+  color: var(--success);
+}
+
+.chapter-map-node-name {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 400;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chapter-map-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.chapter-map-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-12);
+}
+
+.chapter-map-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  list-style: none;
+}
+
+.chapter-map-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -3171,7 +3801,11 @@ button.line-move[aria-expanded='true'] {
   }
 
   .goal-ring-fill {
-    transition: stroke-dasharray 300ms var(--ease-out);
+    transition: stroke-dasharray 300ms var(--ease-out), stroke 240ms var(--ease-out);
+  }
+
+  .chapter-branch-chevron {
+    transition: rotate 140ms var(--ease-out);
   }
 }
 
@@ -3418,6 +4052,23 @@ button.line-move[aria-expanded='true'] {
   }
 }
 
+/* Tablets (761–1099px): keep ChapterPicker + Tree together on row 2 and put PlanDots on a slim row under them so
+   13–16 line chapters never wrap Tree into an extra row or overflow short viewports like 900×700. */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .practice-head-end .chapter-picker {
+    max-width: calc(100% - 76px);
+  }
+
+  .practice-head-end .practice-tree-pop-wrap {
+    order: 1;
+  }
+
+  .practice-head-end :is(.plan-dots, .plan-progress) {
+    flex-basis: 100%;
+    order: 2;
+  }
+}
+
 /* Phones: the header wraps (the name, then the dots: the chapter and the toggle are in the sheet the name opens,
    ui-ux 19); the cue wraps under its piece. */
 @media (max-width: 760px) {
@@ -3493,8 +4144,8 @@ button.line-move[aria-expanded='true'] {
   rotate: 180deg;
 }
 
-/* The sheet: the one overlay, from the bottom, as wide as the screen; Lines/Punish, then the chapters as a plain
-   list (the current one marked by an accent rule, as in the session panel). */
+/* The sheet: the one overlay, from the bottom, as wide as the screen; daily goal + Tree map, the chapters list,
+   and the branching chapter tree with 44px touch targets. */
 .session-sheet {
   position: fixed;
   inset: auto 0 0;
@@ -3515,13 +4166,31 @@ button.line-move[aria-expanded='true'] {
   padding: var(--space-5) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
 }
 
-.session-sheet .practice-kind {
+.session-sheet-head {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
 }
 
-.session-sheet .practice-kind button {
-  flex: 1 1 0;
+.session-sheet-goal {
+  color: var(--muted);
+  font-size: var(--fs-13);
+  font-variant-numeric: tabular-nums;
+}
+
+.session-sheet-goal b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.session-sheet-goal[data-met] b {
+  color: var(--success);
+}
+
+.session-sheet-head .session-map-btn {
   min-height: 44px;
+  padding-inline: var(--space-3);
   font-size: var(--fs-14);
 }
 
@@ -3561,27 +4230,27 @@ button.line-move[aria-expanded='true'] {
   font-size: var(--fs-13);
 }
 
-/* Masters' games in the sheet: the session panel's list, each game a 44px row. */
-.session-sheet .guess-games {
-  gap: 0;
-  font-size: var(--fs-14);
+.session-sheet-tree {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
 }
 
-.session-sheet .guess-games li {
-  align-items: center;
-}
-
-.session-sheet .guess-games .session-mark {
-  margin-top: 0;
-}
-
-.session-sheet .guess-games li > button {
-  justify-content: center;
+.session-sheet .chapter-branch-toggle,
+.session-sheet .chapter-leaf-button {
   min-height: 44px;
+  padding-block: var(--space-2);
+  font-size: var(--fs-14);
+  line-height: 20px;
 }
 
-.session-sheet .guess-game-meta {
-  font-size: var(--fs-13);
+.session-sheet .chapter-branch-scope {
+  width: 44px;
+  height: 44px;
+  opacity: 1;
+}
+
+.session-sheet .chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item::before {
+  height: 22px;
 }
 
 @keyframes sheet-in {
@@ -3607,6 +4276,20 @@ button.line-move[aria-expanded='true'] {
 
   .sheet-name-chevron {
     transition: rotate 160ms ease-out;
+  }
+}
+
+/* Touch tablets (761–1099px): 44px targets on the foot actions without hurting desktop compactness. */
+@media (min-width: 761px) and (max-width: 1099px) and (pointer: coarse) {
+  .practice-foot-actions :is(button, a) {
+    min-height: 44px;
+    padding-inline: var(--space-3);
+  }
+
+  .practice-foot-actions .practice-step-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
   }
 }
 
@@ -3676,6 +4359,19 @@ button.line-move[aria-expanded='true'] {
     line-height: 20px;
     text-align: center;
     white-space: nowrap;
+  }
+
+  /* Step controls anchor on the left of the phone thumb bar while play actions stay on the right. */
+  .practice-step {
+    margin-right: auto;
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  .practice-foot-actions .practice-step-btn {
+    width: 44px;
+    height: 44px;
+    padding: 0;
   }
 
   /* The next opening due (a stop's one action, ui-ux 8.1) on a row of its own, at the end. */
@@ -5733,13 +6429,6 @@ button.line-move[aria-expanded='true'] {
 
 .progress-mastery-learning {
   background: var(--success-border);
-}
-
-.progress-mastery-punish {
-  display: block;
-  height: 100%;
-  background: var(--danger);
-  opacity: 0.7;
 }
 
 .progress-mastery-games {

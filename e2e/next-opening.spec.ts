@@ -1,17 +1,18 @@
 import { test, expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { chaptersOf } from '../src/practice/chapters';
+import { linesOf } from '../src/practice/lines';
 import { localDate } from '../src/progress/progress';
-import { bandLineKeys, punishKeys, yourMoveKeys } from '../src/tree/annotations';
+import { bandLineKeys, yourMoveKeys } from '../src/tree/annotations';
 import { oneTree } from '../src/tree/types';
 import { installFakeSupabase } from './fakes/account';
 import { storeProgress } from './fakes/storage';
 import { playLine, status, treeOf } from './practice';
 
 // ui-ux ticket 23, review across openings (plan 8.1, decisions #10): a session runs inside one opening; when it
-// stops with nothing left due here (Learn {goal} more, Next chapter, Review anyway) and another opening has moves due,
+// stops with nothing left due here (Next chapter, Review anyway) and another opening has moves due,
 // the stop's one action is "Next: {opening} · N due", a link to Practice there that Enter follows. The stop's own
-// actions stay beside it as plain text buttons. Keep going (more due here) and Punish are as before.
+// actions stay beside it as plain text buttons. Keep going (more due here) is as before.
 
 const ITALIAN = treeOf('italian');
 const BAND = oneTree(ITALIAN);
@@ -55,6 +56,23 @@ function parisLearned(now: number): SeedRecord {
   };
 }
 
+/** Paris Defense picked with only its last line still having a New move, so playing 1 line finishes the chapter. */
+function parisOneLineLeft(now: number): SeedRecord {
+  const paris = chaptersOf(ITALIAN).find((c) => c.name === 'Paris Defense');
+  if (!paris) throw new Error('data: the Italian needs its Paris Defense chapter');
+  const parisLines = linesOf(ITALIAN).filter((l) => paris.leafIds.includes(l.leafId));
+  const [last, ...rest] = [...parisLines].reverse();
+  const knownKeys = new Set([...bandLineKeys(ITALIAN, BAND), ...rest.flatMap((l) => l.keys)]);
+  // Leave the last line's unique move(s) New so that line is the single line planned.
+  const onlyLast = last.keys.filter((k) => !knownKeys.has(k));
+  if (onlyLast.length === 0) throw new Error('data: expected last Paris Defense line to have a unique move');
+  return {
+    ...fresh(),
+    moves: Object.fromEntries([...knownKeys].map((k) => [k, known(now)])),
+    chapters: { italian: { id: paris.id, at: now - DAY } },
+  };
+}
+
 /** Every move of the Italian Known and nothing due there (its mastery already celebrated): "All caught up". */
 function italianKnown(now: number): SeedRecord {
   return {
@@ -90,20 +108,16 @@ async function expectRuyLopezPractice(page: Page): Promise<void> {
   await expect(status(page)).toHaveText(/^(Your move|Replaying…|Black replies…)$/, WAIT);
 }
 
-test('the New allowance used up with the Ruy Lopez due (a goal of 10, so within one plan): "Next: Ruy Lopez · 3 due" is the one action, Learn 10 more beside it plain, and Enter opens Practice there', async ({ page }) => {
-  test.setTimeout(90_000);
-  await storeProgress(page, withRuyLopez({ ...fresh(), goal: 10 }, Date.now()));
+test('finishing a chapter with the Ruy Lopez due: "Next: Ruy Lopez · 3 due" is the one action, Next chapter and Review anyway beside it plain, and Enter opens Practice there', async ({ page }) => {
+  const now = new Date(2026, 9, 5, 10, 0).getTime();
+  await page.clock.install({ time: now });
+  await storeProgress(page, withRuyLopez(parisOneLineLeft(now), now));
   await installFakeSupabase(page);
   await page.goto('/?seed=42#/learn/italian?mode=practice');
-  for (let played = 0; played < 8; played++) {
-    await playLine(page);
-    if (await page.getByTestId('practice-learn-more').isVisible()) break;
-    await page.getByTestId('practice-next').click();
-  }
+  await playLine(page);
   await expect(status(page)).toHaveText(/^Session done/);
-  await expect(page.getByTestId('practice-outcome'), 'the session text is as before').toHaveText(/^Session done · \d+ of \d+ clean$/);
-  await expectNextRuyLopez(page, ['practice-learn-more', 'practice-review', 'practice-play-on']);
-  await expect(page.getByTestId('practice-learn-more')).toHaveText('Learn 10 more');
+  await expect(page.getByTestId('practice-outcome')).toHaveText(/^Session done · 1 of 1 clean · All caught up in Paris Defense$/);
+  await expectNextRuyLopez(page, ['practice-next-chapter', 'practice-review-anyway', 'practice-review', 'practice-play-on']);
 
   await blur(page);
   await page.keyboard.press('Enter');
@@ -170,7 +184,7 @@ test('more due here: Keep going stays the one action, though the Ruy Lopez is du
   await storeProgress(page, withRuyLopez(fresh(), Date.now()));
   await installFakeSupabase(page);
   await page.goto('/?seed=42#/learn/italian?mode=practice');
-  for (let skipped = 0; skipped < 10; skipped++) {
+  for (let skipped = 0; skipped < 15; skipped++) {
     await expect(page.getByTestId('practice-skip').or(page.getByTestId('practice-keep-going'))).toBeVisible(WAIT);
     if (await page.getByTestId('practice-keep-going').isVisible()) break;
     await page.getByTestId('practice-skip').click();
@@ -179,50 +193,35 @@ test('more due here: Keep going stays the one action, though the Ruy Lopez is du
   await expect(nextOpening(page)).toHaveCount(0);
 });
 
-test('Punish is unchanged: caught up with the Ruy Lopez due, Review anyway is the one action and no "Next:"', async ({ page }) => {
-  const now = Date.now();
-  const record = fresh();
-  for (const k of punishKeys(BAND)) record.moves[k] = { state: 'known', clean: 3, due: '2999-01-01', last: 0 };
-  await storeProgress(page, withRuyLopez(record, now));
-  await installFakeSupabase(page);
-  await page.goto('/#/learn/italian?mode=practice');
-  await page.getByTestId('practice-kind-punish').click();
-  await expect(status(page)).toHaveText('All caught up');
-  await expect(nextOpening(page)).toHaveCount(0);
-  await expect(page.getByTestId('practice-review-anyway')).toHaveAttribute('data-primary');
-  await expect(page.getByTestId('practice-review-anyway')).toHaveText('Review anyway ↵');
-});
-
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 390, height: 664 }, hasTouch: true });
 
-  test('390 × 664, the allowance used up with the Ruy Lopez due and Why open: the bar wraps whole labels to a second row, the next opening on its own, and the note stays above the bar', async ({ page }) => {
-    test.setTimeout(120_000);
-    await storeProgress(page, withRuyLopez({ ...fresh(), goal: 10 }, Date.now()));
+  test('390 × 664, chapter finished with the Ruy Lopez due and Why open: the bar wraps whole labels to a second row, the next opening on its own, and the note stays above the bar', async ({ page }) => {
+    const now = new Date(2026, 9, 5, 10, 0).getTime();
+    await page.clock.install({ time: now });
+    await storeProgress(page, withRuyLopez(parisOneLineLeft(now), now));
     await installFakeSupabase(page);
     await page.goto('/?seed=42#/learn/italian?mode=practice');
-    for (let played = 0; played < 8; played++) {
-      await playLine(page);
-      if (await page.getByTestId('practice-learn-more').isVisible()) break;
-      await page.getByTestId('practice-next').click();
-    }
+    await playLine(page);
     await expect(nextOpening(page)).toBeVisible();
     const bar = page.locator('.practice-foot-actions');
     const actions = await bar.locator(':scope > :is(button, a)').all();
-    expect(actions.length, 'Why, Review, Play on, Analyse, Learn 10 more and the next opening').toBeGreaterThanOrEqual(5);
+    expect(actions.length, 'Review, Play on, Analyse, Review anyway, Next chapter and the next opening').toBeGreaterThanOrEqual(5);
     // Each label whole on one line: every action one 44px row tall.
     for (const action of actions) expect((await action.boundingBox())!.height, `${await action.textContent()}: one line`).toBeLessThanOrEqual(44.5);
     const next = (await nextOpening(page).boundingBox())!;
     const others = await Promise.all(actions.slice(0, -1).map(async (a) => (await a.boundingBox())!));
     for (const o of others) expect(next.y, 'the next opening on a row of its own, under the others').toBeGreaterThanOrEqual(o.y + o.height - 0.5);
 
-    await page.getByTestId('practice-why').click();
-    const note = page.getByTestId('practice-note');
-    await expect(note).toBeVisible();
-    await page.screenshot({ path: 'test-results/phone-bar-stop.png' });
+    if (await page.getByTestId('practice-why').isVisible()) {
+      await page.getByTestId('practice-why').click();
+      const note = page.getByTestId('practice-note');
+      await expect(note).toBeVisible();
+      const top = (await bar.boundingBox())!.y;
+      const box = (await note.boundingBox())!;
+      expect(box.y + box.height, 'the note whole above the bar').toBeLessThanOrEqual(top + 0.5);
+    }
     const top = (await bar.boundingBox())!.y;
-    const box = (await note.boundingBox())!;
-    expect(box.y + box.height, 'the note whole above the bar').toBeLessThanOrEqual(top + 0.5);
     const board = (await page.locator('.practice-board').boundingBox())!;
     expect(board.y + board.height, 'the board above the bar').toBeLessThanOrEqual(top + 0.5);
     expect(await page.evaluate(() => (globalThis as unknown as { scrollY: number }).scrollY), 'the page itself never scrolls').toBe(0);

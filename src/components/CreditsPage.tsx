@@ -18,8 +18,7 @@ interface Credit {
  * is offered by its author under any of four licences (Wikimedia Commons); the chessnut and celtic sets (ui-ux 26)
  * are lila's copies (`public/piece/<set>`, Apache 2.0 and MIT by lila's COPYING.md), their licences committed
  * beside them in `src/assets/pieces/<set>/`; the Lichess database and the opening
- * names are CC0. The masters database states no licence: its games (ui-ux 25) are used under Lichess's terms, which
- * let its API and game databases serve your own applications. The sounds are made in the app (decisions #7): recorded files that replace them get their authors here.
+ * names are CC0. The sounds are made in the app (decisions #7): recorded files that replace them get their authors here.
  */
 const GROUPS: { title: string; credits: Credit[] }[] = [
   {
@@ -85,14 +84,6 @@ const GROUPS: { title: string; credits: Credit[] }[] = [
     credits: [
       { name: 'Lichess opening explorer', by: 'Lichess', use: 'The trees and their numbers', licence: 'CC0', href: 'https://database.lichess.org/' },
       { name: 'Opening names', by: 'Lichess', use: 'Opening and line names', licence: 'CC0', href: 'https://github.com/lichess-org/chess-openings' },
-      {
-        name: 'Lichess masters database',
-        by: 'Lichess',
-        use: 'Practice’s master games',
-        licence: 'Lichess terms of service',
-        licenceHref: 'https://lichess.org/terms-of-service',
-        href: 'https://lichess.org/api#tag/Opening-Explorer',
-      },
     ],
   },
   {

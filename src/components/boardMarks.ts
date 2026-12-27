@@ -1,5 +1,5 @@
 import { Chess } from 'chess.js'
-import type { Square } from 'chess.js'
+import type { Color, PieceSymbol, Square } from 'chess.js'
 import type { CSSProperties } from 'react'
 import { cssToken } from '../cssToken'
 
@@ -23,29 +23,92 @@ export const DEST_CAPTURE: CSSProperties = {
 /** The king in check. */
 export const CHECK: CSSProperties = { backgroundImage: 'radial-gradient(circle, var(--check) 0 30%, transparent 80%)' }
 
+/** A piece read straight from a FEN's placement field. */
+export interface SquarePiece {
+  color: Color
+  type: PieceSymbol
+}
+
+const PIECE_TYPES = new Set<string>(['p', 'n', 'b', 'r', 'q', 'k'])
+
+/**
+ * The piece on `square` (e.g. `'e4'`) from `fen`'s board placement alone (no `new Chess(fen)`), or undefined when
+ * the square is empty or invalid.
+ */
+export function pieceAt(fen: string, square: string): SquarePiece | undefined {
+  if (square.length !== 2) return undefined
+  const file = square.charCodeAt(0) - 97
+  const rank = square.charCodeAt(1) - 48
+  if (file < 0 || file > 7 || rank < 1 || rank > 8) return undefined
+  const space = fen.indexOf(' ')
+  const placement = space === -1 ? fen : fen.slice(0, space)
+  const targetRow = 8 - rank
+  let row = 0
+  let col = 0
+  for (let i = 0; i < placement.length; i++) {
+    const ch = placement[i]
+    if (ch === '/') {
+      if (row === targetRow) return undefined
+      row++
+      col = 0
+      continue
+    }
+    if (row !== targetRow) continue
+    if (ch >= '1' && ch <= '8') {
+      col += ch.charCodeAt(0) - 48
+      if (col > file) return undefined
+    } else {
+      if (col === file) {
+        const lower = ch.toLowerCase()
+        return PIECE_TYPES.has(lower) ? { color: ch === lower ? 'b' : 'w', type: lower as PieceSymbol } : undefined
+      }
+      col++
+    }
+  }
+  return undefined
+}
+
 /** A square the picked piece can move to; a capture (en passant too) is drawn as a ring, any other move as a dot. */
 export interface Destination {
   square: Square
   capture: boolean
 }
 
+const DEST_CACHE_MAX = 128
+const CHECK_CACHE_MAX = 64
+const destCache = new Map<string, readonly Destination[]>()
+const checkCache = new Map<string, Square | null>()
+
+function remember<K, V>(cache: Map<K, V>, max: number, key: K, value: V): V {
+  if (cache.size >= max) {
+    const oldest = cache.keys().next().value
+    if (oldest !== undefined) cache.delete(oldest)
+  }
+  cache.set(key, value)
+  return value
+}
+
 /**
  * Where the piece on `from` can move: one entry per square (a promotion's four pieces are one square). None for an
- * empty square or a piece whose side isn't to move.
+ * empty square or a piece whose side isn't to move. Memoised per `(fen, from)` in a small bounded cache.
  */
-export function destinations(fen: string, from: string): Destination[] {
+export function destinations(fen: string, from: string): readonly Destination[] {
+  const key = `${fen}|${from}`
+  const hit = destCache.get(key)
+  if (hit !== undefined) return hit
   const out = new Map<Square, Destination>()
   for (const m of new Chess(fen).moves({ square: from as Square, verbose: true })) {
     out.set(m.to, { square: m.to, capture: m.isCapture() || m.isEnPassant() })
   }
-  return [...out.values()]
+  return remember(destCache, DEST_CACHE_MAX, key, [...out.values()])
 }
 
-/** The square of the king in check (the side to move's), or null when no king is. */
+/** The square of the king in check (the side to move's), or null when no king is. Memoised per `fen`. */
 export function checkedKing(fen: string): Square | null {
+  if (checkCache.has(fen)) return checkCache.get(fen) ?? null
   const chess = new Chess(fen)
-  if (!chess.inCheck()) return null
-  return chess.findPiece({ type: 'k', color: chess.turn() })[0] ?? null
+  const king = chess.inCheck() ? (chess.findPiece({ type: 'k', color: chess.turn() })[0] ?? null) : null
+  return remember(checkCache, CHECK_CACHE_MAX, fen, king)
 }
 
 /** One layer on one square. */

@@ -67,9 +67,18 @@ function channels(css: string): string | null {
   return c === null ? null : `${c.r}, ${c.g}, ${c.b}`
 }
 
+let cachedColours: { dark: boolean; value: ArrowColours } | null = null
+
 /** The ink and the accent from the page's tokens (`read`: getComputedStyle on <html>), each falling back to light's. */
 export function arrowColours(read: (token: string) => string = cssToken): ArrowColours {
-  return { ink: channels(read('--text')) ?? INK, accent: channels(read('--accent')) ?? ACCENT }
+  const canCache = read === cssToken && typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+  const dark = canCache ? window.matchMedia('(prefers-color-scheme: dark)').matches : false
+  if (canCache && cachedColours !== null && cachedColours.dark === dark) return cachedColours.value
+  const ink = channels(read('--text'))
+  const accent = channels(read('--accent'))
+  const value: ArrowColours = { ink: ink ?? INK, accent: accent ?? ACCENT }
+  if (canCache && ink !== null && accent !== null) cachedColours = { dark, value }
+  return value
 }
 
 /**

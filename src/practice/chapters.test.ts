@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { autoChapter, chapterOf, chapterStatus, chaptersOf, currentChapter, nextChapter } from './chapters'
+import { autoChapter, chapterForNode, chapterOf, chapterStatus, chaptersOf, currentChapter, nextChapter, subtreeLeaves } from './chapters'
 import { linesOf } from './session'
 import { emptyProgress, setChapter } from '../progress/progress'
 import type { Progress } from '../progress/progress'
@@ -124,5 +124,17 @@ describe('the learned rule and the current chapter', () => {
     expect(nextChapter(ITALIAN, p, 'f8c5')).toBe('d7d6')
     expect(nextChapter(ITALIAN, p, 'd7d6')).toBe('f8c5')
     expect(nextChapter(ITALIAN, learning(ITALIAN, linesOf(ITALIAN).map((l) => l.leafId)), 'g8f6')).toBe(null)
+  })
+
+  it('subtreeLeaves and chapterForNode cover internal branches as well as leaves', () => {
+    const polerio = 'g8f6.f3g5.d7d5.e4d5.c6a5.c4b5'
+    expect(chapterForNode(ITALIAN, polerio)).toBe('g8f6')
+    expect(chapterForNode(ITALIAN, 'root')).toBeNull()
+    expect(chapterForNode(ITALIAN, 'nope')).toBeNull()
+    const underPolerio = subtreeLeaves(ITALIAN, polerio)
+    expect(underPolerio.size).toBe(7)
+    for (const id of underPolerio) expect(chapterOf(ITALIAN, id)).toBe('g8f6')
+    expect(subtreeLeaves(ITALIAN, twoKnights.nodeId).size).toBe(13)
+    expect(subtreeLeaves(ITALIAN, 'nope').size).toBe(0)
   })
 })

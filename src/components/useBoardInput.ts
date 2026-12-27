@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react'
-import { Chess } from 'chess.js'
-import type { Square } from 'chess.js'
+import { useEffect, useMemo, useState } from 'react'
 import type { PieceDropHandlerArgs, PieceHandlerArgs, SquareHandlerArgs } from 'react-chessboard'
 import { isShortcut, useWindowKey } from '../keys'
 import type { Side } from '../openings'
-import { SELECTED, WRONG, checkLayers, destinationLayers, lastMoveLayers } from './boardMarks'
+import { SELECTED, WRONG, checkLayers, destinationLayers, lastMoveLayers, pieceAt } from './boardMarks'
 import type { SquareLayer } from './boardMarks'
 
 /** How long a wrong try's square flashes (design-v2 §4.3). */
@@ -41,10 +39,9 @@ export function useBoardInput({ fen, side, yourMove, onTry }: BoardInputArgs) {
     return () => clearTimeout(timer)
   }, [flash])
 
-  const pieceAt = (square: string) => new Chess(fen).get(square as Square)
   /** Tries from→to, auto-queening a pawn on the last rank; true if it was played. */
   const submit = (from: string, to: string): boolean => {
-    const promotes = pieceAt(from)?.type === 'p' && (to[1] === '8' || to[1] === '1')
+    const promotes = pieceAt(fen, from)?.type === 'p' && (to[1] === '8' || to[1] === '1')
     return onTry(from + to + (promotes ? 'q' : ''))
   }
 
@@ -65,18 +62,22 @@ export function useBoardInput({ fen, side, yourMove, onTry }: BoardInputArgs) {
     onSquareClick: ({ square }: SquareHandlerArgs) => {
       if (!yourMove) return
       if (square === selected) setSelected(null)
-      else if (pieceAt(square)?.color === yours) setSelected(square)
+      else if (pieceAt(fen, square)?.color === yours) setSelected(square)
       else if (selected !== null) submit(selected, square)
     },
   }
+
+  const activeFrom = dragFrom ?? selected
+  const dest = useMemo(() => (yourMove ? destinationLayers(fen, activeFrom) : []), [fen, yourMove, activeFrom])
+  const check = useMemo(() => checkLayers(fen), [fen])
 
   /** The layers under the panel's own, from the last move (standard UCI; none at the start). */
   const layers = (last: string | null | undefined): SquareLayer[] => [
     ...lastMoveLayers(last),
     ...(selected === null ? [] : [[selected, SELECTED] as const]),
     ...(flash === null ? [] : [[flash.square, WRONG] as const]),
-    ...(yourMove ? destinationLayers(fen, dragFrom ?? selected) : []),
-    ...checkLayers(fen),
+    ...dest,
+    ...check,
   ]
 
   return {

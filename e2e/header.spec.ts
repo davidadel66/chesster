@@ -241,13 +241,16 @@ test('a node link opens Explore on that node; with ?mode=practice it opens Pract
   // Practice in its shell, on the line through that node: its name is the first of the session's lines.
   await expect(page.getByTestId('practice-line-no')).toHaveText('Line 1');
   await expect(page.getByTestId('practice-this-line')).toBeVisible();
-  const line = (() => {
+  const leafId = (() => {
     let id = node;
     while (italianTree.nodes[id].children.length > 0) id = italianTree.nodes[id].children[0];
-    return displayName(lineNames(ITALIAN).get(id)!);
+    return id;
   })();
+  const line = displayName(lineNames(ITALIAN).get(leafId)!);
   await expect(page.getByTestId('practice-line-name')).toHaveText(line);
-  await expect(page.getByTestId('session-line').first()).toHaveText(`${line}, now`);
+  const activeLeaf = page.locator(`[data-testid="session-line"][data-leaf="${leafId}"]`);
+  await expect(activeLeaf).toHaveAttribute('data-state', 'now');
+  await expect(activeLeaf.getByRole('button')).toHaveAttribute('aria-current', 'step');
 });
 
 test('390px wide: the header fits the screen on the landing (with "Start learning" in view), and the landing, profile, progress and games pages do not scroll sideways', async ({ page }) => {
@@ -310,7 +313,8 @@ async function headerFontsLoaded(page: Page): Promise<void> {
       };
       for (const el of els) {
         const s = g.getComputedStyle(el);
-        const font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${s.fontFamily}`;
+        const primary = s.fontFamily.split(',')[0].trim();
+        const font = `${s.fontStyle} ${s.fontWeight} ${s.fontSize} ${primary}`;
         const faces = await g.document.fonts.load(font, el.textContent ?? '');
         if (faces.length === 0) throw new Error(`no web font face for "${font}"`);
       }

@@ -42,7 +42,7 @@ import {
   setOpeningIndex,
   streak,
 } from './progress/progress'
-import type { GameSummary, Goal, OpeningIndex, Progress, ReviewKind } from './progress/progress'
+import type { GameSummary, Goal, OpeningIndex, Progress } from './progress/progress'
 import { loadProgress, saveProgress } from './progress/storage'
 import { botRatingFor, yourRating } from './rating/rating'
 import { useRoute } from './route'
@@ -54,7 +54,7 @@ import { oneTree } from './tree/types'
 // LoadFailure, so the boundary offers Retry rather than its render fallback.
 const Gallery = lazy(pageChunk(() => import('./gallery/Gallery'), 'the openings gallery'))
 
-// The study app (with React Flow), My Games and Profile are their own chunks too (ui-ux 20), so the landing's entry
+// The study app, My Games and Profile are their own chunks too (ui-ux 20), so the landing's entry
 // chunk holds none of them. The study app's chunk is asked for with the opening's data (LearnRoute), not after it.
 const importApp = pageChunk(() => import('./App'), 'the study app')
 const App = lazy(importApp)
@@ -74,10 +74,10 @@ function LazyRoute({ section, shell, children }: { section: SiteSection; shell: 
 }
 
 interface ProgressReports {
-  onReview: (key: string, clean: boolean, kind?: ReviewKind) => void
+  /** One review of your move `key` in Practice (with the opening's move index so it is written lazily on first review). */
+  onReview: (key: string, clean: boolean, opening?: { id: string; keys: string[] }) => void
   /** A bot game finished and scored (gamification 04): saved under its id. */
   onGamePlayed: (game: GameSummary) => void
-  onPractise: (openingId: string, keys: string[], punishKeys: string[]) => void
   /** A chapter picked in Practice (practice-chapters). */
   onChapter: (openingId: string, chapterId: string) => void
 }
@@ -276,7 +276,7 @@ export function Root({ initialPrefs, initialPieces }: RootProps) {
     if (goalMet !== null) showToast(`Daily goal reached · ${streak(goalMet, now)}-day streak`)
     const afterMastery = mastered?.progress ?? goalMet ?? next
     const fullDay = celebrateFullDay(afterMastery, now)
-    if (fullDay !== null) showToast('Full day · reviews, a punish and a game')
+    if (fullDay !== null) showToast('Full day · reviews and a game')
     const saved = fullDay ?? afterMastery
     setStored({ progress: saved, persisted: persisted && saveProgress(saved), at: now })
     if (accountMerged) remoteSaver.schedule(session.user.id, saved)
@@ -309,11 +309,11 @@ export function Root({ initialPrefs, initialPieces }: RootProps) {
   const gamesForRating = session.status === 'in' ? valueOr(account.games, progress.games) : progress.games
   const botRating = useMemo(() => botRatingFor(yourRating(Object.values(gamesForRating), at)), [gamesForRating, at])
   const reports: ProgressReports = {
-    onReview: (key, clean, kind = 'move') => {
+    onReview: (key, clean, opening) => {
       const now = Date.now()
-      change(recordReview(progress, key, clean, now, kind), now)
+      const indexed = opening ? setOpeningIndex(progress, opening.id, opening.keys) : progress
+      change(recordReview(indexed, key, clean, now), now)
     },
-    onPractise: (openingId, keys, punishKeys) => change(setOpeningIndex(progress, openingId, keys, punishKeys), Date.now()),
     onChapter: (openingId, chapterId) => {
       const now = Date.now()
       change(setChapter(progress, openingId, chapterId, now), now, { quiet: true })

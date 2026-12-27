@@ -652,13 +652,16 @@ describe('the due total (the progress page\'s "N due", across openings)', () => 
 });
 
 describe('whether you have practised at all (the progress page\'s empty state)', () => {
-  it('not on a fresh record, nor after only changing the daily goal', () => {
+  it('not on a fresh record, after only changing the daily goal, or after only indexing an opening without reviews', () => {
     expect(hasPractised(emptyProgress())).toBe(false);
     expect(hasPractised(setGoal(emptyProgress(), 10, day(0)))).toBe(false);
+    const indexed = setOpeningIndex(emptyProgress(), 'italian', [E4]);
+    expect(hasPractised(indexed)).toBe(false);
+    // Re-writing the exact same index keys is a reference-preserving no-op.
+    expect(setOpeningIndex(indexed, 'italian', [E4])).toBe(indexed);
   });
 
-  it('once Practice has started an opening, a move has been reviewed, a day has a tally or an opening awaits its rebuild', () => {
-    expect(hasPractised(setOpeningIndex(emptyProgress(), 'italian', []))).toBe(true);
+  it('once a move has been reviewed, a day has a tally or an opening awaits its rebuild', () => {
     expect(hasPractised(recordReview(emptyProgress(), E4, true, day(0)))).toBe(true);
     const tallyOnly = parseProgress(JSON.stringify({ version: 1, moves: {}, index: {}, days: { '2026-10-04': { reviews: 20, goal: 20 } } }));
     expect(hasPractised(tallyOnly)).toBe(true);

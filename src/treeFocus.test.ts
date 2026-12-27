@@ -98,4 +98,21 @@ describe('focusLayout', () => {
     );
     expect(view.edges.map((e) => [e.source, e.target])).toEqual(layout.edges.map((e) => [e.source, e.target]));
   });
+
+  it('preserves unchanged node references and the edges array when only hoveredId changes on the same layout', () => {
+    const layout = layoutBand(band, undefined, 'TB');
+    const first = focusLayout(band, layout, 'a1', null);
+    const hovered = focusLayout(band, layout, 'a1', 'a1x');
+    expect(hovered.edges).toBe(first.edges);
+    for (let i = 0; i < first.nodes.length; i++) {
+      if (first.nodes[i].id === 'a1x') expect(hovered.nodes[i]).not.toBe(first.nodes[i]);
+      else expect(hovered.nodes[i]).toBe(first.nodes[i]);
+    }
+    const cleared = focusLayout(band, layout, 'a1', null);
+    expect(cleared.edges).toBe(first.edges);
+    for (let i = 0; i < hovered.nodes.length; i++) {
+      if (hovered.nodes[i].id === 'a1x') expect(cleared.nodes[i]).not.toBe(hovered.nodes[i]);
+      else expect(cleared.nodes[i]).toBe(hovered.nodes[i]);
+    }
+  });
 });

@@ -1,32 +1,56 @@
 import type { Rng } from '../drill'
+import { localDate } from '../progress/progress'
 import type { Progress } from '../progress/progress'
+import { bandLineKeys } from '../tree/annotations'
+import { oneTree } from '../tree/types'
 import type { OpeningTree } from '../tree/types'
-import { RETRY_AFTER, chooseLine, finishLine, linesOf, noteReview, pickLine, skipLine } from './session'
+import { cachedLinesOf } from './lines'
+import { RETRY_AFTER, chooseLine, finishLine, pickLine, skipLine } from './session'
 import type { PlanEntry, PracticeSession, Stop } from './session'
 
 /**
- * The session plan (practice-fork spec "5. The session plan"; CONTEXT.md): the lines a session drills, known
- * in advance. `planLines` folds the step rule `pickLine`; the rest moves through the plan, which needs neither
- * `rng` nor the time. Every function is pure.
+ * The session plan (CONTEXT.md): all lines a session drills, known in advance, covering the entire current
+ * chapter (or chosen subtree) without an arbitrary mid-chapter cap. `planLines` folds the step rule `pickLine`;
+ * the rest moves through the plan, which needs neither `rng` nor the time. Every function is pure.
  */
 
-/** How many lines one plan holds; lines that come back after a slip are extra. */
-export const PLAN_LINES = 8
+/** Cached per-tree map of leafId -> keys of your moves on that line, plus shared band-line keys. */
+const keysCache = new WeakMap<OpeningTree, { byLeaf: Map<string, string[]>; shared: ReadonlySet<string> }>()
 
-/** `linesOf` per tree: the keys of your moves on each line. */
-const keysCache = new WeakMap<OpeningTree, Map<string, string[]>>()
+function treeKeys(tree: OpeningTree) {
+  let hit = keysCache.get(tree)
+  if (hit === undefined) {
+    const byLeaf = new Map(cachedLinesOf(tree).map((l) => [l.leafId, l.keys]))
+    const shared = new Set(bandLineKeys(tree, oneTree(tree)))
+    hit = { byLeaf, shared }
+    keysCache.set(tree, hit)
+  }
+  return hit
+}
 
 function keysOf(tree: OpeningTree, leafId: string): string[] {
-  let keys = keysCache.get(tree)
-  if (keys === undefined) keysCache.set(tree, (keys = new Map(linesOf(tree).map((l) => [l.leafId, l.keys]))))
-  return keys.get(leafId) ?? []
+  return treeKeys(tree).byLeaf.get(leafId) ?? []
 }
 
 /**
- * The next lines of `session`, at most `PLAN_LINES`: `pickLine` folded over a copy of the session in which
- * each line picked is then played clean (its moves settled, its New moves counted against the allowance).
- * A requested line (`first`) comes first and the fold goes on after it. It makes the `rng` calls of those
- * picks and no others.
+ * Unsettles a leaf's keys when all of its moves are already settled (e.g. clicking an already-clean line in
+ * the chapter tree): drops its chapter-specific keys so the shared trunk still replays fast, or all keys if
+ * the line has none beyond the band line.
+ */
+function ensurePlayable(settled: string[], tree: OpeningTree, leafId: string): string[] {
+  const keys = keysOf(tree, leafId)
+  if (keys.length === 0 || keys.some((k) => !settled.includes(k))) return settled
+  const { shared } = treeKeys(tree)
+  const chapterOwn = keys.filter((k) => !shared.has(k))
+  const toUnsettle = new Set(chapterOwn.length > 0 ? chapterOwn : keys)
+  return settled.filter((k) => !toUnsettle.has(k))
+}
+
+/**
+ * All lines of `session` for the current chapter (or `session.scopeNodeId` subtree): `pickLine` folded over a
+ * simulated session in which each line picked is then played clean (its moves settled). A requested line
+ * (`first`) comes first and the fold goes on after it. Uses precomputed `today` and `Set`s for O(1) lookups so
+ * even 65-line chapters plan in under 2ms.
  */
 export function planLines(
   session: PracticeSession,
@@ -36,29 +60,46 @@ export function planLines(
   rng: Rng,
   first?: string,
 ): PlanEntry[] {
+  const lines = cachedLinesOf(tree)
+  const maxLines = lines.length
   const plan: PlanEntry[] = []
-  let sim = session
+  const today = localDate(now)
+  const settledSet = new Set(session.settled)
+  const plannedLeaves = new Set<string>()
+  let sim: PracticeSession = session
+
   const playClean = (leafId: string) => {
     plan.push({ leafId, state: 'next', retryOf: null })
-    for (const key of keysOf(tree, leafId)) sim = noteReview(sim, progress, key, true)
-    sim = finishLine(sim)
+    plannedLeaves.add(leafId)
+    for (const key of keysOf(tree, leafId)) settledSet.add(key)
+    const skipped = sim.skipped.length > 0 ? sim.skipped.filter((id) => id !== leafId) : sim.skipped
+    sim = { ...sim, lastLine: leafId, current: null, skipped }
   }
+
   if (first !== undefined) {
     sim = chooseLine(sim, first)
     playClean(first)
   }
-  while (plan.length < PLAN_LINES) {
-    const next = pickLine(sim, tree, progress, now, rng)
+
+  while (plan.length < maxLines) {
+    const next = pickLine(sim, tree, progress, now, rng, { today, settledSet, plannedLeaves })
     if (next.leafId === null) break
     sim = next.session
     playClean(next.leafId)
   }
+
   return plan
 }
 
+/** Options for `startPlan`: an explicit starting leaf and/or an updated subtree scope. */
+export interface StartPlanOptions {
+  first?: string
+  scopeNodeId?: string | null
+}
+
 /**
- * A new plan for `session` (the start of Practice, "Keep going", "Learn {goal} more", "Review anyway"), started on
- * its first line. The session itself goes on: its settled moves, allowance and counters stay.
+ * A new plan for `session` (the start of Practice, chapter/subtree switch, "Keep going", "Review anyway"),
+ * started on its first line. The session itself goes on: its settled moves and counters stay.
  */
 export function startPlan(
   session: PracticeSession,
@@ -66,17 +107,62 @@ export function startPlan(
   progress: Progress,
   now: number,
   rng: Rng,
-  first?: string,
+  firstOrOptions?: string | StartPlanOptions,
 ): PracticeSession {
+  const first = typeof firstOrOptions === 'string' ? firstOrOptions : firstOrOptions?.first
+  const scopeNodeId =
+    typeof firstOrOptions === 'object' && firstOrOptions !== null && 'scopeNodeId' in firstOrOptions
+      ? (firstOrOptions.scopeNodeId ?? null)
+      : session.scopeNodeId
   // After "Review anyway" every plan is a request to play moves again, so none stays settled (ADR 0011).
-  const from = session.reviewAnyway ? { ...session, settled: [] } : session
+  let settled = session.reviewAnyway ? [] : session.settled
+  if (first !== undefined) settled = ensurePlayable(settled, tree, first)
+  const from: PracticeSession = { ...session, scopeNodeId, settled }
   return nextPlanned({ ...from, current: null, plan: planLines(from, tree, progress, now, rng, first) }, tree)
 }
 
+/**
+ * Jumps directly to `leafId` within the running session (e.g. clicking any leaf in the chapter tree or map),
+ * even if that line was already learned or completed earlier in the session. Any previously active line reverts
+ * to `'next'` so it stays queued in the plan.
+ */
+export function focusPlannedLine(session: PracticeSession, tree: OpeningTree, leafId: string): PracticeSession {
+  const band = oneTree(tree)
+  if (!Object.hasOwn(band.nodes, leafId) || band.nodes[leafId].children.length > 0) return session
+  if (session.current?.leafId === leafId) return session
+
+  // Revert any active 'now' entry to 'next', except an unfinished ad-hoc replay of an already-completed line
+  // (retryOf === null with another clean/slipped entry for that leaf), which is dropped to avoid ghost duplicates.
+  const plan: PlanEntry[] = []
+  for (let i = 0; i < session.plan.length; i++) {
+    const e = session.plan[i]
+    if (e.state !== 'now') {
+      plan.push(e)
+      continue
+    }
+    const isAdHocReplay =
+      e.retryOf === null &&
+      session.plan.some((other, j) => j !== i && other.leafId === e.leafId && (other.state === 'clean' || other.state === 'slipped'))
+    if (!isAdHocReplay) plan.push({ ...e, state: 'next' })
+  }
+
+  const existingNext = plan.findIndex((e) => e.state === 'next' && e.leafId === leafId)
+  if (existingNext !== -1) {
+    plan[existingNext] = { ...plan[existingNext], state: 'now' }
+  } else {
+    // Always insert strictly after every completed/slipped/skipped entry so the new 'now' entry is the latest
+    // entry for `leafId` (for planRows / planScore) and never shifts earlier indices referenced by `retryOf`.
+    const at = plan.findLastIndex((e) => e.state !== 'next') + 1
+    plan.splice(at, 0, { leafId, state: 'now', retryOf: null })
+  }
+  const settled = ensurePlayable(session.settled, tree, leafId)
+  return { ...chooseLine(session, leafId), plan, settled }
+}
+
 /** Whether the line to `leafId` still has a move for you to play by hand (a line the tree lacks counts as one). */
-function toPlay(tree: OpeningTree, leafId: string, settled: string[]): boolean {
+function toPlay(tree: OpeningTree, leafId: string, settled: ReadonlySet<string>): boolean {
   const keys = keysOf(tree, leafId)
-  return keys.length === 0 || keys.some((k) => !settled.includes(k))
+  return keys.length === 0 || keys.some((k) => !settled.has(k))
 }
 
 /**
@@ -85,7 +171,8 @@ function toPlay(tree: OpeningTree, leafId: string, settled: string[]): boolean {
  * (a line back after a slip whose slipped moves were since played clean in another line).
  */
 export function nextPlanned(s: PracticeSession, tree: OpeningTree): PracticeSession {
-  const left = (e: PlanEntry) => e.state !== 'next' || toPlay(tree, e.leafId, s.settled)
+  const settled = new Set(s.settled)
+  const left = (e: PlanEntry) => e.state !== 'next' || toPlay(tree, e.leafId, settled)
   const i = s.plan.findIndex((e) => e.state === 'next' && left(e))
   // Entries dropped come before any retry that points at them (`retryOf` names a played entry), so no index shifts.
   const plan = s.plan.filter((e, j) => left(e) || (i !== -1 && j > i))
@@ -127,20 +214,25 @@ export function skipPlanned(s: PracticeSession): PracticeSession {
 export type PlanEnd = 'more' | Stop
 
 /**
- * Null while a line is in hand or one is still to come (an entry `nextPlanned` would drop is not). After that, the step rule on the session as it is:
- * 'more' when it finds a line, else its stop ('cap' while New moves remain, else 'caught-up'). An empty first
- * plan ends at once. Only whether a line is found matters, so no `rng` is needed.
+ * Null while a line is in hand or one is still to come (an entry `nextPlanned` would drop is not). After that,
+ * the step rule on the session as it is: 'more' when it finds a line, else its stop ('chapter-done' or
+ * 'caught-up'). In `reviewAnyway`, lines already played clean/slipped in this plan count as done so completing
+ * a Review anyway pass ends with 'chapter-done' or 'caught-up' rather than looping endlessly.
  */
 export function planEnd(s: PracticeSession, tree: OpeningTree, progress: Progress, now: number): PlanEnd | null {
-  if (s.current !== null || s.plan.some((e) => e.state === 'next' && toPlay(tree, e.leafId, s.settled))) return null
-  const { session, leafId } = pickLine(s, tree, progress, now, () => 0)
+  const settledSet = new Set(s.settled)
+  if (s.current !== null || s.plan.some((e) => e.state === 'next' && toPlay(tree, e.leafId, settledSet))) return null
+  const today = localDate(now)
+  const plannedLeaves = s.reviewAnyway
+    ? new Set(s.plan.filter((e) => e.state === 'clean' || e.state === 'slipped').map((e) => e.leafId))
+    : undefined
+  const { session, leafId } = pickLine(s, tree, progress, now, () => 0, { today, settledSet, plannedLeaves })
   return leafId === null ? session.stop : 'more'
 }
 
 /**
  * "Session done · {clean} of {lines} clean": the lines played in this plan, each once and by its latest
- * state, so a line that slipped and then came back clean is clean. Skipped lines are not counted. (After
- * "Review anyway" the weighted picks may plan a line twice; it is still one line here.)
+ * state, so a line that slipped and then came back clean is clean. Skipped lines are not counted.
  */
 export function planScore(plan: PlanEntry[]): { clean: number; lines: number } {
   const latest = new Map<string, boolean>()

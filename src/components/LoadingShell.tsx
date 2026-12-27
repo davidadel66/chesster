@@ -37,7 +37,7 @@ function Shell({ section, className, centre, end, compact, children }: ShellProp
 
 /**
  * A segmented control drawn as it will be, inert (no clicks, no focus, out of the accessibility tree): the gallery's
- * White / Black and Practice's Lines / Punish / Masters, whose own components live in the chunks this shell stands in for.
+ * White / Black toggle, whose own component lives in the chunk this shell stands in for.
  */
 function InertToggle({ labels, pressed, className = 'button-group' }: { labels: string[]; pressed: number; className?: string }) {
   return (
@@ -71,9 +71,8 @@ export function StudyShell({ opening, practice }: { opening: OpeningConfig; prac
     </>
   )
   const board = <span className="skeleton loading-board" data-testid="loading-board" />
-  // Without the side panels, Practice's header has rows under the line's name (the chapter, the plan's dots and
-  // Lines / Punish, wrapping as they will): their places, unseen, so the board lands where its block was. A phone's
-  // header holds only the name and the dots.
+  // Without the side panels, Practice's header has a second row under the line's name (the chapter and the plan's
+  // dots): their places, unseen, so the board lands where its block was. A phone's header holds the name and dots.
   const head =
     !wide && !phone ? (
       <div className="practice-head loading-drill-head">
@@ -81,7 +80,6 @@ export function StudyShell({ opening, practice }: { opening: OpeningConfig; prac
         <div className="practice-head-end">
           <span className="loading-chapter" />
           <span className="loading-dots" />
-          <InertToggle className="button-group practice-kind" labels={['Lines', 'Punish', 'Masters']} pressed={0} />
         </div>
       </div>
     ) : (

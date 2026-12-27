@@ -15,7 +15,6 @@ import { clickMove, status } from './practice';
 
 const TREE = practice.treeOf('italian');
 const BAND = oneTree(TREE);
-const WAIT = { timeout: 15_000 };
 
 const outcome = (page: Page) => page.getByTestId('practice-outcome');
 const live = (page: Page) => page.getByTestId('practice-live');
@@ -212,15 +211,15 @@ const unbroken = (scope: Locator) =>
     return { count: tokens.length, broken: tokens.filter((t) => t.getClientRects().length !== 1).map((t) => t.textContent) };
   });
 
-test('at 1440 no session row or chapter row breaks inside a move', async ({ page }) => {
-  // Every move of yours due today: the plan has eight lines, named with the replies that set them apart.
+test('at 1440 no chapter tree row or chapter row breaks inside a move', async ({ page }) => {
+  // Every move of yours due today: the chapter tree and chapter picker name the replies that set lines apart.
   const keys = [...new Set(linesOf(TREE).flatMap((l) => l.keys))];
   const today = localDate(Date.now());
   await storeProgress(page, { version: 1, moves: Object.fromEntries(keys.map((k) => [k, { state: 'known', clean: 3, due: today, last: Date.now() - 86_400_000 }])), index: {} });
   await openPractice(page);
   const session = page.getByTestId('practice-session');
-  const rows = await unbroken(session.locator('.session-lines'));
-  expect(rows.count, 'the session rows name moves').toBeGreaterThan(0);
+  const rows = await unbroken(session.getByTestId('chapter-tree'));
+  expect(rows.count, 'the chapter tree rows name moves').toBeGreaterThan(0);
   expect(rows.broken).toEqual([]);
   await page.getByTestId('chapter-toggle').click();
   const chapters = await unbroken(page.getByTestId('chapter-list'));
@@ -258,7 +257,7 @@ for (const size of [
   { width: 900, height: 700 },
   { width: 800, height: 900 },
 ]) {
-  test(`${size.width} × ${size.height}, between 761 and 1099px: the board leaves the header’s rows room, so a slip’s line and the actions are in view and nothing scrolls; Masters too`, async ({ page }) => {
+  test(`${size.width} × ${size.height}, between 761 and 1099px: the board leaves the header’s rows room, so a slip’s line and the actions are in view and nothing scrolls`, async ({ page }) => {
     await page.setViewportSize(size);
     await openPractice(page);
     await clickMove(page, 'a2a3');
@@ -275,11 +274,5 @@ for (const size of [
     }
     expect(await scrolls('drill-line'), 'Practice’s shell has nothing to scroll').toBe(false);
     expect(await shell.evaluate((el) => (el as unknown as { scrollTop: number }).scrollTop)).toBe(0);
-
-    await page.getByTestId('practice-kind-masters').click();
-    await expect(page.getByTestId('guess-status')).toHaveText(/Your move|replies/, WAIT);
-    const skip = await boxOf(page.getByTestId('guess-skip'));
-    expect(skip.y + skip.height, 'Masters’ Skip in view').toBeLessThanOrEqual(size.height);
-    expect(await scrolls('guess-line'), 'Masters’ shell has nothing to scroll').toBe(false);
   });
 }

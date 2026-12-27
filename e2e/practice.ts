@@ -9,7 +9,7 @@ import { installFakeSupabase } from './fakes/account';
 import { SCRIPTED_BOT_URL, installScriptedBot, plainBot } from './fakes/engine';
 import type { BotAnswer } from './fakes/engine';
 
-// Practice's helpers, shared by every spec that plays on a shell (Practice, the bot game, Masters) and by
+// Practice's helpers, shared by every spec that plays on a shell (Practice, the bot game) and by
 // e2e/screens.ts: opening Practice or a bot game, reading the moves played back from a shell's SAN `data-line`,
 // the tree's move of yours after them, and playing a line by clicks.
 
@@ -46,7 +46,7 @@ export async function linePlayed(page: Page, testId = 'drill-line'): Promise<{ m
   return { moves: chess.history({ verbose: true }).map((m) => m.from + m.to + (m.promotion ?? '')), fen: chess.fen() };
 }
 
-/** The moves played so far in Practice (or another shell, by its test id: `game-line`, `guess-line`), as UCI. */
+/** The moves played so far in Practice (or another shell, by its test id: `game-line`), as UCI. */
 export async function movesPlayed(page: Page, testId = 'drill-line'): Promise<string[]> {
   return (await linePlayed(page, testId)).moves;
 }
