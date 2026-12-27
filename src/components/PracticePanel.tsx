@@ -29,10 +29,12 @@ import { playItself, replayEnd, takeOver, whoPlays } from '../practice/ply'
 import { lineResult, sessionResult } from '../practice/result'
 import type { PracticeSession } from '../practice/session'
 import { learnHash } from '../route'
+import type { Progress } from '../progress/progress'
 import { play } from '../sound/player'
 import { DONE_AFTER_MS, WRONG_GAIN, useMoveSound, useSoundWhen } from '../sound/useMoveSound'
 import { moveKey } from '../tree/annotations'
 import { formatLine, moveLabel, replayUcis, uciToSan } from '../tree/format'
+import { buildTutorContext } from '../tutor/context'
 import { ChapterMapDialog } from './ChapterMapDialog'
 import { ChapterList, ChapterPicker } from './ChapterPicker'
 import { ChapterTree } from './ChapterTree'
@@ -48,13 +50,15 @@ import { StepIcon } from './StepIcon'
 import { Board } from './StudyBoard'
 import { TypedMove } from './TypedMove'
 import { Unbroken } from './Unbroken'
-import { paintSquares } from './boardMarks'
+import { VoiceCoachControls, VoiceCoachStage } from './VoiceCoach'
+import { checkLayers, lastMoveLayers, paintSquares } from './boardMarks'
 import type { SquareLayer } from './boardMarks'
 import { noteFor } from './lineView'
 import { skipToControls } from './skipToControls'
 import { useBoardInput, useTypedMove } from './useBoardInput'
 import { usePopover } from './usePopover'
 import { useSessionSheet } from './useSessionSheet'
+import { useVoiceCoach } from './useVoiceCoach'
 import { useWide } from './useWide'
 
 /** design-v2 §4.3 / inventory §1.10 timings. */
@@ -147,11 +151,14 @@ interface PracticePanelProps {
   onPickLine: (leafId: string) => void
   /** Focus practice on a branch subtree (`nodeId`), or clear scope (`null`). */
   onScope: (nodeId: string | null) => void
+  /** Read-only study progress for Voice Coach context & anti-spoiler checks. */
+  progress?: Progress
 }
 
-/** The last legal wrong attempt at a ply: its SAN and what it costs (null when no data covers it). */
+/** The last legal wrong attempt at a ply: its UCI, SAN and what it costs (null when no data covers it). */
 interface Tried {
   ply: number
+  uci: string
   san: string
   consequence: Consequence | null
 }
@@ -189,6 +196,7 @@ export function PracticePanel({
   onNextChapter,
   onPickLine,
   onScope,
+  progress,
 }: PracticePanelProps) {
   const { config, tree, evals, notes } = useOpeningData()
   const side = config.learner // you; the opponent plays the other side
@@ -328,13 +336,82 @@ export function PracticePanel({
   const whyPly = reviewing && shownPly > 0 && shownPly - 1 !== toAnswer && offeredNote(shownPly - 1) !== undefined ? shownPly - 1 : lastHand
   const whyNote = offeredNote(whyPly)
 
+  // The header's name (practice-fork spec "Line names"): from the first move, and still there when the line completes.
+  const namedId = session.current?.leafId ?? completed?.leafId
+  const named = useMemo(() => (namedId === undefined ? null : practiceName(tree, namedId)), [tree, namedId])
+
+  // The slip (practice-fork spec §8): after a wrong attempt, the tried move struck through, "not quite" and
+  // what it costs, until the right move is played; a move as good as the taught one says so instead, in a neutral
+  // tone (easier-learning 05). Nothing here names the taught move.
+  const lastTry = wrong && tried !== null && tried.ply === ply ? tried : null
+  const slipCost = lastTry?.consequence ?? null
+  const alsoGoodNow = slipCost?.kind === 'equal'
+
+  // Live, spoiler-safe TutorContext & Voice Coach hook:
+  // Anti-spoiler holds across the entire unanswered Practice drill (including history review and paused replay)
+  // until the learner reveals the move via Hint or completes the line.
+  const answerHidden = !complete && !(yourMove && moveShown)
+  const chapterList = chapters.list
+  const currentChapterId = chapters.current
+  const tutorContext = useMemo(() => {
+    const activeChapter = chapterList.find((c) => c.chapter.id === currentChapterId)
+    const activeSlip = wrong && tried !== null && tried.ply === ply ? tried : null
+    return buildTutorContext({
+      mode: 'practice',
+      config,
+      tree,
+      notes,
+      evals,
+      progress,
+      movesUci: drill.moves,
+      viewPly,
+      activeNodeId: namedId ?? null,
+      answerHidden,
+      expectedMoveUci: expectedMove(drill),
+      chapter: activeChapter
+        ? {
+            nodeId: activeChapter.chapter.nodeId,
+            name: activeChapter.chapter.name,
+            move: activeChapter.chapter.reply,
+            learned: activeChapter.learned,
+            total: activeChapter.total,
+          }
+        : null,
+      chapterTree,
+      lastSlip:
+        activeSlip !== null
+          ? {
+              triedUci: activeSlip.uci,
+              triedSan: activeSlip.san,
+              ...(activeSlip.consequence?.text ? { note: activeSlip.consequence.text } : {}),
+            }
+          : null,
+      fork: forkVisible ? fork : null,
+    })
+  }, [chapterList, currentChapterId, wrong, tried, ply, config, tree, notes, evals, progress, drill, viewPly, namedId, answerHidden, chapterTree, forkVisible, fork])
+  const coach = useVoiceCoach({
+    context: tutorContext,
+    tree,
+    evals,
+    notes,
+    chapterTree,
+    progress,
+    onNavigate: (dir) => {
+      if (dir.action === 'scope_branch' && dir.nodeId) onScope(dir.nodeId)
+      else if (dir.action === 'clear_scope') onScope(null)
+      else if (dir.action === 'jump_line' && dir.nodeId) onPickLine(dir.nodeId)
+    },
+  })
+  const demoActive = coach.demo !== null
+  const boardFen = coach.demoFen ?? shownFen
+
   // Timers call the latest props through effect events; a newer drill state cancels a pending one.
   // A ply that plays itself (the opponent's, or yours when settled) is no review.
   const selfDelay = replaying ? (ply === 0 ? REPLAY_START_MS : REPLAY_PLY_MS) : forkPause ? FORK_PAUSE_MS : OPPONENT_MS
-  // Stepping back or opening the chapter map/popover pauses every timer (including fast replay and forkPause);
+  // Stepping back, opening the chapter map/popover, or an active Voice Coach pauses every timer (including fast replay and forkPause);
   // an open note or phone sheet holds the normal reply while letting replay/forkPause finish.
   const selfPlay = useEffectEvent(() => onDrill(playItself(drill, rng), soFar(hand)))
-  const held = reviewing || mapDialogOpen || treePopoverOpen || ((noteOpen || sheet.open) && !replaying && !forkPause)
+  const held = reviewing || mapDialogOpen || treePopoverOpen || coach.active || ((noteOpen || sheet.open) && !replaying && !forkPause)
   useEffect(() => {
     if (!playsItself || held) return
     const timer = setTimeout(selfPlay, selfDelay)
@@ -344,8 +421,18 @@ export function PracticePanel({
   // Skip the replay: Space, Enter, → (when at live ply) or a click on the board goes to the first ply that waits for you.
   const skipReplay = () => onDrill(takeOver(drill, settled, rng), soFar(hand))
 
-  // Step through history (← / → / Home / End) and skip replay when at live ply.
+  // Step through history (← / → / Home / End), step Coach demo frames when active, and skip replay when at live ply.
   useWindowKey((e) => {
+    if (demoActive) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        coach.stepDemoBack()
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        coach.stepDemoForward()
+      }
+      return
+    }
     if (e.key === 'ArrowLeft') {
       if (shownPly > 0) {
         e.preventDefault()
@@ -396,13 +483,13 @@ export function PracticePanel({
   // The move rung plays the move by itself, but not a New move's: that one you play (ADR 0013). Whether the move
   // is New doesn't change while it waits: its review is written only once it's played.
   useEffect(() => {
-    if (!moveShown || !yourMove || newMove || reviewing || sheet.open || mapDialogOpen || treePopoverOpen) return
+    if (!moveShown || !yourMove || newMove || reviewing || sheet.open || mapDialogOpen || treePopoverOpen || coach.active) return
     const timer = setTimeout(playMoveRung, SHOW_MOVE_MS)
     return () => clearTimeout(timer)
-  }, [moveShown, ply, yourMove, newMove, reviewing, sheet.open, mapDialogOpen, treePopoverOpen])
+  }, [moveShown, ply, yourMove, newMove, reviewing, sheet.open, mapDialogOpen, treePopoverOpen, coach.active])
 
-  // After the plan's last line nothing follows by itself; an open note, history inspection, dialog or hovering post-line actions holds auto-advance.
-  const autoAdvancing = complete && !stopped && !noteOpen && !sheet.open && !reviewing && !mapDialogOpen && !treePopoverOpen && !nextPaused
+  // After the plan's last line nothing follows by itself; an open note, history inspection, dialog, active Voice Coach or hovering post-line actions holds auto-advance.
+  const autoAdvancing = complete && !stopped && !noteOpen && !sheet.open && !reviewing && !mapDialogOpen && !treePopoverOpen && !nextPaused && !coach.active
   const nextLine = useEffectEvent(() => onNextLine())
   useEffect(() => {
     if (!autoAdvancing) return
@@ -431,15 +518,32 @@ export function PracticePanel({
   const ownPrimary = next === null
   // Enter is the next step: Next after a line, else a stop's one action (a button or link in focus keeps the key).
   useWindowKey((e) => {
-    if (reviewing || (!complete && !stopped) || e.key !== 'Enter') return
+    if (demoActive || reviewing || (!complete && !stopped) || e.key !== 'Enter') return
     e.preventDefault()
     if (stopAction !== null) stopAction()
     else onNextLine()
   })
 
-  // Escape closes an open note first, else exits history inspection back to live.
+  // Escape stops active Voice Coach / exits Coach demo cleanly before closing an open note or history inspection.
   useWindowKey((e) => {
-    if (e.key !== 'Escape') return
+    if (e.key !== 'Escape' || mapDialogOpen || treePopoverOpen) return
+    if (coach.phase === 'listening' || coach.phase === 'transcribing' || coach.phase === 'thinking' || coach.phase === 'speaking') {
+      coach.stop()
+      if (demoActive) coach.exitDemo()
+      return
+    }
+    if (demoActive) {
+      coach.exitDemo()
+      return
+    }
+    if (coach.coachMarks !== null) {
+      coach.clearMarks()
+      return
+    }
+    if (coach.errorMessage !== null) {
+      coach.dismissError()
+      return
+    }
     if (noteOpen) setNoteAt(null)
     else if (reviewing) setViewPly(null)
   })
@@ -469,7 +573,7 @@ export function PracticePanel({
     // move as good as the taught one is said in a neutral tone; any other flashes the target, and it is the move's
     // slip if none came before.
     const attempt =
-      next.lastResult === 'wrong' && expected !== null ? { san: uciToSan(drill.fen, uci), consequence: judgeTry(evals, drill.fen, expected, uci, side) } : null
+      next.lastResult === 'wrong' && expected !== null ? { uci, san: uciToSan(drill.fen, uci), consequence: judgeTry(evals, drill.fen, expected, uci, side) } : null
     const alsoGood = attempt?.consequence?.kind === 'equal'
     const after = alsoGood ? { ...attemptsHere, alsoGood } : { ...attemptsHere, notAlsoGood: true }
     if (!alsoGood) {
@@ -482,10 +586,11 @@ export function PracticePanel({
     return false
   }
 
-  // Your board input: disabled while inspecting history so pieces can't accidentally slip on an old position.
-  const input = useBoardInput({ fen: shownFen, side, yourMove: yourMove && !reviewing, onTry: tryMove })
-  // Clicking the board while inspecting history snaps straight back to live; during replay/forkPause skips replay.
-  const onSquareClick = (args: SquareHandlerArgs) => (reviewing ? stepLive() : skippable ? skipReplay() : input.options.onSquareClick(args))
+  // Your board input: disabled while inspecting history or viewing a Coach demo so pieces can't accidentally slip.
+  const input = useBoardInput({ fen: boardFen, side, yourMove: yourMove && !reviewing && !demoActive, onTry: tryMove })
+  // Clicking the board exits a Coach demo cleanly, snaps back to live when reviewing history, or skips replay.
+  const onSquareClick = (args: SquareHandlerArgs) =>
+    demoActive ? coach.exitDemo() : reviewing ? stepLive() : skippable ? skipReplay() : input.options.onSquareClick(args)
 
   /** A move typed in the field: closed, then tried as a drop is (a wrong one's slip line then shows). */
   const typed = (uci: string) => {
@@ -502,37 +607,41 @@ export function PracticePanel({
     setPressed({ ply, asked })
   }
 
-  // W, H and S (ui-ux 4.4): Why, Hint and Skip, through the key filter. During replay, S skips replay first.
+  // V, W, H and S (ui-ux 4.4): Voice coach, Why, Hint and Skip, through the key filter. During replay, S skips replay first.
   const playing = !stopped && !complete
-  const canHint = playing && !reviewing && rungs.next !== null && yourMove && expected !== null
+  const canHint = playing && !reviewing && !demoActive && rungs.next !== null && yourMove && expected !== null
   // "/" opens the move field on your move (ui-ux 8.2); it closes with the move played, or when the ply moves on.
-  const typedMove = useTypedMove(ply, playing && !reviewing && yourMove && expected !== null)
+  const typedMove = useTypedMove(ply, playing && !reviewing && !demoActive && yourMove && expected !== null)
   useWindowKey((e) => {
-    if (whyNote !== undefined && isShortcut(e, 'w')) {
+    if (isShortcut(e, 'v')) {
+      e.preventDefault()
+      coach.toggleVoice()
+    } else if (whyNote !== undefined && isShortcut(e, 'w')) {
       e.preventDefault()
       toggleNote(whyPly)
     } else if (canHint && isShortcut(e, 'h')) {
       e.preventDefault()
       hint()
-    } else if (playing && isShortcut(e, 's')) {
+    } else if (playing && !demoActive && isShortcut(e, 's')) {
       e.preventDefault()
       if (!reviewing && skippable) skipReplay()
       else onSkip()
     }
   })
 
-  // The board's square layers: last move at shownPly, picked piece, wrong flash, legal destinations, check glow,
-  // and hint rings (only when at live ply).
-  const layers: SquareLayer[] = input.layers(shownPly > 0 ? drill.moves[shownPly - 1] : null)
-  if (!reviewing && yourMove && expected !== null) {
-    if (rungs.shown.includes('piece') || moveShown) layers.push([expected.slice(0, 2), RING])
-    if (moveShown) layers.push([expected.slice(2, 4), RING])
-  }
-  const squareStyles = paintSquares(layers)
+  // The board's square layers: during Coach demo show only demo move + check; else last move, picked piece, wrong flash,
+  // legal destinations, check glow, and hint rings (only when at live ply).
+  const squareStyles = demoActive
+    ? paintSquares([...lastMoveLayers(coach.demoLastMoveUci), ...checkLayers(boardFen)])
+    : (() => {
+        const layers: SquareLayer[] = input.layers(shownPly > 0 ? drill.moves[shownPly - 1] : null)
+        if (!reviewing && yourMove && expected !== null) {
+          if (rungs.shown.includes('piece') || moveShown) layers.push([expected.slice(0, 2), RING])
+          if (moveShown) layers.push([expected.slice(2, 4), RING])
+        }
+        return paintSquares(layers)
+      })()
 
-  // The header's name (practice-fork spec "Line names"): from the first move, and still there when the line completes.
-  const namedId = session.current?.leafId ?? completed?.leafId
-  const named = useMemo(() => (namedId === undefined ? null : practiceName(tree, namedId)), [tree, namedId])
   // A line back after a slip: the active ('now') entry, or the entry just completed, is a retry.
   const activeEntry =
     session.plan.find((e) => e.state === 'now') ??
@@ -540,13 +649,6 @@ export function PracticePanel({
       ? session.plan.findLast((e) => e.leafId === completed.leafId && (e.state === 'clean' || e.state === 'slipped'))
       : undefined)
   const again = activeEntry?.retryOf != null
-
-  // The slip (practice-fork spec §8): after a wrong attempt, the tried move struck through, "not quite" and
-  // what it costs, until the right move is played; a move as good as the taught one says so instead, in a neutral
-  // tone (easier-learning 05). Nothing here names the taught move.
-  const lastTry = wrong && tried !== null && tried.ply === ply ? tried : null
-  const slipCost = lastTry?.consequence ?? null
-  const alsoGoodNow = slipCost?.kind === 'equal'
 
   // The status, announced by a visually hidden live region: the turn, a wrong attempt, the result, the stop.
   // What shows instead is the board, the cue and the foot's result (ADR 0015).
@@ -802,19 +904,22 @@ export function PracticePanel({
             )}
           </SessionSheet>
         )}
-        <div className="practice-board" data-reviewing={reviewing || undefined}>
+        <VoiceCoachControls coach={coach} context={tutorContext} variant="practice" />
+        <div className="practice-board" data-reviewing={reviewing || undefined} data-coach-demo={demoActive || undefined}>
           <Board
-            fen={shownFen}
+            fen={boardFen}
             orientation={side}
+            coachMarks={coach.coachMarks}
             options={{
               id: 'practice',
               ...input.options,
               onSquareClick,
               squareStyles,
-              ...(reduced ? { showAnimations: false } : !reviewing && replayed ? { animationDurationInMs: REPLAY_ANIMATION_MS } : {}),
+              ...(reduced ? { showAnimations: false } : !reviewing && !demoActive && replayed ? { animationDurationInMs: REPLAY_ANIMATION_MS } : {}),
             }}
           >
-            {fork && forkVisible && <ForkOverlay fork={fork} orientation={side} now={shownPly > fork.ply} />}
+            {fork && forkVisible && !demoActive && <ForkOverlay fork={fork} orientation={side} now={shownPly > fork.ply} />}
+            <VoiceCoachStage coach={coach} mode="practice" />
           </Board>
         </div>
         <PracticeFoot

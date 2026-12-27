@@ -4,10 +4,13 @@ import { useOpeningData } from '../data/registry'
 import { lichessAnalysisUrl } from '../game/score'
 import { isShortcut, useWindowKey } from '../keys'
 import { prefersReducedMotion } from '../motion'
+import type { Progress } from '../progress/progress'
 import { useMoveSound } from '../sound/useMoveSound'
 import { formatPercent, lineMoves, moveLabel } from '../tree/format'
 import { oneTree } from '../tree/types'
 import type { OpeningTree, TreeNode } from '../tree/types'
+import { buildTutorContext } from '../tutor/context'
+import { checkLayers, lastMoveLayers, paintSquares } from './boardMarks'
 import { isMainLine, lineView, nodeAtPly, openingNameAt } from './lineView'
 import { MaterialRow } from './MaterialRow'
 import { MoveNote } from './MoveNote'
@@ -17,6 +20,8 @@ import { optionArrows, optionsAt } from './replyOptions'
 import { StepIcon } from './StepIcon'
 import { StudyBoard } from './StudyBoard'
 import { useMediaQuery } from './useMediaQuery'
+import { useVoiceCoach } from './useVoiceCoach'
+import { VoiceCoachControls, VoiceCoachStage } from './VoiceCoach'
 
 export const REPLAY_START_DELAY_MS = 500
 export const REPLAY_STEP_MS = 900
@@ -48,6 +53,7 @@ interface ExplorePanelProps {
   treeToggle?: ReactNode // the "Tree" toggle, above the board, when the tree is a drawer (≤ 1180px)
   flipped: boolean // the board turned round (F, or the flip button): your opponent's side at the bottom
   onFlip: () => void
+  progress?: Progress
 }
 
 /**
@@ -67,11 +73,13 @@ export function ExplorePanel({
   treeToggle,
   flipped,
   onFlip,
+  progress,
 }: ExplorePanelProps) {
   const { config, evals, notes } = useOpeningData()
   const graph = useMemo(() => oneTree(tree), [tree])
   const node = graph.nodes[nodeId]
   const moves = useMemo(() => lineMoves(tree, graph, nodeId), [tree, graph, nodeId])
+  const movesUci = useMemo(() => moves.map((m) => m.uci), [moves])
   const last = moves.length - 1
   const start = replayStart(node, moves.length)
   const [reducedMotion] = useState(prefersReducedMotion)
@@ -81,6 +89,34 @@ export function ExplorePanel({
   // Board sound (ADR 0016): a step forward by one ply (→, a step icon, the branch replay) knocks as the piece lands.
   const shown = useMemo(() => moves.slice(0, cursor + 1).map((m) => m.uci), [moves, cursor])
   useMoveSound(shown, { landMs: BOARD_ANIMATION_MS })
+
+  // The note names the opening reached at the cursor, and badges the most-played reply.
+  const atCursor = nodeAtPly(tree, graph, nodeId, cursor)
+
+  const tutorContext = useMemo(
+    () =>
+      buildTutorContext({
+        mode: 'explore',
+        config,
+        tree,
+        notes,
+        evals,
+        progress,
+        movesUci,
+        viewPly: cursor + 1,
+        activeNodeId: atCursor?.id ?? nodeId,
+        answerHidden: false,
+      }),
+    [config, tree, notes, evals, progress, movesUci, cursor, atCursor, nodeId],
+  )
+  const coach = useVoiceCoach({
+    context: tutorContext,
+    tree,
+    evals,
+    notes,
+    progress,
+  })
+  const demoActive = coach.demo !== null
 
   /**
    * Every cursor move. One that changes the row of replies also drops the hovered cell: it is gone from under the
@@ -98,20 +134,56 @@ export function ExplorePanel({
     if (cursor + 1 >= last) setAutoplay(false)
   })
   useEffect(() => {
-    if (!autoplay) return
+    if (!autoplay || coach.active) return
     const timer = setTimeout(() => advance(), cursor === start ? REPLAY_START_DELAY_MS : REPLAY_STEP_MS)
     return () => clearTimeout(timer)
-  }, [autoplay, cursor, start])
+  }, [autoplay, cursor, start, coach.active])
 
-  /** Manual navigation cancels the replay for good, then applies its own cursor change. */
+  /** Manual navigation cancels the replay (and any active Coach demo) for good, then applies its own cursor change. */
   const navigate = (next: number | ((c: number) => number)) => {
     setAutoplay(false)
+    if (demoActive) coach.exitDemo()
     moveCursor(typeof next === 'function' ? next(cursor) : next)
   }
 
-  // ← → Home End step through the line, F flips the board (ui-ux 4.4), through the one key filter.
+  // ← → Home End step through the line, F flips the board, V toggles Voice Coach, Esc stops Coach / demo.
   useWindowKey((e) => {
+    if (isShortcut(e, 'v')) {
+      e.preventDefault()
+      coach.toggleVoice()
+      return
+    }
+    if (e.key === 'Escape') {
+      if (coach.phase === 'listening' || coach.phase === 'transcribing' || coach.phase === 'thinking' || coach.phase === 'speaking') {
+        coach.stop()
+        if (demoActive) coach.exitDemo()
+        return
+      }
+      if (demoActive) {
+        coach.exitDemo()
+        return
+      }
+      if (coach.coachMarks !== null) {
+        coach.clearMarks()
+        return
+      }
+      if (coach.errorMessage !== null) {
+        coach.dismissError()
+        return
+      }
+      return
+    }
     if (isShortcut(e, 'f')) return onFlip()
+    if (demoActive) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        coach.stepDemoBack()
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        coach.stepDemoForward()
+      }
+      return
+    }
     const next: Record<string, (c: number) => number> = {
       ArrowLeft: (c) => Math.max(-1, c - 1),
       ArrowRight: (c) => Math.min(last, c + 1),
@@ -136,18 +208,21 @@ export function ExplorePanel({
 
   const replay = () => {
     if (start === null) return
+    if (demoActive) coach.exitDemo()
     moveCursor(start)
     setAutoplay(true)
   }
 
   const openingName = node.opening ? node.opening.name : 'Unnamed line'
-  // The note names the opening reached at the cursor, and badges the most-played reply.
-  const atCursor = nodeAtPly(tree, graph, nodeId, cursor)
   // The replies at the cursor: cells under the board, and arrows when the board shows their position.
   const at = optionsAt(tree, graph, nodeId, cursor)
   const hovered = at.options.some((o) => o.id === hoveredOption) ? hoveredOption : null
   const view = lineView(moves, cursor, evals, notes)
-  const arrows = at.onBoard ? optionArrows(at.options, hovered) : []
+  const arrows = !demoActive && at.onBoard ? optionArrows(at.options, hovered) : []
+  const boardFen = coach.demoFen ?? view.fen
+  const boardSquareStyles = demoActive
+    ? paintSquares([...lastMoveLayers(coach.demoLastMoveUci), ...checkLayers(boardFen)])
+    : view.squareStyles
   // The board faces your side unless flipped; the material rows follow it: the top side's on top.
   const you = config.learner
   const opponent = you === 'white' ? 'black' : 'white'
@@ -167,20 +242,31 @@ export function ExplorePanel({
   return (
     <>
       <section className="study">
-        {treeToggle && <div className="study-bar">{treeToggle}</div>}
+        {treeToggle ? (
+          <div className="study-bar">
+            {treeToggle}
+            <VoiceCoachControls coach={coach} context={tutorContext} variant="explore" />
+          </div>
+        ) : (
+          <VoiceCoachControls coach={coach} context={tutorContext} variant="explore" />
+        )}
         <StudyBoard
-          fen={view.fen}
+          fen={boardFen}
           evaluation={view.evaluation}
           orientation={bottom}
+          coachMarks={coach.coachMarks}
           options={{
             id: 'explore',
             allowDragging: false,
-            squareStyles: view.squareStyles,
-            showAnimations: true,
+            squareStyles: boardSquareStyles,
+            showAnimations: !reducedMotion,
             animationDurationInMs: BOARD_ANIMATION_MS,
             arrows, // the replies' (Board draws every arrow opaque, its colour carrying its alpha)
+            ...(demoActive ? { onSquareClick: () => coach.exitDemo() } : {}),
           }}
-        />
+        >
+          <VoiceCoachStage coach={coach} mode="explore" />
+        </StudyBoard>
         <ReplyChips
           options={at.options}
           hoveredId={hovered}

@@ -490,6 +490,7 @@ export default function App({
             botRating={botRating}
             flipped={flipped}
             onFlip={() => setFlipped((f) => !f)}
+            progress={progress}
           />
         </main>
       ) : (
@@ -521,6 +522,7 @@ export default function App({
             onNextChapter={goNextChapter}
             onPickLine={pickLine}
             onScope={scopeBranch}
+            progress={progress}
           />
         </main>
       )}
