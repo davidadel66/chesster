@@ -21,10 +21,10 @@ const BAND = oneTree(TREE);
 
 const TUTOR_CONFIGURED_STATUS = {
   configured: true,
-  chatModel: 'google/gemini-2.5-flash',
-  sttModel: 'openai/whisper-1',
-  ttsModel: 'mistralai/voxtral-mini-tts-2603',
-  ttsVoice: 'en_paul_neutral',
+  chatModel: 'google/gemini-4-hydrogen',
+  sttModel: 'openai/gpt-transcribe',
+  ttsModel: 'elevenlabs/eleven-v4-turbo',
+  ttsVoice: 'george',
 };
 
 const TUTOR_UNCONFIGURED_STATUS = {

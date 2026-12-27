@@ -17,7 +17,7 @@ import type {
   OpenRouterToolSpec,
 } from './openrouter.ts'
 
-export const UNCONFIGURED_MESSAGE = 'Set OPENROUTER_API_KEY in .env.local to enable the voice coach.'
+export const UNCONFIGURED_MESSAGE = 'Set OPENROUTER_API_KEY in .env or .env.local to enable the voice coach.'
 
 export const MAX_CHAT_MESSAGES = 64
 export const MAX_CHAT_TOOLS = 32

@@ -24,6 +24,7 @@ dist-ssr
 *.sw?
 
 # Project
+.env
 .env.local
 scripts/.cache
 test-results

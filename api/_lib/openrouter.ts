@@ -11,10 +11,10 @@ export const OPENROUTER_CHAT_ENDPOINT = 'https://openrouter.ai/api/v1/chat/compl
 export const OPENROUTER_STT_ENDPOINT = 'https://openrouter.ai/api/v1/audio/transcriptions'
 export const OPENROUTER_TTS_ENDPOINT = 'https://openrouter.ai/api/v1/audio/speech'
 
-export const DEFAULT_CHAT_MODEL = 'google/gemini-2.5-flash'
-export const DEFAULT_STT_MODEL = 'openai/whisper-1'
-export const DEFAULT_TTS_MODEL = 'mistralai/voxtral-mini-tts-2603'
-export const DEFAULT_TTS_VOICE = 'en_paul_neutral'
+export const DEFAULT_CHAT_MODEL = 'google/gemini-4-hydrogen'
+export const DEFAULT_STT_MODEL = 'openai/gpt-transcribe'
+export const DEFAULT_TTS_MODEL = 'elevenlabs/eleven-v4-turbo'
+export const DEFAULT_TTS_VOICE = 'george'
 export const DEFAULT_REFERER = 'https://chesster.app'
 export const DEFAULT_TITLE = 'Chesster'
 export const DEFAULT_MAX_TOKENS = 1024
@@ -157,7 +157,7 @@ export async function* streamOpenRouterChat(
 ): AsyncGenerator<OpenRouterStreamChunk> {
   const apiKey = trimmed(options.apiKey)
   if (!apiKey) {
-    yield failed('No API key. Set OPENROUTER_API_KEY in .env.local to enable the voice coach.')
+    yield failed('No API key. Set OPENROUTER_API_KEY in .env or .env.local to enable the voice coach.')
     return
   }
 
@@ -242,7 +242,7 @@ export async function transcribeOpenRouterAudio(
 ): Promise<OpenRouterTranscribeResult> {
   const apiKey = trimmed(options.apiKey)
   if (!apiKey) {
-    throw new OpenRouterError('Set OPENROUTER_API_KEY in .env.local to enable the voice coach.', 503, 'unconfigured')
+    throw new OpenRouterError('Set OPENROUTER_API_KEY in .env or .env.local to enable the voice coach.', 503, 'unconfigured')
   }
 
   const payload: Record<string, unknown> = {
@@ -290,6 +290,20 @@ export async function transcribeOpenRouterAudio(
   return usage ? { text: record.text, usage } : { text: record.text }
 }
 
+/** Whether a TTS model slug accepts the top-level `instructions` delivery parameter on OpenRouter. */
+export function supportsSpeechInstructions(model: string): boolean {
+  const lower = model.toLowerCase()
+  return lower.startsWith('openai/') || lower.startsWith('google/gemini')
+}
+
+/** Whether a TTS model slug accepts the top-level `speed` multiplier on OpenRouter. */
+export function supportsSpeechSpeed(model: string): boolean {
+  const lower = model.toLowerCase()
+  if (lower.startsWith('elevenlabs/eleven-v4')) return false
+  if (lower.startsWith('heygen/')) return false
+  return true
+}
+
 /**
  * Synthesizes speech audio via OpenRouter's Text-to-Speech endpoint and returns raw audio bytes.
  * Retries transient faults (408/429/5xx and network errors).
@@ -301,17 +315,22 @@ export async function synthesizeOpenRouterSpeech(
 ): Promise<ArrayBuffer> {
   const apiKey = trimmed(options.apiKey)
   if (!apiKey) {
-    throw new OpenRouterError('Set OPENROUTER_API_KEY in .env.local to enable the voice coach.', 503, 'unconfigured')
+    throw new OpenRouterError('Set OPENROUTER_API_KEY in .env or .env.local to enable the voice coach.', 503, 'unconfigured')
   }
 
+  const model = trimmed(request.model) ?? DEFAULT_TTS_MODEL
   const payload: Record<string, unknown> = {
-    model: trimmed(request.model) ?? DEFAULT_TTS_MODEL,
+    model,
     input: request.input,
     voice: trimmed(request.voice) ?? DEFAULT_TTS_VOICE,
     response_format: request.responseFormat ?? 'mp3',
   }
-  if (request.instructions) payload.instructions = request.instructions
-  if (request.speed !== undefined) payload.speed = request.speed
+  if (request.instructions && supportsSpeechInstructions(model)) {
+    payload.instructions = request.instructions
+  }
+  if (request.speed !== undefined && supportsSpeechSpeed(model)) {
+    payload.speed = request.speed
+  }
 
   const response = await fetchWithRetry(
     OPENROUTER_TTS_ENDPOINT,

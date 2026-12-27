@@ -311,8 +311,6 @@ describe('POST /api/tutor/speak', () => {
       input: 'Castle kingside now.',
       voice: DEFAULT_TTS_VOICE,
       response_format: 'mp3',
-      instructions: 'Encouraging coach.',
-      speed: 1.0,
     })
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(mp3)
   })

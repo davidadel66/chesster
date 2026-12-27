@@ -39,7 +39,7 @@ function chunkGraph(): Plugin {
   }
 }
 
-/** Handles /api/tutor/{status,chat,transcribe,speak} directly in `npm run dev` using server-only `.env.local` values. */
+/** Handles /api/tutor/{status,chat,transcribe,speak} directly in `npm run dev` using server-only `.env` / `.env.local` values. */
 function tutorApiProxy(): Plugin {
   let mode = 'development'
   let envDir = process.cwd()

@@ -33,17 +33,17 @@ describe('voice helpers', () => {
       new Response(
         JSON.stringify({
           configured: true,
-          chatModel: 'google/gemini-2.5-flash',
-          sttModel: 'openai/whisper-1',
-          ttsModel: 'mistralai/voxtral-mini-tts-2603',
-          ttsVoice: 'en_paul_neutral',
+          chatModel: 'google/gemini-4-hydrogen',
+          sttModel: 'openai/gpt-transcribe',
+          ttsModel: 'elevenlabs/eleven-v4-turbo',
+          ttsVoice: 'george',
         }),
         { status: 200, headers: { 'content-type': 'application/json' } },
       ),
     )
     const status = await checkTutorStatus({ fetch: okFetch as unknown as typeof fetch })
     expect(status.configured).toBe(true)
-    expect(status.ttsVoice).toBe('en_paul_neutral')
+    expect(status.ttsVoice).toBe('george')
 
     const errFetch = vi.fn(async () => {
       throw new Error('offline')

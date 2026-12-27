@@ -100,7 +100,7 @@ describe('streamOpenRouterChat', () => {
       {
         type: 'finish',
         reason: 'error',
-        error: 'No API key. Set OPENROUTER_API_KEY in .env.local to enable the voice coach.',
+        error: 'No API key. Set OPENROUTER_API_KEY in .env or .env.local to enable the voice coach.',
       },
     ])
   })
@@ -605,7 +605,7 @@ describe('synthesizeOpenRouterSpeech', () => {
     })
   })
 
-  it('posts JSON payload and returns raw MP3 ArrayBuffer', async () => {
+  it('omits unsupported instructions/speed on default ElevenLabs v4 Turbo and forwards them for OpenAI TTS', async () => {
     const mp3Bytes = new Uint8Array([0x49, 0x44, 0x33, 0x04, 0x00, 0x01, 0x02])
     let capturedUrl = ''
     let capturedBody: Record<string, unknown> = {}
@@ -635,10 +635,38 @@ describe('synthesizeOpenRouterSpeech', () => {
       input: 'Bishop to d3 defends e4.',
       voice: DEFAULT_TTS_VOICE,
       response_format: 'mp3',
+    })
+    expect(new Uint8Array(audio)).toEqual(mp3Bytes)
+
+    let openaiBody: Record<string, unknown> = {}
+    await synthesizeOpenRouterSpeech(
+      {
+        model: 'openai/gpt-4o-mini-tts',
+        voice: 'alloy',
+        input: 'Bishop to d3 defends e4.',
+        instructions: 'Warm and crisp chess coach.',
+        speed: 1.05,
+      },
+      {
+        apiKey: 'sk-or-tts',
+        fetch: async (_input, init) => {
+          openaiBody = JSON.parse(String(init?.body)) as Record<string, unknown>
+          return new Response(mp3Bytes, {
+            status: 200,
+            headers: { 'content-type': 'audio/mpeg' },
+          })
+        },
+      },
+    )
+
+    expect(openaiBody).toEqual({
+      model: 'openai/gpt-4o-mini-tts',
+      input: 'Bishop to d3 defends e4.',
+      voice: 'alloy',
+      response_format: 'mp3',
       instructions: 'Warm and crisp chess coach.',
       speed: 1.05,
     })
-    expect(new Uint8Array(audio)).toEqual(mp3Bytes)
   })
 
   it('retries 429 and propagates upstream errors or empty audio failures', async () => {

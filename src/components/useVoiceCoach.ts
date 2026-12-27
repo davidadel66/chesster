@@ -84,7 +84,7 @@ export interface VoiceCoachState {
 }
 
 export const CAPTIONS_STORAGE_KEY = 'chesster.coach.captions'
-export const UNCONFIGURED_WHISPER = 'Set OPENROUTER_API_KEY in .env.local to enable Voice Coach'
+export const UNCONFIGURED_WHISPER = 'Set OPENROUTER_API_KEY in .env or .env.local to enable Voice Coach'
 export const DEMO_STEP_MS = 900
 const DEMO_FIRST_STEP_MS = 450
 
