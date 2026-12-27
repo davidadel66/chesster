@@ -1,9 +1,10 @@
 /// <reference types="vitest/config" />
 import { relative } from 'node:path'
 import react from '@vitejs/plugin-react'
-import { defineConfig } from 'vite'
+import { defineConfig, loadEnv } from 'vite'
 import type { Plugin } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { serveTutorNodeRequest } from './api/_lib/tutor.ts'
 import { MANIFEST } from './src/pwa/manifest.ts'
 import { precacheFiles } from './src/pwa/precache.ts'
 import type { BuiltChunk } from './src/pwa/precache.ts'
@@ -38,10 +39,48 @@ function chunkGraph(): Plugin {
   }
 }
 
+/** Handles /api/tutor/{status,chat,transcribe,speak} directly in `npm run dev` using server-only `.env` / `.env.local` values. */
+function tutorApiProxy(): Plugin {
+  let mode = 'development'
+  let envDir = process.cwd()
+  return {
+    name: 'chesster:tutor-api-proxy',
+    apply: 'serve',
+    configResolved(config) {
+      mode = config.mode
+      envDir = config.envDir || config.root
+    },
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        if (!req.url || !req.url.startsWith('/api/tutor/')) {
+          next()
+          return
+        }
+        const env = loadEnv(mode, envDir, '')
+        void serveTutorNodeRequest(req, res, { env })
+          .then((handled) => {
+            if (!handled && !res.writableEnded) next()
+          })
+          .catch((err) => {
+            if (res.destroyed || res.writableEnded) return
+            if (!res.headersSent) {
+              res.statusCode = 500
+              res.setHeader('content-type', 'application/json; charset=utf-8')
+              res.end(JSON.stringify({ error: err instanceof Error ? err.message : 'unexpected error' }))
+            } else {
+              res.end()
+            }
+          })
+      })
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [
     react(),
+    tutorApiProxy(),
     chunkGraph(),
     // Installable, with offline Practice (ui-ux 21). The page registers the worker itself (src/pwa/register.ts).
     VitePWA({

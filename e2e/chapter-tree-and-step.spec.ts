@@ -19,7 +19,7 @@ const LEARNER_SPOILERS = ['Ng5', 'Nxf7', 'Qf3', 'Bb5+', 'exd5'];
 const blur = (page: Page) =>
   page.evaluate(() => ((globalThis as unknown as { document: { activeElement: { blur?: () => void } | null } }).document.activeElement?.blur?.()));
 
-test('full-chapter Two Knights session: all 13 lines in ChapterTree, no Punish/Masters tabs, and zero learner-move spoilers', async ({ page }) => {
+test('full-chapter Two Knights session: accordion ChapterTree expands active subline, all 13 lines reachable with zero learner-move spoilers, and no Punish/Masters tabs', async ({ page }) => {
   await openPractice(page);
 
   await expect(page.getByTestId('chapter-name')).toHaveText('Two Knights Defense');
@@ -31,6 +31,18 @@ test('full-chapter Two Knights session: all 13 lines in ChapterTree, no Punish/M
 
   const tree = page.getByTestId('chapter-tree');
   await expect(tree).toBeVisible();
+  await expect(tree.getByTestId('chapter-breadcrumb')).toBeVisible();
+
+  // Smart accordion: active subline group (Fried Liver Attack) starts expanded while inactive sibling (Polerio Defense) starts collapsed.
+  const branches = tree.getByTestId('chapter-branch');
+  await expect(branches).toHaveCount(2);
+  await expect(branches.nth(0).locator(':scope > .chapter-branch-row > .chapter-branch-toggle')).toHaveAttribute('aria-expanded', 'true');
+  await expect(branches.nth(1).locator(':scope > .chapter-branch-row > .chapter-branch-toggle')).toHaveAttribute('aria-expanded', 'false');
+  await expect(tree.getByTestId('session-line')).toHaveCount(6); // 4 Fried Liver + Fritz + Traxler
+
+  // Expanding the sibling subline group reveals all 13 lines of Two Knights Defense (1 now, 12 next).
+  await branches.nth(1).locator(':scope > .chapter-branch-row > .chapter-branch-toggle').click();
+  await expect(branches.nth(1).locator(':scope > .chapter-branch-row > .chapter-branch-toggle')).toHaveAttribute('aria-expanded', 'true');
   const leaves = tree.getByTestId('session-line');
   await expect(leaves).toHaveCount(13);
   await expect(tree.locator('[data-testid="session-line"][data-state="now"]')).toHaveCount(1);
@@ -56,56 +68,80 @@ test('full-chapter Two Knights session: all 13 lines in ChapterTree, no Punish/M
   }
 });
 
-test('ChapterTree interactions: branch collapse/expand, clicking a leaf jumps to it, and scoping/clearing a branch subtree', async ({ page }) => {
+test('ChapterTree interactions: accordion collapse/expand, breadcrumb updates on leaf jump, quiet Focus pill, and scoping/clearing a branch subtree', async ({ page }) => {
   await openPractice(page);
 
   const tree = page.getByTestId('chapter-tree');
   const branches = tree.getByTestId('chapter-branch');
-  expect(await branches.count(), 'Two Knights has internal branches').toBeGreaterThan(0);
+  await expect(branches).toHaveCount(2);
 
-  // Small chapter (<= 24 rows): branches start expanded; toggling collapses and re-expands them.
-  const firstBranch = branches.first();
-  const toggle = firstBranch.locator(':scope > .chapter-branch-row > .chapter-branch-toggle');
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
-  const beforeCount = await tree.getByTestId('session-line').count();
-  expect(beforeCount).toBe(13);
+  // Active subline starts expanded, inactive sibling starts collapsed.
+  const activeBranch = branches.nth(0);
+  const siblingBranch = branches.nth(1);
+  const activeToggle = activeBranch.locator(':scope > .chapter-branch-row > .chapter-branch-toggle');
+  const siblingToggle = siblingBranch.locator(':scope > .chapter-branch-row > .chapter-branch-toggle');
+  await expect(activeToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(siblingToggle).toHaveAttribute('aria-expanded', 'false');
 
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  expect(await tree.getByTestId('session-line').count()).toBeLessThan(13);
+  // Quiet Focus pill is hidden at rest (opacity: 0) on desktop and appears cleanly on hover.
+  const scopeBtn = activeBranch.locator(':scope > .chapter-branch-row > [data-testid="chapter-branch-scope"]');
+  await expect(scopeBtn).toHaveText('Focus');
+  const restOpacity = await scopeBtn.evaluate((el) => (globalThis as unknown as { getComputedStyle(n: unknown): { opacity: string } }).getComputedStyle(el).opacity);
+  expect(Number(restOpacity), 'Focus pill hidden at rest').toBe(0);
+  await activeBranch.locator(':scope > .chapter-branch-row').hover();
+  await expect
+    .poll(async () => Number(await scopeBtn.evaluate((el) => (globalThis as unknown as { getComputedStyle(n: unknown): { opacity: string } }).getComputedStyle(el).opacity)))
+    .toBe(1);
 
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  // Manual toggle expands and collapses sibling branch cleanly without disturbing active line.
+  await siblingToggle.click();
+  await expect(siblingToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(tree.getByTestId('session-line')).toHaveCount(13);
+  await siblingToggle.click();
+  await expect(siblingToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(tree.getByTestId('session-line')).toHaveCount(6);
 
-  // Clicking a non-active leaf jumps straight to that line; the previously active leaf returns to 'next'.
+  // Re-expand Polerio Defense and click 8…Bb7: active line jumps, breadcrumb updates, and Fried Liver auto-collapses.
   const initialLeafId = await tree.locator('[data-testid="session-line"][data-state="now"]').getAttribute('data-leaf');
-  const targetLeaf = tree.locator('[data-testid="session-line"][data-state="next"]').last();
-  const targetLeafId = (await targetLeaf.getAttribute('data-leaf'))!;
-  expect(targetLeafId).not.toBe(initialLeafId);
+  await siblingToggle.click();
+  await expect(siblingToggle).toHaveAttribute('aria-expanded', 'true');
+  const bb7LeafId = 'g8f6.f3g5.d7d5.e4d5.c6a5.c4b5.c7c6.d5c6.b7c6.d1f3.c8b7.b5a4';
+  const targetLeaf = tree.locator(`[data-testid="session-line"][data-leaf="${bb7LeafId}"]`);
+  expect(bb7LeafId).not.toBe(initialLeafId);
 
   await targetLeaf.getByRole('button').click();
-  await expect(tree.locator(`[data-testid="session-line"][data-leaf="${targetLeafId}"]`)).toHaveAttribute('data-state', 'now');
-  await expect(tree.locator(`[data-testid="session-line"][data-leaf="${targetLeafId}"] button`)).toHaveAttribute('aria-current', 'step');
-  await expect(tree.locator(`[data-testid="session-line"][data-leaf="${initialLeafId}"]`)).toHaveAttribute('data-state', 'next');
-  await expect(page.getByTestId('practice-line-name')).toHaveText(displayName(NAMES.get(targetLeafId)!));
+  await expect(targetLeaf).toHaveAttribute('data-state', 'now');
+  await expect(targetLeaf.getByRole('button')).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByTestId('practice-line-name')).toHaveText(displayName(NAMES.get(bb7LeafId)!));
+  const segs = await tree.getByTestId('chapter-breadcrumb').locator('.chapter-breadcrumb-seg').allTextContents();
+  expect(segs.join(' › ')).toBe('Polerio Defense › 6…c6 › 7…bxc6');
+  await expect(activeToggle, 'old subline auto-collapses when switching sublines').toHaveAttribute('aria-expanded', 'false');
+  await expect(siblingToggle, 'new active subline stays expanded').toHaveAttribute('aria-expanded', 'true');
 
-  // Branch scoping: click scope button on a branch, verify chip + dimming + active leaf inside subtree, then clear.
-  const scopeBtn = firstBranch.locator(':scope > .chapter-branch-row > [data-testid="chapter-branch-scope"]');
-  const scopedBranchId = (await firstBranch.getAttribute('data-node-id'))!;
-  const scopedLeaves = await firstBranch.getByTestId('session-line').evaluateAll((els) => els.map((el) => el.getAttribute('data-leaf')!));
-  expect(scopedLeaves.length).toBeGreaterThan(0);
-  expect(scopedLeaves.length).toBeLessThan(13);
+  // Manual toggle on the now-active Polerio Defense collapses and re-expands cleanly.
+  await siblingToggle.click();
+  await expect(siblingToggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(tree.getByTestId('session-line')).toHaveCount(2); // Fritz + Traxler
+  await siblingToggle.click();
+  await expect(siblingToggle).toHaveAttribute('aria-expanded', 'true');
+  await expect(tree.getByTestId('session-line')).toHaveCount(9); // 7 Polerio + Fritz + Traxler
 
+  // Branch scoping: click Focus on Fried Liver Attack -> auto-expands & scopes Fried Liver, dims other sublines, then clears.
+  const scopedBranchId = (await activeBranch.getAttribute('data-node-id'))!;
+  await activeBranch.locator(':scope > .chapter-branch-row').hover();
   await scopeBtn.click();
   await expect(tree.getByTestId('chapter-scope')).toBeVisible();
-  await expect(firstBranch).toHaveAttribute('data-scoped', 'true');
+  await expect(activeBranch).toHaveAttribute('data-scoped', 'true');
+  await expect(activeToggle).toHaveAttribute('aria-expanded', 'true');
   await expect(scopeBtn).toHaveAttribute('aria-pressed', 'true');
-  await expect(tree.locator('[data-testid="session-line"][data-dim="true"]')).toHaveCount(13 - scopedLeaves.length);
+  await expect(scopeBtn).toHaveText('Focused');
+  await expect(siblingBranch).toHaveAttribute('data-dim', 'true');
+  const scopedLeaves = await activeBranch.getByTestId('session-line').evaluateAll((els) => els.map((el) => el.getAttribute('data-leaf')!));
+  expect(scopedLeaves).toHaveLength(4);
   const activeInScope = await tree.locator('[data-testid="session-line"][data-state="now"]').getAttribute('data-leaf');
   expect(scopedLeaves, 'active line is inside the scoped branch').toContain(activeInScope);
 
-  // Clear scope returns to all 13 chapter lines with nothing dimmed.
+  // Clear scope returns to all chapter lines with nothing dimmed.
   await tree.getByTestId('chapter-scope-clear').click();
   await expect(tree.getByTestId('chapter-scope')).toHaveCount(0);
   await expect(tree.locator('[data-dim="true"]')).toHaveCount(0);

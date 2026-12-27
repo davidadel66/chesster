@@ -240,7 +240,7 @@ test('a node link opens Explore on that node; with ?mode=practice it opens Pract
   await expect(page.getByTestId('mode-practice')).toHaveAttribute('aria-pressed', 'true');
   // Practice in its shell, on the line through that node: its name is the first of the session's lines.
   await expect(page.getByTestId('practice-line-no')).toHaveText('Line 1');
-  await expect(page.getByTestId('practice-this-line')).toBeVisible();
+  await expect(page.getByTestId('coach-studio')).toBeVisible();
   const leafId = (() => {
     let id = node;
     while (italianTree.nodes[id].children.length > 0) id = italianTree.nodes[id].children[0];
@@ -458,7 +458,7 @@ for (const width of [740, 820, 900, 1050]) {
     for (const s of MIDDLE_SURFACES.filter((m) => width > 760 || !m.hash.includes('mode=practice'))) {
       await open(page, s.hash, s.ready);
       await headerFontsLoaded(page);
-      if (s.name.startsWith('study') || s.name.startsWith('gallery')) await expect(header(page).getByTestId('streak-chip'), s.name).toBeVisible();
+      if (s.name.startsWith('study') || s.name.startsWith('gallery')) await expect(header(page).getByTestId('streak-chip'), s.name).toHaveCount(0);
       const items = await headerItems(page);
       // Inside the screen, and inside the header's side padding (the page gutter).
       const pad = await header(page).evaluate((h) => {

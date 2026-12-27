@@ -1,13 +1,15 @@
 import { cloneElement, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, MouseEvent, ReactNode } from 'react'
 import { Chessboard, defaultArrowOptions } from 'react-chessboard'
-import type { ChessboardOptions, PieceRenderObject, SquareHandlerArgs } from 'react-chessboard'
+import type { Arrow, ChessboardOptions, PieceRenderObject, SquareHandlerArgs } from 'react-chessboard'
+import { cssToken } from '../cssToken'
 import type { Side } from '../openings'
 import { usePieces } from '../pieces/pieceSets'
 import type { Evaluation } from '../tree/types'
+import type { BoardArrow, BoardSquareMark, MarkTone } from '../tutor/tools'
 import { EvalBar } from './EvalBar'
 import { markArrowColours, markColour, paintSquares, ringLayers, toggleRing } from './boardMarks'
-import type { Rings } from './boardMarks'
+import type { Rings, SquareLayer } from './boardMarks'
 import { useMediaQuery } from './useMediaQuery'
 
 const DARK_SCHEME = '(prefers-color-scheme: dark)'
@@ -17,11 +19,19 @@ type ArrowOptions = NonNullable<ChessboardOptions['arrowOptions']>
 /** Board options; the position and the orientation are props of their own. The arrow options the board doesn't set. */
 type BoardOptions = Omit<ChessboardOptions, 'position' | 'boardOrientation' | 'arrowOptions'> & { arrowOptions?: Partial<ArrowOptions> }
 
+/** Ephemeral semantic board highlights drawn by the Voice Coach while explaining. */
+export interface CoachMarks {
+  arrows: BoardArrow[]
+  squares: BoardSquareMark[]
+}
+
 interface StudyBoardProps {
   fen: string
   evaluation: Evaluation | undefined
   orientation: Side // the side at the bottom of the board and the eval bar
   options: BoardOptions
+  coachMarks?: CoachMarks | null
+  children?: ReactNode
 }
 
 // Coordinates per design-v2 inventory §1.8: 600 11px, 3–4px insets (react-chessboard merges these over its defaults).
@@ -53,6 +63,41 @@ function readMarkArrowColours(dark: boolean, boardPreset: string) {
   if (typeof document !== 'undefined') cachedMarkColors = { key, colors }
   return colors
 }
+
+const COACH_ARROW_FALLBACK: Record<MarkTone, string> = {
+  accent: 'rgba(29, 78, 216, 0.82)',
+  good: 'rgba(22, 101, 52, 0.82)',
+  danger: 'rgba(185, 28, 28, 0.84)',
+  warn: 'rgba(180, 83, 9, 0.84)',
+}
+
+let cachedCoachColors: { key: string; colors: Record<MarkTone, string> } | null = null
+
+/** Reads the `--coach-mark-*` tokens at most once per `(dark, boardPreset)` for SVG coach arrows. */
+function readCoachArrowColours(dark: boolean, boardPreset: string): Record<MarkTone, string> {
+  const key = `${dark ? 'd' : 'l'}:${boardPreset}`
+  if (cachedCoachColors !== null && cachedCoachColors.key === key) return cachedCoachColors.colors
+  const read = (tone: MarkTone) => cssToken(`--coach-mark-${tone}`).trim() || COACH_ARROW_FALLBACK[tone]
+  const colors: Record<MarkTone, string> = {
+    accent: read('accent'),
+    good: read('good'),
+    danger: read('danger'),
+    warn: read('warn'),
+  }
+  if (typeof document !== 'undefined') cachedCoachColors = { key, colors }
+  return colors
+}
+
+const coachSquareLayer = (square: string, tone: MarkTone): SquareLayer => [
+  square,
+  {
+    backgroundImage: [
+      `radial-gradient(circle closest-side, transparent 0 78%, var(--coach-mark-${tone}) 82% 94%, transparent 98%)`,
+      `radial-gradient(circle at 50% 50%, var(--coach-tint-${tone}) 0 54%, var(--coach-glow-${tone}) 100%)`,
+    ].join(', '),
+    boxShadow: `inset 0 0 0 2.5px var(--coach-mark-${tone}), inset 0 0 12px var(--coach-glow-${tone})`,
+  },
+]
 
 const PIECE_NAMES: Record<string, string> = { P: 'pawn', N: 'knight', B: 'bishop', R: 'rook', Q: 'queen', K: 'king' }
 
@@ -88,6 +133,8 @@ interface BoardProps {
   fen: string
   orientation?: Side // the side at the bottom (coordinates follow it); White when absent (the landing)
   options: BoardOptions
+  /** Ephemeral semantic arrows & square highlights drawn by the Voice Coach. */
+  coachMarks?: CoachMarks | null
   /** A board that only shows a position (a game's boards, a blunder pair, the landing's): no focus, no pointer. */
   inert?: boolean
   children?: ReactNode
@@ -151,7 +198,7 @@ function useRings(fen: string, enabled: boolean, clearOnClick: boolean, down?: S
 }
 
 /** The big board on its own (Practice has no eval bar); the only place a `Chessboard` is rendered. */
-export function Board({ fen, orientation = 'white', options, inert = false, children }: BoardProps) {
+export function Board({ fen, orientation = 'white', options, coachMarks = null, inert = false, children }: BoardProps) {
   const ref = usePieceTabStops()
   const pieces = namedPieces(usePieces())
   const dark = useMediaQuery(DARK_SCHEME)
@@ -164,9 +211,29 @@ export function Board({ fen, orientation = 'white', options, inert = false, chil
   )
   const arrowOptions = options.arrowOptions === undefined ? baseArrows : { ...baseArrows, ...options.arrowOptions }
   const { rings, onSquareMouseDown, onSquareMouseUp } = useRings(fen, marks, options.clearArrowsOnClick !== false, options.onSquareMouseDown, options.onSquareMouseUp)
-  const squareStyles = rings === NO_RINGS ? options.squareStyles : paintSquares([...Object.entries(options.squareStyles ?? {}), ...ringLayers(rings)])
+  const hasCoachSquares = coachMarks !== null && coachMarks.squares.length > 0
+  const squareStyles =
+    rings === NO_RINGS && !hasCoachSquares
+      ? options.squareStyles
+      : paintSquares([
+          ...Object.entries(options.squareStyles ?? {}),
+          ...(hasCoachSquares ? coachMarks.squares.map((s) => coachSquareLayer(s.square, s.tone)) : []),
+          ...ringLayers(rings),
+        ])
+  const hasCoachArrows = coachMarks !== null && coachMarks.arrows.length > 0
+  const arrows: Arrow[] | undefined = useMemo(() => {
+    if (!hasCoachArrows) return options.arrows
+    const palette = readCoachArrowColours(dark, boardPreset)
+    const mapped: Arrow[] = coachMarks.arrows.map((a) => ({
+      startSquare: a.from,
+      endSquare: a.to,
+      color: palette[a.tone],
+    }))
+    return [...(options.arrows ?? []), ...mapped]
+  }, [hasCoachArrows, coachMarks, options.arrows, dark, boardPreset])
+  const hasCoachMarks = hasCoachArrows || hasCoachSquares
   return (
-    <div className="board-wrapper" ref={ref} inert={inert || undefined}>
+    <div className="board-wrapper" ref={ref} data-coach-marks={hasCoachMarks ? 'true' : undefined} inert={inert || undefined}>
       <Chessboard
         options={{
           alphaNotationStyle: ALPHA_NOTATION,
@@ -177,6 +244,7 @@ export function Board({ fen, orientation = 'white', options, inert = false, chil
           darkSquareStyle: DARK_SQUARE,
           pieces,
           ...options,
+          ...(arrows !== undefined ? { arrows } : {}),
           squareStyles,
           arrowOptions,
           onSquareMouseDown,
@@ -191,11 +259,13 @@ export function Board({ fen, orientation = 'white', options, inert = false, chil
 }
 
 /** The eval bar plus the big board, both with `orientation` at the bottom (coordinates follow the board). */
-export function StudyBoard({ fen, evaluation, orientation, options }: StudyBoardProps) {
+export function StudyBoard({ fen, evaluation, orientation, options, coachMarks, children }: StudyBoardProps) {
   return (
     <div className="board-area">
       <EvalBar evaluation={evaluation} orientation={orientation} />
-      <Board fen={fen} orientation={orientation} options={options} />
+      <Board fen={fen} orientation={orientation} options={options} coachMarks={coachMarks}>
+        {children}
+      </Board>
     </div>
   )
 }

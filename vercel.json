@@ -5,6 +5,9 @@
   "functions": {
     "api/sync.ts": {
       "maxDuration": 60
+    },
+    "api/tutor/*.ts": {
+      "maxDuration": 60
     }
   }
 }

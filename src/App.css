@@ -63,6 +63,22 @@
   --mark-green: rgba(21, 120, 27, 0.75);
   --mark-red: rgba(136, 32, 32, 0.75);
   --mark-blue: rgba(0, 48, 136, 0.75);
+  /* Voice Coach whiteboard marks & studio accents */
+  --coach-mark-accent: rgba(29, 78, 216, 0.86);
+  --coach-mark-good: rgba(22, 101, 52, 0.86);
+  --coach-mark-danger: rgba(185, 28, 28, 0.88);
+  --coach-mark-warn: rgba(180, 83, 9, 0.88);
+  --coach-tint-accent: rgba(29, 78, 216, 0.14);
+  --coach-tint-good: rgba(22, 101, 52, 0.14);
+  --coach-tint-danger: rgba(185, 28, 28, 0.16);
+  --coach-tint-warn: rgba(180, 83, 9, 0.16);
+  --coach-glow-accent: rgba(29, 78, 216, 0.34);
+  --coach-glow-good: rgba(22, 101, 52, 0.34);
+  --coach-glow-danger: rgba(185, 28, 28, 0.36);
+  --coach-glow-warn: rgba(180, 83, 9, 0.36);
+  --coach-active-bg: rgba(29, 78, 216, 0.08);
+  --coach-orb-ring: rgba(29, 78, 216, 0.28);
+  --coach-orb-listen: rgba(22, 101, 52, 0.28);
 
   /* Game analysis: the four stages (categorical, in this order; validated with the dataviz palette checker:
      After book and Endgame fall under 3:1 on white, so every stage always carries its name). */
@@ -298,6 +314,21 @@ html[data-board='grey'] {
 
     --dest-dot: rgba(28, 25, 23, 0.28);
     --dest-capture: rgba(28, 25, 23, 0.28);
+    --coach-mark-accent: rgba(122, 162, 255, 0.9);
+    --coach-mark-good: rgba(111, 207, 143, 0.9);
+    --coach-mark-danger: rgba(248, 113, 113, 0.9);
+    --coach-mark-warn: rgba(251, 191, 36, 0.9);
+    --coach-tint-accent: rgba(122, 162, 255, 0.18);
+    --coach-tint-good: rgba(111, 207, 143, 0.18);
+    --coach-tint-danger: rgba(248, 113, 113, 0.2);
+    --coach-tint-warn: rgba(251, 191, 36, 0.18);
+    --coach-glow-accent: rgba(122, 162, 255, 0.42);
+    --coach-glow-good: rgba(111, 207, 143, 0.4);
+    --coach-glow-danger: rgba(248, 113, 113, 0.42);
+    --coach-glow-warn: rgba(251, 191, 36, 0.4);
+    --coach-active-bg: rgba(122, 162, 255, 0.14);
+    --coach-orb-ring: rgba(122, 162, 255, 0.34);
+    --coach-orb-listen: rgba(111, 207, 143, 0.32);
 
     /* Re-stepped for the dark surface (dataviz checker: in band, CVD-separated, 3:1 on --surface). */
     --stage-book: #3d87e0;
@@ -354,14 +385,20 @@ html[data-board='grey'] {
 }
 
 /* Between 761 and 1099px the header wraps under the name: Practice keeps the name (36px), the chapter picker
-   with the Tree button (24px), and the session plan dots/bar on a slim row under them (16px); the bot game
-   keeps one row. Declared on the shells (and Practice's loading shell), so the board's size follows their own header. */
+   with the Tree button (24px), the session plan dots/bar on a slim row under them (16px), and the compact off-board
+   Coach Studio under the foot; the bot game keeps one row and no coach bar. */
 @media (min-width: 761px) and (max-width: 1099px) {
   .practice-shell,
   .loading-drill {
     --practice-head-h: calc(36px + var(--space-2) + 24px + var(--space-2) + var(--space-4));
-    --drill-chrome-h: calc(var(--practice-head-h) + 120px);
+    --tablet-coach-h: calc(40px + var(--space-2));
+    --drill-chrome-h: calc(var(--practice-head-h) + var(--tablet-coach-h) + 124px);
     --drill-board-size: min(680px, calc(100vh - var(--header-h) - var(--drill-chrome-h)), calc(100vw - 2 * var(--drill-pad-x)));
+  }
+
+  .practice-shell.game-shell,
+  .loading-drill {
+    --tablet-coach-h: 0px;
   }
 
   .practice-shell.game-shell {
@@ -372,7 +409,7 @@ html[data-board='grey'] {
 @media (min-width: 761px) and (max-width: 1099px) and (max-height: 800px) {
   .practice-shell,
   .loading-drill {
-    --drill-chrome-h: calc(var(--practice-head-h) + 144px);
+    --drill-chrome-h: calc(var(--practice-head-h) + var(--tablet-coach-h) + 128px);
   }
 }
 
@@ -610,7 +647,6 @@ dialog::backdrop {
 }
 
 .num,
-.goal-ring b,
 .game-numbers dd,
 .stage-seg-value,
 .game-dialog-acc dd,
@@ -1214,6 +1250,8 @@ button.settings-row:focus-visible .switch {
   display: flex;
   flex-shrink: 0;
   align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
   width: calc(var(--eval-w) + var(--board-gap) + var(--board-size));
   height: var(--study-bar-h);
 }
@@ -1240,6 +1278,7 @@ button.settings-row:focus-visible .switch {
 }
 
 .board-wrapper {
+  position: relative;
   width: var(--board-size);
   overflow: hidden;
   border-radius: var(--radius-board);
@@ -2361,7 +2400,8 @@ button.settings-row:focus-visible .switch {
   width: 100%;
 }
 
-.practice-board[data-reviewing] {
+.practice-board[data-reviewing],
+.practice-board[data-coach-demo] {
   cursor: pointer;
 }
 
@@ -2999,11 +3039,11 @@ button.settings-row:focus-visible .switch {
   white-space: nowrap;
 }
 
-/* The side panels: plain text on the page. */
+/* The side panels: symmetric 284px studio rails flanking the centered board. */
 .practice-rail {
   box-sizing: border-box;
   width: 100%;
-  max-width: 236px;
+  max-width: 284px;
   min-width: 0;
   min-height: 0;
   padding-top: var(--space-7); /* level with the board's top edge */
@@ -3011,15 +3051,37 @@ button.settings-row:focus-visible .switch {
   font-size: var(--fs-14);
 }
 
+.practice-rail--left {
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(var(--space-7) + var(--drill-board-size));
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
 .practice-rail--line {
   justify-self: end;
+}
+
+.practice-rail--left .practice-rail--line {
+  justify-self: stretch;
+  max-width: none;
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  overflow: visible;
+}
+
+.practice-rail--left .practice-rail--line:empty {
+  display: none;
 }
 
 .practice-rail--session {
   justify-self: start;
   display: flex;
   flex-direction: column;
-  max-width: 276px;
+  max-width: 284px;
   max-height: calc(var(--space-7) + var(--drill-board-size));
   overflow-y: auto;
   scrollbar-width: thin;
@@ -3167,49 +3229,6 @@ button.line-move[aria-expanded='true'] {
   font-size: var(--fs-13);
 }
 
-.goal-ring {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  margin-bottom: var(--space-5);
-  color: var(--muted);
-}
-
-.goal-ring b {
-  color: var(--text);
-  font-size: var(--fs-16);
-}
-
-.goal-ring circle {
-  fill: none;
-  stroke-width: 4;
-}
-
-.goal-ring-track {
-  stroke: var(--progress-track);
-}
-
-.goal-ring-fill {
-  stroke: var(--accent);
-  stroke-linecap: round;
-}
-
-.goal-ring[data-met] .goal-ring-fill {
-  stroke: var(--success);
-}
-
-.goal-ring[data-met] b {
-  color: var(--success);
-}
-
-.goal-ring-check {
-  fill: none;
-  stroke: var(--success);
-  stroke-width: 2.2;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-}
-
 /* Chapter header in the session rail: picker on the left, Map trigger on the right. */
 .session-chapter-head {
   display: flex;
@@ -3300,10 +3319,51 @@ button.line-move[aria-expanded='true'] {
   border-color: var(--border-soft);
 }
 
-/* ---- ChapterTree: nested branching lines in Practice's session rail, tablet popover and phone sheet ---- */
+/* ---- ChapterTree: max-2-level accordion navigator with breadcrumb trail (Practice rail, tablet popover, phone sheet) ---- */
 
 .chapter-tree {
   min-width: 0;
+}
+
+.chapter-breadcrumb {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-1);
+  margin-bottom: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  background: var(--hover);
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: 18px;
+}
+
+.chapter-breadcrumb-item {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.chapter-breadcrumb-sep {
+  color: var(--muted);
+  font-size: var(--fs-11);
+  user-select: none;
+}
+
+.chapter-breadcrumb-seg {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.chapter-breadcrumb-item:last-child .chapter-breadcrumb-seg {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.chapter-breadcrumb-seg--move {
+  font-variant-numeric: tabular-nums;
 }
 
 .chapter-tree-scope {
@@ -3345,14 +3405,10 @@ button.line-move[aria-expanded='true'] {
 .chapter-tree-list {
   display: flex;
   flex-direction: column;
-  gap: 1px;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
-}
-
-.chapter-tree-list:not(.chapter-tree-list--root) {
-  padding-left: var(--space-3);
 }
 
 .chapter-tree-item {
@@ -3360,63 +3416,36 @@ button.line-move[aria-expanded='true'] {
   min-width: 0;
 }
 
-/* Branch guide rails: subtle 1px vertical trunk + elbow; active line path highlights in 2px --accent. */
-.chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: calc(-1 * var(--space-2));
-  width: var(--space-2);
-  height: 14px;
-  border-bottom: 1px solid var(--border);
-  border-left: 1px solid var(--border);
-  border-bottom-left-radius: var(--radius-mini);
-  pointer-events: none;
-}
-
-.chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item:not([data-last])::after {
-  content: '';
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: calc(-1 * var(--space-2));
-  width: 1px;
-  background: var(--border);
-  pointer-events: none;
-}
-
-.chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item[data-active]::before {
-  z-index: 1;
-  border-bottom-width: 2px;
-  border-left-width: 2px;
-  border-color: var(--accent);
-}
-
-.chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item[data-active]:not([data-last])::after {
-  top: 14px;
-}
-
-.chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item:has(~ .chapter-tree-item[data-active])::after {
-  z-index: 1;
-  width: 2px;
-  background: var(--accent);
-}
-
 .chapter-branch-row {
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
   min-width: 0;
+  padding-left: var(--space-1);
+  border-left: 2px solid transparent;
+}
+
+.chapter-tree-item--branch[data-active] > .chapter-branch-row {
+  border-left-color: var(--accent);
+}
+
+.chapter-tree-item--top-leaf {
+  padding-left: var(--space-1);
+  border-left: 2px solid transparent;
+}
+
+.chapter-tree-item--top-leaf[data-active] {
+  border-left-color: var(--accent);
 }
 
 .chapter-branch-toggle {
   display: grid;
   grid-template-columns: 12px minmax(0, 1fr) auto;
   align-items: baseline;
-  column-gap: var(--space-1);
+  column-gap: var(--space-2);
   flex: 1 1 auto;
   min-width: 0;
-  padding: 3px var(--space-1);
+  padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--radius-control);
   background: none;
@@ -3444,6 +3473,23 @@ button.line-move[aria-expanded='true'] {
   rotate: 90deg;
 }
 
+.chapter-group-name {
+  color: var(--text);
+  font-weight: 500;
+}
+
+.chapter-tree-item--branch[data-active] > .chapter-branch-row .chapter-group-name,
+.chapter-tree-item--top-leaf[data-active] .chapter-group-name {
+  font-weight: 600;
+}
+
+.chapter-group-moves {
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: 400;
+  line-height: 16px;
+}
+
 .chapter-branch-count {
   color: var(--muted);
   font-size: var(--fs-11);
@@ -3456,37 +3502,98 @@ button.line-move[aria-expanded='true'] {
   color: var(--success);
 }
 
+.chapter-branch-row:hover .chapter-branch-count,
+.chapter-branch-row:focus-within .chapter-branch-count,
+.chapter-tree-item--branch[data-scoped] > .chapter-branch-row .chapter-branch-count {
+  opacity: 0;
+}
+
+/* Quiet Focus pill: hidden at rest on desktop, revealed flush-right on row hover/focus or while Focused. */
 .chapter-branch-scope {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  transform: translateY(-50%);
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  border-radius: var(--radius-control);
-  background: none;
+  height: 22px;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
   color: var(--muted);
-  opacity: 0.45;
+  font-size: var(--fs-11);
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
 }
 
 .chapter-branch-row:hover .chapter-branch-scope,
+.chapter-branch-row:focus-within .chapter-branch-scope,
 .chapter-branch-scope:hover,
 .chapter-branch-scope:focus-visible,
 .chapter-branch-scope[aria-pressed='true'] {
   opacity: 1;
+  pointer-events: auto;
 }
 
 .chapter-branch-scope:hover,
 .chapter-branch-scope:focus-visible {
+  border-color: var(--border-strong);
   background: var(--hover);
   color: var(--text);
 }
 
 .chapter-branch-scope[aria-pressed='true'] {
-  background: var(--hover);
+  border-color: var(--accent);
+  background: var(--surface);
   color: var(--accent);
+  font-weight: 600;
+}
+
+.chapter-group-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-1) 0 var(--space-2) var(--space-3);
+  padding-left: var(--space-2);
+  border-left: 1px solid var(--border);
+}
+
+.chapter-subline-section {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.chapter-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--space-1) var(--space-2) 2px;
+  color: var(--muted);
+  font-size: var(--fs-11);
+  line-height: 15px;
+}
+
+.chapter-section-name {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.chapter-section-moves {
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 400;
+}
+
+.chapter-subline-leaves {
+  gap: 2px;
 }
 
 .chapter-leaf-button {
@@ -3496,7 +3603,7 @@ button.line-move[aria-expanded='true'] {
   column-gap: var(--space-2);
   width: 100%;
   min-width: 0;
-  padding: 3px var(--space-1);
+  padding: var(--space-1) var(--space-2);
   border: 0;
   border-radius: var(--radius-control);
   background: none;
@@ -3525,9 +3632,16 @@ button.line-move[aria-expanded='true'] {
   color: var(--text);
 }
 
+.chapter-leaf-button[data-active],
 .chapter-leaf-button[aria-current='step'] {
+  background: var(--coach-active-bg);
   color: var(--text);
   font-weight: 600;
+}
+
+.chapter-leaf-button[data-active]:hover,
+.chapter-leaf-button[aria-current='step']:hover {
+  background: var(--coach-active-bg);
 }
 
 .chapter-node-text {
@@ -3541,8 +3655,9 @@ button.line-move[aria-expanded='true'] {
   font-weight: 500;
 }
 
-.chapter-tree-item[data-active] > .chapter-branch-row .chapter-node-moves,
-.chapter-leaf-button[aria-current='step'] .chapter-node-moves {
+.chapter-tree-item[data-active] > .chapter-branch-row .chapter-node-moves:not(.chapter-group-moves),
+.chapter-leaf-button[data-active] .chapter-node-moves:not(.chapter-group-moves),
+.chapter-leaf-button[aria-current='step'] .chapter-node-moves:not(.chapter-group-moves) {
   font-weight: 600;
 }
 
@@ -3800,12 +3915,12 @@ button.chapter-map-node:focus-visible {
     animation: cue-in 240ms var(--ease-out);
   }
 
-  .goal-ring-fill {
-    transition: stroke-dasharray 300ms var(--ease-out), stroke 240ms var(--ease-out);
-  }
-
   .chapter-branch-chevron {
     transition: rotate 140ms var(--ease-out);
+  }
+
+  .chapter-branch-scope {
+    transition: opacity 140ms var(--ease-out), background-color 140ms var(--ease-out), color 140ms var(--ease-out);
   }
 }
 
@@ -4055,6 +4170,18 @@ button.chapter-map-node:focus-visible {
 /* Tablets (761–1099px): keep ChapterPicker + Tree together on row 2 and put PlanDots on a slim row under them so
    13–16 line chapters never wrap Tree into an extra row or overflow short viewports like 900×700. */
 @media (min-width: 761px) and (max-width: 1099px) {
+  .practice-shell {
+    padding-block: var(--space-3);
+  }
+
+  .practice-main {
+    gap: var(--space-2);
+  }
+
+  .practice-foot {
+    row-gap: var(--space-1);
+  }
+
   .practice-head-end .chapter-picker {
     max-width: calc(100% - 76px);
   }
@@ -4173,19 +4300,10 @@ button.chapter-map-node:focus-visible {
   gap: var(--space-3);
 }
 
-.session-sheet-goal {
-  color: var(--muted);
-  font-size: var(--fs-13);
-  font-variant-numeric: tabular-nums;
-}
-
-.session-sheet-goal b {
+.session-sheet-title {
   color: var(--text);
+  font-size: var(--fs-14);
   font-weight: 600;
-}
-
-.session-sheet-goal[data-met] b {
-  color: var(--success);
 }
 
 .session-sheet-head .session-map-btn {
@@ -4244,13 +4362,20 @@ button.chapter-map-node:focus-visible {
 }
 
 .session-sheet .chapter-branch-scope {
-  width: 44px;
-  height: 44px;
+  position: static;
+  transform: none;
+  min-height: 44px;
+  height: auto;
+  padding: 0 var(--space-3);
+  border-color: var(--border);
+  font-size: var(--fs-12);
   opacity: 1;
+  pointer-events: auto;
 }
 
-.session-sheet .chapter-tree-list:not(.chapter-tree-list--root) > .chapter-tree-item::before {
-  height: 22px;
+.session-sheet .chapter-branch-row:hover .chapter-branch-count,
+.session-sheet .chapter-branch-row:focus-within .chapter-branch-count {
+  opacity: 1;
 }
 
 @keyframes sheet-in {
@@ -4295,7 +4420,7 @@ button.chapter-map-node:focus-visible {
 
 /* The phone's layout: the shell is the small viewport's height (100svh: the browser's bars never cover the bar), the
    board as wide as the screen unless the height can't hold the header, the line's name and dots, the foot's left
-   slot (a cue or a slip: three lines) and the bar; the bar is pinned to the bottom, over the safe area. */
+   slot (a cue or a slip: three lines), the compact Coach Studio under it, and the bar pinned to the bottom. */
 @media (max-width: 760px) {
   :root {
     --phone-head-h: calc(44px + var(--space-2) + 10px); /* the line's name (a 44px target), then the plan's dots */
@@ -4307,8 +4432,13 @@ button.chapter-map-node:focus-visible {
   :root,
   .practice-shell {
     --phone-bar-h: calc(max(44px, var(--phone-bar-rows, 44px)) + 2 * var(--space-2) + 1px);
-    --drill-chrome-h: calc(var(--space-3) + var(--phone-head-h) + 2 * var(--space-3) + 60px + var(--phone-bar-h) + var(--space-3) + env(safe-area-inset-bottom));
+    --phone-coach-h: calc(74px + var(--space-3));
+    --drill-chrome-h: calc(var(--space-3) + var(--phone-head-h) + var(--phone-coach-h) + 2 * var(--space-3) + 60px + var(--phone-bar-h) + var(--space-3) + env(safe-area-inset-bottom));
     --drill-board-size: min(680px, calc(100svh - var(--compact-header-h) - var(--drill-chrome-h)), calc(100vw - 2 * var(--drill-pad-x)));
+  }
+
+  .practice-shell.game-shell {
+    --phone-coach-h: 0px;
   }
 
   .app--compact {
@@ -9533,3 +9663,541 @@ body:has(.app--compact) .toast-region {
     align-self: stretch;
   }
 }
+
+/* ---- Off-board Coach Studio & Interactive Whiteboard: zero text boxes, zero board overlays ---- */
+
+.coach-studio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text);
+}
+
+.moves-panel .coach-studio {
+  flex-shrink: 0;
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.coach-studio--compact {
+  width: 100%;
+  box-sizing: border-box;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+
+.moves-panel .coach-studio--compact {
+  padding: var(--space-2) var(--space-4);
+  border-top: 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.coach-studio-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.coach-compact-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.coach-compact-row .coach-tutor-toggle,
+.coach-compact-row .coach-trigger,
+.coach-compact-row .coach-tools {
+  flex-shrink: 0;
+}
+
+.coach-compact-row .coach-status {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+@media (max-width: 760px) {
+  .coach-compact-row {
+    flex-wrap: wrap;
+    row-gap: var(--space-1);
+  }
+
+  .coach-compact-row .coach-tools {
+    order: 1;
+    margin-left: auto;
+  }
+
+  .coach-compact-row .coach-status {
+    order: 2;
+    flex: 1 1 50%;
+  }
+
+  .coach-compact-row .coach-trigger {
+    order: 3;
+  }
+}
+
+/* Tactile Live Tutor toggle pill containing the acoustic orb + label. */
+.coach-tutor-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: 3px var(--space-3) 3px 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-13);
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.coach-tutor-toggle:hover {
+  border-color: var(--border-strong);
+  background: var(--hover);
+}
+
+.coach-tutor-toggle[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--coach-active-bg);
+}
+
+.coach-tutor-toggle[aria-pressed='true']:hover {
+  border-color: var(--accent-strong);
+}
+
+.coach-tutor-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Acoustic Coach Orb: circular tactile core with subtle reactive glow ring. */
+.coach-orb {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+
+.coach-orb::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -3px;
+  border-radius: 50%;
+  background: var(--coach-orb-ring);
+  opacity: 0;
+  transform: scale(1);
+  pointer-events: none;
+}
+
+.coach-orb[data-tutor='on'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.coach-orb[data-phase='listening']::before {
+  background: var(--coach-orb-listen);
+  opacity: 0.85;
+  transform: scale(calc(1 + var(--coach-level, 0) * 0.34));
+}
+
+.coach-orb[data-phase='transcribing'],
+.coach-orb[data-phase='thinking'],
+.coach-orb[data-phase='teaching'],
+.coach-orb[data-phase='speaking'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.coach-orb[data-phase='teaching']::before,
+.coach-orb[data-phase='speaking']::before {
+  opacity: 0.85;
+  transform: scale(calc(1 + var(--coach-level, 0) * 0.32));
+}
+
+.coach-orb[data-phase='transcribing']::before,
+.coach-orb[data-phase='thinking']::before {
+  opacity: 0.65;
+}
+
+.coach-tools {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+}
+
+.coach-tool {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-11);
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  line-height: 1;
+}
+
+.coach-tool:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+.coach-mic[aria-pressed='true'],
+.coach-cc[aria-pressed='true'] {
+  color: var(--accent);
+}
+
+.coach-stop {
+  padding: 0 var(--space-2);
+  color: var(--danger);
+  font-size: var(--fs-12);
+}
+
+.coach-stop:hover {
+  color: var(--danger);
+}
+
+/* Quiet status row: subtle 3-bar level indicator + 1 crisp state label (+ inline fallback trigger in compact mode). */
+.coach-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 20px;
+}
+
+.coach-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.coach-status[data-active='true'] {
+  color: var(--text);
+}
+
+.coach-status-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coach-bars {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+}
+
+.coach-bar-seg {
+  display: block;
+  width: 2px;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  transform-origin: center;
+  transform: scaleY(clamp(0.26, calc(0.28 + var(--coach-level, 0) * 0.72), 1));
+}
+
+.coach-bar-seg:nth-child(2) {
+  transform: scaleY(clamp(0.32, calc(0.36 + var(--coach-level, 0) * 1), 1));
+}
+
+.coach-bar-seg:nth-child(3) {
+  transform: scaleY(clamp(0.26, calc(0.3 + var(--coach-level, 0) * 0.84), 1));
+}
+
+.coach-thinking-dot {
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+/* Off-board Whiteboard / Demo playback banner (never overlaid on the chessboard). */
+.coach-demo-banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.coach-studio--compact .coach-demo-banner {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-2);
+}
+
+.coach-demo-label {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coach-demo-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.coach-demo-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.coach-demo-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.coach-demo-step-btn:hover:not(:disabled) {
+  background: var(--hover);
+}
+
+.coach-demo-step-btn:disabled {
+  color: var(--muted);
+  opacity: 0.45;
+}
+
+.coach-demo-exit {
+  padding: 3px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text);
+  font-size: var(--fs-12);
+  font-weight: 600;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.coach-demo-exit:hover {
+  border-color: var(--border-strong);
+  background: var(--hover);
+}
+
+/* Dedicated Off-Board Cinema Subtitle Area (never covers a single board square). */
+.coach-subtitle {
+  margin: 0;
+  padding: var(--space-1) 0 var(--space-1) var(--space-3);
+  border-left: 2px solid var(--border-strong);
+  color: var(--text);
+  font-size: var(--fs-14);
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.coach-subtitle[data-speaking='true'] {
+  border-left-color: var(--accent);
+}
+
+.coach-studio--compact .coach-subtitle {
+  font-size: var(--fs-13);
+  line-height: 1.45;
+}
+
+/* Gentle dismissible inline notice (unconfigured key / mic permission / network snag). */
+.coach-notice {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--muted);
+  font-size: var(--fs-12);
+  line-height: 1.45;
+}
+
+.coach-notice-text {
+  min-width: 0;
+}
+
+.coach-notice-dismiss {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin: -2px -2px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--fs-16);
+  line-height: 1;
+}
+
+.coach-notice-dismiss:hover {
+  background: var(--hover);
+  color: var(--text);
+}
+
+/* Single quiet fallback trigger (`Explain this` or `Why not ...?`). */
+.coach-fallback {
+  display: flex;
+  align-items: center;
+}
+
+.coach-trigger {
+  min-width: 0;
+  max-width: 100%;
+  padding: var(--space-1) var(--space-2);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--fs-12);
+  font-weight: 500;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.coach-trigger:hover {
+  border-color: var(--border-strong);
+  background: var(--hover);
+  color: var(--accent);
+}
+
+.coach-studio--compact .coach-trigger {
+  flex-shrink: 0;
+  padding: 2px var(--space-2);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .coach-tutor-toggle,
+  .coach-orb,
+  .coach-trigger,
+  .coach-tool,
+  .coach-demo-exit,
+  .coach-subtitle {
+    transition:
+      background-color 140ms var(--ease-out),
+      border-color 140ms var(--ease-out),
+      color 140ms var(--ease-out);
+  }
+
+  .coach-orb::before {
+    transition:
+      transform 90ms linear,
+      opacity 160ms var(--ease-out);
+  }
+
+  .coach-bar-seg {
+    transition: transform 90ms linear;
+  }
+
+  .coach-orb[data-phase='thinking']::before,
+  .coach-orb[data-phase='transcribing']::before {
+    animation: coach-breathe 1.6s ease-in-out infinite;
+  }
+
+  .coach-thinking-dot {
+    animation: coach-dot 1.2s ease-in-out infinite;
+  }
+
+  .coach-subtitle {
+    animation: coach-caption-in 180ms var(--ease-out);
+  }
+
+  .board-wrapper[data-coach-marks='true'] svg:has(marker) > path {
+    animation: coach-arrow-in 240ms var(--ease-out);
+  }
+}
+
+@keyframes coach-breathe {
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.85;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes coach-dot {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes coach-caption-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+}
+
+@keyframes coach-arrow-in {
+  from {
+    opacity: 0;
+  }
+}
+
+

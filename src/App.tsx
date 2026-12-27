@@ -10,7 +10,6 @@ import type { CompletedLine, LineSoFar } from './components/PracticePanel'
 import { SettingsGear } from './components/SettingsGear'
 import { SideChip } from './components/SideMark'
 import { SiteHeader } from './components/SiteHeader'
-import { StreakChip } from './components/StreakChip'
 import type { CanvasFocus } from './components/TreeCanvas'
 import { TreeToggle } from './components/TreeToggle'
 import { useMediaQuery } from './components/useMediaQuery'
@@ -31,7 +30,7 @@ import { completePlanned, focusPlannedLine, nextPlanned, planEnd, skipPlanned, s
 import { replayEnd, takeOver } from './practice/ply'
 import { newSession, noteReview, recordSlip, reviewAnyway, setScope } from './practice/session'
 import type { PracticeSession } from './practice/session'
-import { moveState, nextDueOpening, setChapter, todayTally } from './progress/progress'
+import { moveState, nextDueOpening, setChapter } from './progress/progress'
 import type { GameSummary, Progress } from './progress/progress'
 import { yourMoveKeys } from './tree/annotations'
 import { studyTitle } from './title'
@@ -83,8 +82,8 @@ interface AppProps {
   onBotGameBusy: (busy: boolean) => void
   /** The bot's rating for a game started now. */
   botRating: number
-  /** Your streak, for the header chip. */
-  streak: number
+  /** @deprecated Header streak chip removed; kept optional for caller compatibility. */
+  streak?: number
   /** Open on this node (a hotspot's link from your games); a node the tree lacks is ignored. */
   initialNode?: string
   /** Start in Practice (a Practise link, `?mode=practice`): on the line through `initialNode` if there is one. */
@@ -101,7 +100,6 @@ export default function App({
   onGamePlayed,
   onBotGameBusy,
   botRating,
-  streak,
   initialNode,
   initialMode,
   prefs,
@@ -421,7 +419,6 @@ export default function App({
         compact={compact}
         end={
           <>
-            {!compact && <StreakChip streak={streak} />}
             <ModeToggle mode={mode} onChange={changeMode} icons={compact} />
             <SettingsGear prefs={prefs} onChange={onPrefs} />
           </>
@@ -490,10 +487,11 @@ export default function App({
             botRating={botRating}
             flipped={flipped}
             onFlip={() => setFlipped((f) => !f)}
+            progress={progress}
           />
         </main>
       ) : (
-        // This line | the board | the session, all rendered by PracticePanel; remounted for every line.
+        // Coach studio + This line | the board | the chapter navigator, all rendered by PracticePanel; remounted for every line.
         <main className="app-body app-body--drill">
           <PracticePanel
             // A stop that arrives with the plan's last move keeps the panel: the board stays mounted for that move.
@@ -502,7 +500,6 @@ export default function App({
             session={session}
             stop={stop}
             nextOpening={nextOpening}
-            today={todayTally(progress, pickedAt)}
             completed={completed}
             rng={rng}
             onDrill={updateDrill}
@@ -521,6 +518,7 @@ export default function App({
             onNextChapter={goNextChapter}
             onPickLine={pickLine}
             onScope={scopeBranch}
+            progress={progress}
           />
         </main>
       )}

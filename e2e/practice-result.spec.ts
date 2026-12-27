@@ -33,15 +33,22 @@ const playLine = (page: Page, hinted: (k: number) => boolean = () => false) =>
   practice.playLine(page, { tree: TREE, before: async (k) => (hinted(k) ? page.getByTestId('practice-hint').click() : undefined) });
 
 /**
- * What the board's wrapper holds besides react-chessboard's own (the board, dnd-kit's hidden text and live region)
- * and the fork overlay: nothing else may draw over the board.
+ * What the board's wrapper holds besides react-chessboard's own (the board, dnd-kit's hidden text and live region),
+ * the fork overlay, and an idle (empty) Voice Coach stage: nothing else may draw over the board.
  */
 const overBoard = (page: Page) =>
   page
     .locator('.practice-board .board-wrapper')
     .evaluate((wrapper) =>
       [...wrapper.children]
-        .filter((c) => c.id !== 'practice-board' && !c.id.startsWith('dnd-') && !c.id.startsWith('DndLiveRegion') && !c.classList.contains('fork-overlay'))
+        .filter(
+          (c) =>
+            c.id !== 'practice-board' &&
+            !c.id.startsWith('dnd-') &&
+            !c.id.startsWith('DndLiveRegion') &&
+            !c.classList.contains('fork-overlay') &&
+            !(c.classList.contains('coach-stage') && (c.textContent ?? '').trim() === '' && c.querySelector('[data-testid="coach-demo"]') === null),
+        )
         .map((c) => c.className || c.tagName),
     );
 

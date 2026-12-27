@@ -22,8 +22,12 @@ const SICILIAN = read('sicilian');
 /** The plan's lines: the session list's rows at desktop width, the header's dots where the side panels are not. */
 const planned = (page: Page) => page.locator('[data-testid="session-line"], [data-testid="plan-dot"]');
 
-/** The chapter of each planned line, by its leaf id. */
+/** The chapter of each planned line, by its leaf id (expanding any collapsed accordion branches on desktop). */
 async function planChapters(page: Page, tree: OpeningTree): Promise<(string | null)[]> {
+  const collapsed = page.locator('[data-testid="chapter-branch"] > .chapter-branch-row > .chapter-branch-toggle[aria-expanded="false"]');
+  while ((await collapsed.count()) > 0) {
+    await collapsed.first().click();
+  }
   const leaves = await planned(page).evaluateAll((els) => els.map((el) => el.getAttribute('data-leaf') ?? ''));
   return leaves.map((leafId) => chapterOf(tree, leafId));
 }

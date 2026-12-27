@@ -435,10 +435,8 @@ for (const size of [
       await page.goto('about:blank');
       await page.goto(`/${hash}`);
       await expect(page.getByTestId('mode-explore')).toBeVisible(WAIT);
-      // Practice on a phone has its short header (ui-ux 19): the brand, the name, the icon toggle and the gear only.
-      const compact = size.width <= 760 && hash.includes('practice');
-      if (compact) await expect(header(page).getByTestId('streak-chip')).toHaveCount(0);
-      else await expect(header(page).getByTestId('streak-chip')).toHaveText(/^1[12]\d-day streak$/);
+      // StreakChip was intentionally removed from Study headers for cleaner focus.
+      await expect(header(page).getByTestId('streak-chip')).toHaveCount(0);
       await page.evaluate(() => (globalThis as unknown as { document: { fonts: { ready: Promise<unknown> } } }).document.fonts.ready);
       await expect(gear(page), hash).toBeInViewport({ ratio: 1 });
 

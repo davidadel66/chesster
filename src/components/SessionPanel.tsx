@@ -2,31 +2,9 @@ import type { ReactNode } from 'react'
 import type { ChapterTreeData } from '../practice/chapterTree'
 import { ChapterTree } from './ChapterTree'
 
-const RADIUS = 17
-const AROUND = 2 * Math.PI * RADIUS
-
-/** Today's goal as a ring: "{n} of {goal} today". Switches to success tone with a check once the goal is met. */
-export function GoalRing({ reviews, goal }: { reviews: number; goal: number }) {
-  const met = reviews >= goal
-  const share = Math.min(1, reviews / goal)
-  return (
-    <div className="goal-ring" data-testid="practice-goal" data-met={met || undefined}>
-      <svg width="44" height="44" viewBox="0 0 44 44" aria-hidden="true">
-        <circle className="goal-ring-track" cx="22" cy="22" r={RADIUS} />
-        {share > 0 && (
-          <circle className="goal-ring-fill" cx="22" cy="22" r={RADIUS} strokeDasharray={`${AROUND * share} ${AROUND}`} transform="rotate(-90 22 22)" />
-        )}
-        {met && <path className="goal-ring-check" d="M16.5 22.3l3.6 3.6 7.4-7.8" />}
-      </svg>
-      <span>
-        <b>{reviews}</b> of {goal} today
-      </span>
-    </div>
-  )
-}
-
 export interface SessionPanelProps {
-  today: { reviews: number; goal: number }
+  /** @deprecated Daily goal ring removed from Practice; optional until callers drop it. */
+  today?: { reviews: number; goal: number }
   /** What heads the tree: the chapter picker. */
   listHead: ReactNode
   /** Current chapter's collapsed branching tree (null when the opening has no chapters). */
@@ -39,11 +17,10 @@ export interface SessionPanelProps {
   onOpenMap?: () => void
 }
 
-/** The session (right rail at >= 1100px): today's goal ring, the chapter picker + map toggle, and the branching chapter tree. */
-export function SessionPanel({ today, listHead, chapterTree, onPickLeaf, onScope, onOpenMap }: SessionPanelProps) {
+/** The right rail at >= 1100px: chapter picker + map toggle, followed directly by the accordion chapter tree. */
+export function SessionPanel({ listHead, chapterTree, onPickLeaf, onScope, onOpenMap }: SessionPanelProps) {
   return (
-    <aside className="practice-rail practice-rail--session" data-testid="practice-session" aria-label="Session and today’s goal">
-      <GoalRing reviews={today.reviews} goal={today.goal} />
+    <aside className="practice-rail practice-rail--session" data-testid="practice-session" aria-label="Chapter lines">
       {(listHead !== null || onOpenMap !== undefined) && (
         <div className="session-chapter-head">
           {listHead}

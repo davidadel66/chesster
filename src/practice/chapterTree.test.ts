@@ -6,7 +6,7 @@ import { emptyProgress, recordReview } from '../progress/progress'
 import { oneTree } from '../tree/types'
 import type { OpeningTree } from '../tree/types'
 import { chaptersOf } from './chapters'
-import { buildChapterTree, layoutChapterMap } from './chapterTree'
+import { buildChapterTree, displayBreadcrumb, layoutChapterMap } from './chapterTree'
 import type { ChapterTreeNode } from './chapterTree'
 import { linesOf } from './lines'
 import { completePlanned, nextPlanned, startPlan } from './plan'
@@ -183,6 +183,277 @@ describe('buildChapterTree', () => {
     const leaves = allLeaves(data.root)
     expect(leaves.filter((l) => l.inScope)).toHaveLength(7)
     expect(leaves.filter((l) => !l.inScope)).toHaveLength(6)
+
+    const polerioGroup = data.groups.find((g) => g.id === polerioId)
+    expect(polerioGroup?.isScoped).toBe(true)
+    expect(polerioGroup?.hasScopedDescendant).toBe(false)
+    expect(polerioGroup?.inScope).toBe(true)
+    expect(data.groups.filter((g) => g.id !== polerioId).every((g) => !g.inScope)).toBe(true)
+  })
+
+  it('Two Knights Defense: promotes dominant 4…d5 trunk into 4 crisp subline groups with max-2-level sections', () => {
+    const base = buildChapterTree({
+      tree: ITALIAN,
+      chapter: twoKnights,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: null,
+    })
+
+    expect(base.promotedTrunk).toEqual({
+      nodeId: expect.any(String),
+      moveLabel: '4…d5',
+      name: 'Normal Variation',
+    })
+    expect(base.groups.map((g) => [g.name, g.moveLabel, g.totalCount, g.leaf !== null, g.parentPrefix?.moveLabel ?? null])).toEqual([
+      ['Fried Liver Attack', '5…Nxd5 · 6…Kxf7', 4, false, '4…d5'],
+      ['Polerio Defense', '5…Na5', 7, false, '4…d5'],
+      ['Fritz Variation', '5…Nd4', 1, true, '4…d5'],
+      ['Traxler Counterattack', '4…Bc5', 1, true, null],
+    ])
+
+    // Fried Liver Attack is flat: 1 unheaded section with 4 leaves.
+    const [friedLiver, polerio, fritz, traxler] = base.groups
+    expect(friedLiver.sections).toHaveLength(1)
+    expect(friedLiver.sections[0].header).toBeNull()
+    expect(friedLiver.sections[0].leaves.map((l) => l.moveLabel)).toEqual(['7…Ke6', '7…Ke8', '7…Qf6', '7…Kg8'])
+
+    // Polerio Defense collapses 6…c6 → 7…bxc6 into ONE subtle Bogoljubow section, followed by unheaded 6…c6 · 7…Nxc6 and 6…Bd7.
+    expect(polerio.sections).toHaveLength(2)
+    expect(polerio.sections[0].header).toMatchObject({
+      moveLabel: '6…c6 · 7…bxc6',
+      name: 'Bogoljubow Variation',
+    })
+    expect(polerio.sections[0].leaves.map((l) => [l.moveLabel, l.name])).toEqual([
+      ['8…Bb7', null],
+      ['8…Be7', null],
+      ['8…Bd7', null],
+      ['8…Rb8', 'Colman Variation'],
+      ['8…cxb5', 'Blackburne Variation'],
+    ])
+    expect(polerio.sections[1].header).toBeNull()
+    expect(polerio.sections[1].leaves.map((l) => [l.moveLabel, l.prefixMoves])).toEqual([
+      ['6…c6 · 7…Nxc6', ['6…c6']],
+      ['6…Bd7', []],
+    ])
+
+    // Standalone top-level leaves carry their underlying leaf node directly.
+    expect(fritz.leaf?.node.moveLabel).toBe('5…Nd4')
+    expect(traxler.leaf?.node.moveLabel).toBe('4…Bc5')
+  })
+
+  it('computes accurate activePath breadcrumbs and activeSublineId across all Two Knights sublines', () => {
+    const base = buildChapterTree({
+      tree: ITALIAN,
+      chapter: twoKnights,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: null,
+    })
+    expect(base.activePath).toEqual([])
+    expect(base.activeSublineId).toBeNull()
+
+    const leaves = allLeaves(base.root)
+    const leafByMove = (mv: string) => leaves.find((l) => l.moveLabel === mv)!.leafId!
+    const [friedLiver, polerio, fritz, traxler] = base.groups
+
+    // Deep Polerio / Bogoljubow leaf (8…Bb7): 4 breadcrumb steps from chapter root down to 7…bxc6.
+    const bb7 = buildChapterTree({
+      tree: ITALIAN,
+      chapter: twoKnights,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: leafByMove('8…Bb7'),
+    })
+    expect(bb7.activePath.map((s) => ({ moveLabel: s.moveLabel, name: s.name }))).toEqual([
+      { moveLabel: '4…d5', name: 'Normal Variation' },
+      { moveLabel: '5…Na5', name: 'Polerio Defense' },
+      { moveLabel: '6…c6', name: null },
+      { moveLabel: '7…bxc6', name: 'Bogoljubow Variation' },
+    ])
+    expect(bb7.activeSublineId).toBe(polerio.id)
+    expect(displayBreadcrumb(bb7).map((s) => s.label)).toEqual(['Polerio Defense', '6…c6', '7…bxc6'])
+
+    // Mid-depth Polerio leaf (7…Nxc6) and direct Polerio leaf (6…Bd7) share activeSublineId === polerio.id.
+    const nxc6 = buildChapterTree({
+      tree: ITALIAN,
+      chapter: twoKnights,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: leafByMove('7…Nxc6'),
+    })
+    expect(nxc6.activePath.map((s) => s.moveLabel)).toEqual(['4…d5', '5…Na5', '6…c6'])
+    expect(nxc6.activeSublineId).toBe(polerio.id)
+    expect(displayBreadcrumb(nxc6).map((s) => s.label)).toEqual(['Polerio Defense', '6…c6'])
+
+    const bd7 = buildChapterTree({
+      tree: ITALIAN,
+      chapter: twoKnights,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: leafByMove('6…Bd7'),
+    })
+    expect(bd7.activePath.map((s) => s.moveLabel)).toEqual(['4…d5', '5…Na5'])
+    expect(bd7.activeSublineId).toBe(polerio.id)
+    expect(displayBreadcrumb(bd7).map((s) => s.label)).toEqual(['Polerio Defense'])
+
+    // Fried Liver leaf (7…Ke6): distinct activeSublineId from Polerio.
+    const ke6 = buildChapterTree({
+      tree: ITALIAN,
+      chapter: twoKnights,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: leafByMove('7…Ke6'),
+    })
+    expect(ke6.activePath.map((s) => ({ moveLabel: s.moveLabel, name: s.name }))).toEqual([
+      { moveLabel: '4…d5', name: 'Normal Variation' },
+      { moveLabel: '5…Nxd5 · 6…Kxf7', name: 'Fried Liver Attack' },
+    ])
+    expect(ke6.activeSublineId).toBe(friedLiver.id)
+    expect(displayBreadcrumb(ke6).map((s) => s.label)).toEqual(['Fried Liver Attack'])
+
+    // Fritz Variation (5…Nd4, promoted leaf) and Traxler Counterattack (4…Bc5, direct root child).
+    const nd4 = buildChapterTree({
+      tree: ITALIAN,
+      chapter: twoKnights,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: leafByMove('5…Nd4'),
+    })
+    expect(nd4.activePath.map((s) => s.moveLabel)).toEqual(['4…d5'])
+    expect(nd4.activeSublineId).toBe(fritz.id)
+    expect(displayBreadcrumb(nd4).map((s) => s.label)).toEqual(['Fritz Variation'])
+
+    const bc5 = buildChapterTree({
+      tree: ITALIAN,
+      chapter: twoKnights,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: leafByMove('4…Bc5'),
+    })
+    expect(bc5.activePath).toEqual([])
+    expect(bc5.activeSublineId).toBe(traxler.id)
+    expect(displayBreadcrumb(bc5).map((s) => s.label)).toEqual(['Traxler Counterattack'])
+    expect(displayBreadcrumb(base)).toEqual([])
+  })
+
+  it('tracks hasScopedDescendant and inScope on groups when scoping a nested sub-branch or promoted trunk', () => {
+    const base = buildChapterTree({
+      tree: ITALIAN,
+      chapter: twoKnights,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: null,
+    })
+    const bogoljubowId = allNodes(base.root).find((n) => n.moveLabel === '7…bxc6')!.nodeId
+    const scopedBogo = buildChapterTree({
+      tree: ITALIAN,
+      chapter: twoKnights,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: null,
+      scopeNodeId: bogoljubowId,
+    })
+    const polerio = scopedBogo.groups.find((g) => g.name === 'Polerio Defense')!
+    expect(polerio.isScoped).toBe(false)
+    expect(polerio.hasScopedDescendant).toBe(true)
+    expect(polerio.inScope).toBe(true)
+    expect(polerio.sections[0].header?.isScoped).toBe(true)
+    expect(polerio.sections[0].leaves.every((l) => l.node.inScope)).toBe(true)
+    expect(polerio.sections[1].leaves.every((l) => !l.node.inScope)).toBe(true)
+    expect(scopedBogo.groups.find((g) => g.name === 'Fried Liver Attack')?.inScope).toBe(false)
+
+    // Scoping the promoted 4…d5 trunk keeps all 3 promoted groups inScope and dims Traxler.
+    const trunkId = base.promotedTrunk!.nodeId
+    const scopedTrunk = buildChapterTree({
+      tree: ITALIAN,
+      chapter: twoKnights,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: null,
+      scopeNodeId: trunkId,
+    })
+    expect(scopedTrunk.scopedNode?.nodeId).toBe(trunkId)
+    expect(scopedTrunk.groups.filter((g) => g.parentPrefix !== null).every((g) => g.inScope)).toBe(true)
+    expect(scopedTrunk.groups.find((g) => g.name === 'Traxler Counterattack')?.inScope).toBe(false)
+  })
+
+  it('projects every leaf cleanly with zero learner-move spoilers across groups and breadcrumbs for all 12 openings', () => {
+    for (const id of AVAILABLE) {
+      const tree = load(id)
+      const oppMoveRe = tree.learner === 'white' ? /^\d+…/ : /^\d+\./
+      for (const chapter of chaptersOf(tree)) {
+        const activeLeafId = chapter.leafIds[0] ?? null
+        const data = buildChapterTree({
+          tree,
+          chapter,
+          progress: emptyProgress(),
+          plan: [],
+          activeLeafId,
+        })
+
+        // Every leaf in the chapter appears exactly once across data.groups.
+        const projectedLeafIds: string[] = []
+        for (const g of data.groups) {
+          for (const mv of g.moves) expect(mv, `${id}/${g.id}`).toMatch(oppMoveRe)
+          if (g.parentPrefix) {
+            for (const part of g.parentPrefix.moveLabel.split(' · ')) {
+              expect(part, `${id}/${g.id} parentPrefix`).toMatch(oppMoveRe)
+            }
+          }
+          if (g.leaf !== null) {
+            expect(g.sections).toHaveLength(0)
+            expect(g.totalCount).toBe(1)
+            projectedLeafIds.push(g.leaf.node.leafId!)
+            for (const part of g.leaf.moveLabel.split(' · ')) {
+              expect(part, `${id}/${g.leaf.node.nodeId}`).toMatch(oppMoveRe)
+            }
+          } else {
+            const groupLeaves = g.sections.flatMap((s) => s.leaves)
+            expect(groupLeaves.length, `${id}/${g.id} leaf count`).toBe(g.totalCount)
+            for (const sec of g.sections) {
+              if (sec.header) {
+                for (const mv of sec.header.moves) expect(mv, `${id}/${sec.header.nodeId}`).toMatch(oppMoveRe)
+                for (const part of sec.header.moveLabel.split(' · ')) {
+                  expect(part, `${id}/${sec.header.nodeId}`).toMatch(oppMoveRe)
+                }
+              }
+              for (const leaf of sec.leaves) {
+                projectedLeafIds.push(leaf.node.leafId!)
+                for (const part of leaf.moveLabel.split(' · ')) {
+                  expect(part, `${id}/${leaf.node.nodeId}`).toMatch(oppMoveRe)
+                }
+              }
+            }
+          }
+        }
+        expect(projectedLeafIds).toHaveLength(chapter.leafIds.length)
+        expect(new Set(projectedLeafIds)).toEqual(new Set(chapter.leafIds))
+
+        // activePath and activeSublineId are populated cleanly and spoiler-free.
+        for (const step of data.activePath) {
+          for (const part of step.moveLabel.split(' · ')) {
+            expect(part, `${id}/${step.nodeId} activePath`).toMatch(oppMoveRe)
+          }
+        }
+        if (activeLeafId !== null) {
+          expect(data.activeSublineId, `${id}/${chapter.id} activeSublineId`).not.toBeNull()
+          expect(data.groups.some((g) => g.id === data.activeSublineId)).toBe(true)
+        }
+      }
+    }
+
+    // Black opening promotion check: Scandinavian 2.exd5 lifts dominant 3.Nc3 Valencian trunk cleanly.
+    const [exd5] = chaptersOf(SCANDINAVIAN)
+    const scand = buildChapterTree({
+      tree: SCANDINAVIAN,
+      chapter: exd5,
+      progress: emptyProgress(),
+      plan: [],
+      activeLeafId: exd5.leafIds[0],
+    })
+    expect(scand.promotedTrunk).toMatchObject({ moveLabel: '3.Nc3', name: 'Valencian Variation' })
+    expect(scand.groups.map((g) => g.moveLabel)).toEqual(['4.Nf3', '4.d4', '4.Bc4', '3.Nf3', '3.d4'])
   })
 })
 
