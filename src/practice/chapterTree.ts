@@ -62,15 +62,110 @@ export interface ChapterTreeNode {
   children: ChapterTreeNode[]
 }
 
+/** One ancestor branch step along the active line's path (or a promoted trunk prefix). Never exposes learner moves. */
+export interface ChapterBreadcrumbStep {
+  nodeId: string
+  moveLabel: string
+  name: string | null
+}
+
+/** A leaf row projected into the flat 2-level right-rail navigator. */
+export interface ChapterSublineLeaf {
+  /** Underlying leaf node from `ChapterTreeData.root`. */
+  node: ChapterTreeNode
+  /** Opponent moves skipped between the enclosing section/group and this leaf (empty when direct child). */
+  prefixMoves: string[]
+  /** Full opponent move label to display on this leaf row (e.g. "8…Bb7" or "6…c6 · 7…Nxc6"). */
+  moveLabel: string
+  /** Minimal variation name to display on this leaf row (preserving skipped ancestor name if leaf has none). */
+  name: string | null
+}
+
+/** Optional subtle sub-group header inside a top-level `ChapterSublineGroup` (at most 1 nested visual level). */
+export interface ChapterSublineSectionHeader {
+  /** Deepest branch nodeId represented by this sub-group header. */
+  nodeId: string
+  /** Opponent moves from the group root down to this sub-group (e.g. ["6…c6", "7…bxc6"]). */
+  moves: string[]
+  /** Joined opponent move label (e.g. "6…c6 · 7…bxc6"). */
+  moveLabel: string
+  /** Deepest delta variation name along the collapsed sub-branch path (e.g. "Bogoljubow Variation"), or null. */
+  name: string | null
+  /** Full display title for tooltips/a11y. */
+  fullName: string
+  /** True if this sub-branch (or a collapsed ancestor in its path) is actively scoped. */
+  isScoped: boolean
+  /** True if this sub-branch lies inside the active scope. */
+  inScope: boolean
+}
+
+/** A flat list of leaves inside a `ChapterSublineGroup`, optionally headed by one subtle sub-group label. */
+export interface ChapterSublineSection {
+  /** Unique deterministic key within the group. */
+  id: string
+  /** Subtle sub-group label (null for direct / unheaded leaves). */
+  header: ChapterSublineSectionHeader | null
+  /** Leaves in popularity order. */
+  leaves: ChapterSublineLeaf[]
+  /** True if any leaf in this section is active. */
+  hasActive: boolean
+}
+
+/**
+ * Top-level subline entry in the flattened right-rail navigator (`ChapterTreeData.groups`).
+ * Either a collapsible subline branch (`leaf === null`, with at most 1 subtle section level)
+ * or a standalone leaf (`leaf !== null`).
+ */
+export interface ChapterSublineGroup {
+  /** Underlying `ChapterTreeNode.nodeId` (also used as `activeSublineId` and `data-node-id`). */
+  id: string
+  /** Underlying `ChapterTreeNode` from `root`. */
+  node: ChapterTreeNode
+  /** Opponent moves of this group (e.g. ["5…Nxd5", "6…Kxf7"] or ["5…Na5"]). */
+  moves: string[]
+  /** Joined opponent move label (e.g. "5…Nxd5 · 6…Kxf7"). */
+  moveLabel: string
+  /** Primary subline name (e.g. "Polerio Defense"), or null when unnamed. */
+  name: string | null
+  /** Full display title for tooltips/a11y. */
+  fullName: string
+  /**
+   * When promoted out of a dominant depth-1 trunk wrapper (e.g. `4…d5 Normal Variation` in Two Knights),
+   * carries that trunk's move/name for metadata/tooltips/disambiguation; null otherwise.
+   */
+  parentPrefix: ChapterBreadcrumbStep | null
+  /** Non-null when this top-level group is a single standalone leaf (e.g. Fritz Variation, Traxler Counterattack). */
+  leaf: ChapterSublineLeaf | null
+  /** Ordered leaf sections inside a branch group (empty when `leaf !== null`). Max 1 subtle sub-group level. */
+  sections: ChapterSublineSection[]
+  doneCount: number
+  totalCount: number
+  hasActive: boolean
+  /** True if this group's own nodeId is the active `scopeNodeId`. */
+  isScoped: boolean
+  /** True if any strict descendant inside this group is the active `scopeNodeId`. */
+  hasScopedDescendant: boolean
+  /** True if this group lies inside the active scope (or when unscoped). */
+  inScope: boolean
+}
+
 export interface ChapterTreeData {
   chapter: Chapter
   root: ChapterTreeNode
-  /** Total rows below the chapter root (branches + leaves), for smart default expansion (e.g. <= 24). */
+  /** Total rows below the chapter root (branches + leaves). */
   rowCount: number
   /** Total leaves in this chapter. */
   leafCount: number
   /** The node currently targeted by `scopeNodeId`, or null when unscoped (or outside this chapter). */
   scopedNode: ChapterTreeNode | null
+  /** Ordered branch breadcrumbs from chapter root down to the active leaf's parent branch. */
+  activePath: ChapterBreadcrumbStep[]
+  /** Top-level `ChapterSublineGroup.id` containing the active leaf (null when no leaf in this chapter is active). */
+  activeSublineId: string | null
+  /** Dominant depth-1 trunk wrapper lifted into `groups` (e.g. `4…d5 Normal Variation`), or null if none. */
+  promotedTrunk: ChapterBreadcrumbStep | null
+  /** Flattened max-2-level subline groups for the right-rail accordion navigator. */
+  groups: ChapterSublineGroup[]
 }
 
 export interface BuildChapterTreeArgs {
@@ -275,7 +370,18 @@ export function buildChapterTree({
       inScope: true,
       children: [],
     }
-    return { chapter, root, rowCount: 0, leafCount: 1, scopedNode: null }
+    const group = makeSublineGroup(root, null)
+    return {
+      chapter,
+      root,
+      rowCount: 0,
+      leafCount: 1,
+      scopedNode: null,
+      activePath: [],
+      activeSublineId: root.hasActive ? group.id : null,
+      promotedTrunk: null,
+      groups: [group],
+    }
   }
 
   const children = rootNode.children.map((cid) => buildChild(cid, 1, chapterRootSegs, false))
@@ -304,7 +410,264 @@ export function buildChapterTree({
     children,
   }
 
-  return { chapter, root, rowCount, leafCount: totalCount, scopedNode }
+  const activePath = collectActiveBranchPath(root)
+  const { promotedTrunk, groups } = projectSublineGroups(root)
+  const activeSublineId = groups.find((g) => g.hasActive)?.id ?? null
+
+  return {
+    chapter,
+    root,
+    rowCount,
+    leafCount: totalCount,
+    scopedNode,
+    activePath,
+    activeSublineId,
+    promotedTrunk,
+    groups,
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Flattened Right-Rail Subline Projection & Breadcrumb Helpers
+// ---------------------------------------------------------------------------
+
+/** Thresholds for promoting a dominant depth-1 trunk wrapper into top-level subline groups. */
+const PROMOTE_MIN_CHILDREN = 2
+const PROMOTE_MIN_LEAVES = 8
+const PROMOTE_MIN_SHARE = 0.7
+
+function isDominantTrunk(node: ChapterTreeNode, chapterLeafCount: number): boolean {
+  return (
+    node.leafId === null &&
+    node.children.length >= PROMOTE_MIN_CHILDREN &&
+    node.totalCount >= PROMOTE_MIN_LEAVES &&
+    chapterLeafCount > 0 &&
+    node.totalCount / chapterLeafCount >= PROMOTE_MIN_SHARE
+  )
+}
+
+function deepestName(path: readonly ChapterTreeNode[]): string | null {
+  for (let i = path.length - 1; i >= 0; i--) {
+    if (path[i].name !== null) return path[i].name
+  }
+  return null
+}
+
+function hasScopedInSubtree(node: ChapterTreeNode): boolean {
+  if (node.isScoped) return true
+  return node.children.some(hasScopedInSubtree)
+}
+
+/** Ordered branch steps from chapter root (exclusive) down to the active leaf's parent branch (inclusive). */
+function collectActiveBranchPath(root: ChapterTreeNode): ChapterBreadcrumbStep[] {
+  if (!root.hasActive) return []
+  const path: ChapterBreadcrumbStep[] = []
+  let cur = root
+  for (;;) {
+    const next = cur.children.find((c) => c.hasActive)
+    if (!next || next.leafId !== null) break
+    path.push({ nodeId: next.nodeId, moveLabel: next.moveLabel, name: next.name })
+    cur = next
+  }
+  return path
+}
+
+/**
+ * Flattens all descendants under a top-level branch `groupNode` into at most 1 subtle section level:
+ * - Internal sub-branches with >= 2 direct leaves emit one headed section carrying their collapsed move path & deepest delta name.
+ * - A lone remaining leaf under an internal branch is folded into an unheaded leaf row with its skipped move prefix preserved.
+ * - Direct leaves of `groupNode` appear in unheaded leaf rows, keeping exact tree order with zero multi-level vertical rails.
+ */
+function flattenSublineSections(groupNode: ChapterTreeNode): ChapterSublineSection[] {
+  const sections: ChapterSublineSection[] = []
+  let unheaded: ChapterSublineLeaf[] = []
+
+  const flushUnheaded = () => {
+    if (unheaded.length === 0) return
+    const leaves = unheaded
+    unheaded = []
+    sections.push({
+      id: `leaves:${leaves[0].node.nodeId}`,
+      header: null,
+      leaves,
+      hasActive: leaves.some((l) => l.node.hasActive),
+    })
+  }
+
+  const walk = (branch: ChapterTreeNode, path: ChapterTreeNode[]) => {
+    const directLeaves: ChapterTreeNode[] = []
+    for (const child of branch.children) {
+      if (child.leafId !== null) {
+        directLeaves.push(child)
+      } else {
+        walk(child, [...path, child])
+      }
+    }
+    if (directLeaves.length === 0) return
+
+    if (path.length === 0) {
+      for (const leaf of directLeaves) {
+        unheaded.push({
+          node: leaf,
+          prefixMoves: [],
+          moveLabel: leaf.moveLabel,
+          name: leaf.name,
+        })
+      }
+      return
+    }
+
+    if (directLeaves.length === 1) {
+      const leaf = directLeaves[0]
+      const prefixMoves = path.flatMap((n) => n.moves)
+      unheaded.push({
+        node: leaf,
+        prefixMoves,
+        moveLabel: [...prefixMoves, ...leaf.moves].join(' · '),
+        name: leaf.name ?? deepestName(path),
+      })
+      return
+    }
+
+    flushUnheaded()
+    const moves = path.flatMap((n) => n.moves)
+    const leaves: ChapterSublineLeaf[] = directLeaves.map((leaf) => ({
+      node: leaf,
+      prefixMoves: [],
+      moveLabel: leaf.moveLabel,
+      name: leaf.name,
+    }))
+    sections.push({
+      id: branch.nodeId,
+      header: {
+        nodeId: branch.nodeId,
+        moves,
+        moveLabel: moves.join(' · '),
+        name: deepestName(path),
+        fullName: branch.fullName,
+        isScoped: path.some((n) => n.isScoped),
+        inScope: branch.inScope,
+      },
+      leaves,
+      hasActive: leaves.some((l) => l.node.hasActive),
+    })
+  }
+
+  walk(groupNode, [])
+  flushUnheaded()
+  return sections
+}
+
+function makeSublineGroup(node: ChapterTreeNode, parentPrefix: ChapterBreadcrumbStep | null): ChapterSublineGroup {
+  if (node.leafId !== null) {
+    const leaf: ChapterSublineLeaf = {
+      node,
+      prefixMoves: [],
+      moveLabel: node.moveLabel,
+      name: node.name,
+    }
+    return {
+      id: node.nodeId,
+      node,
+      moves: node.moves,
+      moveLabel: node.moveLabel,
+      name: node.name,
+      fullName: node.fullName,
+      parentPrefix,
+      leaf,
+      sections: [],
+      doneCount: node.doneCount,
+      totalCount: 1,
+      hasActive: node.hasActive,
+      isScoped: node.isScoped,
+      hasScopedDescendant: false,
+      inScope: node.inScope,
+    }
+  }
+
+  const hasScopedDescendant = node.children.some(hasScopedInSubtree)
+  return {
+    id: node.nodeId,
+    node,
+    moves: node.moves,
+    moveLabel: node.moveLabel,
+    name: node.name,
+    fullName: node.fullName,
+    parentPrefix,
+    leaf: null,
+    sections: flattenSublineSections(node),
+    doneCount: node.doneCount,
+    totalCount: node.totalCount,
+    hasActive: node.hasActive,
+    isScoped: node.isScoped,
+    hasScopedDescendant,
+    inScope: node.inScope || hasScopedDescendant,
+  }
+}
+
+function projectSublineGroups(root: ChapterTreeNode): {
+  promotedTrunk: ChapterBreadcrumbStep | null
+  groups: ChapterSublineGroup[]
+} {
+  let promotedTrunk: ChapterBreadcrumbStep | null = null
+  const groups: ChapterSublineGroup[] = []
+
+  for (const child of root.children) {
+    if (promotedTrunk === null && isDominantTrunk(child, root.totalCount)) {
+      promotedTrunk = { nodeId: child.nodeId, moveLabel: child.moveLabel, name: child.name }
+      for (const grandChild of child.children) {
+        groups.push(makeSublineGroup(grandChild, promotedTrunk))
+      }
+    } else {
+      groups.push(makeSublineGroup(child, null))
+    }
+  }
+
+  return { promotedTrunk, groups }
+}
+
+/** One concise, spoiler-free segment for the top breadcrumb strip in `ChapterTree`. */
+export interface ChapterBreadcrumbDisplay {
+  nodeId: string
+  label: string
+  isMove: boolean
+  title: string
+}
+
+/**
+ * Projects `data.activePath` into concise, spoiler-free display breadcrumb segments starting from the
+ * active top-level subline (e.g. `Polerio Defense › 6…c6 › 7…bxc6`).
+ */
+export function displayBreadcrumb(data: ChapterTreeData): ChapterBreadcrumbDisplay[] {
+  if (data.activeSublineId === null) return []
+  const visibleSteps =
+    data.promotedTrunk !== null && data.activePath[0]?.nodeId === data.promotedTrunk.nodeId
+      ? data.activePath.slice(1)
+      : data.activePath
+
+  if (visibleSteps.length > 0) {
+    return visibleSteps.map((step, i) => {
+      const useName = i === 0 && step.name !== null
+      return {
+        nodeId: step.nodeId,
+        label: useName ? step.name! : step.moveLabel,
+        isMove: !useName,
+        title: step.name ? `${step.moveLabel} · ${step.name}` : step.moveLabel,
+      }
+    })
+  }
+
+  const activeGroup = data.groups.find((g) => g.id === data.activeSublineId)
+  if (!activeGroup) return []
+  const useName = activeGroup.name !== null
+  return [
+    {
+      nodeId: activeGroup.id,
+      label: useName ? activeGroup.name! : activeGroup.moveLabel,
+      isMove: !useName,
+      title: activeGroup.name ? `${activeGroup.moveLabel} · ${activeGroup.name}` : activeGroup.moveLabel,
+    },
+  ]
 }
 
 // ---------------------------------------------------------------------------

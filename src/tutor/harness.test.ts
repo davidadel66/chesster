@@ -7,8 +7,10 @@ import {
   TutorApiError,
   cleanForSpeech,
   createTutorHarness,
+  isNoResponseText,
   splitSpokenSentences,
 } from './harness'
+import { buildTutorSystemPrompt, formatTutorTurnMessage } from './prompt'
 import type { TutorToolExecutor } from './tools'
 
 function sseResponse(events: Array<Record<string, unknown> | '[DONE]'>, chunkSize?: number): Response {
@@ -256,5 +258,137 @@ describe('createTutorHarness', () => {
       name: 'AbortError',
     })
     expect(harness503.getHistory()).toHaveLength(0)
+  })
+
+  it('detects [NO_RESPONSE] case-insensitively before emitting any TTS sentence and skips history pollution', async () => {
+    expect(isNoResponseText('[NO_RESPONSE]')).toBe(true)
+    expect(isNoResponseText('  [no_response].  ')).toBe(true)
+    expect(isNoResponseText('Watch the knight on f6.')).toBe(false)
+
+    const seenUserContents: string[] = []
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { messages: Array<{ role: string; content: string }> }
+      seenUserContents.push(body.messages.at(-1)?.content ?? '')
+      return sseResponse(
+        [
+          { type: 'text', text: '  [' },
+          { type: 'text', text: 'no_' },
+          { type: 'text', text: 'response' },
+          { type: 'text', text: ']. ' },
+          { type: 'finish', reason: 'stop' },
+          '[DONE]',
+        ],
+        5,
+      )
+    })
+
+    const harness = createTutorHarness({
+      executor: { execute: vi.fn(async () => '{}') },
+      fetch: fetchMock as unknown as typeof fetch,
+    })
+
+    const emitted: string[] = []
+    const res = await harness.ask('hmm let me see maybe knight here', SAMPLE_CTX, {
+      turnKind: 'ambient',
+      onSentence: (s) => emitted.push(s),
+    })
+
+    expect(res).toEqual({ spokenText: '', toolCalls: 0, silent: true })
+    expect(emitted).toEqual([])
+    expect(harness.getHistory()).toHaveLength(0)
+    expect(seenUserContents[0]).toContain('[AMBIENT_SPEECH]')
+
+    // Verify prompt includes whiteboard, ambient silence gate, and proactive trigger instructions
+    const sys = buildTutorSystemPrompt(SAMPLE_CTX)
+    expect(sys).toContain('teach_on_board')
+    expect(sys).toContain('[NO_RESPONSE]')
+    expect(sys).toContain('[PROACTIVE_INTRO]')
+    expect(sys).toContain('[PROACTIVE_BRANCH_SWITCH]')
+    expect(sys).toContain('[PROACTIVE_SLIP]')
+
+    expect(formatTutorTurnMessage('Intro now', SAMPLE_CTX, 'proactive_intro')).toContain('[PROACTIVE_INTRO]')
+    expect(formatTutorTurnMessage('Branch shifted', SAMPLE_CTX, 'proactive_branch_switch')).toContain(
+      '[PROACTIVE_BRANCH_SWITCH]',
+    )
+    expect(formatTutorTurnMessage('Slip occurred', SAMPLE_CTX, 'proactive_slip')).toContain('[PROACTIVE_SLIP]')
+  })
+
+  it('finishes cleanly without duplicate prose when teach_on_board returns alreadyNarrated=true, and retries on validation failure', async () => {
+    let calls = 0
+    const fetchMock = vi.fn(async () => {
+      calls++
+      if (calls === 1) {
+        return sseResponse([
+          {
+            type: 'tool_call',
+            id: 'tc-wb-1',
+            name: 'teach_on_board',
+            arguments: JSON.stringify({
+              beats: [
+                { say: 'Watch what happens after 9.Bd3.', moves: ['Bd3', 'c5'] },
+                { say: 'Now back at the fork, play 9.Ba4.', resetToStart: true, moves: ['Ba4'] },
+              ],
+            }),
+          },
+          { type: 'finish', reason: 'tool_calls' },
+          '[DONE]',
+        ])
+      }
+      throw new Error('Should not make a redundant extra round-trip after teach_on_board succeeds!')
+    })
+
+    const executor: TutorToolExecutor = {
+      execute: vi.fn(async () =>
+        JSON.stringify({
+          ok: true,
+          beatCount: 2,
+          alreadyNarrated: true,
+          narratedText: 'Watch what happens after 9.Bd3. Now back at the fork, play 9.Ba4.',
+          summary: 'Beat 1 | Beat 2',
+        }),
+      ),
+    }
+
+    const harness = createTutorHarness({ executor, fetch: fetchMock as unknown as typeof fetch })
+    const onSentence = vi.fn()
+    const res = await harness.ask('Why not Bd3?', SAMPLE_CTX, { onSentence })
+
+    expect(calls).toBe(1)
+    expect(onSentence).not.toHaveBeenCalled()
+    expect(res).toEqual({
+      spokenText: 'Watch what happens after bishop d3. Now back at the fork, play bishop a4.',
+      toolCalls: 1,
+      narratedByWhiteboard: true,
+    })
+    expect(harness.getHistory()).toHaveLength(2)
+
+    // When teach_on_board fails validation (ok: false), harness continues to next step so the model can recover!
+    let retryCalls = 0
+    const fetchRetry = vi.fn(async () => {
+      retryCalls++
+      if (retryCalls === 1) {
+        return sseResponse([
+          { type: 'tool_call', id: 'tc-wb-bad', name: 'teach_on_board', arguments: '{"beats":[{"say":"Bad","moves":["Qh9"]}]}' },
+          { type: 'finish', reason: 'tool_calls' },
+          '[DONE]',
+        ])
+      }
+      return sseResponse([
+        { type: 'text', text: 'Keep the bishop active on the a4 diagonal.' },
+        { type: 'finish', reason: 'stop' },
+        '[DONE]',
+      ])
+    })
+
+    const retryHarness = createTutorHarness({
+      executor: { execute: vi.fn(async () => JSON.stringify({ ok: false, error: 'Illegal move Qh9' })) },
+      fetch: fetchRetry as unknown as typeof fetch,
+    })
+    const recovered = await retryHarness.ask('Show me why', SAMPLE_CTX)
+    expect(retryCalls).toBe(2)
+    expect(recovered).toEqual({
+      spokenText: 'Keep the bishop active on the a4 diagonal.',
+      toolCalls: 1,
+    })
   })
 })

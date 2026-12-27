@@ -48,7 +48,7 @@ function makeMockAnalyser(overrides?: Record<string, PositionAnalysis>): Analyse
 }
 
 describe('TUTOR_TOOL_SPECS & toolStatusLabel', () => {
-  it('exposes all 8 expected tool schemas', () => {
+  it('exposes all 9 expected tool schemas including teach_on_board', () => {
     const names = TUTOR_TOOL_SPECS.map((s) => s.function.name)
     expect(names).toEqual([
       'inspect_position',
@@ -58,6 +58,7 @@ describe('TUTOR_TOOL_SPECS & toolStatusLabel', () => {
       'get_chapter_overview',
       'draw_board_marks',
       'demonstrate_line',
+      'teach_on_board',
       'navigate_practice',
     ])
   })
@@ -68,6 +69,7 @@ describe('TUTOR_TOOL_SPECS & toolStatusLabel', () => {
     expect(toolStatusLabel('compare_siblings')).toBe('Comparing sibling lines…')
     expect(toolStatusLabel('draw_board_marks')).toBe('Drawing board highlights…')
     expect(toolStatusLabel('demonstrate_line')).toBe('Preparing board demonstration…')
+    expect(toolStatusLabel('teach_on_board')).toBe('Preparing whiteboard…')
   })
 })
 
@@ -576,5 +578,344 @@ describe('createTutorToolExecutor', () => {
     )
     expect(legalPawnUci.ok).toBe(true)
     expect(legalPawnUci.moveSan).toBe('bxa6')
+  })
+
+  it('teach_on_board validates sequential moves, rewinds on resetToStart, validates/caps marks, and emits whiteboard directive', async () => {
+    const directives: BoardDirective[] = []
+    const ctx = buildTutorContext({
+      mode: 'explore',
+      config: ITALIAN,
+      tree: italianTree,
+      notes: italianNotes,
+      movesUci: BEFORE_BA4_UCIS,
+    })
+    const exec = createTutorToolExecutor({
+      getContext: () => ctx,
+      tree: italianTree,
+      evals: italianEvals,
+      notes: italianNotes,
+      analysePosition: makeMockAnalyser(),
+      onDirective: (d) => directives.push(d),
+    })
+
+    // 1. Rejects empty beats, invalid arrow coords, and illegal moves without emitting directives
+    expect(JSON.parse(await exec.execute('teach_on_board', { beats: [] })).ok).toBe(false)
+    expect(
+      JSON.parse(
+        await exec.execute('teach_on_board', {
+          beats: [{ say: 'Bad arrow', arrows: [{ from: 'z9', to: 'a4' }] }],
+        }),
+      ).ok,
+    ).toBe(false)
+    const illegalBeat = JSON.parse(
+      await exec.execute('teach_on_board', {
+        beats: [
+          { say: 'First move is legal.', moves: ['Bd3'] },
+          { say: 'Second move is illegal.', moves: ['Qxh1'] },
+        ],
+      }),
+    )
+    expect(illegalBeat.ok).toBe(false)
+    expect(illegalBeat.failedAtBeat).toBe(1)
+    expect(illegalBeat.failedAtMoveIndex).toBe(0)
+    expect(directives).toHaveLength(0)
+
+    // 2. Sequential beats + resetToStart rewinds board cleanly to compare Bd3 vs Ba4 side-by-side!
+    const out = JSON.parse(
+      await exec.execute('teach_on_board', {
+        beats: [
+          {
+            say: 'Watch what happens if White retreats the bishop to d3.',
+            moves: ['Bd3', 'c5'],
+            arrows: [{ from: 'b5', to: 'd3', tone: 'warn' }],
+            squares: [{ square: 'c5', tone: 'danger' }],
+          },
+          {
+            say: 'Now Black’s bishop on b7 hits your queen right away.',
+            arrows: [
+              { from: 'b7', to: 'f3', tone: 'danger' },
+              { from: 'c5', to: 'c4', tone: 'warn' },
+              { from: 'a5', to: 'c4', tone: 'warn' },
+              { from: 'd8', to: 'c7', tone: 'accent' },
+              { from: 'f8', to: 'd6', tone: 'accent' },
+              { from: 'e8', to: 'g8', tone: 'good' }, // 6th arrow -> capped at 5
+            ],
+            squares: [{ square: 'f3', tone: 'danger' }],
+          },
+          {
+            say: 'Back at the fork, bishop to a4 keeps the pin on c6.',
+            resetToStart: true,
+            moves: ['Ba4'],
+            arrows: [{ from: 'b5', to: 'a4', tone: 'good' }],
+            squares: [{ square: 'c6', tone: 'accent' }],
+          },
+        ],
+      }),
+    )
+
+    expect(out.ok).toBe(true)
+    expect(out.beatCount).toBe(3)
+    expect(out.alreadyNarrated).toBe(true)
+    expect(out.summary).toContain('Beat 1:')
+    expect(out.truncatedToLimits).toEqual({ maxArrows: 5, maxSquares: 6 })
+    expect(directives).toHaveLength(1)
+    expect(directives[0].type).toBe('whiteboard')
+    if (directives[0].type === 'whiteboard') {
+      expect(directives[0].startFen).toBe(ctx.position.fen)
+      expect(directives[0].beats).toHaveLength(3)
+      // Beat 1 starts at ctx.position.fen and plays Bd3, c5
+      expect(directives[0].beats[0].startFen).toBe(ctx.position.fen)
+      expect(directives[0].beats[0].moves.map((m) => m.san)).toEqual(['Bd3', 'c5'])
+      // Beat 2 continues from after Bd3, c5 and caps arrows at 5
+      expect(directives[0].beats[1].startFen).toBe(directives[0].beats[0].moves[1].fen)
+      expect(directives[0].beats[1].arrows).toHaveLength(5)
+      // Beat 3 resets back to startFen and plays Ba4 cleanly!
+      expect(directives[0].beats[2].resetToStart).toBe(true)
+      expect(directives[0].beats[2].startFen).toBe(ctx.position.fen)
+      expect(directives[0].beats[2].moves.map((m) => m.san)).toEqual(['Ba4'])
+    }
+  })
+
+  it('teach_on_board enforces strict anti-spoiler guard when answerHidden=true (direct, 1 ply earlier, and after resetToStart)', async () => {
+    const directives: BoardDirective[] = []
+    const nxd5NodeId = 'g8f6.f3g5.d7d5.e4d5.f6d5.g5f7'
+    const nxd5Line = lineMoves(italianTree, BAND, nxd5NodeId)
+    const beforeNxf7Ucis = nxd5Line.slice(0, -1).map((m) => m.uci)
+    const onePlyEarlierFen = nxd5Line[nxd5Line.length - 3].fen
+
+    const hiddenCtx = buildTutorContext({
+      mode: 'practice',
+      config: ITALIAN,
+      tree: italianTree,
+      notes: italianNotes,
+      evals: italianEvals,
+      movesUci: beforeNxf7Ucis,
+      activeNodeId: `${nxd5NodeId}.e8f7.d1f3.f7e6.b1c3`,
+      answerHidden: true,
+      expectedMoveUci: 'g5f7',
+    })
+
+    const exec = createTutorToolExecutor({
+      getContext: () => hiddenCtx,
+      tree: italianTree,
+      evals: italianEvals,
+      notes: italianNotes,
+      analysePosition: makeMockAnalyser(),
+      onDirective: (d) => directives.push(d),
+    })
+
+    // 1. Direct hidden answer in beat 1 -> blocked
+    const directSpoiler = JSON.parse(
+      await exec.execute('teach_on_board', {
+        beats: [{ say: 'Sacrifice on f7!', moves: ['Nxf7', 'Kxf7'] }],
+      }),
+    )
+    expect(directSpoiler.ok).toBe(false)
+
+    // 2. Hidden answer reached after resetToStart in beat 2 -> blocked
+    const resetSpoiler = JSON.parse(
+      await exec.execute('teach_on_board', {
+        beats: [
+          { say: 'If you push d4 instead.', moves: ['d4'] },
+          { say: 'Whereas back at the fork...', resetToStart: true, moves: ['Nxf7'] },
+        ],
+      }),
+    )
+    expect(resetSpoiler.ok).toBe(false)
+    expect(resetSpoiler.failedAtBeat).toBe(1)
+
+    // 3. Hidden answer reached starting 1 ply earlier -> blocked
+    const earlierSpoiler = JSON.parse(
+      await exec.execute('teach_on_board', {
+        startFen: onePlyEarlierFen,
+        beats: [{ say: 'After knight takes d5...', moves: ['Nxd5', 'Nxf7'] }],
+      }),
+    )
+    expect(earlierSpoiler.ok).toBe(false)
+    expect(directives).toHaveLength(0)
+
+    // 4. Non-spoiler alternative line still works cleanly!
+    const safeAlt = JSON.parse(
+      await exec.execute('teach_on_board', {
+        beats: [
+          {
+            say: 'Look at the weak f7 square while d4 fights for the center.',
+            moves: ['d4'],
+            squares: [{ square: 'f7', tone: 'danger' }],
+          },
+        ],
+      }),
+    )
+    expect(safeAlt.ok).toBe(true)
+    expect(directives).toHaveLength(1)
+  })
+
+  it('blocks hidden answer arrows in draw_board_marks & teach_on_board and blocks hidden SAN/spoken moves in beat.say', async () => {
+    const directives: BoardDirective[] = []
+    const nxd5NodeId = 'g8f6.f3g5.d7d5.e4d5.f6d5.g5f7'
+    const nxd5Line = lineMoves(italianTree, BAND, nxd5NodeId)
+    const beforeNxf7Ucis = nxd5Line.slice(0, -1).map((m) => m.uci)
+
+    const hiddenNxf7Ctx = buildTutorContext({
+      mode: 'practice',
+      config: ITALIAN,
+      tree: italianTree,
+      notes: italianNotes,
+      evals: italianEvals,
+      movesUci: beforeNxf7Ucis,
+      activeNodeId: `${nxd5NodeId}.e8f7.d1f3.f7e6.b1c3`,
+      answerHidden: true,
+      expectedMoveUci: 'g5f7',
+    })
+
+    const execNxf7 = createTutorToolExecutor({
+      getContext: () => hiddenNxf7Ctx,
+      tree: italianTree,
+      evals: italianEvals,
+      notes: italianNotes,
+      analysePosition: makeMockAnalyser(),
+      onDirective: (d) => directives.push(d),
+    })
+
+    // 1. draw_board_marks blocks exact hidden answer arrow g5 -> f7
+    expect(
+      JSON.parse(
+        await execNxf7.execute('draw_board_marks', {
+          arrows: [{ from: 'g5', to: 'f7', tone: 'good' }],
+        }),
+      ).ok,
+    ).toBe(false)
+
+    // 2. teach_on_board blocks exact hidden answer arrow on hidden position (directly and after resetToStart)
+    expect(
+      JSON.parse(
+        await execNxf7.execute('teach_on_board', {
+          beats: [{ say: 'Look at this diagonal.', arrows: [{ from: 'g5', to: 'f7', tone: 'good' }] }],
+        }),
+      ).ok,
+    ).toBe(false)
+    expect(
+      JSON.parse(
+        await execNxf7.execute('teach_on_board', {
+          beats: [
+            { say: 'Consider pushing d4 first.', moves: ['d4'] },
+            { say: 'Back at the fork, watch this.', resetToStart: true, arrows: [{ from: 'g5', to: 'f7' }] },
+          ],
+        }),
+      ).ok,
+    ).toBe(false)
+
+    // 3. teach_on_board blocks naming the hidden move in beat.say by SAN, UCI, or spoken forms
+    for (const spoilerSay of [
+      'Try Nxf7 to rip open the king.',
+      'Play g5f7 right away.',
+      'Look for knight takes f7 here.',
+      'Send the knight to f7 with a fork.',
+      'Play knight on g5 to f7.',
+    ]) {
+      const res = JSON.parse(await execNxf7.execute('teach_on_board', { beats: [{ say: spoilerSay }] }))
+      expect(res.ok, `expected spoiler blocked for "${spoilerSay}"`).toBe(false)
+    }
+    expect(directives).toHaveLength(0)
+
+    // 4. Strategic mentions of f7 and non-answer arrows (e.g. c4 -> f7 bishop pressure) remain allowed!
+    expect(
+      JSON.parse(
+        await execNxf7.execute('draw_board_marks', {
+          arrows: [{ from: 'c4', to: 'f7', tone: 'accent' }],
+          squares: [{ square: 'f7', tone: 'danger' }],
+        }),
+      ).ok,
+    ).toBe(true)
+    expect(
+      JSON.parse(
+        await execNxf7.execute('teach_on_board', {
+          beats: [
+            {
+              say: 'Your knight on g5 and bishop on c4 both put pressure on the weak f7 square.',
+              arrows: [{ from: 'c4', to: 'f7', tone: 'accent' }],
+              squares: [{ square: 'f7', tone: 'danger' }],
+            },
+          ],
+        }),
+      ).ok,
+    ).toBe(true)
+
+    // 5. Bishop move (Ba4) and Castling (O-O) spoken/SAN spoilers are also blocked when answerHidden=true
+    const hiddenBa4Ctx = buildTutorContext({
+      mode: 'practice',
+      config: ITALIAN,
+      tree: italianTree,
+      notes: italianNotes,
+      evals: italianEvals,
+      movesUci: BEFORE_BA4_UCIS,
+      activeNodeId: BB7_LEAF,
+      answerHidden: true,
+      expectedMoveUci: 'b5a4',
+    })
+    const execBa4 = createTutorToolExecutor({
+      getContext: () => hiddenBa4Ctx,
+      tree: italianTree,
+      evals: italianEvals,
+      notes: italianNotes,
+      analysePosition: makeMockAnalyser(),
+    })
+    expect(
+      JSON.parse(await execBa4.execute('teach_on_board', { beats: [{ say: 'Retreat with Ba4.' }] })).ok,
+    ).toBe(false)
+    expect(
+      JSON.parse(await execBa4.execute('teach_on_board', { beats: [{ say: 'Play bishop to a4 here.' }] })).ok,
+    ).toBe(false)
+    expect(
+      JSON.parse(await execBa4.execute('draw_board_marks', { arrows: [{ from: 'b5', to: 'a4' }] })).ok,
+    ).toBe(false)
+
+    // Find a real O-O repertoire move in italianTree to test castling spoken/SAN spoiler blocking
+    const castleNode = Object.values(BAND.nodes).find((n) => n.learnerMove?.san === 'O-O')
+    expect(castleNode).toBeDefined()
+    if (castleNode) {
+      const castleLine = lineMoves(italianTree, BAND, castleNode.id)
+      const beforeCastleUcis = castleLine.slice(0, -1).map((m) => m.uci)
+      const hiddenCastleCtx = buildTutorContext({
+        mode: 'practice',
+        config: ITALIAN,
+        tree: italianTree,
+        notes: italianNotes,
+        evals: italianEvals,
+        movesUci: beforeCastleUcis,
+        activeNodeId: castleNode.id,
+        answerHidden: true,
+        expectedMoveUci: castleNode.learnerMove!.uci,
+      })
+      const execCastle = createTutorToolExecutor({
+        getContext: () => hiddenCastleCtx,
+        tree: italianTree,
+        evals: italianEvals,
+        notes: italianNotes,
+        analysePosition: makeMockAnalyser(),
+      })
+      expect(
+        JSON.parse(await execCastle.execute('teach_on_board', { beats: [{ say: 'Just play O-O now.' }] })).ok,
+      ).toBe(false)
+      expect(
+        JSON.parse(await execCastle.execute('teach_on_board', { beats: [{ say: 'White castles kingside here.' }] }))
+          .ok,
+      ).toBe(false)
+      expect(
+        JSON.parse(
+          await execCastle.execute('draw_board_marks', {
+            arrows: [{ from: castleNode.learnerMove!.uci.slice(0, 2), to: castleNode.learnerMove!.uci.slice(2, 4) }],
+          }),
+        ).ok,
+      ).toBe(false)
+      // Non-spoiler king safety idea remains allowed!
+      expect(
+        JSON.parse(
+          await execCastle.execute('teach_on_board', {
+            beats: [{ say: 'Think about getting your king out of the center safely.' }],
+          }),
+        ).ok,
+      ).toBe(true)
+    }
   })
 })

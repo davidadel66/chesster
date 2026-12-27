@@ -1568,12 +1568,22 @@ const outcome = (page: Page) => page.getByTestId('practice-outcome');
 const reviewButton = (page: Page) => page.getByTestId('practice-review');
 const reviewAnywayButton = (page: Page) => page.getByTestId('practice-review-anyway');
 const keepGoingButton = (page: Page) => page.getByTestId('practice-keep-going');
+/** Expands any collapsed accordion branch groups in ChapterTree so all chapter leaves are visible in the DOM. */
+async function expandAllBranches(page: Page): Promise<void> {
+  const collapsed = page.locator('[data-testid="chapter-branch"] > .chapter-branch-row > .chapter-branch-toggle[aria-expanded="false"]');
+  while ((await collapsed.count()) > 0) {
+    await collapsed.first().click();
+  }
+}
+
 /**
  * The session list's rows, as their states in order (practice-fork ticket 02): one per line, a line back after
- * a slip adds no row. At desktop width the list is the plan; the dots are only where the side panels are not.
+ * a slip adds no row. Expands collapsed accordion branch groups first so every line in the chapter is inspected.
  */
-const rowStates = (page: Page): Promise<(string | null)[]> =>
-  page.getByTestId('session-line').evaluateAll((els) => els.map((el) => el.getAttribute('data-state')));
+async function rowStates(page: Page): Promise<(string | null)[]> {
+  await expandAllBranches(page);
+  return page.getByTestId('session-line').evaluateAll((els) => els.map((el) => el.getAttribute('data-state')));
+}
 
 /** drill-line's data-line for the played UCI moves. */
 const lineAttr = (moves: string[]): string => formatLine(sanLine(moves));
@@ -2406,16 +2416,16 @@ test('practice shell at 1440 × 900: This line | the 680 board under its one-lin
 
   // Geometry: three columns under the 64px header, the 680 board in the middle of the page.
   const board = await practiceBoardBox(page);
-  const left = await boxOf(page, '[data-testid="practice-this-line"]');
+  const left = await boxOf(page, '.practice-rail--left');
   const right = await boxOf(page, '[data-testid="practice-session"]');
   expect(Math.abs(board.width - 680), `board width ${board.width}, want 680 ±2`).toBeLessThanOrEqual(2);
   expect(Math.abs(board.x + board.width / 2 - 720), 'the board is centred').toBeLessThanOrEqual(2);
-  expect(left.x + left.width, 'This line is left of the board').toBeLessThanOrEqual(board.x);
+  expect(left.x + left.width, 'Left studio rail is left of the board').toBeLessThanOrEqual(board.x);
   expect(right.x, 'the session is right of the board').toBeGreaterThanOrEqual(board.x + board.width);
   expect(board.y, 'board below the header').toBeGreaterThanOrEqual(HEADER_H);
-  for (const [name, y] of [['This line', left.y], ['the session', right.y]] as const) expect(y, `${name} starts below the page header`).toBeGreaterThanOrEqual(HEADER_H);
-  // No cards: neither panel has a border or a background of its own.
-  for (const id of ['practice-this-line', 'practice-session']) {
+  for (const [name, y] of [['Left rail', left.y], ['the session', right.y]] as const) expect(y, `${name} starts below the page header`).toBeGreaterThanOrEqual(HEADER_H);
+  // No cards: neither rail has a border or a background of its own.
+  for (const id of ['coach-studio', 'practice-session']) {
     await expect(page.getByTestId(id), id).toHaveCSS('border-top-width', '0px');
     await expect(page.getByTestId(id), id).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   }
@@ -2431,12 +2441,12 @@ test('practice shell at 1440 × 900: This line | the 680 board under its one-lin
   await expect(page.getByTestId('practice-session').getByTestId('chapter-map-open')).toBeVisible();
   await expect(page.getByTestId('practice-session').getByTestId('chapter-tree')).toBeVisible();
 
-  // The panels: This line shows nothing before a move (ui-ux 6.7); the session has the ring and the chapter tree.
+  // The panels: This line shows nothing before a move (ui-ux 6.7); GoalRing is intentionally removed; session holds the chapter tree.
   await expect(page.getByTestId('practice-this-line')).toHaveText('');
   await expect(page.getByTestId('practice-kind-lines')).toHaveCount(0);
   await expect(page.getByTestId('practice-kind-punish')).toHaveCount(0);
   await expect(page.getByTestId('practice-kind-masters')).toHaveCount(0);
-  await expect(page.getByTestId('practice-goal')).toHaveText('0 of 20 today');
+  await expect(page.getByTestId('practice-goal')).toHaveCount(0);
   const states = await rowStates(page);
   expect(states).toHaveLength(13);
   expect(states.filter((s) => s === 'now')).toHaveLength(1);
@@ -4260,24 +4270,26 @@ test('session plan: with Two Knights Defense due the chapter tree shows all 13 l
   await page.goto(`/?seed=${seed}#/italian`);
   await enterPractice(page);
 
-  // The plan: the chapter tree lists all 13 lines, the first planned leaf "now"; the ring reads today's tally.
+  // The plan: expanding the accordion shows all 13 lines, the first planned leaf "now"; GoalRing is removed while storage tracks reviews.
+  await expandAllBranches(page);
   await expect(sessionLines(page)).toHaveCount(13);
   await expect(leafRow(plan[0].leafId)).toHaveAttribute('data-state', 'now');
   await expect(leafRow(plan[0].leafId).getByRole('button')).toHaveAttribute('aria-current', 'step');
   for (const l of plan.slice(1)) await expect(leafRow(l.leafId)).toHaveAttribute('data-state', 'next');
   await expect(lineName(page)).toHaveText(plan[0].name);
-  await expectGoalRing(page);
-  await expect(page.getByTestId('practice-goal')).toHaveText('0 of 20 today');
+  await expect(page.getByTestId('practice-goal')).toHaveCount(0);
+  await expectTodayTally(page, 0, 20);
 
   // Line 1 clean: its leaf is clean; then the next planned leaf is now.
   const settled = new Set<string>();
   await playLine(page, plan[0], { settled });
+  await expandAllBranches(page);
   await expect(leafRow(plan[0].leafId)).toHaveAttribute('data-state', 'clean');
   expect(await nextLineOrStop(page, 2)).toBe(true);
+  await expandAllBranches(page);
   await expect(leafRow(plan[0].leafId)).toHaveAttribute('data-state', 'clean');
   await expect(leafRow(plan[1].leafId)).toHaveAttribute('data-state', 'now');
-  await expectGoalRing(page);
-  await expect(page.getByTestId('practice-goal'), 'one review per move played by hand').toHaveText(`${plan[0].steps.length} of 20 today`);
+  await expectTodayTally(page, plan[0].steps.length, 20);
 
   // Line 2 with a wrong attempt on the last move it leaves you: it comes back two places on, marked again.
   const hand = plan[1].steps.map((_, k) => k).filter((k) => !settled.has(stepKey(plan[1].steps[k])));
@@ -4296,6 +4308,7 @@ test('session plan: with Two Knights Defense due the chapter tree shows all 13 l
   await playLine(page, plan[1], { from: lastHand, afterWrong: true, settled });
   settled.delete(stepKey(slipped));
   // The line that will come back adds no row: it reads slipped, marked again.
+  await expandAllBranches(page);
   await expect(sessionLines(page)).toHaveCount(13);
   await expect(leafRow(plan[1].leafId)).toHaveAttribute('data-state', 'slipped');
   await expect(leafRow(plan[1].leafId)).toHaveAttribute('data-again', 'true');
@@ -4311,10 +4324,12 @@ test('session plan: with Two Knights Defense due the chapter tree shows all 13 l
   }
   expect(await nextLineOrStop(page, 5)).toBe(true);
   await expect(lineName(page)).toHaveText(plan[1].name);
+  await expandAllBranches(page);
   await expect(leafRow(plan[1].leafId), 'back again: its leaf is now').toHaveAttribute('data-state', 'now');
   await expect(leafRow(plan[1].leafId)).toHaveAttribute('data-again', 'true');
   await expect(lineAgain(page)).toHaveText('again');
   await playLine(page, plan[1], { settled });
+  await expandAllBranches(page);
   await expect(leafRow(plan[1].leafId), 'clean this time').toHaveAttribute('data-state', 'clean');
   await expect(leafRow(plan[1].leafId)).not.toHaveAttribute('data-again');
 
@@ -4325,8 +4340,9 @@ test('session plan: with Two Knights Defense due the chapter tree shows all 13 l
     await page.getByTestId('practice-skip').click();
   }
   await expect(drillStatus(page)).toHaveText('Session done · 4 of 4 clean');
+  await expandAllBranches(page);
   for (const l of plan.slice(0, 4)) await expect(leafRow(l.leafId)).toHaveAttribute('data-state', 'clean');
-  await expectGoalRing(page);
+  await expect(page.getByTestId('practice-goal')).toHaveCount(0);
   // The end of the session: the result in the foot, beside its one action. It stays.
   await expect(outcome(page)).toHaveText('Session done · 4 of 4 clean');
   await expect(page.locator('.practice-foot-actions button')).toHaveText(['Keep going ↵']);
@@ -4810,15 +4826,15 @@ const lineCueOf = async (before: string[], uci: string): Promise<string> => {
   return (noteTable().cues?.[moveKey(fenAfterMoves(before), uci)] ?? '').replace(/^[A-Za-z]+: /, '');
 };
 
-/** The ring reads today's tally against today's goal, as the record has them. */
-async function expectGoalRing(page: Page): Promise<void> {
+/** Today's tally in the stored progress record matches expected reviews and goal (GoalRing removed from Study chrome). */
+async function expectTodayTally(page: Page, expectedReviews: number, expectedGoal: number): Promise<void> {
   const { parseProgress, todayTally } = await progressModule();
   await expect
     .poll(async () => {
       const { reviews, goal } = todayTally(parseProgress(await storedProgress(page)), await page.evaluate(() => Date.now()));
-      return (await page.getByTestId('practice-goal').textContent()) === `${reviews} of ${goal} today`;
-    }, { message: 'the ring matches the record' })
-    .toBe(true);
+      return { reviews, goal };
+    }, { message: 'today tally matches stored progress' })
+    .toEqual({ reviews: expectedReviews, goal: expectedGoal });
 }
 
 /** Whether the page scrolls sideways. */
@@ -5216,7 +5232,7 @@ test('practice at 390 × 844: no side panels and no sideways scroll; the board f
   if (SHELL_SHOTS) await page.screenshot({ path: `${SHELL_SHOTS}/fork-moment-390.png` });
 });
 
-test('progress daily goal: a seeded tally one line short of 20, the seed-42 line meets the goal on its last move of yours — "Daily goal reached · 1-day streak" toasts politely, once (not on the next line, nor after a reload), and the study header shows a 1-day streak chip, still there the next day', async ({ page }) => {
+test('progress daily goal: a seeded tally one line short of 20, the seed-42 line meets the goal on its last move of yours — "Daily goal reached · 1-day streak" toasts politely, once (not on the next line, nor after a reload), header omits streak-chip, and #/progress keeps the 1-day streak the next day', async ({ page }) => {
   test.setTimeout(120_000);
   const band = oneTree(TREE);
   const L = await seededLine(TREE, band, 42);
@@ -5230,7 +5246,7 @@ test('progress daily goal: a seeded tally one line short of 20, the seed-42 line
   const progressLink = studyHeader(page).getByTestId('nav-progress');
   await expect(progressLink).toHaveText('Progress');
   await expect(progressLink).toHaveAttribute('href', '#/progress');
-  await expect(studyHeader(page).getByTestId('streak-chip'), 'no streak yet').toHaveCount(0);
+  await expect(studyHeader(page).getByTestId('streak-chip'), 'header streak chip removed').toHaveCount(0);
 
   // Every move of yours but the last: 19 of 20, no toast.
   await enterPractice(page);
@@ -5250,7 +5266,7 @@ test('progress daily goal: a seeded tally one line short of 20, the seed-42 line
   await expect(toast(page)).toHaveText('Daily goal reached · 1-day streak');
   await expect(page.getByTestId('toast-region')).toHaveAttribute('role', 'status');
   await expect(page.getByTestId('toast-region')).toHaveAttribute('aria-live', 'polite');
-  await expect(studyHeader(page).getByTestId('streak-chip')).toHaveText('1-day streak');
+  await expect(studyHeader(page).getByTestId('streak-chip'), 'header stays uncluttered').toHaveCount(0);
   await expect(toast(page), 'it rises in (no reduced-motion preference)').toHaveCSS('animation-name', 'toast-in');
   await page.waitForTimeout(COMMIT_MS); // past the 220ms entrance, which runs on real time
   await page.screenshot({ path: 'test-results/progress-goal-toast.png' });
@@ -5267,31 +5283,33 @@ test('progress daily goal: a seeded tally one line short of 20, the seed-42 line
   await playCurrentLine(page, TREE, band);
   expect(await toastsSeen(page), 'the toast showed once').toEqual(['Daily goal reached · 1-day streak']);
 
-  // After a reload the same day, still celebrated: another line, no toast; the chip stays.
+  // After a reload the same day, still celebrated: another line, no toast; header keeps streak-chip removed.
   await page.reload();
-  await expect(studyHeader(page).getByTestId('streak-chip')).toHaveText('1-day streak');
+  await expect(studyHeader(page).getByTestId('streak-chip')).toHaveCount(0);
   await enterPractice(page);
   await playCurrentLine(page, TREE, band);
   expect(await toastsSeen(page), 'no toast after the reload').toEqual([]);
 
-  // The next day, before practising: the streak is alive until midnight.
+  // The next day, before practising: the streak is alive until midnight on #/progress.
   await page.clock.setSystemTime(day0 + DAY_MS);
   await page.reload();
-  await expect(studyHeader(page).getByTestId('streak-chip')).toHaveText('1-day streak');
+  await expect(studyHeader(page).getByTestId('streak-chip')).toHaveCount(0);
+  await goHash(page, '#/progress');
+  await expect(progressStreak(page)).toHaveText('1-day streak');
   expect(await toastsSeen(page)).toEqual([]);
 });
 
-test('progress streak: met on the two days before, today unpractised, the study and gallery headers and #/progress show a 2-day streak; after a whole day skipped it is gone; the landing nav links to #/progress', async ({ page }) => {
+test('progress streak: met on the two days before, today unpractised, study and gallery headers omit streak-chip while #/progress shows a 2-day streak; after a whole day skipped it is gone; the landing nav links to #/progress', async ({ page }) => {
   test.setTimeout(60_000);
   const day0 = new Date(2026, 9, 5, 10, 0).getTime(); // 5 Oct; met on 3 and 4 Oct
   await page.clock.install({ time: day0 });
   await storeProgress(page, habitRecord({ '2026-10-03': { reviews: 20, goal: 20 }, '2026-10-04': { reviews: 26, goal: 20 } }));
 
   await page.goto('/#/italian');
-  await expect(studyHeader(page).getByTestId('streak-chip'), 'alive until midnight').toHaveText('2-day streak');
+  await expect(studyHeader(page).getByTestId('streak-chip'), 'study header omits streak chip').toHaveCount(0);
   await goHash(page, '#/openings');
   const galleryHeader = page.getByTestId('gallery-header');
-  await expect(galleryHeader.getByTestId('streak-chip')).toHaveText('2-day streak');
+  await expect(galleryHeader.getByTestId('streak-chip'), 'gallery header omits streak chip').toHaveCount(0);
   await expect(galleryHeader.getByTestId('nav-progress')).toHaveText('Progress');
   await galleryHeader.getByTestId('nav-progress').click();
   await expect.poll(() => hashOf(page)).toBe('#/progress');
@@ -5826,8 +5844,9 @@ test('end of line: a leaf shows End of line and Practise this line (no chips, no
   const activeLeaf = page.locator(`[data-testid="session-line"][data-leaf="${leaf}"]`);
   await expect(activeLeaf).toHaveAttribute('data-state', 'now');
   await expect(activeLeaf.getByRole('button')).toHaveAttribute('aria-current', 'step');
-  await expect(page.getByTestId('practice-this-line')).toBeVisible();
+  await expect(page.getByTestId('coach-studio')).toBeVisible();
   await playLine(page, L);
+  await expect(page.getByTestId('practice-this-line')).toBeVisible();
   await expect(lineName(page)).toHaveText(L.name);
 
   await reviewButton(page).click();

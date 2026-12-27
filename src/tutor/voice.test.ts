@@ -4,11 +4,14 @@ import {
   buildChessSttPrompt,
   checkTutorStatus,
   createVoiceController,
+  isLikelyNoise,
   mimeToAudioFormat,
 } from './voice'
 import type {
   AudioCaptureHandle,
   AudioPlayerHandle,
+  ContinuousAudioCaptureHandle,
+  ContinuousAudioCaptureOptions,
   SpeechRecognitionEventLike,
   SpeechRecognitionLike,
   SpeechSynthesisLike,
@@ -561,5 +564,347 @@ describe('createVoiceController voice input', () => {
 
     expect(createMediaElementSource).not.toHaveBeenCalled()
     expect(levels.some((l) => l > 0)).toBe(true)
+  })
+})
+
+describe('isLikelyNoise & hands-free continuous VAD + beat-synced playback', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('isLikelyNoise ignores empty, 1-char, filler grunts, and self-talk while passing commands and chess questions', () => {
+    for (const noise of [
+      '',
+      '   ',
+      'a',
+      '...',
+      'uh',
+      'um',
+      'hmm',
+      'oh',
+      'okay',
+      'hmm okay',
+      '[silence]',
+      '(noise) ♪',
+      'wait let me think',
+      'hmm let me see',
+      'hold on',
+      'got it',
+    ]) {
+      expect(isLikelyNoise(noise), `expected noise for "${noise}"`).toBe(true)
+    }
+
+    for (const valid of [
+      'why',
+      'hint',
+      'stop',
+      'repeat',
+      'explain',
+      'Why not bishop d3?',
+      'What is the idea here?',
+      'Wait, why did knight take lose?',
+      'Ba4',
+      'e4',
+      'Compare Fried Liver and Polerio',
+    ]) {
+      expect(isLikelyNoise(valid), `expected valid speech for "${valid}"`).toBe(false)
+    }
+  })
+
+  it('enqueueSpeechItem fires onBeatStart strictly at audio start for MP3, speechSynthesis fallback, and $0 replayLast', async () => {
+    const speakCalls: string[] = []
+    const fetchMock = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body)) as { input: string }
+      speakCalls.push(body.input)
+      return new Response(new Blob([`mp3:${body.input}`], { type: 'audio/mpeg' }), { status: 200 })
+    })
+
+    const players: Array<{ triggerStart: () => void; finish: () => void }> = []
+    const createAudioPlayer = (): AudioPlayerHandle => {
+      const done = deferred<void>()
+      let startCb: (() => void) | null = null
+      players.push({
+        triggerStart: () => startCb?.(),
+        finish: () => done.resolve(),
+      })
+      return {
+        play({ onStart }) {
+          startCb = onStart
+          return done.promise
+        },
+        stop() {
+          done.resolve()
+        },
+      }
+    }
+
+    const beatEvents: number[] = []
+    const voice = createVoiceController({
+      configured: true,
+      fetch: fetchMock as unknown as typeof fetch,
+      createAudioPlayer,
+      onBeatStart: (idx) => beatEvents.push(idx),
+    })
+
+    voice.enqueueSpeechItem({ text: 'Beat zero.', beatIndex: 0 })
+    voice.enqueueSpeechItem({ text: 'Beat one.', beatIndex: 1 })
+    voice.enqueueSpeechItem({ text: 'Beat two.', beatIndex: 2 })
+
+    await vi.waitFor(() => expect(players).toHaveLength(1))
+    // Beat 0 must NOT fire before audio actually starts!
+    expect(beatEvents).toEqual([])
+    expect(speakCalls).toEqual(['Beat zero.', 'Beat one.'])
+
+    players[0].triggerStart()
+    expect(beatEvents).toEqual([0])
+    players[0].finish()
+
+    await vi.waitFor(() => expect(players).toHaveLength(2))
+    players[1].triggerStart()
+    expect(beatEvents).toEqual([0, 1])
+    players[1].finish()
+
+    await vi.waitFor(() => expect(players).toHaveLength(3))
+    players[2].triggerStart()
+    expect(beatEvents).toEqual([0, 1, 2])
+    players[2].finish()
+    await voice.flushPlayback()
+
+    // $0 cached Replay re-fires onBeatStart(0, 1, 2) with zero new /api/tutor/speak fetches!
+    const countBeforeReplay = speakCalls.length
+    const replayP = voice.replayLast()
+    await vi.waitFor(() => expect(players).toHaveLength(4))
+    players[3].triggerStart()
+    players[3].finish()
+    await vi.waitFor(() => expect(players).toHaveLength(5))
+    players[4].triggerStart()
+    players[4].finish()
+    await vi.waitFor(() => expect(players).toHaveLength(6))
+    players[5].triggerStart()
+    players[5].finish()
+    await replayP
+
+    expect(speakCalls).toHaveLength(countBeforeReplay)
+    expect(beatEvents).toEqual([0, 1, 2, 0, 1, 2])
+
+    // SpeechSynthesis fallback path also fires onBeatStart on utt.onstart
+    const fallbackBeats: number[] = []
+    const synth: SpeechSynthesisLike = {
+      getVoices: () => [{ name: 'Samantha', lang: 'en-US' }],
+      speak(utt) {
+        queueMicrotask(() => {
+          utt.onstart?.()
+          queueMicrotask(() => utt.onend?.())
+        })
+      },
+      cancel: vi.fn(),
+    }
+    const fallbackVoice = createVoiceController({
+      configured: false,
+      speechSynthesis: synth,
+      onBeatStart: (idx) => fallbackBeats.push(idx),
+    })
+    fallbackVoice.enqueueSpeechItem({ text: 'Fallback beat zero.', beatIndex: 0 })
+    fallbackVoice.enqueueSpeechItem({ text: 'Fallback beat one.', beatIndex: 1 })
+    await fallbackVoice.flushPlayback()
+    expect(fallbackBeats).toEqual([0, 1])
+  })
+
+  it('startContinuousListening gates mic while speaking + cooldown, filters noise, and cleans up on stop', async () => {
+    const transcripts = ['hmm okay', 'wait let me think', 'Why not bishop d3?']
+    let sttIndex = 0
+    const fetchMock = vi.fn(async (url: RequestInfo | URL) => {
+      if (String(url).includes('/speak')) {
+        return new Response(new Blob(['mp3-tts'], { type: 'audio/mpeg' }), { status: 200 })
+      }
+      const next = transcripts[sttIndex++] ?? ''
+      return new Response(JSON.stringify({ text: next }), {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    })
+
+    let capturedOpts: ContinuousAudioCaptureOptions | null = null
+    const stopCapture = vi.fn()
+    const captureContinuousAudio = (opts: ContinuousAudioCaptureOptions): ContinuousAudioCaptureHandle => {
+      capturedOpts = opts
+      return { ready: Promise.resolve(), stop: stopCapture }
+    }
+
+    const playbackDone = deferred<void>()
+    let triggerPlayStart: (() => void) | null = null
+    const createAudioPlayer = (): AudioPlayerHandle => ({
+      play({ onStart }) {
+        triggerPlayStart = onStart
+        return playbackDone.promise
+      },
+      stop() {
+        playbackDone.resolve()
+      },
+    })
+
+    const utterances: string[] = []
+    const voice = createVoiceController({
+      configured: true,
+      fetch: fetchMock as unknown as typeof fetch,
+      captureContinuousAudio,
+      createAudioPlayer,
+      postSpeechCooldownMs: 350,
+    })
+
+    await voice.startContinuousListening({
+      vocabulary: () => ['Two Knights Defense', 'Polerio Defense'],
+      onUtterance: (t) => utterances.push(t),
+    })
+
+    expect(voice.isContinuousListening()).toBe(true)
+    expect(capturedOpts).not.toBeNull()
+    expect(capturedOpts!.isGated()).toBe(false)
+
+    // 1. Noise / thinking-aloud segments are transcribed & filtered out before onUtterance!
+    capturedOpts!.onSegment({ blob: new Blob(['a'], { type: 'audio/webm' }), format: 'webm' })
+    capturedOpts!.onSegment({ blob: new Blob(['b'], { type: 'audio/webm' }), format: 'webm' })
+    capturedOpts!.onSegment({ blob: new Blob(['c'], { type: 'audio/webm' }), format: 'webm' })
+
+    await vi.waitFor(() => expect(utterances).toEqual(['Why not bishop d3?']))
+
+    // 2. Auto-gating while Coach is speaking AND during 350ms post-speech cooldown
+    voice.enqueueSentence('Watch the c6 pawn.')
+    await vi.waitFor(() => expect(triggerPlayStart).not.toBeNull())
+    triggerPlayStart!()
+    expect(capturedOpts!.isGated()).toBe(true)
+
+    // Segment arriving while speaking is dropped without calling STT
+    const fetchCountWhileSpeaking = fetchMock.mock.calls.length
+    capturedOpts!.onSegment({ blob: new Blob(['bleed'], { type: 'audio/webm' }), format: 'webm' })
+    expect(fetchMock.mock.calls.length).toBe(fetchCountWhileSpeaking)
+
+    // Finish playback -> still gated during 350ms cooldown, then un-gates cleanly after 350ms!
+    const nowSpy = vi.spyOn(Date, 'now')
+    nowSpy.mockReturnValue(10_000)
+    playbackDone.resolve()
+    await voice.flushPlayback()
+    expect(capturedOpts!.isGated()).toBe(true)
+    nowSpy.mockReturnValue(10_349)
+    expect(capturedOpts!.isGated()).toBe(true)
+    nowSpy.mockReturnValue(10_351)
+    expect(capturedOpts!.isGated()).toBe(false)
+    nowSpy.mockRestore()
+
+    // Stop continuous listening cleanly releases capture
+    voice.stopContinuousListening()
+    expect(voice.isContinuousListening()).toBe(false)
+    expect(stopCapture).toHaveBeenCalledTimes(1)
+  })
+
+  it('continuous listening falls back to SpeechRecognition when unconfigured and cleans up all browser resources on dispose', async () => {
+    // 1. SpeechRecognition fallback path
+    const recHooks = {
+      started: false,
+      continuous: false,
+      onresult: null as ((e: SpeechRecognitionEventLike) => void) | null,
+    }
+    const abortRec = vi.fn()
+    class FakeContinuousRec implements SpeechRecognitionLike {
+      lang = 'en-US'
+      continuous = false
+      interimResults = false
+      maxAlternatives = 1
+      onresult: ((e: SpeechRecognitionEventLike) => void) | null = null
+      onerror: ((e: { error?: string }) => void) | null = null
+      onend: (() => void) | null = null
+      start() {
+        recHooks.started = true
+        recHooks.continuous = this.continuous
+        recHooks.onresult = this.onresult
+      }
+      stop() {}
+      abort() {
+        abortRec()
+      }
+    }
+
+    const heard: string[] = []
+    const fallbackVoice = createVoiceController({
+      configured: false,
+      speechRecognitionCtor: FakeContinuousRec,
+    })
+
+    await fallbackVoice.startContinuousListening({
+      onUtterance: (t) => heard.push(t),
+    })
+    expect(recHooks.started).toBe(true)
+    expect(recHooks.continuous).toBe(true)
+
+    // Noise ignored, real question emitted
+    recHooks.onresult?.({
+      resultIndex: 0,
+      results: { length: 1, 0: { isFinal: true, length: 1, 0: { transcript: 'hmm okay' } } },
+    })
+    recHooks.onresult?.({
+      resultIndex: 0,
+      results: { length: 1, 0: { isFinal: true, length: 1, 0: { transcript: 'explain this fork' } } },
+    })
+    expect(heard).toEqual(['explain this fork'])
+
+    fallbackVoice.dispose()
+    expect(abortRec).toHaveBeenCalledTimes(1)
+    expect(fallbackVoice.isContinuousListening()).toBe(false)
+
+    // 2. Real browser capture path cleans up MediaStreamTrack + AudioContext on stopContinuousListening
+    const trackStop = vi.fn()
+    const closeCtx = vi.fn(async () => {})
+    const getUserMedia = vi.fn(async () => ({ getTracks: () => [{ stop: trackStop }] }) as unknown as MediaStream)
+
+    class FakeAnalyser {
+      fftSize = 512
+      getByteTimeDomainData(buf: Uint8Array) {
+        buf.fill(128) // quiet
+      }
+    }
+    class FakeAudioCtx {
+      state = 'running'
+      createMediaStreamSource() {
+        return { connect() {} }
+      }
+      createAnalyser() {
+        return new FakeAnalyser()
+      }
+      resume = vi.fn(async () => {})
+      close = closeCtx
+    }
+    class FakeMediaRecorder {
+      static isTypeSupported = () => true
+      state = 'inactive'
+      mimeType = 'audio/webm'
+      ondataavailable: ((ev: BlobEvent) => void) | null = null
+      onstop: (() => void) | null = null
+      onerror: (() => void) | null = null
+      start() {
+        this.state = 'recording'
+      }
+      stop() {
+        this.state = 'inactive'
+        this.onstop?.()
+      }
+    }
+
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia } })
+    vi.stubGlobal('AudioContext', FakeAudioCtx)
+    vi.stubGlobal('MediaRecorder', FakeMediaRecorder)
+
+    const browserVoice = createVoiceController({
+      configured: true,
+      fetch: vi.fn() as unknown as typeof fetch,
+    })
+
+    await browserVoice.startContinuousListening({ onUtterance: vi.fn() })
+    expect(getUserMedia).toHaveBeenCalledWith({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+    })
+    browserVoice.stopContinuousListening()
+    expect(trackStop).toHaveBeenCalledTimes(1)
+    expect(closeCtx).toHaveBeenCalledTimes(1)
   })
 })

@@ -91,7 +91,11 @@ function readCoachArrowColours(dark: boolean, boardPreset: string): Record<MarkT
 const coachSquareLayer = (square: string, tone: MarkTone): SquareLayer => [
   square,
   {
-    backgroundImage: `radial-gradient(circle closest-side, transparent 0 80%, var(--coach-mark-${tone}) 83% 96%, transparent 99%), linear-gradient(var(--coach-tint-${tone}), var(--coach-tint-${tone}))`,
+    backgroundImage: [
+      `radial-gradient(circle closest-side, transparent 0 78%, var(--coach-mark-${tone}) 82% 94%, transparent 98%)`,
+      `radial-gradient(circle at 50% 50%, var(--coach-tint-${tone}) 0 54%, var(--coach-glow-${tone}) 100%)`,
+    ].join(', '),
+    boxShadow: `inset 0 0 0 2.5px var(--coach-mark-${tone}), inset 0 0 12px var(--coach-glow-${tone})`,
   },
 ]
 
@@ -227,8 +231,9 @@ export function Board({ fen, orientation = 'white', options, coachMarks = null, 
     }))
     return [...(options.arrows ?? []), ...mapped]
   }, [hasCoachArrows, coachMarks, options.arrows, dark, boardPreset])
+  const hasCoachMarks = hasCoachArrows || hasCoachSquares
   return (
-    <div className="board-wrapper" ref={ref} inert={inert || undefined}>
+    <div className="board-wrapper" ref={ref} data-coach-marks={hasCoachMarks ? 'true' : undefined} inert={inert || undefined}>
       <Chessboard
         options={{
           alphaNotationStyle: ALPHA_NOTATION,

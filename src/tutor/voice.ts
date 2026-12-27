@@ -10,6 +10,13 @@ const SPEECH_LEVEL_THRESHOLD = 0.04
 const LEVEL_POLL_MS = 50
 const MAX_STT_PROMPT_CHARS = 1_800
 
+const DEFAULT_CONTINUOUS_SPEECH_THRESHOLD = 0.045
+const DEFAULT_CONTINUOUS_MIN_SPEECH_MS = 350
+const DEFAULT_CONTINUOUS_SILENCE_MS = 1_100
+const DEFAULT_CONTINUOUS_MAX_SEGMENT_MS = 12_000
+const DEFAULT_POST_SPEECH_COOLDOWN_MS = 350
+const SHORT_SPIKE_ABORT_SILENCE_MS = 400
+
 export type TranscribeAudioFormat = 'wav' | 'webm' | 'mp3' | 'ogg' | 'm4a'
 
 export interface TutorStatus {
@@ -32,6 +39,12 @@ export interface VoiceListeningState {
   micLevel: number
 }
 
+export interface SpeechQueueItem {
+  text: string
+  /** Optional whiteboard beat index synced to the exact moment this audio item starts playing. */
+  beatIndex?: number
+}
+
 export interface ListenOptions {
   /** Extra chess-domain vocabulary (current opening, chapter, and variation names) for STT accuracy. */
   vocabulary?: string[]
@@ -43,6 +56,27 @@ export interface ListenOptions {
   maxDurationMs?: number
   /** Optional interim transcript updates when browser SpeechRecognition fallback is active. */
   onInterim?: (text: string) => void
+}
+
+export interface ContinuousListenOptions {
+  /** Extra chess-domain vocabulary (current opening, chapter, variation names) or live getter. */
+  vocabulary?: string[] | (() => string[])
+  /** Optional BCP-47 language code (e.g. "en"). */
+  language?: string
+  /** Normalized RMS threshold (0..1) above which audio counts as speech (default 0.045). */
+  speechThreshold?: number
+  /** Minimum speech duration (ms) before keeping a segment (default 350). */
+  minSpeechMs?: number
+  /** Post-speech silence duration (ms) before slicing and transcribing (default 1100). */
+  silenceMs?: number
+  /** Maximum utterance duration (ms) before force-slicing (default 12000). */
+  maxSegmentMs?: number
+  /** Cooldown (ms) after Coach finishes speaking before mic resumes accepting speech (default 350). */
+  postSpeechCooldownMs?: number
+  /** Fired for every non-noise transcribed user utterance. */
+  onUtterance: (text: string) => void
+  /** Optional callback when continuous listening encounters a fatal mic/capture error. */
+  onError?: (err: VoiceError) => void
 }
 
 export interface AudioPlayerHandle {
@@ -65,6 +99,30 @@ export interface AudioCaptureHandle {
   stop: () => void
   /** Cancels recording without emitting audio. */
   cancel: () => void
+}
+
+export interface ContinuousAudioSegment {
+  blob: Blob
+  format: TranscribeAudioFormat
+}
+
+export interface ContinuousAudioCaptureOptions {
+  speechThreshold: number
+  minSpeechMs: number
+  silenceMs: number
+  maxSegmentMs: number
+  /** Returns true while Coach audio is playing or within post-speech cooldown so speaker bleed is ignored. */
+  isGated: () => boolean
+  onLevel: (level: number) => void
+  onSegment: (segment: ContinuousAudioSegment) => void
+  onError: (err: VoiceError) => void
+}
+
+export interface ContinuousAudioCaptureHandle {
+  /** Resolves once microphone monitoring has started (or rejects on mic permission/support failure). */
+  ready: Promise<void>
+  /** Stops monitoring, discards any active recorder, closes AudioContext, stops all MediaStreamTracks, and clears timers. */
+  stop: () => void
 }
 
 export interface SpeechSynthesisVoiceLike {
@@ -151,11 +209,15 @@ export interface VoiceControllerOptions {
   ttsSpeed?: number
   onPlaybackChange?: (state: VoicePlaybackState) => void
   onListeningChange?: (state: VoiceListeningState) => void
+  /** Fired at the exact moment a beat-tagged speech item begins playing (both MP3 and speechSynthesis fallback). */
+  onBeatStart?: (beatIndex: number) => void
   fetch?: typeof globalThis.fetch
   /** Test/browser seam for playing MP3 blobs. */
   createAudioPlayer?: (blob: Blob) => AudioPlayerHandle
-  /** Test/browser seam for capturing microphone audio. */
+  /** Test/browser seam for capturing one-shot microphone audio. */
   captureAudio?: (opts: AudioCaptureOptions) => AudioCaptureHandle
+  /** Test/browser seam for hands-free continuous VAD microphone monitoring. */
+  captureContinuousAudio?: (opts: ContinuousAudioCaptureOptions) => ContinuousAudioCaptureHandle
   /** Test/browser seam for SpeechSynthesis fallback. */
   speechSynthesis?: SpeechSynthesisLike | null
   /** Test/browser seam for creating utterances when using custom SpeechSynthesis mocks in Node. */
@@ -164,6 +226,8 @@ export interface VoiceControllerOptions {
   speechRecognitionCtor?: SpeechRecognitionCtor | null
   /** Safety timeout (ms) before resolving a stuck SpeechSynthesis utterance that never fires onstart/onend (default 1000). */
   speechFallbackStartTimeoutMs?: number
+  /** Default post-speech cooldown (ms) before continuous mic resumes after Coach stops speaking (default 350). */
+  postSpeechCooldownMs?: number
 }
 
 export interface VoiceController {
@@ -174,8 +238,16 @@ export interface VoiceController {
   stopListening: () => void
   /** Cancels recording immediately without transcribing. */
   cancelListening: () => void
+  /** Starts hands-free continuous echo-cancelled VAD listening while Live Tutor is active and unmuted. */
+  startContinuousListening: (opts: ContinuousListenOptions) => Promise<void>
+  /** Stops continuous VAD listening and releases microphone tracks, AudioContext, recorders, and timers. */
+  stopContinuousListening: () => void
+  /** Whether hands-free continuous listening is currently active. */
+  isContinuousListening: () => boolean
   /** Queues a spoken sentence; prefetches sentence N+1 while sentence N plays. */
   enqueueSentence: (sentence: string) => void
+  /** Queues a spoken item optionally tagged with a whiteboard `beatIndex`; prefetches N+1 and fires `onBeatStart` on start. */
+  enqueueSpeechItem: (item: SpeechQueueItem) => void
   /** Resolves once all currently queued sentences finish playing (or immediately if idle/stopped). */
   flushPlayback: () => Promise<void>
   /** Instant barge-in stop: halts active audio/TTS, cancels prefetches, clears activeSubtitle. */
@@ -195,6 +267,140 @@ const EMPTY_STATUS: TutorStatus = {
   sttModel: '',
   ttsModel: '',
   ttsVoice: '',
+}
+
+const SHORT_COMMAND_WORDS: ReadonlySet<string> = new Set([
+  'why',
+  'hint',
+  'stop',
+  'repeat',
+  'explain',
+  'help',
+  'replay',
+  'show',
+  'what',
+  'how',
+  'more',
+  'back',
+  'next',
+  'focus',
+  'pause',
+  'quiet',
+  'mute',
+  'start',
+  'reset',
+  'check',
+  'undo',
+  'clear',
+])
+
+const FILLER_WORDS: ReadonlySet<string> = new Set([
+  'uh',
+  'uhh',
+  'uhhh',
+  'um',
+  'umm',
+  'ummm',
+  'er',
+  'erm',
+  'ah',
+  'ahh',
+  'ahhh',
+  'oh',
+  'ooh',
+  'oooh',
+  'hm',
+  'hmm',
+  'hmmm',
+  'hmmmm',
+  'mm',
+  'mmm',
+  'mmmm',
+  'mhm',
+  'mmhmm',
+  'uhhuh',
+  'huh',
+  'okay',
+  'ok',
+  'k',
+  'yeah',
+  'yep',
+  'yup',
+  'nah',
+  'nope',
+  'alright',
+  'well',
+  'so',
+  'like',
+  'sigh',
+  'cough',
+  'laughter',
+  'applause',
+  'music',
+  'noise',
+  'silence',
+  'inaudible',
+])
+
+const SELF_TALK_PHRASES: ReadonlySet<string> = new Set([
+  'let me see',
+  'let me think',
+  'wait let me think',
+  'wait let me see',
+  'wait a second',
+  'wait a sec',
+  'wait a minute',
+  'one second',
+  'one sec',
+  'hold on',
+  'hang on',
+  'just a second',
+  'give me a second',
+  'i see',
+  'got it',
+  'interesting',
+  'right right',
+  'all right',
+  'alright then',
+  'okay then',
+  'oh right',
+  'oh nice',
+  'oh okay',
+  'oh ok',
+  'nice',
+  'cool',
+  'sure',
+  'wait',
+])
+
+/**
+ * Fast client-side noise filter for hands-free continuous VAD transcripts.
+ * Ignores empty strings, single-character artifacts, non-speech tags, pure filler grunts
+ * (e.g. "uh", "um", "hmm", "oh", "okay"), and unmistakable thinking-aloud self-talk
+ * (e.g. "wait let me think", "let me see", "hold on") while always passing through commands
+ * ("why", "hint", "stop", "repeat", "explain", "compare", "show") and real questions/moves.
+ */
+export function isLikelyNoise(text: string): boolean {
+  const stripped = text
+    .replace(/\[[^\]]*\]/g, ' ')
+    .replace(/\([^)]*\)/g, ' ')
+    .replace(/[♪♫]/g, ' ')
+    .trim()
+  if (!stripped) return true
+  const words = stripped.toLowerCase().match(/[a-z0-9]+/g)
+  if (!words || words.length === 0) return true
+  const totalChars = words.reduce((acc, w) => acc + w.length, 0)
+  if (totalChars <= 1) return true
+  if (words.some((w) => SHORT_COMMAND_WORDS.has(w))) return false
+  if (words.every((w) => FILLER_WORDS.has(w))) return true
+  if (stripped.includes('?')) return false
+  // Strip leading/trailing fillers (e.g. "hmm wait let me think okay" -> "wait let me think") and check self-talk list.
+  let start = 0
+  let end = words.length
+  while (start < end && FILLER_WORDS.has(words[start])) start++
+  while (end > start && FILLER_WORDS.has(words[end - 1])) end--
+  const corePhrase = words.slice(start, end).join(' ')
+  return SELF_TALK_PHRASES.has(corePhrase)
 }
 
 /** Fetches `/api/tutor/status` once; returns `{ configured: false, ... }` gracefully on any error. */
@@ -596,8 +802,207 @@ function createBrowserAudioCapture(opts: AudioCaptureOptions): AudioCaptureHandl
   }
 }
 
+function createBrowserContinuousCapture(opts: ContinuousAudioCaptureOptions): ContinuousAudioCaptureHandle {
+  let stream: MediaStream | null = null
+  let audioCtx: AudioContext | null = null
+  let pollTimer: ReturnType<typeof setInterval> | null = null
+  let activeRecorder: { rec: MediaRecorder; setEmit: (emit: boolean) => void } | null = null
+  let stopped = false
+
+  const stopActiveRecorder = (shouldEmit: boolean) => {
+    const entry = activeRecorder
+    if (!entry) return
+    entry.setEmit(shouldEmit)
+    activeRecorder = null
+    if (entry.rec.state !== 'inactive') {
+      try {
+        entry.rec.stop()
+      } catch {
+        // Ignore recorder stop errors
+      }
+    }
+  }
+
+  const cleanup = () => {
+    stopped = true
+    if (pollTimer !== null) {
+      clearInterval(pollTimer)
+      pollTimer = null
+    }
+    stopActiveRecorder(false)
+    if (audioCtx) {
+      audioCtx.close().catch(() => {})
+      audioCtx = null
+    }
+    if (stream) {
+      for (const track of stream.getTracks()) track.stop()
+      stream = null
+    }
+    opts.onLevel(0)
+  }
+
+  const ready = (async () => {
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices?.getUserMedia ||
+      typeof MediaRecorder !== 'function' ||
+      typeof AudioContext !== 'function'
+    ) {
+      throw new VoiceError('unsupported', 'Hands-free microphone monitoring is not supported in this browser.')
+    }
+
+    let acquired: MediaStream
+    try {
+      acquired = await navigator.mediaDevices.getUserMedia({
+        audio: {
+          echoCancellation: true,
+          noiseSuppression: true,
+          autoGainControl: true,
+        },
+      })
+    } catch {
+      throw new VoiceError('mic_denied', 'Microphone permission was denied.')
+    }
+
+    if (stopped) {
+      for (const track of acquired.getTracks()) track.stop()
+      return
+    }
+    stream = acquired
+
+    const ctx = new AudioContext()
+    audioCtx = ctx
+    if (ctx.state === 'suspended') {
+      ctx.resume().catch(() => {})
+    }
+    const source = ctx.createMediaStreamSource(stream)
+    const analyser = ctx.createAnalyser()
+    analyser.fftSize = 512
+    source.connect(analyser)
+
+    const mimeType = pickRecorderMimeType()
+    const data = new Uint8Array(analyser.fftSize)
+    let smoothed = 0
+    let segmentStart = 0
+    let speechMs = 0
+    let quietSince = 0
+
+    const startSegmentRecorder = () => {
+      if (stopped || !stream || activeRecorder) return
+      let rec: MediaRecorder
+      try {
+        rec = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream)
+      } catch {
+        return
+      }
+      let emitThisSegment = false
+      const chunks: BlobPart[] = []
+      const entry = {
+        rec,
+        setEmit: (emit: boolean) => {
+          emitThisSegment = emit
+        },
+      }
+      rec.ondataavailable = (ev: BlobEvent) => {
+        if (ev.data && ev.data.size > 0) chunks.push(ev.data)
+      }
+      rec.onstop = () => {
+        const shouldEmit = emitThisSegment && !stopped && chunks.length > 0
+        if (!shouldEmit) return
+        const finalMime = rec.mimeType || mimeType || 'audio/webm'
+        opts.onSegment({
+          blob: new Blob(chunks, { type: finalMime }),
+          format: mimeToAudioFormat(finalMime),
+        })
+      }
+      rec.onerror = () => {
+        if (activeRecorder === entry) {
+          activeRecorder = null
+        }
+      }
+      activeRecorder = entry
+      try {
+        rec.start(150)
+      } catch {
+        if (activeRecorder === entry) activeRecorder = null
+      }
+    }
+
+    const resetVad = () => {
+      segmentStart = 0
+      speechMs = 0
+      quietSince = 0
+    }
+
+    pollTimer = setInterval(() => {
+      if (stopped) return
+      if (opts.isGated()) {
+        smoothed = 0
+        opts.onLevel(0)
+        if (activeRecorder) {
+          stopActiveRecorder(false)
+          resetVad()
+        }
+        return
+      }
+
+      analyser.getByteTimeDomainData(data)
+      let sum = 0
+      for (let i = 0; i < data.length; i++) {
+        const v = (data[i] - 128) / 128
+        sum += v * v
+      }
+      const rms = Math.min(1, Math.sqrt(sum / data.length) * 4)
+      smoothed = smoothed * 0.6 + rms * 0.4
+      opts.onLevel(smoothed)
+
+      const now = Date.now()
+      const aboveThreshold = smoothed >= opts.speechThreshold
+
+      if (!activeRecorder) {
+        if (aboveThreshold) {
+          segmentStart = now
+          speechMs = LEVEL_POLL_MS
+          quietSince = 0
+          startSegmentRecorder()
+        }
+        return
+      }
+
+      if (aboveThreshold) {
+        speechMs += LEVEL_POLL_MS
+        quietSince = 0
+      } else {
+        if (quietSince === 0) quietSince = now
+        const quietFor = now - quietSince
+        if (speechMs >= opts.minSpeechMs && quietFor >= opts.silenceMs) {
+          stopActiveRecorder(true)
+          resetVad()
+          return
+        }
+        if (speechMs < opts.minSpeechMs && quietFor >= Math.min(opts.silenceMs, SHORT_SPIKE_ABORT_SILENCE_MS)) {
+          stopActiveRecorder(false)
+          resetVad()
+          return
+        }
+      }
+
+      if (segmentStart > 0 && now - segmentStart >= opts.maxSegmentMs) {
+        stopActiveRecorder(speechMs >= opts.minSpeechMs)
+        resetVad()
+      }
+    }, LEVEL_POLL_MS)
+  })()
+
+  return {
+    ready,
+    stop: cleanup,
+  }
+}
+
 interface QueuedSentence {
   text: string
+  beatIndex?: number
   blobPromise: Promise<Blob | null> | null
   cachedBlob: Blob | null
   abortController: AbortController | null
@@ -607,13 +1012,15 @@ interface QueuedSentence {
 
 interface CachedTurnSentence {
   text: string
+  beatIndex?: number
   cachedBlob: Blob | null
 }
 
 /**
  * Creates the browser audio capture and gapless voice-over playback controller for Chesster's Voice Coach.
  * - Prefetches `/api/tutor/speak` MP3 audio for sentence N+1 while sentence N plays
- * - Strictly syncs `activeSubtitle` to audio playback start
+ * - Strictly syncs `activeSubtitle` and whiteboard `onBeatStart(beatIndex)` to audio playback start
+ * - Supports hands-free continuous echo-cancelled VAD listening with auto-gating while speaking
  * - Supports instant barge-in `stopSpeaking()` and instant $0 `replayLast()` via cached MP3 blobs
  * - Falls back automatically to Web Speech API (`SpeechRecognition` + `speechSynthesis`) when unconfigured
  */
@@ -624,9 +1031,11 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
   const fetchFn = options.fetch ?? globalThis.fetch
   const createAudioPlayer = options.createAudioPlayer ?? createBrowserAudioPlayer
   const captureAudio = options.captureAudio ?? createBrowserAudioCapture
+  const captureContinuousAudio = options.captureContinuousAudio ?? createBrowserContinuousCapture
   const ttsInstructions = options.ttsInstructions ?? DEFAULT_TTS_INSTRUCTIONS
   const ttsSpeed = options.ttsSpeed ?? 1.0
   const speechFallbackStartTimeoutMs = Math.max(20, options.speechFallbackStartTimeoutMs ?? 1_000)
+  const defaultPostSpeechCooldownMs = Math.max(0, options.postSpeechCooldownMs ?? DEFAULT_POST_SPEECH_COOLDOWN_MS)
 
   let configured: boolean | undefined = options.configured
   let statusPromise: Promise<TutorStatus> | null = null
@@ -634,16 +1043,24 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
   let ttsUseFallback = options.configured === false
   let disposed = false
 
-  // Listening state
+  // Listening state (one-shot)
   let listeningState: VoiceListeningState = { listening: false, transcribing: false, micLevel: 0 }
   let listenGen = 0
   let activeStopListening: (() => void) | null = null
   let activeCancelListening: (() => void) | null = null
   let activeTranscribeAbort: AbortController | null = null
 
+  // Continuous hands-free VAD state
+  let continuousGen = 0
+  let continuousActive = false
+  let activeStopContinuous: (() => void) | null = null
+  const activeContinuousAborts = new Set<AbortController>()
+  let continuousTranscribingCount = 0
+
   // Playback state
   let playbackState: VoicePlaybackState = { speaking: false, activeSubtitle: null, outputLevel: 0 }
   let playbackGeneration = 0
+  let lastSpeakingEndedAt = 0
   let queue: QueuedSentence[] = []
   let activeItem: QueuedSentence | null = null
   let processing = false
@@ -669,7 +1086,11 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
   }
 
   const emitPlayback = (patch: Partial<VoicePlaybackState>) => {
+    const wasSpeaking = playbackState.speaking
     playbackState = { ...playbackState, ...patch }
+    if (wasSpeaking && !playbackState.speaking) {
+      lastSpeakingEndedAt = Date.now()
+    }
     options.onPlaybackChange?.({ ...playbackState })
   }
 
@@ -739,10 +1160,11 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
     next.blobPromise = fetchSpeechBlob(next, gen)
   }
 
-  const speakWithFallback = (text: string, gen: number): Promise<void> => {
+  const speakWithFallback = (text: string, gen: number, beatIndex?: number): Promise<void> => {
     const synth = getSynth()
     if (!synth) {
       if (gen === playbackGeneration) {
+        if (beatIndex !== undefined) options.onBeatStart?.(beatIndex)
         emitPlayback({ speaking: true, activeSubtitle: text, outputLevel: 0.4 })
       }
       return Promise.resolve()
@@ -780,6 +1202,7 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
           clearTimeout(startGuard)
           startGuard = null
         }
+        if (beatIndex !== undefined) options.onBeatStart?.(beatIndex)
         emitPlayback({ speaking: true, activeSubtitle: text, outputLevel: 0.5 })
         endGuard = setTimeout(finish, Math.max(10_000, text.length * 160))
       }
@@ -790,6 +1213,7 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
       startGuard = setTimeout(() => {
         if (started || done) return
         if (gen === playbackGeneration) {
+          if (beatIndex !== undefined) options.onBeatStart?.(beatIndex)
           emitPlayback({ speaking: true, activeSubtitle: text, outputLevel: 0.4 })
         }
         try {
@@ -831,6 +1255,9 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
           await player.play({
             onStart: () => {
               if (gen !== playbackGeneration) return
+              if (item.beatIndex !== undefined) {
+                options.onBeatStart?.(item.beatIndex)
+              }
               emitPlayback({ speaking: true, activeSubtitle: item.text, outputLevel: 0.5 })
               ensurePrefetchNext(gen)
             },
@@ -841,7 +1268,7 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
           })
           if (activePlayer === player) activePlayer = null
         } else {
-          await speakWithFallback(item.text, gen)
+          await speakWithFallback(item.text, gen, item.beatIndex)
         }
         if (activeItem === item) activeItem = null
       }
@@ -901,9 +1328,9 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
     resolveFlushWaiters()
   }
 
-  const enqueueSentence = (sentence: string) => {
+  const enqueueSpeechItem = ({ text, beatIndex }: SpeechQueueItem) => {
     if (disposed) return
-    const clean = sentence.trim()
+    const clean = text.trim()
     if (!clean) return
     // Keep accumulating into currentTurn across slow-stream pauses until stopSpeaking() or flushPlayback() finishes.
     if (!turnOpen) {
@@ -913,10 +1340,15 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
     }
     closingTurn = false
     const gen = playbackGeneration
-    const turnEntry: CachedTurnSentence = { text: clean, cachedBlob: null }
+    const turnEntry: CachedTurnSentence = {
+      text: clean,
+      ...(beatIndex !== undefined ? { beatIndex } : {}),
+      cachedBlob: null,
+    }
     currentTurn.push(turnEntry)
     const item: QueuedSentence = {
       text: clean,
+      ...(beatIndex !== undefined ? { beatIndex } : {}),
       blobPromise: null,
       cachedBlob: null,
       abortController: null,
@@ -931,6 +1363,10 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
       // N is currently playing and this is N+1: start prefetching immediately!
       ensurePrefetchNext(gen)
     }
+  }
+
+  const enqueueSentence = (sentence: string) => {
+    enqueueSpeechItem({ text: sentence })
   }
 
   const flushPlayback = (): Promise<void> => {
@@ -956,6 +1392,7 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
     isReplaying = true
     queue = snapshot.map((entry) => ({
       text: entry.text,
+      ...(entry.beatIndex !== undefined ? { beatIndex: entry.beatIndex } : {}),
       blobPromise: entry.cachedBlob ? Promise.resolve(entry.cachedBlob) : null,
       cachedBlob: entry.cachedBlob,
       abortController: null,
@@ -1069,6 +1506,24 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
     })
   }
 
+  const stopContinuousListening = () => {
+    continuousGen++
+    continuousActive = false
+    continuousTranscribingCount = 0
+    if (activeStopContinuous) {
+      const fn = activeStopContinuous
+      activeStopContinuous = null
+      fn()
+    }
+    for (const ac of activeContinuousAborts) {
+      ac.abort()
+    }
+    activeContinuousAborts.clear()
+    if (!activeCancelListening && !activeStopListening) {
+      emitListening({ listening: false, transcribing: false, micLevel: 0 })
+    }
+  }
+
   const cancelListening = () => {
     listenGen++
     if (activeCancelListening) {
@@ -1081,7 +1536,9 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
       activeTranscribeAbort.abort()
       activeTranscribeAbort = null
     }
-    emitListening({ listening: false, transcribing: false, micLevel: 0 })
+    if (!continuousActive) {
+      emitListening({ listening: false, transcribing: false, micLevel: 0 })
+    }
   }
 
   const stopListening = () => {
@@ -1091,6 +1548,7 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
   }
 
   const startListening = async (opts: ListenOptions = {}): Promise<string> => {
+    if (continuousActive) stopContinuousListening()
     cancelListening()
     if (disposed) return ''
     const myGen = listenGen
@@ -1198,12 +1656,236 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
     }
   }
 
+  const startContinuousListening = async (opts: ContinuousListenOptions): Promise<void> => {
+    stopContinuousListening()
+    cancelListening()
+    if (disposed) return
+
+    const myGen = ++continuousGen
+    continuousActive = true
+
+    if (configured === undefined) {
+      await checkStatus()
+      if (disposed || !continuousActive || myGen !== continuousGen) return
+    }
+
+    const cooldownMs = Math.max(0, opts.postSpeechCooldownMs ?? defaultPostSpeechCooldownMs)
+    const isGated = () =>
+      playbackState.speaking || (lastSpeakingEndedAt > 0 && Date.now() - lastSpeakingEndedAt < cooldownMs)
+    const resolveVocabulary = () => (typeof opts.vocabulary === 'function' ? opts.vocabulary() : opts.vocabulary)
+
+    const startRecognitionContinuous = () => {
+      const Ctor = getRecognitionCtor()
+      if (!Ctor) {
+        continuousActive = false
+        emitListening({ listening: false, transcribing: false, micLevel: 0 })
+        throw new VoiceError('unsupported', 'Hands-free speech recognition is not supported in this browser.')
+      }
+
+      let stopped = false
+      let restartTimer: ReturnType<typeof setTimeout> | null = null
+      let currentRec: SpeechRecognitionLike | null = null
+
+      const clearRestart = () => {
+        if (restartTimer !== null) {
+          clearTimeout(restartTimer)
+          restartTimer = null
+        }
+      }
+
+      const startOnce = () => {
+        if (stopped || disposed || !continuousActive || myGen !== continuousGen) return
+        const rec = new Ctor()
+        currentRec = rec
+        rec.lang = opts.language ?? 'en-US'
+        rec.continuous = true
+        rec.interimResults = false
+        rec.maxAlternatives = 1
+
+        rec.onresult = (ev: SpeechRecognitionEventLike) => {
+          if (stopped || disposed || !continuousActive || myGen !== continuousGen) return
+          if (isGated()) return
+          let combined = ''
+          for (let i = ev.resultIndex; i < ev.results.length; i++) {
+            const res = ev.results[i]
+            if (res.isFinal) {
+              combined += `${res[0]?.transcript ?? ''} `
+            }
+          }
+          const clean = combined.trim()
+          if (clean && !isLikelyNoise(clean)) {
+            opts.onUtterance(clean)
+          }
+        }
+
+        rec.onerror = (ev: { error?: string }) => {
+          if (stopped || disposed || myGen !== continuousGen) return
+          if (ev.error === 'not-allowed' || ev.error === 'service-not-allowed') {
+            stopped = true
+            clearRestart()
+            continuousActive = false
+            activeStopContinuous = null
+            emitListening({ listening: false, transcribing: false, micLevel: 0 })
+            opts.onError?.(new VoiceError('mic_denied', 'Microphone permission was denied.'))
+          }
+        }
+
+        rec.onend = () => {
+          if (stopped || disposed || !continuousActive || myGen !== continuousGen) return
+          clearRestart()
+          restartTimer = setTimeout(() => {
+            restartTimer = null
+            startOnce()
+          }, 250)
+        }
+
+        try {
+          rec.start()
+        } catch {
+          // Retry briefly if recognition is still winding down
+          clearRestart()
+          restartTimer = setTimeout(() => {
+            restartTimer = null
+            startOnce()
+          }, 400)
+        }
+      }
+
+      activeStopContinuous = () => {
+        stopped = true
+        clearRestart()
+        if (currentRec) {
+          const rec = currentRec
+          currentRec = null
+          try {
+            rec.abort()
+          } catch {
+            // Ignore abort errors
+          }
+        }
+      }
+
+      emitListening({ listening: true, transcribing: false, micLevel: 0 })
+      startOnce()
+    }
+
+    if (sttUseFallback || configured === false) {
+      startRecognitionContinuous()
+      return
+    }
+
+    const transcribeSegment = async (segment: ContinuousAudioSegment) => {
+      if (disposed || !continuousActive || myGen !== continuousGen || isGated()) return
+      const ac = new AbortController()
+      activeContinuousAborts.add(ac)
+      continuousTranscribingCount++
+      emitListening({ listening: false, transcribing: true, micLevel: 0 })
+
+      try {
+        const data = await blobToBase64(segment.blob)
+        if (!data || disposed || !continuousActive || myGen !== continuousGen) return
+        const res = await fetchFn(transcribeEndpoint, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            data,
+            format: segment.format,
+            prompt: buildChessSttPrompt(resolveVocabulary()),
+            ...(opts.language ? { language: opts.language } : {}),
+          }),
+          signal: ac.signal,
+        })
+        if (disposed || !continuousActive || myGen !== continuousGen) return
+        if (res.status === 503) {
+          sttUseFallback = true
+          configured = false
+          stopContinuousListening()
+          opts.onError?.(new VoiceError('unconfigured', 'Voice transcription is unconfigured on the server.', 503))
+          return
+        }
+        if (!res.ok) return
+        const json = (await res.json()) as { text?: unknown }
+        const text = typeof json.text === 'string' ? json.text.trim() : ''
+        if (!text || isLikelyNoise(text)) return
+        if (disposed || !continuousActive || myGen !== continuousGen) return
+        opts.onUtterance(text)
+      } catch {
+        // Ignore aborted or transient segment transcription errors in continuous ambient mode
+      } finally {
+        activeContinuousAborts.delete(ac)
+        continuousTranscribingCount = Math.max(0, continuousTranscribingCount - 1)
+        if (!disposed && continuousActive && myGen === continuousGen && continuousTranscribingCount === 0) {
+          emitListening({ listening: true, transcribing: false, micLevel: 0 })
+        }
+      }
+    }
+
+    let handle: ContinuousAudioCaptureHandle
+    try {
+      handle = captureContinuousAudio({
+        speechThreshold: opts.speechThreshold ?? DEFAULT_CONTINUOUS_SPEECH_THRESHOLD,
+        minSpeechMs: opts.minSpeechMs ?? DEFAULT_CONTINUOUS_MIN_SPEECH_MS,
+        silenceMs: opts.silenceMs ?? DEFAULT_CONTINUOUS_SILENCE_MS,
+        maxSegmentMs: opts.maxSegmentMs ?? DEFAULT_CONTINUOUS_MAX_SEGMENT_MS,
+        isGated,
+        onLevel: (micLevel) => {
+          if (!disposed && continuousActive && myGen === continuousGen && continuousTranscribingCount === 0) {
+            emitListening({ micLevel })
+          }
+        },
+        onSegment: (segment) => {
+          void transcribeSegment(segment)
+        },
+        onError: (err) => {
+          if (disposed || myGen !== continuousGen) return
+          stopContinuousListening()
+          opts.onError?.(err)
+        },
+      })
+    } catch (err) {
+      if (err instanceof VoiceError && err.code === 'unsupported' && getRecognitionCtor()) {
+        startRecognitionContinuous()
+        return
+      }
+      continuousActive = false
+      emitListening({ listening: false, transcribing: false, micLevel: 0 })
+      throw err
+    }
+
+    activeStopContinuous = () => handle.stop()
+
+    try {
+      await handle.ready
+    } catch (err) {
+      handle.stop()
+      if (myGen !== continuousGen || disposed) return
+      activeStopContinuous = null
+      if (err instanceof VoiceError && err.code === 'unsupported' && getRecognitionCtor()) {
+        startRecognitionContinuous()
+        return
+      }
+      continuousActive = false
+      emitListening({ listening: false, transcribing: false, micLevel: 0 })
+      throw err
+    }
+
+    if (disposed || !continuousActive || myGen !== continuousGen) {
+      handle.stop()
+      return
+    }
+    emitListening({ listening: true, transcribing: false, micLevel: 0 })
+  }
+
   return {
     checkStatus,
     startListening,
     stopListening,
     cancelListening,
+    startContinuousListening,
+    stopContinuousListening,
+    isContinuousListening: () => continuousActive,
     enqueueSentence,
+    enqueueSpeechItem,
     flushPlayback,
     stopSpeaking,
     replayLast,
@@ -1212,6 +1894,7 @@ export function createVoiceController(options: VoiceControllerOptions = {}): Voi
     getListeningState: () => ({ ...listeningState }),
     dispose() {
       disposed = true
+      stopContinuousListening()
       cancelListening()
       stopSpeaking()
       currentTurn = []

@@ -4,60 +4,61 @@ import { StepIcon } from './StepIcon'
 import { buildQuickTriggers } from './useVoiceCoach'
 import type { CoachPhase, VoiceCoachState } from './useVoiceCoach'
 
-function isVoiceBusy(phase: CoachPhase): boolean {
-  return phase === 'listening' || phase === 'transcribing' || phase === 'thinking' || phase === 'speaking'
+function isCoachBusy(phase: CoachPhase): boolean {
+  return phase === 'transcribing' || phase === 'thinking' || phase === 'teaching' || phase === 'speaking'
 }
 
-function orbAriaLabel(phase: CoachPhase): string {
-  switch (phase) {
-    case 'listening':
-      return 'Listening — tap to send question (V)'
-    case 'transcribing':
-      return 'Understanding speech — tap to cancel'
+function statusLabel(coach: VoiceCoachState): string {
+  switch (coach.phase) {
     case 'thinking':
-      return 'Coach is thinking — tap to stop'
+      return coach.statusWhisper ?? 'Thinking…'
+    case 'teaching':
+      return 'Teaching on board'
     case 'speaking':
-      return 'Coach is speaking — tap to stop'
-    default:
-      return 'Ask Voice Coach (V)'
-  }
-}
-
-function busyLabel(phase: CoachPhase): string {
-  switch (phase) {
-    case 'listening':
+      return 'Speaking'
+    case 'transcribing':
       return 'Listening…'
-    case 'transcribing':
-      return 'Understanding…'
-    case 'thinking':
-      return 'Thinking…'
-    case 'speaking':
-      return 'Speaking…'
+    case 'listening':
+      return 'Listening hands-free'
     default:
-      return ''
+      if (coach.tutorMode && coach.micMuted) return 'Mic muted · auto-briefs on'
+      return 'Hands-free voice coach'
   }
 }
 
-function OrbGlyph({ phase }: { phase: CoachPhase }) {
-  if (phase === 'speaking') {
-    return (
-      <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-        <rect x="3" y="3" width="8" height="8" rx="1.5" fill="currentColor" />
-      </svg>
-    )
-  }
+function OrbGlyph({ phase, tutorMode, micMuted }: { phase: CoachPhase; tutorMode: boolean; micMuted: boolean }) {
   if (phase === 'thinking' || phase === 'transcribing') {
     return (
-      <svg className="coach-orb-dots" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+      <svg className="coach-orb-dots" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
         <circle cx="3.5" cy="8" r="1.5" fill="currentColor" />
         <circle cx="8" cy="8" r="1.5" fill="currentColor" />
         <circle cx="12.5" cy="8" r="1.5" fill="currentColor" />
       </svg>
     )
   }
-  // Minimalist microphone icon (idle, listening, error).
+  if (phase === 'teaching' || phase === 'speaking') {
+    return (
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true">
+        <path d="M3 6.5v3" />
+        <path d="M6.3 4.2v7.6" />
+        <path d="M9.7 5.5v5" />
+        <path d="M13 6.8v2.4" />
+      </svg>
+    )
+  }
+  if (tutorMode && micMuted) {
+    return (
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M8 2.5a2.2 2.2 0 0 1 2.2 2.2v3a2.2 2.2 0 0 1-2.2 2.2" />
+        <path d="M5.8 5.8v1.9a2.2 2.2 0 0 0 2.2 2.2" />
+        <path d="M12.5 8a4.5 4.5 0 0 1-1.2 3.1" />
+        <path d="M3.5 8a4.5 4.5 0 0 0 5.7 4.3" />
+        <path d="M2.5 2.5l11 11" />
+      </svg>
+    )
+  }
   return (
-    <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <rect x="5.5" y="2" width="5" height="7.5" rx="2.5" />
       <path d="M3.2 8.2a4.8 4.8 0 0 0 9.6 0" />
       <path d="M8 13v2" />
@@ -65,164 +66,236 @@ function OrbGlyph({ phase }: { phase: CoachPhase }) {
   )
 }
 
-export interface VoiceCoachControlsProps {
+function MicGlyph({ muted }: { muted: boolean }) {
+  if (muted) {
+    return (
+      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M6 3.6a2.1 2.1 0 0 1 4.1.6v3.3" />
+        <path d="M5.9 6v1.6a2.1 2.1 0 0 0 2.8 2" />
+        <path d="M3.4 8a4.6 4.6 0 0 0 6.8 4" />
+        <path d="M12.6 8a4.6 4.6 0 0 1-.8 2.6" />
+        <path d="M8 12.7v2" />
+        <path d="M2.5 2.5l11 11" />
+      </svg>
+    )
+  }
+  return (
+    <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="5.5" y="2" width="5" height="7.5" rx="2.5" />
+      <path d="M3.2 8.2a4.8 4.8 0 0 0 9.6 0" />
+      <path d="M8 13v2" />
+    </svg>
+  )
+}
+
+export interface VoiceCoachPanelProps {
   coach: VoiceCoachState
   context: TutorContext
-  /** Layout variant for Practice vs Explore docking. */
-  variant: 'practice' | 'explore'
+  mode: 'practice' | 'explore'
+  /** Compact off-board band below the board footer on <1100px tablet/phone viewports. */
+  compact?: boolean
 }
 
 /**
- * Tactile, voice-over-first coach controls: Acoustic Coach Orb (tap to talk / barge-in; V shortcut),
- * 1–2 subtle contextual one-tap voice triggers, and quiet Replay / Stop / CC controls.
- * Strictly zero text inputs or chat logs.
+ * Off-board Coach Studio for Live Tutor (left rail on Practice desktop, top of Moves panel in Explore,
+ * compact band below controls on narrow viewports).
+ * Strictly zero text inputs, textareas, chat logs, or board-covering overlays.
  */
-export function VoiceCoachControls({ coach, context, variant }: VoiceCoachControlsProps) {
-  const busy = isVoiceBusy(coach.phase)
-  const triggers = buildQuickTriggers(context)
-  const level = coach.phase === 'listening' ? coach.micLevel : coach.phase === 'speaking' ? coach.outputLevel : 0
-  const orbStyle = { '--coach-level': level.toFixed(3) } as CSSProperties
-  const label = orbAriaLabel(coach.phase)
+export function VoiceCoachPanel({ coach, context, mode, compact = false }: VoiceCoachPanelProps) {
+  const isBusy = isCoachBusy(coach.phase)
+  const isSpeaking = coach.phase === 'speaking' || coach.phase === 'teaching'
+  const showBars = coach.phase === 'listening' || isSpeaking
+  const level = coach.phase === 'listening' ? coach.micLevel : isSpeaking ? coach.outputLevel : 0
+  const levelStyle = { '--coach-level': level.toFixed(3) } as CSSProperties
+  const status = statusLabel(coach)
+  const trigger = buildQuickTriggers(context)[0] ?? null
+  const showSubtitle = coach.captionsOn && coach.subtitle !== null
+
+  const boardSession =
+    coach.whiteboard !== null
+      ? {
+          label: `Whiteboard · Beat ${coach.whiteboard.beatIndex + 1} of ${coach.whiteboard.beats.length}`,
+          canPrev: coach.whiteboard.beatIndex > 0,
+          canNext: coach.whiteboard.beatIndex < coach.whiteboard.beats.length - 1,
+          prevLabel: 'Previous whiteboard beat',
+          nextLabel: 'Next whiteboard beat',
+          onPrev: coach.stepWhiteboardBack,
+          onNext: coach.stepWhiteboardForward,
+          onExit: coach.exitWhiteboard,
+        }
+      : coach.demo !== null
+        ? {
+            label: coach.demo.caption
+              ? `${coach.demo.caption} · ${coach.demo.step}/${coach.demo.moves.length}`
+              : `Whiteboard · ${coach.demo.step}/${coach.demo.moves.length}`,
+            canPrev: coach.demo.step > 0,
+            canNext: coach.demo.step < coach.demo.moves.length,
+            prevLabel: 'Previous demo move',
+            nextLabel: 'Next demo move',
+            onPrev: coach.stepDemoBack,
+            onNext: coach.stepDemoForward,
+            onExit: coach.exitDemo,
+          }
+        : null
+
+  const showTrigger = !isBusy && boardSession === null && trigger !== null
+
+  const tutorToggle = (
+    <button
+      type="button"
+      className="coach-tutor-toggle"
+      data-testid="coach-tutor-toggle"
+      aria-pressed={coach.tutorMode}
+      title={coach.tutorMode ? 'Turn Live Tutor off (V)' : 'Turn Live Tutor on (V)'}
+      onClick={coach.toggleTutorMode}
+    >
+      <span
+        className="coach-orb"
+        data-phase={coach.phase}
+        data-tutor={coach.tutorMode ? 'on' : 'off'}
+        style={levelStyle}
+        aria-hidden="true"
+      >
+        <OrbGlyph phase={coach.phase} tutorMode={coach.tutorMode} micMuted={coach.micMuted} />
+      </span>
+      <span className="coach-tutor-label">Live Tutor</span>
+    </button>
+  )
+
+  const tools = (
+    <div className="coach-tools">
+      {coach.tutorMode && (
+        <button
+          type="button"
+          className="coach-tool coach-mic"
+          data-testid="coach-mic-toggle"
+          aria-pressed={!coach.micMuted}
+          aria-label={coach.micMuted ? 'Unmute microphone' : 'Mute microphone'}
+          title={coach.micMuted ? 'Unmute microphone' : 'Mute microphone'}
+          onClick={coach.toggleMicMute}
+        >
+          <MicGlyph muted={coach.micMuted} />
+        </button>
+      )}
+      <button
+        type="button"
+        className="coach-tool coach-cc"
+        data-testid="coach-captions-toggle"
+        aria-pressed={coach.captionsOn}
+        aria-label="CC subtitles"
+        title={coach.captionsOn ? 'Subtitles on (CC)' : 'Subtitles off (CC)'}
+        onClick={coach.toggleCaptions}
+      >
+        CC
+      </button>
+      {coach.canReplay && !isBusy && (
+        <button
+          type="button"
+          className="coach-tool coach-replay"
+          data-testid="coach-replay"
+          aria-label="Replay last explanation"
+          title="Replay last explanation"
+          onClick={coach.replay}
+        >
+          <StepIcon kind="replay" />
+        </button>
+      )}
+      {isBusy && (
+        <button
+          type="button"
+          className="coach-tool coach-stop"
+          data-testid="coach-stop"
+          aria-label="Stop Voice Coach"
+          title="Stop (Esc)"
+          onClick={coach.stop}
+        >
+          Stop
+        </button>
+      )}
+    </div>
+  )
+
+  const statusNode = (
+    <div className="coach-status" data-testid="coach-status" data-active={showBars ? 'true' : undefined}>
+      {showBars && (
+        <span className="coach-bars" style={levelStyle} aria-hidden="true">
+          <span className="coach-bar-seg" />
+          <span className="coach-bar-seg" />
+          <span className="coach-bar-seg" />
+        </span>
+      )}
+      {!showBars && (coach.phase === 'thinking' || coach.phase === 'transcribing') && (
+        <span className="coach-thinking-dot" aria-hidden="true" />
+      )}
+      <span className="coach-status-text">{status}</span>
+    </div>
+  )
 
   return (
     <div
-      className={`coach-bar coach-bar--${variant}`}
+      className={compact ? 'coach-studio coach-studio--compact' : 'coach-studio'}
       role="region"
-      aria-label="Voice coach"
-      data-testid="coach-bar"
+      aria-label="Live Tutor"
+      data-testid="coach-studio"
       data-phase={coach.phase}
+      data-tutor={coach.tutorMode ? 'on' : 'off'}
+      data-mode={mode}
     >
-      <button
-        type="button"
-        className="coach-orb"
-        data-testid="coach-orb"
-        data-phase={coach.phase}
-        aria-pressed={busy}
-        aria-label={label}
-        title={label}
-        style={orbStyle}
-        onClick={coach.toggleVoice}
-      >
-        <OrbGlyph phase={coach.phase} />
-      </button>
-
-      {busy ? (
-        <div className="coach-live-group">
-          <span className="coach-phase-label" data-testid="coach-phase-label">
-            {busyLabel(coach.phase)}
-          </span>
-          <button
-            type="button"
-            className="coach-tool coach-stop"
-            data-testid="coach-stop"
-            aria-label="Stop Voice Coach"
-            title="Stop (Esc)"
-            onClick={coach.stop}
-          >
-            Stop
-          </button>
-        </div>
-      ) : (
-        <div className="coach-triggers">
-          {triggers.map((trigger, i) => (
+      {compact ? (
+        <div className="coach-compact-row">
+          {tutorToggle}
+          {statusNode}
+          {showTrigger && (
             <button
-              key={trigger.label}
               type="button"
               className="coach-trigger"
               data-testid="coach-trigger"
-              data-secondary={i > 0 ? 'true' : undefined}
               onClick={() => coach.askPrompt(trigger.prompt)}
             >
               {trigger.label}
             </button>
-          ))}
+          )}
+          {tools}
         </div>
+      ) : (
+        <>
+          <div className="coach-studio-head">
+            {tutorToggle}
+            {tools}
+          </div>
+          <div className="coach-status-row">{statusNode}</div>
+        </>
       )}
 
-      <div className="coach-tools">
-        {!busy && coach.canReplay && (
-          <button
-            type="button"
-            className="coach-tool coach-replay"
-            data-testid="coach-replay"
-            aria-label="Replay last explanation"
-            title="Replay last explanation"
-            onClick={coach.replay}
-          >
-            <StepIcon kind="replay" />
-          </button>
-        )}
-        <button
-          type="button"
-          className="coach-tool coach-cc"
-          data-testid="coach-cc"
-          aria-pressed={coach.captionsOn}
-          aria-label="CC subtitles"
-          title={coach.captionsOn ? 'Subtitles on (CC)' : 'Subtitles off (CC)'}
-          onClick={coach.toggleCaptions}
+      {boardSession !== null && (
+        <div
+          className="coach-demo-banner"
+          role="region"
+          aria-label="Whiteboard playback"
+          data-testid="coach-demo-banner"
         >
-          CC
-        </button>
-      </div>
-    </div>
-  )
-}
-
-export interface VoiceCoachStageProps {
-  coach: VoiceCoachState
-  mode: 'practice' | 'explore'
-}
-
-/**
- * Non-layout-shifting overlay stage mounted inside the board wrapper:
- * - Top: Coach demo playback bar (`Coach demo` + `[◀][▶]` + `Back to drill`) and ephemeral tool/setup whisper
- * - Bottom: Single-utterance cinema subtitle ribbon (`CC`), strictly synced to live audio playback
- */
-export function VoiceCoachStage({ coach, mode }: VoiceCoachStageProps) {
-  const { demo } = coach
-  const showSubtitle = coach.captionsOn && coach.subtitle !== null
-  const showNotice = coach.errorMessage !== null
-  const showWhisper = !showNotice && coach.statusWhisper !== null
-
-  return (
-    <div className="coach-stage" data-testid="coach-stage">
-      <div className="coach-stage-top">
-        {demo !== null && (
-          <div
-            className="coach-demo-bar"
-            role="region"
-            aria-label="Coach demonstration"
-            data-testid="coach-demo"
-          >
-            <span className="coach-demo-badge">Coach demo</span>
-            {demo.caption && (
-              <span className="coach-demo-caption" data-testid="coach-demo-caption">
-                {demo.caption}
-              </span>
-            )}
-            <span className="coach-demo-controls" role="group" aria-label="Step through demonstration">
+          <span className="coach-demo-label">{boardSession.label}</span>
+          <div className="coach-demo-actions">
+            <span className="coach-demo-controls" role="group" aria-label="Step through whiteboard">
               <button
                 type="button"
                 className="coach-demo-step-btn"
                 data-testid="coach-demo-prev"
-                aria-label="Previous demo move"
-                title="Previous demo move (←)"
-                disabled={demo.step <= 0}
-                onClick={coach.stepDemoBack}
+                aria-label={boardSession.prevLabel}
+                title={`${boardSession.prevLabel} (←)`}
+                disabled={!boardSession.canPrev}
+                onClick={boardSession.onPrev}
               >
                 <StepIcon kind="prev" />
               </button>
-              <span className="coach-demo-count" data-testid="coach-demo-count">
-                {demo.step}/{demo.moves.length}
-              </span>
               <button
                 type="button"
                 className="coach-demo-step-btn"
                 data-testid="coach-demo-next"
-                aria-label="Next demo move"
-                title="Next demo move (→)"
-                disabled={demo.step >= demo.moves.length}
-                onClick={coach.stepDemoForward}
+                aria-label={boardSession.nextLabel}
+                title={`${boardSession.nextLabel} (→)`}
+                disabled={!boardSession.canNext}
+                onClick={boardSession.onNext}
               >
                 <StepIcon kind="next" />
               </button>
@@ -231,44 +304,53 @@ export function VoiceCoachStage({ coach, mode }: VoiceCoachStageProps) {
               type="button"
               className="coach-demo-exit"
               data-testid="coach-demo-exit"
-              onClick={coach.exitDemo}
+              onClick={boardSession.onExit}
             >
               {mode === 'practice' ? 'Back to drill' : 'Back to line'}
             </button>
           </div>
-        )}
-
-        <div className="coach-whisper-slot" aria-live="polite" aria-atomic="true">
-          {showNotice && (
-            <div className="coach-whisper" data-tone="notice" data-testid="coach-error">
-              <span className="coach-whisper-text">{coach.errorMessage}</span>
-              <button
-                type="button"
-                className="coach-whisper-dismiss"
-                data-testid="coach-error-dismiss"
-                aria-label="Dismiss Voice Coach message"
-                onClick={coach.dismissError}
-              >
-                {'×'}
-              </button>
-            </div>
-          )}
-          {showWhisper && (
-            <p className="coach-whisper" data-testid="coach-whisper">
-              <span className="coach-whisper-dot" aria-hidden="true" />
-              <span className="coach-whisper-text">{coach.statusWhisper}</span>
-            </p>
-          )}
         </div>
-      </div>
+      )}
 
-      <div className="coach-stage-bottom" aria-live="polite" aria-atomic="true">
-        {showSubtitle && (
-          <p className="coach-subtitle" data-testid="coach-subtitle" key={coach.subtitle}>
-            {coach.subtitle}
-          </p>
-        )}
-      </div>
+      {showSubtitle && (
+        <p
+          className="coach-subtitle"
+          data-testid="coach-subtitle"
+          data-speaking={isSpeaking ? 'true' : undefined}
+          aria-live="polite"
+          aria-atomic="true"
+        >
+          {coach.subtitle}
+        </p>
+      )}
+
+      {coach.errorMessage !== null && (
+        <div className="coach-notice" role="status" data-testid="coach-notice">
+          <span className="coach-notice-text">{coach.errorMessage}</span>
+          <button
+            type="button"
+            className="coach-notice-dismiss"
+            data-testid="coach-notice-dismiss"
+            aria-label="Dismiss coach notice"
+            onClick={coach.dismissError}
+          >
+            {'×'}
+          </button>
+        </div>
+      )}
+
+      {!compact && showTrigger && (
+        <div className="coach-fallback">
+          <button
+            type="button"
+            className="coach-trigger"
+            data-testid="coach-trigger"
+            onClick={() => coach.askPrompt(trigger.prompt)}
+          >
+            {trigger.label}
+          </button>
+        </div>
+      )}
     </div>
   )
 }

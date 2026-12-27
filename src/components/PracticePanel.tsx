@@ -50,7 +50,7 @@ import { StepIcon } from './StepIcon'
 import { Board } from './StudyBoard'
 import { TypedMove } from './TypedMove'
 import { Unbroken } from './Unbroken'
-import { VoiceCoachControls, VoiceCoachStage } from './VoiceCoach'
+import { VoiceCoachPanel } from './VoiceCoach'
 import { checkLayers, lastMoveLayers, paintSquares } from './boardMarks'
 import type { SquareLayer } from './boardMarks'
 import { noteFor } from './lineView'
@@ -118,8 +118,6 @@ interface PracticePanelProps {
    * action is then "Next: {name} · {due} due", Practice there, and the stop's own actions stay beside it, plain.
    */
   nextOpening: { openingId: string; name: string; due: number } | null
-  /** Today's reviews against today's goal: the ring in the session panel. */
-  today: { reviews: number; goal: number }
   completed: CompletedLine | null
   rng: Rng
   /** A new drill state, with the line so far (your moves played by hand: the one just played included). */
@@ -167,17 +165,16 @@ interface Tried {
 const NO_WRONG_ATTEMPTS: WrongAttempts = { notAlsoGood: false, alsoGood: false }
 
 /**
- * Focused Practice (practice-fork spec §8): This line | the header, the board and the foot | the session. The
- * side panels are rendered only when the window is wide enough. Remounted (via `key`) for every new line, and
- * when the session stops, which resets the selection, rings, view cursor and flags. Stopped with no line just
- * played, the board rests at the start and nothing plays on it.
+ * Focused Practice (practice-fork spec §8): Coach studio + This line | the header, the board and the foot | the
+ * chapter navigator. The side panels are rendered only when the window is wide enough. Remounted (via `key`) for
+ * every new line, and when the session stops, which resets the selection, rings, view cursor and flags. Stopped
+ * with no line just played, the board rests at the start and nothing plays on it.
  */
 export function PracticePanel({
   drill,
   session,
   stop,
   nextOpening,
-  today,
   completed,
   rng,
   onDrill,
@@ -207,6 +204,8 @@ export function PracticePanel({
   const sheet = useSessionSheet()
   const [pressed, setPressed] = useState({ ply: 0, asked: 0 }) // the rungs Hint presses asked for at a ply
   const [attempts, setAttempts] = useState<WrongAttempts & { ply: number }>({ ply: -1, ...NO_WRONG_ATTEMPTS }) // the wrong attempts at a ply
+  const [plySlips, setPlySlips] = useState<{ ply: number; count: number }>({ ply: -1, count: 0 })
+  const [userDragging, setUserDragging] = useState(false)
   const [tried, setTried] = useState<Tried | null>(null)
   const [dropped, setDropped] = useState(-1) // the ply of your last move dropped or clicked on the board: no slide
   // History cursor for stepping back/forward through played moves: null = live (`ply`), 0..ply-1 = inspecting history.
@@ -389,6 +388,18 @@ export function PracticePanel({
       fork: forkVisible ? fork : null,
     })
   }, [chapterList, currentChapterId, wrong, tried, ply, config, tree, notes, evals, progress, drill, viewPly, namedId, answerHidden, chapterTree, forkVisible, fork])
+  const slipCount = plySlips.ply === ply ? plySlips.count : 0
+  const activeBranchGroup =
+    chapterTree?.activeSublineId != null
+      ? (chapterTree.groups.find((g) => g.id === chapterTree.activeSublineId) ?? null)
+      : null
+  const branchKey = chapterTree?.activeSublineId ?? null
+  const branchLabel = activeBranchGroup
+    ? activeBranchGroup.name
+      ? `${activeBranchGroup.name} (${activeBranchGroup.moveLabel})`
+      : activeBranchGroup.moveLabel
+    : null
+
   const coach = useVoiceCoach({
     context: tutorContext,
     tree,
@@ -396,13 +407,25 @@ export function PracticePanel({
     notes,
     chapterTree,
     progress,
+    branchKey,
+    branchLabel,
+    proactiveReady: !replaying && !forkPause && !reviewing && !complete,
+    userDragging,
+    slipCount,
+    persistSession: true,
     onNavigate: (dir) => {
       if (dir.action === 'scope_branch' && dir.nodeId) onScope(dir.nodeId)
       else if (dir.action === 'clear_scope') onScope(null)
       else if (dir.action === 'jump_line' && dir.nodeId) onPickLine(dir.nodeId)
     },
   })
+  const whiteboardActive = coach.whiteboard !== null
   const demoActive = coach.demo !== null
+  const boardSessionActive = whiteboardActive || demoActive
+  const exitBoardSession = () => {
+    if (whiteboardActive) coach.exitWhiteboard()
+    else if (demoActive) coach.exitDemo()
+  }
   const boardFen = coach.demoFen ?? shownFen
 
   // Timers call the latest props through effect events; a newer drill state cancels a pending one.
@@ -421,8 +444,18 @@ export function PracticePanel({
   // Skip the replay: Space, Enter, → (when at live ply) or a click on the board goes to the first ply that waits for you.
   const skipReplay = () => onDrill(takeOver(drill, settled, rng), soFar(hand))
 
-  // Step through history (← / → / Home / End), step Coach demo frames when active, and skip replay when at live ply.
+  // Step through history (← / → / Home / End), step Coach whiteboard/demo frames when active, and skip replay when at live ply.
   useWindowKey((e) => {
+    if (whiteboardActive) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        coach.stepWhiteboardBack()
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        coach.stepWhiteboardForward()
+      }
+      return
+    }
     if (demoActive) {
       if (e.key === 'ArrowLeft') {
         e.preventDefault()
@@ -518,18 +551,29 @@ export function PracticePanel({
   const ownPrimary = next === null
   // Enter is the next step: Next after a line, else a stop's one action (a button or link in focus keeps the key).
   useWindowKey((e) => {
-    if (demoActive || reviewing || (!complete && !stopped) || e.key !== 'Enter') return
+    if (boardSessionActive || reviewing || (!complete && !stopped) || e.key !== 'Enter') return
     e.preventDefault()
     if (stopAction !== null) stopAction()
     else onNextLine()
   })
 
-  // Escape stops active Voice Coach / exits Coach demo cleanly before closing an open note or history inspection.
+  // Escape exits whiteboard / stops active speech/thinking (without turning off Live Tutor hands-free listening)
+  // before closing an open note or history inspection.
   useWindowKey((e) => {
     if (e.key !== 'Escape' || mapDialogOpen || treePopoverOpen) return
-    if (coach.phase === 'listening' || coach.phase === 'transcribing' || coach.phase === 'thinking' || coach.phase === 'speaking') {
+    const busy =
+      coach.phase === 'transcribing' ||
+      coach.phase === 'thinking' ||
+      coach.phase === 'teaching' ||
+      coach.phase === 'speaking' ||
+      (!coach.tutorMode && coach.phase === 'listening')
+    if (busy) {
       coach.stop()
       if (demoActive) coach.exitDemo()
+      return
+    }
+    if (whiteboardActive) {
+      coach.exitWhiteboard()
       return
     }
     if (demoActive) {
@@ -579,6 +623,7 @@ export function PracticePanel({
     if (!alsoGood) {
       input.flashWrong(uci.slice(2, 4))
       play('wrong', { gain: WRONG_GAIN })
+      setPlySlips((prev) => ({ ply, count: prev.ply === ply ? prev.count + 1 : 1 }))
     }
     slipIfNow(after, presses)
     setAttempts({ ply, ...after })
@@ -586,11 +631,11 @@ export function PracticePanel({
     return false
   }
 
-  // Your board input: disabled while inspecting history or viewing a Coach demo so pieces can't accidentally slip.
-  const input = useBoardInput({ fen: boardFen, side, yourMove: yourMove && !reviewing && !demoActive, onTry: tryMove })
-  // Clicking the board exits a Coach demo cleanly, snaps back to live when reviewing history, or skips replay.
+  // Your board input: disabled while inspecting history or viewing a Coach whiteboard/demo so pieces can't accidentally slip.
+  const input = useBoardInput({ fen: boardFen, side, yourMove: yourMove && !reviewing && !boardSessionActive, onTry: tryMove })
+  // Clicking the board exits a Coach whiteboard/demo cleanly, snaps back to live when reviewing history, or skips replay.
   const onSquareClick = (args: SquareHandlerArgs) =>
-    demoActive ? coach.exitDemo() : reviewing ? stepLive() : skippable ? skipReplay() : input.options.onSquareClick(args)
+    boardSessionActive ? exitBoardSession() : reviewing ? stepLive() : skippable ? skipReplay() : input.options.onSquareClick(args)
 
   /** A move typed in the field: closed, then tried as a drop is (a wrong one's slip line then shows). */
   const typed = (uci: string) => {
@@ -607,31 +652,31 @@ export function PracticePanel({
     setPressed({ ply, asked })
   }
 
-  // V, W, H and S (ui-ux 4.4): Voice coach, Why, Hint and Skip, through the key filter. During replay, S skips replay first.
+  // V, W, H and S (ui-ux 4.4): Live tutor, Why, Hint and Skip, through the key filter. During replay, S skips replay first.
   const playing = !stopped && !complete
-  const canHint = playing && !reviewing && !demoActive && rungs.next !== null && yourMove && expected !== null
+  const canHint = playing && !reviewing && !boardSessionActive && rungs.next !== null && yourMove && expected !== null
   // "/" opens the move field on your move (ui-ux 8.2); it closes with the move played, or when the ply moves on.
-  const typedMove = useTypedMove(ply, playing && !reviewing && !demoActive && yourMove && expected !== null)
+  const typedMove = useTypedMove(ply, playing && !reviewing && !boardSessionActive && yourMove && expected !== null)
   useWindowKey((e) => {
     if (isShortcut(e, 'v')) {
       e.preventDefault()
-      coach.toggleVoice()
+      coach.toggleTutorMode()
     } else if (whyNote !== undefined && isShortcut(e, 'w')) {
       e.preventDefault()
       toggleNote(whyPly)
     } else if (canHint && isShortcut(e, 'h')) {
       e.preventDefault()
       hint()
-    } else if (playing && !demoActive && isShortcut(e, 's')) {
+    } else if (playing && !boardSessionActive && isShortcut(e, 's')) {
       e.preventDefault()
       if (!reviewing && skippable) skipReplay()
       else onSkip()
     }
   })
 
-  // The board's square layers: during Coach demo show only demo move + check; else last move, picked piece, wrong flash,
+  // The board's square layers: during Coach whiteboard/demo show only demo move + check; else last move, picked piece, wrong flash,
   // legal destinations, check glow, and hint rings (only when at live ply).
-  const squareStyles = demoActive
+  const squareStyles = boardSessionActive
     ? paintSquares([...lastMoveLayers(coach.demoLastMoveUci), ...checkLayers(boardFen)])
     : (() => {
         const layers: SquareLayer[] = input.layers(shownPly > 0 ? drill.moves[shownPly - 1] : null)
@@ -790,7 +835,12 @@ export function PracticePanel({
       <a className="skip-link" href={`#${PRACTICE_ACTIONS_ID}`} onClick={skipToControls}>
         Skip to controls
       </a>
-      {wide && <LinePanel cells={cells} onNote={toggleNote} activePly={reviewing ? shownPly : null} onJumpPly={jumpPly} />}
+      {wide && (
+        <div className="practice-rail practice-rail--left">
+          <VoiceCoachPanel coach={coach} context={tutorContext} mode="practice" />
+          <LinePanel cells={cells} onNote={toggleNote} activePly={reviewing ? shownPly : null} onJumpPly={jumpPly} />
+        </div>
+      )}
       <section className="practice-main">
         <PracticeHeader
           name={nameWithoutChapter}
@@ -859,11 +909,9 @@ export function PracticePanel({
         </PracticeHeader>
         {sheet.open && (
           <SessionSheet id={sheet.id} label="Session" onClose={sheet.hide}>
-            <div className="session-sheet-head">
-              <span className="session-sheet-goal" data-met={today.reviews >= today.goal || undefined}>
-                <b>{today.reviews}</b> of {today.goal} today
-              </span>
-              {chapterTree !== null && (
+            {chapterTree !== null && (
+              <div className="session-sheet-head">
+                <span className="session-sheet-title">{chapterTree.chapter.name}</span>
                 <button
                   type="button"
                   className="text-button session-map-btn"
@@ -875,8 +923,8 @@ export function PracticePanel({
                 >
                   Tree map
                 </button>
-              )}
-            </div>
+              </div>
+            )}
             {chapters.list.length > 0 && (
               <ChapterList
                 chapters={chapters.list}
@@ -904,8 +952,7 @@ export function PracticePanel({
             )}
           </SessionSheet>
         )}
-        <VoiceCoachControls coach={coach} context={tutorContext} variant="practice" />
-        <div className="practice-board" data-reviewing={reviewing || undefined} data-coach-demo={demoActive || undefined}>
+        <div className="practice-board" data-reviewing={reviewing || undefined} data-coach-demo={boardSessionActive || undefined}>
           <Board
             fen={boardFen}
             orientation={side}
@@ -913,13 +960,30 @@ export function PracticePanel({
             options={{
               id: 'practice',
               ...input.options,
+              onPieceDrag: (args) => {
+                setUserDragging(true)
+                input.options.onPieceDrag(args)
+              },
+              onPieceDragCancel: () => {
+                setUserDragging(false)
+                input.options.onPieceDragCancel()
+              },
+              onPieceDrop: (args) => {
+                setUserDragging(false)
+                return input.options.onPieceDrop(args)
+              },
               onSquareClick,
               squareStyles,
-              ...(reduced ? { showAnimations: false } : !reviewing && !demoActive && replayed ? { animationDurationInMs: REPLAY_ANIMATION_MS } : {}),
+              ...(reduced
+                ? { showAnimations: false }
+                : boardSessionActive
+                  ? { animationDurationInMs: BOARD_SLIDE_MS }
+                  : !reviewing && replayed
+                    ? { animationDurationInMs: REPLAY_ANIMATION_MS }
+                    : {}),
             }}
           >
-            {fork && forkVisible && !demoActive && <ForkOverlay fork={fork} orientation={side} now={shownPly > fork.ply} />}
-            <VoiceCoachStage coach={coach} mode="practice" />
+            {fork && forkVisible && !boardSessionActive && <ForkOverlay fork={fork} orientation={side} now={shownPly > fork.ply} />}
           </Board>
         </div>
         <PracticeFoot
@@ -942,7 +1006,7 @@ export function PracticePanel({
                 data-testid="practice-step-back"
                 aria-label="Step back"
                 title="Step back (←)"
-                disabled={!canStepBack}
+                disabled={!canStepBack || boardSessionActive}
                 onClick={stepBack}
               >
                 <StepIcon kind="prev" />
@@ -954,7 +1018,7 @@ export function PracticePanel({
                 data-live={reviewing || undefined}
                 aria-label="Step forward"
                 title="Step forward (→)"
-                disabled={!canStepForward}
+                disabled={!canStepForward || boardSessionActive}
                 onClick={stepForward}
               >
                 <StepIcon kind="next" />
@@ -976,7 +1040,12 @@ export function PracticePanel({
             <>
               {/* Gone once the ladder has nothing left to give; between your moves it waits, naming no rung. */}
               {rungs.next !== null && (
-                <button type="button" data-testid="practice-hint" disabled={!yourMove || expected === null || reviewing} onClick={hint}>
+                <button
+                  type="button"
+                  data-testid="practice-hint"
+                  disabled={!yourMove || expected === null || reviewing || boardSessionActive}
+                  onClick={hint}
+                >
                   Hint{yourKey !== null && <span className="hint-rung"> {rungs.next}</span>}
                 </button>
               )}
@@ -1036,10 +1105,10 @@ export function PracticePanel({
             </a>
           )}
         </PracticeFoot>
+        {!wide && <VoiceCoachPanel coach={coach} context={tutorContext} mode="practice" compact />}
       </section>
       {wide && (
         <SessionPanel
-          today={today}
           listHead={picker}
           chapterTree={chapterTree}
           onPickLeaf={onPickLine}

@@ -38,6 +38,18 @@ export interface DemoFrame {
   fen: string
 }
 
+export type CoachArrow = BoardArrow
+export type CoachSquare = BoardSquareMark
+
+export interface WhiteboardBeat {
+  say: string
+  startFen: string
+  moves: DemoFrame[]
+  arrows: CoachArrow[]
+  squares: CoachSquare[]
+  resetToStart: boolean
+}
+
 export type BoardDirective =
   | {
       type: 'marks'
@@ -50,6 +62,11 @@ export type BoardDirective =
       startFen: string
       moves: DemoFrame[]
       caption: string
+    }
+  | {
+      type: 'whiteboard'
+      startFen: string
+      beats: WhiteboardBeat[]
     }
   | {
       type: 'navigate'
@@ -65,6 +82,7 @@ export type ToolName =
   | 'get_chapter_overview'
   | 'draw_board_marks'
   | 'demonstrate_line'
+  | 'teach_on_board'
   | 'navigate_practice'
 
 export interface TutorToolSpec {
@@ -99,6 +117,7 @@ export interface TutorToolExecutor {
 export const DIRECTIVE_TOOL_NAMES: ReadonlySet<string> = new Set([
   'draw_board_marks',
   'demonstrate_line',
+  'teach_on_board',
   'navigate_practice',
 ])
 
@@ -108,6 +127,8 @@ const VALID_TONES: ReadonlySet<string> = new Set(['accent', 'good', 'danger', 'w
 const MAX_ARROWS = 5
 const MAX_SQUARES = 6
 const MAX_DEMO_MOVES = 12
+const MAX_WHITEBOARD_BEATS = 6
+const MAX_WHITEBOARD_MOVES_PER_BEAT = 8
 const DEFAULT_EVAL_DEPTH = 13
 
 const PIECE_NAMES: Record<PieceSymbol, string> = {
@@ -316,6 +337,89 @@ export const TUTOR_TOOL_SPECS: readonly TutorToolSpec[] = [
   {
     type: 'function',
     function: {
+      name: 'teach_on_board',
+      description:
+        'Choreograph a beat-by-beat whiteboard explanation synced with voice narration. Each beat speaks `say` aloud while drawing arrows/squares and animating verified legal moves on the board; set `resetToStart: true` on a beat to rewind back to `startFen` and compare an alternative line side by side. 1 to 6 beats.',
+      parameters: {
+        type: 'object',
+        properties: {
+          startFen: {
+            type: 'string',
+            description: 'Optional starting FEN; defaults to the current board position.',
+          },
+          beats: {
+            type: 'array',
+            minItems: 1,
+            maxItems: 6,
+            description: 'Ordered teaching beats (1 to 6) narrated and animated on the board.',
+            items: {
+              type: 'object',
+              properties: {
+                say: {
+                  type: 'string',
+                  description:
+                    'Natural spoken sentence(s) for this beat (no markdown, move numbers, or compressed SAN punctuation).',
+                },
+                resetToStart: {
+                  type: 'boolean',
+                  description:
+                    'Set true to rewind the board back to startFen before applying this beat’s marks and moves.',
+                },
+                moves: {
+                  type: 'array',
+                  maxItems: 8,
+                  items: { type: 'string' },
+                  description: 'Optional sequential legal moves (SAN or UCI) to animate during this beat.',
+                },
+                arrows: {
+                  type: 'array',
+                  maxItems: 5,
+                  items: {
+                    type: 'object',
+                    properties: {
+                      from: { type: 'string', description: 'Origin square (a1..h8).' },
+                      to: { type: 'string', description: 'Target square (a1..h8).' },
+                      tone: {
+                        type: 'string',
+                        enum: ['accent', 'good', 'danger', 'warn'],
+                        description: 'Visual highlight tone.',
+                      },
+                    },
+                    required: ['from', 'to'],
+                    additionalProperties: false,
+                  },
+                },
+                squares: {
+                  type: 'array',
+                  maxItems: 6,
+                  items: {
+                    type: 'object',
+                    properties: {
+                      square: { type: 'string', description: 'Board square (a1..h8).' },
+                      tone: {
+                        type: 'string',
+                        enum: ['accent', 'good', 'danger', 'warn'],
+                        description: 'Visual highlight tone.',
+                      },
+                    },
+                    required: ['square'],
+                    additionalProperties: false,
+                  },
+                },
+              },
+              required: ['say'],
+              additionalProperties: false,
+            },
+          },
+        },
+        required: ['beats'],
+        additionalProperties: false,
+      },
+    },
+  },
+  {
+    type: 'function',
+    function: {
       name: 'navigate_practice',
       description:
         'Focus Practice on a chapter sub-branch, clear the active branch scope, or jump directly to drilling a specific line.',
@@ -378,6 +482,8 @@ export function toolStatusLabel(name: string, rawArgs?: Record<string, unknown> 
       return 'Drawing board highlights…'
     case 'demonstrate_line':
       return 'Preparing board demonstration…'
+    case 'teach_on_board':
+      return 'Preparing whiteboard…'
     case 'navigate_practice':
       return 'Updating practice focus…'
     default:
@@ -750,6 +856,154 @@ function descendantLeafIds(band: BandTree, nodeId: string): string[] {
   if (!node) return []
   if (node.children.length === 0) return [nodeId]
   return node.children.flatMap((c) => descendantLeafIds(band, c))
+}
+
+function parseBoardArrows(
+  rawArrows: unknown[],
+): { ok: true; arrows: BoardArrow[]; truncated: boolean } | { ok: false; error: string } {
+  const arrows: BoardArrow[] = []
+  const seenArrows = new Set<string>()
+  for (const item of rawArrows) {
+    if (typeof item !== 'object' || item === null) {
+      return { ok: false, error: 'Each arrow must be an object with "from" and "to".' }
+    }
+    const rec = item as Record<string, unknown>
+    const from = typeof rec.from === 'string' ? rec.from.trim().toLowerCase() : ''
+    const to = typeof rec.to === 'string' ? rec.to.trim().toLowerCase() : ''
+    const toneRaw = typeof rec.tone === 'string' ? rec.tone : 'accent'
+    if (!SQUARE_RE.test(from) || !SQUARE_RE.test(to)) {
+      return { ok: false, error: `Invalid arrow square coordinates: from="${from}", to="${to}".` }
+    }
+    if (from === to) {
+      return { ok: false, error: `Arrow origin and target cannot be the same square "${from}".` }
+    }
+    if (!VALID_TONES.has(toneRaw)) {
+      return { ok: false, error: `Invalid mark tone "${toneRaw}".` }
+    }
+    const key = `${from}-${to}-${toneRaw}`
+    if (seenArrows.has(key)) continue
+    seenArrows.add(key)
+    if (arrows.length < MAX_ARROWS) {
+      arrows.push({ from, to, tone: toneRaw as MarkTone })
+    }
+  }
+  return { ok: true, arrows, truncated: rawArrows.length > MAX_ARROWS }
+}
+
+function parseBoardSquares(
+  rawSquares: unknown[],
+): { ok: true; squares: BoardSquareMark[]; truncated: boolean } | { ok: false; error: string } {
+  const squares: BoardSquareMark[] = []
+  const seenSquares = new Set<string>()
+  for (const item of rawSquares) {
+    if (typeof item !== 'object' || item === null) {
+      return { ok: false, error: 'Each square highlight must be an object with "square".' }
+    }
+    const rec = item as Record<string, unknown>
+    const square = typeof rec.square === 'string' ? rec.square.trim().toLowerCase() : ''
+    const toneRaw = typeof rec.tone === 'string' ? rec.tone : 'accent'
+    if (!SQUARE_RE.test(square)) {
+      return { ok: false, error: `Invalid square coordinate: "${square}".` }
+    }
+    if (!VALID_TONES.has(toneRaw)) {
+      return { ok: false, error: `Invalid mark tone "${toneRaw}".` }
+    }
+    if (seenSquares.has(square)) continue
+    seenSquares.add(square)
+    if (squares.length < MAX_SQUARES) {
+      squares.push({ square, tone: toneRaw as MarkTone })
+    }
+  }
+  return { ok: true, squares, truncated: rawSquares.length > MAX_SQUARES }
+}
+
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function hasHiddenAnswerArrow(arrows: readonly BoardArrow[], hiddenUci: string): boolean {
+  if (hiddenUci.length < 4) return false
+  const from = hiddenUci.slice(0, 2).toLowerCase()
+  const to = hiddenUci.slice(2, 4).toLowerCase()
+  return arrows.some((a) => a.from === from && a.to === to)
+}
+
+/**
+ * Checks whether `text` (such as a `teach_on_board` beat's `say` narration) names the hidden Practice
+ * repertoire move by raw UCI, SAN (`Nxf7`, `Ba4`, `O-O`, `exd5`), or explicit spoken move form
+ * (`"knight takes f7"`, `"bishop to a4"`, `"castles kingside"`), while still allowing strategic
+ * target-square mentions like `"Look at the weak f7 square"`.
+ */
+function mentionsHiddenMove(text: string, fen: string, hiddenRep: { uci: string; san: string }): boolean {
+  const from = hiddenRep.uci.slice(0, 2).toLowerCase()
+  const to = hiddenRep.uci.slice(2, 4).toLowerCase()
+  const sanCore = hiddenRep.san.replace(/[+#]+$/, '')
+
+  // 1. Raw UCI coordinates (e.g. "g5f7", "b5a4")
+  if (new RegExp(`\\b${from}${to}\\b`, 'i').test(text)) return true
+
+  // 2. Castling (SAN + natural spoken forms)
+  if (sanCore === 'O-O') {
+    if (/(?<![A-Za-z0-9])(?:O-O|0-0)(?!-O|-0)(?![A-Za-z0-9])/i.test(text)) return true
+    if (/\b(?:castl(?:e|es|ing)\s+(?:kingside|short)|short\s+castl(?:e|es|ing))\b/i.test(text)) return true
+    return false
+  }
+  if (sanCore === 'O-O-O') {
+    if (/(?<![A-Za-z0-9])(?:O-O-O|0-0-0)(?![A-Za-z0-9])/i.test(text)) return true
+    if (/\b(?:castl(?:e|es|ing)\s+(?:queenside|long)|long\s+castl(?:e|es|ing))\b/i.test(text)) return true
+    return false
+  }
+
+  // Inspect moving piece from FEN
+  let pieceType: PieceSymbol | null = null
+  try {
+    pieceType = new Chess(fen).get(from as Square)?.type ?? null
+  } catch {
+    pieceType = null
+  }
+  const isCapture = sanCore.includes('x')
+  const fromFile = from[0]
+
+  // 3. Non-pawn piece moves (SAN + explicit spoken forms)
+  if (pieceType && pieceType !== 'p') {
+    const pieceWord = PIECE_NAMES[pieceType]
+    // Exact case-sensitive SAN (preserves Bishop "B" vs b-pawn "b"), plus case-insensitive when unambiguous (N/Q/R/K or capture)
+    if (new RegExp(`(?<![A-Za-z0-9])${escapeRegex(sanCore)}(?![A-Za-z0-9])`).test(text)) return true
+    if (
+      (pieceType !== 'b' || isCapture) &&
+      new RegExp(`(?<![A-Za-z0-9])${escapeRegex(sanCore)}(?![A-Za-z0-9])`, 'i').test(text)
+    ) {
+      return true
+    }
+    // Spoken move forms: "knight takes f7", "knight to f7", "bishop to a4", "bishop retreats to a4", "knight f7", etc.
+    const spokenMoveRe = new RegExp(
+      `\\b${pieceWord}(?:\\s+(?:from|on)\\s+${from}|\\s+${fromFile})?\\s+(?:(?:to|takes(?:\\s+on)?|captures(?:\\s+on)?|moves\\s+to|goes\\s+to|jumps\\s+to|retreats\\s+to|drops\\s+to|lands\\s+on|sacs\\s+on|sacrifices\\s+on)\\s+)?${to}\\b`,
+      'i',
+    )
+    if (spokenMoveRe.test(text)) return true
+    return false
+  }
+
+  // 4. Pawn captures (e.g. "exd5", "e takes d5", "pawn takes d5")
+  if (isCapture) {
+    if (new RegExp(`(?<![A-Za-z0-9])${fromFile}x${to}(?![A-Za-z0-9])`, 'i').test(text)) return true
+    if (
+      new RegExp(
+        `\\b(?:${fromFile}(?:-?pawn)?|pawn)\\s+(?:takes|captures)(?:\\s+on)?\\s+${to}\\b`,
+        'i',
+      ).test(text)
+    ) {
+      return true
+    }
+    return false
+  }
+
+  // 5. Pawn pushes (e.g. "play d4", "push d4", "pawn to d4", "6.d4") — still permits "control the d4 square"
+  const spokenPawnPushRe = new RegExp(
+    `(?:\\b(?:play|push|advance|move)\\s+(?:the\\s+)?(?:${fromFile}\\s+)?(?:pawn\\s+to\\s+)?${to}\\b|\\b(?:${fromFile}[- ]?)?pawn\\s+(?:to|pushes\\s+to|advances\\s+to)\\s+${to}\\b|\\b\\d+\\s*(?:\\.{1,3}|…)\\s*${to}\\b)`,
+    'i',
+  )
+  return spokenPawnPushRe.test(text)
 }
 
 /**
@@ -1185,66 +1439,34 @@ export function createTutorToolExecutor(deps: TutorToolDeps): TutorToolExecutor 
           const rawArrows = Array.isArray(args.arrows) ? args.arrows : []
           const rawSquares = Array.isArray(args.squares) ? args.squares : []
 
-          const arrows: BoardArrow[] = []
-          const seenArrows = new Set<string>()
-          for (const item of rawArrows) {
-            if (typeof item !== 'object' || item === null) {
-              return JSON.stringify({ ok: false, error: 'Each arrow must be an object with "from" and "to".' })
-            }
-            const rec = item as Record<string, unknown>
-            const from = typeof rec.from === 'string' ? rec.from.trim().toLowerCase() : ''
-            const to = typeof rec.to === 'string' ? rec.to.trim().toLowerCase() : ''
-            const toneRaw = typeof rec.tone === 'string' ? rec.tone : 'accent'
-            if (!SQUARE_RE.test(from) || !SQUARE_RE.test(to)) {
-              return JSON.stringify({ ok: false, error: `Invalid arrow square coordinates: from="${from}", to="${to}".` })
-            }
-            if (from === to) {
-              return JSON.stringify({ ok: false, error: `Arrow origin and target cannot be the same square "${from}".` })
-            }
-            if (!VALID_TONES.has(toneRaw)) {
-              return JSON.stringify({ ok: false, error: `Invalid mark tone "${toneRaw}".` })
-            }
-            const key = `${from}-${to}-${toneRaw}`
-            if (seenArrows.has(key)) continue
-            seenArrows.add(key)
-            if (arrows.length < MAX_ARROWS) {
-              arrows.push({ from, to, tone: toneRaw as MarkTone })
+          const parsedArrows = parseBoardArrows(rawArrows)
+          if (!parsedArrows.ok) return JSON.stringify({ ok: false, error: parsedArrows.error })
+          const parsedSquares = parseBoardSquares(rawSquares)
+          if (!parsedSquares.ok) return JSON.stringify({ ok: false, error: parsedSquares.error })
+
+          // Anti-spoiler guard: never draw an arrow showing the hidden Practice repertoire answer while answerHidden is true.
+          if (ctx.repertoire.answerHidden) {
+            const hiddenRep = repertoireMoveAtFen(tree, band, ctx, ctx.position.fen)
+            if (hiddenRep && hasHiddenAnswerArrow(parsedArrows.arrows, hiddenRep.uci)) {
+              return JSON.stringify({
+                ok: false,
+                error:
+                  'Cannot draw an arrow showing the hidden Practice repertoire answer while answerHidden is true. Highlight threats, weak squares, or piece roles instead.',
+              })
             }
           }
 
-          const squares: BoardSquareMark[] = []
-          const seenSquares = new Set<string>()
-          for (const item of rawSquares) {
-            if (typeof item !== 'object' || item === null) {
-              return JSON.stringify({ ok: false, error: 'Each square highlight must be an object with "square".' })
-            }
-            const rec = item as Record<string, unknown>
-            const square = typeof rec.square === 'string' ? rec.square.trim().toLowerCase() : ''
-            const toneRaw = typeof rec.tone === 'string' ? rec.tone : 'accent'
-            if (!SQUARE_RE.test(square)) {
-              return JSON.stringify({ ok: false, error: `Invalid square coordinate: "${square}".` })
-            }
-            if (!VALID_TONES.has(toneRaw)) {
-              return JSON.stringify({ ok: false, error: `Invalid mark tone "${toneRaw}".` })
-            }
-            if (seenSquares.has(square)) continue
-            seenSquares.add(square)
-            if (squares.length < MAX_SQUARES) {
-              squares.push({ square, tone: toneRaw as MarkTone })
-            }
-          }
-
-          const truncated = rawArrows.length > MAX_ARROWS || rawSquares.length > MAX_SQUARES
+          const truncated = parsedArrows.truncated || parsedSquares.truncated
           onDirective?.({
             type: 'marks',
-            arrows,
-            squares,
+            arrows: parsedArrows.arrows,
+            squares: parsedSquares.squares,
             ...(clear !== undefined ? { clear } : {}),
           })
           return JSON.stringify({
             ok: true,
-            arrowsDrawn: arrows.length,
-            squaresHighlighted: squares.length,
+            arrowsDrawn: parsedArrows.arrows.length,
+            squaresHighlighted: parsedSquares.squares.length,
             ...(clear !== undefined ? { cleared: clear } : {}),
             ...(truncated ? { truncatedToLimits: { maxArrows: MAX_ARROWS, maxSquares: MAX_SQUARES } } : {}),
           })
@@ -1317,6 +1539,166 @@ export function createTutorToolExecutor(deps: TutorToolDeps): TutorToolExecutor 
             movesSan: frames.map((f) => f.san),
             plies: frames.length,
             caption,
+          })
+        }
+
+        case 'teach_on_board': {
+          const rawBeats = Array.isArray(args.beats) ? args.beats : []
+          if (rawBeats.length === 0) {
+            return JSON.stringify({ ok: false, error: 'Provide 1 to 6 beats in "beats".' })
+          }
+          const startFen =
+            typeof args.startFen === 'string' && args.startFen.trim() ? args.startFen.trim() : ctx.position.fen
+
+          try {
+            new Chess(startFen)
+          } catch {
+            return JSON.stringify({ ok: false, error: `Invalid startFen: ${startFen}` })
+          }
+
+          const hiddenPosKey = ctx.repertoire.answerHidden ? positionKey(ctx.position.fen) : null
+          const hiddenRep = ctx.repertoire.answerHidden ? repertoireMoveAtFen(tree, band, ctx, ctx.position.fen) : null
+
+          const limitedBeats = rawBeats.slice(0, MAX_WHITEBOARD_BEATS)
+          const validatedBeats: WhiteboardBeat[] = []
+          let currentFen = startFen
+          let truncatedMarks = false
+
+          for (let bIdx = 0; bIdx < limitedBeats.length; bIdx++) {
+            const rawBeat = limitedBeats[bIdx]
+            if (typeof rawBeat !== 'object' || rawBeat === null || Array.isArray(rawBeat)) {
+              return JSON.stringify({
+                ok: false,
+                error: `Beat #${bIdx + 1} must be an object with a spoken "say" field.`,
+                failedAtBeat: bIdx,
+              })
+            }
+            const beatRec = rawBeat as Record<string, unknown>
+            const say = typeof beatRec.say === 'string' ? beatRec.say.trim() : ''
+            if (!say) {
+              return JSON.stringify({
+                ok: false,
+                error: `Beat #${bIdx + 1} requires a non-empty spoken "say" string.`,
+                failedAtBeat: bIdx,
+              })
+            }
+            if (hiddenRep !== null && mentionsHiddenMove(say, ctx.position.fen, hiddenRep)) {
+              return JSON.stringify({
+                ok: false,
+                error:
+                  'Cannot name the hidden Practice repertoire answer in beat narration while answerHidden is true. Guide with strategic ideas, threats, or target squares instead.',
+                failedAtBeat: bIdx,
+              })
+            }
+
+            const resetToStart = beatRec.resetToStart === true
+            if (resetToStart) {
+              currentFen = startFen
+            }
+            const beatStartFen = currentFen
+
+            const rawArrows = Array.isArray(beatRec.arrows) ? beatRec.arrows : []
+            const rawSquares = Array.isArray(beatRec.squares) ? beatRec.squares : []
+            const parsedArrows = parseBoardArrows(rawArrows)
+            if (!parsedArrows.ok) {
+              return JSON.stringify({
+                ok: false,
+                error: `Beat #${bIdx + 1}: ${parsedArrows.error}`,
+                failedAtBeat: bIdx,
+              })
+            }
+            if (
+              hiddenPosKey !== null &&
+              hiddenRep !== null &&
+              positionKey(beatStartFen) === hiddenPosKey &&
+              hasHiddenAnswerArrow(parsedArrows.arrows, hiddenRep.uci)
+            ) {
+              return JSON.stringify({
+                ok: false,
+                error:
+                  'Cannot draw an arrow showing the hidden Practice repertoire answer while answerHidden is true. Highlight threats, weak squares, or piece roles instead.',
+                failedAtBeat: bIdx,
+              })
+            }
+            const parsedSquares = parseBoardSquares(rawSquares)
+            if (!parsedSquares.ok) {
+              return JSON.stringify({
+                ok: false,
+                error: `Beat #${bIdx + 1}: ${parsedSquares.error}`,
+                failedAtBeat: bIdx,
+              })
+            }
+            if (parsedArrows.truncated || parsedSquares.truncated) {
+              truncatedMarks = true
+            }
+
+            const rawMoves = Array.isArray(beatRec.moves)
+              ? beatRec.moves.filter((m): m is string => typeof m === 'string' && m.trim().length > 0)
+              : []
+            const limitedMoves = rawMoves.slice(0, MAX_WHITEBOARD_MOVES_PER_BEAT)
+            const beatMoves: DemoFrame[] = []
+
+            for (let mIdx = 0; mIdx < limitedMoves.length; mIdx++) {
+              const parsed = parseMoveOnFen(currentFen, limitedMoves[mIdx])
+              if (!parsed) {
+                return JSON.stringify({
+                  ok: false,
+                  error: `Beat #${bIdx + 1}, move #${mIdx + 1} ("${limitedMoves[mIdx]}") is illegal in this position.`,
+                  failedAtBeat: bIdx,
+                  failedAtMoveIndex: mIdx,
+                  failedMove: limitedMoves[mIdx],
+                  legalMovesAtFailure: new Chess(currentFen).moves(),
+                })
+              }
+              if (
+                hiddenPosKey !== null &&
+                hiddenRep !== null &&
+                positionKey(currentFen) === hiddenPosKey &&
+                parsed.uci === hiddenRep.uci
+              ) {
+                return JSON.stringify({
+                  ok: false,
+                  error:
+                    'Cannot play the hidden Practice repertoire answer on the whiteboard while answerHidden is true. Guide with ideas or demonstrate an alternative candidate line instead.',
+                  failedAtBeat: bIdx,
+                  failedAtMoveIndex: mIdx,
+                })
+              }
+              beatMoves.push({ uci: parsed.uci, san: parsed.san, fen: parsed.fenAfter })
+              currentFen = parsed.fenAfter
+            }
+
+            validatedBeats.push({
+              say,
+              startFen: beatStartFen,
+              moves: beatMoves,
+              arrows: parsedArrows.arrows,
+              squares: parsedSquares.squares,
+              resetToStart,
+            })
+          }
+
+          onDirective?.({
+            type: 'whiteboard',
+            startFen,
+            beats: validatedBeats,
+          })
+
+          const summary = validatedBeats
+            .map(
+              (b, i) =>
+                `Beat ${i + 1}: ${b.say}${b.moves.length > 0 ? ` [${b.moves.map((m) => m.san).join(' ')}]` : ''}`,
+            )
+            .join(' | ')
+
+          return JSON.stringify({
+            ok: true,
+            beatCount: validatedBeats.length,
+            alreadyNarrated: true,
+            narratedText: validatedBeats.map((b) => b.say).join(' '),
+            summary,
+            ...(rawBeats.length > MAX_WHITEBOARD_BEATS ? { truncatedToMaxBeats: MAX_WHITEBOARD_BEATS } : {}),
+            ...(truncatedMarks ? { truncatedToLimits: { maxArrows: MAX_ARROWS, maxSquares: MAX_SQUARES } } : {}),
           })
         }
 

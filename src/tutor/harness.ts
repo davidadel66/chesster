@@ -1,11 +1,29 @@
 import type { TutorContext } from './context'
 import { buildTutorSystemPrompt, formatTutorTurnMessage } from './prompt'
+import type { TutorTurnKind } from './prompt'
 import { DIRECTIVE_TOOL_NAMES, TUTOR_TOOL_SPECS, toolStatusLabel } from './tools'
 import type { TutorToolExecutor } from './tools'
 
 export const DEFAULT_CHAT_ENDPOINT = '/api/tutor/chat'
 export const DEFAULT_MAX_STEPS = 5
 export const DEFAULT_MAX_HISTORY_TURNS = 6
+export const NO_RESPONSE_TOKEN = '[NO_RESPONSE]'
+
+const NO_RESPONSE_RE = /^\[NO_RESPONSE\][.!?\s]*$/i
+
+/** Returns true when the model's full trimmed reply is solely the silent `[NO_RESPONSE]` gate token. */
+export function isNoResponseText(text: string): boolean {
+  const trimmed = text.trim()
+  return trimmed.length > 0 && NO_RESPONSE_RE.test(trimmed)
+}
+
+function couldBeNoResponsePrefix(rawBuffer: string): boolean {
+  const trimmed = rawBuffer.trimStart()
+  if (!trimmed) return true
+  if (!trimmed.startsWith('[')) return false
+  const upper = trimmed.toUpperCase()
+  return NO_RESPONSE_TOKEN.startsWith(upper) || NO_RESPONSE_RE.test(trimmed)
+}
 
 export interface ChatToolCall {
   id: string
@@ -49,6 +67,8 @@ export interface TutorHarnessOptions {
 
 export interface TutorAskOptions {
   signal?: AbortSignal
+  /** Turn classification for ambient hands-free VAD or proactive Live Tutor triggers (defaults to 'direct'). */
+  turnKind?: TutorTurnKind
   /** Fired with short Coach Orb whispers while deterministic tools run. */
   onStatus?: (whisper: string) => void
   /** Fired as soon as each complete spoken sentence is ready for TTS streaming. */
@@ -60,6 +80,10 @@ export interface TutorAskOptions {
 export interface TutorAskResult {
   spokenText: string
   toolCalls: number
+  /** True when the coach intentionally stayed silent (e.g. `[NO_RESPONSE]` during ambient listening). */
+  silent?: boolean
+  /** True when `teach_on_board` already provided beat-synced spoken narration for this turn. */
+  narratedByWhiteboard?: boolean
 }
 
 export interface TutorHarness {
@@ -365,15 +389,46 @@ export function createTutorHarness(options: TutorHarnessOptions): TutorHarness {
       if (signal?.aborted) throw makeAbortError()
 
       const trimmedUtterance = utterance.trim()
+      const turnKind = opts?.turnKind ?? 'direct'
       const messages: ChatMessage[] = [
         { role: 'system', content: buildTutorSystemPrompt(context) },
         ...history,
-        { role: 'user', content: formatTutorTurnMessage(trimmedUtterance, context) },
+        { role: 'user', content: formatTutorTurnMessage(trimmedUtterance, context, turnKind) },
       ]
+
+      const recordHistory = (assistantText: string) => {
+        if (maxHistoryMessages <= 0 || !assistantText) return
+        const nextHistory: ChatMessage[] = [
+          ...history,
+          { role: 'user', content: trimmedUtterance },
+          { role: 'assistant', content: assistantText },
+        ]
+        history = nextHistory.slice(-maxHistoryMessages)
+      }
+
+      const extractWhiteboardNarration = (rawArgs: string, parsedResult: Record<string, unknown>): string => {
+        if (typeof parsedResult.narratedText === 'string' && parsedResult.narratedText.trim()) {
+          return cleanForSpeech(parsedResult.narratedText)
+        }
+        try {
+          const parsedArgs = JSON.parse(rawArgs) as { beats?: Array<{ say?: unknown }> }
+          if (Array.isArray(parsedArgs.beats)) {
+            const joined = parsedArgs.beats
+              .map((b) => (typeof b?.say === 'string' ? b.say.trim() : ''))
+              .filter((s) => s.length > 0)
+              .join(' ')
+            if (joined) return cleanForSpeech(joined)
+          }
+        } catch {
+          // Ignore malformed args JSON
+        }
+        return typeof parsedResult.summary === 'string' ? cleanForSpeech(parsedResult.summary) : ''
+      }
 
       let totalToolCalls = 0
       const emittedSentences: string[] = []
       let rawSpokenAll = ''
+      let whiteboardNarratedText = ''
 
       for (let step = 0; step < maxSteps; step++) {
         if (signal?.aborted) throw makeAbortError()
@@ -408,15 +463,24 @@ export function createTutorHarness(options: TutorHarnessOptions): TutorHarness {
         let sentenceBuffer = ''
         const toolCallOrder: string[] = []
         const toolCallMap = new Map<string, { id: string; name: string; arguments: string }>()
+        const suppressPostWhiteboardSpeech = whiteboardNarratedText.length > 0
 
         await consumeChatSse(
           response,
           signal,
           (delta) => {
             stepRawText += delta
-            rawSpokenAll += delta
+            if (!suppressPostWhiteboardSpeech) {
+              rawSpokenAll += delta
+            }
             opts?.onTextDelta?.(delta)
+            if (suppressPostWhiteboardSpeech) return
+
             sentenceBuffer += delta
+            // Hold emission while the opening tokens could still be `[NO_RESPONSE]`.
+            if (emittedSentences.length === 0 && couldBeNoResponsePrefix(stepRawText)) {
+              return
+            }
             const { sentences, remainder } = splitSpokenSentences(sentenceBuffer, false)
             sentenceBuffer = remainder
             for (const s of sentences) {
@@ -438,8 +502,11 @@ export function createTutorHarness(options: TutorHarnessOptions): TutorHarness {
 
         if (signal?.aborted) throw makeAbortError()
 
-        // Flush any remaining text from this step.
-        if (sentenceBuffer.trim()) {
+        const stepToolCalls = toolCallOrder.map((id) => toolCallMap.get(id)!).filter((tc) => tc.name.length > 0)
+        const stepIsNoResponse = emittedSentences.length === 0 && isNoResponseText(stepRawText)
+
+        // Flush any remaining text from this step unless silenced by `[NO_RESPONSE]` or already narrated by whiteboard.
+        if (!suppressPostWhiteboardSpeech && !stepIsNoResponse && sentenceBuffer.trim()) {
           const { sentences } = splitSpokenSentences(sentenceBuffer, true)
           for (const s of sentences) {
             emittedSentences.push(s)
@@ -447,18 +514,17 @@ export function createTutorHarness(options: TutorHarnessOptions): TutorHarness {
           }
         }
 
-        const stepToolCalls = toolCallOrder.map((id) => toolCallMap.get(id)!).filter((tc) => tc.name.length > 0)
-
         if (stepToolCalls.length === 0 || !allowTools) {
-          const spokenText = (emittedSentences.join(' ').trim() || cleanForSpeech(rawSpokenAll)).trim()
-          if (maxHistoryMessages > 0 && spokenText) {
-            const nextHistory: ChatMessage[] = [
-              ...history,
-              { role: 'user', content: trimmedUtterance },
-              { role: 'assistant', content: spokenText },
-            ]
-            history = nextHistory.slice(-maxHistoryMessages)
+          if (stepIsNoResponse && !whiteboardNarratedText) {
+            return { spokenText: '', toolCalls: totalToolCalls, silent: true }
           }
+          if (whiteboardNarratedText) {
+            const combined = [...emittedSentences, whiteboardNarratedText].filter(Boolean).join(' ').trim()
+            recordHistory(combined)
+            return { spokenText: combined, toolCalls: totalToolCalls, narratedByWhiteboard: true }
+          }
+          const spokenText = (emittedSentences.join(' ').trim() || cleanForSpeech(rawSpokenAll)).trim()
+          recordHistory(spokenText)
           return { spokenText, toolCalls: totalToolCalls }
         }
 
@@ -503,17 +569,47 @@ export function createTutorHarness(options: TutorHarnessOptions): TutorHarness {
 
         if (signal?.aborted) throw makeAbortError()
 
-        // Append tool results in the exact order requested by the model.
+        let stepNarratedByWhiteboard = false
+        let anyToolFailed = false
+
+        // Append tool results in the exact order requested by the model and detect whiteboard narration.
         for (const tc of stepToolCalls) {
+          const content = resultsById.get(tc.id) ?? JSON.stringify({ ok: false, error: 'Missing tool output.' })
           messages.push({
             role: 'tool',
             tool_call_id: tc.id,
             name: tc.name,
-            content: resultsById.get(tc.id) ?? JSON.stringify({ ok: false, error: 'Missing tool output.' }),
+            content,
           })
+          try {
+            const parsed = JSON.parse(content) as Record<string, unknown>
+            if (parsed.ok === false) anyToolFailed = true
+            if (tc.name === 'teach_on_board' && parsed.ok === true && parsed.alreadyNarrated === true) {
+              stepNarratedByWhiteboard = true
+              const text = extractWhiteboardNarration(tc.arguments, parsed)
+              if (text) {
+                whiteboardNarratedText = whiteboardNarratedText ? `${whiteboardNarratedText} ${text}` : text
+              }
+            }
+          } catch {
+            // Non-JSON tool output
+          }
+        }
+
+        // When teach_on_board succeeded cleanly with no pending read/analysis tools or failures,
+        // finish immediately so the beat-synced whiteboard narrates directly with zero duplicate prose.
+        if (stepNarratedByWhiteboard && readCalls.length === 0 && !anyToolFailed) {
+          const combined = [...emittedSentences, whiteboardNarratedText].filter(Boolean).join(' ').trim()
+          recordHistory(combined)
+          return { spokenText: combined, toolCalls: totalToolCalls, narratedByWhiteboard: true }
         }
       }
 
+      if (whiteboardNarratedText) {
+        const combined = [...emittedSentences, whiteboardNarratedText].filter(Boolean).join(' ').trim()
+        recordHistory(combined)
+        return { spokenText: combined, toolCalls: totalToolCalls, narratedByWhiteboard: true }
+      }
       const spokenText = (emittedSentences.join(' ').trim() || cleanForSpeech(rawSpokenAll)).trim()
       return { spokenText, toolCalls: totalToolCalls }
     },

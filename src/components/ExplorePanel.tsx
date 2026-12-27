@@ -21,7 +21,7 @@ import { StepIcon } from './StepIcon'
 import { StudyBoard } from './StudyBoard'
 import { useMediaQuery } from './useMediaQuery'
 import { useVoiceCoach } from './useVoiceCoach'
-import { VoiceCoachControls, VoiceCoachStage } from './VoiceCoach'
+import { VoiceCoachPanel } from './VoiceCoach'
 
 export const REPLAY_START_DELAY_MS = 500
 export const REPLAY_STEP_MS = 900
@@ -33,6 +33,7 @@ export const BOARD_ANIMATION_MS = 300
  * `--board-h` in App.css.
  */
 export const SHORT_WINDOW = '(max-height: 820px) and (min-width: 761px)'
+const NARROW_EXPLORE = '(max-width: 760px)'
 
 /** Cursor of the parent's position (the move before the node's opponent move); null for root (no replay). */
 function replayStart(node: TreeNode, lineLength: number): number | null {
@@ -115,8 +116,16 @@ export function ExplorePanel({
     evals,
     notes,
     progress,
+    proactiveReady: !autoplay,
+    persistSession: true,
   })
+  const whiteboardActive = coach.whiteboard !== null
   const demoActive = coach.demo !== null
+  const boardSessionActive = whiteboardActive || demoActive
+  const exitBoardSession = () => {
+    if (whiteboardActive) coach.exitWhiteboard()
+    else if (demoActive) coach.exitDemo()
+  }
 
   /**
    * Every cursor move. One that changes the row of replies also drops the hovered cell: it is gone from under the
@@ -139,24 +148,34 @@ export function ExplorePanel({
     return () => clearTimeout(timer)
   }, [autoplay, cursor, start, coach.active])
 
-  /** Manual navigation cancels the replay (and any active Coach demo) for good, then applies its own cursor change. */
+  /** Manual navigation cancels the replay (and any active Coach whiteboard/demo) for good, then applies its own cursor change. */
   const navigate = (next: number | ((c: number) => number)) => {
     setAutoplay(false)
-    if (demoActive) coach.exitDemo()
+    if (boardSessionActive) exitBoardSession()
     moveCursor(typeof next === 'function' ? next(cursor) : next)
   }
 
-  // ← → Home End step through the line, F flips the board, V toggles Voice Coach, Esc stops Coach / demo.
+  // ← → Home End step through the line, F flips the board, V toggles Live Tutor, Esc stops Coach / exits whiteboard.
   useWindowKey((e) => {
     if (isShortcut(e, 'v')) {
       e.preventDefault()
-      coach.toggleVoice()
+      coach.toggleTutorMode()
       return
     }
     if (e.key === 'Escape') {
-      if (coach.phase === 'listening' || coach.phase === 'transcribing' || coach.phase === 'thinking' || coach.phase === 'speaking') {
+      const busy =
+        coach.phase === 'transcribing' ||
+        coach.phase === 'thinking' ||
+        coach.phase === 'teaching' ||
+        coach.phase === 'speaking' ||
+        (!coach.tutorMode && coach.phase === 'listening')
+      if (busy) {
         coach.stop()
         if (demoActive) coach.exitDemo()
+        return
+      }
+      if (whiteboardActive) {
+        coach.exitWhiteboard()
         return
       }
       if (demoActive) {
@@ -174,6 +193,16 @@ export function ExplorePanel({
       return
     }
     if (isShortcut(e, 'f')) return onFlip()
+    if (whiteboardActive) {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault()
+        coach.stepWhiteboardBack()
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault()
+        coach.stepWhiteboardForward()
+      }
+      return
+    }
     if (demoActive) {
       if (e.key === 'ArrowLeft') {
         e.preventDefault()
@@ -208,7 +237,7 @@ export function ExplorePanel({
 
   const replay = () => {
     if (start === null) return
-    if (demoActive) coach.exitDemo()
+    if (boardSessionActive) exitBoardSession()
     moveCursor(start)
     setAutoplay(true)
   }
@@ -218,9 +247,9 @@ export function ExplorePanel({
   const at = optionsAt(tree, graph, nodeId, cursor)
   const hovered = at.options.some((o) => o.id === hoveredOption) ? hoveredOption : null
   const view = lineView(moves, cursor, evals, notes)
-  const arrows = !demoActive && at.onBoard ? optionArrows(at.options, hovered) : []
+  const arrows = !boardSessionActive && at.onBoard ? optionArrows(at.options, hovered) : []
   const boardFen = coach.demoFen ?? view.fen
-  const boardSquareStyles = demoActive
+  const boardSquareStyles = boardSessionActive
     ? paintSquares([...lastMoveLayers(coach.demoLastMoveUci), ...checkLayers(boardFen)])
     : view.squareStyles
   // The board faces your side unless flipped; the material rows follow it: the top side's on top.
@@ -229,6 +258,7 @@ export function ExplorePanel({
   const bottom = flipped ? opponent : you
   const top = flipped ? you : opponent
   const noteInPanel = useMediaQuery(SHORT_WINDOW)
+  const narrowExplore = useMediaQuery(NARROW_EXPLORE)
   const note = (
     <MoveNote
       className={noteInPanel ? 'study-note note-side' : 'study-note note-below'}
@@ -242,14 +272,7 @@ export function ExplorePanel({
   return (
     <>
       <section className="study">
-        {treeToggle ? (
-          <div className="study-bar">
-            {treeToggle}
-            <VoiceCoachControls coach={coach} context={tutorContext} variant="explore" />
-          </div>
-        ) : (
-          <VoiceCoachControls coach={coach} context={tutorContext} variant="explore" />
-        )}
+        {treeToggle && <div className="study-bar">{treeToggle}</div>}
         <StudyBoard
           fen={boardFen}
           evaluation={view.evaluation}
@@ -262,11 +285,9 @@ export function ExplorePanel({
             showAnimations: !reducedMotion,
             animationDurationInMs: BOARD_ANIMATION_MS,
             arrows, // the replies' (Board draws every arrow opaque, its colour carrying its alpha)
-            ...(demoActive ? { onSquareClick: () => coach.exitDemo() } : {}),
+            ...(boardSessionActive ? { onSquareClick: exitBoardSession } : {}),
           }}
-        >
-          <VoiceCoachStage coach={coach} mode="explore" />
-        </StudyBoard>
+        />
         <ReplyChips
           options={at.options}
           hoveredId={hovered}
@@ -280,6 +301,7 @@ export function ExplorePanel({
       </section>
 
       <aside className="moves-panel">
+        <VoiceCoachPanel coach={coach} context={tutorContext} mode="explore" compact={narrowExplore} />
         <MaterialRow fen={view.fen} side={top} />
 
         <div className="opening-block">

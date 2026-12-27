@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { SiteHeader } from '../components/SiteHeader'
-import { StreakChip } from '../components/StreakChip'
 import stats from '../data/openings.stats.json'
 import { SIDES, SIDE_LABEL } from '../openings'
 import type { OpeningConfig, Side } from '../openings'
@@ -30,20 +29,20 @@ interface GalleryProps {
   side: Side
   /** Your progress (read only): each screen's readiness, from its index (no tree loads). */
   progress: Progress
-  /** Your streak, for the header chip. */
-  streak: number
+  /** @deprecated Header streak chip removed; kept optional for caller compatibility. */
+  streak?: number
 }
 
 /**
  * `#/openings` (White) and `#/openings/black`: the side's screens are keyed by side, so switching goes back to
  * its first opening.
  */
-export default function Gallery({ side, progress, streak }: GalleryProps) {
-  return <GalleryScreens key={side} side={side} progress={progress} streak={streak} />
+export default function Gallery({ side, progress }: GalleryProps) {
+  return <GalleryScreens key={side} side={side} progress={progress} />
 }
 
 /** One opening per screen; ← / →, the arrows or a scroll step through them (no wrap). */
-function GalleryScreens({ side, progress, streak }: GalleryProps) {
+function GalleryScreens({ side, progress }: GalleryProps) {
   const [index, setIndex] = useState(0)
   const mainRef = useRef<HTMLElement>(null)
   const list = LISTS[side]
@@ -91,7 +90,6 @@ function GalleryScreens({ side, progress, streak }: GalleryProps) {
         testId="gallery-header"
         end={
           <>
-            <StreakChip streak={streak} />
           <div className="g-dots" role="group" aria-label="Openings">
             {list.map((o, i) => (
               <button
